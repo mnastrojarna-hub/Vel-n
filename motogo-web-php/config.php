@@ -1,4 +1,18 @@
 <?php
+
+// Compatibility with PHP 7.4 and 8.0 (native array_is_list exists since PHP 8.1).
+if (!function_exists('array_is_list')) {
+    function array_is_list(array $array): bool {
+        $i = 0;
+        foreach ($array as $key => $value) {
+            if ($key !== $i++) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
 // ===== MotoGo24 Web PHP — Konfigurace =====
 
 // DEBUG mode — pokud je true, PHP chyby se zobrazují v browseru.
