@@ -44,3 +44,7 @@ Kroky:
 - Workflow Slevomat padá (26. a 27. 11.) — prověřit.
 - `.htaccess` pravidlo pro starou adresu článku ověřit na ostrém serveru.
 - SEO: úvodní stránku 8–12 týdnů neměnit; první měření nejdřív 4 týdny po nahrání webu na .cz; majitel: nezávislé české odkazy (seznam 20 míst dostal 27. 11.).
+
+## Stav 2. 12. pozdě večer
+- **1a ikony — první část HOTOVO:** nový sdílený soubor `motogo-web-php/icons-gear.php` (`mgGearIcons()`: moto, helmet, jacket, pants, gloves, boots, balaclava; obrys + poloprůhledná výplň) a zapojení do `lpIcon()` (landing.php), `lpIco2()` (landing-trust.php) a `pbIcon()` (pages/pobocky-v2-ui.php) přes `array_merge`. Ověřeno vykreslení (úvod, pobočky, katalog, výbava), PHP 7.4 scan 0. Majitel dostal balíček `web_ikony_2026-12-02.zip` (6 souborů vč. config.php a i18n.php) a snímky. Zbývá: reakce majitele na vzhled; inventura OSTATNÍCH ikon webu (lpiIcon, kfIcon, obrázkové ikony `gfx/ico-*.svg` na info stránkách, JS) a překreslení slabých.
+- Poučení k odhadům: majitel 2. 12. oprávněně odmítl odhad „3–4 h“ na ikony — samotné ikony zabraly desítky minut. Odhady dávat střízlivě a u malých věcí rovnou dělat.

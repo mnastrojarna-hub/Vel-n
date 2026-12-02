@@ -42,6 +42,8 @@ function pbIcon($n, $cls = '') {
         'kiosk' => '<rect x="5" y="2.5" width="14" height="11" rx="2"/><path d="M9 21h6M12 13.5V21M9.5 8l1.8 1.8L15 6.5"/>',
         'bolt' => '<path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z"/>',
     ];
+    require_once __DIR__ . '/../icons-gear.php';
+    $p = array_merge($p, mgGearIcons()); // motorka a výbava: jediná sdílená kresba
     return '<svg class="pb-ico' . ($cls !== '' ? ' ' . $cls : '') . '" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . ($p[$n] ?? $p['check']) . '</svg>';
 }
 
