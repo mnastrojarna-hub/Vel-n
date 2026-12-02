@@ -32,3 +32,27 @@ Stav k 28. 11. 2026 ráno, větev `claude/moto-go-mobile-conversion-gqg5qo`. Tat
 - Text `rez.alert.minTimeDelivery` (končí „: + 6 hodin“) opravit ve Velínu/SQL.
 - `datova-schranka` edge: `btoa` na ne-Latin1 XML (API cesta vždy padá na ruční nahrání) — oprava.
 - Slevomat workflow padá (26. i 27. 11.) — prověřit.
+
+## DOPLNĚNO 2. 12. 2026 (majitel po nahrání webu; analyzováno, NEimplementováno — pokračovat po resetu limitu)
+
+### 0. PRVNÍ VĚC: web musí běžet na PHP 7.4 (server Hosting90 hlásí PHP 7.4.33)
+- Po nahrání web spadl: `Call to undefined function array_is_list()` v `motogo-web-php/landing-gear-promo.php:30` (funkce je až od PHP 8.1). Majitel si na serveru pomohl sám (polyfill vložený do souboru na serveru přes ChatGPT + úprava configu/indexu) — **tyto ruční úpravy NEJSOU v repu; další nahrání z repa by web znovu shodilo.**
+- Nehlídaná volání v repu: `landing-gear-promo.php:30`, `pages/pujceni-obleceni.php:25` a `:53`. Ostatní výskyty (`i18n.php:372`, `supabase.php:599`, `scripts/*`) mají `function_exists` pojistku. Polyfilly `str_contains`/`str_starts_with` už jsou v `i18n.php:29–40` → přidat tam stejně `array_is_list` (a `str_ends_with`, pokud se někde použije).
+- Pak projít CELÝ web na kompatibilitu s PHP 7.4 (místní PHP je 8.3, `php -l` to neodhalí): funkce z 8.0+, `match`, `?->`, pojmenované argumenty, union/`mixed`/`static` typy, čárka za posledním parametrem v deklaraci, `throw` jako výraz, `::class` na objektu, constructor promotion. Hrubý grep 2. 12. nic dalšího nenašel, ale je potřeba to ověřit pořádně (ideálně PHP 7.4 binárkou nebo PHPCompatibility). Pravidlo zapsat do CLAUDE.md: web = PHP 7.4, dokud majitel nepotvrdí přepnutí hostingu na 8.x (v administraci nastavil 8.4, ale server dál běžel na 7.4).
+- Zeptat se majitele, co přesně na serveru ručně měnil (config, index), ať se to do repa promítne a nepřepíše.
+
+### A. Ikony na webu — překreslit (majitel: „výsměch“, „jako by to kreslilo dvouleté dítě“)
+- Týká se hlavně helmy/výbavy a motorky: dnes tenké čárové ikony 24×24 — motorka = dva kroužky + pár čar, helma = oblouk s čárkou. Na dlaždici „Půjčení výbavy“ na úvodní stránce je helma zvětšená na ~100 px a vypadá nejhůř.
+- Ikony jsou definované PĚTKRÁT zvlášť (stejné tvary zkopírované): `landing.php:204 lpIcon()`, `landing-trust.php:13/29`, `landing-info-dom.php:27 lpiIcon()`, `pages/katalog-v2-ui.php:10 kfIcon()`, `pages/pobocky-v2-ui.php:9 pbIcon()` (+ případně JS kopie v `js/landing-*.js`, `js/gear-rental*.js` — dohledat).
+- Záměr: jedna sdílená sada (jeden soubor) propracovaných ikon ve stylu loga/emblému — motorka (silueta s nádrží, sedlem, vidlicí, výfukem), helma (integrálka s hledím a větráním), bunda, kalhoty, rukavice, boty, kukla; plnější tvary (výplň + detail), čitelné v 20 px i ve 100 px; pro velkou dlaždici zvlášť detailnější varianta. Všech pět funkcí pak bere z jedné sady. Projít VŠECHNY ikony webu a vypsat slabé (majitel: „ne všechny jsou špatně“) — před/po snímky majiteli ke schválení, než se nasadí.
+- Bez změny rozložení a textů; jen grafika ikon.
+
+### B. Kalkulačka — výběr motorky nesmí být systémový rozbalovací seznam
+- `pages/katalog-calc.php:196` = nativní `<select id="kc-moto">` s `optgroup` (na Windows vypadá jako z roku 1998). Nahradit vlastním výběrem ve vzhledu webu, stejným jako výběr motorky v rezervačním formuláři (`pages/rezervace.php` + `js/pages-rezervace*.js` — dohledat komponentu a použít ji / její styl): fotka, název, kategorie, cena od, stav, vyhledání, ovládání klávesnicí, na mobilu spodní list. Logika kalkulačky (`js/landing-calc*.js`) beze změny — jen jiný ovladač nad stejnou hodnotou.
+- Při tom ověřit: v zimní uzavírce mají všechny motorky v seznamu popisek „under maintenance / v servisu“ — zavádějící; má být „volná od 26. 3.“ (zeptat se majitele na znění).
+
+### C. Ověřit po opravě 0
+- Na snímku z motogo24.com jsou u dvou ze tří karet blogu na úvodní stránce prázdné šedé plochy místo obrázků — zjistit, zda jde o pomalé načtení, nebo chybějící obrázky článků (`landing-sections.php:237`).
+- Pravidlo `.htaccess` pro starou adresu článku ověřit na ostrém serveru.
+
+Pořadí po resetu: 0 (PHP 7.4) → appka 5.0.3 → A + B (web vzhled) → QR platby a Fio → drobnosti.
