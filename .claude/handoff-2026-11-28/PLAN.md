@@ -1,65 +1,46 @@
-# Pokračování po resetu limitu (3. 12. 2026) — plán
+# Plán pokračování (stav 2. 12. 2026 večer)
 
-Stav k 28. 11. 2026 ráno, větev `claude/moto-go-mobile-conversion-gqg5qo`. Tato složka je dočasná (předávka) — po dokončení smazat.
+Větev `claude/moto-go-mobile-conversion-gqg5qo`. Složka `.claude/handoff-2026-11-28/` je dočasná předávka (podklady: `fioqr/`, `calc/`, `otazky/`, `poznamky_session.md`) — po dokončení všeho smazat.
+Pravidla navíc viz CLAUDE.md: majitel merguje větev sám a kdykoli → edge/Velín kód musí být v každém commitu bezpečně nasaditelný; web se nahrává ručně a musí běžet na PHP 7.4 i 8.4 (`php motogo-web-php/scripts/php74_scan.php motogo-web-php` → `hits: 0`).
 
-## Stav nasazení 28. 11. 2026 ráno
-- Majitel sloučil větev (PR #2237 v 08:34, #2238 v 08:47 CET). SQL deploy zelený → naostro: skútry na ŘP B (`20261128f`), SEO úvodní stránka (`20261128g`), nový provozovatel (`20261129a–f`).
-- Deploy edge funkcí z #2237 SPADL (GitHub rate limit při stahování Supabase CLI, ne chyba kódu) → 28. 11. spuštěn znovu ručně (workflow_dispatch na main). Ověřit, že doběhl zeleně; kdyby padal opakovaně, zvážit pevnou verzi CLI v `deploy-functions.yml` místo `latest`.
-- Majitel nahrál 3 nová PDF e-shopu (28. 11.). Zbývá od něj: Ctrl+F5 Velín, přeložit VOP/smlouvu/GDPR/protokoly + dotčené texty/FAQ, nahrát web podle seznamu (poslán 28. 11.), Search Console „Požádat o indexování“ + „Ověřit opravu“.
+## Co je naostro / hotovo
+- Naostro (merge 28. 11.): slevové kódy u výbavy a poukazů, přepínač e-shopu web/appka, SEO texty (web, blog, motorky, FAQ), úvodní stránka pro „půjčovna motorek“ + „motopůjčovna“, oprava skútrů na ŘP B, **nový provozovatel MotoGo24 s.r.o.** (doklady, e-maily, smlouvy, Velín; staré doklady drží původního vystavitele). 3 PDF e-shopu majitel nahrál.
+- Web v repu hotový a zkontrolovaný (PHP 7.4 scan 0 nálezů): SEO, provozovatel, kalkulačka s přistavením, kalendáře, názvy doplňků přistavení. Majitel má balíček `web_motogo24_2026-12-02.zip` (2. 12.) — nahráno jen na .com (tam s ručně opraveným `config.php`, ten je teď shodný s repem); zbývá .cz, .de, .es, .fr, .nl, .pl. Stav 2. 12.: .fr/.nl/.pl úvod 500 (stačí nový `config.php`), .de 503, .cz/.es odsud neověřitelné.
+- Obrázky blogu na úvodní stránce .com se načítají (ověřeno 2. 12., na fotce jen pomalé načtení).
 
-## Hotovo a čeká jen na majitele
-- **Merge větve do main** (majitel): nasadí schválená SQL `20261128f` (skútry na ŘP B), `20261128g` (SEO úvodní stránka), `20261129a–f` (nový provozovatel MotoGo24 s.r.o.) + edge/Velín změny provozovatele. Po merge: Ctrl+F5 Velín, nahrát 3 PDF e-shopu (Dokumenty → Vlastní dokumenty) a přeložit, přeložit VOP/smlouvu/GDPR/protokoly a texty.
-- **Web nahrát** (ručně, Hosting90) — seznam souborů dostal majitel 28. 11. (porovnání s 9255ba70); po nahrání smazat `.cache/pages`. Web je hotový kromě QR plateb (níže).
-- Po merge zkontrolovat Actions (deploy-sql, deploy-functions) a issues `sql-deploy-failed`.
+## Pořadí práce
 
-## Rozpracováno (priorita v tomto pořadí)
+### 1. Web — vzhled (majitel 2. 12.; zadání „ať to vypadá pěkně, moderně, propracovaně“) — odhad 3–4 h
+**1a. Ikony.** Dnes tenké čárové 24×24 (motorka = dva kroužky a čáry, helma = oblouk), definované pětkrát zvlášť: `landing.php:204 lpIcon()`, `landing-trust.php:13/29`, `landing-info-dom.php:27 lpiIcon()`, `pages/katalog-v2-ui.php:10 kfIcon()`, `pages/pobocky-v2-ui.php:9 pbIcon()` (+ dohledat JS kopie v `js/landing-*.js`, `js/gear-rental*.js`, `js/landing-calc*.js`). Nejhůř vypadá velká dlaždice „Půjčení výbavy“ na úvodní stránce (`landing-gear-promo.php`, helma zvětšená na ~100 px).
+- Kroky: (1) inventura VŠECH ikon webu se snímkem (tabulka: kde, jak vypadá, nechat/překreslit); (2) jedna sdílená sada v jednom souboru — motorka, helma (integrálka s hledím), bunda, kalhoty, rukavice, boty, kukla, vozík + ostatní slabé; styl emblému/loga: plné tvary s detailem, čitelné ve 20 px i 100 px, pro velké dlaždice detailnější varianta; (3) všech pět funkcí bere ze sdílené sady; (4) snímky před/po (1280 a 360 px) majiteli KE SCHVÁLENÍ před předáním k nahrání.
+- Beze změny rozložení, textů a chování. Totéž posoudit u ikon v appce (majitel mluvil jen o webu — zeptat se).
+**1b. Výběr motorky v kalkulačce.** `pages/katalog-calc.php:196` = systémový `<select id="kc-moto">` (na Windows vypadá zastarale). Nahradit vlastním výběrem ve vzhledu webu jako v rezervačním formuláři (dohledat komponentu výběru motorky v `pages/rezervace.php` + `js/pages-rezervace*.js` a použít ji / její styl): fotka, název, kategorie, cena od, stav, klávesnice, na mobilu spodní list. Logika `js/landing-calc*.js` beze změny — původní `<select>` může zůstat skrytý jako nositel hodnoty. 8 jazyků, snímky.
+- K ověření u majitele: v zimě mají všechny motorky v seznamu „v servisu / under maintenance“ (stav motorek z Velínu) — nechat, nebo psát „volná od 26. 3.“?
 
-### 1. Appka 5.0.3 — dokončit a předat „k buildu“
-- Nový provozovatel v appce: kód hotový (`lib/core/operator_info.dart`, faktury ze `issuer_snapshot`, karta SOS), analyze 141 / 0 chyb; celá Android sada 28. 11. zelená (7589 prošlo, 0 chyb, vč. rozpracované kalkulačky). Zbývá iOS kopie mimo repo.
-- Kalkulačka s přistavením (Motorky → Spočítat cenu → krok ④): rozpracováno (`lib/features/catalog/v2/calc/calc_step_handover_v2.dart`, `core/booking_address_carry.dart`, `booking_quote.dart`, `booking_entry.dart`, `booking/v2/booking_carry_v2.dart`, `translations_ext_68_calc_delivery.dart`, test `test/v2/screens/calc_delivery_widget_test.dart`). Zadání: `calc/design.md` (APP sekce) + `calc/delivery_rules.md`. Rozhodnutí: pravidla 1:1 s rezervačním formulářem appky, ne na detailu motorky, při <6 h jen upozornění, přenos do rezervace přes `startBookingFromSelection`.
-- Pak: plná sada testů Android + iOS kopie, `diff -rq` = 20, snímky, DESIGN_V22.md 5.0.3 řádek ke kalkulačce, majiteli „k buildu“. Po vydání v obou obchodech zvednout povinnou verzi (starší verze ukazují starého provozovatele na nových fakturách).
-- Otázky majiteli k 5.0.3 (nezodpovězeno, výchozí = nechat): Rezervovat i na Domů; „Nová rezervace“ místo CTA v prázdném stavu; fotky e-shopu celé vs ořez; starý vzhled kalendáře. Úvodní animace při každém startu → jen poprvé? (`mg_intro_shown` do keep-listu v `cache_cleanup_service.dart`).
+### 2. Appka 5.0.3 — dokončit a předat „k buildu“ — odhad 2–3 h
+- Hotovo: rank pryč z Trasy → Moje, e-shop jako motorky, „Nová rezervace“, „Rezervovat“ na kartě motorky, level-up opravy, nový provozovatel (`lib/core/operator_info.dart`, faktury ze `issuer_snapshot`, karta SOS). Celá Android sada 28. 11. zelená (7589).
+- Zbývá: **kalkulačka s přistavením** (Motorky → Spočítat cenu → krok ④) — rozpracováno: `lib/features/catalog/v2/calc/calc_step_handover_v2.dart`, `calc_state.dart`, `calc_receipt_v2.dart`, `calc_total_v2.dart`, `calc_sticky_v2.dart`, `core/booking_address_carry.dart`, `booking/booking_quote.dart`, `booking/booking_entry.dart`, `booking/v2/booking_carry_v2.dart`, `booking/v2/sections/handover_v2.dart`, `translations_ext_68_calc_delivery.dart`, test `test/v2/screens/calc_delivery_widget_test.dart`. Zadání `calc/design.md` (APP) + `calc/delivery_rules.md`. Rozhodnutí: pravidla 1:1 s rezervačním formulářem appky; jen v kalkulačce (ne na detailu); při <6 h jen upozornění; přenos do rezervace přes `startBookingFromSelection`; účtenka kalkulačky = cena v rezervaci (test).
+- Pak: plná sada Android + iOS kopie mimo repo, analyze (Android 142/iOS 137 výchozí), `diff -rq` = 20, snímky, řádek v DESIGN_V22.md (5.0.3), majiteli „k buildu“. Po vydání v obou obchodech zvednout povinnou verzi (starší verze ukazují starého provozovatele na nových fakturách a v SOS).
+- Otázky majiteli (výchozí = nechat): „Rezervovat“ i na Domů; „Nová rezervace“ místo CTA v prázdném stavu; fotky e-shopu celé vs ořez; starý vzhled kalendáře; úvodní animace jen při prvním spuštění (`mg_intro_shown` do keep-listu v `cache_cleanup_service.dart`).
 
-### 2. QR platby + dokončení Fio (majitel 27. 11.)
-- Návrh: `fioqr/design.md`, stav: `fioqr/current_state.md`, rozhraní: `fioqr/CONTRACT.md`, SQL návrhy: `fioqr/sql_drafts/` (+ `sql_final/` pokud existuje).
-- Rozhodnutí majitele: interval synchronizace 1 min (s lease, tichými prázdnými běhy); platby bez/se špatným VS = jen NÁVRH ve Velínu + potvrzení 1 klikem (žádná automatika); 9 pravidel: doplatek úpravy QR čeká 60 min; nový termín se neblokuje (při obsazení vrátit peníze ručně); nezaplacený poukaz čeká 7 dní, pozdní platba se uzná; slevový kód jak naceněn, poukaz až po připsání; QR u zboží e-shopu později; nepoužitelné platby vrací obsluha ručně; pozdní QR rezervace se potvrdí, je-li motorka volná; 4h lhůta od zvolení QR + e-mail při vypršení; QR bez ohledu na čas převzetí.
-- Hotové na větvi (NEZAPOJENÉ, nic je nevolá): `supabase/functions/fio-sync/{run,suggest,dispatch,confirm-*,fio-api,ops-mail,partials,util}.ts`, `process-payment/{bank-change,bank-shop,voucher-order}.ts`, `qr-payment/{handler,request-actions,gear-texts}.ts`, testy `_tests/bank_*`, `fio_sync_flow_test.ts`, `qr_bank_flow_test.ts`, `pp_bank_modules_flow_test.ts`. Velín: `velin/src/pages/accounting/bank/` (NEREGISTROVÁNO ve Finance.jsx).
-- Zbývá: dokončit moduly + testy (inertní režim = dnešní chování bez SQL), zapojit do vstupů (`fio-sync/index.ts`, `qr-payment/index.ts`, `process-payment`) — VŽDY tak, aby větev byla v každém commitu bezpečná k nasazení; dokončit a zaregistrovat Velín „Banka“; web W1 poukaz, W2 výbava, W3 doplatek úpravy (stránky `poukazy-objednat.php`, `pujceni-obleceni` js, `upravit-rezervaci` js); SQL `20261130*` dotestovat na rigu → majiteli ke schválení; STATE.
+### 3. QR platby + dokončení Fio — odhad 8–12 h (největší úkol)
+Podklady: `fioqr/design.md`, `fioqr/current_state.md`, `fioqr/CONTRACT.md`, SQL návrhy `fioqr/sql_drafts/` (20261130a1…f).
+Rozhodnutí majitele: synchronizace každou 1 min (zámek proti souběhu, tiché prázdné běhy); platby bez/se špatným VS = jen NÁVRH ve Velínu (stejná částka + podobnost jména) a potvrzení 1 klikem, žádná automatika; doplatek úpravy QR čeká 60 min; nový termín se neblokuje (při obsazení peníze vrací obsluha ručně); nezaplacený poukaz čeká 7 dní, pozdní platba se uzná; slevový kód jak naceněn, poukaz až po připsání peněz; QR u zboží e-shopu až později; pozdní QR rezervace se potvrdí, je-li motorka volná; 4h lhůta od zvolení QR + e-mail při vypršení; QR bez ohledu na čas převzetí.
+Stav na větvi (vše NEZAPOJENÉ, nic to nevolá): `supabase/functions/fio-sync/{run,suggest,dispatch,confirm-booking,confirm-order,confirm-change,fio-api,ops-mail,partials,util}.ts`, `process-payment/{bank-change,bank-shop,voucher-order}.ts`, `qr-payment/{handler,request-actions,gear-texts}.ts`, testy `_tests/bank_*`, `fio_sync_flow_test.ts`, `qr_bank_flow_test.ts`, `pp_bank_modules_flow_test.ts`; Velín `velin/src/pages/accounting/bank/` (neregistrováno ve `Finance.jsx`).
+Kroky:
+1. **B1 backend sync** — dokončit moduly + testy; důkaz „nový kód + dnešní DB = dnešní chování“ (`bank_inert_*`); zapojit `fio-sync/index.ts` jedním krokem. SQL a1–a3, d.
+2. **B2 platební požadavky** — `_shared/bank-request.ts`, `process-payment` s `pay_method:'bank'` (doplatek úpravy, poukaz/objednávka), `qr-payment` akce pro existující požadavek, oprava 4h lhůty + e-mail. SQL b1–b2, c, e.
+3. **SQL** dotestovat na místní kopii DB (dvakrát, v pořadí nasazení) → majiteli ke schválení s přehledem → `supabase/migrations/` + STATE.
+4. **V1 Velín „Banka“** — dokončit, ověřit sestavení, zaregistrovat ve Finance (stavový pruh, K vyřešení/Spárované/Ignorované/Odchozí, detail, návrhy + spárování 1 klikem, ignorovat/vrátit, čekající platby, vratky, datum platnosti klíče + upozornění 30/14/7/3/1/0 dní).
+5. **Web** — W1 poukaz QR (`pages/poukazy-objednat.php`, `js/voucher-codes.js`), W2 výbava QR (`js/gear-rental*.js`), W3 doplatek úpravy QR (`js/pages-upravit-rezervaci*.js`): stejné QR okno a texty jako u rezervace motorky, 8 jazyků, PHP 7.4 scan, balíček k nahrání.
+6. Po nasazení: majitel ověří Fio klíč (patří k účtu 2303580494, automatické prodlužování), zkušební platba QR.
 
-### 3. Drobnosti
-- Majiteli: otázky k textům webu (`otazky/texty_webu.md`) a FAQ (`otazky/faq.md`); seznam nesrovnalostí z auditu FAQ (AI asistent: faktura na firmu, zakázané země; velikosti výbavy; kukla; mytí na samoobsluze vs VOP).
-- Velín výchozí kopie textů `velin/src/pages/cms/webTexts*.js` + `motogo-web-php/scripts/build_pages_cs.php` zarovnat s novými výchozími texty webu (SEO, provozovatel).
-- Text `rez.alert.minTimeDelivery` (končí „: + 6 hodin“) opravit ve Velínu/SQL.
-- `datova-schranka` edge: `btoa` na ne-Latin1 XML (API cesta vždy padá na ruční nahrání) — oprava.
-- Slevomat workflow padá (26. i 27. 11.) — prověřit.
-
-## DOPLNĚNO 2. 12. 2026 (majitel po nahrání webu; analyzováno, NEimplementováno — pokračovat po resetu limitu)
-
-### 0. PRVNÍ VĚC: web musí běžet na PHP 7.4 (server Hosting90 hlásí PHP 7.4.33)
-- Po nahrání web spadl: `Call to undefined function array_is_list()` v `motogo-web-php/landing-gear-promo.php:30` (funkce je až od PHP 8.1). Majitel si na serveru pomohl sám (polyfill vložený do souboru na serveru přes ChatGPT + úprava configu/indexu) — **tyto ruční úpravy NEJSOU v repu; další nahrání z repa by web znovu shodilo.**
-- Nehlídaná volání v repu: `landing-gear-promo.php:30`, `pages/pujceni-obleceni.php:25` a `:53`. Ostatní výskyty (`i18n.php:372`, `supabase.php:599`, `scripts/*`) mají `function_exists` pojistku. Polyfilly `str_contains`/`str_starts_with` už jsou v `i18n.php:29–40` → přidat tam stejně `array_is_list` (a `str_ends_with`, pokud se někde použije).
-- Pak projít CELÝ web na kompatibilitu s PHP 7.4 (místní PHP je 8.3, `php -l` to neodhalí): funkce z 8.0+, `match`, `?->`, pojmenované argumenty, union/`mixed`/`static` typy, čárka za posledním parametrem v deklaraci, `throw` jako výraz, `::class` na objektu, constructor promotion. Hrubý grep 2. 12. nic dalšího nenašel, ale je potřeba to ověřit pořádně (ideálně PHP 7.4 binárkou nebo PHPCompatibility). Pravidlo zapsat do CLAUDE.md: web = PHP 7.4, dokud majitel nepotvrdí přepnutí hostingu na 8.x (v administraci nastavil 8.4, ale server dál běžel na 7.4).
-- Zeptat se majitele, co přesně na serveru ručně měnil (config, index), ať se to do repa promítne a nepřepíše.
-
-### A. Ikony na webu — překreslit (majitel: „výsměch“, „jako by to kreslilo dvouleté dítě“)
-- Týká se hlavně helmy/výbavy a motorky: dnes tenké čárové ikony 24×24 — motorka = dva kroužky + pár čar, helma = oblouk s čárkou. Na dlaždici „Půjčení výbavy“ na úvodní stránce je helma zvětšená na ~100 px a vypadá nejhůř.
-- Ikony jsou definované PĚTKRÁT zvlášť (stejné tvary zkopírované): `landing.php:204 lpIcon()`, `landing-trust.php:13/29`, `landing-info-dom.php:27 lpiIcon()`, `pages/katalog-v2-ui.php:10 kfIcon()`, `pages/pobocky-v2-ui.php:9 pbIcon()` (+ případně JS kopie v `js/landing-*.js`, `js/gear-rental*.js` — dohledat).
-- Záměr: jedna sdílená sada (jeden soubor) propracovaných ikon ve stylu loga/emblému — motorka (silueta s nádrží, sedlem, vidlicí, výfukem), helma (integrálka s hledím a větráním), bunda, kalhoty, rukavice, boty, kukla; plnější tvary (výplň + detail), čitelné v 20 px i ve 100 px; pro velkou dlaždici zvlášť detailnější varianta. Všech pět funkcí pak bere z jedné sady. Projít VŠECHNY ikony webu a vypsat slabé (majitel: „ne všechny jsou špatně“) — před/po snímky majiteli ke schválení, než se nasadí.
-- Bez změny rozložení a textů; jen grafika ikon.
-
-### B. Kalkulačka — výběr motorky nesmí být systémový rozbalovací seznam
-- `pages/katalog-calc.php:196` = nativní `<select id="kc-moto">` s `optgroup` (na Windows vypadá jako z roku 1998). Nahradit vlastním výběrem ve vzhledu webu, stejným jako výběr motorky v rezervačním formuláři (`pages/rezervace.php` + `js/pages-rezervace*.js` — dohledat komponentu a použít ji / její styl): fotka, název, kategorie, cena od, stav, vyhledání, ovládání klávesnicí, na mobilu spodní list. Logika kalkulačky (`js/landing-calc*.js`) beze změny — jen jiný ovladač nad stejnou hodnotou.
-- Při tom ověřit: v zimní uzavírce mají všechny motorky v seznamu popisek „under maintenance / v servisu“ — zavádějící; má být „volná od 26. 3.“ (zeptat se majitele na znění).
-
-### C. Ověřit po opravě 0
-- Na snímku z motogo24.com jsou u dvou ze tří karet blogu na úvodní stránce prázdné šedé plochy místo obrázků — zjistit, zda jde o pomalé načtení, nebo chybějící obrázky článků (`landing-sections.php:237`).
-- Pravidlo `.htaccess` pro starou adresu článku ověřit na ostrém serveru.
-
-Pořadí po resetu: 0 (PHP 7.4) → appka 5.0.3 → A + B (web vzhled) → QR platby a Fio → drobnosti.
-
-### Stav 2. 12. večer (po kontrole živých webů)
-- Majitel: hosting přepnul na PHP 8.4; .com opravil ručně (vlastní náhrada `array_is_list` s `function_exists` pojistkou + úpravy indexu/configu na serveru — přesné znění neznám).
-- Živě ověřeno 2. 12.: motogo24.com OK (úvod i katalog 200). **.fr, .nl, .pl: úvodní stránka 500** („Erreur serveur“), katalog 200 → stejná chyba `array_is_list` (běží tam ještě PHP 7.4). .de vracelo 503/301 (ověřit znovu). .cz a .es odsud nejdou ověřit (spojení přerušeno cestou).
-- OPRAVENO v repu (commit 357b1233): náhrada `array_is_list` v `motogo-web-php/i18n.php` (načítá se v index.php:59 před všemi stránkami). Soubor poslán majiteli k nahrání na všechny domény. Po nahrání ověřit úvodní stránky .fr/.nl/.pl/.de/.es/.cz.
-- Zbývá z bodu 0: kontrola celého webu na PHP 7.4 i 8.4 (místně jen 8.3), pravidlo do CLAUDE.md, zjistit, co je ručně změněno na serveru .com.
-- 2. 12.: majitel poslal svůj `config.php` ze serveru — od repa se lišil JEN náhradou `array_is_list` na začátku souboru; převzato do repa beze změny (config.php se načítá jako první). Náhrada v `i18n.php` zůstává jako druhá pojistka (obě hlídané `function_exists`). Co měnil v `index.php`, zatím nevím — až ho pošle, porovnat stejně.
+### 4. Drobnosti a dluhy — odhad 2 h
+- Majiteli k rozhodnutí: otázky k textům webu (`otazky/texty_webu.md`) a FAQ (`otazky/faq.md`); nesrovnalosti z auditu FAQ (AI asistent: faktura na firmu, zakázané země; velikosti výbavy ve formuláři vs sklad; kukla; mytí na samoobsluze vs VOP); stránka /pujcovna-motorek přesměrovaná na úvod (potvrdit).
+- Velín: výchozí kopie textů `velin/src/pages/cms/webTexts*.js` zarovnat s novými výchozími texty webu; `motogo-web-php/scripts/build_pages_cs.php` + `build_master_json.php` přegenerovat.
+- Text `rez.alert.minTimeDelivery` (končí „: + 6 hodin“) — opravit.
+- Edge `datova-schranka`: `btoa` na ne-Latin1 XML (odeslání přes API vždy spadne na ruční nahrání).
+- Deploy edge funkcí 28. 11. spadl na limitu GitHubu při stahování Supabase CLI (spuštěn znovu) — ověřit, že poslední běh je zelený; zvážit pevnou verzi CLI v `deploy-functions.yml`.
+- Workflow Slevomat padá (26. a 27. 11.) — prověřit.
+- `.htaccess` pravidlo pro starou adresu článku ověřit na ostrém serveru.
+- SEO: úvodní stránku 8–12 týdnů neměnit; první měření nejdřív 4 týdny po nahrání webu na .cz; majitel: nezávislé české odkazy (seznam 20 míst dostal 27. 11.).
