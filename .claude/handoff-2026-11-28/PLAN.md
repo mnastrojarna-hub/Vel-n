@@ -56,3 +56,9 @@ Stav k 28. 11. 2026 ráno, větev `claude/moto-go-mobile-conversion-gqg5qo`. Tat
 - Pravidlo `.htaccess` pro starou adresu článku ověřit na ostrém serveru.
 
 Pořadí po resetu: 0 (PHP 7.4) → appka 5.0.3 → A + B (web vzhled) → QR platby a Fio → drobnosti.
+
+### Stav 2. 12. večer (po kontrole živých webů)
+- Majitel: hosting přepnul na PHP 8.4; .com opravil ručně (vlastní náhrada `array_is_list` s `function_exists` pojistkou + úpravy indexu/configu na serveru — přesné znění neznám).
+- Živě ověřeno 2. 12.: motogo24.com OK (úvod i katalog 200). **.fr, .nl, .pl: úvodní stránka 500** („Erreur serveur“), katalog 200 → stejná chyba `array_is_list` (běží tam ještě PHP 7.4). .de vracelo 503/301 (ověřit znovu). .cz a .es odsud nejdou ověřit (spojení přerušeno cestou).
+- OPRAVENO v repu (commit 357b1233): náhrada `array_is_list` v `motogo-web-php/i18n.php` (načítá se v index.php:59 před všemi stránkami). Soubor poslán majiteli k nahrání na všechny domény. Po nahrání ověřit úvodní stránky .fr/.nl/.pl/.de/.es/.cz.
+- Zbývá z bodu 0: kontrola celého webu na PHP 7.4 i 8.4 (místně jen 8.3), pravidlo do CLAUDE.md, zjistit, co je ručně změněno na serveru .com.
