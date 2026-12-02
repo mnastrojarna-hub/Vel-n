@@ -48,3 +48,8 @@ Kroky:
 ## Stav 2. 12. pozdě večer
 - **1a ikony — první část HOTOVO:** nový sdílený soubor `motogo-web-php/icons-gear.php` (`mgGearIcons()`: moto, helmet, jacket, pants, gloves, boots, balaclava; obrys + poloprůhledná výplň) a zapojení do `lpIcon()` (landing.php), `lpIco2()` (landing-trust.php) a `pbIcon()` (pages/pobocky-v2-ui.php) přes `array_merge`. Ověřeno vykreslení (úvod, pobočky, katalog, výbava), PHP 7.4 scan 0. Majitel dostal balíček `web_ikony_2026-12-02.zip` (6 souborů vč. config.php a i18n.php) a snímky. Zbývá: reakce majitele na vzhled; inventura OSTATNÍCH ikon webu (lpiIcon, kfIcon, obrázkové ikony `gfx/ico-*.svg` na info stránkách, JS) a překreslení slabých.
 - Poučení k odhadům: majitel 2. 12. oprávněně odmítl odhad „3–4 h“ na ikony — samotné ikony zabraly desítky minut. Odhady dávat střízlivě a u malých věcí rovnou dělat.
+
+## Ikony — rozhodnutí majitele 2. 12. (dělat AŽ POZDĚJI, teď nic)
+- Vylepšené ikony nasadit VŠUDE na webu až po analýze: inventura všech ikon webu (i `lpiIcon`, `kfIcon`, obrázkové `gfx/ico-*.svg`, ikony v JS) → překreslit slabé ve stejném stylu jako `icons-gear.php` → snímky před/po majiteli.
+- Stejně prozkoumat APPKU: majitel si myslí, že staré slabé ikony (motorka, výbava) jsou i tam. Projít `lib/core/v2/icons/` (MgIcons) a starý vzhled, vypsat slabé, navrhnout náhrady; změna v OBOU stromech, patří do některé další verze (ne nutně 5.0.3 — zeptat se).
+- Odhady: u malých věcí neodhadovat a nevysvětlovat, rovnou udělat a ukázat.
