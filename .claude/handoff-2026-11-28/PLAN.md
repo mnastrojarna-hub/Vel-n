@@ -1,3 +1,34 @@
+# Plán pokračování — STAV 3. 12. 2026 odpoledne (tohle platí; starší text níže je historie)
+
+**Hotovo a na větvi `claude/moto-go-mobile-conversion-gqg5qo` (od merge #2238 nic v main):**
+- Web: ikony motorky/výbavy, vlastní výběr motorky v kalkulačce, opravy PHP 7.4 (+ `scripts/php74_scan.php`),
+  **platba QR kódem / převodem** pro poukaz, výbavu a doplatek úpravy (`bank-qr.php`, `js/bank-qr.js`,
+  `css/bank-qr.css`, `js/gear-rental-qr.js`, `js/pages-upravit-rezervaci-bank.js`, texty `bankqr.*` v 8 jazycích;
+  zkouška v prohlížeči `fioqr/web_shots/web_qr_test.js`, 23/23). Balíček pro majitele:
+  `scratchpad/web_upload5/web_motogo24_2026-12-03b.zip` (132 souborů od 9255ba70; smazat `data/oblasti.php`,
+  `pages/oblasti.php`, `pages/oblasti-detail.php`, vyprázdnit `.cache/pages`). Seznam = `git diff --name-only 9255ba70 -- motogo-web-php`.
+- Velín: záložka Finance → Banka (bez DB části jen klidné upozornění), popisek „doplatek (převod)“.
+- Edge: `fio-sync`, `qr-payment`, `process-payment` (pay_method:'bank') — zapojené, bez SQL spí (parity testy).
+- Appka: 5.0.3 (A–E), provozovatel, level-up, nové ikony motorky/výbavy (`mg_icon_paths.dart`, oba stromy).
+
+**Čeká na majitele:**
+1. „ano“ k SQL `fioqr/sql_final/20261130*.sql` (8 souborů, přehled `PREHLED_ZMEN.md`; 3. 12. znovu ověřeno:
+   2× aplikace beze změny schématu, 66 kontrol). Po „ano“: zkopírovat do `supabase/migrations/`, STATE_1–6 podle
+   `fioqr/sql_final/STATE_ZMENY.md`, CLAUDE.md odstavec, commit. Pořadí pro majitele: ano → merge → nahrát web.
+2. Po nasazení: ve Velínu → Finance → Banka zadat platnost tokenu a zarážku na dnešek; ověřit, že `FIO_API_TOKEN`
+   patří k účtu 2303580494/2010.
+3. Nahrát web na všechny domény; Search Console; Ctrl+F5 Velín; secret `SLEVOMAT_STORAGE_STATE` chybí (workflow padá).
+
+**Zbývá udělat (já):**
+- Appka: převzít závěrečnou zprávu agenta kalkulačky s přistavením (celé sady Android + iOS kopie, analyze,
+  `diff -rq` = 20, snímky `calc/shots/`) → commit → napsat majiteli „appka 5.0.3 k buildu“.
+- Po SQL naostro: smazat `_tests/legacy/*` a parity testy; QR u košíku e-shopu (zboží) zatím není (`bank_not_allowed`).
+- Dluhy: `datova-schranka` `btoa` na ne-Latin1 (oprava by začala opravdu odesílat přes API → jen se souhlasem
+  majitele); Velín `webTexts*.js` výchozí kopie + přegenerovat `lang/pages_cs.php`; ověřit `.htaccess` na produkci;
+  nakonec smazat tuhle složku.
+
+---
+
 # Plán pokračování (stav 2. 12. 2026 večer)
 
 Větev `claude/moto-go-mobile-conversion-gqg5qo`. Složka `.claude/handoff-2026-11-28/` je dočasná předávka (podklady: `fioqr/`, `calc/`, `otazky/`, `poznamky_session.md`) — po dokončení všeho smazat.
