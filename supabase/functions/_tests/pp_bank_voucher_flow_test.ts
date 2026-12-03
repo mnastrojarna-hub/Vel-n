@@ -72,8 +72,9 @@ T('poukaz převodem: neplatný kód, částka pod minimem, zboží e-shopu, SQL 
     eq([bad.status, (await bad.json()).discount_code], [409, 'NOPE'])
     const low: Response = await pf.handleWebShopCheckout(body({ voucher_amount: 10, is_print: false, amount: 10 }))
     eq([low.status, (await low.json()).code], [400, 'below_minimum'])
+    // zboží e-shopu má vlastní větev (pp_bank_goods_flow_test.ts); neexistující objednávka → 404, nic nevznikne
     const goods: Response = await pf.handleWebShopCheckout(body({ order_id: '99999999-2222-4333-8444-555555555555', kind: 'products' }))
-    eq([goods.status, (await goods.json()).code], [400, 'bank_not_allowed'])
+    eq(goods.status, 404)
     eq([w.db.rows('shop_orders').length, w.db.rows('bank_payment_requests').length, w.n.calls.length, stripeWorld().sessions.length], [0, 0, 0, 0])
   } finally { w.n.restore() }
   const n = setup(false)

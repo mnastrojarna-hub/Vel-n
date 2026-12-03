@@ -15,7 +15,7 @@ import { webBookingMiss, freeShopPlan, WEB_TXT } from './web-booking-guards.ts'
 import { CZK } from '../_shared/currency.ts'
 // Web 2026-11-30: dárkový poukaz QR kódem / převodem (`pay_method:'bank'`) — bank-shop.ts; založení
 // objednávky poukazu sdílí karta i převod (voucher-order.ts).
-import { bankVoucherCheckout } from './bank-shop.ts'
+import { bankProductCheckout, bankVoucherCheckout, cancelPendingBankOrder } from './bank-shop.ts'
 import { insertVoucherOrder } from './voucher-order.ts'
 
 // D1/D2 (2026-10-16): web (hosted Checkout) — zbytek rezervace / objednávky do 1 Kč se
@@ -517,6 +517,17 @@ async function handleWebProductCheckout(
   if (prevSess.action === 'refuse') return refuse(409, 'payment_in_progress', { order_id: orderId, session_id: prevSess.sessionId })
 
   const orderTotal = r2(Number(order.total) || 0)
+  // QR / převod (2026-12-03): objednávka čeká na platbu 7 dní, žádné dorovnání na minimum karty (platí se
+  // přesně); do 1 Kč běží odpuštění níže jako u karty. Výpůjčka výbavy přes objednávku (starý tok) jen kartou.
+  const payBank = webBody.pay_method === 'bank'
+  if (payBank && orderTotal > 1) {
+    if (order.payment_status !== 'pending' || order.status === 'cancelled') return refuse(409, 'wrong_status', {}, CS.wrong_status_shop)
+    const { data: gr } = await supabaseAdmin.from('gear_rentals').select('order_id').eq('order_id', orderId).maybeSingle()
+    if (gr) return refuse(400, 'bank_not_allowed', {}, 'Platbu převodem tady zvolit nelze. Objednávka se nezměnila.')
+    return await bankProductCheckout(supabaseAdmin, { orderId, total: orderTotal, locale: body.locale, origin: body.origin,
+      customerEmail: customerEmail || order.customer_email || '', customerName: customerName || order.customer_name || '' })
+  }
+  if (!payBank) await cancelPendingBankOrder(supabaseAdmin, orderId)
   // D2: cenu objednávky počítá server (create_web_shop_order) → do 1 Kč se neúčtuje, 1–15 Kč = 15 Kč.
   let shopRounding: { due: number; r: number } | null = null
   if (orderTotal > 0 && orderTotal < CARD_MIN) {
@@ -671,8 +682,7 @@ export async function handleWebShopCheckout(
   // libovolnou čekající objednávku. Web poukaz (poukazy-objednat.php) order_id
   // neposílá — voucher větev tak vždy zakládá VLASTNÍ novou objednávku.
   if (webBody.kind === 'products' || body.order_id) {
-    // QR / převod u zboží e-shopu je pozdější krok (rozhodnutí majitele 2026-11-27) — zatím jen karta.
-    if (webBody.pay_method === 'bank') return refuse(400, 'bank_not_allowed', {}, 'Platbu převodem lze zatím zvolit jen u dárkového poukazu. Objednávka se nezměnila.')
+    // QR / převod u zboží e-shopu (majitel 2026-12-03): větev `pay_method:'bank'` uvnitř handleWebProductCheckout.
     return await handleWebProductCheckout(body, webBody)
   }
 
