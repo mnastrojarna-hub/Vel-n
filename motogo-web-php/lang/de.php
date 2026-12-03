@@ -1836,6 +1836,8 @@ return [
     'bankqr.back' => 'Zurück',
     'bankqr.title' => 'Mit QR-Code oder Überweisung bezahlen',
     'bankqr.subVoucher' => 'Bestellung {n} — nach Zahlungseingang senden wir Ihnen den Gutschein per E-Mail.',
+    'bankqr.subOrder' => 'Bestellung {n} — wir bearbeiten sie sofort nach Zahlungseingang.',
+    'bankqr.qrNoteOrder' => 'Wir bearbeiten Ihre Bestellung sofort nach Zahlungseingang. Sie haben 7 Tage Zeit zu bezahlen.',
     'bankqr.subEdit' => 'Aufpreis für die Änderung der Reservierung #{n} — die Änderung führen wir sofort nach Zahlungseingang durch.',
     'bankqr.subGear' => 'Ausleihe #{n} — nach Zahlungseingang bestätigen wir sie per E-Mail.',
     'bankqr.amount' => 'Betrag',

@@ -90,7 +90,7 @@ $form = '<div class="gift-voucher-order gv-order">' .
         '</div>' .
     '</div>' .
 
-    bankQrChooserHtml('gv-pay', 'bankqr.qrNoteVoucher') .
+    bankQrChooserHtml('gv-pay', 'bankqr.qrNoteVoucher', true) .
 
     '<div class="dfcs"><div></div><div>' .
         '<button type="submit" id="gvSubmitBtn" class="btn btngreen">' . te('voucher.continueToPay') . '</button>' .
@@ -252,7 +252,7 @@ form.addEventListener("submit",function(e){
   .then(function(data){
     if(data.checkout_url){window.location.href=data.checkout_url;}
     else if(bank&&data.success&&data.pay_method==="bank"&&data.order_id){
-      try{sessionStorage.setItem("mg_bq_order_"+data.order_id,data.order_number||"");}catch(e){}
+      try{sessionStorage.setItem("mg_bq_order_"+data.order_id,data.order_number||"");sessionStorage.setItem("mg_bq_kind_"+data.order_id,"voucher");}catch(e){}
       window.location.href=data.confirm_url||(window.location.origin+"/potvrzeni?order_id="+encodeURIComponent(data.order_id)+"&flow=qr");
     }
     else if(bank&&data.code==="bank_unavailable"){

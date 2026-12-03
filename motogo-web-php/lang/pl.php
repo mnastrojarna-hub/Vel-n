@@ -1801,6 +1801,8 @@ return [
     'bankqr.back' => 'Wstecz',
     'bankqr.title' => 'Zapłać kodem QR lub przelewem',
     'bankqr.subVoucher' => 'Zamówienie {n} — po zaksięgowaniu wpłaty wyślemy voucher e-mailem.',
+    'bankqr.subOrder' => 'Zamówienie {n} — zrealizujemy je zaraz po zaksięgowaniu wpłaty.',
+    'bankqr.qrNoteOrder' => 'Zamówienie zrealizujemy zaraz po zaksięgowaniu wpłaty. Masz 7 dni na zapłatę.',
     'bankqr.subEdit' => 'Dopłata za zmianę rezerwacji #{n} — zmianę wprowadzimy zaraz po zaksięgowaniu wpłaty.',
     'bankqr.subGear' => 'Wypożyczenie #{n} — po zaksięgowaniu wpłaty potwierdzimy je e-mailem.',
     'bankqr.amount' => 'Kwota',

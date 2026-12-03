@@ -1838,6 +1838,8 @@ return [
     'bankqr.back' => 'Back',
     'bankqr.title' => 'Pay by QR code or bank transfer',
     'bankqr.subVoucher' => 'Order {n} — we e-mail your voucher as soon as the payment arrives.',
+    'bankqr.subOrder' => 'Order {n} — we process it as soon as the payment arrives.',
+    'bankqr.qrNoteOrder' => 'We process your order as soon as the payment arrives. You have 7 days to pay.',
     'bankqr.subEdit' => 'Surcharge for changing booking #{n} — we make the change as soon as the payment arrives.',
     'bankqr.subGear' => 'Rental #{n} — we confirm it by e-mail as soon as the payment arrives.',
     'bankqr.amount' => 'Amount',

@@ -8,11 +8,11 @@ Kód funkcí je už nasazený a **spí**: nové chování se zapne až těmito s
 | `20261130a1_fio_bank_state.sql` | Pohyby z banky dostanou nové údaje (s čím se spárovaly, proč ne, celý pohyb z banky, úkol „vrátit přeplatek“). Nová tabulka stavu synchronizace (poslední úspěch, chyba, platnost tokenů). Obsluha ve Velínu pohyby jen čte — měnit je jde jen tlačítky, vše se zapisuje do auditu. |
 | `20261130a2_fio_sync_rpcs.sql` | Zámek, aby neběžely dvě synchronizace naráz; pojistka proti ztracené platbě (když banka odpoví chybně, další běh si pohyby stáhne znovu za období; totéž jednou denně preventivně); upozornění e-mailem jen při změně stavu. **Tímto souborem se zapíná nové chování synchronizace.** |
 | `20261130a3_fio_admin_rpcs.sql` | Tlačítka pro Velín → Finance → Banka: spárovat platbu, ignorovat (s poznámkou), vrátit ke zpracování, odškrtnout vrácený přeplatek, zadat platnost tokenu, přehled stavu. |
-| `20261130b1_bank_payment_requests.sql` | Evidence „čekáme na převod“ pro dárkový poukaz a pro doplatek úpravy rezervace z webu. Variabilní symboly ze stejné řady jako rezervace (nikdy se nepotkají). |
+| `20261130b1_bank_payment_requests.sql` | Evidence „čekáme na převod“ pro objednávku e-shopu (zboží i dárkový poukaz) a pro doplatek úpravy rezervace z webu. Variabilní symboly ze stejné řady jako rezervace (nikdy se nepotkají). |
 | `20261130b2_bank_request_rpcs.sql` | Stav čekající platby pro web, zrušení zákazníkem, automatické vypršení. |
 | `20261130c_qr_hold_from_request.sql` | Lhůta 4 hodiny u QR rezervace se počítá od chvíle, kdy zákazník QR zvolil (dnes od založení rezervace). Po vypršení dostane storno e-mail (dnes nedostal nic). Dvě existující funkce — změněny jen řádky označené „QR“ (ověřeno porovnáním s živou verzí). |
 | `20261130d_fio_tick_health_and_schedule.sql` | Synchronizace **každou minutu** (dnes po 5 minutách) + hlídání: „synchronizace neběží 20 minut“ a platnost tokenu 30 / 14 / 7 / 3 / 1 / 0 dní předem (každé upozornění jednou, jen 8–20 h). |
-| `20261130e_bank_qr_email_templates.sql` | Tři e-mailové šablony (poukaz, doplatek úpravy, výpůjčka výbavy) — upravitelné ve Velínu. |
+| `20261130e_bank_qr_email_templates.sql` | Tři e-mailové šablony (objednávka e-shopu / poukaz, doplatek úpravy, výpůjčka výbavy) — upravitelné ve Velínu. |
 
 ## Co se změní pro zákazníky
 * QR rezervace (motorka i výbava): 4 hodiny od zvolení QR; potvrzení do minuty po připsání; po vypršení storno e-mail. Zaplatí-li pozdě a termín je volný, rezervace se sama obnoví a potvrdí.

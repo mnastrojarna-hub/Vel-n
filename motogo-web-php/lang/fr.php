@@ -1822,6 +1822,8 @@ return [
     'bankqr.back' => 'Retour',
     'bankqr.title' => 'Payez par QR code ou virement',
     'bankqr.subVoucher' => 'Commande {n} — dès réception du paiement, nous vous envoyons le bon par e-mail.',
+    'bankqr.subOrder' => 'Commande {n} — nous la traitons dès réception du paiement.',
+    'bankqr.qrNoteOrder' => 'Nous traitons votre commande dès réception du paiement. Vous avez 7 jours pour payer.',
     'bankqr.subEdit' => 'Supplément pour la modification de la réservation #{n} — nous effectuons la modification dès réception du paiement.',
     'bankqr.subGear' => 'Location #{n} — nous la confirmons par e-mail dès réception du paiement.',
     'bankqr.amount' => 'Montant',

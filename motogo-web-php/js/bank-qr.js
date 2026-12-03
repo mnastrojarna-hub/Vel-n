@@ -48,6 +48,7 @@
 
   B.picked = function (name, root) {
     var r = (root || d).querySelector('input[name="' + name + '"]:checked');
+    if (r && r.closest && r.closest('[data-bq-choose][hidden]')) return 'card';
     return r && r.value === 'bank' ? 'bank' : 'card';
   };
   B.pickCard = function (name, root) {
@@ -175,18 +176,21 @@
     });
   };
 
-  /* Potvrzovací stránka (/potvrzeni?order_id=…&flow=qr): poukaz čeká na převod.
+  /* Potvrzovací stránka (/potvrzeni?order_id=…&flow=qr): objednávka e-shopu / poukaz čeká na převod.
      true = panel převzal stránku; false = běžný postup stránky (zaplaceno / nic nečeká / nedostupné). */
   B.confirmOrder = function (el, orderId) {
     return B.edge('qr-payment', { action: 'request', order_id: orderId, locale: CFG.lang }).then(function (x) {
       if (!x || !x.success || !x.status || x.status === 'none' || x.status === 'paid' || !x.vs) return false;
-      var n = '';
-      try { n = sessionStorage.getItem('mg_bq_order_' + orderId) || ''; } catch (e) {}
+      var n = '', voucher = false;
+      try {
+        n = sessionStorage.getItem('mg_bq_order_' + orderId) || '';
+        voucher = sessionStorage.getItem('mg_bq_kind_' + orderId) === 'voucher';
+      } catch (e) {}
       var box = d.createElement('div');
       box.className = 'confirm-page bq-confirm';
       el.innerHTML = '';
       el.appendChild(box);
-      var ctl = B.mount(box, x, { sub: sub(T.subVoucher, n), mailed: true });
+      var ctl = B.mount(box, x, { sub: sub(voucher ? T.subVoucher : (T.subOrder || T.subVoucher), n), mailed: true });
       function paid() {
         var u = new URL(location.href);
         u.searchParams.delete('flow');
@@ -198,13 +202,24 @@
         return false;
       }
       if (apply(x.status)) return true;
-      // „expired“: poukaz jde zaplatit i potom (platba se uzná) → údaje zůstávají, hlídá se dál
+      // „expired“: objednávku jde zaplatit i potom (platba se uzná) → údaje zůstávají, hlídá se dál
       ctl.watch(B.watch(function () {
         return B.rpc('get_bank_payment_request', { p_order_id: orderId });
       }, function (r) { return apply(r && r.data && r.data.status); }));
       return true;
     }).catch(function () { return false; });
   };
+
+  /* Skrytá volba ([data-bq-gate]) se ukáže, až server platbu převodem pro objednávky umí. */
+  function gate() {
+    var els = d.querySelectorAll('[data-bq-choose][data-bq-gate]');
+    if (!els.length) return;
+    B.rpc('get_bank_payment_request', {}).then(function (r) {
+      if (!r.ok) return;
+      for (var i = 0; i < els.length; i++) els[i].removeAttribute('hidden');
+    });
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', gate); else gate();
 
   w.MGBankQR = B;
 })(window, document);

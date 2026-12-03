@@ -1878,6 +1878,8 @@ return [
     'bankqr.back' => 'Zpět',
     'bankqr.title' => 'Zaplaťte QR kódem nebo převodem',
     'bankqr.subVoucher' => 'Objednávka {n} — po připsání platby vám poukaz pošleme e-mailem.',
+    'bankqr.subOrder' => 'Objednávka {n} — vyřídíme ji hned po připsání platby.',
+    'bankqr.qrNoteOrder' => 'Objednávku vyřídíme hned po připsání platby. Na zaplacení máte 7 dní.',
     'bankqr.subEdit' => 'Doplatek za úpravu rezervace #{n} — úpravu provedeme hned po připsání platby.',
     'bankqr.subGear' => 'Výpůjčka #{n} — po připsání platby vám ji potvrdíme e-mailem.',
     'bankqr.amount' => 'Částka',

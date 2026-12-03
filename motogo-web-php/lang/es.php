@@ -1823,6 +1823,8 @@ return [
     'bankqr.back' => 'Atrás',
     'bankqr.title' => 'Paga con código QR o transferencia',
     'bankqr.subVoucher' => 'Pedido {n} — en cuanto llegue el pago te enviamos el vale por correo.',
+    'bankqr.subOrder' => 'Pedido {n} — lo tramitamos en cuanto llegue el pago.',
+    'bankqr.qrNoteOrder' => 'Tramitamos tu pedido en cuanto llegue el pago. Tienes 7 días para pagar.',
     'bankqr.subEdit' => 'Suplemento por el cambio de la reserva #{n} — hacemos el cambio en cuanto llegue el pago.',
     'bankqr.subGear' => 'Alquiler #{n} — lo confirmamos por correo en cuanto llegue el pago.',
     'bankqr.amount' => 'Importe',

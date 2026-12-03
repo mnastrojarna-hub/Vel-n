@@ -1801,6 +1801,8 @@ return [
     'bankqr.back' => 'Terug',
     'bankqr.title' => 'Betaal met QR-code of overschrijving',
     'bankqr.subVoucher' => 'Bestelling {n} — zodra de betaling binnen is, mailen we je de bon.',
+    'bankqr.subOrder' => 'Bestelling {n} — we verwerken deze zodra de betaling binnen is.',
+    'bankqr.qrNoteOrder' => 'We verwerken je bestelling zodra de betaling binnen is. Je hebt 7 dagen om te betalen.',
     'bankqr.subEdit' => 'Toeslag voor het wijzigen van reservering #{n} — we voeren de wijziging door zodra de betaling binnen is.',
     'bankqr.subGear' => 'Verhuur #{n} — we bevestigen per e-mail zodra de betaling binnen is.',
     'bankqr.amount' => 'Bedrag',

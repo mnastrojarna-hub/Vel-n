@@ -1,5 +1,5 @@
 <?php
-// Platba QR kódem / převodem — společný panel pro dárkový poukaz, výpůjčku výbavy a doplatek
+// Platba QR kódem / převodem — společný panel pro e-shop, dárkový poukaz, výpůjčku výbavy a doplatek
 // úpravy rezervace (js/bank-qr.js, css/bank-qr.css). Platební údaje (VS, částka, účet, IBAN, lhůta)
 // vrací vždy server (edge qr-payment / process-payment); na stránce nejsou nikde natvrdo.
 // Texty: lang/*.php, klíče bankqr.*  (PHP 7.4+).
@@ -8,7 +8,7 @@ function bankQrTexts() {
     $keys = ['chooseTitle', 'card', 'cardNote', 'qr', 'qrNoteGear', 'qrNoteVoucher', 'qrNoteEdit', 'back', 'title',
         'subVoucher', 'subEdit', 'subGear', 'amount', 'account', 'bank', 'vs', 'copy', 'copied', 'vsWarn', 'qrHint',
         'waiting', 'instant', 'mailed', 'paidVoucher', 'paidEdit', 'expired', 'cancelled', 'failed', 'unavailable',
-        'payCard', 'cancelBtn', 'showBooking', 'error', 'payBtn', 'foreign', 'notStarted'];
+        'payCard', 'cancelBtn', 'showBooking', 'error', 'payBtn', 'foreign', 'notStarted', 'subOrder', 'qrNoteOrder'];
     $out = [];
     foreach ($keys as $k) {
         $out[$k] = t('bankqr.' . $k);
@@ -31,10 +31,12 @@ function bankQrAssets() {
 }
 
 // Volba „kartou / QR kódem“ (vzhled jako u rezervace motorky). $noteKey = bankqr.qrNote*.
-function bankQrChooserHtml($name, $noteKey) {
+// $gate = true: volba je skrytá, dokud server platbu převodem pro objednávky neumí (bank-qr.js
+// ověří jedním dotazem) — do té doby stránka platí kartou jako dosud.
+function bankQrChooserHtml($name, $noteKey, $gate = false) {
     $e = function ($k) { return htmlspecialchars(t($k), ENT_QUOTES, 'UTF-8'); };
     $n = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
-    return '<div class="rez-pay-method bq-choose" data-bq-choose>'
+    return '<div class="rez-pay-method bq-choose" data-bq-choose' . ($gate ? ' data-bq-gate hidden' : '') . '>'
         . '<div class="rez-pay-method-title">' . $e('bankqr.chooseTitle') . '</div>'
         . '<label class="rez-pay-opt"><input type="radio" name="' . $n . '" value="card" checked>'
         . '<span class="rez-pay-opt-body"><strong>' . $e('bankqr.card') . '</strong><small>' . $e('bankqr.cardNote') . '</small></span></label>'
