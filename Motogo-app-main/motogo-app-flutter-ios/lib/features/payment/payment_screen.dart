@@ -39,6 +39,8 @@ import '../../core/paid_change_queue.dart';
 import '../../core/paid_change_apply.dart' show applyExtrasOnce, applyGearOnce, gearColumnsOf;
 import '../../core/offline_guard.dart' show OfflineGuard;
 import 'card_minimum.dart';
+import 'gear_add_change.dart';
+import '../reservations/gear/gear_add_texts.dart' show gearAddRefusal;
 import 'net_error.dart';
 import 'paid_change_api.dart' show piIdFromClientSecret;
 import 'paid_change_outcomes.dart';
@@ -258,6 +260,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   // -- Helpers --
 
   bool get _isNewBooking => _ctx == null;
+
+  /// Doplatek za „Přidat kus" k výpůjčce jen výbavy (`gear_add_change.dart`):
+  /// kus, e-mail i doklad zapisuje / posílá VÝHRADNĚ server po platbě.
+  bool get _isGearAdd => isGearAddChange(_ctx?.pendingEditChanges);
   String get _stripeType => _ctx?.flowType.name ?? 'booking';
 
   /// Druh platby pro texty a akce chybových stavů.
@@ -349,6 +355,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     if (_ctx?.flowType != PaymentFlowType.extension) return null;
     final src = _ctx?.pendingEditChanges;
     if (src == null || src.isEmpty) return null;
+    // „Přidat kus" (výpůjčka výbavy): server uzná JEN `_gear_add`, `_base`,
+    // `new_total` — žádné sloupce rezervace.
+    final gearAdd = gearAddChangePayload(src);
+    if (gearAdd != null) return gearAdd;
     // Výměna motorky: kompaktní `_swap` metadata → webhook provede COMMIT
     // server-side, i když je appka po platbě zabita (pojistka k `_swap_commit`).
     final swapCommit = src['_swap_commit'];
@@ -1482,6 +1492,24 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   PaymentOutcome _editSuccessOutcome(AppTranslations tr, {PickupInfo? pickup}) {
     final cc = _cardFor(_ctx?.amount ?? 0);
     final extra = roundingLine(tr, cc);
+    // „Přidat kus": co přibylo (kus zapsal server, potvrzení s dokladem posílá on).
+    final add = _isGearAdd ? gearAddItemOf(_ctx?.pendingEditChanges) : null;
+    if (add != null) {
+      final item = {'item': add.label, 'size': add.size};
+      return PaymentOutcome(
+        title: tr.tr('gearAddPaidDoneTitle'),
+        subtitle: cc.isWaive
+            ? '${tr.trArgs('gearAddDone', item)} ${tr.tr('gearAddDoneMail')}'
+            : tr.trArgs('gearAddPaidDone', item),
+        lines: [
+          if (cc.charge > 0)
+            PaymentOutcomeLine('💳', '${_ctx?.label ?? ''}: ${Money.czk(cc.charge)}'),
+          if (extra != null) extra,
+        ],
+        ctaLabel: tr.tr('successCta'),
+        ctaRoute: Routes.reservations,
+      );
+    }
     return PaymentOutcome(
       pickup: pickup,
       title: tr.tr(cc.isWaive ? 'confirmed' : 'paid'),

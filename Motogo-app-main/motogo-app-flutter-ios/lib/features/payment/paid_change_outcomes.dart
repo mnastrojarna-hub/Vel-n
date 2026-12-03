@@ -7,6 +7,7 @@ import '../../core/paid_change_queue.dart';
 import '../../core/payment_pending_marker.dart' show PaymentMarkerKind;
 import '../../core/router.dart';
 import 'card_minimum.dart';
+import 'gear_add_change.dart' show gearAddFailKey;
 import 'payment_provider.dart';
 
 /// Texty a výsledkové stavy zaplacené výměny / úpravy (D6, D5 — bez kontaktů,
@@ -14,6 +15,9 @@ import 'payment_provider.dart';
 
 /// Důvod trvalého selhání (kód serveru) → věta s příčinou.
 String paidChangeReasonText(AppTranslations tr, String? reason) {
+  // Zaplacený kus výbavy už nešel přidat (vyprodáno, jiná cena, kus už je…).
+  final gearAdd = gearAddFailKey(reason);
+  if (gearAdd != null) return tr.tr(gearAdd);
   final key = switch (reason) {
     'new_moto_unavailable' || 'moto_unavailable' => 'pdFailTaken',
     // rezervace mezitím zrušená / ukončená (extension-apply: booking_cancelled / booking_completed)
@@ -87,11 +91,15 @@ PaymentOutcome completingOutcome(
 /// zmařila jiná rezervace (motorka mezitím obsazená): „Vybrat jinou motorku"
 /// (záložka Výměna) nebo „Ponechat současnou motorku" (detail rezervace).
 PaymentOutcome changeFailedOutcome(AppTranslations tr,
-    {required bool swap, required String bookingId, required PaidChangeResult r, required double charge}) {
+    {required bool swap,
+    required String bookingId,
+    required PaidChangeResult r,
+    required double charge,
+    String? title}) {
   final offerOther = swap && isTakenReason(r.reason);
   return PaymentOutcome(
     kind: PaymentOutcomeKind.failed,
-    title: paidChangeFailureTitle(tr, swap: swap, reason: r.reason),
+    title: title ?? paidChangeFailureTitle(tr, swap: swap, reason: r.reason),
     subtitle: paidChangeFailureText(tr, reason: r.reason, refund: r.refund, amount: r.amount ?? charge),
     ctaLabel: tr.tr(offerOther ? 'pdPickOtherMoto' : 'psOpenReservation'),
     ctaRoute: offerOther ? swapPickRoute(bookingId) : '/reservations/$bookingId',

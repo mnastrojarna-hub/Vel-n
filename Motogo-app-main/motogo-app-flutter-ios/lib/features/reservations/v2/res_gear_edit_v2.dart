@@ -16,7 +16,8 @@ import 'res_status_v2.dart';
 
 /// Úprava výpůjčky výbavy ve v2 vzhledu (stav a akce drží
 /// `GearEditScreen`): tmavá kompaktní hlavička, souhrn kusů, Velikosti,
-/// Odebrat kus, Termín na webu, přidání kusu přes kontakt, storno.
+/// Odebrat kus, Přidat kus (když ho server nabízí, jinak přidání přes
+/// kontakt), Termín na webu, storno.
 class ResGearEditV2 extends StatelessWidget {
   final GearEditData data;
   final GearEditActions actions;
@@ -43,6 +44,7 @@ class ResGearEditV2 extends StatelessWidget {
         if (d.closedNote != null) pad(GearNoteBox(text: d.closedNote!)),
         if (d.sizes != null) pad(ResGearSizesV2(data: d, actions: actions)),
         if (d.removeItems != null) pad(_remove(context, tr)),
+        if (d.addSection != null) d.addSection!,
         if (d.datesWeb)
           pad(MgCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -56,7 +58,7 @@ class ResGearEditV2 extends StatelessWidget {
               Text(tr.tr('gearEditDatesWebHint'), style: MgType.small.copyWith(color: MgColors.lead)),
             ]),
           )),
-        if (d.datesWeb) pad(GearNoteBox(text: tr.tr('gearAddItemContact'))),
+        if (d.datesWeb && !d.addOn) pad(GearNoteBox(text: tr.tr('gearAddItemContact'))),
         if (d.canCancel)
           pad(MgBtnDestructive(
             key: const ValueKey('gear-edit-cancel'),

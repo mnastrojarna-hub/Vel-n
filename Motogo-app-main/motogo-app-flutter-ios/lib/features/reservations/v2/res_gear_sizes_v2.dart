@@ -55,7 +55,7 @@ class ResGearSizesV2 extends StatelessWidget {
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final s in r.sizes)
-              _Chip(
+              ResGearSizeChipV2(
                 key: ValueKey('gear-size-${r.key}-$s'),
                 label: s,
                 selected: r.selected == s,
@@ -83,13 +83,14 @@ class ResGearSizesV2 extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
+/// Čip velikosti (sdílí ho i sekce „Přidat kus“, `res_gear_add_v2.dart`).
+class ResGearSizeChipV2 extends StatelessWidget {
   final String label;
   final bool selected;
   final bool soldOut;
   final String soldOutLabel;
   final VoidCallback? onTap;
-  const _Chip({super.key, required this.label, required this.selected, required this.soldOut, required this.soldOutLabel, this.onTap});
+  const ResGearSizeChipV2({super.key, required this.label, required this.selected, required this.soldOut, required this.soldOutLabel, this.onTap});
 
   @override
   Widget build(BuildContext context) {

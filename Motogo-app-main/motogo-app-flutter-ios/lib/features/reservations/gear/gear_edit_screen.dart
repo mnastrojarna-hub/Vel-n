@@ -11,6 +11,7 @@ import '../../gear_rental/gear_quote.dart' show gearNormSize, gearSizeFree;
 import '../reservation_models.dart';
 import '../v2/res_gear_edit_v2.dart';
 import '../widgets/res_cancel_dialog.dart';
+import 'gear_add_section.dart';
 import 'gear_booking_api.dart';
 import 'gear_edit_api.dart';
 import 'gear_edit_view.dart';
@@ -18,9 +19,10 @@ import 'gear_links.dart';
 import 'gear_models.dart';
 
 /// Úprava výpůjčky JEN výbavy (oba vzhledy): velikosti zdarma, odebrání
-/// kusu (náhled vratky ze serveru), změna termínu na webu, storno. Žádný
-/// přímý update řádku — jen RPC (gear_edit_api.dart). Termín: appka zatím
-/// neumí zaplatit doplatek gear změny (GEAR_RENTAL_APP_EDIT.md §6) → web.
+/// kusu (náhled vratky ze serveru), přidání dalšího druhu (`GearAddSection`,
+/// jen když ho server nabízí), změna termínu na webu, storno. Žádný přímý
+/// update řádku — jen RPC (gear_edit_api.dart). Termín: appka zatím neumí
+/// zaplatit doplatek změny termínu (GEAR_RENTAL_APP_EDIT.md §6) → web.
 class GearEditScreen extends ConsumerStatefulWidget {
   final Reservation res;
   final VoidCallback onBack;
@@ -40,6 +42,9 @@ class _GearEditState extends ConsumerState<GearEditScreen> {
   String? _err;
   String? _pick;
   final Map<String, Object?> _prev = {};
+  /// Stav sekce „Přidat kus“ přežije překreslení i přepnutí vzhledu.
+  final _addKey = GlobalKey(debugLabel: 'gear-add-section');
+  bool _addOn = false;
 
   Reservation get res => widget.res;
 
@@ -223,6 +228,15 @@ class _GearEditState extends ConsumerState<GearEditScreen> {
       removeOk: removeOk,
       datesWeb: gearDatesEditable(res),
       canCancel: gearCancelAllowed(res),
+      addSection: GearAddSection(
+        key: _addKey,
+        res: res,
+        onChanged: _afterChange,
+        onAvailable: (on) {
+          if (mounted && on != _addOn) setState(() => _addOn = on);
+        },
+      ),
+      addOn: _addOn,
     );
     final actions = GearEditActions(
       onBack: widget.onBack,

@@ -20,7 +20,8 @@ extension _PaymentChanges on _PaymentScreenState {
     final swap = pending['_swap_commit'];
     final cc = _cardFor(_amount);
     Map<String, dynamic>? cols;
-    if (swap is! Map) {
+    // „Přidat kus" zapisuje jen server — žádné sloupce pro klientský zápis.
+    if (swap is! Map && !_isGearAdd) {
       cols = {for (final e in pending.entries) if (!e.key.startsWith('_')) e.key: e.value};
       // Cenu s dorovnáním drží server (card_rounding) — klient ji nepřepisuje.
       if (cc.rounding != 0) cols.remove('total_price');
@@ -140,7 +141,11 @@ extension _PaymentChanges on _PaymentScreenState {
       case PaidChangeStatus.failed:
         await PaidChangeQueue.acknowledge(key);
         _goResult(changeFailedOutcome(tr,
-            swap: _isSwap, bookingId: bid, r: r, charge: cc.charge.toDouble()));
+            swap: _isSwap,
+            bookingId: bid,
+            r: r,
+            charge: cc.charge.toDouble(),
+            title: _isGearAdd ? tr.tr('gearAddPaidFailTitle') : null));
       case PaidChangeStatus.notPaid:
         _goResult(PaymentOutcome(
           kind: PaymentOutcomeKind.failed,
@@ -169,8 +174,9 @@ extension _PaymentChanges on _PaymentScreenState {
 
   /// Změna je zapsaná → výsledek „hotovo" (+ „K vyzvednutí").
   Future<void> _showChangeDone(AppTranslations tr, String? bid, {String? newMotoId}) async {
-    if (bid != null && !_isSwap && !_waivedApplied) {
-      // Úprava (ne výměna — tu rozesílá RPC sama): e-mail + doklady.
+    if (bid != null && !_isSwap && !_waivedApplied && !_isGearAdd) {
+      // Úprava (ne výměna — tu rozesílá RPC sama; přidaný kus výbavy i jeho
+      // e-mail s dokladem řeší server): e-mail + doklady.
       EmailService.sendBookingModified(bid);
       InvoiceService.generateAdvanceInvoice(bid, _cardFor(_amount).charge.toDouble());
       InvoiceService.generateBookingDocs(bid);
