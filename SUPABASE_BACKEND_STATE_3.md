@@ -5,6 +5,20 @@
 
 ## 4. RPC FUNKCE (callable z frontendu)
 
+### Platby QR / převodem všude + dokončení Fio (2026-12-03, `20261130a1–e`, schváleno majitelem 2026-12-03, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16 s kopií živého schématu: 2× aplikováno bez rozdílu, 66 kontrol)
+
+| Funkce | Popis |
+|--------|-------|
+| `fio_sync_begin()` / `fio_sync_end(...)` / `fio_claim_transactions(...)` | Jen service_role. Zámek běhu synchronizace (`fio_sync_state.lease_until`), zápis výsledku běhu, zamknutí pohybů ke zpracování (`claimed_until`). **Existence `fio_sync_begin` zapíná nové chování edge `fio-sync`** (bez ní běží původní). |
+| `_fio_ops_mail(...)` / `fio_health_alerts()` | Jen service_role. Upozornění obsluze: výpadek synchronizace, blížící se konec platnosti tokenu (prahy se pamatují ve `fio_sync_state`). |
+| `_next_bank_vs()` / `create_bank_payment_request(p_kind, p_amount, p_booking_id, p_order_id, p_hold_minutes, …)` / `expire_bank_payment_requests()` | Jen service_role. VS z `booking_vs_seq`; založení požadavku (opakované volání vrací čekající — `reused`); vypršení volá `fio_sync_tick` každou minutu. |
+| `get_bank_payment_request(p_request_id, p_booking_id, p_order_id) → jsonb` | anon / authenticated. Stav požadavku pro čekací obrazovku webu; podle `request_id` / `order_id` stačí znalost UUID (jen VS, částka, stav), podle `booking_id` jen vlastník nebo admin. Web podle její existence ukazuje volbu QR u e-shopu a poukazu. |
+| `cancel_bank_payment_request(p_request_id, p_note)` | Vlastník rezervace / admin / server. Zruší čekající požadavek (objednávku ruší jen admin / server). |
+| `admin_fio_pair_transaction` / `admin_fio_ignore_transaction` / `admin_fio_reopen_transaction` / `admin_fio_ack_followup` / `admin_fio_set_token_expiry` / `admin_fio_overview` | Velín → Finance → Banka (jen admin, audit v `admin_audit_log`): ruční spárování pohybu s cílem, ignorování, znovuotevření, potvrzení dořešení, platnost tokenu, přehled stavu. |
+| `set_booking_qr_payment(...)` | **UPDATE:** zapisuje `bookings.qr_requested_at` (jen poprvé) a vrací `expires_at`. |
+| `auto_cancel_expired_pending()` | **UPDATE:** QR rezervace se ruší 4 h od volby QR (`qr_requested_at`), ne od vzniku; zákazník dostane storno e-mail. |
+| `fio_sync_tick()` | **UPDATE:** navíc `expire_bank_payment_requests()` + `fio_health_alerts()`, timeout volání edge 55 s; cron každou minutu. |
+
 ### Změna provozovatele — vystavitel dokladu (2026-11-29, `20261129a_invoices_issuer_snapshot.sql`, schváleno majitelem, APLIKUJE AUTO-DEPLOY po merge; ověřeno na lokálním PG16 se živým schématem a živými řádky: 2× bez chyby, 2. běh nic nemění)
 
 Žádná nová RPC volatelná z frontendu; jediná nová funkce je triggerová.
