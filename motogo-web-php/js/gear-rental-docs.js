@@ -38,7 +38,9 @@
     var k = type + (side ? '-' + side : '');
     return '<div class="gr-slot' + (done ? ' is-done' : '') + '" data-slot="' + k + '"><span class="gr-slot-t">' + esc(label) + '</span>' +
       '<label class="gr-slot-btn"><input type="file" class="gr-file" accept="image/*,application/pdf" data-type="' + type + '" data-side="' + (side || '') + '">' +
-      '<span>' + esc(done ? T.docs_again : T.docs_pick) + '</span></label><span class="gr-slot-s" data-st aria-live="polite">' + (done ? '✔ ' + esc(T.docs_done) : '') + '</span></div>';
+      '<span>' + esc(done ? T.docs_again : T.docs_pick) + '</span></label>' +
+      '<button type="button" class="gr-slot-btn gr-slot-cam" data-cam data-type="' + type + '" data-side="' + (side || '') + '" data-label="' + esc(label) + '" hidden>' + esc(T.docs_cam) + '</button>' +
+      '<span class="gr-slot-s" data-st aria-live="polite">' + (done ? '✔ ' + esc(T.docs_done) : '') + '</span></div>';
   }
   function adultMax() {
     var t = G.K.today();
@@ -107,18 +109,37 @@
         return;
       }
       if (!t.files || !t.files[0]) return;
-      var type = t.getAttribute('data-type'), side = t.getAttribute('data-side') || '', k = type + (side ? '-' + side : '');
-      var sl = q('[data-slot="' + k + '"]', sec), stt = q('[data-st]', sl), file = t.files[0];
+      send(t.getAttribute('data-type'), t.getAttribute('data-side') || '', payload(t.files[0])).then(function () { t.value = ''; });
+    });
+    // Nahrání jednoho dokladu (soubor i fotka z kamery jdou stejnou cestou)
+    function send(type, side, pp) {
+      var k = type + (side ? '-' + side : ''), sl = q('[data-slot="' + k + '"]', sec), stt = q('[data-st]', sl);
       sl.classList.remove('is-done', 'is-bad'); stt.textContent = T.docs_busy; say('');
-      payload(file).then(function (p) {
+      return pp.then(function (p) {
         return G.edge('save-verification-document', { booking_id: o.id, doc_type: type, image_base64: p.b, mindee_status: 'failed', mime: p.mime, doc_side: side || null }, true);
       }).then(function (r) {
         if (!(r && r.success && r.document_id)) throw new Error('save');
         up[k] = true; sl.classList.add('is-done'); stt.textContent = '✔ ' + T.docs_done;
-        q('.gr-slot-btn span', sl).textContent = T.docs_again;
+        q('.gr-slot-btn span', sl).textContent = camOn ? T.docs_file : T.docs_again;
       }).catch(function () {
         delete up[k]; sl.classList.add('is-bad'); stt.textContent = T.docs_err;
-      }).then(function () { t.value = ''; });
+      });
+    }
+    // Počítač s kamerou: vedle výběru souboru i „Vyfotit kamerou“ (gear-rental-cam.js)
+    var camOn = false;
+    if (G.camAvailable) G.camAvailable().then(function (yes) {
+      if (!yes) return;
+      camOn = true;
+      Array.prototype.forEach.call(sec.querySelectorAll('[data-cam]'), function (b) { b.hidden = false; });
+      Array.prototype.forEach.call(sec.querySelectorAll('label.gr-slot-btn span'), function (x) { x.textContent = T.docs_file; });
+    });
+    sec.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-cam]') : null;
+      if (!b) return;
+      say('');
+      G.camOpen(b.getAttribute('data-label')).then(function (url) {
+        if (url) send(b.getAttribute('data-type'), b.getAttribute('data-side') || '', Promise.resolve({ b: url, mime: 'image/jpeg' }));
+      }, function () { say(T.cam_err); });
     });
     q('[data-gr-dsend]', sec).addEventListener('click', function () {
       var b = this, dob = q('#gr-dob', sec), hasFiles = !!q('.gr-slots', sec);
