@@ -5,6 +5,10 @@
 
 ## 4. RPC FUNKCE (callable z frontendu)
 
+### Texty zpráv v aplikaci vedou do aplikace (2026-12-03, `20261203a_app_messages_point_to_app.sql`, schváleno majitelem 2026-12-03, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16: 2× aplikováno, 2. běh nic nemění)
+
+- `trg_send_booking_modified_email()`, `confirm_booking_surcharge(...)`, `customer_remove_gear_item(...)` — beze změny logiky, podpisu, vlastníka i práv; změněn JEN text zprávy do `admin_messages` („Rezervace upravena“ / přijatý doplatek): místo „…najdete v e-mailu / poslali jsme e-mailem“ odkazuje do aplikace (záložka Rezervace; Profil → Faktury a vyúčtování / Dokumenty a smlouvy) a dodává, že kopie šla i e-mailem. Nové funkce píšící takovou zprávu používají stejné znění.
+
 ### Platby QR / převodem všude + dokončení Fio (2026-12-03, `20261130a1–e`, schváleno majitelem 2026-12-03, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16 s kopií živého schématu: 2× aplikováno bez rozdílu, 66 kontrol)
 
 | Funkce | Popis |
