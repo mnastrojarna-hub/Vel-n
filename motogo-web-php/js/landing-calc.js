@@ -80,12 +80,14 @@
       h += '<optgroup label="' + K.esc(g.l) + '">';
       list.forEach(function (m) {
         var tag = m.un ? ' · ' + T.moto_unavail : (m.st === 'maintenance' ? ' · ' + T.moto_maint : '');
-        h += '<option value="' + K.esc(m.id) + '"' + (m.un ? ' disabled' : '') + '>' + K.esc(m.m + (m.from > 0 ? ' — ' + K.tpl(T.from, { price: X.money(m.from) }) : '') + tag) + '</option>';
+        var pr = m.from > 0 ? K.tpl(T.from, { price: X.money(m.from) }) : '';
+        // data-* čte vlastní výběr motorky (js/landing-calc-picker.js); text zůstává pro čtečky a bez JS
+        h += '<option value="' + K.esc(m.id) + '"' + (m.un ? ' disabled' : '') + ' data-n="' + K.esc(m.m) + '" data-p="' + K.esc(pr) + '" data-t="' + K.esc(tag.replace(/^ · /, '')) + '" data-i="' + K.esc(m.img || '') + '">' + K.esc(m.m + (pr ? ' — ' + pr : '') + tag) + '</option>';
       });
       h += '</optgroup>';
     });
     E.sel.innerHTML = h;
-    E.sel.value = S.moto;
+    E.sel.value = S.moto; if (K.pickSync) K.pickSync();
   }
   function changed() { S.note = ''; S.live = true; if (K.dvCheck) K.dvCheck(X); check(); if (!S.start && ready()) jump(); load(); render(); }
   function setBranch(v) {
@@ -99,7 +101,7 @@
     var m = by[id];
     S.moto = m && !m.un ? id : '';
     if (S.moto && !inB(m)) { setBranch(''); }
-    E.sel.value = S.moto;
+    E.sel.value = S.moto; if (K.pickSync) K.pickSync();
     changed();
   }
   // 1. klik = hotový termín na 1 den (u motorky s minimem N dní rovnou N dní, jsou-li volné);
