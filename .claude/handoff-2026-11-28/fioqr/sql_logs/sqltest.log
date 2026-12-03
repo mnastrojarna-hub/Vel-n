@@ -1,0 +1,263 @@
+Output format is unaligned.
+CREATE FUNCTION
+CREATE FUNCTION
+t
+
+SET
+DELETE 0
+DELETE 0
+DELETE 0
+DELETE 0
+DELETE 0
+DELETE 0
+DELETE 0
+DELETE 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 5
+INSERT 0 1
+INSERT 0 6
+UPDATE 1
+SET
+== 1 bank_payment_requests: create / reuse / supersede / expire (service_role only)
+BEGIN
+SET
+{"role":"service_role"}
+COMMIT
+ok: request for an order created, 8-digit VS 10000001
+ok: voucher request expires in exactly 7 days
+ok: same order again → same request, same VS (no second mail)
+ok: change request: 60 minutes, another VS
+ok: different change → the previous pending request is cancelled (one pending per booking)
+ok: unpaid booking / zero amount refused
+ok: VS unique across requests and bookings
+== 2 rights: anon / customer / stranger / owner
+ok: server-only functions are not executable by anon / authenticated
+ok: bank tables: anon nothing, authenticated SELECT only (rows filtered by RLS)
+BEGIN
+SET
+{"role":"anon"}
+ROLLBACK
+ok: anon: order status by UUID yes, booking no
+BEGIN
+SET
+{"sub":"b0000000-0000-0000-0000-00000000000b","role":"authenticated"}
+ROLLBACK
+ok: another customer: no request, no cancel, no admin RPC, sees no bank rows
+BEGIN
+SET
+{"sub":"a0000000-0000-0000-0000-00000000000a","role":"authenticated"}
+COMMIT
+ok: owner polls his change request (no payload leaked)
+ok: owner cancels his change request; cannot cancel an order request; note is fixed
+== 3 expiry of requests with the clock
+
+ok: voucher request still valid one minute before 7 days
+
+ok: after 7 days the request is expired, the order row is untouched (later payment still honoured)
+
+== 4 admin RPCs + audit; direct writes impossible
+BEGIN
+SET
+{"sub":"d0000000-0000-0000-0000-00000000000d","role":"authenticated"}
+DO
+COMMIT
+ok: ignore: note mandatory, only unresolved incoming movements
+ok: pair: target validated, outgoing refused
+ok: reopen / ack follow-up / token dates
+ok: admin cannot INSERT / UPDATE / DELETE bank rows directly (permission denied on all four tables)
+ok: admin reads movements, state and requests
+ok: paired movement is back in the queue with the manual target and the admin id
+ok: reopened / follow-up ticked off
+ok: six audited actions, all with the admin id
+ok: overview: state, counts, days left
+== 5 claim: one process per movement
+BEGIN
+SET
+{"role":"service_role"}
+COMMIT
+ok: claims new rows + the legacy error row once; a second run gets nothing
+
+BEGIN
+SET
+COMMIT
+ok: a claim expires after 150 s (crashed run); claim by id; limit respected
+UPDATE 4
+UPDATE 1
+ok: an error row that was already retried is not claimed again
+
+== 6 run lease + failure / recovery alarms (state changes only)
+UPDATE 1
+DELETE 0
+DELETE 0
+ok: second run is refused while the first holds the lease
+
+ok: lease of a crashed run expires by itself (180 s)
+ok: end releases the lease
+ok: before go-live (never OK, no token date): three failures → one log row, NO mail
+ok: success: state reset, IBAN stored, recovery logged once, period download requested after the 3-run outage, still no mail
+ok: HTTP 409 (bank limit) is not a failure
+{"success": true, "failures": 1}
+{"success": true, "failures": 2}
+ok: two failures: no mail yet
+{"success": true, "failures": 3}
+ok: third failure: one alarm mail; HTTP 500 explained as invalid / expired token
+{"success": true, "failures": 4}
+{"success": true, "failures": 5}
+{"success": true, "failures": 6}
+{"success": true, "failures": 7}
+{"success": true, "failures": 8}
+{"success": true, "failures": 9}
+{"success": true, "failures": 10}
+{"success": true, "failures": 11}
+{"success": true, "failures": 12}
+{"success": true, "failures": 13}
+{"success": true, "failures": 14}
+{"success": true, "failures": 15}
+{"success": true, "failures": 16}
+{"success": true, "failures": 17}
+{"success": true, "failures": 18}
+{"success": true, "failures": 19}
+{"success": true, "failures": 20}
+{"success": true, "failures": 21}
+{"success": true, "failures": 22}
+{"success": true, "failures": 23}
+{"success": true, "failures": 24}
+{"success": true, "failures": 25}
+{"success": true, "failures": 26}
+{"success": true, "failures": 27}
+{"success": true, "failures": 28}
+{"success": true, "failures": 29}
+{"success": true, "failures": 30}
+{"success": true, "failures": 31}
+{"success": true, "failures": 32}
+{"success": true, "failures": 33}
+{"success": true, "failures": 34}
+{"success": true, "failures": 35}
+{"success": true, "failures": 36}
+{"success": true, "failures": 37}
+{"success": true, "failures": 38}
+{"success": true, "failures": 39}
+{"success": true, "failures": 40}
+{"success": true, "failures": 41}
+{"success": true, "failures": 42}
+{"success": true, "failures": 43}
+ok: 40 more failing runs: no further mail, no further log row
+
+{"success": true, "failures": 44}
+ok: reminder after 24 hours
+{"success": true}
+ok: recovery mail once
+{"success": true}
+{"success": true}
+ok: account mismatch: one mail a day
+
+{"success": true}
+ok: account mismatch repeated the next day
+{"success": true}
+ok: matching account clears the state (and overview stays admin-only for the postgres role without JWT)
+== 7 period download (reconcile): after a lost download, daily, bounded tries
+UPDATE 1
+
+UPDATE 1
+ok: nothing pending, daily check done → last
+{"success": true, "failures": 1}
+ok: invalid bank answer → next run downloads the last 5 days by period
+{"skipped": "rate_limited", "success": true}
+{"success": true, "failures": 2}
+{"success": true, "failures": 3}
+{"success": true, "failures": 4}
+ok: after 3 failed period downloads a day the runs fall back to last (409 does not count)
+{"success": true}
+
+ok: pending recovery is retried the next day
+{"success": true}
+ok: period stored → recovery finished
+
+ok: daily check not before 3:00
+{"success": true}
+
+ok: daily check once after 3:00
+{"success": true}
+ok: not twice a day
+{"success": true}
+UPDATE 1
+ok: period never reaches before the first successful sync (no import of old movements at go-live)
+{"success": true}
+== 8 health alerts in SQL: sync not running, token expiry thresholds
+DELETE 7
+DELETE 8
+UPDATE 1
+
+UPDATE 1
+
+ok: 19 minutes without success: quiet
+UPDATE 1
+
+
+ok: 21 minutes without success: one mail + one log row
+UPDATE 1
+
+ok: no „not running“ mail while the edge function itself reports failures
+UPDATE 1
+DELETE 1
+
+
+ok: no token mail at night
+
+
+
+ok: read token 31 days: nothing; payment token 10 days: threshold 14 once
+
+
+
+
+
+
+
+
+
+
+
+
+ok: thresholds 14 / 7 / 3 / 1 / 0 for the payment token and 30 for the read token — each exactly once
+
+
+ok: expired token is not repeated daily (6 token mails in total); the „not running“ alarm is repeated once per 24 h while it lasts
+BEGIN
+SET
+{"sub":"d0000000-0000-0000-0000-00000000000d","role":"authenticated"}
+COMMIT
+ok: new dates reset the thresholds
+
+ok: far-away dates: quiet
+== 9 QR hold from the QR choice + cancellation mail; tick
+DELETE 11
+
+BEGIN
+SET
+{"role":"service_role"}
+COMMIT
+ok: QR chosen 4.5 h after the booking was created: 4 hours from NOW
+
+BEGIN
+SET
+COMMIT
+ok: choosing QR again does not extend the limit
+
+UPDATE 1
+SET
+
+SET
+ok: QR chosen 5 min ago survives (created 4.5 h ago); QR chosen 4 h 05 ago cancelled; card booking older than 4 h cancelled as today; app booking 15 min untouched
+ok: cancellation mail only for the expired QR booking (card web booking none, as today)
+
+SET
+
+SET
+ok: and it is cancelled exactly 4 h after the QR choice, with the mail (the app booking gets its mail as today)
+DELETE 3
+
+ok: tick calls the edge function once with a 55 s timeout
+ok: cron every minute
+ALL SQL CHECKS PASSED

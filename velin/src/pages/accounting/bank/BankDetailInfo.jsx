@@ -13,6 +13,7 @@ const AUDIT = {
   fio_transaction_ignored: 'Ignorováno',
   fio_transaction_reopened: 'Vráceno ke zpracování',
   fio_transaction_followup_acked: 'Přeplatek označen jako vrácený',
+  fio_followup_done: 'Přeplatek označen jako vrácený',
   fio_followup_acked: 'Přeplatek označen jako vrácený',
 }
 const TARGET_WORD = { booking: 'rezervace', surcharge: 'doplatek rezervace', order: 'objednávka', request: 'požadavek na platbu' }
