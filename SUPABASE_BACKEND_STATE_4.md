@@ -5,6 +5,10 @@
 
 ## 5. TRIGGERY
 
+### „Přidat kus“ k výpůjčce výbavy (2026-12-04, `20261204a–c`)
+
+Beze změny definic. Doplnit k poznámce o stopách v `debug_log` (source `trg_booking_modified_email`): přidání kusu (`_gear_add_write`) používá stejnou stopu jako odebrání (`via:'gear_remove'`) s `op:'gear_add'`; po zápisu ji přejmenuje na akci `gear_post_queued` (`via:'gear_add'`).
+
 ### Změna provozovatele — vystavitel dokladu (2026-11-29, `20261129a_invoices_issuer_snapshot.sql`, APLIKUJE AUTO-DEPLOY po merge)
 **Pořadí BEFORE INSERT triggerů na `invoices` (podle jména):** `trg_cap_refund_to_paid` → `trg_invoices_stamp_issuer`. Na sebe nezávislé.
 
