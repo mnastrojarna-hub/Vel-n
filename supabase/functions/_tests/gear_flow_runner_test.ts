@@ -9,8 +9,9 @@ const MAPPED = (() => { try { return import.meta.resolve('https://esm.sh/@supaba
 const CAN_RUN = (() => { try { return Deno.permissions.querySync({ name: 'run' }).state === 'granted' } catch { return false } })()
 const FLOW_FILES = ['./gear_flow_test.ts', './gear_payment_flow_test.ts', './gear_refund_flow_test.ts',
   './pp_charges_flow_test.ts', // + verify:charges (2026-11-05): částky process-payment (appka, intent)
-  './pp_currency_flow_test.ts'] // + verify:charges (2026-11-07): předchozí doplatek v cizí měně se nezapíše
-const FLOW_MIN = 8 + 9 + 5 + 10 + 1 // počet flow testů v FLOW_FILES (ubyl-li by některý, runner selže); +2 oprava i2 (cena 0: spodní mez, setup session)
+  './pp_currency_flow_test.ts', // + verify:charges (2026-11-07): předchozí doplatek v cizí měně se nezapíše
+  './gear_add_payment_flow_test.ts'] // + „Přidat kus“ k výpůjčce výbavy (2026-12-04): platba doplatku v appce
+const FLOW_MIN = 8 + 9 + 5 + 10 + 1 + 6 // počet flow testů v FLOW_FILES (ubyl-li by některý, runner selže); +2 oprava i2 (cena 0: spodní mez, setup session)
 
 Deno.test({ name: 'gear flow testy celých handlerů (podproces s import mapou gear-flow-map.json)', ignore: MAPPED || !CAN_RUN, fn: async () => {
   const p = (f: string) => new URL(f, import.meta.url).pathname

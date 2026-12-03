@@ -47,6 +47,10 @@ BEGIN
   ELSIF b.status = 'pending' AND b.payment_status = 'unpaid' THEN v_mode := 'unpaid';
   ELSE RETURN jsonb_build_object('error', 'not_editable');
   END IF;
+  -- přidání = nový prodej → jen když je půjčení výbavy zapnuté (Velín → Půjčení oblečení)
+  IF COALESCE((SELECT value->>'enabled' FROM app_settings WHERE key = 'gear_rental'), 'true') = 'false' THEN
+    RETURN jsonb_build_object('error', 'disabled');
+  END IF;
 
   IF NOT (v_key = ANY (ARRAY['helmet', 'jacket', 'pants', 'gloves', 'boots'])) THEN
     RETURN jsonb_build_object('error', 'bad_item', 'key', v_key);
@@ -55,10 +59,6 @@ BEGIN
     'jacket', NULLIF(btrim(b.jacket_size), ''), 'pants', NULLIF(btrim(b.pants_size), ''),
     'gloves', NULLIF(btrim(b.gloves_size), ''), 'boots', NULLIF(btrim(b.boots_size), '')));
   IF v_from ? v_key THEN RETURN jsonb_build_object('error', 'already_has_item', 'key', v_key); END IF;
-  -- přidání = nový prodej → jen když je půjčení výbavy zapnuté (Velín → Půjčení oblečení)
-  IF COALESCE((SELECT value->>'enabled' FROM app_settings WHERE key = 'gear_rental'), 'true') = 'false' THEN
-    RETURN jsonb_build_object('error', 'disabled');
-  END IF;
   SELECT * INTO r FROM gear_rental_prices WHERE key = v_key AND kind = 'item' AND is_active;
   IF NOT FOUND THEN RETURN jsonb_build_object('error', 'bad_item', 'key', v_key); END IF;
 
@@ -145,7 +145,8 @@ BEGIN
     'list_price_per_day', r.price_per_day, 'forms_set', v_best_set, 'set_key', v_set_key, 'set_label', v_set_label,
     'days', v_days, 'charged_days', v_chg, 'surcharge', GREATEST(0, v_best * v_chg),
     'old_total', COALESCE(b.total_price, 0), 'status', b.status, 'payment_status', b.payment_status,
-    'qr_pending', v_mode = 'unpaid' AND b.payment_method::text IN ('bank_transfer', 'qr'));
+    -- nezaplacený koncept s už zvolenou platbou převodem / QR: částka k úhradě se změnila
+    'qr_pending', v_mode = 'unpaid' AND b.qr_requested_at IS NOT NULL);
 END $$;
 
 REVOKE ALL ON FUNCTION public._gear_add_calc(uuid, text, text, boolean, boolean) FROM PUBLIC, anon, authenticated;

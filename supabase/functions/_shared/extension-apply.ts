@@ -10,6 +10,7 @@ import type { ApplyArgs, ApplyResult, Sb } from './extension-apply-types.ts'
 import { chgDigest, isMissingFunction, logDebug, otherPaymentEntry, round2 } from './extension-apply-types.ts'
 import { applyColumnChange } from './extension-apply-columns.ts'
 import { applyGear } from './extension-apply-gear.ts'
+import { applyGearAdd, gearAddOf } from './extension-apply-gear-add.ts'
 import { roundingFixup } from './extension-apply-rounding.ts'
 
 export type { ApplyArgs, ApplyResult, Sb } from './extension-apply-types.ts'
@@ -35,6 +36,9 @@ export async function applyPaidExtension(sb: Sb, args: ApplyArgs): Promise<Apply
     return await commitSwap(sb, args, { m: swap.m, d: swap.d, t: swap.t })
   }
   const hash = await chgDigest(args.chg)
+  // „Přidat kus“ k výpůjčce výbavy (2026-12-04): jen čistý payload `_gear_add` → apply_paid_gear_add.
+  const add = gearAddOf(a)
+  if (add) return await applyGearAdd(sb, args, add, hash)
   const gear = a._gear as { sizes?: Record<string, unknown> } | undefined
   if (gear && typeof gear === 'object') return await applyGear(sb, args, gear.sizes || {}, hash)
   return await applyColumnChange(sb, a, args, srv, hash)
