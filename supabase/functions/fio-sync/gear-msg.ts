@@ -12,16 +12,17 @@ const LOCALE: Record<string, string> = {
   cs: 'cs-CZ', en: 'en-GB', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', nl: 'nl-NL', pl: 'pl-PL', uk: 'uk-UA',
 }
 
-// {n} = číslo rezervace, {p} = termín
+// {n} = číslo rezervace, {p} = termín. Text vede DO appky (majitel 2026-12-03: appka je hlavní
+// kanál, e-mail pojistka) — názvy míst = popisky appky (navReservations / invoices / contracts).
 const MSG: Record<string, string> = {
-  cs: 'Tvoje výpůjčka výbavy #{n} ({p}) je zaplacená a potvrzená. Potvrzení a doklady ti posíláme e-mailem.',
-  en: 'Your gear rental #{n} ({p}) is paid and confirmed. We are sending you the confirmation and documents by e-mail.',
-  de: 'Deine Ausrüstungsmiete #{n} ({p}) ist bezahlt und bestätigt. Die Bestätigung und die Unterlagen schicken wir dir per E-Mail.',
-  es: 'Tu alquiler de equipamiento #{n} ({p}) está pagado y confirmado. Te enviamos la confirmación y los documentos por correo electrónico.',
-  fr: 'Ta location d’équipement #{n} ({p}) est payée et confirmée. Nous t’envoyons la confirmation et les documents par e-mail.',
-  nl: 'Je huur van uitrusting #{n} ({p}) is betaald en bevestigd. De bevestiging en de documenten sturen we je per e-mail.',
-  pl: 'Twoje wypożyczenie odzieży #{n} ({p}) jest opłacone i potwierdzone. Potwierdzenie i dokumenty wyślemy Ci e-mailem.',
-  uk: 'Твою оренду спорядження #{n} ({p}) оплачено й підтверджено. Підтвердження та документи надішлемо тобі електронною поштою.',
+  cs: 'Tvoje výpůjčka výbavy #{n} ({p}) je zaplacená a potvrzená. Najdeš ji v záložce Rezervace; doklad a smlouvu v Profilu → Faktury a vyúčtování a Dokumenty a smlouvy. Kopii ti posíláme i e-mailem.',
+  en: 'Your gear rental #{n} ({p}) is paid and confirmed. You will find it under Reservations; the receipt and the contract are in Profile → Invoices and Documents & contracts. We are also sending you a copy by e-mail.',
+  de: 'Deine Ausrüstungsmiete #{n} ({p}) ist bezahlt und bestätigt. Du findest sie unter Reservierungen; Beleg und Vertrag im Profil → Rechnungen und Dokumente & Verträge. Eine Kopie schicken wir dir auch per E-Mail.',
+  es: 'Tu alquiler de equipamiento #{n} ({p}) está pagado y confirmado. Lo encontrarás en Reservas; el justificante y el contrato, en Perfil → Facturas y Documentos y contratos. También te enviamos una copia por correo electrónico.',
+  fr: 'Ta location d’équipement #{n} ({p}) est payée et confirmée. Tu la trouveras dans Réservations ; le justificatif et le contrat dans Profil → Factures et Documents et contrats. Nous t’en envoyons aussi une copie par e-mail.',
+  nl: 'Je huur van uitrusting #{n} ({p}) is betaald en bevestigd. Je vindt hem onder Reserveringen; het betalingsbewijs en het contract onder Profiel → Facturen en Documenten en contracten. Een kopie sturen we je ook per e-mail.',
+  pl: 'Twoje wypożyczenie odzieży #{n} ({p}) jest opłacone i potwierdzone. Znajdziesz je w zakładce Rezerwacje; dokument i umowę w Profilu → Faktury oraz Dokumenty i umowy. Kopię wysyłamy Ci też e-mailem.',
+  uk: 'Твою оренду спорядження #{n} ({p}) оплачено й підтверджено. Знайдеш її у вкладці Бронювання; документ про оплату й договір — у Профілі → Рахунки та розрахунки і Документи та договори. Копію надсилаємо тобі також електронною поштою.',
 }
 
 /** Kalendářní datum rezervace (uložené jako půlnoc UTC) v místním formátu jazyka. */
