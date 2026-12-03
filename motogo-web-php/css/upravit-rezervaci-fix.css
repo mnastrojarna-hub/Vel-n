@@ -41,3 +41,20 @@
 #edit-rez-app .erez-gear-remove-item.active{border-color:#c92a2a;background:#fff0f0;color:#8a1c1c;text-decoration:line-through}
 #edit-rez-app .erez-gear-remove-item .muted{font-weight:500}
 #edit-rez-app .edit-rez-price-summary .erez-loc-calc-row{display:flex;justify-content:space-between;gap:.6rem}
+
+/* Výpůjčka výbavy — záložka „Přidat kus“ (js/pages-upravit-rezervaci-gearbk-add*.js) */
+#edit-rez-app .erez-gadd-kinds{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0 .4rem}
+#edit-rez-app .erez-gadd-kind{font-family:inherit;font-size:.92rem;font-weight:700;padding:.65rem .95rem;border-radius:14px;border:1.5px solid #d4e8e0;background:#fff;color:#1a2e22;cursor:pointer;min-height:44px;max-width:100%;overflow-wrap:anywhere;text-align:left}
+#edit-rez-app .erez-gadd-kind.active{border-color:#0d6e0d;background:#e9fbe8;box-shadow:0 0 0 2px rgba(116,251,113,.35)}
+#edit-rez-app .erez-gadd-kind .muted{font-weight:500;white-space:nowrap}
+#edit-rez-app .erez-gadd-why{font-size:.85rem;margin:.45rem 0 0;line-height:1.45}
+#edit-rez-app .erez-gadd-msg{margin:.8rem 0 0}
+#edit-rez-app .erez-gadd-sur strong{font-size:1.1rem}
+#edit-rez-app .erez-gadd-notes{font-size:.88rem;line-height:1.45;margin-top:.45rem}
+#edit-rez-app .erez-gadd-row>span{min-width:0;overflow-wrap:anywhere}
+#edit-rez-app .erez-gadd-row>strong{white-space:nowrap;text-align:right}
+#edit-rez-app .erez-gadd-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
+#edit-rez-app .erez-gadd-outcome .erez-gadd-btns{justify-content:flex-start}
+#edit-rez-app .erez-gadd-outcome--done h3{color:#0d6e0d}
+#edit-rez-app .erez-gadd-qr{margin-top:1rem}
+#edit-rez-app .erez-gadd-qrnote{font-weight:700;color:#1a2e22;background:#fff8e1;border:1px solid #ffe08a;border-radius:10px;padding:.7rem 1rem;margin:0 0 .8rem}
