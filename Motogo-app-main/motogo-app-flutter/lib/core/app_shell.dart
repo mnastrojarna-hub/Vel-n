@@ -10,7 +10,7 @@ import 'shell_banner.dart';
 import 'shell_fab_layer.dart';
 import 'shell_paid_listener.dart';
 import 'shell_tab_action.dart';
-import '../features/messages/messages_provider.dart';
+import 'fresh_marks.dart';
 import 'widgets/mg_back.dart';
 import 'widgets/moto_fx.dart';
 
@@ -52,7 +52,15 @@ class AppShell extends ConsumerWidget {
 
     // Unread messages badge count — nepřečtená oznámení (admin_messages.read);
     // dřívější počet vláken se nikdy neobnovil a přečtení nešlo „odkliknout“.
-    final unreadCount = ref.watch(adminUnreadCountProvider);
+    // + nové faktury a dokumenty (Profil se otevírá z Domů); Rezervace = nová
+    // rezervace od poslední návštěvy (fresh_marks.dart).
+    final unreadCount = ref.watch(profileBadgeProvider);
+    final freshBookings = ref.watch(freshMarksProvider.select((c) => c.bookings)) > 0;
+    final marks = ref.read(freshMarksProvider.notifier)..poke();
+    // Seznam rezervací je nahoře → jeho položky platí za viděné.
+    if (freshBookings && location == Routes.reservations) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => marks.markSeen(FreshKind.bookings));
+    }
 
     // When the keyboard is open we must NOT let this outer shell Scaffold
     // resize for the bottom inset — the inner screen Scaffolds (chat, profile,
@@ -193,6 +201,20 @@ class AppShell extends ConsumerWidget {
                                         unreadCount > 9 ? '9+' : '$unreadCount',
                                         style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.white),
                                       ),
+                                    ),
+                                  ),
+                                ),
+                              if (i == 2 && freshBookings)
+                                Positioned(
+                                  right: -4,
+                                  top: -2,
+                                  child: Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: MotoGoColors.red,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.white, width: 1.5),
                                     ),
                                   ),
                                 ),

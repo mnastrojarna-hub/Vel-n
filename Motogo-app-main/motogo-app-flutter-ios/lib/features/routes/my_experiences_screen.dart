@@ -26,7 +26,7 @@ import '../../core/widgets/error_feedback.dart';
 import '../../core/widgets/state_views.dart';
 import '../../core/widgets/mg_nav_controls.dart';
 import '../../core/v2/flag/v2_scope.dart';
-import '../messages/messages_provider.dart' show adminUnreadCountProvider;
+import '../../core/fresh_marks.dart';
 import 'v2/rides/moje_view_v2.dart';
 import 'v2/rides/ride_dialogs_v2.dart';
 
@@ -82,7 +82,7 @@ class _MyExperiencesScreenState extends ConsumerState<MyExperiencesScreen> {
         active: st.active,
         history: st.history,
         rec: ref.watch(rideRecorderProvider),
-        unread: ref.watch(adminUnreadCountProvider),
+        unread: ref.watch(profileBadgeProvider),
         onBack: () => context.backOr('/routes'),
         onRefresh: _refresh,
         onNavTab: (i) => mojeNavTab(context, ref, i),

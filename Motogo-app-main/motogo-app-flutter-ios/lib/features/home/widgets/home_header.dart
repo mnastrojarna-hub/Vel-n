@@ -9,7 +9,7 @@ import '../../../core/widgets/logo_header.dart';
 import '../../../core/widgets/moto_fx.dart';
 import '../../auth/auth_provider.dart';
 import '../../loyalty/loyalty_provider.dart';
-import '../../messages/messages_provider.dart' show adminUnreadCountProvider;
+import '../../../core/fresh_marks.dart';
 import '../nickname_provider.dart';
 import 'menu_line.dart';
 
@@ -22,7 +22,7 @@ class HomeHeader extends ConsumerWidget {
     final profile = ref.watch(profileProvider);
     // Nepřečtená oznámení — stejný počet jako odznak na Domů a u „Zprávy“ v menu
     // (zadání majitele 2026-10-01: odznak musí svítit i na tlačítku menu).
-    final unread = ref.watch(adminUnreadCountProvider);
+    final unread = ref.watch(profileBadgeProvider);
 
     return Container(
       padding: EdgeInsets.fromLTRB(
