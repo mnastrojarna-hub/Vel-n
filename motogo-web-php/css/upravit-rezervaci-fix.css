@@ -47,10 +47,11 @@
 #edit-rez-app .erez-gadd-kind{font-family:inherit;font-size:.92rem;font-weight:700;padding:.65rem .95rem;border-radius:14px;border:1.5px solid #d4e8e0;background:#fff;color:#1a2e22;cursor:pointer;min-height:44px;max-width:100%;overflow-wrap:anywhere;text-align:left}
 #edit-rez-app .erez-gadd-kind.active{border-color:#0d6e0d;background:#e9fbe8;box-shadow:0 0 0 2px rgba(116,251,113,.35)}
 #edit-rez-app .erez-gadd-kind .muted{font-weight:500;white-space:nowrap}
-#edit-rez-app .erez-gadd-why{font-size:.85rem;margin:.45rem 0 0;line-height:1.45}
+#edit-rez-app .erez-gadd-why{font-size:.85rem;margin:.45rem 0 .7rem;line-height:1.45}
 #edit-rez-app .erez-gadd-msg{margin:.8rem 0 0}
 #edit-rez-app .erez-gadd-sur strong{font-size:1.1rem}
 #edit-rez-app .erez-gadd-notes{font-size:.88rem;line-height:1.45;margin-top:.45rem}
+#edit-rez-app #erez-gadd-cta{margin-top:.9rem}
 #edit-rez-app .erez-gadd-row>span{min-width:0;overflow-wrap:anywhere}
 #edit-rez-app .erez-gadd-row>strong{white-space:nowrap;text-align:right}
 #edit-rez-app .erez-gadd-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}

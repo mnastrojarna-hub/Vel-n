@@ -35,8 +35,10 @@
   }
   function readMark(id) {
     try {
-      var m = JSON.parse(localStorage.getItem(KEY + id) || 'null');
-      return m && m.sid && m.ts && Date.now() - m.ts < MAX_AGE ? m : null;
+      var raw = localStorage.getItem(KEY + id), m = raw ? JSON.parse(raw) : null;
+      if (m && m.sid && m.ts && Date.now() - m.ts < MAX_AGE) return m;
+      if (raw) localStorage.removeItem(KEY + id); // stará / nečitelná značka
+      return null;
     } catch (e) { return null; }
   }
   async function token() {

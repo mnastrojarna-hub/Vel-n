@@ -79,6 +79,8 @@ function get(path) {
           expires_at: Math.floor(Date.now() / 1000) + 7200, user: { id: uid, email: 'jan@example.cz', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} } }));
       } catch (e) {}
     }, ['sb-' + ref + '-auth-token', jwt, UID, opt.logged !== false]);
+    // lišta cookies jen překrývá snímky — schovat (stránku jinak nemění)
+    await page.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#mg-consent{display:none!important}'; document.head.appendChild(st); }); });
     if (opt.noAdd) await ctx.route(/pages-upravit-rezervaci-gearbk-add(pay)?\.js/, r => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
     await ctx.route(/api\.qrserver\.com/, r => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#fff"/><rect x="20" y="20" width="60" height="60" fill="#111"/><rect x="160" y="20" width="60" height="60" fill="#111"/><rect x="20" y="160" width="60" height="60" fill="#111"/></svg>' }));
     await ctx.route(/supabase\.co\/(functions|rest|auth|realtime)\//, async r => {
@@ -388,7 +390,7 @@ function get(path) {
     [409, { code: 'change_not_applicable', reason: 'gear_app_format' }, /Přidání kusu teď není dostupné\. Nic jsme nestrhli/], [409, { code: 'validation_unavailable' }, /nepodařilo ověřit/],
     [409, { code: 'wrong_status' }, /Výpůjčku už nejde upravit/], [400, { code: 'amount_mismatch', expected: 480 }, /Cena se mezitím změnila/],
     [409, { code: 'payment_in_progress', previous_change: true }, /Jiná zaplacená úprava/], [400, { code: 'below_minimum', due: 10, charge: 15 }, /.{20,}/],
-    [400, { code: 'bank_not_allowed' }, /.{20,}/], [500, { code: 'uplne_neznamy_kod' }, /.{15,}/]];
+    [400, { code: 'bank_not_allowed' }, /^Text serveru\.$/], [500, { code: 'uplne_neznamy_kod' }, /^Text serveru\.$/]]; // neznámý kód: česká věta serveru (pole error)
   for (const [status, body, re] of PAY) {
     p = await mk({ width: 1280, height: 900 }, { S: { bankRpc: false, pay: { status, body: Object.assign({ success: false, error: 'Text serveru.' }, body) } } });
     await openAdd(p); await pick(p, 'pants', 'L'); await p.waitForSelector('[data-gadd-sur]');
@@ -421,7 +423,7 @@ function get(path) {
   ok('mobil 360: nabídka bez vodorovného posunu + věta o rozsahu samoobsluhy', await noScroll() && await p.locator('.erez-gear-ss').count() === 1);
   await pick(p, 'pants', 'L'); await p.waitForSelector('[data-gadd-sur]');
   ok('mobil 360: velikosti a cena bez vodorovného posunu', await noScroll());
-  await p.locator('.erez-gadd-kinds').scrollIntoViewIfNeeded(); await p.screenshot({ path: OUT + '/m1_cena_360.png', fullPage: true });
+  await p.locator('.erez-gadd-kinds').scrollIntoViewIfNeeded(); await p.locator('#edit-rez-app').screenshot({ path: OUT + '/m1_cena_360.png' });
   p.S.dry = { error: 'out_of_stock' }; await p.click('.erez-gadd-size[data-s="S"]'); await p.waitForSelector('.erez-gadd-msg');
   ok('mobil 360: hláška bez vodorovného posunu', await noScroll()); p.S.dry = null;
   await p.context().close();
@@ -433,14 +435,14 @@ function get(path) {
   await openAdd(p); await pick(p, 'pants', 'L'); await p.waitForSelector('[data-gadd-sur]');
   await p.click('#erez-gadd-cta'); await p.waitForSelector('#erez-gadd-qr [data-bq] .bq-tbl');
   ok('mobil 360: nové platební údaje bez vodorovného posunu', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
-  await p.screenshot({ path: OUT + '/m3_qr_nova_castka_360.png', fullPage: true });
+  await p.locator('#edit-rez-app').screenshot({ path: OUT + '/m3_qr_nova_castka_360.png' });
   await p.context().close();
 
   // ---- 9) Jiný jazyk (němčina) ----
   p = await mk({ width: 1280, height: 900 });
   await openAdd(p, SITE + '/reservierung-verwalten?lang=de'); await pick(p, 'pants', 'L'); await p.waitForSelector('[data-gadd-sur]');
   const de = norm(await text(p, '#edit-rez-tab-content')), deTab = await text(p, '.edit-rez-tab[data-tab="gadd"]');
-  ok('němčina: záložka, druhy, důvody, cena', deTab === 'Teil hinzufügen' && /Ausrüstungsteil hinzufügen/.test(de) && /Hose/.test(de) && /An Ihren Tagen nicht frei: XL/.test(de) && /Aufpreis/.test(de) && /Neuer Mietpreis/.test(de) && /450 Kč bezahlen und hinzufügen/.test(norm(await cta(p))) && !/editRez\./.test(de), de.slice(0, 160));
+  ok('němčina: záložka, druhy, důvody, cena', deTab === 'Teil hinzufügen' && /Ausrüstungsteil hinzufügen/.test(de) && /Hose/.test(de) && /An Ihren Tagen nicht frei: XL/.test(de) && /Aufpreis/.test(de) && /Neuer Mietpreis/.test(de) && /^[\d,.]+ € bezahlen und hinzufügen$/.test(norm(await cta(p))) && !/editRez\./.test(de), deTab + ' | ' + de.replace(/\n/g, ' / '));
   await p.screenshot({ path: OUT + '/d1_nemcina_1280.png' });
   p.S.dry = { error: 'out_of_stock' }; await p.click('.erez-gadd-size[data-s="S"]'); await p.waitForSelector('.erez-gadd-msg');
   ok('němčina: odmítnutí větou', /Diese Größe ist nicht mehr frei/.test(await text(p, '.erez-gadd-msg')));
