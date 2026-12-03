@@ -154,7 +154,7 @@ renderPage(lpPlain($T['seo_title'] ?? ''), $content, '/pujceni-obleceni', [
     'description' => lpPlain($T['seo_description'] ?? ''),
     'styles' => ['/css/landing.css', '/css/landing-calc.css', '/css/gear-rental.css'],
     'scripts' => ['/js/landing-calc-core.js', '/js/landing-calc-view.js', '/js/gear-rental-api.js', '/js/gear-ss-cap.js',
-        '/js/gear-rental-auth.js', '/js/gear-rental-docs.js', '/js/gear-rental-qr.js', '/js/gear-rental-done.js', '/js/gear-rental-submit.js', '/js/gear-rental-price.js', '/js/gear-rental.js'],
+        '/js/gear-rental-auth.js', '/js/gear-rental-cam.js', '/js/gear-rental-docs.js', '/js/gear-rental-qr.js', '/js/gear-rental-done.js', '/js/gear-rental-submit.js', '/js/gear-rental-price.js', '/js/gear-rental.js'],
     'body_class' => 'lp-v2 gr-v2',
     'breadcrumbs' => [
         ['name' => t('breadcrumb.home'), 'url' => siteCanonicalUrl('/')],

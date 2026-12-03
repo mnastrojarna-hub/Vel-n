@@ -24,6 +24,7 @@ import '../catalog/catalog_provider.dart';
 import '../loyalty/loyalty_rank_card.dart';
 import '../loyalty/loyalty_provider.dart';
 import '../payment/payment_methods_screen.dart';
+import '../../core/fresh_marks.dart';
 import '../messages/messages_provider.dart' show adminUnreadCountProvider;
 import '../sos/sos_provider.dart' show hasActiveRentalProvider;
 import 'widgets/profile_field.dart';
@@ -374,8 +375,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               if (_personalExpanded && ready) _buildPersonalForm(),
               ProfileMenuItem(icon: '📩', label: t(context).tr('messages'), badge: ref.watch(adminUnreadCountProvider), onTap: () => context.push(Routes.messages)),
               ProfileMenuItem(icon: '📋', label: t(context).tr('documents'), onTap: () => context.push(Routes.docs)),
-              ProfileMenuItem(icon: '🧾', label: t(context).tr('invoices'), onTap: () => context.push(Routes.invoices)),
-              ProfileMenuItem(icon: '📄', label: t(context).tr('contracts'), onTap: () => context.push(Routes.contracts)),
+              ProfileMenuItem(icon: '🧾', label: t(context).tr('invoices'), badge: ref.watch(freshMarksProvider).invoices, onTap: () => context.push(Routes.invoices)),
+              ProfileMenuItem(icon: '📄', label: t(context).tr('contracts'), badge: ref.watch(freshMarksProvider).contracts, onTap: () => context.push(Routes.contracts)),
               ProfileMenuItem(icon: '💳', label: t(context).tr('paymentMethods'), onTap: onPaymentMethods),
 
               const SizedBox(height: 12),

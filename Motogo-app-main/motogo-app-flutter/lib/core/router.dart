@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../main.dart' show rootNavigatorKey;
 import 'app_shell.dart';
+import 'fresh_marks.dart';
 import 'v2/chrome/mg_hide_on_scroll.dart' show MgBarsRouteObserver;
 import 'v2/flag/v2_scope.dart' show MgV2, V2Switch;
 import 'v2/motion/mg_pages.dart' show mgTabPage;
@@ -449,11 +450,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: Routes.invoices,
-            builder: (context, state) => const InvoicesScreen(),
+            builder: (context, state) => const FreshSeen(kind: FreshKind.invoices, child: InvoicesScreen()),
           ),
           GoRoute(
             path: Routes.contracts,
-            builder: (context, state) => const ContractsScreen(),
+            builder: (context, state) => const FreshSeen(kind: FreshKind.contracts, child: ContractsScreen()),
           ),
           GoRoute(
             path: Routes.branchesInfo,

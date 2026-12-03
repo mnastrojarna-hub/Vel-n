@@ -167,6 +167,20 @@
 .gr-slot-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 .9rem;border-radius:10px;background:#1a2e22;color:#74fb71;font-weight:800;font-size:.88rem;cursor:pointer}
 .gr-slot-btn:focus-within{outline:3px solid #74fb71;outline-offset:2px}
 .gr-file{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.gr-slot-cam{border:1.5px solid #1a2e22;background:#fff;color:#1a2e22;font-family:inherit}
+.gr-slot-cam[hidden]{display:none}
+.gr-slot-cam:focus-visible{outline:3px solid #74fb71;outline-offset:2px}
+/* vyfocení dokladu webkamerou (js/gear-rental-cam.js) */
+.gr-cam{position:fixed;inset:0;z-index:10060;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,20,15,.82)}
+.gr-cam-box{width:100%;max-width:860px;max-height:calc(100vh - 32px);overflow:auto;padding:1rem 1.1rem 1.1rem;border-radius:16px;background:#fff;color:#1a2e22}
+.gr-cam-t{margin:0 0 .6rem;font-weight:800;font-size:1.05rem}
+.gr-cam-view{display:flex;justify-content:center;border-radius:12px;overflow:hidden;background:#0f1a14}
+.gr-cam-view video,.gr-cam-view img{display:block;width:100%;max-height:62vh;object-fit:contain}
+.gr-cam-view [hidden]{display:none}
+.gr-cam-h{margin:.6rem 0;font-size:.88rem;color:#4a6357}
+.gr-cam-a{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem}
+.gr-cam-a [hidden]{display:none}
+.gr-cam-x{min-height:44px;padding:0 .4rem;border:0;background:none;color:#1a2e22;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .gr-slot-s{font-size:.8rem;font-weight:700;color:#15803d;min-height:1em}
 .gr-slot.is-bad .gr-slot-s{color:#b45309}
 .gr-dob{display:grid;gap:.3rem;margin:0 0 .7rem;font-weight:700;font-size:.9rem}

@@ -12,6 +12,7 @@ import '../../../core/v2/tokens/mg_colors.dart';
 import '../../../core/v2/tokens/mg_shadows.dart';
 import '../../../core/v2/tokens/mg_type.dart';
 import '../../../core/v2/widgets/mg_word_fit.dart';
+import '../../../core/fresh_marks.dart';
 import '../../messages/messages_provider.dart' show adminUnreadCountProvider;
 import 'profile_fit.dart';
 
@@ -35,6 +36,7 @@ class ProfileTilesV2 extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = t(context);
     final unread = ref.watch(adminUnreadCountProvider);
+    final fresh = ref.watch(freshMarksProvider);
     final eshop = ref.watch(eshopVisibleProvider).valueOrNull ?? false;
 
     final specs = branches
@@ -79,7 +81,7 @@ class ProfileTilesV2 extends ConsumerWidget {
               label: tr.tr('invoices'),
               sub: null,
               tone: _Tone.meta,
-              badge: 0,
+              badge: fresh.invoices,
               onTap: () => context.push(Routes.invoices),
             ),
             (
@@ -87,7 +89,7 @@ class ProfileTilesV2 extends ConsumerWidget {
               label: tr.tr('contracts'),
               sub: null,
               tone: _Tone.meta,
-              badge: 0,
+              badge: fresh.contracts,
               onTap: () => context.push(Routes.contracts),
             ),
             (

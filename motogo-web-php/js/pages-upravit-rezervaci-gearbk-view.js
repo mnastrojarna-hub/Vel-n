@@ -62,6 +62,8 @@
       ['shorten', MG.t('editRez.tab.shorten'), live],
       ['gsizes', MG.t('editRez.gearbk.tabSizes'), res && paid && upcoming && sized],
       ['gremove', MG.t('editRez.gearbk.tabRemove'), res && paid && ER._gearItems(b).length >= 2],
+      // „Přidat kus“ jen když to pro tuhle výpůjčku potvrdil server (gearbk-add.js, get_gear_add_options)
+      ['gadd', MG.t('editRez.gearbk.tabAdd'), !!(ER._gearAddAvail && ER._gearAddAvail(b))],
       ['docs', MG.t('editRez.tab.docs'), b.status !== 'cancelled'],
       ['cancel', MG.t('editRez.tab.cancel'), res && paid]
     ].filter(function(t) { return t[2]; });
@@ -94,7 +96,7 @@
         { yesLabel: MG.t('editRez.pending.confirmYes'), noLabel: MG.t('editRez.pending.confirmNo'), danger: true });
     });
     var map = { detail: '_renderGearDetailTab', move: '_renderTabMove', extend: '_renderTabExtend', shorten: '_renderTabShorten',
-      gsizes: '_renderGearSizesTab', gremove: '_renderGearRemoveTab', docs: '_renderTabDocs', cancel: '_renderTabCancel' };
+      gsizes: '_renderGearSizesTab', gremove: '_renderGearRemoveTab', gadd: '_renderGearAddTab', docs: '_renderTabDocs', cancel: '_renderTabCancel' };
     var fn = ER[map[ER.tab]] || ER._renderGearDetailTab;
     return fn.call(ER);
   }

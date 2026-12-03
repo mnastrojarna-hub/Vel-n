@@ -76,7 +76,7 @@ Deno.test('fio-sync gear zpráva do appky: jazyk zákazníka (8 jazyků, tykán�
   const { gearPaidMessage, gearPaidMessageFor, gearMsgDate } = await import('../fio-sync/gear-msg.ts')
   const id = '11111111-2222-3333-4444-555566667777'
   const s = '2026-11-10T00:00:00+00:00', e = '2026-11-12T00:00:00+00:00'
-  eq(gearPaidMessage('cs', id, s, e), 'Tvoje výpůjčka výbavy #66667777 (10. 11. 2026 – 12. 11. 2026) je zaplacená a potvrzená. Potvrzení a doklady ti posíláme e-mailem.')
+  eq(gearPaidMessage('cs', id, s, e), 'Tvoje výpůjčka výbavy #66667777 (10. 11. 2026 – 12. 11. 2026) je zaplacená a potvrzená. Najdeš ji v záložce Rezervace; doklad a smlouvu v Profilu → Faktury a vyúčtování a Dokumenty a smlouvy. Kopii ti posíláme i e-mailem.')
   ok(gearPaidMessage('en', id, s, e).startsWith('Your gear rental #66667777 (10/11/2026 – 12/11/2026)'))
   ok(gearPaidMessage('DE', id, s, e).includes('Deine Ausrüstungsmiete #66667777 (10.11.2026 – 12.11.2026)'))
   for (const l of ['es', 'fr', 'nl', 'pl', 'uk']) {

@@ -7,6 +7,7 @@
 //  • webová rezervace a e-shop (f1 2026-10-22): pronájem + „Rezervace #…", velikost, doprava,
 //    sleva — dřív česky i na en/de/… stránce (vedle přeloženého dorovnání).
 import { resolveSiteLang } from './stripe-customer.ts'
+import { gearAddOf } from '../_shared/extension-apply-gear-add.ts'
 
 const ROUNDING: Record<string, string> = {
   cs: 'Dorovnání na minimální platbu kartou (15 Kč)',
@@ -41,6 +42,7 @@ export function editKind(change: unknown): EditKind {
   const c = (change && typeof change === 'object' ? change : {}) as Record<string, unknown>
   if (c._swap && typeof c._swap === 'object') return 'swap'
   if (c._gear && typeof c._gear === 'object') return 'gear'
+  if (gearAddOf(c)) return 'gear' // „Přidat kus“ k výpůjčce výbavy (2026-12-04)
   return 'edit'
 }
 

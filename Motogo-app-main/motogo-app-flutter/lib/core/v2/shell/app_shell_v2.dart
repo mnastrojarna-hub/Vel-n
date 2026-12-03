@@ -3,14 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../banner_provider.dart';
+import '../../fresh_marks.dart';
 import '../../feature_flags.dart' show appV2UiProvider;
 import '../../pending_booking_fab_provider.dart';
+import '../../router.dart' show Routes;
 import '../../shell_fab_layer.dart';
 import '../../shell_paid_listener.dart';
 import '../../shell_tab_action.dart';
 import '../../widgets/mg_back.dart';
 import '../../../features/documents/docs_gate_provider.dart';
-import '../../../features/messages/messages_provider.dart';
 import '../../../features/reservations/gear/gear_docs_scope.dart';
 import '../../../features/reservations/reservation_models.dart';
 import '../../../features/reservations/reservation_provider.dart';
@@ -172,7 +173,15 @@ class _AppShellV2State extends ConsumerState<AppShellV2> {
     // Badges: Profil = nepřečtené zprávy; Rezervace = rezervace čeká na akci
     // (nezaplacená rozdělaná, nebo chybí doklady k placené aktivní/nadcházející
     // — stejné podmínky jako plovoucí panely).
-    final unread = ref.watch(adminUnreadCountProvider);
+    // Profil navíc: nové faktury a dokumenty; Rezervace navíc: nová rezervace
+    // od poslední návštěvy (fresh_marks.dart).
+    final unread = ref.watch(profileBadgeProvider);
+    final freshBookings = ref.watch(freshMarksProvider.select((c) => c.bookings)) > 0;
+    final marks = ref.read(freshMarksProvider.notifier)..poke();
+    // Seznam rezervací je nahoře → jeho položky platí za viděné.
+    if (freshBookings && path == Routes.reservations) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => marks.markSeen(FreshKind.bookings));
+    }
     final pb = ref.watch(pendingBookingFabProvider).valueOrNull;
     final unpaid = pb != null && !pb.isExpired && !pb.verifying;
     final resList = ref.watch(reservationsProvider).valueOrNull;
@@ -183,7 +192,7 @@ class _AppShellV2State extends ConsumerState<AppShellV2> {
         false;
     // Jen výpůjčka výbavy → stačí OP / pas (gear_docs_scope.dart).
     final docsComplete = docsCompleteScoped(ref.watch(docsFabStatusProvider).valueOrNull, resList);
-    final needsAction = unpaid || (hasActiveBooking && !docsComplete);
+    final needsAction = unpaid || (hasActiveBooking && !docsComplete) || freshBookings;
     // Same dot on the v2 nav drawn outside the shell (Moje zážitky).
     if (ref.read(v2BookingsNeedActionProvider) != needsAction) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

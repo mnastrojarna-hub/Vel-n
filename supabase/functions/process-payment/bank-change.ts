@@ -10,6 +10,7 @@
 import { loadBookingLanguage, pickQrLang } from '../qr-payment/texts.ts'
 import { bankSqlMissing, createBankRequest, sendBankRequestMail } from '../_shared/bank-request.ts'
 import { refuse, respond } from './refusals.ts'
+import { gearAddOf } from '../_shared/extension-apply-gear-add.ts'
 
 // deno-lint-ignore no-explicit-any
 type Sb = any
@@ -28,6 +29,7 @@ export const bankNotAllowed = () => refuse(400, 'bank_not_allowed', {}, TXT.bank
 export function bankChangeKind(change: Record<string, unknown>): 'swap' | 'gear' | 'moto' | 'edit' {
   if (change._swap && typeof change._swap === 'object') return 'swap'
   if (change._gear && typeof change._gear === 'object') return 'gear'
+  if (gearAddOf(change)) return 'gear' // „Přidat kus“ k výpůjčce výbavy (2026-12-04)
   return change.p_new_moto_id || (typeof change.moto_id === 'string' && change.moto_id) ? 'moto' : 'edit'
 }
 

@@ -245,6 +245,17 @@ $keys = [
     'editRez.gearbk.removeLastNote','editRez.gearbk.removeSuccess','editRez.gearbk.removeSuccessNoRefund',
     'editRez.gearbk.removeNoSaving','editRez.gearbk.ssTimeHint',
 ];
+// „Přidat kus“ k výpůjčce výbavy (js/pages-upravit-rezervaci-gearbk-add*.js) — klíče editRez.gearbk.<název>
+foreach (['tabAdd','addTitle','addIntro','addPickKind','addPickSize','addSizeLabel','addPerDay','addNoCharge',
+    'addWhyStock','addWhySs','addWhyOther','addNoSize','addRowPerDay','addRowSurcharge','addRowIncrease','addRowTotal',
+    'addSetNote','addFreeNote','addRunningNote','addUnpaidNote','addPaidNote','addCta','addCtaPay',
+    'addDone','addDoneMail','addDoneUnpaid','addPayBooking','addQrChanged','addQrFail','addQrPaid','addNoteOn',
+    'addPaidDoneTitle','addPaidDone','addPaidDup','addPaidFinishing','addPaidNotPaid','addPaidFailTitle',
+    'addWhyPaidStock','addWhyPaidPrice','addWhyPaidOther','addRefundAuto','addRefundStaff','addShowBooking','addTryOther',
+    'addErrAuth','addErrNotFound','addErrNotEditable','addErrDisabled','addErrItem','addErrHas','addErrSize','addErrSizeSs',
+    'addErrStock','addErrFailed','addErrStale','addErrAmount','addErrBusy','addErrVerify','addErrUnavailable'] as $k) {
+    $keys[] = 'editRez.gearbk.' . $k;
+}
 $i18n = [];
 foreach ($keys as $k) {
     $v = t($k);
@@ -301,6 +312,8 @@ if (typeof MG.t !== "function") {
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-gearbk.js') . '"></script>
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-gearbk-view.js') . '"></script>
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-gearbk-tabs.js') . '"></script>
+<script src="' . assetUrl('/js/pages-upravit-rezervaci-gearbk-add.js') . '"></script>
+<script src="' . assetUrl('/js/pages-upravit-rezervaci-gearbk-addpay.js') . '"></script>
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-fixes.js') . '"></script>
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-gate.js') . '"></script>
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-status.js') . '"></script>
