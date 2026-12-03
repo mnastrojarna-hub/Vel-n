@@ -34,6 +34,8 @@ function lpIco2($name) {
         'resize' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9 15.5h6M7 15.5l1.5-1.5M7 15.5 8.5 17M17 15.5 15.5 14M17 15.5 15.5 17"/>',
         'storno' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9.5 13l5 5M14.5 13l-5 5"/>',
     ];
+    require_once __DIR__ . '/icons-gear.php';
+    $p = array_merge($p, mgGearIcons()); // motorka a výbava: jediná sdílená kresba
     return '<svg class="lp-ico2" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$name] ?? $p['check']) . '</svg>';
 }
 

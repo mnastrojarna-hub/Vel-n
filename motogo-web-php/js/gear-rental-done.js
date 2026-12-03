@@ -95,6 +95,8 @@
         er.textContent = G.payMsg(r); er.hidden = false;
       });
     });
+    // platba QR kódem / převodem (js/gear-rental-qr.js) — druhé tlačítko, s ?flow=qr se otevře samo
+    if (G.qrAttach) G.qrAttach(box, o, ctx);
   }
   // i4 (2026-11-07): zrušená během placení — vratka už zapsaná (webhook late-payment → 'refunded') / ještě se rozhoduje
   function refundKnown(o) { return !!o && ['refunded', 'refund_pending', 'partial_refund'].indexOf(o.payment_status) >= 0; }

@@ -84,7 +84,7 @@ function kcTexts($sb) {
 
 /** Assety pro renderPage() meta. */
 function kcPageMeta() {
-    return ['styles' => ['/css/landing.css', '/css/landing-calc.css', '/css/landing-calc-sum.css', '/css/landing-calc-delivery.css'],'scripts' => array_merge(['/js/landing-calc-core.js', '/js/landing-calc-view.js'], kcDvScripts(), ['/js/landing-calc.js']), 'body_class' => 'lp-v2'];
+    return ['styles' => ['/css/landing.css', '/css/landing-calc.css', '/css/landing-calc-sum.css', '/css/landing-calc-delivery.css'],'scripts' => array_merge(['/js/landing-calc-core.js', '/js/landing-calc-view.js'], kcDvScripts(), ['/js/landing-calc-picker.js', '/js/landing-calc.js']), 'body_class' => 'lp-v2'];
 }
 
 /** Podtitulek pod H1 katalogu + rychlý skok na mřížku motorek. */

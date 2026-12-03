@@ -2,8 +2,10 @@
 // ===== MotoGo24 Web PHP — E-shop pokladna (/objednavka) =====
 // Server emituje layout + i18n; obsah košíku a submit logiku řeší
 // js/checkout.js (čte MGCart, volá RPC create_web_shop_order, pak
-// proces-payment edge fn → Stripe Checkout). UI sjednoceno se step 1
+// proces-payment edge fn → Stripe Checkout nebo QR / převod). UI sjednoceno se step 1
 // rezervace (.rez-section + .rez-step-num + .rez-loc-grid).
+
+require_once __DIR__ . '/../bank-qr.php'; // platba QR kódem / převodem (volba; údaje ukáže /potvrzeni)
 
 $bc = renderBreadcrumb([
     ['label' => t('breadcrumb.home'), 'href' => '/'],
@@ -74,6 +76,7 @@ $summaryHtml = '<section class="rez-section">'
     . '</dl>'
     . '<label class="checkout-field"><span>' . tc('checkout.notes') . '</span>'
     . '<textarea class="rez-input checkout-notes" id="co-notes" name="notes" rows="2" placeholder="' . te('checkout.notesPlaceholder') . '"></textarea></label>'
+    . bankQrChooserHtml('co-pay', 'bankqr.qrNoteOrder', true)
     . '<p class="checkout-error" data-checkout-error hidden></p>'
     . '<div class="rez-step2-actions">'
     .   '<a class="btn btngrey" href="' . BASE_URL . '/kosik">&larr; ' . tc('checkout.backToCart') . '</a>'
@@ -117,6 +120,7 @@ window.MOTOGO_CONFIG.LANG = ' . json_encode(function_exists('i18nDetectLanguage'
 </script>
 <script src="' . assetUrl('/js/supabase-sdk.js') . '"></script>
 <script src="' . assetUrl('/js/supabase-init.js') . '"></script>
+' . bankQrAssets() . '
 <script src="' . assetUrl('/js/checkout.js') . '" defer></script>
 <script src="' . assetUrl('/js/card-rounding.js') . '" defer></script>';
 

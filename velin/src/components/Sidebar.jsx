@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { visibleSections } from '../lib/velinSections'
 import { subscribeRatingAlerts } from '../lib/ratingAlerts'
+import { subscribeBankBadge } from '../pages/accounting/bank/bankBadgeStore'
 
 // Položky menu = VELIN_SECTIONS (lib/velinSections.js) filtrované podle oprávnění
 // účtu (admin_users.permissions.sections); superadmin vidí vše.
@@ -39,6 +40,11 @@ export default function Sidebar({ admin, onSignOut }) {
   const location = useLocation()
   const navigate = useNavigate()
   const NAV = visibleSections(admin)
+  // Bankovní pohyby k vyřešení (Finance → Banka) — jen pro účty, které Finance vidí; dokud databázová
+  // část neexistuje, odznak se nezobrazí a neptá se (pages/accounting/bank/bankBadgeStore.js).
+  const [bank, setBank] = useState({ count: 0, alert: false })
+  const seesBank = NAV.some(s => s.badgeKey === 'bank')
+  useEffect(() => (seesBank ? subscribeBankBadge(setBank) : undefined), [seesBank])
 
   useEffect(() => {
     loadBadges()
@@ -70,8 +76,8 @@ export default function Sidebar({ admin, onSignOut }) {
     }
   }
 
-  const badgeValue = (key) => (key === 'messages' ? badges.messages + lowRatings : badges[key])
-  const badgeRed = (key) => key === 'sos' || key === 'gear' || key === 'kiosk' || (key === 'messages' && lowRatings > 0)
+  const badgeValue = (key) => (key === 'messages' ? badges.messages + lowRatings : key === 'bank' ? bank.count : badges[key])
+  const badgeRed = (key) => key === 'sos' || key === 'gear' || key === 'kiosk' || (key === 'messages' && lowRatings > 0) || (key === 'bank' && bank.alert)
 
   const isActive = (path) => {
     if (path === '/') return location.pathname === '/'

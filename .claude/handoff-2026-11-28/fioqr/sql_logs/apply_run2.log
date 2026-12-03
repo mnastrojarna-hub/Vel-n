@@ -1,0 +1,161 @@
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "order_id" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "request_id" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "target_type" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "reason_code" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "expected_amount" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "raw" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "manual_target_type" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "manual_target_id" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "manual_accept_amount" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "followup" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "followup_done_at" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "resolved_by" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "resolved_at" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "resolution_note" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "attempts" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "first_error_at" of relation "fio_transactions" already exists, skipping
+psql:20261130a1_fio_bank_state.sql:41: NOTICE:  column "claimed_until" of relation "fio_transactions" already exists, skipping
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+psql:20261130a1_fio_bank_state.sql:58: NOTICE:  relation "idx_fio_transactions_date" already exists, skipping
+CREATE INDEX
+psql:20261130a1_fio_bank_state.sql:59: NOTICE:  relation "idx_fio_transactions_followup" already exists, skipping
+CREATE INDEX
+psql:20261130a1_fio_bank_state.sql:60: NOTICE:  relation "idx_fio_transactions_order" already exists, skipping
+CREATE INDEX
+psql:20261130a1_fio_bank_state.sql:61: NOTICE:  relation "idx_fio_transactions_booking" already exists, skipping
+CREATE INDEX
+psql:20261130a1_fio_bank_state.sql:67: NOTICE:  policy "fio_transactions_admin" for relation "public.fio_transactions" does not exist, skipping
+DROP POLICY
+DROP POLICY
+CREATE POLICY
+psql:20261130a1_fio_bank_state.sql:70: NOTICE:  policy "fio_payment_orders_admin" for relation "public.fio_payment_orders" does not exist, skipping
+DROP POLICY
+DROP POLICY
+CREATE POLICY
+REVOKE
+REVOKE
+GRANT
+psql:20261130a1_fio_bank_state.sql:102: NOTICE:  relation "fio_sync_state" already exists, skipping
+CREATE TABLE
+INSERT 0 0
+ALTER TABLE
+DROP POLICY
+CREATE POLICY
+REVOKE
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+OK        20261130a1_fio_bank_state.sql (0.03 s)
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+OK        20261130a2_fio_sync_rpcs.sql (0.03 s)
+LINT      publication membership is NOT in the snapshot (rig starts empty) - guard with pg_publication_tables
+            line 189:    ALTER PUBLICATION supabase_realtime ADD TABLE public.fio_transactions;
+            line 192:  RAISE WARNING 'ALTER PUBLICATION supabase_realtime ADD fio_transactions selhalo: %', SQLERRM;
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+psql:20261130a3_fio_admin_rpcs.sql:182: NOTICE:  relation "idx_bookings_payment_vs" already exists, skipping
+CREATE INDEX
+psql:20261130a3_fio_admin_rpcs.sql:183: NOTICE:  relation "idx_bookings_mod_surcharge_vs" already exists, skipping
+CREATE INDEX
+DO
+OK        20261130a3_fio_admin_rpcs.sql (0.04 s)
+psql:20261130b1_bank_payment_requests.sql:46: NOTICE:  relation "bank_payment_requests" already exists, skipping
+CREATE TABLE
+psql:20261130b1_bank_payment_requests.sql:48: NOTICE:  relation "uq_bank_payment_requests_vs" already exists, skipping
+CREATE INDEX
+psql:20261130b1_bank_payment_requests.sql:51: NOTICE:  relation "uq_bank_payment_requests_pending_booking" already exists, skipping
+CREATE INDEX
+psql:20261130b1_bank_payment_requests.sql:53: NOTICE:  relation "uq_bank_payment_requests_pending_order" already exists, skipping
+CREATE INDEX
+psql:20261130b1_bank_payment_requests.sql:54: NOTICE:  relation "idx_bank_payment_requests_open" already exists, skipping
+CREATE INDEX
+ALTER TABLE
+DROP POLICY
+CREATE POLICY
+REVOKE
+REVOKE
+GRANT
+DO
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+OK        20261130b1_bank_payment_requests.sql (0.04 s)
+LINT      publication membership is NOT in the snapshot (rig starts empty) - guard with pg_publication_tables
+            line 90:    ALTER PUBLICATION supabase_realtime ADD TABLE public.bank_payment_requests;
+            line 93:  RAISE WARNING 'ALTER PUBLICATION supabase_realtime ADD bank_payment_requests selhalo: %', SQLERRM;
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+DO
+OK        20261130b2_bank_request_rpcs.sql (0.05 s)
+psql:20261130c_qr_hold_from_request.sql:21: NOTICE:  column "qr_requested_at" of relation "bookings" already exists, skipping
+ALTER TABLE
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+OK        20261130c_qr_hold_from_request.sql (0.03 s)
+LINT      cron.job is empty in the rig (live jobs unknown); unschedule of a missing job raises on live too - guard with EXISTS (SELECT FROM cron.job ...)
+            line 129:    PERFORM cron.unschedule('fio-bank-sync');
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+DO
+OK        20261130d_fio_tick_health_and_schedule.sql (0.03 s)
+INSERT 0 0
+INSERT 0 0
+INSERT 0 0
+OK        20261130e_bank_qr_email_templates.sql (0.02 s)
+LINT      cron.job is empty in the rig (live jobs unknown); unschedule of a missing job raises on live too - guard with EXISTS (SELECT FROM cron.job ...)
+            line 20:    PERFORM cron.unschedule('cron-run-details-retention');
+DO
+OK        20261130f_OPTIONAL_cron_run_details_retention.sql (0.02 s)

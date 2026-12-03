@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../bank-qr.php'; // doplatek úpravy QR kódem / převodem
+
 // ===== MotoGo24 Web PHP — Upravit rezervaci =====
 // PHP renderuje shell + i18n payload, JS řeší login + edit/cancel/extend/shorten flow.
 
@@ -304,6 +306,8 @@ if (typeof MG.t !== "function") {
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-status.js') . '"></script>
 <script src="' . assetUrl('/js/delivery-rules.js') . '"></script>
 <script src="' . assetUrl('/js/pages-rezervace-selfservice.js') . '"></script>
+' . bankQrAssets() . '
+<script src="' . assetUrl('/js/pages-upravit-rezervaci-bank.js') . '"></script>
 <script>
 (function(){
   function tryInit(){

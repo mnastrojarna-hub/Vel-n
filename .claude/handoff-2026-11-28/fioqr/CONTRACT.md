@@ -10,6 +10,16 @@ Velín → show „funkce se nasazuje“).
 
 ## ZMĚNY
 
+* 2026-12-03 — ZMĚNA: (1) SQL files are `20261130a1, a2, a3, b1, b2, c, d, e` (optional `f` dropped);
+  (2) `qr-payment` returns `expires_at` + `booking_kind` ONLY after SQL `c` is applied (keys absent before);
+  (3) `cancel_bank_payment_request(p_request_id uuid, p_note text = null)` — the note is used only for
+  admin / server callers; (4) history entries of a change paid by transfer carry
+  `modification_history[].source = 'bank_transfer'` (Velín label: „doplatek (převod)“; card stays
+  `stripe_webhook`); (5) e-shop GOODS (`kind:'products'`, existing `order_id`) accept
+  `pay_method:'bank'` since 2026-12-03 (owner: „QR kód by měl být i u e-shopu“): same response as the voucher
+  (request `kind:'shop_order'`, 7 days, `confirm_url`), order gets `payment_method='bank_transfer'`; a later
+  card payment cancels the pending request; an order tied to `gear_rentals` answers 400 `bank_not_allowed`; (6) no-match e-mails are not sent for movements
+  older than 3 days (first download with a new token) — they are still listed in Velín.
 * 2026-11-27 23:10 — ZMĚNA: (1) `fio_sync_state.needs_reconcile` (bool) is replaced by `reconcile_since`
   (timestamptz, NULL = no recovery download pending) + internal `reconcile_tries`, `reconcile_try_on`;
   (2) reason code `booking_closed` renamed to **`target_closed`** (used for bookings and shop orders);

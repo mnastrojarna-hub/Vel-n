@@ -1,0 +1,46 @@
+/* Platba QR kódem / převodem — společný panel (js/bank-qr.js). Volba způsobu platby
+   používá třídy .rez-pay-method / .rez-pay-opt z main.css (stejný vzhled jako rezervace). */
+.bq{max-width:760px;margin:1.25rem auto;padding:1.5rem;border:1px solid #d4e8e0;border-radius:16px;background:#fff;color:#1a2e22;text-align:left}
+.bq-title{margin:0 0 .35rem;font-size:1.35rem;line-height:1.25;color:#0f3d2e}
+.bq-sub{margin:0 0 1rem;color:#4b5563}
+.bq-body{display:flex;gap:1.5rem;align-items:flex-start;flex-wrap:wrap}
+.bq-qr{margin:0;flex:0 0 240px;text-align:center}
+.bq-qr img{display:block;width:240px;height:240px;border:1px solid #e5e7eb;border-radius:12px;background:#fff}
+.bq-qr figcaption{margin-top:.5rem;font-size:.85rem;color:#6b7280}
+.bq-info{flex:1 1 300px;min-width:0}
+.bq-tbl{width:100%;border-collapse:collapse;margin:0 0 .75rem}
+.bq-tbl td{padding:.5rem 0;border-bottom:1px solid #eef2f0;vertical-align:middle;font-size:.95rem}
+.bq-tbl td:first-child{color:#6b7280;padding-right:.75rem;white-space:nowrap}
+.bq-tbl td:last-child{font-weight:600;text-align:right;word-break:break-word}
+.bq-tbl td.big{font-size:1.3rem;color:#0f3d2e}
+.bq-copy{margin-left:.4rem;padding:.2rem .55rem;border:1px solid #d4e8e0;border-radius:999px;background:#f0faf5;color:#0f3d2e;font-size:.75rem;font-weight:600;cursor:pointer}
+.bq-copy:hover{border-color:#74fb71}
+.bq-deadline{margin:.25rem 0 .6rem;padding:.6rem .8rem;border-radius:10px;background:#fff8e1;border:1px solid #f3dc9a;font-weight:600;font-size:.92rem}
+.bq-note{margin:.35rem 0 0;font-size:.85rem;color:#6b7280;line-height:1.45}
+.bq-status{display:flex;align-items:center;gap:.6rem;margin:1.1rem 0 0;padding:.75rem .9rem;border-radius:10px;background:#f0faf5;border:1px solid #d4e8e0;font-size:.95rem}
+.bq-status--ok{background:#e8fbe7;border-color:#74fb71;font-weight:700}
+.bq-status--bad{background:#fdecec;border-color:#f3b4b4;font-weight:600}
+.bq-spin{flex:0 0 auto;width:16px;height:16px;border:2px solid #b8dccb;border-top-color:#0f3d2e;border-radius:50%;animation:bq-rot .9s linear infinite}
+@keyframes bq-rot{to{transform:rotate(360deg)}}
+.bq-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin-top:1rem}
+.bq-actions:empty{display:none}
+.bq-linkbtn{padding:.4rem 0;border:0;background:none;color:#4b5563;font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer}
+.bq-linkbtn:hover{color:#0f3d2e}
+.bq-choose{margin:1rem 0}
+.bq-confirm{padding:0;background:none;border:0;box-shadow:none}
+.bq-top{max-width:1100px;margin:1rem auto 0;padding:0 16px}
+/* dialog volby (úprava rezervace) */
+.bq-ov{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,31,24,.55)}
+.bq-dlg{width:100%;max-width:440px;max-height:calc(100vh - 32px);overflow:auto;padding:1.4rem;border-radius:16px;background:#fff;color:#1a2e22;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+.bq-dlg h2{margin:0 0 .25rem;font-size:1.25rem;color:#0f3d2e}
+.bq-dlg-amt{margin:0 0 1rem;font-size:1.5rem;font-weight:800;color:#0f3d2e}
+.bq-dlg-warn{margin:0 0 .9rem;padding:.6rem .8rem;border-radius:10px;background:#fff8e1;border:1px solid #f3dc9a;font-size:.9rem}
+.bq-dlg-opt{width:100%;text-align:left;font:inherit;margin-bottom:.6rem}
+.bq-dlg-opt:focus-visible{outline:3px solid #74fb71;outline-offset:2px}
+@media (max-width:600px){
+  .bq{padding:1.1rem;margin:1rem auto}
+  .bq-body{flex-direction:column;align-items:stretch;gap:1rem}
+  .bq-qr{flex:none;margin:0 auto}
+  .bq-tbl td:first-child{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){.bq-spin{animation:none}}

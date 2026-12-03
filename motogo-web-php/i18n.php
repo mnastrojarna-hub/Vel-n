@@ -36,6 +36,16 @@ if (!function_exists('str_contains')) {
         return $needle === '' || strpos($haystack, $needle) !== false;
     }
 }
+// array_is_list je až od PHP 8.1 — část hostingů jazykových domén běží na PHP 7.4 (pád úvodní stránky 12/2026).
+if (!function_exists('array_is_list')) {
+    function array_is_list($array) {
+        $i = 0;
+        foreach ($array as $k => $_v) {
+            if ($k !== $i++) return false;
+        }
+        return true;
+    }
+}
 
 const I18N_SUPPORTED = ['cs', 'en', 'de', 'es', 'fr', 'nl', 'pl', 'uk'];
 // Globální defaultní jazyk (pro slovníkový fallback). Per-doména default

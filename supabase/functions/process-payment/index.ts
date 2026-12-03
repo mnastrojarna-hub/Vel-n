@@ -19,6 +19,8 @@ import { sanitizeAttemptId, chgHash, idempotencyKey, guardStoredIntent, storeInt
 import { waiveBookingFlow, waiveShopFlow, waiveExtensionFlow, voucherProblem, waiveRef, restoreRefusal } from './pp-waiver.ts'
 import { priceAppChange } from './app-change-price.ts'
 import { handleCompleteExtension } from './complete-extension.ts'
+// Web 2026-11-30: doplatek úpravy QR kódem / převodem (`pay_method:'bank'`) — bank-change.ts
+import { bankChangeFlow, bankNotAllowed, cancelPendingBankChange } from './bank-change.ts'
 import { roundingLabel, editLineLabel } from './checkout-labels.ts'
 import { refundDuplicatePayment, type StripeDupLike } from '../_shared/duplicate-payment.ts'
 import { settleMatchingSessions, type StripeCheckoutLike } from './checkout-guard.ts'
@@ -288,6 +290,10 @@ Deno.serve(async (req: Request) => {
     const cardMin = rawBody.card_min === true && paymentMode === 'intent'
     const attemptId = sanitizeAttemptId(rawBody.attempt_id)
     const savedCardReq = !!payment_method_id
+    // Web 2026-11-30: `pay_method:'bank'` = doplatek úpravy převodem / QR — jen webový checkout doplatku se změnou.
+    const payBank = rawBody.pay_method === 'bank'
+    if (payBank && !(paymentType === 'extension' && paymentMode === 'checkout' && change && typeof change === 'object')) return bankNotAllowed()
+    let extUserId: string | null = null
     let dueClass: DueClass | null = null
     // D1/D2: dorovnání k zápisu do ceny AŽ PO zaplacení (webhook) — due = cena řádku, r = dorovnání.
     let chargeRounding: { due: number; r: number } | null = null
@@ -597,6 +603,7 @@ Deno.serve(async (req: Request) => {
         const owner = who.kind === 'service' || who.kind === 'admin' ||
           (who.kind === 'user' && !!who.userId && who.userId === cur.user_id)
         if (!owner) return refuse(403, 'forbidden', {}, CS.forbidden_edit)
+        extUserId = who.kind === 'user' ? (who.userId ?? null) : null
       }
 
       // Stornovaná / ukončená rezervace se neupravuje (a nesmí se za ni platit —
@@ -892,6 +899,12 @@ Deno.serve(async (req: Request) => {
       }
       const reqAmount = webCheckout ? (extDue <= 1 ? 0 : extDue < CARD_MIN_CZK ? CARD_MIN_CZK : Number(amount)) : Number(amount)
       dueClass = classifyDue(extDue, reqAmount, cardMin || webCheckout)
+      // Web 2026-11-30: převod / QR — všechny kontroly výše proběhly; místo Stripe session se naceněná změna
+      // uloží jako čekající požadavek (60 min) a zapíše se až po připsání platby (fio-sync). Bez minima
+      // karty: 1–15 Kč přesně; doplatek do 1 Kč se odpouští stejně jako u karty (větev waive níže).
+      if (payBank && dueClass.kind !== 'waive' && dueClass.kind !== 'free') {
+        return await bankChangeFlow(supabase, { bookingId: booking_id, userId: extUserId, change: c, srv: metadata.srv || null, due: extDue, locale: body.locale })
+      }
       let waiveSrv = metadata.srv || null
       if (dueClass.kind === 'waive' && appFormat) {
         // App formát: cenu spočítal klient → odpustit jen po serverovém přecenění.
@@ -1383,6 +1396,10 @@ Deno.serve(async (req: Request) => {
     if (prevSess.action === 'refuse') {
       return refuse(409, 'payment_in_progress', { session_id: prevSess.sessionId, ...(paymentType === 'extension' ? { previous_change: true } : {}) })
     }
+
+    // Web 2026-11-30: zákazník platí doplatek kartou → případný čekající požadavek na převod zrušit
+    // (bez nasazeného SQL nic nedělá).
+    if (paymentType === 'extension' && booking_id) await cancelPendingBankChange(supabase, booking_id)
 
     const session = await stripe.checkout.sessions.create(sessionParams as Stripe.Checkout.SessionCreateParams)
 

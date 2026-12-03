@@ -1,0 +1,136 @@
+ALTER TABLE
+psql:20261130a1_fio_bank_state.sql:43: NOTICE:  constraint "fio_transactions_manual_target_check" of relation "fio_transactions" does not exist, skipping
+ALTER TABLE
+ALTER TABLE
+psql:20261130a1_fio_bank_state.sql:46: NOTICE:  constraint "fio_transactions_target_type_check" of relation "fio_transactions" does not exist, skipping
+ALTER TABLE
+ALTER TABLE
+psql:20261130a1_fio_bank_state.sql:49: NOTICE:  constraint "fio_transactions_followup_check" of relation "fio_transactions" does not exist, skipping
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+ALTER TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+DROP POLICY
+psql:20261130a1_fio_bank_state.sql:68: NOTICE:  policy "fio_transactions_admin_select" for relation "public.fio_transactions" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+DROP POLICY
+psql:20261130a1_fio_bank_state.sql:71: NOTICE:  policy "fio_payment_orders_admin_select" for relation "public.fio_payment_orders" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+REVOKE
+REVOKE
+GRANT
+CREATE TABLE
+INSERT 0 1
+ALTER TABLE
+psql:20261130a1_fio_bank_state.sql:106: NOTICE:  policy "fio_sync_state_admin_select" for relation "public.fio_sync_state" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+REVOKE
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+OK        20261130a1_fio_bank_state.sql (0.03 s)
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+OK        20261130a2_fio_sync_rpcs.sql (0.03 s)
+LINT      publication membership is NOT in the snapshot (rig starts empty) - guard with pg_publication_tables
+            line 189:    ALTER PUBLICATION supabase_realtime ADD TABLE public.fio_transactions;
+            line 192:  RAISE WARNING 'ALTER PUBLICATION supabase_realtime ADD fio_transactions selhalo: %', SQLERRM;
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE INDEX
+CREATE INDEX
+DO
+OK        20261130a3_fio_admin_rpcs.sql (0.05 s)
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+ALTER TABLE
+psql:20261130b1_bank_payment_requests.sql:57: NOTICE:  policy "bank_payment_requests_admin_select" for relation "public.bank_payment_requests" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+REVOKE
+REVOKE
+GRANT
+DO
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+OK        20261130b1_bank_payment_requests.sql (0.09 s)
+LINT      publication membership is NOT in the snapshot (rig starts empty) - guard with pg_publication_tables
+            line 90:    ALTER PUBLICATION supabase_realtime ADD TABLE public.bank_payment_requests;
+            line 93:  RAISE WARNING 'ALTER PUBLICATION supabase_realtime ADD bank_payment_requests selhalo: %', SQLERRM;
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+DO
+OK        20261130b2_bank_request_rpcs.sql (0.06 s)
+ALTER TABLE
+COMMENT
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+OK        20261130c_qr_hold_from_request.sql (0.03 s)
+LINT      cron.job is empty in the rig (live jobs unknown); unschedule of a missing job raises on live too - guard with EXISTS (SELECT FROM cron.job ...)
+            line 129:    PERFORM cron.unschedule('fio-bank-sync');
+CREATE FUNCTION
+REVOKE
+GRANT
+CREATE FUNCTION
+REVOKE
+GRANT
+DO
+OK        20261130d_fio_tick_health_and_schedule.sql (0.06 s)
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+OK        20261130e_bank_qr_email_templates.sql (0.11 s)
+LINT      cron.job is empty in the rig (live jobs unknown); unschedule of a missing job raises on live too - guard with EXISTS (SELECT FROM cron.job ...)
+            line 20:    PERFORM cron.unschedule('cron-run-details-retention');
+DO
+OK        20261130f_OPTIONAL_cron_run_details_retention.sql (0.03 s)

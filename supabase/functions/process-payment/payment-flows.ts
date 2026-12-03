@@ -13,6 +13,10 @@ import { roundingLabel, webLabels, fillLabel, shippingLabel } from './checkout-l
 import { webBookingMiss, freeShopPlan, WEB_TXT } from './web-booking-guards.ts'
 // Měna plateb = vždy CZK, určuje ji server (oprava 2026-11-05) — `body.currency` se nepoužívá.
 import { CZK } from '../_shared/currency.ts'
+// Web 2026-11-30: dárkový poukaz QR kódem / převodem (`pay_method:'bank'`) — bank-shop.ts; založení
+// objednávky poukazu sdílí karta i převod (voucher-order.ts).
+import { bankProductCheckout, bankVoucherCheckout, cancelPendingBankOrder } from './bank-shop.ts'
+import { insertVoucherOrder } from './voucher-order.ts'
 
 // D1/D2 (2026-10-16): web (hosted Checkout) — zbytek rezervace / objednávky do 1 Kč se
 // neúčtuje (rezervace jde přes ověření karty bez platby, objednávka se potvrdí), 1–15 Kč
@@ -513,6 +517,17 @@ async function handleWebProductCheckout(
   if (prevSess.action === 'refuse') return refuse(409, 'payment_in_progress', { order_id: orderId, session_id: prevSess.sessionId })
 
   const orderTotal = r2(Number(order.total) || 0)
+  // QR / převod (2026-12-03): objednávka čeká na platbu 7 dní, žádné dorovnání na minimum karty (platí se
+  // přesně); do 1 Kč běží odpuštění níže jako u karty. Výpůjčka výbavy přes objednávku (starý tok) jen kartou.
+  const payBank = webBody.pay_method === 'bank'
+  if (payBank && orderTotal > 1) {
+    if (order.payment_status !== 'pending' || order.status === 'cancelled') return refuse(409, 'wrong_status', {}, CS.wrong_status_shop)
+    const { data: gr } = await supabaseAdmin.from('gear_rentals').select('order_id').eq('order_id', orderId).maybeSingle()
+    if (gr) return refuse(400, 'bank_not_allowed', {}, 'Platbu převodem tady zvolit nelze. Objednávka se nezměnila.')
+    return await bankProductCheckout(supabaseAdmin, { orderId, total: orderTotal, locale: body.locale, origin: body.origin,
+      customerEmail: customerEmail || order.customer_email || '', customerName: customerName || order.customer_name || '' })
+  }
+  if (!payBank) await cancelPendingBankOrder(supabaseAdmin, orderId)
   // D2: cenu objednávky počítá server (create_web_shop_order) → do 1 Kč se neúčtuje, 1–15 Kč = 15 Kč.
   let shopRounding: { due: number; r: number } | null = null
   if (orderTotal > 0 && orderTotal < CARD_MIN) {
@@ -667,6 +682,7 @@ export async function handleWebShopCheckout(
   // libovolnou čekající objednávku. Web poukaz (poukazy-objednat.php) order_id
   // neposílá — voucher větev tak vždy zakládá VLASTNÍ novou objednávku.
   if (webBody.kind === 'products' || body.order_id) {
+    // QR / převod u zboží e-shopu (majitel 2026-12-03): větev `pay_method:'bank'` uvnitř handleWebProductCheckout.
     return await handleWebProductCheckout(body, webBody)
   }
 
@@ -719,6 +735,14 @@ export async function handleWebShopCheckout(
   }
   if (Number(amountCzk) > 0 && Number(amountCzk) < CARD_MIN) return belowMin(Number(amountCzk), CS.below_minimum_web)
 
+  const voucherOrder = { customerName, customerEmail, customerPhone, shippingAddress, billingAddress, customerCompany, customerIco, customerDic,
+    amountCzk, voucherAmount: voucherAmount as number, isPrint, printFee, discount, quote, locale: body.locale }
+  // Web 2026-11-30: QR / převod — stejná objednávka, místo Stripe session požadavek na platbu (7 dní);
+  // poukaz vznikne až po připsání peněz (fio-sync → confirmShopPayment). Vždy vlastní nová objednávka.
+  if (webBody.pay_method === 'bank') {
+    return await bankVoucherCheckout(supabaseAdmin, { ...voucherOrder, orderId: crypto.randomUUID(), origin: body.origin })
+  }
+
   const customers = await stripe.customers.list({ email: customerEmail, limit: 1 })
   let custId = customers.data.length > 0 ? customers.data[0].id : null
   if (!custId) {
@@ -732,73 +756,13 @@ export async function handleWebShopCheckout(
 
   const orderId = body.order_id || crypto.randomUUID()
   if (!body.order_id) {
-    // payment_status musí matchovat CHECK constraint shop_orders → pending/paid/refunded/failed.
-    // Dříve zde bylo 'unpaid' (legacy z bookings.payment_status enum), což CHECK porušuje a INSERT
-    // tiše selhal — voucher se pak nikdy nevytvořil a po Stripe platbě nedorazil mail.
-    const { error: insertOrderError } = await supabaseAdmin.from('shop_orders').insert({
-      id: orderId,
-      customer_name: customerName,
-      customer_email: customerEmail,
-      customer_phone: customerPhone,
-      shipping_address: shippingAddress || null,
-      billing_address: billingAddress || null,
-      customer_company: customerCompany || null,
-      customer_ico: customerIco || null,
-      customer_dic: customerDic || null,
-      status: 'new',
-      payment_status: 'pending',
-      payment_method: 'stripe',
-      total: amountCzk,
-      subtotal: voucherAmount,
-      // POZN: printFee NEDÁVÁME do shipping_cost — jinak generate-invoice
-      // ho zobrazí 2× (jako "Doprava" + jako shop_order_item "Tisk a poštovné").
-      // Položka "Tisk a poštovné" je v shop_order_items níže (isPrint branch).
-      shipping_cost: 0,
-      discount,
-      ...(quote ? { promo_code_id: quote.promo_code_id ?? null, discount_codes: quote.discount_codes ?? null } : {}),
-      notes: isPrint ? 'Fyzický poukaz (tisk + poštovné)' : 'Elektronický poukaz',
-      // i18n: jazyk zákazníka z webu (cs/en/de/nl/es/fr/pl) → voucher_purchased mail
-      // i SMS dorazí přeložené (detect_customer_language čte shop_orders.language).
-      language: resolveSiteLang(body.locale),
-    })
-    if (insertOrderError) {
-      console.error('[WebShopCheckout] shop_orders insert failed:', insertOrderError.message)
-      try {
-        await supabaseAdmin.from('debug_log').insert({
-          source: 'process-payment',
-          action: 'web_shop_order_insert_failed',
-          component: 'voucher_checkout',
-          status: 'error',
-          error_message: insertOrderError.message,
-          request_data: { order_id: orderId, customer_email: customerEmail, voucher_amount: voucherAmount, is_print: isPrint },
-        })
-      } catch { /* ignore */ }
-      return new Response(JSON.stringify({ error: 'Order creation failed', details: insertOrderError.message }), {
+    // Objednávka + položky: voucher-order.ts (stejné pro kartu i převod / QR).
+    const ins = await insertVoucherOrder(supabaseAdmin, { ...voucherOrder, orderId, paymentMethod: 'stripe' })
+    if (ins.error) {
+      return new Response(JSON.stringify({ error: 'Order creation failed', details: ins.error }), {
         status: 500, headers: { ...CORS, 'Content-Type': 'application/json' },
       })
     }
-
-    // Hlavní položka: dárkový poukaz
-    const orderItems: Record<string, unknown>[] = [{
-      order_id: orderId,
-      product_name: 'Dárkový poukaz',
-      quantity: 1,
-      unit_price: voucherAmount,
-      total_price: voucherAmount,
-    }]
-
-    // Fyzický tisk + poštovné (název BEZ "poukaz" aby trigger negeneroval voucher)
-    if (isPrint) {
-      orderItems.push({
-        order_id: orderId,
-        product_name: 'Tisk a poštovné',
-        quantity: 1,
-        unit_price: printFee,
-        total_price: printFee,
-      })
-    }
-
-    await supabaseAdmin.from('shop_order_items').insert(orderItems)
   }
 
   // Stripe line items (separate for clarity on Stripe receipt). Se slevou jedna položka s konečnou

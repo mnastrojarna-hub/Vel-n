@@ -12,7 +12,7 @@ export const VELIN_SECTIONS = [
   { id: 'fleet', path: '/flotila', label: 'Flotila', icon: '🏍️' },
   { id: 'bookings', path: '/rezervace', label: 'Rezervace', icon: '📅' },
   { id: 'customers', path: '/zakaznici', label: 'Zákazníci', icon: '👥' },
-  { id: 'finance', path: '/finance', label: 'Finance', icon: '💰' },
+  { id: 'finance', path: '/finance', label: 'Finance', icon: '💰', badgeKey: 'bank' },   // bankovní pohyby k vyřešení (Finance → Banka)
   { id: 'documents', path: '/dokumenty', label: 'Dokumenty', icon: '📄' },
   { id: 'branches', path: '/pobocky', label: 'Pobočky', icon: '🏢', badgeKey: 'kiosk' },   // poplach samoobsluhy (kiosk_alerts)
   { id: 'logistics', path: '/logistika', label: 'Logistika zboží', icon: '📦', badgeKey: 'gear', extraPaths: ['/sklady'] },

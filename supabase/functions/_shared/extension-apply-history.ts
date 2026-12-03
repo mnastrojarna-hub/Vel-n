@@ -51,7 +51,8 @@ export function addHistory(d: Row, cur: Row, base: { s?: string; e?: string; t?:
       } : {}),
       ...(priceDiff != null ? { price_diff: priceDiff } : {}),
       ...(o.r !== 0 ? { card_rounding: o.r } : {}),
-      source: 'stripe_webhook',
+      // doplatek zaplacený převodem (fio-sync, payRef „FIO <id>“) se ve Velínu neoznačuje jako Stripe
+      source: String(o.payRef || '').startsWith('FIO ') ? 'bank_transfer' : 'stripe_webhook',
       ...(o.payRef ? { payment_ref: o.payRef } : {}),
       ...(o.hash ? { chg_hash: o.hash } : {}),
       ...(o.stale ? { stale_baseline: true } : {}),

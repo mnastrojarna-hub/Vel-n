@@ -52,6 +52,8 @@
       if (o.error === 'bad_voucher') { o.error = 'bad_code'; o.code = (S.codes || [])[0] || ''; }
       if (o.success && o.booking_id) {
         G.draft(o.booking_id);
+        // QR kódem / převodem (js/gear-rental-qr.js): platební údaje ukáže stránka výpůjčky
+        if (G.qrPicked && G.qrPicked() && G.num(o.amount != null ? o.amount : o.total) > 0) { location.href = G.url('resume=' + encodeURIComponent(o.booking_id) + '&flow=qr'); return; }
         return G.pay(o.booking_id, o.amount != null ? o.amount : o.total).then(function (r) {
           if (r.ok) return; // přesměrování na Stripe — tlačítko zůstává zablokované
           if (r.code === 'already_paid') { G.draft(''); location.href = G.url('booking_id=' + encodeURIComponent(o.booking_id)); return; }

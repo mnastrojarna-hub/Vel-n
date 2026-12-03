@@ -17,6 +17,9 @@ import { processOne, runSync } from './run.ts'
 import { loadWaiting, suggestFor } from './suggest.ts'
 import { setMarker } from './fio-api.ts'
 
+// token se čte při načtení modulu (jako dřív)
+const FIO_TOKEN = Deno.env.get('FIO_API_TOKEN') || ''
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST',
@@ -31,7 +34,6 @@ export async function handle(req: Request): Promise<Response> {
   const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
   const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
   const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') || ''
-  const FIO_TOKEN = Deno.env.get('FIO_API_TOKEN') || ''
   const sb = createClient(SUPABASE_URL, SERVICE_KEY)
 
   // ── Auth: service key / service_role claim / klíč z app_settings / admin JWT ──
