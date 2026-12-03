@@ -83,7 +83,7 @@ export function fmtDT(iso) {
 export const MOD_SOURCE_LABELS = {
   web_customer: 'zákazník (web)', app_customer: 'zákazník (app)', app: 'zákazník (app)',
   customer: 'zákazník', ai_agent: 'AI agent', velin: 'Velín', admin: 'Velín',
-  system: 'systém', stripe_webhook: 'doplatek (Stripe)',
+  system: 'systém', stripe_webhook: 'doplatek (Stripe)', bank_transfer: 'doplatek (převod)',
 }
 
 const GEAR_CHANGE_LABELS = {
