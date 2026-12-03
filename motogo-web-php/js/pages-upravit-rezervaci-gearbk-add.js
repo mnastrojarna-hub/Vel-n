@@ -121,10 +121,11 @@
     else if (Number(q.charged_days) < Number(q.days)) notes.push(t('addRunningNote'));
     if (!paid) notes.push(t('addUnpaidNote'));
     else if (q.payment_required) notes.push(t('addPaidNote'));
-    return calcRow(esc(A.label(q.key)) + ' <span class="muted">' + esc(q.size) + '</span>', esc(t('addPerDay', { price: MG.formatPrice(Number(q.added_per_day || 0)) }))) +
+    var add = Number(q.added_per_day || 0);
+    return calcRow(esc(A.label(q.key)) + ' <span class="muted">' + esc(q.size) + '</span>', esc(add > 0 ? t('addPerDay', { price: MG.formatPrice(add) }) : t('addNoCharge'))) +
       calcRow(t('addRowPerDay'), MG.formatPrice(Number(q.old_per_day || 0)) + ' → ' + MG.formatPrice(Number(q.new_per_day || 0))) +
-      calcRow(t(paid ? 'addRowSurcharge' : 'addRowIncrease') + ' <span class="muted">(' + MG._dayLabel(Number(q.charged_days || q.days || 0)) + ' × ' +
-        MG.formatPrice(Number(q.added_per_day || 0)) + ')</span>', '<span data-gadd-sur>' + MG.formatPrice(sur) + '</span>', 'erez-gadd-sur') +
+      calcRow(t(paid ? 'addRowSurcharge' : 'addRowIncrease') + (add > 0 ? ' <span class="muted">(' + MG._dayLabel(Number(q.charged_days || q.days || 0)) + ' × ' +
+        MG.formatPrice(add) + ')</span>' : ''), '<span data-gadd-sur>' + MG.formatPrice(sur) + '</span>', 'erez-gadd-sur') +
       calcRow(t('addRowTotal'), '<span data-gadd-total>' + MG.formatPrice(Number(q.new_total || 0)) + '</span>') +
       '<div class="muted erez-gadd-notes">' + notes.join(' ') + '</div>' +
       (q.payment_required && ER._cardNote ? ER._cardNote(due) : '');
