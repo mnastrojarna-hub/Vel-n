@@ -24,7 +24,7 @@ return [
     'header.menuLabel' => 'Navegación principal',
     'header.menuToggle' => 'MENÚ ☰',
     'header.callUs' => 'Llámanos',
-    'header.logoAlt' => 'Alquiler de motos Vysočina Motogo24',
+    'header.logoAlt' => 'MotoGo24 – alquiler de motos',
     'header.expandSubmenu' => 'Expandir submenú',
     'header.app.label' => 'Descargar app móvil',
     'header.app.title' => 'Descargar la aplicación MotoGo24',
@@ -85,7 +85,7 @@ return [
     'footer.companyLine1' => 'Alquiler de motos Motogo24',
     'footer.openHours' => 'LU - DO 00:00 – 24:00 (entrega y recogida de motos según tu reserva) LU - VI 08:00 – 17:00 (soporte técnico)',
     'footer.openHoursIcon' => 'Horario',
-    'footer.copyright' => '© Alquiler de motos Vysočina Motogo24 - todos los derechos reservados',
+    'footer.copyright' => '© MotoGo24 – alquiler de motos. Todos los derechos reservados.',
     'footer.sitemap' => 'Mapa del sitio',
     'footer.cookies' => 'Configuración de cookies',
     'footer.gdpr' => 'RGPD',
@@ -180,7 +180,7 @@ return [
 
     // Jazyk smluvního dokumentu (dokumenty-detail.php): závazná je vždy česká verze
     'doc.h1Suffix' => '| MotoGo24 alquiler de motos',
-    'doc.metaDesc' => '{title} — MotoGo24, alquiler de motos en Pelhřimov, Vysočina (República Checa). Sin depósito, equipo incluido, 24/7.',
+    'doc.metaDesc' => '{title} — MotoGo24, alquiler de motos en la República Checa. Sin depósito, equipo incluido, 24/7.',
     'doc.czechBinding' => 'La versión vinculante es la checa; estamos preparando la traducción.',
     'doc.translationNote' => 'Esta traducción es solo informativa; la versión vinculante es la checa.',
     'doc.czechVersionLink' => 'Versión checa',
@@ -255,13 +255,13 @@ return [
     'cms.contract.description' => 'Contrato de alquiler de moto MotoGo24 — objeto del alquiler, duración, precio, obligaciones del arrendatario y arrendador.',
 
     // ===== SEO meta defaults (por idioma) =====
-    'seo.default.description' => 'Alquiler de motos en la región de Vysočina, República Checa — motos de turismo, naked, supermoto, chopper, scooters e infantiles. Alquiler 24/7, sin depósito, equipo incluido, reserva online.',
+    'seo.default.description' => 'MotoGo24 – alquiler de motos en la República Checa sin depósito: motos de turismo, naked, supermoto, chopper, scooters e infantiles. Equipo de motorista incluido, reserva online, sucursales cerca de Pelhřimov y cerca de Brno.',
     'seo.default.keywords' => 'alquiler de motos República Checa',
     // Strukturovaná data (layout.php JSON-LD)
-    'seo.org.description' => 'Alquiler de motos en la región de Vysočina, República Checa — motos de turismo, naked, supermoto, chopper, scooters e infantiles. Sin depósito, equipo incluido, abierto 24/7.',
+    'seo.org.description' => 'MotoGo24, alquiler de motos en la República Checa — sin depósito, dos sucursales (Mezná, cerca de Pelhřimov, y Velké Němčice, cerca de Brno) y entrega de la moto en todo el país. Motos de turismo, naked, supermoto, chopper, scooters e infantiles, equipo de motorista incluido, abierto 24/7.',
     'seo.org.slogan' => 'Alquila tu moto sin depósito. 24/7. Online.',
-    'seo.service.description' => 'Alquiler de motos en la región de Vysočina. Alquiler de motos a corto y largo plazo en la República Checa. Motos de turismo, naked, supermoto, chopper, scooters e infantiles. Sin depósito, equipo de motorista incluido, reserva online con pago con tarjeta, recogida disponible 24/7. Entrega fuera de la sucursal posible, viajes por la UE permitidos, carta verde incluida.',
-    'seo.home.description' => 'Alquila una moto en la región de Vysočina. Sin depósito, equipo incluido, servicio 24/7. Motos de turismo, naked, supermoto, chopper, scooters e infantiles. Reserva online.',
+    'seo.service.description' => 'Alquiler de motos con dos sucursales: Mezná, cerca de Pelhřimov, y Velké Němčice, cerca de Brno. Alquiler de motos a corto y largo plazo en la República Checa. Motos de turismo, naked, supermoto, chopper, scooters e infantiles. Sin depósito, equipo de motorista incluido, reserva online con pago con tarjeta, recogida disponible 24/7. Entrega fuera de la sucursal posible, viajes por la UE permitidos, carta verde incluida.',
+    'seo.home.description' => 'Alquila una moto en la República Checa sin depósito y con el equipo de motorista incluido. Alquiler de motos MotoGo24: sucursales cerca de Pelhřimov y de Brno, entrega en todo el país.',
     'seo.home.keywords' => 'alquiler de motos República Checa',
 
     // ===== Potvrzení =====
@@ -271,7 +271,7 @@ return [
 
     // ===== Rezervace shell =====
     'rezervace.title' => 'Reserva online de moto | MotoGo24',
-    'rezervace.description' => 'Reserva online de moto en Vysočina. Sin depósito, con equipo incluido en el precio y servicio 24/7. Elige moto, fecha y paga online.',
+    'rezervace.description' => 'Reserva online de moto en la República Checa. Sin depósito, con equipo incluido en el precio y servicio 24/7. Elige moto, fecha y paga online.',
     'rezervace.keywords' => 'alquiler de motos República Checa',
     'rezervace.loading' => 'Cargando el sistema de reservas...',
 
@@ -652,7 +652,7 @@ return [
     'filters.aria.catalog' => 'catálogo de motos',
 
     // ===== Katalog SEO =====
-    'katalog.seo.description' => 'Catálogo de motos de alquiler en Vysočina. Filtro por categoría, permiso, potencia y precio. Motos de turismo, naked, supermoto, chopper, scooters e infantiles. Reserva online.',
+    'katalog.seo.description' => 'Catálogo de motos de alquiler en la República Checa. Filtro por categoría, permiso, potencia y precio. Motos de turismo, naked, supermoto, chopper, scooters e infantiles. Reserva online.',
     'detail.metaRent' => 'Alquila la {model}',
     'detail.metaNoDeposit' => 'sin fianza en MotoGo24 {place}',
     'detail.metaDefault' => 'equipo incluido, reserva online, recogida y devolución 24/7 según tu reserva',
@@ -706,7 +706,7 @@ return [
     'detail.calendarClearSelection' => '✕ CANCELAR SELECCIÓN',
     'detail.relatedTitle' => 'Motos similares para alquilar',
     'detail.navBackCatalog' => 'Catálogo de motos',
-    'detail.descFallback' => 'Alquiler de la moto {model} en Vysočina. Sin depósito, equipo incluido en el precio.',
+    'detail.descFallback' => 'Alquiler de la moto {model} en la República Checa. Sin depósito, equipo incluido en el precio.',
     'detail.descKeywords' => 'alquiler {model}, alquilar {model}, moto de alquiler',
 
     // ===== Karty (renderMotoCard / renderBlogCard) =====
@@ -750,7 +750,7 @@ return [
 
     // ===== Blog =====
     'blog.title' => 'Blog y consejos para moteros | MotoGo24',
-    'blog.description' => 'Blog Motogo24 – consejos sobre rutas en moto por Vysočina y la República Checa, novedades del alquiler, recomendaciones para una conducción segura y procedimientos prácticos.',
+    'blog.description' => 'Blog Motogo24 – consejos sobre rutas en moto por la República Checa, novedades del alquiler, recomendaciones para una conducción segura y procedimientos prácticos.',
     'blog.keywords' => 'alquiler de motos República Checa',
     'blog.h1' => 'Blog y consejos',
     'blog.empty' => 'No hay artículos en esta categoría.',
@@ -761,7 +761,7 @@ return [
     'blog.detail.descFallback' => 'Artículo del blog Motogo24 – {title}',
 
     // ===== Voucher form (poukazy-objednat) =====
-    'voucher.pageTitle' => 'Alquiler de motos Vysočina - Comprar vale regalo',
+    'voucher.pageTitle' => 'Alquiler de motos en la República Checa - Comprar vale regalo',
     'voucher.description' => 'Pide un vale regalo para el alquiler de una moto de Motogo24. Validez 3 años, sin depósito, equipo incluido en el precio.',
     'voucher.keywords' => 'alquiler de motos República Checa',
     'voucher.title' => 'Vale regalo Motogo24',
@@ -1833,9 +1833,9 @@ return [
     'detail.h1Suffix' => '— alquiler de motos MotoGo24',
     'detail.titleSuffix' => '| Alquiler MotoGo24',
     'seo.altIcon' => 'icono de MotoGo24',
-    'ld.orgName' => 'MotoGo24 — alquiler de motos Vysočina',
-    'ld.siteName' => 'MotoGo24 Alquiler de motos Vysočina',
-    'ld.serviceName' => 'MotoGo24 alquiler de motos — Vysočina',
+    'ld.orgName' => 'MotoGo24',
+    'ld.siteName' => 'MotoGo24',
+    'ld.serviceName' => 'MotoGo24 alquiler de motos',
     'ld.rentalName' => 'Alquiler de motos MotoGo24 — Vysočina',
     'ld.serviceType' => 'Alquiler de motocicletas (motorcycle rental)',
     'ld.catalogName' => 'Catálogo de motos de alquiler',

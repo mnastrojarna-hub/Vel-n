@@ -161,7 +161,7 @@ function seoEnhanceHtml($content) {
                 $filename = trim(preg_replace('#\s+#', ' ', preg_replace('#[-_]+#', ' ', preg_replace('#[0-9]+x[0-9]+#', '', $base))));
             }
 
-            $brand = function_exists('t') ? t('ld.orgName') : 'MotoGo24 — půjčovna motorek Vysočina';
+            $brand = function_exists('t') ? t('ld.orgName') : 'MotoGo24';
             if ($isIcon) {
                 // Dekorativni ikona — popis vazany na stranku, ne nazev ikony.
                 $altGuess = ($pageH1 !== '' ? $pageH1 . ' — ' : '') . (function_exists('t') ? t('seo.altIcon') : 'ikona MotoGo24');

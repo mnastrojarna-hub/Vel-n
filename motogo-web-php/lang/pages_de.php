@@ -9,9 +9,9 @@ return [
     'pages' => [
         'kontakt' => [
             'seo' => [
-                'title' => 'Kontakt | MotoGo24 – Motorradverleih Vysočina',
+                'title' => 'Kontakt | MotoGo24 – Motorradverleih Tschechien',
                 'description' => 'Motorradverleih MotoGo24 in Pelhřimov (Vysočina) – Telefon +420 774 256 271 (Mo–Fr 8:00–17:00 Uhr), E-Mail info@motogo24.cz. Abholung und Rückgabe rund um die Uhr, ohne Kaution.',
-                'keywords' => 'Motorradverleih Pelhřimov, Motorradverleih Vysočina, Motorrad mieten Tschechien, MotoGo24 Kontakt, Motorrad mieten Pelhřimov',
+                'keywords' => 'Motorradverleih Pelhřimov, Motorradverleih Tschechien, Motorrad mieten Tschechien, MotoGo24 Kontakt, Motorrad mieten Pelhřimov',
             ],
             'h1' => 'Kontakt – Motorradverleih MotoGo24',
             'intro' => 'Du hast eine Frage zur <strong>Motorradmiete</strong>, möchtest einen <strong>Geschenkgutschein</strong> bestellen, brauchst Hilfe bei der Auswahl oder willst eine <strong>Buchung klären</strong>? Ruf an oder schreib uns – wir sind <strong>Mo–Fr 8:00–17:00 Uhr</strong> für dich da. Unser KI-Assistent antwortet dir 24/7, und Abholung und Rückgabe laufen laut deiner Buchung <strong>rund um die Uhr</strong>.',
@@ -50,8 +50,8 @@ return [
                 'src' => 'https://www.google.com/maps?q=Mezn%C3%A1+9%2C+393+01+Pelh%C5%99imov&hl=de&z=15&output=embed',
             ],
             'seo_text' => [
-                'title' => 'Kontakt – Motorradverleih Vysočina (Pelhřimov)',
-                'body' => 'MotoGo24 ist ein <strong>moderner Motorradverleih in der Region Vysočina</strong>. Wir sitzen in <strong>Pelhřimov</strong>, Abholung und Rückgabe laufen <strong>rund um die Uhr</strong>, und wir vermieten <strong>ohne Kaution</strong> und mit kompletter <strong>Ausrüstung inklusive</strong>.',
+                'title' => 'Kontakt – Motorradverleih MotoGo24 (Pelhřimov)',
+                'body' => 'MotoGo24 ist ein <strong>moderner Motorradverleih in Tschechien</strong>. Wir sitzen in <strong>Pelhřimov</strong>, Abholung und Rückgabe laufen <strong>rund um die Uhr</strong>, und wir vermieten <strong>ohne Kaution</strong> und mit kompletter <strong>Ausrüstung inklusive</strong>.',
             ],
             'outro' => [
                 'title' => 'Warum sich Biker für MotoGo24 entscheiden',
@@ -63,10 +63,10 @@ return [
             'seo' => [
                 'title' => 'So mietest du ein Motorrad | MotoGo24',
                 'description' => 'So mietest du ein Motorrad bei MotoGo24: auswählen, buchen, abholen. Ohne Kaution, Ausrüstung inklusive, Abholung und Rückgabe rund um die Uhr.',
-                'keywords' => 'Motorrad mieten, Motorradverleih, Motorradvermietung, Motorradverleih Vysočina, MotoGo24',
+                'keywords' => 'Motorrad mieten, Motorradverleih, Motorradvermietung, Motorradverleih Tschechien, MotoGo24',
             ],
             'h1' => 'So mietest du ein Motorrad',
-            'intro' => 'Bei <strong>MotoGo24 – Motorradverleih in der Region Vysočina</strong> ist Mieten einfach, schnell und fair.',
+            'intro' => 'Bei <strong>MotoGo24 – Motorradverleih in Tschechien</strong> ist Mieten einfach, schnell und fair.',
             'links' => [
                 ['href' => '/jak-pujcit/postup', 'label' => 'Ablauf der Miete'],
                 ['href' => '/jak-pujcit/prevzeti', 'label' => 'Abholung in der Filiale'],
@@ -81,12 +81,12 @@ return [
         'jak_pujcit_postup' => [
             'seo' => [
                 'title' => 'Motorrad mieten – Schritt für Schritt | MotoGo24',
-                'description' => 'So läuft die Motorradmiete bei MotoGo24 ab: ein übersichtlicher Buchungsablauf, klare Bedingungen und Tipps für eine entspannte Fahrt in der Region Vysočina.',
-                'keywords' => 'Ablauf Motorradmiete, Motorrad mieten, Motorrad buchen, Motorradverleih Vysočina, MotoGo24',
+                'description' => 'So läuft die Motorradmiete bei MotoGo24 ab: ein übersichtlicher Buchungsablauf, klare Bedingungen und Tipps für eine entspannte Fahrt in Tschechien.',
+                'keywords' => 'Ablauf Motorradmiete, Motorrad mieten, Motorrad buchen, Motorradverleih Tschechien, MotoGo24',
             ],
             'h1' => 'So läuft die Motorradmiete ab',
-            'intro_p1' => 'Bei <strong>MotoGo24 – Motorradverleih in der Region Vysočina</strong> ist Mieten einfach, schnell und fair.&nbsp;<strong>Ohne Kaution, Fahrerausrüstung inklusive, Abholung und Rückgabe rund um die Uhr</strong>. Überzeug dich selbst, wie einfach es geht.',
-            'intro_h2' => 'Motorrad mieten – Motorradverleih MotoGo24 – Vysočina',
+            'intro_p1' => 'Bei <strong>MotoGo24 – Motorradverleih in Tschechien</strong> ist Mieten einfach, schnell und fair.&nbsp;<strong>Ohne Kaution, Fahrerausrüstung inklusive, Abholung und Rückgabe rund um die Uhr</strong>. Überzeug dich selbst, wie einfach es geht.',
+            'intro_h2' => 'Motorrad mieten – Motorradverleih MotoGo24',
             'intro_p2' => 'In unserem <strong>Motorradverleih</strong> erledigst du alles online: Motorrad wählen, Termin festlegen und Buchungsformular ausfüllen – inklusive Ausrüstung und Art der Übergabe. Hol das Motorrad in Mezná bei Pelhřimov ab (von dort liefern wir es dir auch überallhin in Tschechien) oder per Selbstbedienung in Velké Němčice bei Brno. Bezahlt wird online beim Abschluss der Buchung.',
             'process' => [
                 'title' => 'Die Miete Schritt für Schritt',
@@ -164,11 +164,11 @@ return [
         'jak_pujcit_vyzvednuti' => [
             'seo' => [
                 'title' => 'Abholung des Motorrads in der Filiale – so läuft es ab | MotoGo24',
-                'description' => 'Die Abholung bei MotoGo24 ist schnell und stressfrei. Halte deine Dokumente bereit – in wenigen Minuten bist du unterwegs in der Region Vysočina.',
-                'keywords' => 'Motorrad abholen, Motorradverleih Pelhřimov, Motorradverleih Vysočina, Motorrad mieten, MotoGo24',
+                'description' => 'Die Abholung bei MotoGo24 ist schnell und stressfrei. Halte deine Dokumente bereit – in wenigen Minuten startest du zu deiner Tour durch Tschechien.',
+                'keywords' => 'Motorrad abholen, Motorradverleih Pelhřimov, Motorradverleih Tschechien, Motorrad mieten, MotoGo24',
             ],
             'h1' => 'Abholung in der Filiale – schnell, einfach und rund um die Uhr',
-            'intro' => 'Bei <strong>MotoGo24 – Motorradverleih in der Region Vysočina</strong>&nbsp;dauert die Abholung nur wenige Minuten. Wir vermieten <strong>ohne Kaution, mit Fahrerausrüstung inklusive und mit Abholung und Rückgabe rund um die Uhr</strong>. Komm persönlich nach Mezná bei Pelhřimov und ab auf die Straße! In der Selbstbedienungsfiliale in Velké Němčice bei Brno holst du das Motorrad selbst mit einem Zugangscode aus der App oder der E-Mail ab.',
+            'intro' => 'Bei <strong>MotoGo24 – Motorradverleih in Tschechien</strong>&nbsp;dauert die Abholung nur wenige Minuten. Wir vermieten <strong>ohne Kaution, mit Fahrerausrüstung inklusive und mit Abholung und Rückgabe rund um die Uhr</strong>. Komm persönlich nach Mezná bei Pelhřimov und ab auf die Straße! In der Selbstbedienungsfiliale in Velké Němčice bei Brno holst du das Motorrad selbst mit einem Zugangscode aus der App oder der E-Mail ab.',
             'top_cta' => [
                 'label' => 'ONLINE BUCHEN',
                 'href' => '/rezervace',
@@ -239,8 +239,8 @@ return [
             ],
             'cta' => [
                 'text2' => 'Wähle ein <strong>Reise-, Supermoto-, Naked- oder Kindermotorrad</strong> und buche es ganz einfach online.',
-                'title' => 'Abholung in der Filiale – Motorradverleih Vysočina (Pelhřimov)',
-                'text' => 'MotoGo24 ist ein <strong>Motorradverleih in der Region Vysočina</strong>, bei dem du dein Motorrad <strong>zu jeder Tageszeit abholen</strong> kannst – auch an Wochenenden und Feiertagen, <strong>ohne Kaution</strong> und mit <strong>Fahrerausrüstung im Mietpreis</strong>.',
+                'title' => 'Abholung in der Filiale – Motorradverleih MotoGo24 (Pelhřimov)',
+                'text' => 'MotoGo24 ist ein <strong>Motorradverleih in Tschechien</strong>, bei dem du dein Motorrad <strong>zu jeder Tageszeit abholen</strong> kannst – auch an Wochenenden und Feiertagen, <strong>ohne Kaution</strong> und mit <strong>Fahrerausrüstung im Mietpreis</strong>.',
                 'buttons' => [
                     ['label' => 'ONLINE BUCHEN', 'href' => '/rezervace', 'cls' => 'btndark pulse', 'aria' => 'Zur Online-Buchung und Abholung vereinbaren'],
                 ],
@@ -249,8 +249,8 @@ return [
         'jak_pujcit_vraceni_pujcovna' => [
             'seo' => [
                 'title' => 'Rückgabe des Motorrads in der Filiale von MotoGo24 – so geht’s',
-                'description' => 'Die Rückgabe bei MotoGo24 ist einfach: kurze Kontrolle des Motorrads und Übergabe ohne unnötiges Warten – direkt in der Region Vysočina.',
-                'keywords' => 'Motorrad zurückgeben, Motorradverleih Pelhřimov, Motorradverleih Vysočina, MotoGo24',
+                'description' => 'Die Rückgabe bei MotoGo24 ist einfach: kurze Kontrolle des Motorrads und Übergabe ohne unnötiges Warten.',
+                'keywords' => 'Motorrad zurückgeben, Motorradverleih Pelhřimov, Motorradverleih Tschechien, MotoGo24',
             ],
             'h1' => 'Rückgabe in der Filiale – schnell und unkompliziert',
             'intro' => 'Deine Miete endet genauso einfach, wie sie begonnen hat. Komm zur vereinbarten Rückgabezeit an unsere Adresse in Mezná bei Pelhřimov. Gib das Motorrad und die geliehene Ausrüstung zurück – fertig. Vor der Rückgabe musst du es weder waschen noch tanken – nur die Reserveleuchte sollte nicht leuchten.&nbsp;',
@@ -290,7 +290,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Rückgabe in der Filiale – MotoGo24, Pelhřimov (Vysočina)',
-                'text' => 'MotoGo24 ist ein Motorradverleih in der Region Vysočina mit Nonstop-Betrieb und einfacher Rückgabe jederzeit an deinem Miettag. Keine Kaution, kein Tanken (nur die Reserveleuchte sollte nicht leuchten) und in Mezná auch kein Waschen. Wähle aus unserem großen Angebot an Motorrädern (und Rollern) und buche bequem online von zu Hause aus.',
+                'text' => 'MotoGo24 ist ein Motorradverleih in Tschechien mit Nonstop-Betrieb und einfacher Rückgabe jederzeit an deinem Miettag. Keine Kaution, kein Tanken (nur die Reserveleuchte sollte nicht leuchten) und in Mezná auch kein Waschen. Wähle aus unserem großen Angebot an Motorrädern (und Rollern) und buche bequem online von zu Hause aus.',
                 'buttons' => [
                     ['label' => 'KONTAKTIERE UNS', 'href' => '/kontakt', 'cls' => 'btndark', 'aria' => 'Kontaktiere uns'],
                 ],
@@ -298,13 +298,13 @@ return [
         ],
         'poukazy' => [
             'seo' => [
-                'title' => 'Geschenkgutscheine | Motorradverleih Vysočina',
+                'title' => 'Geschenkgutscheine | Motorradverleih Tschechien',
                 'description' => 'Kauf einen Geschenkgutschein für eine Motorradmiete bei MotoGo24. 3 Jahre gültig, ohne Kaution, Ausrüstung inklusive. Elektronischer oder gedruckter Gutschein, online bestellt.',
                 'keywords' => 'Gutschein Motorradmiete, Geschenk für Motorradfahrer, Motorrad Gutschein, Gutschein Motorradverleih, MotoGo24',
                 'og_image' => 'https://www.motogo24.cz/gfx/darkovy-poukaz.jpg',
             ],
             'h1' => 'Kauf einen Geschenkgutschein – verschenk ein Erlebnis auf zwei Rädern!',
-            'intro_left' => '<p>Du suchst ein originelles Geschenk für deinen Partner, einen Freund oder deinen Vater?</p><p>&nbsp;</p><p>Unsere <strong>Geschenkgutscheine für eine Motorradmiete</strong> von MotoGo24 – <strong>Motorradverleih in der Region Vysočina</strong> – begeistern Einsteiger und erfahrene Fahrer gleichermaßen.</p><p>&nbsp;</p><p>Wähle den Wert des Gutscheins oder ein bestimmtes Motorrad und verschenke Freiheit auf zwei Rädern.</p>',
+            'intro_left' => '<p>Du suchst ein originelles Geschenk für deinen Partner, einen Freund oder deinen Vater?</p><p>&nbsp;</p><p>Unsere <strong>Geschenkgutscheine für eine Motorradmiete</strong> von MotoGo24 – <strong>Motorradverleih in Tschechien</strong> – begeistern Einsteiger und erfahrene Fahrer gleichermaßen.</p><p>&nbsp;</p><p>Wähle den Wert des Gutscheins oder ein bestimmtes Motorrad und verschenke Freiheit auf zwei Rädern.</p>',
             'intro_cta' => [
                 'label' => 'GESCHENKGUTSCHEIN BESTELLEN',
                 'href' => '/koupit-darkovy-poukaz',
@@ -355,8 +355,8 @@ return [
                 ],
             ],
             'cta' => [
-                'title' => 'Geschenkgutschein für eine Motorradmiete – Vysočina',
-                'text' => 'MotoGo24 ist ein <strong>Motorradverleih in der Region Vysočina</strong> mit <strong>Abholung und Rückgabe rund um die Uhr</strong>, <strong>ohne Kaution</strong> und mit <strong>Ausrüstung inklusive</strong>. Ein Geschenkgutschein ist eine tolle Möglichkeit, ein Motorrad-Erlebnis zu verschenken – von <strong>Reise-</strong> und <strong>Sportmotorrädern</strong> bis zu <strong>Enduro-</strong> und <strong>Kindermotorrädern</strong>.',
+                'title' => 'Geschenkgutschein für eine Motorradmiete – MotoGo24',
+                'text' => 'MotoGo24 ist ein <strong>Motorradverleih in Tschechien</strong> mit <strong>Abholung und Rückgabe rund um die Uhr</strong>, <strong>ohne Kaution</strong> und mit <strong>Ausrüstung inklusive</strong>. Ein Geschenkgutschein ist eine tolle Möglichkeit, ein Motorrad-Erlebnis zu verschenken – von <strong>Reise-</strong> und <strong>Sportmotorrädern</strong> bis zu <strong>Enduro-</strong> und <strong>Kindermotorrädern</strong>.',
                 'buttons' => [
                     ['label' => 'GUTSCHEIN BESTELLEN', 'href' => '/koupit-darkovy-poukaz', 'cls' => 'btndark pulse'],
                 ],
@@ -364,12 +364,12 @@ return [
         ],
         'jak_pujcit_cena' => [
             'seo' => [
-                'title' => 'Was im Mietpreis bei MotoGo24 inbegriffen ist | Vysočina',
+                'title' => 'Was im Mietpreis bei MotoGo24 inbegriffen ist',
                 'description' => 'Was ist im Preis einer Motorradmiete bei MotoGo24 enthalten? Klare Bedingungen, Ausrüstung und Leistungen ohne versteckte Gebühren.',
-                'keywords' => 'Preis Motorradmiete, was ist inbegriffen, Motorrad mieten ohne Kaution, Motorradverleih Vysočina, MotoGo24',
+                'keywords' => 'Preis Motorradmiete, was ist inbegriffen, Motorrad mieten ohne Kaution, Motorradverleih Tschechien, MotoGo24',
             ],
             'h1' => 'Was im Mietpreis inbegriffen ist',
-            'intro' => 'Bei <strong>MotoGo24 – Motorradverleih in der Region Vysočina</strong> –&nbsp; bekommst du faire Bedingungen. <strong>Ohne Kaution, Fahrerausrüstung inklusive, Abholung und Rückgabe rund um die Uhr</strong>. Alles, was du für eine sichere und entspannte Fahrt brauchst, ist im Mietpreis enthalten.',
+            'intro' => 'Bei <strong>MotoGo24 – Motorradverleih in Tschechien</strong> –&nbsp; bekommst du faire Bedingungen. <strong>Ohne Kaution, Fahrerausrüstung inklusive, Abholung und Rückgabe rund um die Uhr</strong>. Alles, was du für eine sichere und entspannte Fahrt brauchst, ist im Mietpreis enthalten.',
             'gear' => [
                 'basic' => [
                     'title' => 'Grundausrüstung inklusive',
@@ -411,8 +411,8 @@ return [
                 ],
             ],
             'cta' => [
-                'title' => 'Ausrüstung inklusive – Motorradverleih MotoGo24 – Vysočina',
-                'text' => '<strong>MotoGo24 ist ein moderner Motorradverleih in der Region Vysočina</strong> mit Fahrerausrüstung inklusive, ohne Kaution und mit Abholung und Rückgabe rund um die Uhr. Wähle ein <strong>Reise-, Supermoto-, Naked- oder Kindermotorrad</strong> und buche online. Bei uns ist alles klar und ohne versteckte Gebühren.',
+                'title' => 'Ausrüstung inklusive – Motorradverleih MotoGo24',
+                'text' => '<strong>MotoGo24 ist ein moderner Motorradverleih in Tschechien</strong> mit Fahrerausrüstung inklusive, ohne Kaution und mit Abholung und Rückgabe rund um die Uhr. Wähle ein <strong>Reise-, Supermoto-, Naked- oder Kindermotorrad</strong> und buche online. Bei uns ist alles klar und ohne versteckte Gebühren.',
                 'buttons' => [
                     ['label' => 'ONLINE BUCHEN', 'href' => '/rezervace', 'cls' => 'btndark pulse', 'aria' => 'Motorrad mit Ausrüstung inklusive bei MotoGo24 buchen'],
                 ],
@@ -426,11 +426,11 @@ return [
         'jak_pujcit_dokumenty' => [
             'seo' => [
                 'title' => 'Dokumente und Anleitungen zur Motorradmiete | MotoGo24',
-                'description' => 'Alle Dokumente zur Motorradmiete an einem Ort. Klare Anleitungen und Bedingungen von MotoGo24 für sicheres Fahren in der Region Vysočina und darüber hinaus.',
+                'description' => 'Alle Dokumente zur Motorradmiete an einem Ort. Klare Anleitungen und Bedingungen von MotoGo24 für sicheres Fahren in Tschechien und darüber hinaus.',
                 'keywords' => 'Mietvertrag Motorrad, Mietbedingungen, Dokumente Motorradmiete, Motorrad mieten ohne Kaution, MotoGo24',
             ],
             'h1' => 'Mietvertrag und Kaution – faire Bedingungen ohne Kaution',
-            'intro' => 'Bei <strong>MotoGo24 – Motorradverleih in der Region Vysočina (Pelhřimov)</strong> setzen wir auf Einfachheit und Fairness. Wir vermieten <strong>ohne Kaution</strong>, mit einem <strong>klaren Mietvertrag</strong>, <strong>Versicherung inklusive</strong> und <strong>Fahrerausrüstung</strong> im Mietpreis.',
+            'intro' => 'Bei <strong>MotoGo24 – Motorradverleih in Tschechien</strong> setzen wir auf Einfachheit und Fairness. Wir vermieten <strong>ohne Kaution</strong>, mit einem <strong>klaren Mietvertrag</strong>, <strong>Versicherung inklusive</strong> und <strong>Fahrerausrüstung</strong> im Mietpreis.',
             'top_cta' => [
                 'label' => 'ONLINE BUCHEN',
                 'href' => '/rezervace',
@@ -512,8 +512,8 @@ return [
                 'text' => 'Wähle aus&nbsp;<strong>Reise-, Sport-, Enduro- und Kindermotorrädern</strong>&nbsp;und bestätige deine Buchung online.',
             ],
             'cta' => [
-                'title' => 'Mietvertrag ohne Kaution – Motorradverleih Vysočina',
-                'text' => 'MotoGo24 ist ein <strong>Motorradverleih in der Region Vysočina</strong> mit fairen Bedingungen: <strong>ohne Kaution</strong>, <strong>Versicherung inklusive</strong>, <strong>Fahrerausrüstung</strong> und <strong>Abholung und Rückgabe rund um die Uhr</strong>. Alles ist im Muster-Mietvertrag und auf dieser Seite klar beschrieben.',
+                'title' => 'Mietvertrag ohne Kaution – Motorradverleih Tschechien',
+                'text' => 'MotoGo24 ist ein <strong>Motorradverleih in Tschechien</strong> mit fairen Bedingungen: <strong>ohne Kaution</strong>, <strong>Versicherung inklusive</strong>, <strong>Fahrerausrüstung</strong> und <strong>Abholung und Rückgabe rund um die Uhr</strong>. Alles ist im Muster-Mietvertrag und auf dieser Seite klar beschrieben.',
                 'buttons' => [
                     ['label' => 'ONLINE BUCHEN', 'href' => '/rezervace', 'cls' => 'btndark pulse', 'aria' => 'Zur Online-Buchung eines Motorrads nach dem Mietvertrag von MotoGo24'],
                 ],
@@ -522,8 +522,8 @@ return [
         'jak_pujcit_pristaveni' => [
             'seo' => [
                 'title' => 'Lieferung des Motorrads an einen Ort deiner Wahl | MotoGo24',
-                'description' => 'MotoGo24 liefert dir das Motorrad an einen Ort deiner Wahl. Bequem ein Motorrad mieten in der Region Vysočina – ohne zusätzliche Anfahrt.',
-                'keywords' => 'Motorrad Lieferung, Motorradverleih mit Lieferung, Motorradverleih Vysočina, Motorrad mieten Tschechien, MotoGo24',
+                'description' => 'MotoGo24 liefert dir das Motorrad an einen Ort deiner Wahl. Bequem ein Motorrad mieten in Tschechien – ohne zusätzliche Anfahrt.',
+                'keywords' => 'Motorrad Lieferung, Motorradverleih mit Lieferung, Motorradverleih Tschechien, Motorrad mieten Tschechien, MotoGo24',
             ],
             'h1' => 'Lieferung des Motorrads – direkt zu dir',
             'intro' => 'Du willst losfahren, ohne erst zum Verleih zu fahren? Wir organisieren die <strong>Lieferung des Motorrads an einen vereinbarten Ort</strong> – nach Hause, ins Hotel, zum Bahnhof oder an den Start deiner Tour. Wir liefern überallhin in Tschechien – direkt aus unserer Filiale in Mezná bei Pelhřimov. Die Lieferung gibt es für Motorräder aus unserer Filiale mit Personal in Mezná; Motorräder der Selbstbedienungsfiliale in Velké Němčice holst du nur direkt dort ab.',
@@ -585,7 +585,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Lieferung des Motorrads – Motorradverleih',
-                'text' => 'MotoGo24 ist ein <strong>Motorradverleih in der Region Vysočina</strong>, der dir <strong>das Motorrad liefern</strong> kann – überallhin in Tschechien. Der Lieferpreis hängt von der Entfernung zu unserer Filiale in Pelhřimov ab.&nbsp;Wir bieten <strong>Nonstop-Betrieb, keine Kaution, Fahrerausrüstung inklusive</strong> und eine einfache<strong> Online-Buchung</strong>.',
+                'text' => 'MotoGo24 ist ein <strong>Motorradverleih</strong>, der dir <strong>das Motorrad liefern</strong> kann – überallhin in Tschechien. Der Lieferpreis hängt von der Entfernung zu unserer Filiale in Pelhřimov ab.&nbsp;Wir bieten <strong>Nonstop-Betrieb, keine Kaution, Fahrerausrüstung inklusive</strong> und eine einfache<strong> Online-Buchung</strong>.',
                 'buttons' => [
                     ['label' => 'LIEFERUNG BUCHEN', 'href' => '/rezervace', 'cls' => 'btndark pulse', 'aria' => 'Lieferung des Motorrads an einen vereinbarten Ort buchen'],
                 ],
@@ -594,8 +594,8 @@ return [
         'jak_pujcit_vraceni_jinde' => [
             'seo' => [
                 'title' => 'Rückgabe des Motorrads außerhalb der Filiale | MotoGo24',
-                'description' => 'Gib das Motorrad dort zurück, wo es dir passt. MotoGo24 bietet eine flexible Rückgabe in der Region Vysočina und darüber hinaus – ohne Rückfahrt zur Filiale.',
-                'keywords' => 'Motorrad an anderem Ort zurückgeben, Einweg-Motorradmiete, Rückholung Motorrad, Motorradverleih Vysočina, MotoGo24',
+                'description' => 'Gib das Motorrad dort zurück, wo es dir passt. MotoGo24 bietet eine flexible Rückgabe in Tschechien und darüber hinaus – ohne Rückfahrt zur Filiale.',
+                'keywords' => 'Motorrad an anderem Ort zurückgeben, Einweg-Motorradmiete, Rückholung Motorrad, Motorradverleih Tschechien, MotoGo24',
             ],
             'h1' => 'Rückgabe, wo du willst – wir kommen zu dir',
             'intro' => 'Du willst nicht zurück in unsere Filiale nach Pelhřimov? Kein Problem. Wir holen das Motorrad überall in Tschechien ab – zu der Zeit, die du im Buchungsformular gewählt hast. Du übergibst, wir laden auf. Einfach und unkompliziert. Die Abholung gibt es für Motorräder aus unserer Filiale mit Personal in Mezná; Motorräder der Selbstbedienungsfiliale in Velké Němčice gibst du nur direkt dort zurück.',
@@ -669,7 +669,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Rückgabe an einem anderen Ort – Motorradverleih MotoGo24',
-                'text' => 'Beim Motorradverleih MotoGo24 in der Region Vysočina kannst du das Motorrad überall in Tschechien zurückgeben. Übergib es an einem Ort deiner Wahl – wir kommen zur vereinbarten Zeit. Der Preis hängt von der Entfernung zwischen Rückgabeort und unserer Filiale in Pelhřimov ab. Wähle ein Reise-, Supermoto-, Naked- oder Kindermotorrad, buche online und los geht’s. Um den Rest kümmern wir uns.',
+                'text' => 'Beim Motorradverleih MotoGo24 kannst du das Motorrad überall in Tschechien zurückgeben. Übergib es an einem Ort deiner Wahl – wir kommen zur vereinbarten Zeit. Der Preis hängt von der Entfernung zwischen Rückgabeort und unserer Filiale in Pelhřimov ab. Wähle ein Reise-, Supermoto-, Naked- oder Kindermotorrad, buche online und los geht’s. Um den Rest kümmern wir uns.',
                 'buttons' => [
                     ['label' => 'KONTAKTIERE UNS', 'href' => '/kontakt', 'cls' => 'btndark', 'aria' => 'Kontaktiere uns'],
                 ],
@@ -677,12 +677,12 @@ return [
         ],
         'faq' => [
             'seo' => [
-                'title' => 'Häufige Fragen zur Motorradmiete | MotoGo24 Vysočina',
+                'title' => 'Häufige Fragen zur Motorradmiete | MotoGo24',
                 'description' => 'Antworten auf die häufigsten Fragen zur Motorradmiete bei MotoGo24: Buchung, Mietbedingungen sowie Abholung und Rückgabe.',
-                'keywords' => 'FAQ Motorradmiete, Mietbedingungen Motorrad, Motorrad mieten, Motorradverleih Vysočina, MotoGo24',
+                'keywords' => 'FAQ Motorradmiete, Mietbedingungen Motorrad, Motorrad mieten, Motorradverleih Tschechien, MotoGo24',
             ],
             'h1' => 'Häufige Fragen',
-            'closing' => 'Unser <strong>Motorradverleih in der Region Vysočina</strong> ist für alle da, die ein <strong>unvergessliches Fahrerlebnis</strong> ohne unnötigen Aufwand suchen. Wir vermieten <strong>ohne Kaution</strong>, mit <strong>Ausrüstung inklusive</strong> und mit Abholung und Rückgabe <strong>rund um die Uhr</strong>.',
+            'closing' => 'Unser <strong>Motorradverleih in Tschechien</strong> ist für alle da, die ein <strong>unvergessliches Fahrerlebnis</strong> ohne unnötigen Aufwand suchen. Wir vermieten <strong>ohne Kaution</strong>, mit <strong>Ausrüstung inklusive</strong> und mit Abholung und Rückgabe <strong>rund um die Uhr</strong>.',
             'cta' => [
                 'label' => 'Motorrad online buchen',
                 'href' => '/rezervace',
@@ -690,21 +690,21 @@ return [
         ],
         'home' => [
             'seo' => [
-                'title' => 'Motorradverleih in der Region Vysočina | MotoGo24',
-                'description' => 'Motorradverleih in der Region Vysočina – miete ein Motorrad ohne Kaution, mit Ausrüstung inklusive und Abholung und Rückgabe rund um die Uhr. Reise-, Sport-, Enduro- und Kindermotorräder. Online-Buchung.',
-                'keywords' => 'Motorradverleih, Motorrad mieten, Motorradverleih Vysočina, Motorradverleih Pelhřimov, Motorradverleih Tschechien, Motorradvermietung, Motorrad mieten ohne Kaution, Motorradverleih rund um die Uhr, Motorrad online buchen, Reisemotorräder, Enduro-Motorräder, Kindermotorräder, MotoGo24',
+                'title' => 'Motorradverleih in Tschechien – ohne Kaution | MotoGo24',
+                'description' => 'Motorradverleih in Tschechien – miete ein Motorrad ohne Kaution, mit Ausrüstung inklusive und Abholung und Rückgabe rund um die Uhr. Reise-, Sport-, Enduro- und Kindermotorräder. Online-Buchung.',
+                'keywords' => 'Motorradverleih, Motorrad mieten, Motorradverleih Tschechien, Motorradverleih Pelhřimov, Motorradvermietung, Motorrad mieten ohne Kaution, Motorradverleih rund um die Uhr, Motorrad online buchen, Reisemotorräder, Enduro-Motorräder, Kindermotorräder, MotoGo24',
                 'og_image' => NULL,
             ],
             'hero' => [
                 'image' => 'gfx/hero-banner.jpg',
-                'alt' => 'Motorradverleih Vysočina',
-                'eyebrow' => '<strong>Motorradverleih</strong> in der Region <strong>Vysočina</strong>',
-                'body' => 'Miete dein Motorrad in der Region Vysočina ganz einfach online.<br>Wähle aus Reise-, Sport- und Enduro-Modellen.<br>Buchung mit Kartenzahlung und schneller Übergabe.',
+                'alt' => 'Motorradverleih MotoGo24',
+                'eyebrow' => '<strong>Motorradverleih</strong> in <strong>Tschechien</strong>',
+                'body' => 'Miete dein Motorrad in Tschechien ganz einfach online.<br>Wähle aus Reise-, Sport- und Enduro-Modellen.<br>Buchung mit Kartenzahlung und schneller Übergabe.',
                 'cta_primary' => ['label' => 'WÄHLE DEIN MOTORRAD', 'href' => '/katalog', 'cls' => 'btngreen'],
                 'cta_secondary' => ['label' => 'RESERVIERUNG', 'href' => '/rezervace', 'cls' => 'btndark'],
             ],
-            'h1' => 'Motorradverleih Vysočina – MotoGo24: ohne Kaution, rund um die Uhr',
-            'intro' => 'Willkommen bei <strong>MotoGo24</strong> – deinem <strong>Motorradverleih</strong> in der Region Vysočina. Bei uns mietest du ein Motorrad <strong>ohne Kaution</strong>, mit Ausrüstung inklusive und <strong>rund um die Uhr</strong>. Ob Reise-, Sport-, Enduro- oder Kindermotorrad – bei MotoGo24 im Herzen der Vysočina findest du das passende Motorrad.',
+            'h1' => 'Motorradverleih in Tschechien – MotoGo24: ohne Kaution, rund um die Uhr',
+            'intro' => 'Willkommen bei <strong>MotoGo24</strong> – deinem <strong>Motorradverleih</strong> in Tschechien. Bei uns mietest du ein Motorrad <strong>ohne Kaution</strong>, mit Ausrüstung inklusive und <strong>rund um die Uhr</strong>. Ob Reise-, Sport-, Enduro- oder Kindermotorrad – bei MotoGo24 findest du das passende Motorrad: in unseren Filialen bei Pelhřimov und bei Brno oder mit Lieferung im ganzen Land.',
             'signposts_title' => 'Schnellübersicht über MotoGo24',
             'signposts' => [
                 ['icon' => 'gfx/vyber-motorku.svg', 'title' => 'Motorradkatalog', 'text' => 'Sieh dir unsere Mietmotorräder an – von Sport- bis zu Reisemodellen.', 'btn' => 'MOTORRADKATALOG', 'href' => '/katalog'],
@@ -715,15 +715,15 @@ return [
                 ['icon' => 'gfx/uzij-si-jizdu.svg', 'title' => 'Motorradtouren', 'text' => 'Entdecke schöne Motorradrouten in Tschechien – für Gäste und Einheimische.', 'btn' => 'MOTORRADROUTEN', 'href' => '/blog'],
             ],
             'motos_section' => [
-                'title' => 'Unsere Mietmotorräder in der Region Vysočina',
-                'intro' => 'Sieh dir die Reise-, Sport- und Enduro-Motorräder unseres Motorradverleihs in der Region Vysočina an.',
+                'title' => 'Unsere Mietmotorräder in Tschechien',
+                'intro' => 'Sieh dir die Reise-, Sport- und Enduro-Motorräder unseres Motorradverleihs in Tschechien an.',
                 'empty' => 'Aktuell sind keine Motorräder verfügbar.',
                 'cta_label' => 'MOTORRADKATALOG',
                 'cta_href' => '/katalog',
                 'limit' => 4,
             ],
             'process' => [
-                'title' => 'So läuft die Motorradmiete in der Region Vysočina ab',
+                'title' => 'So läuft die Motorradmiete in Tschechien ab',
                 'steps' => [
                     ['icon' => 'gfx/vyber-motorku.svg', 'title' => '1. Auswählen', 'text' => 'Wähle dein Wunschmotorrad aus unserem Mietangebot.'],
                     ['icon' => 'gfx/rezervace-online.svg', 'title' => '2. Buchen', 'text' => 'Buche deine Motorradmiete über unser einfaches Online-System.'],
@@ -738,7 +738,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Buche dein Motorrad online',
-                'text' => 'Unser <strong>Motorradverleih in der Region Vysočina</strong> ist rund um die Uhr für dich da. Ein paar Klicks – und deine Fahrt beginnt.',
+                'text' => 'Unser <strong>Motorradverleih in Tschechien</strong> ist rund um die Uhr für dich da. Ein paar Klicks – und deine Fahrt beginnt.',
                 'buttons' => [
                     ['label' => 'MOTORRAD BUCHEN', 'href' => '/rezervace', 'cls' => 'btndark pulse'],
                     ['label' => 'Geschenkgutschein', 'href' => '/poukazy', 'cls' => 'btndark'],
@@ -759,21 +759,21 @@ return [
         ],
         'pujcovna' => [
             'seo' => [
-                'title' => 'Motorradverleih in der Region Vysočina – über unseren Verleih | MotoGo24',
-                'description' => 'Motorradverleih MotoGo24 in der Region Vysočina. Ohne Kaution, mit Online-Buchung und Ausrüstung inklusive. Reise-, Sport-, Enduro- und Kindermotorräder. Abholung und Rückgabe rund um die Uhr.',
-                'keywords' => 'Motorradverleih, Motorrad mieten, Motorradverleih Vysočina, Motorradverleih Pelhřimov, Motorrad mieten ohne Kaution, Motorradverleih rund um die Uhr, MotoGo24',
+                'title' => 'Motorradverleih in Tschechien – über unseren Verleih | MotoGo24',
+                'description' => 'Motorradverleih MotoGo24 in Tschechien. Ohne Kaution, mit Online-Buchung und Ausrüstung inklusive. Reise-, Sport-, Enduro- und Kindermotorräder. Abholung und Rückgabe rund um die Uhr.',
+                'keywords' => 'Motorradverleih, Motorrad mieten, Motorradverleih Tschechien, Motorradverleih Pelhřimov, Motorrad mieten ohne Kaution, Motorradverleih rund um die Uhr, MotoGo24',
             ],
             'breadcrumb' => [
                 ['label' => 'Startseite', 'href' => '/'],
                 'Motorradverleih',
             ],
             'intro' => [
-                'h1' => 'Motorradverleih Vysočina – MotoGo24',
+                'h1' => 'Motorradverleih in Tschechien – MotoGo24',
                 'body' => 'Unser <strong>Motorradverleih</strong> in Pelhřimov in der <strong>Region Vysočina</strong> bietet dir <strong>Motorradmiete</strong> ohne unnötige Hürden – <strong>ohne Kaution</strong>, mit <strong>Online-Buchung</strong> und <strong>Ausrüstung inklusive</strong>. Wähle aus <strong>Reise-</strong>, <strong>Sport-</strong>, <strong>Enduro-</strong> und <strong>Kindermotorrädern</strong> und fahr los, wann du willst: Abholung und Rückgabe laufen <strong>rund um die Uhr</strong>.',
             ],
             'benefits' => [
                 'title' => 'Warum du bei uns mieten solltest',
-                'closing' => 'Du suchst einen <strong>Motorradverleih in der Region Vysočina</strong>? MotoGo24 bietet faire Bedingungen, einen klaren Ablauf und sorgfältig gewartete Motorräder für Touren durch Tschechien und ins Ausland.',
+                'closing' => 'Du suchst einen <strong>Motorradverleih in Tschechien</strong>? MotoGo24 bietet faire Bedingungen, einen klaren Ablauf und sorgfältig gewartete Motorräder für Touren durch Tschechien und ins Ausland.',
                 'buttons' => [
                     ['label' => 'Mietmotorräder ansehen', 'href' => '/katalog', 'cls' => 'btngreen'],
                     ['label' => 'JETZT BUCHEN', 'href' => '/rezervace', 'cls' => 'btngreen pulse'],
@@ -788,7 +788,7 @@ return [
                 ],
             ],
             'process' => [
-                'title' => 'So läuft die Motorradmiete in der Region Vysočina ab',
+                'title' => 'So läuft die Motorradmiete in Tschechien ab',
                 'steps' => [
                     ['icon' => 'gfx/vyber-motorku.svg', 'title' => '1. Motorrad wählen', 'text' => 'Sieh dir unser Angebot an und wähle den Typ, der zu dir, deiner Erfahrung und deinem Führerschein passt.'],
                     ['icon' => 'gfx/rezervace-online.svg', 'title' => '2. Online buchen', 'text' => 'Buche nach Datum oder nach dem konkreten Motorrad, das du mieten willst.'],
@@ -812,7 +812,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Buche dein Motorrad online',
-                'text' => 'Unser <strong>Motorradverleih in der Region Vysočina</strong> ist <strong>rund um die Uhr</strong> für dich da. Ein paar Klicks – und deine Fahrt beginnt.',
+                'text' => 'Unser <strong>Motorradverleih in Tschechien</strong> ist <strong>rund um die Uhr</strong> für dich da. Ein paar Klicks – und deine Fahrt beginnt.',
                 'buttons' => [
                     ['label' => 'MOTORRAD BUCHEN', 'href' => '/rezervace', 'cls' => 'btndark pulse'],
                     ['label' => 'Geschenkgutschein', 'href' => '/poukazy', 'cls' => 'btndark'],

@@ -11,7 +11,7 @@ return ['pages' => [
         'nomodels' => 'Wszystkie są regularnie serwisowane i gotowe na trasę po Czechach i za granicą.',
         'body2' => 'Wypożyczamy bez kaucji, zieloną kartę i dokumenty międzynarodowe dajemy automatycznie, a w cenie masz kompletne wyposażenie dla kierowcy. Wyposażenie dla pasażera (kask, kurtka, kominiarka) możesz domówić za dopłatą.',
     ],
-    'description' => 'Wypożyczalnia motocykli turystycznych (touring, GT) w regionie Vysočina. Motocykle adventure na długie trasy i autostrady. Bez kaucji, rezerwacja online.',
+    'description' => 'Wypożyczalnia motocykli turystycznych (touring, GT) w Czechach. Motocykle adventure na długie trasy i autostrady. Bez kaucji, rezerwacja online.',
 ],
 'katalog_naked' => [
     'outro' => [
@@ -21,7 +21,7 @@ return ['pages' => [
         'nomodels' => 'Wszystkie są w doskonałym stanie technicznym i regularnie serwisowane.',
         'body2' => 'Wypożyczamy bez kaucji, a wyposażenie dla kierowcy (kask, kurtka, spodnie, rękawice) jest zawsze w cenie. Przed odbiorem wspólnie obejrzymy motocykl i wyjaśnimy jego specyfikę. Jeśli nie masz doświadczenia z daną klasą mocy, chętnie pomożemy w wyborze.',
     ],
-    'description' => 'Wypożyczalnia motocykli naked w regionie Vysočina. Sportowo-turystyczne maszyny na co dzień. Bez kaucji, wyposażenie w cenie, rezerwacja online.',
+    'description' => 'Wypożyczalnia motocykli naked w Czechach. Sportowo-turystyczne maszyny na co dzień. Bez kaucji, wyposażenie w cenie, rezerwacja online.',
 ],
 'katalog_supermoto' => [
     'outro' => [
@@ -30,7 +30,7 @@ return ['pages' => [
         'models' => 'W katalogu znajdziesz na przykład {models}.',
         'body2' => 'Te motocykle wymagają prawa jazdy kategorii A lub A2 i są raczej dla bardziej doświadczonych kierowców, którzy chcą cieszyć się lekkością i zadziornością maszyny. Wypożyczamy bez kaucji, wyposażenie kierowcy jest w cenie. Przy odbiorze wyjaśnimy specyfikę jazdy z wyższą pozycją i znaczenie równowagi.',
     ],
-    'description' => 'Wypożyczalnia motocykli supermoto w regionie Vysočina. Lekkie miejskie maszyny z wysoką pozycją. Bez kaucji, wyposażenie w cenie, rezerwacja online.',
+    'description' => 'Wypożyczalnia motocykli supermoto w Czechach. Lekkie miejskie maszyny z wysoką pozycją. Bez kaucji, wyposażenie w cenie, rezerwacja online.',
 ],
 'katalog_chopper' => [
     'outro' => [
@@ -38,7 +38,7 @@ return ['pages' => [
         'body1' => 'Choppery i cruisery są stworzone do <strong>wygodnej jazdy na długich dystansach</strong> — niskie siedzenie, swobodna pozycja, charakterystyczny dźwięk dwucylindrowego silnika i klasyczna estetyka. Idealne na niedzielną przejażdżkę i dłuższą podróż po Czechach.',
         'body2' => 'Stale poszerzamy naszą ofertę — jeśli masz na myśli konkretny model, odezwij się do nas. Wypożyczamy bez kaucji, wyposażenie kierowcy jest w cenie. Przy odbiorze przekażemy kluczyki, dokumenty i kompletne wyposażenie.',
     ],
-    'description' => 'Wypożyczalnia motocykli chopper i cruiser w regionie Vysočina. Wygodne maszyny do spokojnej jazdy. Bez kaucji, wyposażenie w cenie, rezerwacja online.',
+    'description' => 'Wypożyczalnia motocykli chopper i cruiser w Czechach. Wygodne maszyny do spokojnej jazdy. Bez kaucji, wyposażenie w cenie, rezerwacja online.',
 ],
 'katalog_detske' => [
     'outro' => [
@@ -55,7 +55,7 @@ return ['pages' => [
         'body1' => 'Motocykle sportowe (supersport) są przeznaczone dla <strong>doświadczonych kierowców</strong>, którzy szukają wysokich osiągów, ostrej geometrii i sportowej pozycji. Sprawdzą się na torze, krętych drogach i na weekendowych wypadach pięknymi trasami Moraw i regionu Vysočina.',
         'body2' => 'Wymagamy prawa jazdy kategorii A i co najmniej 2 lat doświadczenia na motocyklu powyżej 35 kW. Wypożyczamy bez kaucji, kompletne wyposażenie kierowcy jest w cenie. Przed odbiorem wyjaśnimy specyfikę jazdy motocyklem sportowym i doradzimy bezpieczne praktyki.',
     ],
-    'description' => 'Wypożyczalnia motocykli sportowych w regionie Vysočina. Maszyny supersport i sportowo-turystyczne. Bez kaucji, wyposażenie w cenie, rezerwacja online.',
+    'description' => 'Wypożyczalnia motocykli sportowych w Czechach. Maszyny supersport i sportowo-turystyczne. Bez kaucji, wyposażenie w cenie, rezerwacja online.',
 ],
 'katalog_scootery' => [
     'outro' => [
@@ -63,7 +63,7 @@ return ['pages' => [
         'body1' => 'Skutery to idealny wybór do <strong>wygodnej i niewymagającej jazdy po mieście</strong> — automatyczna skrzynia biegów, niskie siedzenie i schowek pod siedzeniem. Część naszych skuterów poprowadzisz także z prawem jazdy <strong>kategorii B</strong> (na samochód), pozostałe z <strong>A1</strong>. Wymaganą kategorię zawsze znajdziesz w szczegółach danej maszyny.',
         'body2' => 'Wypożyczamy bez kaucji, a wyposażenie dla kierowcy (kask, rękawice) jest w cenie. Skuter świetnie nadaje się do dojazdów, wycieczek po okolicy i jako pierwsze zetknięcie z jednośladem. Przy odbiorze wyjaśnimy obsługę i specyfikę jazdy.',
     ],
-    'description' => 'Wypożyczalnia skuterów w regionie Vysočina. Skutery na prawo jazdy A1 i B do wygodnej jazdy po mieście. Bez kaucji, wyposażenie w cenie, rezerwacja online.',
+    'description' => 'Wypożyczalnia skuterów w Czechach. Skutery na prawo jazdy A1 i B do wygodnej jazdy po mieście. Bez kaucji, wyposażenie w cenie, rezerwacja online.',
 ],
 'katalog_ostatni' => [
     'outro' => [
@@ -71,6 +71,6 @@ return ['pages' => [
         'body1' => 'W kategorii Inne znajdziesz <strong>przyczepy do przewozu motocykli</strong> i inne dodatkowe wyposażenie do wypożyczenia. Przyczepa przyda się przy przewozie maszyny na tor, na urlop lub do serwisu. Do ciągnięcia przyczepy wystarczy zwykłe prawo jazdy <strong>kategorii B</strong> (w zależności od masy zestawu).',
         'body2' => 'Wypożyczamy bez kaucji i chętnie doradzimy przy wyborze oraz prawidłowym załadunku i zabezpieczeniu motocykla. Konkretne parametry (ładowność, wymiary, wymagana kategoria prawa jazdy) znajdziesz w szczegółach każdej pozycji. Termin i miejsce odbioru ustalisz bezpośrednio przy rezerwacji.',
     ],
-    'description' => 'Wypożyczalnia przyczep do motocykli i innego wyposażenia w regionie Vysočina. Przyczepa na prawo jazdy B. Bez kaucji, rezerwacja online.',
+    'description' => 'Wypożyczalnia przyczep do motocykli i innego wyposażenia w Czechach. Przyczepa na prawo jazdy B. Bez kaucji, rezerwacja online.',
 ],
 ]];

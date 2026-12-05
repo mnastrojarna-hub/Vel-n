@@ -21,7 +21,7 @@ return [
     'header.menuLabel' => 'Hoofdnavigatie',
     'header.menuToggle' => 'MENU ☰',
     'header.callUs' => 'Bel ons',
-    'header.logoAlt' => 'Motorverhuur Vysočina Motogo24',
+    'header.logoAlt' => 'MotoGo24 – motorverhuur',
     'header.expandSubmenu' => 'Submenu uitklappen',
     'header.app.label' => 'Mobiele app downloaden',
     'header.app.title' => 'De MotoGo24-app downloaden',
@@ -80,7 +80,7 @@ return [
     'footer.companyLine1' => 'Motorverhuur Motogo24',
     'footer.openHours' => 'MA - ZO 00:00 – 24:00 (ophalen en terugbrengen van motoren volgens je reservering) MA - VR 08:00 – 17:00 (technische ondersteuning)',
     'footer.openHoursIcon' => 'Openingstijden',
-    'footer.copyright' => '© Motorverhuur Vysočina Motogo24 – alle rechten voorbehouden',
+    'footer.copyright' => '© MotoGo24 – motorverhuur. Alle rechten voorbehouden.',
     'footer.sitemap' => 'Sitemap',
     'footer.cookies' => 'Cookie-instellingen',
     'footer.gdpr' => 'AVG',
@@ -172,7 +172,7 @@ return [
 
     // Jazyk smluvního dokumentu (dokumenty-detail.php): závazná je vždy česká verze
     'doc.h1Suffix' => '| MotoGo24 motorverhuur',
-    'doc.metaDesc' => '{title} — MotoGo24 motorverhuur in Pelhřimov, Vysočina (Tsjechië). Geen borg, uitrusting inbegrepen, 24/7 open.',
+    'doc.metaDesc' => '{title} — MotoGo24 motorverhuur in Tsjechië. Geen borg, uitrusting inbegrepen, 24/7 open.',
     'doc.czechBinding' => 'De Tsjechische versie is bindend; aan de vertaling wordt gewerkt.',
     'doc.translationNote' => 'Deze vertaling is alleen ter informatie; de Tsjechische versie is bindend.',
     'doc.czechVersionLink' => 'Tsjechische versie',
@@ -242,13 +242,13 @@ return [
     'cms.contract.description' => 'MotoGo24 huurovereenkomst voor motorverhuur — onderwerp van de huur, duur, prijs, verplichtingen van huurder en verhuurder.',
 
     // ===== SEO meta defaults (per taal) =====
-    'seo.default.description' => 'Motorverhuur in de regio Vysočina, Tsjechië — toer-, naked-, supermoto- en kindermotoren, choppers en scooters. 24/7 verhuur, zonder borg, uitrusting inbegrepen, online reserveren.',
+    'seo.default.description' => 'MotoGo24 – motorverhuur in Tsjechië zonder borg: toer-, naked-, supermoto- en kindermotoren, choppers en scooters. Rijuitrusting inbegrepen, online reserveren, vestigingen bij Pelhřimov en bij Brno.',
     'seo.default.keywords' => 'motorverhuur Tsjechië',
     // Strukturovaná data (layout.php JSON-LD)
-    'seo.org.description' => 'Motorverhuur in de regio Vysočina, Tsjechië — toer-, naked-, supermoto- en kindermotoren, choppers en scooters. Geen borg, uitrusting inbegrepen, 24/7 open.',
+    'seo.org.description' => 'MotoGo24 motorverhuur in Tsjechië — zonder borg, twee vestigingen (Mezná bij Pelhřimov en Velké Němčice bij Brno) en bezorging van de motor door het hele land. Toer-, naked-, supermoto- en kindermotoren, choppers en scooters, rijuitrusting inbegrepen, 24/7 open.',
     'seo.org.slogan' => 'Huur een motor zonder borg. 24/7. Online.',
-    'seo.service.description' => 'Motorverhuur in de regio Vysočina. Korte- en langetermijnverhuur van motoren in Tsjechië. Toer-, naked-, supermoto- en kindermotoren, choppers en scooters. Geen borg, motoruitrusting inbegrepen, online reserveren met kaartbetaling, ophalen 24/7 mogelijk. Bezorging buiten het filiaal mogelijk, rijden binnen de EU toegestaan, groene kaart inbegrepen.',
-    'seo.home.description' => 'Huur een motor in de regio Vysočina. Zonder borg, uitrusting inbegrepen, 24/7 service. Toer-, naked-, supermoto- en kindermotoren, choppers en scooters. Online reserveren.',
+    'seo.service.description' => 'Motorverhuur met twee vestigingen – Mezná bij Pelhřimov en Velké Němčice bij Brno. Korte- en langetermijnverhuur van motoren in Tsjechië. Toer-, naked-, supermoto- en kindermotoren, choppers en scooters. Geen borg, motoruitrusting inbegrepen, online reserveren met kaartbetaling, ophalen 24/7 mogelijk. Bezorging buiten het filiaal mogelijk, rijden binnen de EU toegestaan, groene kaart inbegrepen.',
+    'seo.home.description' => 'Huur een motor in Tsjechië zonder borg en met rijuitrusting inbegrepen. MotoGo24 motorverhuur: vestigingen bij Pelhřimov en bij Brno, bezorging door het hele land.',
     'seo.home.keywords' => 'motorverhuur Tsjechië',
 
     'confirm.titleBooking' => 'Reserveringsbevestiging | MotoGo24',
@@ -256,7 +256,7 @@ return [
     'confirm.verifying' => 'Betaling controleren...',
 
     'rezervace.title' => 'Online motorreservering | MotoGo24',
-    'rezervace.description' => 'Online motorreservering in Vysočina. Zonder borg, met uitrusting in de prijs en 24/7 service. Kies motor, datum en betaal online.',
+    'rezervace.description' => 'Online motorreservering in Tsjechië. Zonder borg, met uitrusting in de prijs en 24/7 service. Kies motor, datum en betaal online.',
     'rezervace.keywords' => 'motorverhuur Tsjechië',
     'rezervace.loading' => 'Reserveringssysteem laden...',
 
@@ -635,7 +635,7 @@ return [
     'filters.catalogLead' => 'Kies uit ons aanbod aan <strong>toer-, naked-, supermoto- en kindermotoren, choppers en scooters</strong>. Filteren kan op categorie, rijbewijs, vermogen, prijs en andere parameters.',
     'filters.aria.catalog' => 'motorcatalogus',
 
-    'katalog.seo.description' => 'Motorcatalogus voor verhuur in Vysočina. Filter op categorie, rijbewijs, vermogen en prijs. Toer-, naked-, supermoto- en kindermotoren, choppers en scooters. Online reservering.',
+    'katalog.seo.description' => 'Motorcatalogus voor verhuur in Tsjechië. Filter op categorie, rijbewijs, vermogen en prijs. Toer-, naked-, supermoto- en kindermotoren, choppers en scooters. Online reservering.',
     'detail.metaRent' => 'Huur de {model}',
     'detail.metaNoDeposit' => 'zonder borg bij MotoGo24 {place}',
     'detail.metaDefault' => 'uitrusting inbegrepen, online reserveren, ophalen en terugbrengen 24/7 volgens je reservering',
@@ -688,7 +688,7 @@ return [
     'detail.calendarClearSelection' => '✕ SELECTIE WISSEN',
     'detail.relatedTitle' => 'Vergelijkbare motoren te huur',
     'detail.navBackCatalog' => 'Motorcatalogus',
-    'detail.descFallback' => 'Motorverhuur {model} in Vysočina. Zonder borg, uitrusting in de prijs.',
+    'detail.descFallback' => 'Motorverhuur {model} in Tsjechië. Zonder borg, uitrusting in de prijs.',
     'detail.descKeywords' => 'verhuur {model}, {model} huren, motor te huur',
 
     'card.priceFromPerDay' => 'Prijs: vanaf {price}/dag',
@@ -729,7 +729,7 @@ return [
     'months.12' => 'December',
 
     'blog.title' => 'Blog en tips voor motorrijders | MotoGo24',
-    'blog.description' => 'Motogo24-blog – tips voor motorroutes in Vysočina en Tsjechië, nieuws van de verhuur, advies voor veilig rijden en praktische handleidingen.',
+    'blog.description' => 'Motogo24-blog – tips voor motorroutes in Tsjechië, nieuws van de verhuur, advies voor veilig rijden en praktische handleidingen.',
     'blog.keywords' => 'motorverhuur Tsjechië',
     'blog.h1' => 'Blog en tips',
     'blog.empty' => 'Geen artikelen in deze categorie.',
@@ -739,7 +739,7 @@ return [
     'blog.detail.backToBlog' => 'Terug naar blog',
     'blog.detail.descFallback' => 'Artikel op Motogo24-blog – {title}',
 
-    'voucher.pageTitle' => 'Motorverhuur Vysočina – Cadeaubon kopen',
+    'voucher.pageTitle' => 'Motorverhuur Tsjechië – Cadeaubon kopen',
     'voucher.description' => 'Bestel een cadeaubon voor motorverhuur van Motogo24. Geldigheid 3 jaar, zonder borg, uitrusting in de prijs.',
     'voucher.keywords' => 'motorverhuur Tsjechië',
     'voucher.title' => 'Cadeaubon Motogo24',
@@ -1811,9 +1811,9 @@ return [
     'detail.h1Suffix' => '— motorverhuur MotoGo24',
     'detail.titleSuffix' => '| MotoGo24 Verhuur',
     'seo.altIcon' => 'MotoGo24-pictogram',
-    'ld.orgName' => 'MotoGo24 — motorverhuur Vysočina',
-    'ld.siteName' => 'MotoGo24 Motorverhuur Vysočina',
-    'ld.serviceName' => 'MotoGo24 motorverhuur — Vysočina',
+    'ld.orgName' => 'MotoGo24',
+    'ld.siteName' => 'MotoGo24',
+    'ld.serviceName' => 'MotoGo24 motorverhuur',
     'ld.rentalName' => 'Motorverhuur MotoGo24 — Vysočina',
     'ld.serviceType' => 'Motorverhuur (motorcycle rental)',
     'ld.catalogName' => 'Catalogus van huurmotoren',

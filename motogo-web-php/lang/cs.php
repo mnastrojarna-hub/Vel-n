@@ -190,7 +190,7 @@ return [
 
     // Jazyk smluvního dokumentu (dokumenty-detail.php): závazná je vždy česká verze
     'doc.h1Suffix' => '| MotoGo24',
-    'doc.metaDesc' => '{title} u půjčovny motorek MotoGo24 Pelhřimov — vzor pro půjčení motocyklu. Bez kauce, výbava v ceně, nonstop provoz na Vysočině.',
+    'doc.metaDesc' => '{title} u půjčovny motorek MotoGo24 — vzor pro půjčení motocyklu. Bez kauce, výbava v ceně, nonstop provoz.',
     'doc.czechBinding' => 'Závazná je česká verze; překlad připravujeme.',
     'doc.translationNote' => 'Překlad má informativní povahu, závazná je česká verze.',
     'doc.czechVersionLink' => 'Česká verze',
@@ -368,7 +368,7 @@ return [
     'seo.org.description' => 'Půjčovna motorek MotoGo24 – motopůjčovna bez kauce se dvěma pobočkami (Mezná u Pelhřimova a Velké Němčice u Brna) a s přistavením motorky po celém Česku. Cestovní, naked, supermoto, choppery, skútry i dětské motorky, výbava pro řidiče v ceně.',
     'seo.org.slogan' => 'Půjč si motorku bez kauce. Nonstop. Online.',
     'seo.service.description' => 'Motopůjčovna se dvěma pobočkami – Mezná u Pelhřimova a Velké Němčice u Brna. Krátkodobý i dlouhodobý pronájem motocyklů v Česku. Cestovní, naked, supermoto, choppery, skútry i dětské motorky. Bez kauce, motorkářská výbava v ceně, online rezervace s platbou kartou, nonstop dostupnost převzetí. Možnost přistavení mimo pobočku, sjezd do EU povolen, zelená karta v ceně.',
-    'seo.home.description' => 'Motopůjčovna na Vysočině – půjčte si motorku bez kauce, s výbavou v ceně a nonstop provozem. Cestovní, naked, supermoto, choppery, skútry i dětské motorky. Online rezervace.',
+    'seo.home.description' => 'Půjč si motorku bez kauce a s výbavou pro řidiče v ceně. Motopůjčovna MotoGo24: pobočky Mezná u Pelhřimova a Velké Němčice u Brna, přistavení po celé ČR.',
     'seo.home.keywords' => 'motopůjčovna, motopůjčovna Vysočina, motopůjčovna Pelhřimov, půjčovna motorek, půjčovna motorek Vysočina, půjčit motorku, pronájem motorky, půjčovna motocyklů, motorka bez kauce, nonstop motopůjčovna, online rezervace motorky, cestovní motorky, naked motorky, supermoto, enduro, dětské motorky, motorka na víkend, motorkářská výbava v ceně, dárkový poukaz na motorku, motocyklové trasy Vysočina, MotoGo24',
 
     // ===== Potvrzení =====
@@ -378,7 +378,7 @@ return [
 
     // ===== Rezervace shell =====
     'rezervace.title' => 'Online rezervace motorky | MotoGo24',
-    'rezervace.description' => 'Online rezervace motorky na Vysočině. Bez kauce, s výbavou v ceně a nonstop provozem. Vyberte motorku, termín a zaplaťte online.',
+    'rezervace.description' => 'Online rezervace motorky v půjčovně MotoGo24. Bez kauce, s výbavou v ceně a nonstop provozem. Vyberte motorku, termín a zaplaťte online.',
     'rezervace.keywords' => 'motopůjčovna, půjčovna motorek, online rezervace motorky, rezervace motorky online, půjčit motorku, pronájem motorky, MotoGo24',
     'rezervace.loading' => 'Načítám rezervační systém...',
 
@@ -1663,7 +1663,7 @@ return [
     'detail.calendarClearSelection' => '✕ ZRUŠIT VÝBĚR',
     'detail.relatedTitle' => 'Podobné motorky k zapůjčení',
     'detail.navBackCatalog' => 'Katalog motorek',
-    'detail.descFallback' => 'Pronájem motorky {model} na Vysočině. Bez kauce, výbava v ceně.',
+    'detail.descFallback' => 'Pronájem motorky {model} v půjčovně MotoGo24. Bez kauce, výbava v ceně.',
     'detail.descKeywords' => 'pronájem {model}, půjčit {model}, motorka k pronájmu',
 
     // ===== Karty (renderMotoCard / renderBlogCard) =====
@@ -1718,7 +1718,7 @@ return [
     'blog.detail.descFallback' => 'Článek na blogu Motogo24 – {title}',
 
     // ===== Voucher form (poukazy-objednat) =====
-    'voucher.pageTitle' => 'Půjčovna motorek Vysočina - Koupit dárkový poukaz',
+    'voucher.pageTitle' => 'Koupit dárkový poukaz | Půjčovna motorek MotoGo24',
     'voucher.description' => 'Objednejte dárkový poukaz na pronájem motorky od Motogo24. Platnost 3 roky, bez kauce, výbava v ceně.',
     'voucher.keywords' => 'dárkový poukaz na motorku, dárek pro motorkáře, poukaz půjčovna motorek, voucher pronájem motorky, dárek motocykl, MotoGo24 poukaz, motorkářský dárek',
     'poukazy.steps.aria' => 'Jak poukaz funguje',
