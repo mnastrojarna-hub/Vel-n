@@ -260,6 +260,7 @@ return [
     'seo.org.description' => 'Location de motos MotoGo24 en République tchèque — sans caution, deux agences (Mezná près de Pelhřimov et Velké Němčice près de Brno) et livraison de la moto dans tout le pays. Motos de tourisme, roadsters, supermotards, choppers, scooters et motos pour enfants, équipement motard inclus, ouvert 24h/24.',
     'seo.org.slogan' => 'Loue une moto sans caution. 24h/24. En ligne.',
     'seo.service.description' => 'Location de motos avec deux agences – Mezná près de Pelhřimov et Velké Němčice près de Brno. Location de motos de courte et longue durée en République tchèque. Motos de tourisme, roadsters, supermotards, choppers, scooters et motos pour enfants. Sans caution, équipement motard inclus, réservation en ligne avec paiement par carte, prise en charge possible 24h/24. Livraison hors agence possible, déplacements dans l\'UE autorisés, carte verte incluse.',
+    'seo.home.title' => 'Location moto en République tchèque sans caution | MotoGo24',
     'seo.home.description' => 'Louez une moto en République tchèque, sans caution et avec l\'équipement motard inclus. Location de motos MotoGo24 : agences près de Pelhřimov et près de Brno, livraison partout dans le pays.',
     'seo.home.keywords' => 'location moto République tchèque',
 

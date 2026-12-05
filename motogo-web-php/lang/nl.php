@@ -248,6 +248,7 @@ return [
     'seo.org.description' => 'MotoGo24 motorverhuur in Tsjechië — zonder borg, twee vestigingen (Mezná bij Pelhřimov en Velké Němčice bij Brno) en bezorging van de motor door het hele land. Toer-, naked-, supermoto- en kindermotoren, choppers en scooters, rijuitrusting inbegrepen, 24/7 open.',
     'seo.org.slogan' => 'Huur een motor zonder borg. 24/7. Online.',
     'seo.service.description' => 'Motorverhuur met twee vestigingen – Mezná bij Pelhřimov en Velké Němčice bij Brno. Korte- en langetermijnverhuur van motoren in Tsjechië. Toer-, naked-, supermoto- en kindermotoren, choppers en scooters. Geen borg, motoruitrusting inbegrepen, online reserveren met kaartbetaling, ophalen 24/7 mogelijk. Bezorging buiten het filiaal mogelijk, rijden binnen de EU toegestaan, groene kaart inbegrepen.',
+    'seo.home.title' => 'Motorverhuur in Tsjechië – zonder borg | MotoGo24',
     'seo.home.description' => 'Huur een motor in Tsjechië zonder borg en met rijuitrusting inbegrepen. MotoGo24 motorverhuur: vestigingen bij Pelhřimov en bij Brno, bezorging door het hele land.',
     'seo.home.keywords' => 'motorverhuur Tsjechië',
 

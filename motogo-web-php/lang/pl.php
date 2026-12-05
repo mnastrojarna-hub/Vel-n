@@ -248,6 +248,7 @@ return [
     'seo.org.description' => 'Wypożyczalnia motocykli MotoGo24 w Czechach — bez kaucji, dwa oddziały (Mezná koło Pelhřimova i Velké Němčice koło Brna) i dostawa motocykla na terenie całego kraju. Motocykle turystyczne, naked, supermoto, choppery, skutery i motocykle dla dzieci, wyposażenie kierowcy w cenie, czynne 24/7.',
     'seo.org.slogan' => 'Wypożycz motocykl bez kaucji. 24/7. Online.',
     'seo.service.description' => 'Wypożyczalnia motocykli z dwoma oddziałami – Mezná koło Pelhřimova i Velké Němčice koło Brna. Krótko- i długoterminowy wynajem motocykli w Czechach. Motocykle turystyczne, naked, supermoto, choppery, skutery i motocykle dla dzieci. Bez kaucji, wyposażenie motocyklowe w cenie, rezerwacja online z płatnością kartą, odbiór możliwy 24/7. Możliwa dostawa poza oddział, wyjazdy do UE dozwolone, zielona karta w cenie.',
+    'seo.home.title' => 'Wypożyczalnia motocykli w Czechach – bez kaucji | MotoGo24',
     'seo.home.description' => 'Wypożycz motocykl w Czechach bez kaucji i z wyposażeniem kierowcy w cenie. Wypożyczalnia motocykli MotoGo24: oddziały koło Pelhřimova i koło Brna, dostawa w dowolne miejsce w kraju.',
     'seo.home.keywords' => 'wypożyczalnia motocykli Czechy',
 

@@ -260,6 +260,7 @@ return [
     'seo.org.description' => 'MotoGo24 Motorradverleih in Tschechien — ohne Kaution, zwei Filialen (Mezná bei Pelhřimov und Velké Němčice bei Brno) und Motorradlieferung im ganzen Land. Touren-, Naked-, Supermoto- und Kindermotorräder, Chopper und Roller, Fahrerausrüstung inklusive, rund um die Uhr geöffnet.',
     'seo.org.slogan' => 'Leih dir ein Motorrad ohne Kaution. Rund um die Uhr. Online.',
     'seo.service.description' => 'Motorradverleih mit zwei Filialen – Mezná bei Pelhřimov und Velké Němčice bei Brno. Kurz- und Langzeitmiete von Motorrädern in Tschechien. Touren-, Naked-, Supermoto- und Kindermotorräder, Chopper und Roller. Keine Kaution, Motorradausrüstung inklusive, Online-Buchung mit Kartenzahlung, Übernahme rund um die Uhr. Lieferung außerhalb der Filiale möglich, Fahrten in die EU erlaubt, Grüne Karte inklusive.',
+    'seo.home.title' => 'Motorradverleih in Tschechien – ohne Kaution | MotoGo24',
     'seo.home.description' => 'Miete ein Motorrad in Tschechien ohne Kaution und mit Fahrerausrüstung inklusive. Motorradverleih MotoGo24: Filialen bei Pelhřimov und bei Brno, Lieferung im ganzen Land.',
     'seo.home.keywords' => 'Motorradvermietung Tschechien',
 

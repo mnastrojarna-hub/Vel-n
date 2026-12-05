@@ -261,6 +261,7 @@ return [
     'seo.org.description' => 'MotoGo24, alquiler de motos en la República Checa — sin depósito, dos sucursales (Mezná, cerca de Pelhřimov, y Velké Němčice, cerca de Brno) y entrega de la moto en todo el país. Motos de turismo, naked, supermoto, chopper, scooters e infantiles, equipo de motorista incluido, abierto 24/7.',
     'seo.org.slogan' => 'Alquila tu moto sin depósito. 24/7. Online.',
     'seo.service.description' => 'Alquiler de motos con dos sucursales: Mezná, cerca de Pelhřimov, y Velké Němčice, cerca de Brno. Alquiler de motos a corto y largo plazo en la República Checa. Motos de turismo, naked, supermoto, chopper, scooters e infantiles. Sin depósito, equipo de motorista incluido, reserva online con pago con tarjeta, recogida disponible 24/7. Entrega fuera de la sucursal posible, viajes por la UE permitidos, carta verde incluida.',
+    'seo.home.title' => 'Alquiler de motos en la República Checa sin fianza | MotoGo24',
     'seo.home.description' => 'Alquila una moto en la República Checa sin depósito y con el equipo de motorista incluido. Alquiler de motos MotoGo24: sucursales cerca de Pelhřimov y de Brno, entrega en todo el país.',
     'seo.home.keywords' => 'alquiler de motos República Checa',
 

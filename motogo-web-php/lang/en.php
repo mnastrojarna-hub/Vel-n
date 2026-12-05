@@ -260,6 +260,7 @@ return [
     'seo.org.description' => 'MotoGo24 motorcycle rental in the Czech Republic — no deposit, two branches (Mezná near Pelhřimov and Velké Němčice near Brno) and motorcycle delivery across the country. Touring, naked, supermoto, chopper, scooter and kids\' motorcycles, rider gear included, open 24/7.',
     'seo.org.slogan' => 'Rent a motorcycle with no deposit. 24/7. Online.',
     'seo.service.description' => 'Motorcycle rental with two branches – Mezná near Pelhřimov and Velké Němčice near Brno. Short- and long-term motorcycle rental in the Czech Republic. Touring, naked, supermoto, chopper, scooter and kids\' motorcycles. No deposit, rider gear included, online booking with card payment, pick-up available 24/7. Delivery outside the branch possible, travel within the EU allowed, green card included.',
+    'seo.home.title' => 'Motorcycle rental in the Czech Republic – no deposit | MotoGo24',
     'seo.home.description' => 'Rent a motorcycle in the Czech Republic with no deposit and rider gear included. MotoGo24 motorcycle rental: branches near Pelhřimov and near Brno, delivery anywhere in the country.',
     'seo.home.keywords' => 'motorcycle rental Czech Republic',
 

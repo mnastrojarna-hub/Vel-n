@@ -465,8 +465,15 @@ if (!empty($reviews) && is_array($reviews)) {
 $lang = function_exists('i18nDetectLanguage') ? i18nDetectLanguage() : 'cs';
 $homeDesc = ($lang !== 'cs' && function_exists('t')) ? t('seo.home.description') : $C['seo']['description'];
 $homeKw   = ($lang !== 'cs' && function_exists('t')) ? t('seo.home.keywords')    : $C['seo']['keywords'];
+// Titulek stejně: cizojazyčné domény cílí na „půjčovna motorek + Česko“, strojový překlad českého
+// titulku z Velínu zemi neobsahuje (a starý překlad v DB říkal „in Vysočina“). Chybí-li klíč, platí CMS.
+$homeTitle = $C['seo']['title'];
+if ($lang !== 'cs' && function_exists('t')) {
+    $tt = t('seo.home.title');
+    if (is_string($tt) && $tt !== '' && $tt !== 'seo.home.title') $homeTitle = $tt;
+}
 
-renderPage($C['seo']['title'], $content, '/', ($lpV2 ? lpPageMeta() : []) + [
+renderPage($homeTitle, $content, '/', ($lpV2 ? lpPageMeta() : []) + [
     'description' => $homeDesc,
     'keywords' => $homeKw,
     'og_image' => $C['seo']['og_image'] ?? null,
