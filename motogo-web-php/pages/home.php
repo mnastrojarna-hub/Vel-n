@@ -42,15 +42,15 @@ $defaults = [
         ['icon' => 'gfx/uzij-si-jizdu.svg', 'title' => 'Motocyklové výlety', 'text' => 'Objevte nejlepší motocyklové trasy v Česku pro turisty i místní.', 'btn' => 'MOTOCYKLOVÉ TRASY', 'href' => '/blog'],
     ],
     'motos_section' => [
-        'title' => 'Naše motorky k pronájmu na Vysočině',
-        'intro' => 'Prohlédněte si nabídku cestovních, sportovních a enduro z naší půjčovny motorek na Vysočině.',
+        'title' => 'Motorky k pronájmu',
+        'intro' => 'Prohlédni si nabídku <strong>cestovních</strong>, <strong>supermoto</strong>, <strong>naked</strong> a <strong>dětských motorek</strong>, <strong>skútrů</strong> i <strong>chopperů</strong> z našich dvou poboček. Vyber si motorku pro své dobrodružství po Česku i v zahraničí a rezervuj online.',
         'empty' => 'Momentálně nemáme žádné motorky v nabídce.',
         'cta_label' => 'KATALOG MOTOREK',
         'cta_href' => '/katalog',
         'limit' => 4,
     ],
     'process' => [
-        'title' => 'Jak probíhá půjčení motorky na Vysočině',
+        'title' => 'Jak probíhá půjčení motorky',
         'steps' => [
             ['icon' => 'gfx/vyber-motorku.svg', 'title' => '1. Vyber', 'text' => 'Vyberte si svou ideální motorku z naší nabídky motorek na pronájem.'],
             ['icon' => 'gfx/rezervace-online.svg', 'title' => '2. Rezervuj', 'text' => 'Zarezervujte si půjčení motorky přes náš jednoduchý online systém.'],
@@ -66,7 +66,7 @@ $defaults = [
     ],
     'cta' => [
         'title' => 'Rezervuj svou motorku online',
-        'text' => 'Naše <strong>půjčovna motorek Vysočina</strong> je otevřená nonstop. Stačí pár kliků a tvoje jízda začíná.',
+        'text' => '<b>Rezervuj si motorku online</b> kdykoliv a odkudkoliv. Vyber termín, který ti vyhovuje. Pár kliků a tvoje jízda může začít.',
         'buttons' => [
             ['label' => 'REZERVOVAT MOTORKU', 'href' => '/rezervace', 'cls' => 'btndark pulse'],
             ['label' => 'Dárkový poukaz', 'href' => '/poukazy', 'cls' => 'btndark'],

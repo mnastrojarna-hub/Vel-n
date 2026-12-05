@@ -9,21 +9,21 @@ $sb = new SupabaseClient();
 
 $defaults = [
     'seo' => [
-        'title' => 'Motopůjčovna na Vysočině – o naší půjčovně motorek | MotoGo24',
-        'description' => 'Motopůjčovna a půjčovna motorek Motogo24 na Vysočině. Bez kauce, s online rezervací a výbavou v ceně. Cestovní, sportovní, enduro i dětské motorky. Nonstop provoz.',
-        'keywords' => 'motopůjčovna, motopůjčovna Vysočina, motopůjčovna Pelhřimov, půjčovna motorek, půjčovna motorek Vysočina, pronájem motorek, půjčovna motocyklů, motorka bez kauce, nonstop motopůjčovna, MotoGo24',
+        'title' => 'O naší půjčovně motorek | Motopůjčovna MotoGo24',
+        'description' => 'Motopůjčovna a půjčovna motorek MotoGo24. Bez kauce, s online rezervací a výbavou v ceně. Cestovní, sportovní, enduro i dětské motorky. Nonstop provoz.',
+        'keywords' => 'motopůjčovna, půjčovna motorek, motopůjčovna Pelhřimov, motopůjčovna Brno, pronájem motorek, půjčovna motocyklů, motorka bez kauce, nonstop motopůjčovna, MotoGo24',
     ],
     'breadcrumb' => [
         ['label' => 'Domů', 'href' => '/'],
         'Půjčovna motorek',
     ],
     'intro' => [
-        'h1' => 'Motopůjčovna a půjčovna motorek Vysočina Motogo24',
-        'body' => 'Naše <strong>motopůjčovna</strong> a <strong>půjčovna motorek Vysočina</strong> v Pelhřimově nabízí <strong>pronájem motorek</strong> bez zbytečných překážek – <strong>bez kauce</strong>, s <strong>online rezervací</strong> a <strong>výbavou v ceně</strong>. Vyberete si z <strong>cestovních</strong>, <strong>sportovních</strong>, <strong>enduro</strong> i <strong>dětských motorek</strong>, a vyrazíte kdykoli: máme otevřeno <strong>nonstop</strong>.',
+        'h1' => 'Motopůjčovna a půjčovna motorek MotoGo24',
+        'body' => 'Naše <strong>motopůjčovna</strong> a <strong>půjčovna motorek</strong> s pobočkami u Pelhřimova a u Brna nabízí <strong>pronájem motorek</strong> bez zbytečných překážek – <strong>bez kauce</strong>, s <strong>online rezervací</strong> a <strong>výbavou v ceně</strong>. Vyberete si z <strong>cestovních</strong>, <strong>sportovních</strong>, <strong>enduro</strong> i <strong>dětských motorek</strong>, a vyrazíte kdykoli: máme otevřeno <strong>nonstop</strong>.',
     ],
     'benefits' => [
         'title' => 'Proč si půjčit motorku u nás',
-        'closing' => 'Hledáte <strong>půjčovnu motorek na Vysočině</strong>? Motogo24 – <strong>půjčovna motorek na Vysočině</strong> – nabízí férové podmínky, jasný postup a špičkově udržované stroje pro výlety po ČR i do zahraničí.',
+        'closing' => 'Hledáte <strong>půjčovnu motorek</strong>? MotoGo24 nabízí férové podmínky, jasný postup a špičkově udržované stroje pro výlety po ČR i do zahraničí.',
         'buttons' => [
             ['label' => 'Zobrazit motorky k pronájmu', 'href' => '/katalog', 'cls' => 'btngreen'],
             ['label' => 'REZERVOVAT', 'href' => '/rezervace', 'cls' => 'btngreen pulse'],
@@ -38,7 +38,7 @@ $defaults = [
         ],
     ],
     'process' => [
-        'title' => 'Jak probíhá půjčení motorky na Vysočině',
+        'title' => 'Jak probíhá půjčení motorky',
         'steps' => [
             ['icon' => 'gfx/vyber-motorku.svg', 'title' => '1. Vyber motorku', 'text' => 'Prohlédni si naši nabídku, vyber si typ, který ti vyhovuje, odpovídá tvým zkušenostem a řidičskému oprávnění.'],
             ['icon' => 'gfx/rezervace-online.svg', 'title' => '2. Rezervuj online', 'text' => 'Uskutečni rezervaci podle data nebo podle konkrétní motorky, kterou si chceš půjčit.'],
@@ -62,7 +62,7 @@ $defaults = [
     ],
     'cta' => [
         'title' => 'Rezervuj svou motorku online',
-        'text' => 'Naše <strong>půjčovna motorek Vysočina</strong> je otevřená <strong>nonstop</strong>. Stačí pár kliků a tvoje jízda začíná.',
+        'text' => 'Naše <strong>půjčovna motorek</strong> je otevřená <strong>nonstop</strong>. Stačí pár kliků a tvoje jízda začíná.',
         'buttons' => [
             ['label' => 'REZERVOVAT MOTORKU', 'href' => '/rezervace', 'cls' => 'btndark pulse'],
             ['label' => 'Dárkový poukaz', 'href' => '/poukazy', 'cls' => 'btndark'],
@@ -153,7 +153,7 @@ $serviceSchema = '
     . ',"@id":' . json_encode(siteCanonicalUrl('/pujcovna-motorek') . '#service', JSON_UNESCAPED_SLASHES)
     . ',"serviceType":"Motorcycle rental"'
     . ',"name":' . json_encode(t('ld.rentalName'), JSON_UNESCAPED_UNICODE)
-    . ',"description":' . json_encode(strip_tags($C['intro']['body'] ?? 'Půjčovna motorek na Vysočině — bez kauce, výbava v ceně, nonstop provoz.'), JSON_UNESCAPED_UNICODE)
+    . ',"description":' . json_encode(strip_tags($C['intro']['body'] ?? 'Půjčovna motorek MotoGo24 — bez kauce, výbava v ceně, nonstop provoz.'), JSON_UNESCAPED_UNICODE)
     . ',"url":' . json_encode(siteCanonicalUrl('/pujcovna-motorek'), JSON_UNESCAPED_SLASHES)
     . ',"provider":{"@id":' . json_encode(siteOrigin() . '/#organization', JSON_UNESCAPED_SLASHES) . '}'
     . ',"areaServed":' . json_encode([['@type' => 'Country', 'name' => t('ld.country.CZ')], ['@type' => 'AdministrativeArea', 'name' => t('ld.region')], ['@type' => 'Country', 'name' => t('ld.country.SK')], ['@type' => 'Country', 'name' => t('ld.country.AT')], ['@type' => 'Country', 'name' => t('ld.country.PL')]], JSON_UNESCAPED_UNICODE)
