@@ -23,7 +23,7 @@ return [
     'header.menuLabel' => 'Main navigation',
     'header.menuToggle' => 'MENU ☰',
     'header.callUs' => 'Call us',
-    'header.logoAlt' => 'Motorcycle rental Vysočina — Motogo24',
+    'header.logoAlt' => 'MotoGo24 – motorcycle rental',
     'header.expandSubmenu' => 'Expand submenu',
     'header.app.label' => 'Get the mobile app',
     'header.app.title' => 'Download the MotoGo24 mobile app',
@@ -84,7 +84,7 @@ return [
     'footer.companyLine1' => 'Motorcycle rental Motogo24',
     'footer.openHours' => 'MON - SUN 00:00 – 24:00 (motorcycle pick-up and return according to your booking) MON - FRI 08:00 – 17:00 (technical support)',
     'footer.openHoursIcon' => 'Opening hours',
-    'footer.copyright' => '© Motorcycle rental Vysočina Motogo24 – all rights reserved',
+    'footer.copyright' => '© MotoGo24 – motorcycle rental. All rights reserved.',
     'footer.sitemap' => 'Sitemap',
     'footer.cookies' => 'Cookie settings',
     'footer.gdpr' => 'GDPR',
@@ -179,7 +179,7 @@ return [
 
     // Jazyk smluvního dokumentu (dokumenty-detail.php): závazná je vždy česká verze
     'doc.h1Suffix' => '| MotoGo24 motorcycle rental',
-    'doc.metaDesc' => '{title} — MotoGo24 motorcycle rental in Pelhřimov, Vysočina (Czech Republic). No deposit, gear included, open 24/7.',
+    'doc.metaDesc' => '{title} — MotoGo24 motorcycle rental in the Czech Republic. No deposit, gear included, open 24/7.',
     'doc.czechBinding' => 'The Czech version is legally binding; the translation is in preparation.',
     'doc.translationNote' => 'This translation is for information only; the Czech version is legally binding.',
     'doc.czechVersionLink' => 'Czech version',
@@ -254,13 +254,13 @@ return [
     'cms.contract.description' => 'MotoGo24 motorcycle rental agreement — rental subject, duration, price, lessee and lessor obligations.',
 
     // ===== SEO meta defaults (per language) =====
-    'seo.default.description' => 'Motorcycle rental in the Vysočina region, Czech Republic — touring, naked, supermoto, chopper, scooter and kids\' motorcycles. 24/7 rental, no deposit, gear included, online booking.',
+    'seo.default.description' => 'MotoGo24 – motorcycle rental in the Czech Republic with no deposit: touring, naked, supermoto, chopper, scooter and kids\' motorcycles. Rider gear included, online booking, branches near Pelhřimov and near Brno.',
     'seo.default.keywords' => 'motorcycle rental Czech Republic',
     // Strukturovaná data (layout.php JSON-LD)
-    'seo.org.description' => 'Motorcycle rental in the Vysočina region, Czech Republic — touring, naked, supermoto, chopper, scooter and kids\' motorcycles. No deposit, gear included, open 24/7.',
+    'seo.org.description' => 'MotoGo24 motorcycle rental in the Czech Republic — no deposit, two branches (Mezná near Pelhřimov and Velké Němčice near Brno) and motorcycle delivery across the country. Touring, naked, supermoto, chopper, scooter and kids\' motorcycles, rider gear included, open 24/7.',
     'seo.org.slogan' => 'Rent a motorcycle with no deposit. 24/7. Online.',
-    'seo.service.description' => 'Motorcycle rental in the Vysočina region. Short- and long-term motorcycle rental in the Czech Republic. Touring, naked, supermoto, chopper, scooter and kids\' motorcycles. No deposit, rider gear included, online booking with card payment, pick-up available 24/7. Delivery outside the branch possible, travel within the EU allowed, green card included.',
-    'seo.home.description' => 'Rent a motorcycle in the Vysočina region. No deposit, gear included, 24/7 service. Touring, naked, supermoto, chopper, scooter and kids\' bikes. Book online.',
+    'seo.service.description' => 'Motorcycle rental with two branches – Mezná near Pelhřimov and Velké Němčice near Brno. Short- and long-term motorcycle rental in the Czech Republic. Touring, naked, supermoto, chopper, scooter and kids\' motorcycles. No deposit, rider gear included, online booking with card payment, pick-up available 24/7. Delivery outside the branch possible, travel within the EU allowed, green card included.',
+    'seo.home.description' => 'Rent a motorcycle in the Czech Republic with no deposit and rider gear included. MotoGo24 motorcycle rental: branches near Pelhřimov and near Brno, delivery anywhere in the country.',
     'seo.home.keywords' => 'motorcycle rental Czech Republic',
 
     // ===== Confirmation =====
@@ -270,7 +270,7 @@ return [
 
     // ===== Booking shell =====
     'rezervace.title' => 'Online motorcycle booking | MotoGo24',
-    'rezervace.description' => 'Online motorcycle booking in the Vysočina region. No deposit, gear included and 24/7 service. Choose a motorcycle, dates and pay online.',
+    'rezervace.description' => 'Online motorcycle booking in the Czech Republic. No deposit, gear included and 24/7 service. Choose a motorcycle, dates and pay online.',
     'rezervace.keywords' => 'motorcycle rental Czech Republic',
     'rezervace.loading' => 'Loading the booking system...',
 
@@ -946,7 +946,7 @@ return [
     'filters.aria.catalog' => 'motorcycle catalogue',
 
     // ===== Catalogue SEO =====
-    'katalog.seo.description' => 'Motorcycle rental catalogue in the Vysočina region. Filter by category, licence, power and price. Touring, naked, supermoto, chopper, scooter and kids\' motorcycles. Online booking.',
+    'katalog.seo.description' => 'Motorcycle rental catalogue in the Czech Republic. Filter by category, licence, power and price. Touring, naked, supermoto, chopper, scooter and kids\' motorcycles. Online booking.',
     'detail.metaRent' => 'Rent the {model}',
     'detail.metaNoDeposit' => 'no deposit at MotoGo24 {place}',
     'detail.metaDefault' => 'gear included, online booking, pick-up and return 24/7 as booked',
@@ -1000,7 +1000,7 @@ return [
     'detail.calendarClearSelection' => '✕ CLEAR SELECTION',
     'detail.relatedTitle' => 'Similar motorcycles to rent',
     'detail.navBackCatalog' => 'Motorcycle catalogue',
-    'detail.descFallback' => 'Rent a {model} motorcycle in the Vysočina region. No deposit, gear included.',
+    'detail.descFallback' => 'Rent a {model} motorcycle in the Czech Republic. No deposit, gear included.',
     'detail.descKeywords' => 'rent {model}, hire {model}, motorcycle for rent',
 
     // ===== Cards (renderMotoCard / renderBlogCard) =====
@@ -1044,7 +1044,7 @@ return [
 
     // ===== Blog =====
     'blog.title' => 'Blog and tips for riders | MotoGo24',
-    'blog.description' => 'Motogo24 blog – tips for motorcycle routes in the Vysočina region and the Czech Republic, rental news, advice for safe riding and practical guides.',
+    'blog.description' => 'Motogo24 blog – tips for motorcycle routes in the Czech Republic, rental news, advice for safe riding and practical guides.',
     'blog.keywords' => 'motorcycle rental Czech Republic',
     'blog.h1' => 'Blog and tips',
     'blog.empty' => 'No articles in this category.',
@@ -1055,7 +1055,7 @@ return [
     'blog.detail.descFallback' => 'Article on the Motogo24 blog – {title}',
 
     // ===== Voucher form (poukazy-objednat) =====
-    'voucher.pageTitle' => 'Motorcycle rental Vysočina – Buy a gift voucher',
+    'voucher.pageTitle' => 'Motorcycle rental Czech Republic – Buy a gift voucher',
     'voucher.description' => 'Order a gift voucher for a motorcycle rental from Motogo24. Valid for 3 years, no deposit, gear included.',
     'voucher.keywords' => 'motorcycle rental Czech Republic',
     'voucher.title' => 'Motogo24 gift voucher',
@@ -1848,9 +1848,9 @@ return [
     'detail.h1Suffix' => '— MotoGo24 motorcycle rental',
     'detail.titleSuffix' => '| MotoGo24 Rental',
     'seo.altIcon' => 'MotoGo24 icon',
-    'ld.orgName' => 'MotoGo24 — motorcycle rental Vysočina',
-    'ld.siteName' => 'MotoGo24 Motorcycle Rental Vysočina',
-    'ld.serviceName' => 'MotoGo24 motorcycle rental — Vysočina',
+    'ld.orgName' => 'MotoGo24',
+    'ld.siteName' => 'MotoGo24',
+    'ld.serviceName' => 'MotoGo24 motorcycle rental',
     'ld.rentalName' => 'MotoGo24 motorcycle hire — Vysočina',
     'ld.serviceType' => 'Motorcycle rental',
     'ld.catalogName' => 'Catalogue of motorcycles for rent',
