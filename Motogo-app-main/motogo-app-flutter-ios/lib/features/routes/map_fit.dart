@@ -17,6 +17,25 @@ void fitMapSafe(
   double singleZoom = 13,
   double maxZoom = 16,
 }) {
+  _fitAttempt(ctrl, points, padding, singleZoom, maxZoom, 0);
+}
+
+/// Kolikrát nejvýš zkusit přizpůsobení znovu, když mapa ještě není hotová.
+const _fitRetries = 3;
+
+/// Jeden pokus o přizpůsobení. `onMapReady` přijde z flutter_map o snímek
+/// dřív, než má mapa připravenou vrstvu gest — `MapController.move` pak hodí
+/// `LateInitializationError: Field '_interactiveViewerState'` (hlášení chyb
+/// z iOS 10/2026: mapa jízdy hned po startu appky). Nic se tím nerozbije, jen
+/// kamera zůstane na výchozím místě; proto to po dalším snímku zkusíme znovu.
+void _fitAttempt(
+  MapController ctrl,
+  List<LatLng> points,
+  EdgeInsets padding,
+  double singleZoom,
+  double maxZoom,
+  int attempt,
+) {
   final pts = points
       .where((p) => p.latitude.isFinite && p.longitude.isFinite)
       .toList();
@@ -34,18 +53,41 @@ void fitMapSafe(
 
   // Rozpětí menší než ~50 m → ber jako jeden bod (fitCamera by dal ∞/NaN zoom).
   const eps = 0.0005; // ~50 m
-  if (maxLat - minLat < eps && maxLng - minLng < eps) {
-    ctrl.move(center, singleZoom);
-    return;
+  final single = maxLat - minLat < eps && maxLng - minLng < eps;
+  if (!single) {
+    try {
+      final cam = CameraFit.bounds(
+        bounds: LatLngBounds(LatLng(minLat, minLng), LatLng(maxLat, maxLng)),
+        padding: padding,
+      ).fit(ctrl.camera);
+      final z = cam.zoom.isFinite ? cam.zoom.clamp(3.0, maxZoom) : singleZoom;
+      ctrl.move(cam.center, z);
+      return;
+    } catch (_) {
+      // nepovedený výpočet NEBO mapa ještě není hotová → střed níže
+    }
   }
   try {
-    final cam = CameraFit.bounds(
-      bounds: LatLngBounds(LatLng(minLat, minLng), LatLng(maxLat, maxLng)),
-      padding: padding,
-    ).fit(ctrl.camera);
-    final z = cam.zoom.isFinite ? cam.zoom.clamp(3.0, maxZoom) : singleZoom;
-    ctrl.move(cam.center, z);
-  } catch (_) {
     ctrl.move(center, singleZoom);
+  } catch (_) {
+    // Ani prostý posun neprošel = mapa není připravená (nebo už zanikla).
+    if (attempt < _fitRetries) {
+      _retryNextFrame(ctrl, pts, padding, singleZoom, maxZoom, attempt);
+    }
   }
+}
+
+void _retryNextFrame(
+  MapController ctrl,
+  List<LatLng> pts,
+  EdgeInsets padding,
+  double singleZoom,
+  double maxZoom,
+  int attempt,
+) {
+  final binding = WidgetsBinding.instance;
+  binding.addPostFrameCallback((_) {
+    _fitAttempt(ctrl, pts, padding, singleZoom, maxZoom, attempt + 1);
+  });
+  binding.ensureVisualUpdate();
 }
