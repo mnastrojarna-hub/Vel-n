@@ -17,8 +17,7 @@
 -- B) + C) mažou jen překlady, které kraj zmiňují – nový překlad z Velínu („Přeložit vše“) zůstane.
 -- Idempotentní (2. běh nic nezmění). Bez BEGIN/COMMIT – deploy-sql.yml pouští soubor v jedné transakci.
 -- Ploché klíče z triggeru trg_sync_cms_flat_to_nested (web.pujcovna.h1/intro/ben.bottom, web.kontakt.seo)
--- se mění spolu s vnořenými na stejné znění.
--- NÁVRH (2026-12-11): do supabase/migrations/ patří až po „ano“ majitele k tomuto znění; odsud se nenasazuje.
+-- se mění spolu s vnořenými na stejné znění. Schváleno majitelem 2026-12-11 („ano, SQL souhlasí“).
 -- =============================================================================
 
 DO $$
