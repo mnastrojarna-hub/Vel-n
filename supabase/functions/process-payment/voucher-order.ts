@@ -2,21 +2,8 @@
 // Založení objednávky DÁRKOVÉHO POUKAZU z webu (shop_orders + shop_order_items) — JEDNO místo pro platbu
 // kartou (handleWebShopCheckout) i převodem / QR (bank-shop.ts): stejné sloupce, stejné položky, liší se
 // jen `payment_method` ('stripe' | 'bank_transfer'). Tělo je 1:1 původní blok z payment-flows.ts.
-import { resolveSiteLang } from './stripe-customer.ts'
-
-// deno-lint-ignore no-explicit-any
-type Sb = any
-
-export type VoucherOrderInput = {
-  orderId: string; paymentMethod: 'stripe' | 'bank_transfer'
-  customerName: string; customerEmail: string; customerPhone: string
-  shippingAddress: string; billingAddress: string; customerCompany: string; customerIco: string; customerDic: string
-  amountCzk: number; voucherAmount: number; isPrint: boolean; printFee: number; discount: number
-  quote: Record<string, unknown> | null; locale: string | null | undefined
-}
-
-/** Vloží objednávku a položky. Chyba vložení objednávky → { error } (+ záznam do debug_log jako dřív). */
-export async function insertVoucherOrder(supabaseAdmin: Sb, v: VoucherOrderInput): Promise<{ error: string | null }> {
+import { resolveSiteLang } from './stripe-customer.ts';
+/** Vloží objednávku a položky. Chyba vložení objednávky → { error } (+ záznam do debug_log jako dřív). */ export async function insertVoucherOrder(supabaseAdmin, v) {
   // payment_status musí matchovat CHECK constraint shop_orders → pending/paid/refunded/failed.
   // Dříve zde bylo 'unpaid' (legacy z bookings.payment_status enum), což CHECK porušuje a INSERT
   // tiše selhal — voucher se pak nikdy nevytvořil a po Stripe platbě nedorazil mail.
@@ -40,14 +27,17 @@ export async function insertVoucherOrder(supabaseAdmin: Sb, v: VoucherOrderInput
     // Položka "Tisk a poštovné" je v shop_order_items níže (isPrint branch).
     shipping_cost: 0,
     discount: v.discount,
-    ...(v.quote ? { promo_code_id: v.quote.promo_code_id ?? null, discount_codes: v.quote.discount_codes ?? null } : {}),
+    ...v.quote ? {
+      promo_code_id: v.quote.promo_code_id ?? null,
+      discount_codes: v.quote.discount_codes ?? null
+    } : {},
     notes: v.isPrint ? 'Fyzický poukaz (tisk + poštovné)' : 'Elektronický poukaz',
     // i18n: jazyk zákazníka z webu (cs/en/de/nl/es/fr/pl) → voucher_purchased mail
     // i SMS dorazí přeložené (detect_customer_language čte shop_orders.language).
-    language: resolveSiteLang(v.locale),
-  })
+    language: resolveSiteLang(v.locale)
+  });
   if (insertOrderError) {
-    console.error('[WebShopCheckout] shop_orders insert failed:', insertOrderError.message)
+    console.error('[WebShopCheckout] shop_orders insert failed:', insertOrderError.message);
     try {
       await supabaseAdmin.from('debug_log').insert({
         source: 'process-payment',
@@ -55,21 +45,28 @@ export async function insertVoucherOrder(supabaseAdmin: Sb, v: VoucherOrderInput
         component: 'voucher_checkout',
         status: 'error',
         error_message: insertOrderError.message,
-        request_data: { order_id: v.orderId, customer_email: v.customerEmail, voucher_amount: v.voucherAmount, is_print: v.isPrint },
-      })
-    } catch { /* ignore */ }
-    return { error: insertOrderError.message }
+        request_data: {
+          order_id: v.orderId,
+          customer_email: v.customerEmail,
+          voucher_amount: v.voucherAmount,
+          is_print: v.isPrint
+        }
+      });
+    } catch  {}
+    return {
+      error: insertOrderError.message
+    };
   }
-
   // Hlavní položka: dárkový poukaz
-  const orderItems: Record<string, unknown>[] = [{
-    order_id: v.orderId,
-    product_name: 'Dárkový poukaz',
-    quantity: 1,
-    unit_price: v.voucherAmount,
-    total_price: v.voucherAmount,
-  }]
-
+  const orderItems = [
+    {
+      order_id: v.orderId,
+      product_name: 'Dárkový poukaz',
+      quantity: 1,
+      unit_price: v.voucherAmount,
+      total_price: v.voucherAmount
+    }
+  ];
   // Fyzický tisk + poštovné (název BEZ "poukaz" aby trigger negeneroval voucher)
   if (v.isPrint) {
     orderItems.push({
@@ -77,10 +74,11 @@ export async function insertVoucherOrder(supabaseAdmin: Sb, v: VoucherOrderInput
       product_name: 'Tisk a poštovné',
       quantity: 1,
       unit_price: v.printFee,
-      total_price: v.printFee,
-    })
+      total_price: v.printFee
+    });
   }
-
-  await supabaseAdmin.from('shop_order_items').insert(orderItems)
-  return { error: null }
+  await supabaseAdmin.from('shop_order_items').insert(orderItems);
+  return {
+    error: null
+  };
 }
