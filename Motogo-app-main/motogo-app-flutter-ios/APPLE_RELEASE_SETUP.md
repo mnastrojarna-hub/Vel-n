@@ -231,6 +231,27 @@ a jízdu smaže; server zavře nahrávku, do které 3 hodiny nic nepřišlo.
 - `process-payment` / `webhook-receiver` jsou na peněžence nezávislé
   (Apple Pay potvrzuje stejný PaymentIntent jako Google Pay/karta).
 
+## Xcode je připnutý na 26.6 — a co musí být hotové před Xcode 27
+
+Verze 5.0.3 (Codemagic build 62, 3. 12. 2026) byla sestavena s `xcode: latest` = Xcode 27.2 a Apple
+ji zamítl: spadla při prvním spuštění. Verze 5.0.2 (20. 11. 2026) se stejným nativním projektem,
+knihovnami i nastavením buildu prošla. Od 5.0.4 je proto v `codemagic.yaml` `xcode: 26.6`.
+
+Nejpravděpodobnější příčina (bez záznamu pádu od Applu nepotvrzená): appka startuje postaru přes
+`AppDelegate` — `Info.plist` nemá `UIApplicationSceneManifest` a pluginy se registrují
+v `didFinishLaunchingWithOptions`. S iOS 27 SDK Apple vyžaduje start přes UIScene.
+
+Než se Xcode zvedne na 27 (Apple časem přestane builds se starším SDK přijímat, obvykle na jaře):
+
+1. `Info.plist`: doplnit `UIApplicationSceneManifest` (`FlutterSceneDelegate`, storyboard `Main`).
+2. `AppDelegate.swift`: `FlutterImplicitEngineDelegate`; `GeneratedPluginRegistrant.register` a kanál
+   `cz.motogo24/notifications` přesunout do `didInitializeImplicitFlutterEngine`.
+3. Ověřit na skutečném iPhonu z TestFlightu: start, push oznámení (i klepnutí na oznámení při
+   zavřené appce), návrat z platby a Apple Pay, odkazy do appky (app_links), záznam jízdy na pozadí.
+4. Teprve potom změnit `xcode:` v `codemagic.yaml`.
+
+**Každý iOS build před odesláním do kontroly nejdřív spustit z TestFlightu na skutečném iPhonu.**
+
 ## Lokální build (vyžaduje macOS + Xcode)
 ```bash
 cd Motogo-app-main/motogo-app-flutter-ios
