@@ -11,7 +11,7 @@ $defaults = [
         'og_image' => 'https://www.motogo24.cz/gfx/darkovy-poukaz.jpg',
     ],
     'h1' => 'Kup dárkový poukaz – daruj zážitek na dvou kolech!',
-    'intro_left' => '<p>Hledáš originální dárek pro partnera, kamaráda nebo tátu?</p><p>&nbsp;</p><p>Naše <strong>dárkové poukazy na pronájem motorky</strong> od Motogo24 – <strong>půjčovna motorek Vysočina</strong> – potěší začátečníky i zkušené jezdce.</p><p>&nbsp;</p><p>Vyber hodnotu poukazu nebo konkrétní motorku a daruj svobodu na dvou kolech.</p>',
+    'intro_left' => '<p>Hledáš originální dárek pro partnera, kamaráda nebo tátu?</p><p>&nbsp;</p><p>Naše <strong>dárkové poukazy na pronájem motorky</strong> od <strong>půjčovny motorek MotoGo24</strong> potěší začátečníky i zkušené jezdce.</p><p>&nbsp;</p><p>Vyber hodnotu poukazu nebo konkrétní motorku a daruj svobodu na dvou kolech.</p>',
     'intro_cta' => ['label' => 'OBJEDNAT DÁRKOVÝ POUKAZ', 'href' => '/koupit-darkovy-poukaz', 'aria' => 'Objednat dárkový poukaz na pronájem motorky v půjčovně Motogo24'],
     'intro_image' => ['src' => 'gfx/darkovy-poukaz.jpg', 'alt' => 'Dárkový poukaz'],
     'steps' => [
@@ -53,8 +53,8 @@ $defaults = [
         ],
     ],
     'cta' => [
-        'title' => 'Dárkový poukaz na pronájem motorky – Vysočina',
-        'text' => 'Motogo24 je <strong>půjčovna motorek na Vysočině</strong> s <strong>nonstop provozem</strong>, <strong>bez kauce</strong> a <strong>výbavou v ceně</strong>. Dárkový voucher je ideální volba, jak darovat <em>motorbike rental</em> zážitek – od <strong>cestovních</strong> přes <strong>naked</strong> a <strong>supermoto</strong> až po <strong>dětské motorky, choppery</strong> nebo <strong>skútry</strong>.',
+        'title' => 'Dárkový poukaz na pronájem motorky',
+        'text' => 'MotoGo24 je <strong>půjčovna motorek</strong> s <strong>nonstop provozem</strong>, <strong>bez kauce</strong> a <strong>výbavou v ceně</strong>. Dárkový voucher je ideální volba, jak darovat <em>motorbike rental</em> zážitek – od <strong>cestovních</strong> přes <strong>naked</strong> a <strong>supermoto</strong> až po <strong>dětské motorky, choppery</strong> nebo <strong>skútry</strong>.',
         'buttons' => [['label' => 'OBJEDNAT VOUCHER', 'href' => '/koupit-darkovy-poukaz', 'cls' => 'btndark pulse']],
     ],
 ];

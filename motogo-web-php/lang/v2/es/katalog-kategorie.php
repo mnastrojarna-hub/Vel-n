@@ -11,7 +11,7 @@ return ['pages' => [
         'nomodels' => 'Todas tienen mantenimiento periódico y están listas para viajar por la República Checa o al extranjero.',
         'body2' => 'Alquilamos sin fianza, la carta verde y los documentos internacionales van incluidos automáticamente y el equipamiento completo del piloto está incluido en el precio. Para el pasajero puedes añadir equipamiento (casco, chaqueta, braga) con suplemento.',
     ],
-    'description' => 'Alquiler de motos de turismo (touring, GT) en la región de Vysočina. Motos adventure para rutas largas y autopistas. Sin fianza, reserva online.',
+    'description' => 'Alquiler de motos de turismo (touring, GT) en la República Checa. Motos adventure para rutas largas y autopistas. Sin fianza, reserva online.',
 ],
 'katalog_naked' => [
     'outro' => [
@@ -21,7 +21,7 @@ return ['pages' => [
         'nomodels' => 'Todas están en excelente estado técnico y con mantenimiento periódico.',
         'body2' => 'Alquilamos sin fianza y el equipamiento del piloto (casco, chaqueta, pantalón, guantes) siempre está incluido en el precio. Antes de la recogida revisamos la moto juntos y te explicamos sus particularidades. Si no tienes experiencia con una determinada clase de potencia, te ayudamos encantados a elegir.',
     ],
-    'description' => 'Alquiler de motos naked en la región de Vysočina. Máquinas deportivas y ruteras para el día a día. Sin fianza, equipamiento incluido, reserva online.',
+    'description' => 'Alquiler de motos naked en la República Checa. Máquinas deportivas y ruteras para el día a día. Sin fianza, equipamiento incluido, reserva online.',
 ],
 'katalog_supermoto' => [
     'outro' => [
@@ -30,7 +30,7 @@ return ['pages' => [
         'models' => 'En el catálogo encontrarás, por ejemplo, {models}.',
         'body2' => 'Estas motos requieren permiso A o A2 y son más adecuadas para pilotos con experiencia que quieren disfrutar de una moto ligera y juguetona. Alquilamos sin fianza y el equipamiento del piloto está incluido. En la recogida te explicamos las particularidades de conducir con una posición alta y la importancia del equilibrio.',
     ],
-    'description' => 'Alquiler de motos supermoto en la región de Vysočina. Máquinas urbanas ligeras con posición alta. Sin fianza, equipamiento incluido, reserva online.',
+    'description' => 'Alquiler de motos supermoto en la República Checa. Máquinas urbanas ligeras con posición alta. Sin fianza, equipamiento incluido, reserva online.',
 ],
 'katalog_chopper' => [
     'outro' => [
@@ -38,7 +38,7 @@ return ['pages' => [
         'body1' => 'Las chopper y cruiser están hechas para <strong>viajar con comodidad en largas distancias</strong>: asiento bajo, postura relajada, el sonido característico de un bicilíndrico y una estética clásica. Perfectas para una salida de domingo o un viaje más largo por la República Checa.',
         'body2' => 'Ampliamos nuestra flota continuamente: si tienes en mente un modelo concreto, escríbenos. Alquilamos sin fianza y el equipamiento del piloto está incluido. En la recogida te entregamos las llaves, la documentación y el equipamiento completo.',
     ],
-    'description' => 'Alquiler de motos chopper y cruiser en la región de Vysočina. Máquinas cómodas para rodar con calma. Sin fianza, equipamiento incluido, reserva online.',
+    'description' => 'Alquiler de motos chopper y cruiser en la República Checa. Máquinas cómodas para rodar con calma. Sin fianza, equipamiento incluido, reserva online.',
 ],
 'katalog_detske' => [
     'outro' => [
@@ -55,7 +55,7 @@ return ['pages' => [
         'body1' => 'Las motos deportivas (supersport) están pensadas para <strong>pilotos con experiencia</strong> que buscan alto rendimiento, una geometría afilada y una posición deportiva. Son ideales para circuito, carreteras de curvas y escapadas de fin de semana por bonitas rutas de Moravia y Vysočina.',
         'body2' => 'Exigimos permiso A y al menos 2 años de experiencia con motos de más de 35 kW. Alquilamos sin fianza y el equipamiento completo del piloto está incluido. Antes de la recogida te explicamos las particularidades de una moto deportiva y te recomendamos prácticas de conducción segura.',
     ],
-    'description' => 'Alquiler de motos deportivas en la región de Vysočina. Máquinas supersport y sport-turismo. Sin fianza, equipamiento incluido, reserva online.',
+    'description' => 'Alquiler de motos deportivas en la República Checa. Máquinas supersport y sport-turismo. Sin fianza, equipamiento incluido, reserva online.',
 ],
 'katalog_scootery' => [
     'outro' => [
@@ -63,7 +63,7 @@ return ['pages' => [
         'body1' => 'Los scooters son la opción ideal para <strong>moverse por la ciudad de forma cómoda y sencilla</strong>: cambio automático, asiento bajo y espacio bajo el asiento. Parte de nuestros scooters se pueden conducir con el permiso de <strong>categoría B</strong> (el del coche) y el resto con <strong>A1</strong>. La categoría exacta siempre la encontrarás en la ficha de cada moto.',
         'body2' => 'Alquilamos sin fianza y el equipamiento del piloto (casco, guantes) está incluido. Un scooter es perfecto para ir al trabajo, hacer excursiones por la zona o como primer contacto con las dos ruedas. En la recogida te explicamos los mandos y las particularidades de la conducción.',
     ],
-    'description' => 'Alquiler de scooters en la región de Vysočina. Scooters para permiso A1 o B para moverse cómodamente por la ciudad. Sin fianza, equipamiento incluido, reserva online.',
+    'description' => 'Alquiler de scooters en la República Checa. Scooters para permiso A1 o B para moverse cómodamente por la ciudad. Sin fianza, equipamiento incluido, reserva online.',
 ],
 'katalog_ostatni' => [
     'outro' => [
@@ -71,6 +71,6 @@ return ['pages' => [
         'body1' => 'En la categoría Otros encontrarás <strong>remolques para transportar motos</strong> y otro equipamiento complementario en alquiler. Un remolque para motos resulta muy útil para llevar la moto al circuito, de vacaciones o al taller. Para remolcarlo basta con el permiso de conducir normal de <strong>categoría B</strong> (según el peso del conjunto).',
         'body2' => 'Alquilamos sin fianza y te asesoramos encantados sobre la elección y sobre cómo cargar y sujetar correctamente la moto. Los parámetros concretos (carga útil, dimensiones, categoría de permiso requerida) están en la ficha de cada artículo. La fecha y el lugar de recogida se acuerdan directamente al reservar.',
     ],
-    'description' => 'Alquiler de remolques para motos y otro equipamiento en la región de Vysočina. Remolque para permiso B. Sin fianza, reserva online.',
+    'description' => 'Alquiler de remolques para motos y otro equipamiento en la República Checa. Remolque para permiso B. Sin fianza, reserva online.',
 ],
 ]];

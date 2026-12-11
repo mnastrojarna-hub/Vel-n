@@ -11,7 +11,7 @@ return ['pages' => [
         'nomodels' => 'Ze worden allemaal regelmatig onderhouden en zijn klaar voor een tocht door Tsjechië of naar het buitenland.',
         'body2' => 'We verhuren zonder borg, de groene kaart en internationale documenten krijg je automatisch mee en de complete uitrusting voor de bestuurder zit in de prijs. Uitrusting voor de passagier (helm, jas, bivakmuts) kun je tegen meerprijs bijbestellen.',
     ],
-    'description' => 'Verhuur van toermotoren (touring, GT) in de regio Vysočina. Adventuremotoren voor lange routes en snelwegen. Zonder borg, online reserveren.',
+    'description' => 'Verhuur van toermotoren (touring, GT) in Tsjechië. Adventuremotoren voor lange routes en snelwegen. Zonder borg, online reserveren.',
 ],
 'katalog_naked' => [
     'outro' => [
@@ -21,7 +21,7 @@ return ['pages' => [
         'nomodels' => 'Ze zijn allemaal in uitstekende technische staat en worden regelmatig onderhouden.',
         'body2' => 'We verhuren zonder borg en de uitrusting voor de bestuurder (helm, jas, broek, handschoenen) zit altijd in de prijs. Voor het ophalen bekijken we de motor samen en leggen we je de bijzonderheden uit. Heb je geen ervaring met een bepaalde vermogensklasse, dan helpen we je graag kiezen.',
     ],
-    'description' => 'Verhuur van naked motoren in de regio Vysočina. Sportieve toermachines voor elke dag. Zonder borg, uitrusting inbegrepen, online reserveren.',
+    'description' => 'Verhuur van naked motoren in Tsjechië. Sportieve toermachines voor elke dag. Zonder borg, uitrusting inbegrepen, online reserveren.',
 ],
 'katalog_supermoto' => [
     'outro' => [
@@ -30,7 +30,7 @@ return ['pages' => [
         'models' => 'In de catalogus vind je bijvoorbeeld {models}.',
         'body2' => 'Voor deze motoren heb je een rijbewijs A of A2 nodig en ze passen beter bij ervaren rijders die willen genieten van een speelse, lichte machine. We verhuren zonder borg, de uitrusting voor de bestuurder zit in de prijs. Bij het ophalen leggen we je uit hoe je rijdt met een hoge zithouding en waarom balans zo belangrijk is.',
     ],
-    'description' => 'Verhuur van supermoto motoren in de regio Vysočina. Lichte stadsmachines met een hoge zithouding. Zonder borg, uitrusting inbegrepen, online reserveren.',
+    'description' => 'Verhuur van supermoto motoren in Tsjechië. Lichte stadsmachines met een hoge zithouding. Zonder borg, uitrusting inbegrepen, online reserveren.',
 ],
 'katalog_chopper' => [
     'outro' => [
@@ -38,7 +38,7 @@ return ['pages' => [
         'body1' => 'Choppers en cruisers zijn gebouwd voor <strong>comfortabel rijden over lange afstanden</strong> — een lage zithoogte, een relaxte houding, het karakteristieke geluid van een tweecilinder en een klassieke uitstraling. Ideaal voor een zondagsritje of een langere reis door Tsjechië.',
         'body2' => 'We breiden ons aanbod voortdurend uit — heb je een bepaald model in gedachten, neem dan contact met ons op. We verhuren zonder borg en de uitrusting voor de bestuurder zit in de prijs. Bij het ophalen krijg je de sleutels, de documenten en de complete uitrusting.',
     ],
-    'description' => 'Verhuur van chopper- en cruisermotoren in de regio Vysočina. Comfortabele machines voor ontspannen rijden. Zonder borg, uitrusting inbegrepen, online reserveren.',
+    'description' => 'Verhuur van chopper- en cruisermotoren in Tsjechië. Comfortabele machines voor ontspannen rijden. Zonder borg, uitrusting inbegrepen, online reserveren.',
 ],
 'katalog_detske' => [
     'outro' => [
@@ -55,7 +55,7 @@ return ['pages' => [
         'body1' => 'Sportmotoren (supersport) zijn bedoeld voor <strong>ervaren rijders</strong> die hoge prestaties, een scherpe geometrie en een sportieve zithouding zoeken. Ze passen bij het circuit, bochtige wegen en weekendtochten over mooie routes in Moravië en de Vysočina.',
         'body2' => 'We vragen een rijbewijs A en minimaal 2 jaar ervaring op een motor van meer dan 35 kW. We verhuren zonder borg, de complete uitrusting voor de bestuurder zit in de prijs. Voor het ophalen leggen we je de bijzonderheden van een sportmotor uit en geven we tips voor veilig rijden.',
     ],
-    'description' => 'Verhuur van sportmotoren in de regio Vysočina. Supersport- en sporttoermachines. Zonder borg, uitrusting inbegrepen, online reserveren.',
+    'description' => 'Verhuur van sportmotoren in Tsjechië. Supersport- en sporttoermachines. Zonder borg, uitrusting inbegrepen, online reserveren.',
 ],
 'katalog_scootery' => [
     'outro' => [
@@ -63,7 +63,7 @@ return ['pages' => [
         'body1' => 'Scooters zijn de ideale keuze voor <strong>comfortabel en eenvoudig rijden in de stad</strong> — automatische versnellingsbak, lage zithoogte en opbergruimte onder het zadel. Een deel van onze scooters mag je ook met een rijbewijs <strong>B</strong> (autorijbewijs) besturen, de rest met <strong>A1</strong>. De vereiste rijbewijscategorie vind je altijd bij de details van elke machine.',
         'body2' => 'We verhuren zonder borg en de uitrusting voor de bestuurder (helm, handschoenen) zit in de prijs. Een scooter is ideaal voor woon-werkverkeer, tochtjes in de omgeving of als eerste kennismaking met een tweewieler. Bij het ophalen leggen we je de bediening en de bijzonderheden van het rijden uit.',
     ],
-    'description' => 'Verhuur van scooters in de regio Vysočina. Scooters voor rijbewijs A1 of B voor comfortabel rijden in de stad. Zonder borg, uitrusting inbegrepen, online reserveren.',
+    'description' => 'Verhuur van scooters in Tsjechië. Scooters voor rijbewijs A1 of B voor comfortabel rijden in de stad. Zonder borg, uitrusting inbegrepen, online reserveren.',
 ],
 'katalog_ostatni' => [
     'outro' => [
@@ -71,6 +71,6 @@ return ['pages' => [
         'body1' => 'In de categorie Overig vind je <strong>aanhangers voor het vervoer van motoren</strong> en andere aanvullende uitrusting te huur. Een motoraanhanger komt goed van pas als je je motor naar het circuit, op vakantie of naar de garage brengt. Om de aanhanger te trekken volstaat een gewoon rijbewijs <strong>B</strong> (afhankelijk van het gewicht van de combinatie).',
         'body2' => 'We verhuren zonder borg en adviseren je graag bij de keuze en bij het correct laden en vastzetten van de motor. De precieze specificaties (laadvermogen, afmetingen, vereiste rijbewijscategorie) vind je bij de details van elk artikel. De datum en plaats van ophalen spreek je direct bij het reserveren af.',
     ],
-    'description' => 'Verhuur van motoraanhangers en andere uitrusting in de regio Vysočina. Aanhanger voor rijbewijs B. Zonder borg, online reserveren.',
+    'description' => 'Verhuur van motoraanhangers en andere uitrusting in Tsjechië. Aanhanger voor rijbewijs B. Zonder borg, online reserveren.',
 ],
 ]];

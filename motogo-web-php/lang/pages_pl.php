@@ -5,12 +5,12 @@ return [
     'pages' => [
         'jak_pujcit_cena' => [
             'seo' => [
-                'title' => 'Wypożyczalnia motocykli Vysočina – Jak wypożyczyć – Co jest w cenie',
+                'title' => 'Wypożyczalnia motocykli w Czechach – Jak wypożyczyć – Co jest w cenie',
                 'description' => 'Sprawdź, co zawiera cena wynajmu motocykla w MotoGo24. Jasne warunki, wyposażenie i usługi bez ukrytych opłat. Zarezerwuj motocykl online.',
                 'keywords' => 'wypożyczalnia motocykli Czechy',
             ],
             'h1' => 'Co jest w cenie wynajmu motocykla',
-            'intro' => 'W <strong>MotoGo24 – wypożyczalni motocykli w Vysočina</strong> otrzymasz uczciwe warunki. <strong>Bez kaucji, z wyposażeniem kierowcy w cenie i obsługą całodobową</strong>. Wszystko, czego potrzebujesz do bezpiecznej i przyjemnej jazdy, jest wliczone.',
+            'intro' => 'W <strong>MotoGo24 – wypożyczalni motocykli w Czechach</strong> otrzymasz uczciwe warunki. <strong>Bez kaucji, z wyposażeniem kierowcy w cenie i obsługą całodobową</strong>. Wszystko, czego potrzebujesz do bezpiecznej i przyjemnej jazdy, jest wliczone.',
             'gear' => [
                 'basic' => [
                     'title' => 'Podstawowe wyposażenie w cenie',
@@ -72,8 +72,8 @@ return [
                 ],
             ],
             'cta' => [
-                'title' => 'Wyposażenie w cenie – wypożyczalnia motocykli MotoGo24 – Vysočina',
-                'text' => '<strong>MotoGo24 to nowoczesna wypożyczalnia motocykli w Vysočina</strong> z wyposażeniem kierowcy w cenie, wynajmem bez kaucji i obsługą całodobową. Wybierz <strong>motocykl turystyczny, supermoto, naked lub dla dzieci</strong> i zarezerwuj online.',
+                'title' => 'Wyposażenie w cenie – wypożyczalnia motocykli MotoGo24',
+                'text' => '<strong>MotoGo24 to nowoczesna wypożyczalnia motocykli w Czechach</strong> z wyposażeniem kierowcy w cenie, wynajmem bez kaucji i obsługą całodobową. Wybierz <strong>motocykl turystyczny, supermoto, naked lub dla dzieci</strong> i zarezerwuj online.',
                 'buttons' => [
                     [
                         'label' => 'REZERWUJ ONLINE',
@@ -86,7 +86,7 @@ return [
         ],
         'jak_pujcit_dokumenty' => [
             'seo' => [
-                'title' => 'Wypożyczalnia motocykli Vysočina – Dokumenty i instrukcje',
+                'title' => 'Wypożyczalnia motocykli w Czechach – Dokumenty i instrukcje',
                 'description' => 'Umowa najmu, warunki i dokumenty potrzebne do wynajmu motocykla. Bez kaucji, jasne zasady, ubezpieczenie w cenie.',
                 'keywords' => 'wypożyczalnia motocykli Czechy',
             ],
@@ -164,7 +164,7 @@ return [
                     ],
                     [
                         '<strong>Podstawienie / odbiór</strong>',
-                        'Według cennika podstawienia (Vysočina / okolice). Potwierdzamy przy rezerwacji.',
+                        'Według cennika podstawienia. Potwierdzamy przy rezerwacji.',
                     ],
                     [
                         '<strong>Spóźniony zwrot</strong>',
@@ -230,8 +230,8 @@ return [
                 'text' => 'Wybierz spośród&nbsp;<strong>motocykli turystycznych, sportowych, enduro i dziecięcych</strong>&nbsp;i potwierdź rezerwację online.',
             ],
             'cta' => [
-                'title' => 'Umowa najmu bez kaucji – wypożyczalnia motocykli Vysočina',
-                'text' => 'MotoGo24 to <strong>wypożyczalnia motocykli w Vysočina</strong> z uczciwymi warunkami.',
+                'title' => 'Umowa najmu bez kaucji – wypożyczalnia motocykli w Czechach',
+                'text' => 'MotoGo24 to <strong>wypożyczalnia motocykli w Czechach</strong> z uczciwymi warunkami.',
                 'buttons' => [
                     [
                         'label' => 'REZERWUJ ONLINE',
@@ -385,7 +385,7 @@ return [
                 ],
             ],
             'cta' => [
-                'title' => 'Dostawa motocykla – wypożyczalnia motocykli Vysočina',
+                'title' => 'Dostawa motocykla – wypożyczalnia motocykli MotoGo24',
                 'text' => 'MotoGo24 oferuje <strong>dostawę motocykla</strong> w regionie i poza nim. <strong>Obsługa całodobowa, bez kaucji, wyposażenie w cenie</strong>.',
                 'buttons' => [
                     [
@@ -399,7 +399,7 @@ return [
         'jak_pujcit_vraceni_jinde' => [
             'seo' => [
                 'title' => 'Zwrot motocykla w innym miejscu | MotoGo24',
-                'description' => 'Zwróć motocykl poza wypożyczalnią – z hotelu, dworca lub innego adresu. Odbiór w Vysočina i poza nią.',
+                'description' => 'Zwróć motocykl poza wypożyczalnią – z hotelu, dworca lub innego adresu. Odbiór w Czechach i poza nimi.',
                 'keywords' => 'wypożyczalnia motocykli Czechy',
             ],
             'h1' => 'Zwrot motocykla w innym miejscu – odbiór do ciebie',
@@ -565,7 +565,7 @@ return [
                 'keywords' => 'wypożyczalnia motocykli Czechy',
             ],
             'h1' => 'Najczęściej zadawane pytania – wypożyczalnia motocykli MotoGo24',
-            'closing' => 'Nasza <strong>wypożyczalnia motocykli w Vysočina</strong> jest dla wszystkich, którzy chcą przeżyć <strong>niezapomnianą jazdę</strong> bez zbędnych komplikacji.',
+            'closing' => 'Nasza <strong>wypożyczalnia motocykli w Czechach</strong> jest dla wszystkich, którzy chcą przeżyć <strong>niezapomnianą jazdę</strong> bez zbędnych komplikacji.',
             'cta' => [
                 'label' => 'Zarezerwuj motocykl online',
                 'href' => '/rezervace',
@@ -573,16 +573,16 @@ return [
         ],
         'home' => [
             'seo' => [
-                'title' => 'Wypożyczalnia motocykli w Vysočina | MotoGo24',
-                'description' => 'Wypożycz motocykl w Vysočina. Bez kaucji, wyposażenie w cenie, obsługa całodobowa. Motocykle turystyczne, sportowe, enduro i dla dzieci. Rezerwacja online.',
+                'title' => 'Wypożyczalnia motocykli w Czechach – bez kaucji | MotoGo24',
+                'description' => 'Wypożycz motocykl w Czechach. Bez kaucji, wyposażenie w cenie, obsługa całodobowa. Motocykle turystyczne, sportowe, enduro i dla dzieci. Rezerwacja online.',
                 'keywords' => 'wypożyczalnia motocykli Czechy',
                 'og_image' => NULL,
             ],
             'hero' => [
                 'image' => 'gfx/hero-banner.jpg',
-                'alt' => 'Wypożyczalnia motocykli Vysočina',
-                'eyebrow' => '<strong>Wypożyczalnia motocykli</strong> w Vysočina',
-                'body' => 'Wypożycz motocykl w Vysočina łatwo online.<br>Wybierz spośród modeli turystycznych, sportowych i enduro.<br>Rezerwacja z płatnością kartą i szybkim odbiorem.',
+                'alt' => 'Wypożyczalnia motocykli MotoGo24',
+                'eyebrow' => '<strong>Wypożyczalnia motocykli</strong> w Czechach',
+                'body' => 'Wypożycz motocykl w Czechach łatwo online.<br>Wybierz spośród modeli turystycznych, sportowych i enduro.<br>Rezerwacja z płatnością kartą i szybkim odbiorem.',
                 'cta_primary' => [
                     'label' => 'WYBIERZ MOTOCYKL',
                     'href' => '/katalog',
@@ -594,8 +594,8 @@ return [
                     'cls' => 'btndark',
                 ],
             ],
-            'h1' => 'Wypożyczalnia motocykli Vysočina Motogo24 – bez kaucji i całodobowo',
-            'intro' => 'Witamy w <strong>Motogo24</strong> – twojej wypożyczalni motocykli w Vysočina. U nas wypożyczasz motocykl <strong>bez kaucji</strong>, z wyposażeniem w cenie i w trybie <strong>całodobowym</strong>. Niezależnie czy szukasz motocykla turystycznego, sportowego, enduro czy dla dzieci, Motogo24 w sercu Vysočina ma dla ciebie odpowiedni motocykl.',
+            'h1' => 'Wypożyczalnia motocykli w Czechach – Motogo24: bez kaucji i całodobowo',
+            'intro' => 'Witamy w <strong>Motogo24</strong> – twojej wypożyczalni motocykli w Czechach. U nas wypożyczasz motocykl <strong>bez kaucji</strong>, z wyposażeniem w cenie i w trybie <strong>całodobowym</strong>. Niezależnie czy szukasz motocykla turystycznego, sportowego, enduro czy dla dzieci, Motogo24 ma dla ciebie odpowiedni motocykl – w oddziałach koło Pelhřimova i koło Brna albo z dostawą w dowolne miejsce w kraju.',
             'signposts_title' => 'Szybki przewodnik po Motogo24',
             'signposts' => [
                 [
@@ -642,15 +642,15 @@ return [
                 ],
             ],
             'motos_section' => [
-                'title' => 'Nasze motocykle do wynajęcia w Vysočina',
-                'intro' => 'Zobacz naszą ofertę motocykli turystycznych, sportowych i enduro z naszej wypożyczalni w Vysočina.',
+                'title' => 'Nasze motocykle do wynajęcia w Czechach',
+                'intro' => 'Zobacz naszą ofertę motocykli turystycznych, sportowych i enduro z naszej wypożyczalni w Czechach.',
                 'empty' => 'Aktualnie nie mamy dostępnych motocykli.',
                 'cta_label' => 'KATALOG MOTOCYKLI',
                 'cta_href' => '/katalog',
                 'limit' => 4,
             ],
             'process' => [
-                'title' => 'Jak działa wypożyczanie motocykli w Vysočina',
+                'title' => 'Jak działa wypożyczanie motocykli w Czechach',
                 'steps' => [
                     [
                         'icon' => 'gfx/vyber-motorku.svg',
@@ -698,7 +698,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Zarezerwuj motocykl online',
-                'text' => 'Nasza <strong>wypożyczalnia motocykli Vysočina</strong> jest otwarta <strong>całodobowo</strong>. Kilka kliknięć i twoja jazda się rozpoczyna.',
+                'text' => 'Nasza <strong>wypożyczalnia motocykli w Czechach</strong> jest otwarta <strong>całodobowo</strong>. Kilka kliknięć i twoja jazda się rozpoczyna.',
                 'buttons' => [
                     [
                         'label' => 'ZAREZERWUJ MOTOCYKL',
@@ -732,7 +732,7 @@ return [
         'pujcovna' => [
             'seo' => [
                 'title' => 'O wypożyczalni motocykli | MotoGo24',
-                'description' => 'Wypożyczalnia motocykli Motogo24 w Vysočina. Bez kaucji, z rezerwacją online i wyposażeniem w cenie. Motocykle turystyczne, sportowe, enduro i dla dzieci.',
+                'description' => 'Wypożyczalnia motocykli Motogo24 w Czechach. Bez kaucji, z rezerwacją online i wyposażeniem w cenie. Motocykle turystyczne, sportowe, enduro i dla dzieci.',
                 'keywords' => 'wypożyczalnia motocykli Czechy',
             ],
             'breadcrumb' => [
@@ -743,12 +743,12 @@ return [
                 'Wypożyczalnia motocykli',
             ],
             'intro' => [
-                'h1' => 'Wypożyczalnia motocykli Vysočina Motogo24',
-                'body' => 'Nasza <strong>wypożyczalnia motocykli w Vysočina</strong> w Pelhřimov oferuje <strong>wynajem motocykli</strong> bez zbędnych przeszkód – <strong>bez kaucji</strong>, z <strong>rezerwacją online</strong> i <strong>wyposażeniem w cenie</strong>. Wybierz spośród <strong>motocykli turystycznych</strong>, <strong>sportowych</strong>, <strong>enduro</strong> i <strong>dla dzieci</strong>, i wyrusz kiedy chcesz: jesteśmy otwarci <strong>całodobowo</strong>.',
+                'h1' => 'Wypożyczalnia motocykli w Czechach – Motogo24',
+                'body' => 'Nasza <strong>wypożyczalnia motocykli</strong> w Pelhřimovie (kraj Vysočina) oferuje <strong>wynajem motocykli</strong> bez zbędnych przeszkód – <strong>bez kaucji</strong>, z <strong>rezerwacją online</strong> i <strong>wyposażeniem w cenie</strong>. Wybierz spośród <strong>motocykli turystycznych</strong>, <strong>sportowych</strong>, <strong>enduro</strong> i <strong>dla dzieci</strong>, i wyrusz kiedy chcesz: jesteśmy otwarci <strong>całodobowo</strong>.',
             ],
             'benefits' => [
                 'title' => 'Dlaczego wypożyczać u nas',
-                'closing' => 'Szukasz <strong>wypożyczalni motocykli w Vysočina</strong>? Motogo24 oferuje uczciwe warunki, jasny proces i doskonale utrzymane maszyny do podróży po Czechach i za granicą.',
+                'closing' => 'Szukasz <strong>wypożyczalni motocykli w Czechach</strong>? Motogo24 oferuje uczciwe warunki, jasny proces i doskonale utrzymane maszyny do podróży po Czechach i za granicą.',
                 'buttons' => [
                     [
                         'label' => 'Zobacz motocykle do wynajęcia',
@@ -795,7 +795,7 @@ return [
                 ],
             ],
             'process' => [
-                'title' => 'Jak działa wypożyczanie w Vysočina',
+                'title' => 'Jak działa wypożyczanie w Czechach',
                 'steps' => [
                     [
                         'icon' => 'gfx/vyber-motorku.svg',
@@ -863,7 +863,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Zarezerwuj motocykl online',
-                'text' => 'Nasza <strong>wypożyczalnia motocykli Vysočina</strong> jest otwarta <strong>całodobowo</strong>.',
+                'text' => 'Nasza <strong>wypożyczalnia motocykli w Czechach</strong> jest otwarta <strong>całodobowo</strong>.',
                 'buttons' => [
                     [
                         'label' => 'ZAREZERWUJ MOTOCYKL',
@@ -885,7 +885,7 @@ return [
         ],
         'kontakt' => [
             'seo' => [
-                'title' => 'Kontakt | MotoGo24 – wypożyczalnia motocykli Vysočina',
+                'title' => 'Kontakt | MotoGo24 – wypożyczalnia motocykli w Czechach',
                 'description' => 'Kontakty do wypożyczalni motocykli Motogo24 w Pelhřimov. Telefon +420 774 256 271, e-mail info@motogo24.cz. Obsługa całodobowa, adres Mezná 9, 393 01 Pelhřimov.',
                 'keywords' => 'wypożyczalnia motocykli Czechy',
             ],
@@ -956,8 +956,8 @@ return [
                 'src' => 'https://www.google.com/maps?q=Mezn%C3%A1+9%2C+393+01+Pelh%C5%99imov&hl=cs&z=15&output=embed',
             ],
             'seo_text' => [
-                'title' => 'Kontakt – wypożyczalnia motocykli Vysočina (Pelhřimov)',
-                'body' => 'Motogo24 to <strong>nowoczesna wypożyczalnia motocykli w Vysočina</strong>. Mieścimy się w <strong>Pelhřimov</strong>, jesteśmy otwarci <strong>całodobowo</strong> i wypożyczamy <strong>bez kaucji</strong>, z kompletnym <strong>wyposażeniem w cenie</strong>.',
+                'title' => 'Kontakt – wypożyczalnia motocykli MotoGo24 (Pelhřimov)',
+                'body' => 'Motogo24 to <strong>nowoczesna wypożyczalnia motocykli w Czechach</strong>. Mieścimy się w <strong>Pelhřimov</strong>, jesteśmy otwarci <strong>całodobowo</strong> i wypożyczamy <strong>bez kaucji</strong>, z kompletnym <strong>wyposażeniem w cenie</strong>.',
             ],
         ],
         'jak_pujcit' => [
@@ -967,7 +967,7 @@ return [
                 'keywords' => 'wypożyczalnia motocykli Czechy',
             ],
             'h1' => 'Jak wypożyczyć motocykl',
-            'intro' => 'W <strong>Motogo24 – wypożyczalni motocykli w Vysočina</strong> wypożyczanie jest proste, szybkie i uczciwe.',
+            'intro' => 'W <strong>Motogo24 – wypożyczalni motocykli w Czechach</strong> wypożyczanie jest proste, szybkie i uczciwe.',
             'links' => [
                 [
                     'href' => '/jak-pujcit/postup',
@@ -1010,8 +1010,8 @@ return [
                 'keywords' => 'wypożyczalnia motocykli Czechy',
             ],
             'h1' => 'Proces wypożyczenia motocykla',
-            'intro_p1' => 'W <strong>Motogo24 – wypożyczalni motocykli w Vysočinie</strong> wypożyczanie jest proste, szybkie i uczciwe.&nbsp;<strong>Bez kaucji, z wyposażeniem kierowcy w cenie i obsługą całodobową przy odbiorze i zwrocie motocykla</strong>. Przekonaj się, jak łatwo to działa.',
-            'intro_h2' => 'Jak wypożyczyć motocykl – wypożyczalnia Motogo24 – Vysočina',
+            'intro_p1' => 'W <strong>Motogo24 – wypożyczalni motocykli w Czechach</strong> wypożyczanie jest proste, szybkie i uczciwe.&nbsp;<strong>Bez kaucji, z wyposażeniem kierowcy w cenie i obsługą całodobową przy odbiorze i zwrocie motocykla</strong>. Przekonaj się, jak łatwo to działa.',
+            'intro_h2' => 'Jak wypożyczyć motocykl – wypożyczalnia Motogo24',
             'intro_p2' => 'W naszej <strong>wypożyczalni motocykli</strong> wszystko załatwisz online: wybierz motocykl, wybierz termin i wypełnij formularz rezerwacji – wraz z wyposażeniem i sposobem przekazania. Odbierz motocykl w oddziale Mezná koło Pelhřimova (stamtąd możemy go też podstawić w dowolne miejsce w Czechach) albo samoobsługowo w Velké Němčice koło Brna. Płacisz online przy finalizacji rezerwacji.',
             'process' => [
                 'title' => 'Jak przebiega wynajem krok po kroku',
@@ -1197,7 +1197,7 @@ return [
                     ],
                 ],
             ],
-            'intro' => '<p>W <strong>Motogo24 – wypożyczalni motocykli w Vysočina</strong> wypożyczanie jest proste, szybkie i uczciwe. <strong>Bez kaucji, z wyposażeniem w cenie i obsługą całodobową</strong>.</p>',
+            'intro' => '<p>W <strong>Motogo24 – wypożyczalni motocykli w Czechach</strong> wypożyczanie jest proste, szybkie i uczciwe. <strong>Bez kaucji, z wyposażeniem w cenie i obsługą całodobową</strong>.</p>',
         ],
         'jak_pujcit_vyzvednuti' => [
             'seo' => [
@@ -1206,7 +1206,7 @@ return [
                 'keywords' => 'wypożyczalnia motocykli Czechy',
             ],
             'h1' => 'Odbiór motocykla w wypożyczalni – szybko, łatwo i całodobowo',
-            'intro' => 'W <strong>MotoGo24 – wypożyczalni motocykli w regionie Vysočina</strong> odbiór motocykla to kwestia kilku minut. Wypożyczamy <strong>bez kaucji, z wyposażeniem kierowcy w cenie oraz z odbiorem i zwrotem 24/7</strong>. Przyjedź osobiście do oddziału w Mezná koło Pelhřimova i ruszaj w drogę! W samoobsługowym oddziale Velké Němčice koło Brna odbierzesz motocykl sam za pomocą kodu dostępu z aplikacji lub e-maila.',
+            'intro' => 'W <strong>MotoGo24 – wypożyczalni motocykli w Czechach</strong> odbiór motocykla to kwestia kilku minut. Wypożyczamy <strong>bez kaucji, z wyposażeniem kierowcy w cenie oraz z odbiorem i zwrotem 24/7</strong>. Przyjedź osobiście do oddziału w Mezná koło Pelhřimova i ruszaj w drogę! W samoobsługowym oddziale Velké Němčice koło Brna odbierzesz motocykl sam za pomocą kodu dostępu z aplikacji lub e-maila.',
             'top_cta' => [
                 'aria' => 'Przejdź do rezerwacji online motocykla w wypożyczalni Motogo24',
                 'label' => 'REZERWUJ ONLINE',
@@ -1321,8 +1321,8 @@ return [
             ],
             'cta' => [
                 'text2' => 'Wybierz <strong>motocykl turystyczny, supermoto, naked lub dziecięcy</strong> i wygodnie zarezerwuj go online.',
-                'title' => 'Odbiór motocykla w wypożyczalni – Motogo24 Vysočina',
-                'text' => 'Motogo24 to <strong>wypożyczalnia motocykli w Vysočina</strong> z <strong>całodobowym odbiorem i zwrotem</strong>.',
+                'title' => 'Odbiór motocykla w wypożyczalni – Motogo24 Pelhřimov',
+                'text' => 'Motogo24 to <strong>wypożyczalnia motocykli w Czechach</strong> z <strong>całodobowym odbiorem i zwrotem</strong>.',
                 'buttons' => [
                     [
                         'label' => 'REZERWUJ ONLINE',
@@ -1410,7 +1410,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Zwrot motocykla w wypożyczalni – Motogo24 Pelhřimov',
-                'text' => 'MotoGo24 to wypożyczalnia motocykli w regionie Vysočina działająca całodobowo, z prostym zwrotem o dowolnej porze w dniu wynajmu. Bez kaucji, bez tankowania (byle nie świeciła się kontrolka rezerwy), a w oddziale Mezná także bez mycia. Wybierz z naszej szerokiej oferty motocykli (i skuterów) i zarezerwuj online w zaciszu domu.',
+                'text' => 'MotoGo24 to wypożyczalnia motocykli w Czechach działająca całodobowo, z prostym zwrotem o dowolnej porze w dniu wynajmu. Bez kaucji, bez tankowania (byle nie świeciła się kontrolka rezerwy), a w oddziale Mezná także bez mycia. Wybierz z naszej szerokiej oferty motocykli (i skuterów) i zarezerwuj online w zaciszu domu.',
                 'buttons' => [
                     [
                         'label' => 'REZERWUJ ONLINE',
@@ -1426,13 +1426,13 @@ return [
         ],
         'poukazy' => [
             'seo' => [
-                'title' => 'Wypożyczalnia motocykli Vysočina – Bony',
+                'title' => 'Wypożyczalnia motocykli w Czechach – Bony',
                 'description' => 'Kup bon prezentowy na wynajem motocykla. Ważność 3 lata, bez kaucji, wyposażenie w cenie. Bon elektroniczny i drukowany.',
                 'keywords' => 'wypożyczalnia motocykli Czechy',
                 'og_image' => 'https://www.motogo24.cz/gfx/darkovy-poukaz.jpg',
             ],
             'h1' => 'Kup bon prezentowy – podaruj przygodę na dwóch kołach!',
-            'intro_left' => '<p>Szukasz oryginalnego prezentu dla partnera, przyjaciela albo taty?</p><p>&nbsp;</p><p>Nasze <strong>bony prezentowe na wynajem motocykla</strong> od Motogo24 – <strong>wypożyczalnia motocykli Vysočina</strong> – ucieszą zarówno początkujących, jak i doświadczonych kierowców.</p><p>&nbsp;</p><p>Wybierz wartość bonu albo konkretny motocykl i podaruj wolność na dwóch kołach.</p>',
+            'intro_left' => '<p>Szukasz oryginalnego prezentu dla partnera, przyjaciela albo taty?</p><p>&nbsp;</p><p>Nasze <strong>bony prezentowe na wynajem motocykla</strong> od Motogo24 – <strong>wypożyczalni motocykli w Czechach</strong> – ucieszą zarówno początkujących, jak i doświadczonych kierowców.</p><p>&nbsp;</p><p>Wybierz wartość bonu albo konkretny motocykl i podaruj wolność na dwóch kołach.</p>',
             'intro_cta' => [
                 'label' => 'ZAMÓW BON PREZENTOWY',
                 'href' => '/koupit-darkovy-poukaz',
@@ -1510,8 +1510,8 @@ return [
                 ],
             ],
             'cta' => [
-                'title' => 'Bon prezentowy na wynajem motocykla – Vysočina',
-                'text' => 'Motogo24 to <strong>wypożyczalnia motocykli w Vysočina</strong> z <strong>obsługą całodobową</strong>, <strong>bez kaucji</strong> i <strong>wyposażeniem w cenie</strong>.',
+                'title' => 'Bon prezentowy na wynajem motocykla – MotoGo24',
+                'text' => 'Motogo24 to <strong>wypożyczalnia motocykli w Czechach</strong> z <strong>obsługą całodobową</strong>, <strong>bez kaucji</strong> i <strong>wyposażeniem w cenie</strong>.',
                 'buttons' => [
                     [
                         'label' => 'ZAMÓW BON',

@@ -5,6 +5,16 @@
 
 ## 6. RLS POLITIKY (kompletní)
 
+### „Přidat kus“ k výpůjčce výbavy (2026-12-04, `20261204a–c`)
+
+**Grants:** `get_gear_add_options`, `customer_add_gear_item` → `authenticated`, `service_role` (REVOKE PUBLIC, anon); `apply_paid_gear_add`, `_gear_add_calc`, `_gear_add_write` → jen `service_role`.
+
+**Edge (bez SQL nečinné; web a appka 5.0.3 sekci „Přidat kus“ ukážou, jen když existuje `get_gear_add_options`):**
+- `process-payment` (`gear-add.ts`, `index.ts`): doplatek úpravy (`type:'extension'`) u gear rezervace s ČISTÝM payloadem `{_gear_add:{key,size}, _base?, new_total?}` → dry-run `customer_add_gear_item` pod JWT zákazníka; částka ze serveru (`amount_due`), dál beze změny (PaymentIntent appky / hosted Checkout / `pay_method:'bank'`, minimum karty, `metadata.chg`). Funkce chybí (PGRST202) → dnešní odmítnutí `change_not_applicable` / `gear_app_format`. Odmítnutí RPC → `change_not_applicable` + `reason` (kód RPC, nebo `gear_add_free` = není co platit). Popisek Checkoutu „Doplatek za výbavu“ (`checkout-labels.ts` `editKind`), druh požadavku na převod `gear` (`bank-change.ts`).
+- `_shared/extension-apply-gear-add.ts` + `extension-apply.ts`: zaplacená změna s čistým `_gear_add` → `apply_paid_gear_add` (`p_paid`, `p_payment_ref`, `p_chg_hash`); `applied` / `already_applied`; `success:false` → `failed` s `reason` = kód RPC (vratka běžnou cestou `handlePaidChangeFailure`); `already_has_item` + jiná platba téže změny od vzniku platby → `duplicate`; chybějící funkce / síť → `retry`. Platí pro `webhook-receiver`, `complete_extension`, odpuštění do 1 Kč i `fio-sync`.
+- `_shared/paid-change-failure.ts`: věty pro obsluhu k důvodům `already_has_item`, `not_editable`, `gear_price_changed`.
+- `debug_log`: `gear_add_applied`, `gear_add_duplicate`, `gear_add_apply_failed` (edge), `gear_add_paid_mismatch`, `gear_add_rounding_ignored` (source `apply_paid_gear_add`), `notify_failed` (source `gear_add`).
+
 ### Platby QR / převodem všude + dokončení Fio (2026-12-03, `20261130a1–e`)
 - **RLS:** `fio_transactions`, `fio_payment_orders` z `FOR ALL is_admin()` na admin **SELECT only** (+ REVOKE zápisů `authenticated`, vše `anon`) — zápis jen RPC / service_role; `fio_sync_state`, `bank_payment_requests` admin SELECT.
 - **Realtime:** `fio_transactions`, `bank_payment_requests`.

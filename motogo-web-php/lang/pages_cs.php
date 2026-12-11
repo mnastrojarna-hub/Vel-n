@@ -163,7 +163,7 @@ return [
                     ],
                     [
                         '<strong>Přistavení / svoz</strong>',
-                        'Dle ceníku přistavení (Vysočina / okolí). Potvrzujeme při rezervaci.',
+                        'Dle ceníku přistavení. Potvrzujeme při rezervaci.',
                     ],
                     [
                         '<strong>Pozdní vrácení</strong>',
@@ -897,16 +897,16 @@ return [
         ],
         'home' => [
             'seo' => [
-                'title' => 'Motopůjčovna a půjčovna motorek na Vysočině | MotoGo24',
-                'description' => 'Motopůjčovna na Vysočině – půjčte si motorku bez kauce, s výbavou v ceně a nonstop provozem. Cestovní, sportovní, enduro i dětské motorky. Online rezervace.',
-                'keywords' => 'motopůjčovna, motopůjčovna Vysočina, motopůjčovna Pelhřimov, půjčovna motorek, půjčovna motorek Vysočina, půjčit motorku, pronájem motorky, půjčovna motocyklů, motorka bez kauce, nonstop motopůjčovna, online rezervace motorky, cestovní motorky, enduro motorky, dětské motorky, MotoGo24',
+                'title' => 'Půjčovna motorek bez kauce | Motopůjčovna MotoGo24',
+                'description' => 'Půjč si motorku bez kauce a s výbavou pro řidiče v ceně. Motopůjčovna MotoGo24: pobočky Mezná u Pelhřimova a Velké Němčice u Brna, přistavení po celé ČR.',
+                'keywords' => 'půjčovna motorek, motopůjčovna, půjčovna motorek bez kauce, pronájem motorek, půjčení motorky, půjčovna motocyklů, online rezervace motorky',
                 'og_image' => NULL,
             ],
             'hero' => [
                 'image' => 'gfx/hero-banner.jpg',
-                'alt' => 'Motopůjčovna a půjčovna motorek Vysočina',
-                'eyebrow' => '<strong>Motopůjčovna</strong> a <strong>půjčovna motorek</strong> na Vysočině',
-                'body' => 'Půjč si motorku na Vysočině snadno online.<br>Vyber si z cestovních, sportovních i enduro modelů.<br>Rezervace s platbou kartou a rychlým převzetím.',
+                'alt' => 'Půjčovna motorek MotoGo24',
+                'eyebrow' => '<strong>Motopůjčovna nové generace</strong>',
+                'body' => 'Pobočky na Vysočině a u Brna',
                 'cta_primary' => [
                     'label' => 'VYBER SI MOTORKU',
                     'href' => '/katalog',
@@ -918,8 +918,8 @@ return [
                     'cls' => 'btndark',
                 ],
             ],
-            'h1' => 'Motopůjčovna Vysočina Motogo24 – půjčovna motorek bez kauce a nonstop',
-            'intro' => 'Vítejte v <strong>Motogo24</strong> – vaší <strong>motopůjčovně</strong> a půjčovně motorek na Vysočině. U nás si půjčíte motorku <strong>bez kauce</strong>, s výbavou v ceně a v režimu <strong>nonstop</strong>. Ať hledáte cestovní, sportovní, enduro nebo dětskou motorku, Motogo24 vám v srdci Vysočiny nabídne motorku na míru.',
+            'h1' => 'Půjčovna motorek bez kauce a s výbavou v ceně',
+            'intro' => '<strong>Půjč si motorku bez kauce a starostí – na Vysočině, u Brna nebo s přistavením kamkoli v Česku.</strong> V MotoGo24 máme <strong>automatizované interní procesy</strong>. Věříme v jasná pravidla, rychlost a předvídatelnost pro zákazníka. Celý pronájem řídí náš vlastní informační systém, který zajišťuje jednotný průběh každé rezervace i každé mimořádné situace. Výsledkem je <strong>služba</strong>, která <strong>odpovídá standardu velkých profesionálních společností</strong> – <strong>s výhodou osobního přístupu rodinné motopůjčovny</strong>.<div><br></div><div><strong>Hlavní benefity MotoGo24:</strong></div><div><ul><li>Jsme jediná půjčovna motorek v Česku s <strong>vlastní vymazlenou aplikací</strong> a <strong>věrnostním programem</strong>.</li><li>Motorku půjčíme <strong>každému nad 18 let s platným ŘP a bez omezení zkušeností</strong>.</li><li><strong>Pracujeme s přátelskou firemní filozofií a 100% smluvním krytím škod.</strong></li><li>U nás vyřídíš <strong>vše online 24/7</strong> z pohodlí domova.</li><li><strong>Nevybíráme žádnou kauci.</strong></li><li>Půjčujeme motorky s <strong>výbavou pro řidiče v ceně</strong>.</li><li><strong>Pokud máš vlastní motorku, můžeš si u nás samostatně půjčit výbavu</strong> (pobočka Mezná).</li><li>Neomezujeme najeté km, cesty do zahraničí ani mimo EU (stačí se řídit platností ZK).</li><li>Jsme <strong>největší motopůjčovna na Vysočině</strong>.</li><li>Nabízíme <strong>široký výběr modelů</strong> i <strong>značek</strong>.</li><li>Pobočka v Mezné sídlí na <strong>strategickém místě mezi Prahou a Brnem</strong> – snadno dostupném ze všech směrů.</li><li>Pohodlné zázemí motopůjčovny s <strong>převlékací kabinkou, toaletou, wifi a parkováním zdarma</strong> (pobočka Mezná).</li></ul></div>',
             'signposts_title' => 'Rychlý rozcestník po Motogo24',
             'signposts' => [
                 [
@@ -966,15 +966,15 @@ return [
                 ],
             ],
             'motos_section' => [
-                'title' => 'Naše motorky k pronájmu na Vysočině',
-                'intro' => 'Prohlédněte si nabídku cestovních, sportovních a enduro z naší půjčovny motorek na Vysočině.',
+                'title' => 'Motorky k pronájmu',
+                'intro' => 'Prohlédni si nabídku <strong>cestovních</strong>, <strong>supermoto</strong>, <strong>naked</strong> a <strong>dětských motorek</strong>, <strong>skútrů</strong> i <strong>chopperů</strong> z našich dvou poboček. Vyber si motorku pro své dobrodružství po Česku i v zahraničí a rezervuj online.',
                 'empty' => 'Momentálně nemáme žádné motorky v nabídce.',
                 'cta_label' => 'KATALOG MOTOREK',
                 'cta_href' => '/katalog',
                 'limit' => 4,
             ],
             'process' => [
-                'title' => 'Jak probíhá půjčení motorky na Vysočině',
+                'title' => 'Jak probíhá půjčení motorky',
                 'steps' => [
                     [
                         'icon' => 'gfx/vyber-motorku.svg',
@@ -1005,7 +1005,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Rezervuj svou motorku online',
-                'text' => 'Naše <strong>půjčovna motorek Vysočina</strong> je otevřená nonstop. Stačí pár kliků a tvoje jízda začíná.',
+                'text' => '<b>Rezervuj si motorku online</b> kdykoliv a odkudkoliv. Vyber termín, který ti vyhovuje. Pár kliků a tvoje jízda může začít.',
                 'buttons' => [
                     [
                         'label' => 'REZERVOVAT MOTORKU',
@@ -1038,9 +1038,9 @@ return [
         ],
         'pujcovna' => [
             'seo' => [
-                'title' => 'Motopůjčovna na Vysočině – o naší půjčovně motorek | MotoGo24',
-                'description' => 'Motopůjčovna a půjčovna motorek Motogo24 na Vysočině. Bez kauce, s online rezervací a výbavou v ceně. Cestovní, sportovní, enduro i dětské motorky. Nonstop provoz.',
-                'keywords' => 'motopůjčovna, motopůjčovna Vysočina, motopůjčovna Pelhřimov, půjčovna motorek, půjčovna motorek Vysočina, pronájem motorek, půjčovna motocyklů, motorka bez kauce, nonstop motopůjčovna, MotoGo24',
+                'title' => 'Motopůjčovna nové generace – o naší půjčovně motorek | MotoGo24',
+                'description' => 'MotoGo24 – motopůjčovna nové generace a půjčovna motorek. Bez kauce, s online rezervací a výbavou v ceně. Cestovní, sportovní, enduro i dětské motorky. Nonstop provoz.',
+                'keywords' => 'motopůjčovna, motopůjčovna nové generace, půjčovna motorek, motopůjčovna Pelhřimov, motopůjčovna Brno, pronájem motorek, půjčovna motocyklů, motorka bez kauce, nonstop motopůjčovna, MotoGo24',
             ],
             'breadcrumb' => [
                 [
@@ -1050,12 +1050,12 @@ return [
                 'Půjčovna motorek',
             ],
             'intro' => [
-                'h1' => 'Motopůjčovna a půjčovna motorek Vysočina Motogo24',
-                'body' => 'Naše <strong>motopůjčovna</strong> a <strong>půjčovna motorek Vysočina</strong> v Pelhřimově nabízí <strong>pronájem motorek</strong> bez zbytečných překážek – <strong>bez kauce</strong>, s <strong>online rezervací</strong> a <strong>výbavou v ceně</strong>. Vyberete si z <strong>cestovních</strong>, <strong>sportovních</strong>, <strong>enduro</strong> i <strong>dětských motorek</strong>, a vyrazíte kdykoli: máme otevřeno <strong>nonstop</strong>.',
+                'h1' => 'Motopůjčovna nové generace MotoGo24',
+                'body' => '<strong>MotoGo24 – motopůjčovna nové generace</strong> s pobočkami u Pelhřimova a u Brna – nabízí <strong>pronájem motorek</strong> bez zbytečných překážek – <strong>bez kauce</strong>, s <strong>online rezervací</strong> a <strong>výbavou v ceně</strong>. Vyberete si z <strong>cestovních</strong>, <strong>sportovních</strong>, <strong>enduro</strong> i <strong>dětských motorek</strong>, a vyrazíte kdykoli: máme otevřeno <strong>nonstop</strong>.',
             ],
             'benefits' => [
                 'title' => 'Proč si půjčit motorku u nás',
-                'closing' => 'Hledáte <strong>půjčovnu motorek na Vysočině</strong>? Motogo24 – <strong>půjčovna motorek na Vysočině</strong> – nabízí férové podmínky, jasný postup a špičkově udržované stroje pro výlety po ČR i do zahraničí.',
+                'closing' => 'Hledáte <strong>motopůjčovnu nové generace</strong>? MotoGo24 nabízí férové podmínky, jasný postup a špičkově udržované stroje pro výlety po ČR i do zahraničí.',
                 'buttons' => [
                     [
                         'label' => 'Zobrazit motorky k pronájmu',
@@ -1102,7 +1102,7 @@ return [
                 ],
             ],
             'process' => [
-                'title' => 'Jak probíhá půjčení motorky na Vysočině',
+                'title' => 'Jak probíhá půjčení motorky',
                 'steps' => [
                     [
                         'icon' => 'gfx/vyber-motorku.svg',
@@ -1170,7 +1170,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Rezervuj svou motorku online',
-                'text' => 'Naše <strong>půjčovna motorek Vysočina</strong> je otevřená <strong>nonstop</strong>. Stačí pár kliků a tvoje jízda začíná.',
+                'text' => 'Naše <strong>motopůjčovna nové generace</strong> je otevřená <strong>nonstop</strong>. Stačí pár kliků a tvoje jízda začíná.',
                 'buttons' => [
                     [
                         'label' => 'REZERVOVAT MOTORKU',
@@ -1192,11 +1192,11 @@ return [
         ],
         'kontakt' => [
             'seo' => [
-                'title' => 'Kontakt | MotoGo24 – motopůjčovna a půjčovna motorek Vysočina',
+                'title' => 'Kontakt – telefon, e-mail a adresy poboček | MotoGo24',
                 'description' => 'Motopůjčovna a půjčovna motorek MotoGo24 Pelhřimov — telefon +420 774 256 271, e-mail info@motogo24.cz. Nonstop, bez kauce.',
                 'keywords' => 'motopůjčovna, motopůjčovna Pelhřimov, půjčovna motorek, půjčovna motorek Vysočina, kontakt MotoGo24, pronájem motorky Pelhřimov',
             ],
-            'h1' => 'Kontakty půjčovna motorek Motogo24',
+            'h1' => 'Kontakt na MotoGo24',
             'intro' => 'Máte dotaz k <strong>půjčení motorky</strong>, chcete si objednat <strong>dárkový poukaz</strong>, poradit s výběrem nebo si rovnou <strong>domluvit rezervaci</strong>? Jsme tu pro vás každý den, <strong>nonstop</strong>.',
             'quick' => [
                 [
@@ -1275,8 +1275,8 @@ return [
                 'src' => 'https://www.google.com/maps?q=Mezn%C3%A1+9%2C+393+01+Pelh%C5%99imov&hl=cs&z=15&output=embed',
             ],
             'seo_text' => [
-                'title' => 'Kontakty – půjčovna motorek Vysočina (Pelhřimov)',
-                'body' => 'Motogo24 je <strong>moderní půjčovna motorek na Vysočině</strong>. Sídlíme v <strong>Pelhřimově</strong>, jsme otevřeni <strong>nonstop</strong> a půjčujeme <strong>bez kauce</strong>, s kompletní <strong>výbavou v ceně</strong>.',
+                'title' => 'Půjčovna motorek u Pelhřimova',
+                'body' => 'MotoGo24 sídlí v <strong>Mezné u Pelhřimova</strong>. Motorky tu vydáváme a přijímáme <strong>podle rezervace každý den</strong>, i o víkendu a ve svátek; telefon a e-mail vyřizujeme v pracovní dny od 8:00 do 17:00. Druhou, samoobslužnou pobočku máme ve <strong>Velkých Němčicích u Brna</strong>.',
             ],
             'outro' => [
                 'title' => 'Proč si zákazníci vybírají MotoGo24',
@@ -1286,13 +1286,13 @@ return [
         ],
         'poukazy' => [
             'seo' => [
-                'title' => 'Dárkové poukazy | Motopůjčovna a půjčovna motorek Vysočina',
+                'title' => 'Dárkový poukaz na motorku | MotoGo24',
                 'description' => 'Kupte dárkový poukaz na pronájem motorky v motopůjčovně MotoGo24. Platnost 3 roky, bez kauce, výbava v ceně. Elektronický i tištěný poukaz. Online objednávka.',
                 'keywords' => 'motopůjčovna, půjčovna motorek, dárkový poukaz na motorku, dárek pro motorkáře, poukaz na pronájem motorky, voucher motorka, MotoGo24',
                 'og_image' => 'https://www.motogo24.cz/gfx/darkovy-poukaz.jpg',
             ],
             'h1' => 'Kup dárkový poukaz – daruj zážitek na dvou kolech!',
-            'intro_left' => '<p>Hledáš originální dárek pro partnera, kamaráda nebo tátu?</p><p>&nbsp;</p><p>Naše <strong>dárkové poukazy na pronájem motorky</strong> od Motogo24 – <strong>půjčovna motorek Vysočina</strong> – potěší začátečníky i zkušené jezdce.</p><p>&nbsp;</p><p>Vyber hodnotu poukazu nebo konkrétní motorku a daruj svobodu na dvou kolech.</p>',
+            'intro_left' => '<p>Hledáš originální dárek pro partnera, kamaráda nebo tátu?</p><p>&nbsp;</p><p>Naše <strong>dárkové poukazy na pronájem motorky</strong> od <strong>půjčovny motorek MotoGo24</strong> potěší začátečníky i zkušené jezdce.</p><p>&nbsp;</p><p>Vyber hodnotu poukazu nebo konkrétní motorku a daruj svobodu na dvou kolech.</p>',
             'intro_cta' => [
                 'label' => 'OBJEDNAT DÁRKOVÝ POUKAZ',
                 'href' => '/koupit-darkovy-poukaz',
@@ -1370,8 +1370,8 @@ return [
                 ],
             ],
             'cta' => [
-                'title' => 'Dárkový poukaz na pronájem motorky – Vysočina',
-                'text' => 'Motogo24 je <strong>půjčovna motorek na Vysočině</strong> s <strong>nonstop provozem</strong>, <strong>bez kauce</strong> a <strong>výbavou v ceně</strong>. Dárkový voucher je ideální volba, jak darovat <em>motorbike rental</em> zážitek – od <strong>cestovních</strong> přes <strong>naked</strong> a <strong>supermoto</strong> až po <strong>dětské motorky, choppery</strong> nebo <strong>skútry</strong>.',
+                'title' => 'Dárkový poukaz na pronájem motorky',
+                'text' => 'MotoGo24 je <strong>půjčovna motorek</strong> s <strong>nonstop provozem</strong>, <strong>bez kauce</strong> a <strong>výbavou v ceně</strong>. Dárkový voucher je ideální volba, jak darovat <em>motorbike rental</em> zážitek – od <strong>cestovních</strong> přes <strong>naked</strong> a <strong>supermoto</strong> až po <strong>dětské motorky, choppery</strong> nebo <strong>skútry</strong>.',
                 'buttons' => [
                     [
                         'label' => 'OBJEDNAT VOUCHER',

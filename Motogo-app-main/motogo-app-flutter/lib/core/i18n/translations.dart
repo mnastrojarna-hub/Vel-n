@@ -104,6 +104,10 @@ import 'translations_ext_66_gear_order_d.dart';
 import 'translations_ext_66_gear_fix.dart';
 import 'translations_ext_67_v503_shop.dart';
 import 'translations_ext_68_calc_delivery.dart';
+import 'translations_ext_69_gear_add_a.dart';
+import 'translations_ext_69_gear_add_b.dart';
+import 'translations_ext_69_gear_add_c.dart';
+import 'translations_ext_69_gear_add_d.dart';
 import 'translations_ext_62_guards_after.dart';
 import 'translations_ext_62_clarity_after.dart';
 import 'translations_ext_62_clarity_order.dart';
@@ -270,6 +274,10 @@ final translations = _mergeAll([
   translationsExt66GearFix,
   translationsExt67V503Shop,
   translationsExt68CalcDelivery,
+  translationsExt69GearAddA,
+  translationsExt69GearAddB,
+  translationsExt69GearAddC,
+  translationsExt69GearAddD,
   translationsExt62GuardsAfter,
   translationsExt62ClarityAfter,
   translationsExt62ClarityOrder,

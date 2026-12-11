@@ -35,8 +35,10 @@
   }
   function readMark(id) {
     try {
-      var m = JSON.parse(localStorage.getItem(KEY + id) || 'null');
-      return m && m.sid && m.ts && Date.now() - m.ts < MAX_AGE ? m : null;
+      var raw = localStorage.getItem(KEY + id), m = raw ? JSON.parse(raw) : null;
+      if (m && m.sid && m.ts && Date.now() - m.ts < MAX_AGE) return m;
+      if (raw) localStorage.removeItem(KEY + id); // stará / nečitelná značka
+      return null;
     } catch (e) { return null; }
   }
   async function token() {
@@ -156,6 +158,8 @@
     }
     mark(b.id, null);
     if (ER._clearResume) ER._clearResume();
+    // doplatek do 1 Kč server neúčtuje a kus zapsal rovnou (odpověď bez platební adresy)
+    if (resp.ok && j && j.success === true && (j.waived || j.applied)) return applied(b, q, { mode: 'paid', new_total: j.total_price });
     console.error('[editRez] gear add payment refused', resp.status, j && j.code, j && j.reason);
     return refused(b, q, j || {}, ctl);
   }

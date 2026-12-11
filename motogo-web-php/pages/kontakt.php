@@ -47,8 +47,8 @@ $defaults = [
         'src' => 'https://www.google.com/maps?q=Mezn%C3%A1+9%2C+393+01+Pelh%C5%99imov&hl=cs&z=15&output=embed',
     ],
     'seo_text' => [
-        'title' => 'Kontakty – půjčovna motorek Vysočina (Pelhřimov)',
-        'body' => 'Motogo24 je <strong>moderní půjčovna motorek na Vysočině</strong>. Sídlíme v <strong>Pelhřimově</strong>, jsme otevřeni <strong>nonstop</strong> a půjčujeme <strong>bez kauce</strong>, s kompletní <strong>výbavou v ceně</strong>.',
+        'title' => 'Půjčovna motorek u Pelhřimova',
+        'body' => 'MotoGo24 sídlí v <strong>Mezné u Pelhřimova</strong>. Motorky tu vydáváme a přijímáme <strong>podle rezervace každý den</strong>, i o víkendu a ve svátek; telefon a e-mail vyřizujeme v pracovní dny od 8:00 do 17:00. Druhou, samoobslužnou pobočku máme ve <strong>Velkých Němčicích u Brna</strong>.',
     ],
     'outro' => [
         'title' => 'Proč si zákazníci vybírají MotoGo24',

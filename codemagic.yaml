@@ -129,7 +129,14 @@ workflows:
       # otestovaná na 3.47.7 (Gradle 8.14, AGP 8.11.1, Kotlin 2.2.20). Vyšší verzi dát až
       # spolu s upgradem android/ (gradle-wrapper, settings.gradle) a po ověření buildu.
       flutter: 3.47.7
-      xcode: latest
+      # Připnutý Xcode (ne „latest“): 5.0.3 (build 62 z 3. 12. 2026) sestavil „latest“ = Xcode 27.2
+      # a Apple ji zamítl — spadla při prvním spuštění; 5.0.2 z 20. 11. se stejnou nativní částí
+      # prošla. Codemagic „latest“ přepíná na novou hlavní verzi Xcode k datu, které sám ohlásí.
+      # Appka nemá start přes UIScene (Info.plist bez UIApplicationSceneManifest, AppDelegate
+      # registruje pluginy v didFinishLaunching) a s iOS 27 SDK to Apple vyžaduje.
+      # Na Xcode 27 přejít AŽ s migrací na UIScene (APPLE_RELEASE_SETUP.md) a po zkoušce
+      # buildu z TestFlightu na skutečném iPhonu.
+      xcode: 26.6
       cocoapods: default
       # POZOR: NErozšiřovat o automatický `ios_signing` blok (distribution_type +
       # bundle_identifier). Ten se spouští při přípravě prostředí ještě před skripty

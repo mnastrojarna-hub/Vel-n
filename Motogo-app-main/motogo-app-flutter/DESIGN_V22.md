@@ -24,6 +24,13 @@ Tabulka je převzatá beze změny (odkazy „§1“ … „§9“ míří do pů
 
 Původní `DESIGN_V22.md` (iterace 2.2, rozšíření `DESIGN_V21.md` → `DESIGN_V2.md` → `appdesign_spec.md`; ~150 kB, z repa odešel při úklidu) popisoval návrhové tabule a port do Flutteru: rampu 20 barev hodností (R1, SQL `20261016_loyalty_colors_ramp` dosud nenasazené), systém ploch „bílé sekce, tmavé hero“ a barevné tokeny (R5), jednotný zelený pás termínu v kalendářích (R4), tlačítko „Zaznamenat jízdu“ a nahrávání jízdy (R3), tabuli Stavy se ~290 stavy výsledků, poděkování a chyb s pravidlem „co · proč · jak opravit · funkční akce · nikdy se nezasekne“ (R2), standard tlačítka zpět/zavřít 44 px (R6), opravy detailů po tabulích, poznámky k portu, otevřené otázky majitele (§9) a kontrolní seznam. Oslava level-upu zůstává beze změny. Podrobnosti jsou v historii gitu (soubor existoval do úklidu repa).
 
+## 5.0.4 — rozhodnutí majitele 2026-12-03
+
+Změny vydané ve verzi appky 5.0.4+122 (Android i iOS). Jsou to **výslovné výjimky** z pravidla „v2 = jen upgrade vzhledu“; platí v obou vzhledech.
+
+- **Červené tečky u „Faktury a vyúčtování“, „Dokumenty a smlouvy“ a u Rezervací — výjimka (majitel 2026-12-03, oba vzhledy):** appka je hlavní kanál, e-mail jen pojistka. Nová faktura / nový dokument rozsvítí odznak s počtem u svého řádku v Profilu a přičte se k odznaku záložky Profil (starý vzhled: Domů + tlačítko menu); nová rezervace (motorka i výbava, z webu i z appky) rozsvítí tečku na záložce Rezervace. Otevřením seznamu tečka zhasne; viděné položky drží telefon na účet, první spuštění nic nerozsvítí (`core/fresh_marks.dart`).
+- **„Přidat kus“ v úpravě výpůjčky jen výbavy — výjimka (majitel 2026-12-03, oba vzhledy):** pod „Odebrat kus“ jde přidat druh výbavy, který ve výpůjčce ještě není (jeden kus na druh; do vyzvednutí). Cena předem; nezaplacená výpůjčka nebo doplatek 0 Kč = zapíše se hned, zaplacená = až po doplatku kartou stávající platební cestou (kus zapisuje výhradně server). Sekce se ukáže, jen když ji server nabízí (`get_gear_add_options`); jinak je obrazovka jako dřív (`features/reservations/gear/gear_add_*.dart`, `v2/res_gear_add_v2.dart`).
+
 ## 5.0.3 — rozhodnutí majitele 2026-11-27
 
 Majitel při zkoušení 5.0.2 výslovně požádal o tyto změny nového vzhledu (verze appky 5.0.3+121, Android i iOS). Jsou to **výslovné výjimky** z pravidla „v2 = jen upgrade vzhledu“; logika, ceny, košík, platby, cesty a starý vzhled se nemění.

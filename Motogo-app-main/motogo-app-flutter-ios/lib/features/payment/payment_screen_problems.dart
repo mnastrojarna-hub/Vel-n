@@ -35,8 +35,11 @@ extension _PaymentProblems on _PaymentScreenState {
   /// Odmítnutí / chyba z `createPaymentIntent` (server, síť, přihlášení).
   void _handleIntentError(PaymentResult result) {
     _rememberPreviousChange(result);
-    _showProblem(PaymentRefusals.resolve(t(context).lang, result, _flow,
-        amount: _bookingDue));
+    // „Přidat kus": důvod odmítnutí z náhledu serveru (vyprodáno, kus už ve
+    // výpůjčce je…) vlastní větou; ostatní odmítnutí řeší obecná pravidla.
+    final gearAdd = _isGearAdd ? gearAddRefusal(t(context), result) : null;
+    _showProblem(gearAdd ??
+        PaymentRefusals.resolve(t(context).lang, result, _flow, amount: _bookingDue));
   }
 
   /// Zobrazí [p] s akcí, která opravdu něco dělá (žádné „Zkusit znovu",

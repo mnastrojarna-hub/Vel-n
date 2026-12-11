@@ -1,4 +1,4 @@
-# MotoGo24 — iOS / App Store release (v 5.0.3)
+# MotoGo24 — iOS / App Store release (v 5.0.4)
 
 Tato složka je **duplikát `motogo-app-flutter` připravený pro Apple App Store**.
 Staví ji Codemagic workflow **`motogo-ios-release`** (kořenový `codemagic.yaml`).
@@ -25,13 +25,13 @@ jiný účet, proto strategie „nový iOS Bundle ID" — Android/Google Play se
 | Push | FCM (Android kanál) | **FCM → APNs** (`aps-environment: production`, backend `send-push` už APNS payload posílá) |
 | In-app update | Google Play in_app_update | neaktivní (guard `Platform.isAndroid`); force-update dialog vede do App Store |
 | Bundle/App ID | `com.motogo24.app` | **`com.motogo24.rental`** (firemní účet — viz tabulka výše) |
-| Verze | 5.0.3, versionCode = nejvyšší v Google Play + 1 (Codemagic) | **5.0.3**, build = max z TestFlightu/App Store + 1 (Codemagic) |
+| Verze | 5.0.4, versionCode = nejvyšší v Google Play + 1 (Codemagic) | **5.0.4**, build = max z TestFlightu/App Store + 1 (Codemagic) |
 
 Změněné soubory oproti Android kopii: `lib/features/payment/widgets/card_payment_sheet.dart`
 (Apple Pay větev), `lib/features/payment/widgets/apple_pay_failure.dart` (JEN iOS — selhání
 Apple Pay), `lib/core/update_check_provider.dart` (App Store URL), `pubspec.yaml` (komentáře)
 a další záměrné rozdíly vyjmenované v kořenovém `CLAUDE.md`.
-Zbytek `lib/` + `assets/` je 1:1 kopie z 5.0.3 (vč. nového vzhledu v2 za kill-switchem `app_v2_ui`, od 2026-11-05 v obou stromech).
+Zbytek `lib/` + `assets/` je 1:1 kopie z 5.0.4 (vč. nového vzhledu v2 za kill-switchem `app_v2_ui`, od 2026-11-05 v obou stromech).
 
 ## Jednorázové kroky před prvním buildem (ručně)
 
@@ -230,6 +230,27 @@ a jízdu smaže; server zavře nahrávku, do které 3 hodiny nic nepřišlo.
   funguje hned po nahrání APNs klíče do Firebase (žádná SQL změna).
 - `process-payment` / `webhook-receiver` jsou na peněžence nezávislé
   (Apple Pay potvrzuje stejný PaymentIntent jako Google Pay/karta).
+
+## Xcode je připnutý na 26.6 — a co musí být hotové před Xcode 27
+
+Verze 5.0.3 (Codemagic build 62, 3. 12. 2026) byla sestavena s `xcode: latest` = Xcode 27.2 a Apple
+ji zamítl: spadla při prvním spuštění. Verze 5.0.2 (20. 11. 2026) se stejným nativním projektem,
+knihovnami i nastavením buildu prošla. Od 5.0.4 je proto v `codemagic.yaml` `xcode: 26.6`.
+
+Nejpravděpodobnější příčina (bez záznamu pádu od Applu nepotvrzená): appka startuje postaru přes
+`AppDelegate` — `Info.plist` nemá `UIApplicationSceneManifest` a pluginy se registrují
+v `didFinishLaunchingWithOptions`. S iOS 27 SDK Apple vyžaduje start přes UIScene.
+
+Než se Xcode zvedne na 27 (Apple časem přestane builds se starším SDK přijímat, obvykle na jaře):
+
+1. `Info.plist`: doplnit `UIApplicationSceneManifest` (`FlutterSceneDelegate`, storyboard `Main`).
+2. `AppDelegate.swift`: `FlutterImplicitEngineDelegate`; `GeneratedPluginRegistrant.register` a kanál
+   `cz.motogo24/notifications` přesunout do `didInitializeImplicitFlutterEngine`.
+3. Ověřit na skutečném iPhonu z TestFlightu: start, push oznámení (i klepnutí na oznámení při
+   zavřené appce), návrat z platby a Apple Pay, odkazy do appky (app_links), záznam jízdy na pozadí.
+4. Teprve potom změnit `xcode:` v `codemagic.yaml`.
+
+**Každý iOS build před odesláním do kontroly nejdřív spustit z TestFlightu na skutečném iPhonu.**
 
 ## Lokální build (vyžaduje macOS + Xcode)
 ```bash

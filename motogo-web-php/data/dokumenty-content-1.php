@@ -63,7 +63,7 @@ return [
             ['<strong>Platba nájemného</strong>', 'Online předem.'],
             ['<strong>Storno rezervace</strong>', 'Zdarma nejpozději 7 dní před převzetím. Při zrušení 2–7 dní předem můžeme účtovat až 50 % nájemného, při zrušení méně než 2 dny předem nebo při nevyzvednutí motorky celé nájemné (VOP čl. 3).'],
             ['<strong>Palivo &amp; čištění</strong>', 'Vrácení bez povinnosti tankovat – jen ať nesvítí rezerva. Umytou je potřeba motorku vrátit jen na samoobslužné pobočce ve Velkých Němčicích. Případné nadměrné znečištění řešíme individuálně.'],
-            ['<strong>Přistavení / svoz</strong>', 'Dle ceníku přistavení (Vysočina / okolí). Potvrzujeme při rezervaci.'],
+            ['<strong>Přistavení / svoz</strong>', 'Dle ceníku přistavení. Potvrzujeme při rezervaci.'],
             ['<strong>Pozdní vrácení</strong>', 'Motorku vrať poslední den výpůjčky do 24:00. Za každý další započatý den platíš nájemné za den navíc (VOP čl. 2 d). Nestihneš to? Prodluž si výpůjčku v sekci Upravit rezervaci.'],
         ],
         'mid_cta' => [

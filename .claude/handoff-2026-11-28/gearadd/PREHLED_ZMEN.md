@@ -1,7 +1,7 @@
 # „Přidat kus“ k výpůjčce výbavy — přehled pro majitele
 
-Stav: **návrh ke schválení.** V databázi se zatím nic nezměnilo. SQL je připravené ve složce
-`sql/` (tři soubory `20261204a–c`), do nasazení půjde až po vašem „ano“.
+Stav: **schváleno majitelem 2026-12-03.** SQL je v `supabase/migrations/20261204a–c` a nasadí se
+po sloučení větve do `main`.
 
 ## Co zákazník nově může
 U výpůjčky jen výbavy (web i appka, až si obrazovky dodělají) přidat **další druh výbavy**, který

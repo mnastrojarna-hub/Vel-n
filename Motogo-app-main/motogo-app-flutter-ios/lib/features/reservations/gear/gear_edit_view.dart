@@ -57,6 +57,11 @@ class GearEditData {
   final bool removeOk;
   final bool datesWeb;
   final bool canCancel;
+  /// Sekce „Přidat kus“ (`GearAddSection`) — sama se skryje, když server
+  /// přidání nenabízí; odsazení si řeší sama.
+  final Widget? addSection;
+  /// Přidání jde samoobslužně → text „přidání zařídíme po telefonu“ se neukáže.
+  final bool addOn;
 
   const GearEditData({
     required this.title,
@@ -75,6 +80,8 @@ class GearEditData {
     this.removeOk = false,
     this.datesWeb = false,
     this.canCancel = false,
+    this.addSection,
+    this.addOn = false,
   });
 }
 
@@ -153,6 +160,7 @@ class GearEditOldView extends StatelessWidget {
             if (d.closedNote != null) GearNoteBox(text: d.closedNote!),
             if (d.sizes != null) ...[_sizes(context, tr, d.sizes!), const SizedBox(height: 12)],
             if (d.removeItems != null) ...[_remove(tr, d.removeItems!), const SizedBox(height: 12)],
+            if (d.addSection != null) d.addSection!,
             if (d.datesWeb) ...[
               ResDetailCard(children: [
                 ResDetailButton.outlined(
@@ -166,7 +174,7 @@ class GearEditOldView extends StatelessWidget {
               ]),
               const SizedBox(height: 12),
             ],
-            if (d.datesWeb) GearNoteBox(text: tr.tr('gearAddItemContact')),
+            if (d.datesWeb && !d.addOn) GearNoteBox(text: tr.tr('gearAddItemContact')),
             if (d.canCancel)
               ResDetailButton.danger(
                 key: const ValueKey('gear-edit-cancel'),

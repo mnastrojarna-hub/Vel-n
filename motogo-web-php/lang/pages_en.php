@@ -8,9 +8,9 @@ return [
     'pages' => [
         'kontakt' => [
             'seo' => [
-                'title' => 'Contact | MotoGo24 – motorcycle rental Vysočina',
+                'title' => 'Contact | MotoGo24 – motorcycle rental Czech Republic',
                 'description' => 'MotoGo24 motorcycle rental in Pelhřimov (Vysočina) – phone +420 774 256 271 (Mon–Fri 8:00–17:00), e-mail info@motogo24.cz. Pick-up and return 24/7, no deposit.',
-                'keywords' => 'motorcycle rental Pelhřimov, motorcycle rental Vysočina, motorbike hire Czech Republic, MotoGo24 contact, rent a motorcycle Pelhřimov',
+                'keywords' => 'motorcycle rental Pelhřimov, motorcycle rental Czech Republic, motorbike hire Czech Republic, MotoGo24 contact, rent a motorcycle Pelhřimov',
             ],
             'h1' => 'Contact MotoGo24 motorcycle rental',
             'intro' => 'Got a question about <strong>renting a motorcycle</strong>, want to order a <strong>gift voucher</strong>, need help choosing a bike or want to <strong>sort out a booking</strong>? Call or e-mail us – we\'re available <strong>Mon–Fri 8:00–17:00</strong>. Our AI assistant answers 24/7, and pick-up and return run <strong>around the clock</strong> according to your booking.',
@@ -49,8 +49,8 @@ return [
                 'src' => 'https://www.google.com/maps?q=Mezn%C3%A1+9%2C+393+01+Pelh%C5%99imov&hl=en&z=15&output=embed',
             ],
             'seo_text' => [
-                'title' => 'Contact – motorcycle rental Vysočina (Pelhřimov)',
-                'body' => 'MotoGo24 is a <strong>modern motorcycle rental in the Vysočina region</strong>. We\'re based in <strong>Pelhřimov</strong>, pick-up and return run <strong>24/7</strong>, and we rent with <strong>no deposit</strong> and full <strong>gear included</strong>.',
+                'title' => 'Contact – MotoGo24 motorcycle rental (Pelhřimov)',
+                'body' => 'MotoGo24 is a <strong>modern motorcycle rental in the Czech Republic</strong>. We\'re based in <strong>Pelhřimov</strong>, pick-up and return run <strong>24/7</strong>, and we rent with <strong>no deposit</strong> and full <strong>gear included</strong>.',
             ],
             'outro' => [
                 'title' => 'Why riders choose MotoGo24',
@@ -62,10 +62,10 @@ return [
             'seo' => [
                 'title' => 'How to rent a motorcycle | MotoGo24',
                 'description' => 'How to rent a motorcycle at MotoGo24. A simple process: choose, book, pick up. No deposit, gear included, pick-up and return 24/7.',
-                'keywords' => 'how to rent a motorcycle, motorcycle rental, motorbike hire, motorcycle rental Vysočina, MotoGo24',
+                'keywords' => 'how to rent a motorcycle, motorcycle rental, motorbike hire, motorcycle rental Czech Republic, MotoGo24',
             ],
             'h1' => 'How to rent a motorcycle',
-            'intro' => 'At <strong>MotoGo24 – motorcycle rental in the Vysočina region</strong>, renting is simple, quick and fair.',
+            'intro' => 'At <strong>MotoGo24 – motorcycle rental in the Czech Republic</strong>, renting is simple, quick and fair.',
             'links' => [
                 ['href' => '/jak-pujcit/postup', 'label' => 'Rental process'],
                 ['href' => '/jak-pujcit/prevzeti', 'label' => 'Pick-up at the branch'],
@@ -80,12 +80,12 @@ return [
         'jak_pujcit_postup' => [
             'seo' => [
                 'title' => 'How to rent a motorcycle – step by step | MotoGo24',
-                'description' => 'See how renting a motorcycle at MotoGo24 works. A clear booking process, the conditions and tips for a carefree ride in the Vysočina region.',
-                'keywords' => 'motorcycle rental process, how to rent a motorcycle, motorcycle booking, motorcycle rental Vysočina, MotoGo24',
+                'description' => 'See how renting a motorcycle at MotoGo24 works. A clear booking process, the conditions and tips for a carefree ride in the Czech Republic.',
+                'keywords' => 'motorcycle rental process, how to rent a motorcycle, motorcycle booking, motorcycle rental Czech Republic, MotoGo24',
             ],
             'h1' => 'How renting a motorcycle works',
-            'intro_p1' => 'At <strong>MotoGo24 – motorcycle rental in the Vysočina region</strong>, renting is simple, quick and fair.&nbsp;<strong>No deposit, rider gear included and 24/7 pick-up and return</strong>. See for yourself how easy it is.',
-            'intro_h2' => 'How to rent a motorcycle – MotoGo24 rental – Vysočina',
+            'intro_p1' => 'At <strong>MotoGo24 – motorcycle rental in the Czech Republic</strong>, renting is simple, quick and fair.&nbsp;<strong>No deposit, rider gear included and 24/7 pick-up and return</strong>. See for yourself how easy it is.',
+            'intro_h2' => 'How to rent a motorcycle – MotoGo24 rental',
             'intro_p2' => 'At our <strong>motorcycle rental</strong> you do everything online: choose a bike, pick your dates and fill in the booking form – including gear and how you want to receive the bike. Pick it up in Mezná near Pelhřimov (from there we can also deliver it anywhere in the Czech Republic) or at the self-service branch in Velké Němčice near Brno. You pay online when you complete your booking.',
             'process' => [
                 'title' => 'How the rental works, step by step',
@@ -163,11 +163,11 @@ return [
         'jak_pujcit_vyzvednuti' => [
             'seo' => [
                 'title' => 'Picking up a motorcycle at the branch – how it works | MotoGo24',
-                'description' => 'Picking up a bike at MotoGo24 is quick and stress-free. Have your documents ready and you can head off to explore the Vysočina region within minutes.',
-                'keywords' => 'motorcycle pick-up, motorcycle rental Pelhřimov, motorcycle rental Vysočina, rent a motorcycle, MotoGo24',
+                'description' => 'Picking up a bike at MotoGo24 is quick and stress-free. Have your documents ready and you can head off to explore the Czech Republic within minutes.',
+                'keywords' => 'motorcycle pick-up, motorcycle rental Pelhřimov, motorcycle rental Czech Republic, rent a motorcycle, MotoGo24',
             ],
             'h1' => 'Pick-up at the branch – quick, easy and 24/7',
-            'intro' => 'At <strong>MotoGo24 – motorcycle rental in the Vysočina region</strong>,&nbsp;picking up a bike takes just a few minutes. We rent with <strong>no deposit, rider gear included and 24/7 pick-up and return</strong>. Come to Mezná near Pelhřimov in person and hit the road! At the self-service branch in Velké Němčice near Brno you pick up the bike yourself with an access code from the app or e-mail.',
+            'intro' => 'At <strong>MotoGo24 – motorcycle rental in the Czech Republic</strong>,&nbsp;picking up a bike takes just a few minutes. We rent with <strong>no deposit, rider gear included and 24/7 pick-up and return</strong>. Come to Mezná near Pelhřimov in person and hit the road! At the self-service branch in Velké Němčice near Brno you pick up the bike yourself with an access code from the app or e-mail.',
             'top_cta' => [
                 'label' => 'BOOK ONLINE',
                 'href' => '/rezervace',
@@ -238,8 +238,8 @@ return [
             ],
             'cta' => [
                 'text2' => 'Choose a <strong>touring, supermoto, naked or kids\' motorcycle</strong> and book it easily online.',
-                'title' => 'Pick-up at the branch – motorcycle rental Vysočina (Pelhřimov)',
-                'text' => 'MotoGo24 is a <strong>motorcycle rental in the Vysočina region</strong> where you can <strong>pick up your bike at any time</strong> of day, weekends and public holidays included, <strong>with no deposit</strong> and <strong>with rider gear included</strong> in the rental price.',
+                'title' => 'Pick-up at the branch – MotoGo24 motorcycle rental (Pelhřimov)',
+                'text' => 'MotoGo24 is a <strong>motorcycle rental in the Czech Republic</strong> where you can <strong>pick up your bike at any time</strong> of day, weekends and public holidays included, <strong>with no deposit</strong> and <strong>with rider gear included</strong> in the rental price.',
                 'buttons' => [
                     ['label' => 'BOOK ONLINE', 'href' => '/rezervace', 'cls' => 'btndark pulse', 'aria' => 'Go to the online booking and arrange your pick-up'],
                 ],
@@ -248,8 +248,8 @@ return [
         'jak_pujcit_vraceni_pujcovna' => [
             'seo' => [
                 'title' => 'Returning a motorcycle at the MotoGo24 branch – how it works',
-                'description' => 'Returning a bike at MotoGo24 is easy. A quick check of the bike and handover with no unnecessary waiting, right in the Vysočina region.',
-                'keywords' => 'motorcycle return, motorcycle rental Pelhřimov, motorcycle rental Vysočina, MotoGo24',
+                'description' => 'Returning a bike at MotoGo24 is easy. A quick check of the bike and handover with no unnecessary waiting.',
+                'keywords' => 'motorcycle return, motorcycle rental Pelhřimov, motorcycle rental Czech Republic, MotoGo24',
             ],
             'h1' => 'Returning the bike at the branch – quick and hassle-free',
             'intro' => 'Your rental ends just as easily as it began. Come to our address in Mezná near Pelhřimov at the agreed return time. Return the bike and the rented gear and you\'re done. Before returning, you don\'t need to wash or refuel it – just make sure the reserve light isn\'t on.&nbsp;',
@@ -289,7 +289,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Returning the bike at the branch – MotoGo24, Pelhřimov (Vysočina)',
-                'text' => 'MotoGo24 is a motorcycle rental in the Vysočina region that runs 24/7, with an easy return any time on your rental day. No deposit, no refuelling (just make sure the reserve light isn\'t on) and, in Mezná, no washing either. Choose from our wide range of motorcycles (and scooters) and book online from the comfort of your home.',
+                'text' => 'MotoGo24 is a motorcycle rental in the Czech Republic that runs 24/7, with an easy return any time on your rental day. No deposit, no refuelling (just make sure the reserve light isn\'t on) and, in Mezná, no washing either. Choose from our wide range of motorcycles (and scooters) and book online from the comfort of your home.',
                 'buttons' => [
                     ['label' => 'CONTACT US', 'href' => '/kontakt', 'cls' => 'btndark', 'aria' => 'Contact us'],
                 ],
@@ -297,13 +297,13 @@ return [
         ],
         'poukazy' => [
             'seo' => [
-                'title' => 'Gift vouchers | Motorcycle rental Vysočina',
+                'title' => 'Gift vouchers | Motorcycle rental Czech Republic',
                 'description' => 'Buy a gift voucher for a motorcycle rental at MotoGo24. Valid for 3 years, no deposit, gear included. Electronic or printed voucher, ordered online.',
                 'keywords' => 'motorcycle rental gift voucher, gift for bikers, motorcycle voucher, motorbike rental voucher, MotoGo24',
                 'og_image' => 'https://www.motogo24.cz/gfx/darkovy-poukaz.jpg',
             ],
             'h1' => 'Buy a gift voucher – give the gift of two wheels!',
-            'intro_left' => '<p>Looking for an original gift for your partner, a friend or your dad?</p><p>&nbsp;</p><p>Our <strong>motorcycle rental gift vouchers</strong> from MotoGo24 – <strong>motorcycle rental in the Vysočina region</strong> – will delight beginners and experienced riders alike.</p><p>&nbsp;</p><p>Choose the voucher value or a specific bike and give the gift of freedom on two wheels.</p>',
+            'intro_left' => '<p>Looking for an original gift for your partner, a friend or your dad?</p><p>&nbsp;</p><p>Our <strong>motorcycle rental gift vouchers</strong> from MotoGo24 – <strong>motorcycle rental in the Czech Republic</strong> – will delight beginners and experienced riders alike.</p><p>&nbsp;</p><p>Choose the voucher value or a specific bike and give the gift of freedom on two wheels.</p>',
             'intro_cta' => [
                 'label' => 'ORDER A GIFT VOUCHER',
                 'href' => '/koupit-darkovy-poukaz',
@@ -354,8 +354,8 @@ return [
                 ],
             ],
             'cta' => [
-                'title' => 'Motorcycle rental gift voucher – Vysočina',
-                'text' => 'MotoGo24 is a <strong>motorcycle rental in the Vysočina region</strong> with <strong>24/7 pick-up and return</strong>, <strong>no deposit</strong> and <strong>gear included</strong>. A gift voucher is a great way to give someone a <em>motorbike rental</em> experience – from <strong>touring</strong> and <strong>sport</strong> bikes to <strong>enduro</strong> and <strong>kids\' motorcycles</strong>.',
+                'title' => 'Motorcycle rental gift voucher – MotoGo24',
+                'text' => 'MotoGo24 is a <strong>motorcycle rental in the Czech Republic</strong> with <strong>24/7 pick-up and return</strong>, <strong>no deposit</strong> and <strong>gear included</strong>. A gift voucher is a great way to give someone a <em>motorbike rental</em> experience – from <strong>touring</strong> and <strong>sport</strong> bikes to <strong>enduro</strong> and <strong>kids\' motorcycles</strong>.',
                 'buttons' => [
                     ['label' => 'ORDER A VOUCHER', 'href' => '/koupit-darkovy-poukaz', 'cls' => 'btndark pulse'],
                 ],
@@ -363,12 +363,12 @@ return [
         ],
         'jak_pujcit_cena' => [
             'seo' => [
-                'title' => 'What\'s included in a MotoGo24 motorcycle rental | Vysočina',
+                'title' => 'What\'s included in a MotoGo24 motorcycle rental',
                 'description' => 'See what the price of a MotoGo24 motorcycle rental includes. Clear terms, gear and services with no hidden fees.',
-                'keywords' => 'motorcycle rental price, what is included, motorcycle rental no deposit, motorcycle rental Vysočina, MotoGo24',
+                'keywords' => 'motorcycle rental price, what is included, motorcycle rental no deposit, motorcycle rental Czech Republic, MotoGo24',
             ],
             'h1' => 'What\'s included in the motorcycle rental price',
-            'intro' => 'At <strong>MotoGo24 – motorcycle rental in the Vysočina region</strong> –&nbsp; you get fair terms. <strong>No deposit, rider gear included and 24/7 pick-up and return</strong>. Everything you need for a safe and relaxed ride is part of the rental price.',
+            'intro' => 'At <strong>MotoGo24 – motorcycle rental in the Czech Republic</strong> –&nbsp; you get fair terms. <strong>No deposit, rider gear included and 24/7 pick-up and return</strong>. Everything you need for a safe and relaxed ride is part of the rental price.',
             'gear' => [
                 'basic' => [
                     'title' => 'Basic gear included',
@@ -410,8 +410,8 @@ return [
                 ],
             ],
             'cta' => [
-                'title' => 'Gear included – MotoGo24 motorcycle rental – Vysočina',
-                'text' => '<strong>MotoGo24 is a modern motorcycle rental in the Vysočina region</strong> with rider gear included, no deposit and 24/7 pick-up and return. Choose a <strong>touring, supermoto, naked or kids\' motorcycle</strong> and book online. Everything is clear, with no hidden fees.',
+                'title' => 'Gear included – MotoGo24 motorcycle rental',
+                'text' => '<strong>MotoGo24 is a modern motorcycle rental in the Czech Republic</strong> with rider gear included, no deposit and 24/7 pick-up and return. Choose a <strong>touring, supermoto, naked or kids\' motorcycle</strong> and book online. Everything is clear, with no hidden fees.',
                 'buttons' => [
                     ['label' => 'BOOK ONLINE', 'href' => '/rezervace', 'cls' => 'btndark pulse', 'aria' => 'Book a motorcycle with gear included at MotoGo24'],
                 ],
@@ -425,11 +425,11 @@ return [
         'jak_pujcit_dokumenty' => [
             'seo' => [
                 'title' => 'Motorcycle rental documents and guides | MotoGo24',
-                'description' => 'All the documents for renting a motorcycle in one place. Clear guides and terms from MotoGo24 for riding safely in the Vysočina region and beyond.',
+                'description' => 'All the documents for renting a motorcycle in one place. Clear guides and terms from MotoGo24 for riding safely in the Czech Republic and beyond.',
                 'keywords' => 'motorcycle rental contract, rental terms, motorcycle rental documents, motorcycle rental no deposit, MotoGo24',
             ],
             'h1' => 'Rental contract and deposit – fair terms, no deposit',
-            'intro' => 'At <strong>MotoGo24 – motorcycle rental in the Vysočina region (Pelhřimov)</strong> we keep things simple and fair. We rent with <strong>no deposit</strong>, a <strong>clear rental contract</strong>, <strong>insurance included</strong> and <strong>rider gear</strong> included in the rental price.',
+            'intro' => 'At <strong>MotoGo24 – motorcycle rental in the Czech Republic</strong> we keep things simple and fair. We rent with <strong>no deposit</strong>, a <strong>clear rental contract</strong>, <strong>insurance included</strong> and <strong>rider gear</strong> included in the rental price.',
             'top_cta' => [
                 'label' => 'BOOK ONLINE',
                 'href' => '/rezervace',
@@ -511,8 +511,8 @@ return [
                 'text' => 'Choose from&nbsp;<strong>touring, sport, enduro and kids\' motorcycles</strong>&nbsp;and confirm your booking online.',
             ],
             'cta' => [
-                'title' => 'Rental contract with no deposit – motorcycle rental Vysočina',
-                'text' => 'MotoGo24 is a <strong>motorcycle rental in the Vysočina region</strong> with fair terms: <strong>no deposit</strong>, <strong>insurance included</strong>, <strong>rider gear</strong> and <strong>24/7 pick-up and return</strong>. Everything is clearly set out in the sample rental contract and on this page.',
+                'title' => 'Rental contract with no deposit – motorcycle rental Czech Republic',
+                'text' => 'MotoGo24 is a <strong>motorcycle rental in the Czech Republic</strong> with fair terms: <strong>no deposit</strong>, <strong>insurance included</strong>, <strong>rider gear</strong> and <strong>24/7 pick-up and return</strong>. Everything is clearly set out in the sample rental contract and on this page.',
                 'buttons' => [
                     ['label' => 'BOOK ONLINE', 'href' => '/rezervace', 'cls' => 'btndark pulse', 'aria' => 'Go to the online motorcycle booking under the MotoGo24 rental contract'],
                 ],
@@ -521,8 +521,8 @@ return [
         'jak_pujcit_pristaveni' => [
             'seo' => [
                 'title' => 'Motorcycle delivery to a place of your choice | MotoGo24',
-                'description' => 'MotoGo24 delivers the motorcycle to a place of your choice. Easy motorcycle rental in the Vysočina region without the extra travel.',
-                'keywords' => 'motorcycle delivery, motorcycle rental with delivery, motorcycle rental Vysočina, motorbike hire Czech Republic, MotoGo24',
+                'description' => 'MotoGo24 delivers the motorcycle to a place of your choice. Easy motorcycle rental in the Czech Republic without the extra travel.',
+                'keywords' => 'motorcycle delivery, motorcycle rental with delivery, motorcycle rental Czech Republic, motorbike hire Czech Republic, MotoGo24',
             ],
             'h1' => 'Motorcycle delivery – brought right to you',
             'intro' => 'Want to set off without travelling to the rental first? We\'ll arrange <strong>delivery of the bike to an agreed place</strong> – your home, a hotel, a train station or the start of your trip. We deliver anywhere in the Czech Republic – straight from our branch in Mezná near Pelhřimov. Delivery is available for bikes from our staffed branch in Mezná; bikes from the self-service branch in Velké Němčice are picked up only at that branch.',
@@ -584,7 +584,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Motorcycle delivery – motorcycle rental',
-                'text' => 'MotoGo24 is a <strong>motorcycle rental in the Vysočina region</strong> that can <strong>deliver your bike</strong> anywhere in the Czech Republic. The delivery price depends on the distance from our branch in Pelhřimov.&nbsp;We offer <strong>24/7 operation, no deposit, rider gear included</strong> and easy<strong> online booking</strong>.',
+                'text' => 'MotoGo24 is a <strong>motorcycle rental</strong> that can <strong>deliver your bike</strong> anywhere in the Czech Republic. The delivery price depends on the distance from our branch in Pelhřimov.&nbsp;We offer <strong>24/7 operation, no deposit, rider gear included</strong> and easy<strong> online booking</strong>.',
                 'buttons' => [
                     ['label' => 'BOOK DELIVERY', 'href' => '/rezervace', 'cls' => 'btndark pulse', 'aria' => 'Book delivery of the motorcycle to an agreed place'],
                 ],
@@ -593,8 +593,8 @@ return [
         'jak_pujcit_vraceni_jinde' => [
             'seo' => [
                 'title' => 'Returning a motorcycle away from the branch | MotoGo24',
-                'description' => 'Return the bike where it suits you. MotoGo24 offers flexible motorcycle returns in the Vysočina region and beyond, without going back to the branch.',
-                'keywords' => 'motorcycle return elsewhere, one-way motorcycle rental, motorcycle collection, motorcycle rental Vysočina, MotoGo24',
+                'description' => 'Return the bike where it suits you. MotoGo24 offers flexible motorcycle returns in the Czech Republic and beyond, without going back to the branch.',
+                'keywords' => 'motorcycle return elsewhere, one-way motorcycle rental, motorcycle collection, motorcycle rental Czech Republic, MotoGo24',
             ],
             'h1' => 'Return the bike anywhere – we\'ll come to you',
             'intro' => 'Don\'t want to come back to our branch in Pelhřimov? No problem. We\'ll collect the bike anywhere in the Czech Republic – at the time you chose in the booking form. You hand it over, we load it up. Simple and hassle-free. Collection is available for bikes from our staffed branch in Mezná; bikes from the self-service branch in Velké Němčice are returned only at that branch.',
@@ -668,7 +668,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Returning the bike elsewhere – MotoGo24 motorcycle rental',
-                'text' => 'MotoGo24 motorcycle rental in the Vysočina region lets you return the bike anywhere in the Czech Republic. Hand the bike over at a place of your choice – we\'ll arrive at the agreed time. The price depends on the distance from the return place to our branch in Pelhřimov. Choose a touring, supermoto, naked or kids\' motorcycle, book online and off you go. We\'ll take care of the rest.',
+                'text' => 'MotoGo24 motorcycle rental lets you return the bike anywhere in the Czech Republic. Hand the bike over at a place of your choice – we\'ll arrive at the agreed time. The price depends on the distance from the return place to our branch in Pelhřimov. Choose a touring, supermoto, naked or kids\' motorcycle, book online and off you go. We\'ll take care of the rest.',
                 'buttons' => [
                     ['label' => 'CONTACT US', 'href' => '/kontakt', 'cls' => 'btndark', 'aria' => 'Contact us'],
                 ],
@@ -676,12 +676,12 @@ return [
         ],
         'faq' => [
             'seo' => [
-                'title' => 'Motorcycle rental FAQ | MotoGo24 Vysočina',
+                'title' => 'Motorcycle rental FAQ | MotoGo24',
                 'description' => 'Answers to the most common questions about renting a motorcycle at MotoGo24: booking, rental terms and how pick-up and return work.',
-                'keywords' => 'motorcycle rental FAQ, motorcycle rental terms, how to rent a motorcycle, motorcycle rental Vysočina, MotoGo24',
+                'keywords' => 'motorcycle rental FAQ, motorcycle rental terms, how to rent a motorcycle, motorcycle rental Czech Republic, MotoGo24',
             ],
             'h1' => 'Frequently asked questions',
-            'closing' => 'Our <strong>motorcycle rental in the Vysočina region</strong> is here for everyone who wants an <strong>unforgettable ride</strong> without unnecessary hassle. We rent with <strong>no deposit</strong>, with <strong>gear included</strong> and <strong>24/7</strong> pick-up and return.',
+            'closing' => 'Our <strong>motorcycle rental in the Czech Republic</strong> is here for everyone who wants an <strong>unforgettable ride</strong> without unnecessary hassle. We rent with <strong>no deposit</strong>, with <strong>gear included</strong> and <strong>24/7</strong> pick-up and return.',
             'cta' => [
                 'label' => 'Book a motorcycle online',
                 'href' => '/rezervace',
@@ -689,21 +689,21 @@ return [
         ],
         'home' => [
             'seo' => [
-                'title' => 'Motorcycle and motorbike rental in Vysočina | MotoGo24',
-                'description' => 'Motorcycle rental in the Vysočina region – rent a bike with no deposit, gear included and 24/7 pick-up and return. Touring, sport, enduro and kids\' motorcycles. Online booking.',
-                'keywords' => 'motorcycle rental, motorbike hire, motorcycle rental Vysočina, motorcycle rental Pelhřimov, motorcycle rental Czech Republic, rent a motorcycle, motorcycle rental no deposit, 24/7 motorcycle rental, online motorcycle booking, touring motorcycles, enduro motorcycles, kids\' motorcycles, MotoGo24',
+                'title' => 'Motorcycle rental in the Czech Republic – no deposit | MotoGo24',
+                'description' => 'Motorcycle rental in the Czech Republic – rent a bike with no deposit, gear included and 24/7 pick-up and return. Touring, sport, enduro and kids\' motorcycles. Online booking.',
+                'keywords' => 'motorcycle rental, motorbike hire, motorcycle rental Czech Republic, motorcycle rental Pelhřimov, rent a motorcycle, motorcycle rental no deposit, 24/7 motorcycle rental, online motorcycle booking, touring motorcycles, enduro motorcycles, kids\' motorcycles, MotoGo24',
                 'og_image' => NULL,
             ],
             'hero' => [
                 'image' => 'gfx/hero-banner.jpg',
-                'alt' => 'Motorcycle and motorbike rental Vysočina',
-                'eyebrow' => '<strong>Motorcycle</strong> and <strong>motorbike rental</strong> in the Vysočina region',
-                'body' => 'Rent a motorcycle in the Vysočina region easily online.<br>Choose from touring, sport and enduro models.<br>Book with card payment and a quick pick-up.',
+                'alt' => 'MotoGo24 motorcycle rental',
+                'eyebrow' => '<strong>Motorcycle</strong> and <strong>motorbike rental</strong> in the Czech Republic',
+                'body' => 'Rent a motorcycle in the Czech Republic easily online.<br>Choose from touring, sport and enduro models.<br>Book with card payment and a quick pick-up.',
                 'cta_primary' => ['label' => 'CHOOSE A BIKE', 'href' => '/katalog', 'cls' => 'btngreen'],
                 'cta_secondary' => ['label' => 'BOOKING', 'href' => '/rezervace', 'cls' => 'btndark'],
             ],
-            'h1' => 'Motorcycle rental Vysočina – MotoGo24: no deposit, open 24/7',
-            'intro' => 'Welcome to <strong>MotoGo24</strong> – your <strong>motorcycle rental</strong> in the Vysočina region. With us you rent a bike with <strong>no deposit</strong>, with gear included and <strong>24/7</strong>. Whether you\'re after a touring, sport, enduro or kids\' motorcycle, MotoGo24 in the heart of Vysočina has the right bike for you.',
+            'h1' => 'Motorcycle rental in the Czech Republic – MotoGo24: no deposit, open 24/7',
+            'intro' => 'Welcome to <strong>MotoGo24</strong> – your <strong>motorcycle rental</strong> in the Czech Republic. With us you rent a bike with <strong>no deposit</strong>, with gear included and <strong>24/7</strong>. Whether you\'re after a touring, sport, enduro or kids\' motorcycle, MotoGo24 has the right bike for you – at our branches near Pelhřimov and near Brno, or delivered anywhere in the country.',
             'signposts_title' => 'Find your way around MotoGo24',
             'signposts' => [
                 ['icon' => 'gfx/vyber-motorku.svg', 'title' => 'Motorcycle catalogue', 'text' => 'Browse our motorcycles for rent – from sport to touring models.', 'btn' => 'MOTORCYCLE CATALOGUE', 'href' => '/katalog'],
@@ -714,15 +714,15 @@ return [
                 ['icon' => 'gfx/uzij-si-jizdu.svg', 'title' => 'Motorcycle trips', 'text' => 'Discover great motorcycle routes in the Czech Republic for visitors and locals alike.', 'btn' => 'MOTORCYCLE ROUTES', 'href' => '/blog'],
             ],
             'motos_section' => [
-                'title' => 'Our motorcycles for rent in the Vysočina region',
-                'intro' => 'Browse the touring, sport and enduro bikes at our motorcycle rental in the Vysočina region.',
+                'title' => 'Our motorcycles for rent in the Czech Republic',
+                'intro' => 'Browse the touring, sport and enduro bikes at our motorcycle rental in the Czech Republic.',
                 'empty' => 'There are no motorcycles available right now.',
                 'cta_label' => 'MOTORCYCLE CATALOGUE',
                 'cta_href' => '/katalog',
                 'limit' => 4,
             ],
             'process' => [
-                'title' => 'How renting a motorcycle in the Vysočina region works',
+                'title' => 'How renting a motorcycle in the Czech Republic works',
                 'steps' => [
                     ['icon' => 'gfx/vyber-motorku.svg', 'title' => '1. Choose', 'text' => 'Pick your ideal bike from our motorcycles for rent.'],
                     ['icon' => 'gfx/rezervace-online.svg', 'title' => '2. Book', 'text' => 'Book your motorcycle rental through our simple online system.'],
@@ -737,7 +737,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Book your motorcycle online',
-                'text' => 'Our <strong>motorcycle rental in the Vysočina region</strong> is open 24/7. A few clicks and your ride begins.',
+                'text' => 'Our <strong>motorcycle rental in the Czech Republic</strong> is open 24/7. A few clicks and your ride begins.',
                 'buttons' => [
                     ['label' => 'BOOK A MOTORCYCLE', 'href' => '/rezervace', 'cls' => 'btndark pulse'],
                     ['label' => 'Gift voucher', 'href' => '/poukazy', 'cls' => 'btndark'],
@@ -758,21 +758,21 @@ return [
         ],
         'pujcovna' => [
             'seo' => [
-                'title' => 'Motorcycle rental in Vysočina – about our rental | MotoGo24',
-                'description' => 'MotoGo24 motorcycle rental in the Vysočina region. No deposit, online booking and gear included. Touring, sport, enduro and kids\' motorcycles. Nonstop operation.',
-                'keywords' => 'motorcycle rental, motorbike hire, motorcycle rental Vysočina, motorcycle rental Pelhřimov, motorcycle rental no deposit, 24/7 motorcycle rental, MotoGo24',
+                'title' => 'Motorcycle rental in the Czech Republic – about our rental | MotoGo24',
+                'description' => 'MotoGo24 motorcycle rental in the Czech Republic. No deposit, online booking and gear included. Touring, sport, enduro and kids\' motorcycles. Nonstop operation.',
+                'keywords' => 'motorcycle rental, motorbike hire, motorcycle rental Czech Republic, motorcycle rental Pelhřimov, motorcycle rental no deposit, 24/7 motorcycle rental, MotoGo24',
             ],
             'breadcrumb' => [
                 ['label' => 'Home', 'href' => '/'],
                 'Motorcycle rental',
             ],
             'intro' => [
-                'h1' => 'Motorcycle and motorbike rental Vysočina – MotoGo24',
+                'h1' => 'Motorcycle and motorbike rental in the Czech Republic – MotoGo24',
                 'body' => 'Our <strong>motorcycle rental</strong> in Pelhřimov, in the <strong>Vysočina region</strong>, offers <strong>motorcycle hire</strong> without unnecessary hurdles – <strong>no deposit</strong>, <strong>online booking</strong> and <strong>gear included</strong>. Choose from <strong>touring</strong>, <strong>sport</strong>, <strong>enduro</strong> and <strong>kids\' motorcycles</strong> and head off whenever you like: pick-up and return run <strong>24/7</strong>.',
             ],
             'benefits' => [
                 'title' => 'Why rent a motorcycle with us',
-                'closing' => 'Looking for a <strong>motorcycle rental in the Vysočina region</strong>? MotoGo24 offers fair terms, a clear process and meticulously maintained bikes for trips around the Czech Republic and abroad.',
+                'closing' => 'Looking for a <strong>motorcycle rental in the Czech Republic</strong>? MotoGo24 offers fair terms, a clear process and meticulously maintained bikes for trips around the Czech Republic and abroad.',
                 'buttons' => [
                     ['label' => 'See motorcycles for rent', 'href' => '/katalog', 'cls' => 'btngreen'],
                     ['label' => 'BOOK NOW', 'href' => '/rezervace', 'cls' => 'btngreen pulse'],
@@ -787,7 +787,7 @@ return [
                 ],
             ],
             'process' => [
-                'title' => 'How renting a motorcycle in the Vysočina region works',
+                'title' => 'How renting a motorcycle in the Czech Republic works',
                 'steps' => [
                     ['icon' => 'gfx/vyber-motorku.svg', 'title' => '1. Choose a bike', 'text' => 'Browse our range and pick the type that suits you, your experience and your licence.'],
                     ['icon' => 'gfx/rezervace-online.svg', 'title' => '2. Book online', 'text' => 'Book by date or by the specific bike you want to rent.'],
@@ -811,7 +811,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Book your motorcycle online',
-                'text' => 'Our <strong>motorcycle rental in the Vysočina region</strong> is open <strong>24/7</strong>. A few clicks and your ride begins.',
+                'text' => 'Our <strong>motorcycle rental in the Czech Republic</strong> is open <strong>24/7</strong>. A few clicks and your ride begins.',
                 'buttons' => [
                     ['label' => 'BOOK A MOTORCYCLE', 'href' => '/rezervace', 'cls' => 'btndark pulse'],
                     ['label' => 'Gift voucher', 'href' => '/poukazy', 'cls' => 'btndark'],

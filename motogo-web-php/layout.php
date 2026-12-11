@@ -630,7 +630,7 @@ function renderPage($title, $content, $currentPath = '/', $meta = []) {
         "@type": ["LocalBusiness", "AutomotiveBusiness", "Organization"],
         "@id": "' . $siteOrigin . '/#organization",
         "name": ' . $ldStr(t('ld.orgName')) . ',
-        "alternateName": ' . ($lang === 'cs' ? '["Motopůjčovna MotoGo24","Půjčovna motorek MotoGo24","Motogo24","MotoGo24 motorcycle rental"]' : '["MotoGo24","Motogo24 Pelhřimov","Motopůjčovna MotoGo24","Motopůjčovna Vysočina","Motopůjčovna Pelhřimov","Půjčovna motorek Vysočina","MotoGo24 motorcycle rental"]') . ',
+        "alternateName": ["Motopůjčovna MotoGo24","Půjčovna motorek MotoGo24","Motogo24","MotoGo24 motorcycle rental"],
         "legalName": ' . $ld['legalName'] . ',
         "description": ' . $ldStr(t('seo.org.description')) . ',
         "slogan": ' . $ldStr(t('seo.org.slogan')) . ',
