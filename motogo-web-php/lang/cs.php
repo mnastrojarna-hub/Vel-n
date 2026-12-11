@@ -328,7 +328,7 @@ return [
     // ===== Mapa stránek =====
     'sitemap.title' => 'Mapa stránek | MotoGo24',
     'sitemap.h1' => 'Mapa stránek webu MotoGo24',
-    'sitemap.description' => 'Mapa stránek MotoGo24 — přehled celého webu půjčovny motorek na Vysočině: katalog, postup půjčení, FAQ, dokumenty a kontakty.',
+    'sitemap.description' => 'Mapa stránek MotoGo24 — přehled celého webu motopůjčovny nové generace MotoGo24: katalog, postup půjčení, FAQ, dokumenty a kontakty.',
     'sitemap.links.home' => 'Úvodní stránka',
     'sitemap.links.rental' => 'Půjčovna motorek',
     'sitemap.links.catalog' => 'Katalog motorek',
@@ -378,7 +378,7 @@ return [
 
     // ===== Rezervace shell =====
     'rezervace.title' => 'Online rezervace motorky | MotoGo24',
-    'rezervace.description' => 'Online rezervace motorky v půjčovně MotoGo24. Bez kauce, s výbavou v ceně a nonstop provozem. Vyberte motorku, termín a zaplaťte online.',
+    'rezervace.description' => 'Online rezervace motorky v motopůjčovně nové generace MotoGo24. Bez kauce, s výbavou v ceně a nonstop provozem. Vyberte motorku, termín a zaplaťte online.',
     'rezervace.keywords' => 'motopůjčovna, půjčovna motorek, online rezervace motorky, rezervace motorky online, půjčit motorku, pronájem motorky, MotoGo24',
     'rezervace.loading' => 'Načítám rezervační systém...',
 
@@ -1718,7 +1718,7 @@ return [
     'blog.detail.descFallback' => 'Článek na blogu Motogo24 – {title}',
 
     // ===== Voucher form (poukazy-objednat) =====
-    'voucher.pageTitle' => 'Koupit dárkový poukaz | Půjčovna motorek MotoGo24',
+    'voucher.pageTitle' => 'Koupit dárkový poukaz | Motopůjčovna MotoGo24',
     'voucher.description' => 'Objednejte dárkový poukaz na pronájem motorky od Motogo24. Platnost 3 roky, bez kauce, výbava v ceně.',
     'voucher.keywords' => 'dárkový poukaz na motorku, dárek pro motorkáře, poukaz půjčovna motorek, voucher pronájem motorky, dárek motocykl, MotoGo24 poukaz, motorkářský dárek',
     'poukazy.steps.aria' => 'Jak poukaz funguje',

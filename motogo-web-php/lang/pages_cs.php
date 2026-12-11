@@ -1038,9 +1038,9 @@ return [
         ],
         'pujcovna' => [
             'seo' => [
-                'title' => 'O naší půjčovně motorek | Motopůjčovna MotoGo24',
-                'description' => 'Motopůjčovna a půjčovna motorek MotoGo24. Bez kauce, s online rezervací a výbavou v ceně. Cestovní, sportovní, enduro i dětské motorky. Nonstop provoz.',
-                'keywords' => 'motopůjčovna, půjčovna motorek, motopůjčovna Pelhřimov, motopůjčovna Brno, pronájem motorek, půjčovna motocyklů, motorka bez kauce, nonstop motopůjčovna, MotoGo24',
+                'title' => 'Motopůjčovna nové generace – o naší půjčovně motorek | MotoGo24',
+                'description' => 'MotoGo24 – motopůjčovna nové generace a půjčovna motorek. Bez kauce, s online rezervací a výbavou v ceně. Cestovní, sportovní, enduro i dětské motorky. Nonstop provoz.',
+                'keywords' => 'motopůjčovna, motopůjčovna nové generace, půjčovna motorek, motopůjčovna Pelhřimov, motopůjčovna Brno, pronájem motorek, půjčovna motocyklů, motorka bez kauce, nonstop motopůjčovna, MotoGo24',
             ],
             'breadcrumb' => [
                 [
@@ -1050,12 +1050,12 @@ return [
                 'Půjčovna motorek',
             ],
             'intro' => [
-                'h1' => 'Motopůjčovna a půjčovna motorek MotoGo24',
-                'body' => 'Naše <strong>motopůjčovna</strong> a <strong>půjčovna motorek</strong> s pobočkami u Pelhřimova a u Brna nabízí <strong>pronájem motorek</strong> bez zbytečných překážek – <strong>bez kauce</strong>, s <strong>online rezervací</strong> a <strong>výbavou v ceně</strong>. Vyberete si z <strong>cestovních</strong>, <strong>sportovních</strong>, <strong>enduro</strong> i <strong>dětských motorek</strong>, a vyrazíte kdykoli: máme otevřeno <strong>nonstop</strong>.',
+                'h1' => 'Motopůjčovna nové generace MotoGo24',
+                'body' => '<strong>MotoGo24 – motopůjčovna nové generace</strong> s pobočkami u Pelhřimova a u Brna – nabízí <strong>pronájem motorek</strong> bez zbytečných překážek – <strong>bez kauce</strong>, s <strong>online rezervací</strong> a <strong>výbavou v ceně</strong>. Vyberete si z <strong>cestovních</strong>, <strong>sportovních</strong>, <strong>enduro</strong> i <strong>dětských motorek</strong>, a vyrazíte kdykoli: máme otevřeno <strong>nonstop</strong>.',
             ],
             'benefits' => [
                 'title' => 'Proč si půjčit motorku u nás',
-                'closing' => 'Hledáte <strong>půjčovnu motorek</strong>? MotoGo24 nabízí férové podmínky, jasný postup a špičkově udržované stroje pro výlety po ČR i do zahraničí.',
+                'closing' => 'Hledáte <strong>motopůjčovnu nové generace</strong>? MotoGo24 nabízí férové podmínky, jasný postup a špičkově udržované stroje pro výlety po ČR i do zahraničí.',
                 'buttons' => [
                     [
                         'label' => 'Zobrazit motorky k pronájmu',
@@ -1170,7 +1170,7 @@ return [
             ],
             'cta' => [
                 'title' => 'Rezervuj svou motorku online',
-                'text' => 'Naše <strong>půjčovna motorek</strong> je otevřená <strong>nonstop</strong>. Stačí pár kliků a tvoje jízda začíná.',
+                'text' => 'Naše <strong>motopůjčovna nové generace</strong> je otevřená <strong>nonstop</strong>. Stačí pár kliků a tvoje jízda začíná.',
                 'buttons' => [
                     [
                         'label' => 'REZERVOVAT MOTORKU',
