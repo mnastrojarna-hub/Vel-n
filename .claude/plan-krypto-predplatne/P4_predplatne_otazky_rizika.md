@@ -3,16 +3,21 @@
 ## 1. Rozhodnuto majitelem 2026-12-13 (podrobně P1 §2)
 Platí se 12 měsíců i přes zimu · samo se obnovuje, minimální doba rok · nevyužitá rezervace = pauza běží · název MotoGo24 Předplatné · pauza po celých dnech · upomínky → 30 dnů běží → pozastavení → dalších 30 dnů → zesplatnění, vymáhání ručně · u výpůjčky se neplatí nic navíc (výbava řidiče i spolujezdce zdarma) · bez věrnostních bodů · bez ověření karty · roční platba kartou / převodem / QR / kryptem, měsíční jen kartou · koupit smí každý přihlášený 18+ · úpravy rezervací plně dostupné a neobejitelné · správa předplatného samoobslužně (odstoupení do 14 dnů, vyšší tarif kdykoli, nižší až od dalšího období) · bez darování · výpůjčky jen výbavy mimo předplatné · nové pobočky podle typu · bez kalkulačky, místo ní srovnání a leták · smlouva e‑mailem + potvrzení s fakturou · k rezervacím standardní e‑maily a smlouvy s cenou 0 · strop počtu předplatných zatím ne.
 
-## 2. Potvrzeno ve třetím kole (2026-12-13) a zbývající předpoklady
-**Potvrzeno:** přistavení na adresu se slevou podle tarifu (START 30, STANDARD 20, PREMIUM 10 Kč za km místo 40 Kč) · roční platba kartou se po roce obnoví automatickým stržením · obnovení vždy o dalších 12 měsíců · „chci čerpat hned“ je nepovinné, bez něj první jízda nejdříve 15. den od zaplacení · řídit smí jen předplatitel.
+## 2. Potvrzeno ve třetím a čtvrtém kole (2026-12-13) a zbývající předpoklady
+**Potvrzeno:** doprava se slevou podle tarifu (START 30, STANDARD 20, PREMIUM 10 Kč za km místo 40 Kč) u VŠECH výpůjček předplatitele, jen po České republice, a nově i ze samoobslužných poboček (P9) · platba kartou se po roce obnoví automatickým stržením; neprojde‑li, smlouva po 3 dnech končí bez dluhu · upomínky 30 + 30 dnů a vymáhání celého roku platí pro měsíční splátky uvnitř období · obnovení vždy o dalších 12 měsíců · „chci čerpat hned“ je nepovinné, bez něj první jízda nejdříve 15. den, rezervace na pozdější termíny lze vytvářet hned · řídit smí jen předplatitel.
 
 **Předpoklady autora (provedení neblokují; platí, dokud majitel neřekne jinak):**
 | # | Předpoklad | Proč |
 |---|---|---|
-| 1 | Základní poplatek přistavení (dnes 1 000 Kč) platí i předplatitel; sleva je jen na cenu za km. | Majitel mluvil jen o ceně za km. U každého tarifu jde nastavit i vlastní základ (`delivery_base_fee`). |
+| 1 | Základní poplatek dopravy (dnes 1 000 Kč za stranu) platí i předplatitel; sleva je jen na cenu za km. | Majitel mluvil jen o ceně za km. U každého tarifu jde nastavit i vlastní základ. |
 | 2 | Roční platba převodem / kryptem: po roce výzva k úhradě dalšího roku; bez úhrady předplatné skončí, dluh nevzniká. | Bez uložené karty není z čeho strhnout. |
-| 3 | Neprojde‑li po roce stržení roční ceny z karty: stejné upomínky jako u splátek, po 30 dnech pozastavení, po 60 dnech pohledávka na celou roční cenu; zákazník může přejít na měsíční platbu. | Odpovídá pravidlu u splátek; posoudí advokát. |
-| 4 | Bez „chci čerpat hned“ běží 12 měsíců už od zaplacení (prvních 14 dní se jen nejezdí). | Jinak by se rozešly dny plateb a konec období. |
+| 3 | Pravidlo „neprojde stržení → po 3 dnech konec“ platí i pro PRVNÍ splátku nového období u měsíční platby (zákazník za nový rok ještě nic nezaplatil). Zesplatnění se týká až splátek uvnitř období. | Majitel to řekl výslovně jen pro roční platbu; pro měsíční je to výklad „platba je předem“. |
+| 4 | Bez „chci čerpat hned“ běží 12 měsíců už od zaplacení. | Jinak by se rozešly dny plateb a konec období. |
+| 5 | Vzdálenost dopravy ze samoobslužné pobočky se počítá od POBOČKY MOTORKY, ne od Mezné (dnes se vše počítá od Mezné). | Jinak by cena neodpovídala skutečné cestě. |
+| 6 | Dopravu ze samoobslužné pobočky smí předplatitel objednat i u své běžně placené výpůjčky. | Majitel řekl „díky předplatnému“; výhoda je vázaná na zákazníka. |
+| 7 | Doprava ze samoobslužných poboček (P9 část B) má vlastní vypínač a zapne se až po zkoušce na pobočce; předplatné lze spustit i bez ní. | Zasahuje do kódů dveří, protokolu a aktivace — nejcitlivější část systému. |
+| 8 | Úprava dopravy u rezervace se slevou jde v první verzi jen přes obsluhu. | Pojistka dopravy a jádro úprav počítají se 40 Kč/km a po incidentech z 10/2026 se do nich v první verzi nezasahuje. |
+| 9 | Výběr adresy dopravy se omezí na Českou republiku pro všechny zákazníky (appka to při hledání adresy dělá už dnes, web ne). | „Doprava platí jen po ČR.“ |
 
 ## 3. Co první verze vědomě neumí (P1 §11)
 Výměnu motorky jen na část výpůjčky samoobslužně · prodloužení nad limit tarifu jako „část zdarma + část placená“ · rezervaci přes hranici období před obnovením · samoobslužnou změnu přistavení po vytvoření rezervace · předplatné pro firmy. Vše jde řešit přes obsluhu ve Velínu; doplnit lze v další etapě.

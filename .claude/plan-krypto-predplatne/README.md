@@ -5,7 +5,7 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 ## Pořadí čtení
 1. `README.md` (tento soubor) — pravidla, fáze, rozhodnutí, stav.
 2. Krypto (připraveno k provedení): `K1_krypto_navrh.md` → `K2_krypto_sql.md` → `K3_krypto_edge.md` → `K4_krypto_velin_vratky.md` → `K5_krypto_web.md` → `K6_krypto_appka.md` → `K7_krypto_testy_spusteni.md`.
-3. Předplatné (připraveno k provedení po rozhodnutích majitele 2026-12-13; zbylé otázky s výchozími volbami v `P4` §2): `P1_predplatne_navrh.md` (pravidla a rozhodnutí) → `P2_predplatne_backend.md` (databáze, pojistky) → `P2b_predplatne_edge_stripe.md` (edge, Stripe, výpočty) → `P3_predplatne_ui.md` (web, appka, Velín) → `P4_predplatne_otazky_rizika.md` → `P5a_smlouva_cast1.md` + `P5b_smlouva_cast2.md` (smlouva pro advokáta) → `P6_emaily.md` → `P7_letak_texty.md` (stránka, srovnání, leták) → `P8_predplatne_postup_testy.md` (postup, zkoušky, spuštění).
+3. Předplatné (připraveno k provedení po rozhodnutích majitele 2026-12-13; zbylé otázky s výchozími volbami v `P4` §2): `P1_predplatne_navrh.md` (pravidla a rozhodnutí) → `P2_predplatne_backend.md` (databáze, pojistky) → `P2b_predplatne_edge_stripe.md` (edge, Stripe, výpočty) → `P3_predplatne_ui.md` (web, appka, Velín) → `P4_predplatne_otazky_rizika.md` → `P5a_smlouva_cast1.md` + `P5b_smlouva_cast2.md` (smlouva pro advokáta) → `P6_emaily.md` → `P7_letak_texty.md` (stránka, srovnání, leták) → `P8_predplatne_postup_testy.md` (postup, zkoušky, spuštění) → `P9_doprava_predplatitele.md` (sleva na dopravu, doprava ze samoobslužných poboček, jen ČR).
 
 ## Závazná pravidla (výtah z `/CLAUDE.md` + doplnění pro tento úkol)
 - Na začátku KAŽDÉ session: přečti `/CLAUDE.md`, příslušné části `SUPABASE_BACKEND_STATE_1–6.md` (grepem — jsou obrovské) a zkontroluj otevřená issues `sql-deploy-failed` / `backup-failed` (`gh api`, REST).
@@ -58,6 +58,11 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - „Chci čerpat hned“ je nepovinné: bez něj první jízda nejdříve 15. den od zaplacení; při odstoupení se pak vrací vše.
 - Řídit smí jen předplatitel. Obnovení vždy o dalších 12 měsíců.
 
+## Rozhodnutí majitele 2026-12-13 (čtvrté kolo) — předplatné
+- Sleva na dopravu platí pro VŠECHNY výpůjčky předplatitele (i běžně placené), jen po České republice; předplatitel si smí objednat dopravu i ze samoobslužných poboček → `P9` (část B má vlastní vypínač a zkoušku na pobočce).
+- Neprojde‑li po roce stržení platby za další období, smlouva po 3 dnech končí bez dluhu („platba je předem“). Upomínky 30 + 30 dnů a vymáhání celého roku platí pro měsíční splátky uvnitř období.
+- Bez „chci čerpat hned“ se prvních 14 dnů nejezdí, ale rezervace na 15. den a později (až 3) lze vytvářet hned.
+
 ## Stav (odškrtávej)
 - [ ] K-1 SQL návrh odeslán majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
 - [ ] K-2 edge jádro · [ ] testy Deno zelené
@@ -68,4 +73,5 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - [ ] K-7 ostrý test, zapnutí
 - [ ] P-0 příprava a ověření · [ ] P-1 SQL návrh majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
 - [ ] P-2 edge + Stripe (majitel nastavil Stripe) · [ ] P-3 Velín · [ ] P-4 web (zip majiteli) · [ ] P-5 appka 5.0.5
+- [ ] P-D doprava část A · [ ] část B (návrh majiteli, zkouška na pobočce, vypínač)
 - [ ] P-6 protokol zkoušek (15 bodů) · [ ] advokát schválil smlouvu · [ ] P-7 zapnutí

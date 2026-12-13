@@ -48,7 +48,7 @@
 > Tým MotoGo24
 
 `next_payment_line`: splátky → „Další splátka {{price_monthly}} Kč: {{next_payment_date}} (strhneme ji z karty automaticky)“; jednorázově → „Zaplaceno na celé období. Děkujeme!“ + u platby kartou „Za rok se předplatné samo obnoví a cenu dalšího roku strhneme z karty — měsíc i týden předem vám to připomeneme; obnovení můžete kdykoli vypnout.“
-`start_note`: bez souhlasu „chci čerpat hned“ → „První výpůjčku můžete zahájit od {{usable_from}}. Chcete jezdit dřív? Potvrďte to ve správě předplatného.“; se souhlasem prázdné.
+`start_note`: bez souhlasu „chci čerpat hned“ → „První výpůjčku můžete zahájit od {{usable_from}} — rezervovat si ji můžete už teď. Chcete jezdit dřív? Potvrďte to ve správě předplatného.“; se souhlasem prázdné.
 
 ## 2. Ostatní e‑maily zákazníkovi (předmět → jádro textu)
 | Slug | Kdy | Předmět | Jádro |
@@ -61,7 +61,8 @@
 | `subscription_accelerated` | den 60 | Výzva k úhradě zbývající ceny předplatného | „Protože splátky zůstaly neuhrazené, staly se podle čl. 7.5 smlouvy splatnými všechny zbývající splátky: {{remaining_total}} Kč, splatnost {{due_date}}.“ + platební údaje a QR (ze serveru), „Po úhradě předplatné znovu zprovozníme do {{ends_at}}.“ |
 | `subscription_resumed` | po úhradě dluhu | Hotovo — předplatné zase běží | poděkování, další splátka |
 | `subscription_renewal_notice` | 30 a 7 dní před koncem | Vaše předplatné se {{ends_at}} obnoví na další rok | „Tarif {{next_plan_name}}, cena {{next_price_line}}. Chcete‑li změnit tarif nebo nepokračovat, stačí to do {{ends_at}} nastavit ve správě předplatného.“ [Spravovat předplatné]; u roční platby kartou: „{{charge_date}} strhneme z vaší karty {{next_price}} Kč na další rok.“; u roční platby převodem / kryptem: „Pro pokračování uhraďte cenu dalšího období do {{ends_at}}.“ [Zaplatit další rok] [Přejít na měsíční platbu] |
-| `subscription_renewed` | první den nového období | Předplatné obnoveno do {{ends_at}} | poděkování + doklad |
+| `subscription_renewal_failed` | stržení první platby nového období neprošlo | Obnovení předplatného se nezdařilo | „Platbu za další období se nepodařilo strhnout z karty. Do {{grace_until}} to zkusíme znovu — zkontrolujte prosím kartu, nebo přejděte na měsíční platbu. Když platba neprojde, předplatné skončí; nic nám nedlužíte.“ [Aktualizovat kartu] |
+| `subscription_renewed` | po zaplacení první platby nového období | Předplatné obnoveno do {{ends_at}} | poděkování + doklad |
 | `subscription_ended` | konec bez obnovení | Vaše předplatné skončilo | poděkování, pozvánka zpět, běžné ceny platí dál |
 | `subscription_upgraded` | po zaplacení doplatku | Tarif změněn na {{plan_name}} | nové parametry, doplatek, příloha dodatek + doklad |
 | `subscription_withdrawn` | po odstoupení do 14 dnů | Potvrzení odstoupení od smlouvy | datum, poměrná část {{used_amount}} Kč, vracíme {{refund_amount}} Kč {{refund_how}} do 14 dnů; příloha opravný doklad |

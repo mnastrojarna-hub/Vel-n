@@ -57,7 +57,7 @@ Příklad START (kalendář, květen 2027): „So 1. 5. a Ne 2. 5. jedete · 3.�
 - Motorky se rezervují podle dostupnosti — v oblíbených termínech se vyplatí rezervovat včas (můžete mít až 3 rezervace dopředu).
 - Když na rezervaci nedorazíte nebo ji zrušíte méně než 48 hodin předem, pauza běží, jako byste jeli.
 - Palivo, případné škody a pokuty se řídí běžnými podmínkami půjčovny.
-- Po roce se předplatné samo obnoví na další rok; při platbě kartou strhneme další období automaticky. Obnovení můžete kdykoli vypnout ve správě předplatného; měsíc i týden předem vám to připomeneme.
+- Po roce se předplatné samo obnoví na další rok; při platbě kartou strhneme další období automaticky. Obnovení můžete kdykoli vypnout ve správě předplatného; měsíc i týden předem vám to připomeneme. Kdyby platba za další období neprošla, předplatné po 3 dnech skončí a nic nedlužíte.
 - Do 14 dnů od koupě můžete od smlouvy odstoupit pár kliknutími. Když při koupi nezaškrtnete, že chcete začít hned, první jízda je možná od 15. dne.
 - Přistavení motorky na adresu máte se slevou: základní poplatek jako u běžné rezervace a nižší cena za kilometr podle tarifu. Platí pro všechny vaše výpůjčky (i ty za běžnou cenu), přistavíme i ze samoobslužné pobočky — po celé České republice.
 - Slevové kódy, poukazy a věrnostní slevy se s předplatným nesčítají.
@@ -80,7 +80,7 @@ Příklad START (kalendář, květen 2027): „So 1. 5. a Ne 2. 5. jedete · 3.�
 13. **Sbírám za jízdy z předplatného věrnostní body?** Ne, věrnostní program se týká placených výpůjček.
 14. **Potřebuji kauci?** Ne, MotoGo24 půjčuje bez kauce — i v předplatném.
 15. **Kolik stojí přistavení motorky na adresu?** Základní poplatek jako u běžné rezervace a zvýhodněná cena za kilometr: START 30 Kč, STANDARD 20 Kč, PREMIUM 10 Kč (běžně 40 Kč). Sleva platí pro všechny vaše výpůjčky, i ty za běžnou cenu, a jako předplatitel si můžete nechat motorku přistavit i ze samoobslužné pobočky. Přistavujeme po celé České republice.
-16. **Kdy můžu poprvé vyjet?** Hned po zaplacení, pokud při koupi zaškrtnete, že chcete začít čerpat hned. Jinak od 15. dne — to je doba, po kterou můžete od smlouvy odstoupit a dostat zpět vše.
+16. **Kdy můžu poprvé vyjet?** Hned po zaplacení, pokud při koupi zaškrtnete, že chcete začít čerpat hned. Jinak od 15. dne — to je doba, po kterou můžete od smlouvy odstoupit a dostat zpět vše. Rezervaci na 15. den a později si ale můžete vytvořit hned.
 
 ## 5. Appka — krátké texty
 - Tlačítko na Domů (nepředplatitel): „**Jezdi za jednu měsíční cenu**“ / „MotoGo24 Předplatné · od 4 490 Kč měsíčně“.
