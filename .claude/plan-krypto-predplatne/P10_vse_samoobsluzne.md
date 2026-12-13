@@ -33,8 +33,8 @@ Dnešní `split_booking_moto_swap` (`20261112a03_swap_card_rounding.sql`) zkrát
 - Zamítnutí `sub_too_long` vždy nabídne tlačítko **„Přejít na vyšší tarif“** (když by vyšší tarif délku dovolil; upgrade je samoobslužný a platí hned) a u nové rezervace „Pokračovat za běžnou cenu“.
 - **Volitelně (jen po výslovném „ano“ majitele, fáze P‑E): dny navíc za běžnou cenu.** Prodloužení konce nad limit → cena = ceník za dny navíc (`_moto_dayprice_sum`, bez slev a věrnosti), platba kartou dnešní cestou `extension`; zápis po zaplacení přes `subscription_change_booking(…, p_paid, p_payment_ref)` (služba): `end_date`, `total_price += částka`, nové sloupce `subscription_extra_days`, `subscription_extra_paid`. Limit délky se počítá jen z dnů zdarma; pauza od skutečného vrácení; kolize s další výpůjčkou z předplatného → zamítnout s výzvou ji nejdřív posunout. Zkrácení: nejdřív se odebírají placené dny, vratka podle pravidel zkrácení běžné rezervace (před návrhem přečíst `shorten_booking_with_refund` a pravidlo předložit majiteli).
 
-## 4a. Předávací protokol si zákazník podepíše sám — v appce i na webu
-U přistavení ze samoobslužné pobočky jde podpis třemi cestami: ve Velínu na zařízení obsluhy, v appce, na webu (P9b §3 kroky 6 a 8). Web dnes podpis protokolu neumí vůbec → nová stránka pod `/upravit-rezervaci`, která platí i pro běžnou samoobslužnou rezervaci (stejné RPC stavu, stejná edge funkce jako appka).
+## 4a. Výjimka: předávací protokol u přistavení
+Podepisuje se JEN ve Velínu při předání (rozhodnutí majitele 2026-12-13, P9b §3) — ne v appce, ne na webu. Obsluha je u předání osobně, takže to žádné telefonáty nevyvolá. Podpis protokolu na webu se nezavádí.
 
 ## 5. Zamítnutí → další samoobslužný krok (doplňuje tabulku P3 §0)
 | Kód | Tlačítko / krok |

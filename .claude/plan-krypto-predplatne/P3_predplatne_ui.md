@@ -41,9 +41,6 @@ Přihlášený předplatitel: po výběru motorky a termínu `subscription_check
 - **Odstoupit od smlouvy** (jen prvních 14 dnů): náhled „zaplatíte X Kč za Y dnů, vrátíme Z Kč“ → u převodu pole pro číslo účtu, u krypta odkaz na zadání adresy → potvrzení.
 Úpravy jednotlivých výpůjček z předplatného: stávající obrazovky úprav (`js/pages-upravit-rezervaci*.js` — posun, zkrácení / prodloužení, výměna, výbava, zrušení) volají stejné RPC jako dnes; server je sám předá `subscription_change_booking` (P2 §4). Web jen: zobrazí doplatek 0 Kč, hlášku pravidla, skryje platební krok a PŘÍMÉ zápisy do `bookings` pro tyto rezervace nahradí voláním RPC (jinak je pojistka odmítne). Kolize po pozdním vrácení: karta se třemi volbami (přesunout · zrušit · za běžnou cenu).
 
-### 1.5a Podpis předávacího protokolu na webu (P9b, P10 §4a)
-Nová stránka pod `/upravit-rezervaci` (přihlášený zákazník): stav z `get_handover_protocol_state`, formulář (u přistavení předvyplněný obsluhou), podpis prstem na plátně, odeslání do edge `submit-handover-protocol` (mode `customer`). Nové soubory `js/pages-protokol.js`, `css/protokol.css`; do stávajícího JS jen odkaz.
-
 ### 1.6 Doprava pro předplatitele (P9)
 U KAŽDÉ rezervace přihlášeného předplatitele (i běžně placené): cena dopravy po slevě s přeškrtnutou běžnou cenou, po vytvoření rezervace `apply_subscriber_delivery` a platba serverové částky; adresy dopravy jen v České republice (pro všechny zákazníky); při zapnuté části B může předplatitel zvolit dopravu i u motorky ze samoobslužné pobočky a vzdálenost se počítá od pobočky motorky. Stejné zásady platí v appce.
 

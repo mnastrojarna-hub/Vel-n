@@ -67,7 +67,7 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - Obsluha přijede na kiosek, zadá kódy rezervace (má je), vezme výbavu a motorku a protokol na kiosku vykliká. Rezervace se aktivuje AŽ když zákazník podepíše předávací protokol ve Velínu — stejně jako na pobočce s obsluhou (nadiktuje kód, podepíše se); protokol je už předvyplněný z kiosku → `P9b`. Kiosk se nemění.
 
 ## Rozhodnutí majitele 2026-12-13 (šesté kolo) — vše samoobslužně
-- „Chci, aby všechno šlo v samoobsluze, jak na webu, tak v aplikaci.“ Žádná cesta zákazníka nesmí končit výzvou volat / psát → `P10` (úprava místa a přistavení, výměna motorky i na část výpůjčky, rezervace do dalšího období, tlačítko dalšího kroku u každého zamítnutí). Postup předání u přistavení ze samoobslužné pobočky (P9b) majitel potvrdil, s jednou změnou: zákazník si protokol může podepsat i sám v appce a na webu (ne jen na zařízení obsluhy).
+- „Chci, aby všechno šlo v samoobsluze, jak na webu, tak v aplikaci.“ Žádná cesta zákazníka nesmí končit výzvou volat / psát → `P10` (úprava místa a přistavení, výměna motorky i na část výpůjčky, rezervace do dalšího období, tlačítko dalšího kroku u každého zamítnutí). Postup předání u přistavení ze samoobslužné pobočky (P9b) majitel potvrdil: protokol se podepisuje JEN ve Velínu při předání (ne v appce, ne na webu).
 
 ## Stav (odškrtávej)
 - [ ] K-1 SQL návrh odeslán majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
