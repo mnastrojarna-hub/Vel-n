@@ -5,7 +5,7 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 ## Pořadí čtení
 1. `README.md` (tento soubor) — pravidla, fáze, rozhodnutí, stav.
 2. Krypto (připraveno k provedení): `K1_krypto_navrh.md` → `K2_krypto_sql.md` → `K3_krypto_edge.md` → `K4_krypto_velin_vratky.md` → `K5_krypto_web.md` → `K6_krypto_appka.md` → `K7_krypto_testy_spusteni.md`.
-3. Předplatné (připraveno k provedení po rozhodnutích majitele 2026-12-13; zbylé otázky s výchozími volbami v `P4` §2): `P1_predplatne_navrh.md` (pravidla a rozhodnutí) → `P2_predplatne_backend.md` (databáze, pojistky) → `P2b_predplatne_edge_stripe.md` (edge, Stripe, výpočty) → `P3_predplatne_ui.md` (web, appka, Velín) → `P4_predplatne_otazky_rizika.md` → `P5a_smlouva_cast1.md` + `P5b_smlouva_cast2.md` (smlouva pro advokáta) → `P6_emaily.md` → `P7_letak_texty.md` (stránka, srovnání, leták) → `P8_predplatne_postup_testy.md` (postup, zkoušky, spuštění) → `P9_doprava_predplatitele.md` (sleva na dopravu, jen ČR) → `P9b_doprava_samoobsluha.md` (doprava ze samoobslužných poboček — postup předání přes kiosk a Velín) → `P10_vse_samoobsluzne.md` (vše samoobslužně: úprava přistavení, výměna motorky, další období; má přednost před staršími formulacemi).
+3. Předplatné (připraveno k provedení po rozhodnutích majitele 2026-12-13; zbylé otázky s výchozími volbami v `P4` §2): `P1_predplatne_navrh.md` (pravidla a rozhodnutí) → `P2_predplatne_backend.md` (databáze, pojistky) → `P2b_predplatne_edge_stripe.md` (edge, Stripe, výpočty) → `P3_predplatne_ui.md` (web, appka, Velín) → `P4_predplatne_otazky_rizika.md` → `P5a_smlouva_cast1.md` + `P5b_smlouva_cast2.md` (smlouva pro advokáta) → `P6_emaily.md` → `P7_letak_texty.md` (stránka, srovnání, leták) → `P8_predplatne_postup_testy.md` (postup, zkoušky, spuštění) → `P9_doprava_predplatitele.md` (sleva na dopravu, jen ČR) → `P9b_doprava_samoobsluha.md` (doprava ze samoobslužných poboček — postup předání přes kiosk a Velín) → `P10_vse_samoobsluzne.md` (vše samoobslužně: úprava přistavení, výměna motorky, další období; má přednost před staršími formulacemi). → **`P11a_kontrola_kombinaci.md` + `P11b_kontrola_kombinaci.md` (kontrola kombinací proti kódu 2026-12-13 — ZÁVAZNÉ opravy, mají přednost před VŠEMI soubory P1–P10; čti je před každou fází P a u každé fáze je zapracuj)**.
 
 ## Závazná pravidla (výtah z `/CLAUDE.md` + doplnění pro tento úkol)
 - Na začátku KAŽDÉ session: přečti `/CLAUDE.md`, příslušné části `SUPABASE_BACKEND_STATE_1–6.md` (grepem — jsou obrovské) a zkontroluj otevřená issues `sql-deploy-failed` / `backup-failed` (`gh api`, REST).
@@ -76,6 +76,9 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - Rezervace do dalšího roku: ano.
 - Každá hláška: proč to nejde, jak postupovat, tlačítko na další krok a „Zpět“.
 
+## Kontrola kombinací 2026-12-13
+- Pět nezávislých kontrol proti kódu (vytvoření, úpravy, peníze a zprávy, samoobsluha s dopravou, život předplatného) → `P11a`/`P11b`. Otevřené rozhodnutí majitele: vozík u výpůjčky z předplatného (P11b §8).
+
 ## Stav (odškrtávej)
 - [ ] K-1 SQL návrh odeslán majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
 - [ ] K-2 edge jádro · [ ] testy Deno zelené
@@ -88,4 +91,5 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - [ ] P-2 edge + Stripe (majitel nastavil Stripe) · [ ] P-3 Velín · [ ] P-4 web (zip majiteli) · [ ] P-5 appka 5.0.5
 - [ ] P-D doprava část A · [ ] část B (návrh majiteli, zkouška na pobočce, vypínač)
 - [ ] P-S vše samoobslužně (P10) · [ ] P-E dny navíc za běžnou cenu (povinné)
+- [ ] P-K opravy z P11a/P11b zapracované (každá se zkouškou z P11b §9)
 - [ ] P-6 protokol zkoušek (15 bodů) · [ ] advokát schválil smlouvu · [ ] P-7 zapnutí
