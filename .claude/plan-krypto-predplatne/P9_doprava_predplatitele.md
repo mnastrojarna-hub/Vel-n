@@ -22,18 +22,7 @@ Rozhodnutí majitele 2026-12-13 (čtvrté kolo): **R22** sleva na dopravu platí
 - Doklady a e‑maily: řádek dopravy ukazuje cenu po slevě; text „sleva pro předplatitele“ v potvrzení rezervace (proměnná, ne nový doklad).
 
 ## 3. Část B — doprava ze samoobslužných poboček pro předplatitele
-Samostatný vypínač `app_settings.subscription.self_service_delivery` (výchozí `false`) — část B se zapne až po vlastních zkouškách na pobočce; část A funguje i bez ní.
-**3.1 Kdo smí:** zákazník s předplatným ve stavu `active` (u výpůjčky z předplatného i u běžně placené). Klienti: místo samotného `flagEnabled` podmínka „globální přepínač NEBO `benefits.self_service_delivery`“ na všech místech z §1. Server: do `apply_subscriber_delivery` a `apply_subscription_to_booking` kontrola; navíc nová úzká pojistka jen pro ZÁKAZNICKÉ zápisy (rozpoznání převezmi z `_guard_booking_delivery`): přidání strany dopravy k motorce ze samoobslužné pobočky bez nároku → výjimka `self_service_no_delivery`. Už existující rezervace a zápisy obsluhy se nedotýkat.
-**3.2 Odkud se počítá vzdálenost:** od POBOČKY MOTORKY (souřadnice / adresa z tabulky `branches` — ověř sloupce), ne od Mezné. Web: `MG._BRANCH_FROM_ADDRESS` → adresa pobočky vybrané motorky; appka: `routeKmFromBranch` se souřadnicemi pobočky; pro Meznou zůstávají dnešní hodnoty beze změny. (SQL podlaha se v první verzi nemění — viz §2.)
-**3.3 Chování — zásada „strana s dopravou se chová jako pobočka s obsluhou“:**
-| Případ | Převzetí | Vrácení | Kódy zákazníkovi | Protokol a aktivace | Dokončení |
-|---|---|---|---|---|---|
-| A | přistavení | sám na pobočce (kiosk) | jen kód kóje (+ brány) s textem „budete ho potřebovat až při vracení“; žádný kód šatny | s obsluhou při předání (Velín, elektronický protokol) → aktivace jeho podpisem | kiosk automaticky jako dnes |
-| B | sám na pobočce (kiosk) | odvoz z adresy | jako dnes (šatna → protokol → motorka) | na kiosku jako dnes | obsluha „Přijmout zpět“ ve Velínu |
-| C | přistavení | odvoz | žádné | s obsluhou | obsluha ve Velínu |
-Obsluha si motorku z kóje vydá a vrátí dočasným kódem z Velínu (`admin_issue_temp_door_code`) — ne servisním otevřením (to spouští poplach „dveře bez kódu“). Výbavu veze obsluha s motorkou.
-**3.4 Co se musí upravit** (každou funkci z POSLEDNÍ definice; změna = jen větev „samoobslužná pobočka + doprava na dané straně“): `_gate_obsluzna_activation` (držet `reserved` do podpisu protokolu jako u obsluhy, případy A a C), `auto_activate_reserved_bookings` (tyto rezervace neaktivovat samo), `get_handover_protocol_state` (`can_fill = false` při přistavení — podepisuje se s obsluhou), `_booking_needs_locker` (bez šatny při přistavení), texty a rozesílka kódů (`auto_generate_door_codes`, `_door_codes_notify`, `_gate_procedure_msg`, `send_door_codes_email`: A = text o vrácení, C = neposílat), Velín `CheckInModal.jsx` + `QuickCheckInModal.jsx` (předání jako u obsluhy), `PickupsReturns.jsx` (🚚 i pro samoobsluhu + připomínka „vydat dočasný kód“), denní přehled nevyzvednutých. Kiosk (`raspberry/motogo-box`) se NEMĚNÍ; ověř jen, že offline seznam kódů (`kiosk_sync_config`) s takovou rezervací nic nerozbije.
-**3.5 Postup:** nejdřív krátký návrh chování (tabulka výše + přesné změny funkcí) poslat majiteli k odsouhlasení, pak SQL návrh, pak zkouška na skutečné pobočce se všemi třemi případy; teprve potom zapnout vypínač.
+Celá část B je v **`P9b_doprava_samoobsluha.md`** (kdo smí, odkud se počítá vzdálenost, postup předání podle majitele — obsluha vydá motorku na kiosku kódy rezervace a protokol tam předvyplní, rezervace se aktivuje až podpisem zákazníka ve Velínu —, změny funkcí, vrácení, okrajové případy, zkoušky). Vlastní vypínač `app_settings.subscription.self_service_delivery` (výchozí `false`); část A funguje i bez ní.
 
 ## 4. Jen Česká republika (R22)
 - Klienti: výběr adresy dopravy jen v ČR pro VŠECHNY zákazníky — web našeptávač doplnit o stejné omezení, jaké má appka; u výběru na mapě / z GPS ověřit stát zpětným dohledáním adresy a mimo ČR ukázat „Přistavení je možné jen v České republice“.
@@ -44,13 +33,13 @@ Obsluha si motorku z kóje vydá a vrátí dočasným kódem z Velínu (`admin_i
 `subscription_plans.delivery_km_rate`, `delivery_base_fee` (P2 §1) + kopie na `subscriptions`; `app_settings.subscription.self_service_delivery` (bool), `cz_only` (bool, výchozí true). Velín → Předplatné → Tarify a nastavení.
 
 ## 6. Zkoušky
-1. Předplatitel každého tarifu: běžně placená rezervace s přistavením → cena dopravy 30 / 20 / 10 Kč za km, zbytek ceny beze změny; ne‑předplatitel → 40 Kč (web i appka). 2. Výpůjčka z předplatného s přistavením → platí se jen doprava po slevě. 3. Pozastavené předplatné → bez slevy. 4. Adresa mimo ČR → nejde vybrat. 5. Web (řádky `booking_extras`) i appka (`delivery_fee`), jedna i dvě strany, zaokrouhlení. 6. Rezervace se slevou → úprava dopravy nabídne jen kontakt na obsluhu; úprava termínu funguje. 7. Část B vypnutá → samoobsluha bez dopravy jako dnes (i pro předplatitele). 8. Část B zapnutá: případy A, B, C na skutečné pobočce — kódy, protokol, aktivace, vrácení, žádný planý poplach; ne‑předplatitel dopravu ze samoobsluhy objednat nemůže (klient ani přímý zápis). 9. Regrese: doprava z Mezné pro ne‑předplatitele beze změny (cena, úpravy, vratky).
+1. Předplatitel každého tarifu: běžně placená rezervace s přistavením → cena dopravy 30 / 20 / 10 Kč za km, zbytek ceny beze změny; ne‑předplatitel → 40 Kč (web i appka). 2. Výpůjčka z předplatného s přistavením → platí se jen doprava po slevě. 3. Pozastavené předplatné → bez slevy. 4. Adresa mimo ČR → nejde vybrat. 5. Web (řádky `booking_extras`) i appka (`delivery_fee`), jedna i dvě strany, zaokrouhlení. 6. Rezervace se slevou → úprava dopravy nabídne jen kontakt na obsluhu; úprava termínu funguje. 7. Část B vypnutá → samoobsluha bez dopravy jako dnes (i pro předplatitele). 8. Část B zapnutá: zkoušky podle P9b §6 na skutečné pobočce. 9. Regrese: doprava z Mezné pro ne‑předplatitele beze změny (cena, úpravy, vratky).
 
 ## 7. Rizika
 | Riziko | Ošetření |
 |---|---|
 | Zásah do citlivé pojistky dopravy a jádra úprav (incidenty 10/2026) | první verze je NEMĚNÍ; úprava dopravy u zlevněných rezervací jen přes obsluhu |
-| Samoobsluha + doprava rozbije kódy / aktivaci / kiosk | samostatná část B s vypínačem, návrh předem majiteli, zkouška na pobočce |
+| Samoobsluha + doprava rozbije kódy / aktivaci / kiosk | samostatná část B (P9b) s vypínačem, kiosk beze změny, návrh předem majiteli, zkouška na pobočce |
 | Cena počítaná od Mezné u motorky z jiné pobočky | výchozí bod = pobočka motorky (§3.2) |
 | Sleva pro někoho, kdo předplatitel není | slevu zapisuje jen server podle stavu předplatného |
 | Starší appka | slevu nepřizná a dopravu ze samoobsluhy nenabídne — nic se nerozbije; povinná verze 5.0.5 |

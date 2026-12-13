@@ -33,7 +33,7 @@ Stránka, koupě, čerpání v rezervaci, správa v „Upravit rezervaci“, men
 Oba stromy; starý i nový vzhled. **Hotovo, když:** `flutter analyze` 0 chyb a testy zelené v Android stromu, iOS ověřen na kopii mimo repo, `diff -rq` = 20 řádků, vypnutý přepínač = žádná viditelná změna, verze zvednutá v obou `pubspec.yaml`; dopsat výjimku do `DESIGN_V22.md` / CLAUDE.md („5.0.5 — rozhodnutí majitele 2026-12-13“: platba kryptoměnou, předplatné, tlačítko na Domů, Spravovat předplatné).
 
 ## P‑D Doprava pro předplatitele (`P9`)
-Část A (sleva na cenu za km, jen ČR) se dělá spolu s P‑1 až P‑5 — SQL v souboru B, klienti ve webu a appce. Část B (doprava ze samoobslužných poboček) je samostatná: nejdřív návrh chování majiteli (P9 §3.5), pak SQL a Velín, zkouška na skutečné pobočce; zapíná se vlastním vypínačem až po ní. **Hotovo, když:** P9 §6 body 1–7 a 9 (část A), resp. bod 8 (část B) mají zapsaný výsledek.
+Část A (sleva na cenu za km, jen ČR) se dělá spolu s P‑1 až P‑5 — SQL v souboru B, klienti ve webu a appce. Část B (doprava ze samoobslužných poboček) je samostatná: celá je v `P9b` — nejdřív návrh majiteli (P9b §6), pak SQL, edge a Velín (kiosk se nemění), zkouška na skutečné pobočce; zapíná se vlastním vypínačem až po ní. **Hotovo, když:** P9 §6 body 1–7 a 9 (část A), resp. zkoušky P9b §6 (část B) mají zapsaný výsledek.
 
 ## P‑6 Zkoušky (protokol — každý bod zapsat s výsledkem)
 Tichý režim: přepínače vypnuté, nabídku vidí jen admin a účty z neveřejné tabulky `subscription_testers` (`app_settings` je veřejně čitelné — seznam účtů tam nepatří). Stripe nejdřív v testovacím režimu, nakonec jedna ostrá koupě nejlevnějšího tarifu s následným odstoupením.

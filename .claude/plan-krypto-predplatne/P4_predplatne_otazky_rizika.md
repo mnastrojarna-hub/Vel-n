@@ -15,9 +15,11 @@ Platí se 12 měsíců i přes zimu · samo se obnovuje, minimální doba rok ·
 | 4 | Bez „chci čerpat hned“ běží 12 měsíců už od zaplacení. | Jinak by se rozešly dny plateb a konec období. |
 | 5 | Vzdálenost dopravy ze samoobslužné pobočky se počítá od POBOČKY MOTORKY, ne od Mezné (dnes se vše počítá od Mezné). | Jinak by cena neodpovídala skutečné cestě. |
 | 6 | Dopravu ze samoobslužné pobočky smí předplatitel objednat i u své běžně placené výpůjčky. | Majitel řekl „díky předplatnému“; výhoda je vázaná na zákazníka. |
-| 7 | Doprava ze samoobslužných poboček (P9 část B) má vlastní vypínač a zapne se až po zkoušce na pobočce; předplatné lze spustit i bez ní. | Zasahuje do kódů dveří, protokolu a aktivace — nejcitlivější část systému. |
+| 7 | Doprava ze samoobslužných poboček (P9b) má vlastní vypínač a zapne se až po zkoušce na pobočce; předplatné lze spustit i bez ní. | Zasahuje do kódů dveří, protokolu a aktivace — nejcitlivější část systému. |
 | 8 | Úprava dopravy u rezervace se slevou jde v první verzi jen přes obsluhu. | Pojistka dopravy a jádro úprav počítají se 40 Kč/km a po incidentech z 10/2026 se do nich v první verzi nezasahuje. |
 | 9 | Výběr adresy dopravy se omezí na Českou republiku pro všechny zákazníky (appka to při hledání adresy dělá už dnes, web ne). | „Doprava platí jen po ČR.“ |
+| 10 | Odvoz z adresy u motorky ze samoobslužné pobočky: obsluha u zákazníka ve Velínu „Přijmout zpět“ jako na pobočce s obsluhou, motorku pak uloží do kóje krátkodobým kódem z Velínu. | Majitel popsal jen předání; čas vrácení má být okamžik převzetí od zákazníka. |
+| 11 | Nový postup předání platí pro každou rezervaci „samoobslužná pobočka + přistavení“, i založenou obsluhou pro ne‑předplatitele. | Postup předání musí být jeden. |
 
 ## 3. Co první verze vědomě neumí (P1 §11)
 Výměnu motorky jen na část výpůjčky samoobslužně · prodloužení nad limit tarifu jako „část zdarma + část placená“ · rezervaci přes hranici období před obnovením · samoobslužnou změnu přistavení po vytvoření rezervace · předplatné pro firmy. Vše jde řešit přes obsluhu ve Velínu; doplnit lze v další etapě.
