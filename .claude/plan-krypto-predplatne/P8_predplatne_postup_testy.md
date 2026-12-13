@@ -36,7 +36,7 @@ Oba stromy; starý i nový vzhled. **Hotovo, když:** `flutter analyze` 0 chyb a
 Část A (sleva na cenu za km, jen ČR) se dělá spolu s P‑1 až P‑5 — SQL v souboru B, klienti ve webu a appce. Část B (doprava ze samoobslužných poboček) je samostatná: celá je v `P9b` — nejdřív návrh majiteli (P9b §6), pak SQL, edge a Velín (kiosk se nemění), zkouška na skutečné pobočce; zapíná se vlastním vypínačem až po ní. **Hotovo, když:** P9 §6 body 1–7 a 9 (část A), resp. zkoušky P9b §6 (část B) mají zapsaný výsledek.
 
 ## P‑S Vše samoobslužně (`P10`)
-Dělá se spolu s P‑2 až P‑5 (SQL do souborů B a C, klienti ve webu a appce): úprava místa / přistavení u rezervací s podmínkami předplatitele, výměna motorky na část výpůjčky, rezervace do dalšího období, tlačítka dalšího kroku u každého zamítnutí. Fáze P‑E (dny navíc za běžnou cenu) jen po výslovném „ano“ majitele. **Hotovo, když:** zkoušky P10 §6 mají zapsaný výsledek a v textech není žádná výzva volat / psát.
+Dělá se spolu s P‑2 až P‑5 (SQL do souborů B a C, klienti ve webu a appce): úprava místa / přistavení u rezervací s podmínkami předplatitele, výměna motorky na část výpůjčky, rezervace do dalšího období, tlačítka dalšího kroku u každého zamítnutí. Fáze P‑E (dny navíc za běžnou cenu, P10 §4) je POVINNÁ — majitel potvrdil 2026-12-13. **Hotovo, když:** zkoušky P10 §6 mají zapsaný výsledek a v textech není žádná výzva volat / psát.
 
 ## P‑6 Zkoušky (protokol — každý bod zapsat s výsledkem)
 Tichý režim: přepínače vypnuté, nabídku vidí jen admin a účty z neveřejné tabulky `subscription_testers` (`app_settings` je veřejně čitelné — seznam účtů tam nepatří). Stripe nejdřív v testovacím režimu, nakonec jedna ostrá koupě nejlevnějšího tarifu s následným odstoupením.

@@ -69,6 +69,13 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 ## Rozhodnutí majitele 2026-12-13 (šesté kolo) — vše samoobslužně
 - „Chci, aby všechno šlo v samoobsluze, jak na webu, tak v aplikaci.“ Žádná cesta zákazníka nesmí končit výzvou volat / psát → `P10` (úprava místa a přistavení, výměna motorky i na část výpůjčky, rezervace do dalšího období, tlačítko dalšího kroku u každého zamítnutí). Postup předání u přistavení ze samoobslužné pobočky (P9b) majitel potvrdil: protokol se podepisuje JEN ve Velínu při předání (ne v appce, ne na webu).
 
+## Rozhodnutí majitele 2026-12-13 (sedmé kolo)
+- Den navíc nad limit tarifu si zákazník normálně doplatí v úpravě rezervace (web i appka), je‑li motorka volná — primární cesta; druhá možnost je vyšší tarif (P10 §4, fáze P‑E povinná).
+- Změna místa samoobslužně i u zlevněné dopravy, pro přistavení i odvoz; sleva platí i na dopravu přidanou později.
+- Výměna motorky za 0 Kč, dokud součet dnů nepřekročí limit tarifu.
+- Rezervace do dalšího roku: ano.
+- Každá hláška: proč to nejde, jak postupovat, tlačítko na další krok a „Zpět“.
+
 ## Stav (odškrtávej)
 - [ ] K-1 SQL návrh odeslán majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
 - [ ] K-2 edge jádro · [ ] testy Deno zelené
@@ -80,5 +87,5 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - [ ] P-0 příprava a ověření · [ ] P-1 SQL návrh majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
 - [ ] P-2 edge + Stripe (majitel nastavil Stripe) · [ ] P-3 Velín · [ ] P-4 web (zip majiteli) · [ ] P-5 appka 5.0.5
 - [ ] P-D doprava část A · [ ] část B (návrh majiteli, zkouška na pobočce, vypínač)
-- [ ] P-S vše samoobslužně (P10) · [ ] P-E dny navíc za běžnou cenu (jen po „ano“ majitele)
+- [ ] P-S vše samoobslužně (P10) · [ ] P-E dny navíc za běžnou cenu (povinné)
 - [ ] P-6 protokol zkoušek (15 bodů) · [ ] advokát schválil smlouvu · [ ] P-7 zapnutí

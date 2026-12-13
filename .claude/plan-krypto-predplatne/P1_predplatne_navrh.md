@@ -83,6 +83,5 @@ Výpůjčky z předplatného zákazníka = jeho rezervace se `subscription_id` v
 `feature_flags`: `subscription_web`, `subscription_app`, `subscription_app_ios` (výchozí vypnuto; vypnutí skryje jen prodej, stávající předplatitelé čerpají dál). Před zapnutím zvednout povinnou verzi appky na 5.0.5 (`Motogo-app-main/POVINNE_AKTUALIZACE.md`) — starší appka rezervaci z předplatného neumí upravit.
 
 ## 11. Co první verze vědomě NEUMÍ (říct majiteli)
-1. Prodloužení nad limit tarifu jako „dny navíc za běžnou cenu“ — systém nabídne přechod na vyšší tarif; placené dny navíc jsou připravené jako volitelná fáze P‑E a dělají se jen po výslovném „ano“ majitele (P10 §4).
-2. Předplatné pro firmy, darování, více předplatných na účet.
-Vše ostatní jde samoobslužně (R28): výměna motorky i na část výpůjčky, změna místa a přistavení, rezervace do dalšího období — viz P10.
+1. Předplatné pro firmy, darování, více předplatných na účet.
+Vše ostatní jde samoobslužně (R28): dny navíc nad limit tarifu za běžnou cenu (primární cesta, P10 §4), výměna motorky i na část výpůjčky (0 Kč do limitu dnů), změna místa a přistavení, rezervace do dalšího období — viz P10.

@@ -4,7 +4,8 @@
 
 **Závazná zásada:** žádná cesta zákazníka nesmí skončit textem „zavolejte / napište nám“. Každé zamítnutí = důvod + tlačítko na další samoobslužný krok. Kódy `sub_change_via_support` a `sub_swap_via_support` se RUŠÍ. Tento soubor má přednost před staršími formulacemi v P1–P9, kde by si odporovaly.
 
-## 1. Úprava místa / přistavení samoobslužně (všechny rezervace s podmínkami předplatitele)
+## 1. Úprava místa / přistavení i odvozu samoobslužně (všechny rezervace s podmínkami předplatitele)
+Platí pro OBĚ strany — přistavení (převzetí) i odvoz (vrácení) — a pro dopravu přidanou později (sleva se uplatní i na ni). Potvrzeno majitelem 2026-12-13.
 ### 1.1 Proč to dnes nejde samo
 Podlaha ceny `_delivery_fee_floor(lat, lng, tolerance)` (`20261001d_location_change_fee_guard.sql:64`) má natvrdo 1 000 Kč + 40 Kč/km od Mezné a volá ji pojistka `_delivery_guard_violation` (`20261001e`) i jádro úprav (`20261023e_refund_unify_c_core.sql:396–447`, celkem ~12 míst). U zlevněné dopravy (30/20/10 Kč) nebo u motorky z jiné pobočky by pojistka poctivou úpravu odmítla.
 ### 1.2 Řešení: podmínky dopravy nese rezervace, podlaha je čte z kontextu
@@ -22,26 +23,27 @@ Podlaha ceny `_delivery_fee_floor(lat, lng, tolerance)` (`20261001d_location_cha
 ## 2. Výměna motorky na část výpůjčky (dnešní „rozdělení rezervace“)
 Dnešní `split_booking_moto_swap` (`20261112a03_swap_card_rounding.sql`) zkrátí rezervaci A a založí navazující B (`continues_booking_id`), ceny bere z ceníku — pro předplatné nepoužitelné, proto vlastní funkce (originál se nemění, jen dostane na začátek předání):
 - **`subscription_swap_moto(p_booking_id, p_new_moto_id, p_swap_date, p_swap_time, p_dry_run)`** — vlastník nebo admin. Výměna od prvního dne nevyzvednuté rezervace = `subscription_change_booking`. Jinak rozdělení: stejné kontroly jako originál (stav, den v rozsahu, `already_split`, řidičské oprávnění, dostupnost, vozík) + nová motorka musí vyhovět tarifu (`_subscription_check` pro B). Zápis s příznakem: A zkrátit; B vložit se stejnými poli jako originál, ale `total_price = 0`, `payment_status = 'paid'`, `subscription_id`, `subscription_list_price` (ceník B), doprava zůstává na A; `subscription_list_price` A snížit o odebrané dny. Navazující kroky (historie, kódy, e‑maily, dokumenty) STEJNĚ jako originál. Návrat ve tvaru originálu s `net = 0` → klienti nic neplatí.
-- **Řetěz = jedna výpůjčka:** `_subscription_check` bere rezervace spojené přes `continues_booking_id` jako jednu výpůjčku (délka = součet, pauza od vrácení poslední části, do počtu budoucích se počítá jednou).
+- **Řetěz = jedna výpůjčka:** `_subscription_check` bere rezervace spojené přes `continues_booking_id` jako jednu výpůjčku (délka = součet, pauza od vrácení poslední části, do počtu budoucích se počítá jednou). Výměna je za 0 Kč, dokud součet dnů nepřekročí limit tarifu (příklad majitele: START — 1 den jedna motorka, vrátí, 2. den jiná motorka = 2 dny, v pořádku); nad limit platí §4 (dny navíc za běžnou cenu).
 
 ## 3. Rezervace do dalšího období
 - Se zapnutým obnovením (`auto_renew`, stav `active`, bez dluhu po splatnosti) smí výpůjčka ležet i za koncem období, nejvýš `renewal_booking_days` (výchozí 60) po `ends_at`. Posuzuje se podle tarifu, který bude platit po obnovení (`next_plan_code`, jinak dnešní).
 - Tyto rezervace jsou podmíněné zaplacením dalšího období: zákazník to vidí u rezervace („platí po obnovení předplatného dne …“). Vypíná‑li obnovení, ukáže se seznam dotčených rezervací a potvrzením se zdarma zruší. Neprojde‑li stržení, v upozornění je seznam ohrožených rezervací; nezaplacená rezervace se ruší 24 h před začátkem (`dunning.cancel_booking_hours_before`), zbylé při ukončení smlouvy — vždy zdarma, s e‑mailem a bez započtení do pauzy.
 - Při obnovení se rezervace nového období ověří proti novým parametrům; nevyhovující → stávající postup `subscription_conflict` (P2).
 
-## 4. Prodloužení nad limit tarifu
-- Zamítnutí `sub_too_long` vždy nabídne tlačítko **„Přejít na vyšší tarif“** (když by vyšší tarif délku dovolil; upgrade je samoobslužný a platí hned) a u nové rezervace „Pokračovat za běžnou cenu“.
-- **Volitelně (jen po výslovném „ano“ majitele, fáze P‑E): dny navíc za běžnou cenu.** Prodloužení konce nad limit → cena = ceník za dny navíc (`_moto_dayprice_sum`, bez slev a věrnosti), platba kartou dnešní cestou `extension`; zápis po zaplacení přes `subscription_change_booking(…, p_paid, p_payment_ref)` (služba): `end_date`, `total_price += částka`, nové sloupce `subscription_extra_days`, `subscription_extra_paid`. Limit délky se počítá jen z dnů zdarma; pauza od skutečného vrácení; kolize s další výpůjčkou z předplatného → zamítnout s výzvou ji nejdřív posunout. Zkrácení: nejdřív se odebírají placené dny, vratka podle pravidel zkrácení běžné rezervace (před návrhem přečíst `shorten_booking_with_refund` a pravidlo předložit majiteli).
+## 4. Prodloužení nad limit tarifu (majitel 2026-12-13: „pokud chce den navíc, tak si ho normálně zaplatí“)
+- **PRIMÁRNÍ cesta = dny navíc za běžnou cenu** (povinná součást, fáze P‑E): zákazník v úpravě rezervace na webu i v appce prodlouží konec, dny nad limit tarifu si doplatí — jen když je motorka volná (dnešní kontrola dostupnosti). Druhá možnost ve stejné hlášce: „Přejít na vyšší tarif“ (když by vyšší tarif délku dovolil; upgrade je samoobslužný a platí hned). U nové rezervace nad limit totéž: dny do limitu zdarma, zbytek za běžnou cenu, nebo vyšší tarif, nebo celá za běžnou cenu.
+- **Provedení:** Prodloužení konce nad limit → cena = ceník za dny navíc (`_moto_dayprice_sum`, bez slev a věrnosti), platba kartou dnešní cestou `extension`; zápis po zaplacení přes `subscription_change_booking(…, p_paid, p_payment_ref)` (služba): `end_date`, `total_price += částka`, nové sloupce `subscription_extra_days`, `subscription_extra_paid`. Limit délky se počítá jen z dnů zdarma; pauza od skutečného vrácení; kolize s další výpůjčkou z předplatného → zamítnout s výzvou ji nejdřív posunout. Zkrácení: nejdřív se odebírají placené dny, vratka podle pravidel zkrácení běžné rezervace (před návrhem přečíst `shorten_booking_with_refund` a pravidlo předložit majiteli).
 
 ## 4a. Výjimka: předávací protokol u přistavení
 Podepisuje se JEN ve Velínu při předání (rozhodnutí majitele 2026-12-13, P9b §3) — ne v appce, ne na webu. Obsluha je u předání osobně, takže to žádné telefonáty nevyvolá. Podpis protokolu na webu se nezavádí.
 
-## 5. Zamítnutí → další samoobslužný krok (doplňuje tabulku P3 §0)
+## 5. Zamítnutí → vysvětlení + další krok (doplňuje tabulku P3 §0)
+**Povinné u KAŽDÉ hlášky (majitel 2026-12-13):** (1) PROČ to nejde, srozumitelně a s konkrétními údaji (datum, počet dní, tarif); (2) JAK postupovat; (3) tlačítko na další krok A vždy tlačítko „Zpět“. U `sub_too_long` je prvním tlačítkem „Doplatit {n} dní za {cena} Kč“.
 | Kód | Tlačítko / krok |
 |---|---|
 | `sub_pause`, `sub_pause_between` | „Rezervovat od {datum}“ (předvyplní nejbližší možný termín) · „Pokračovat za běžnou cenu“ |
 | `sub_max_future` | „Moje rezervace“ |
-| `sub_too_long` | „Přejít na vyšší tarif“ · „Pokračovat za běžnou cenu“ |
+| `sub_too_long` | „Doplatit {n} dní za {cena} Kč“ · „Přejít na vyšší tarif“ · „Zpět“ |
 | `sub_branch` | „Přejít na tarif s touto pobočkou“ · „Pokračovat za běžnou cenu“ |
 | `sub_moto_unavailable`, `sub_conflict` | výběr jiného termínu / motorky |
 | `sub_payment_overdue`, `sub_card_failed` | „Zaplatit“ / „Změnit kartu“ |

@@ -22,7 +22,7 @@ Platí se 12 měsíců i přes zimu · samo se obnovuje, minimální doba rok ·
 | 11 | Nový postup předání platí pro každou rezervaci „samoobslužná pobočka + přistavení“, i založenou obsluhou pro ne‑předplatitele. | Postup předání musí být jeden. |
 
 ## 3. Co první verze vědomě neumí (P1 §11)
-Dny navíc nad limit tarifu za běžnou cenu (nabídne se přechod na vyšší tarif; placené dny jsou volitelná fáze P‑E po „ano“ majitele) · předplatné pro firmy. Vše ostatní jde samoobslužně (P10): výměna motorky i na část výpůjčky, změna místa a přistavení, rezervace do dalšího období.
+Předplatné pro firmy. Vše ostatní jde samoobslužně (P10): dny navíc nad limit za běžnou cenu, výměna motorky i na část výpůjčky, změna místa a přistavení, rezervace do dalšího období.
 
 ## 4. Připomínky, které zůstávají k úvaze (nic neblokují)
 1. START a STANDARD platí jen na samoobslužných pobočkách — stránka i shrnutí před platbou to říkají výslovně a ukazují aktuální seznam poboček.
