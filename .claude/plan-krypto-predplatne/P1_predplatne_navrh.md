@@ -1,75 +1,88 @@
-# P1 — Předplatné: první návrh řešení (NEPROVÁDĚT před odpověďmi majitele — viz P4)
+# P1 — MotoGo24 Předplatné: závazný návrh (po rozhodnutích majitele 2026-12-13)
 
-Zadání: „MotoGo24 – systém předplatného V1.2“ (majitel, 2026-12-13). Firma není plátce DPH → všechny ceny jsou konečné, slovo DPH se nikde neuvádí (kdyby se firma plátcem stala, upraví se texty a doklady).
+Zadání: „MotoGo24 – systém předplatného V1.2“ + odpovědi majitele z 13. 12. 2026. Firma není plátce DPH → slovo DPH se nikde neuvádí. Název služby: **MotoGo24 Předplatné** (slovo „klub“ zůstává věrnostnímu programu).
 
 ## 1. Tarify (výchozí hodnoty — vše nastavitelné ve Velínu, nic natvrdo v kódu)
 | | START | STANDARD | PREMIUM |
 |---|---|---|---|
-| Měsíčně | 4 490 Kč | 7 790 Kč | 16 890 Kč |
+| Měsíčně (12 splátek kartou) | 4 490 Kč | 7 790 Kč | 16 890 Kč |
 | 12 splátek celkem | 53 880 Kč | 93 480 Kč | 202 680 Kč |
 | Ročně najednou (−8 %) | 49 570 Kč | 86 002 Kč | 186 466 Kč |
-| Max. délka výpůjčky | 2 dny | 4 dny | 7 dní |
+| Nejdelší výpůjčka | 2 dny | 4 dny | 7 dní |
 | Povinná pauza | 9 dní | 9 dní | 7 dní |
 | Samoobslužné pobočky | ano | ano | ano |
 | Pobočky s obsluhou | ne | ne | ano |
-| Budoucí rezervace | 3 | 3 | 3 |
-Závazek 12 měsíců, bez zkušební doby, všechny motorky, neomezený počet výpůjček, bez poplatku za kilometry. Roční cena = `round(měsíční × 12 × (1 − sleva))`, sleva nastavitelná.
+| Budoucí rezervace / motorek současně | 3 / 1 | 3 / 1 | 3 / 1 |
+Roční cena = `round(měsíční × 12 × (1 − sleva))`. Všechny motorky (dle řidičského oprávnění), neomezený počet výpůjček, bez limitu kilometrů.
 
-## 2. Co průzkum kódu ukázal (určuje návrh)
-- **Dvě pobočky:** Mezná (`branches.type='obslužná'`) a Velké Němčice (`'samoobslužná'`). START a STANDARD tedy dnes znamenají „jen motorky z Velkých Němčic“. Pobočka rezervace = pobočka motorky (`motorcycles.branch_id`).
-- **Cena nemá jedno serverové místo:** web ji počítá v RPC `create_web_booking`, appka ji počítá sama a řádek do `bookings` vkládá přímo. → Nulová cena pronájmu se musí vynutit na serveru jinak než „klient pošle 0“.
-- **Rezervace za 0 Kč dnes projde jen se 100% kódem / poukazem** (`process-payment`: `isTrue100`, `floor-check.ts`, `_shared/free-verify.ts`); web navíc u nulové rezervace ověřuje kartu přes Stripe. → Potřeba větev „kryto předplatným“.
-- **Rezervace jsou po dnech** (`start_date`–`end_date` včetně, překryvy po dnech; časy vyzvednutí/vrácení jsou jen doplněk). Skutečné vrácení: `returned_at` / `actual_return_date` (kiosk, Velín „Přijmout zpět“, noční automatika).
-- Existuje hlídání „zákazník nemá dvě překrývající se rezervace“ (`check_user_booking_overlap`) → „nejvýš jedna motorka současně“ je už splněno.
-- Neexistuje: limit budoucích rezervací, pauza, maximální délka na serveru, opakované strhávání z karty (Stripe se dnes používá jen pro jednorázové platby), zákaznický účet na webu (jen přihlášení + stránka „Upravit rezervaci“).
-- Body věrnostního programu se počítají za dokončené rezervace (ne za zaplacenou částku) → výpůjčky z předplatného by je dnes přičítaly.
-- V appce už existuje „klub“ = věrnostní program („Můj klub“, karta klubu) → název „MotoGo24 klub“ pro předplatné by se pletl (otázka v P4).
+## 2. Rozhodnutí majitele (R1–R19) — NEMĚNIT bez jeho pokynu
+R1 Platí se celých 12 měsíců bez ohledu na zimní uzavírku (říct na stránce i ve smlouvě naplno). · R2 **Samo se obnovuje, minimální doba 1 rok** (výklad v §6; potvrdit s advokátem). · R3 Nevyužitá rezervace: pauza běží, jako by jel — žádný jiný postih. · R4 Pauza po celých dnech. · R5 Neplacení: upomínky → do 30 dnů po splatnosti vše běží → 3. upomínka + pozastavení → dalších 30 dnů na úhradu → zesplatnění zbytku roku; vymáhání ručně (§7). · R6 **U výpůjčky z předplatného se neplatí nic navíc**: nájem i výbava řidiče a spolujezdce zdarma (§5). · R7 Věrnostní body se z těchto výpůjček nepočítají. · R8 Ověření karty u nulové rezervace se nevyžaduje. · R9 Roční platba: karta, převod / QR, kryptoměna. Měsíční: jen karta. · R10 Koupit smí každý přihlášený zákazník 18+. · R11 **Úpravy rezervací z předplatného plně dostupné** na webu i v appce, vždy podle běžných podmínek A pravidel tarifu, bez možnosti obejití. · R12 **Správa předplatného samoobslužně**: appka Profil → „Spravovat předplatné“, web v úpravách rezervací po přihlášení; odstoupení do 14 dnů, přechod na vyšší tarif kdykoli, nižší až od dalšího období. · R13 Bez darování, jedno předplatné na účet, nepřenosné. · R14 Samostatné výpůjčky výbavy do předplatného nepatří. · R15 Nové pobočky se řadí podle typu (chystá se dalších 5, celkem ~35 motorek → strop počtu předplatných zatím NE; nechat jen vypnuté nastavení). · R16 Bez kalkulačky úspory; místo ní srovnání tarifů a informační leták (P7). · R17 Zákazník dostane e‑mailem smlouvu (P5) a potvrzení s fakturou (P6). · R18 K jednotlivým rezervacím chodí standardní e‑maily a smlouvy, jen s cenou 0 Kč. · R19 Bez DPH.
 
-## 3. Základní stavební kameny
-1. **Tarify** = tabulka `subscription_plans` + obecné nastavení `app_settings.subscription` (sleva za roční platbu, délka závazku, ekonomické předpoklady pro pozdější výpočty).
-2. **Předplatné zákazníka** = `subscriptions` (kdo, tarif a KOPIE jeho parametrů v okamžiku koupě, platební varianta, stav, od–do, zaplaceno do) + `subscription_payments` (splátky a doklady) + `subscription_events` (historie změn).
-3. **Koupě** — vždy přihlášený zákazník, vždy začíná funkcí `subscription-checkout`, která založí předplatné ve stavu „čeká na platbu“:
-   - **ročně najednou** → vznikne běžná objednávka e‑shopu (`shop_orders` s vazbou na předplatné) a platí se STEJNÝMI cestami jako poukaz: karta, QR/převod (web), později kryptoměna. Po zaplacení ji aktivuje DB trigger (stejný princip jako vystavení poukazu `auto_process_voucher_order`).
-   - **měsíčně** → Stripe „Subscription“ přes hostovanou stránku Stripe Checkout (karta, i Apple/Google Pay; Stripe řeší opakované strhávání, ověření bankou i opakování neúspěšných plateb). Ukončení po 12 měsících nastaví server (`cancel_at`). Výsledky chodí přes existující `webhook-receiver`.
-4. **Čerpání** — zákazník rezervuje úplně standardně. Po vytvoření nezaplacené rezervace (web i appka beze změny tvorby) se zavolá RPC `apply_subscription_to_booking`: server ověří pravidla, zapíše k rezervaci vazbu na předplatné a slevu typu „předplatné“ ve výši ceny pronájmu → k úhradě zůstanou jen příplatky (přistavení, doplňky). Je‑li k úhradě 0 Kč, rezervace se rovnou potvrdí (bez ověřování karty). Původní běžná cena zůstává zapsaná (pro ekonomické vyhodnocení a pro případný převod na placenou).
-5. **Hlídání pravidel** = jedna funkce `_subscription_check(...)`, kterou používá náhled ve formuláři (RPC `subscription_check_booking`), `apply_subscription_to_booking` i hlídací trigger při pozdější změně termínu/motorky. Vrací kód důvodu + údaje pro hlášku.
-6. **Po vrácení** motorky trigger přepočítá pauzu podle skutečného dne vrácení a označí případné kolize dalších rezervací (zákazník dostane zprávu s řešením).
-7. **Neplacení** → Stripe ohlásí neúspěšnou splátku → předplatné „pozastaveno“ → nové čerpání nejde, zákazník dostane e‑mail/push s odkazem na aktualizaci karty (Stripe zákaznický portál). Po úhradě se samo obnoví.
+## 3. Co průzkum kódu ukázal (určuje návrh)
+- Pobočky: Mezná (`branches.type='obslužná'`), Velké Němčice (`'samoobslužná'`); pobočka rezervace = pobočka motorky.
+- `bookings.start_date/end_date` jsou `timestamptz`; den = datum v čase Prahy; délka = `end − start + 1`.
+- Cena nemá jedno serverové místo: web `create_web_booking`, appka vkládá řádek sama (`payment_screen.dart` `_createDraftBooking`). Cenu pronájmu systém nikde neukládá zvlášť (`total_price` = součet; pronájem = `total − delivery_fee − extras_price`).
+- Výbava ŘIDIČE (helma, bunda, kalhoty, rukavice) je zdarma už dnes. Placené doplňky (`accessory_types`, řádky `booking_extras`): boty řidiče 290, výbava spolujezdce 690, boty spolujezdce 290 Kč / rezervace. Přistavení 1 000 Kč + 40 Kč/km (appka `delivery_fee`, web jako řádek `booking_extras`).
+- **Úpravy rezervace vedou mnoha cestami a všechny přeceňují podle ceníku:** RPC `apply_booking_changes` → `_apply_booking_changes_core`, `reschedule_booking_free`, `shorten_booking_with_refund`, `split_booking_moto_swap` (dělí rezervaci na dvě), `update_booking_gear`; `process-payment` typ `extension` (+ `_shared/extension-apply*.ts` zapisuje jako služba); appka při nulovém / záporném rozdílu zapisuje `bookings` PŘÍMO (`reservation_edit_screen.dart` ~1164); web má také přímé zápisy. Hlídací trigger `_trg_guard_customer_booking_pricing` nezaplacenou rezervaci nehlídá vůbec a u zaplacené nekontroluje `total_price`. → Předplatné potřebuje VLASTNÍ pojistku na úrovni tabulky a vlastní cestu úprav (P2 §4).
+- Slevy (`booking_discounts`, `discount_amount`) mají složitou navazující logiku (přepočty, doklady po řádcích, uplatnění při zaplacení) → předplatné se do slev NEZAPISUJE.
+- Nevyzvednutá rezervace zůstává `reserved` (denní přehled `report_unpicked_bookings`).
+- Stripe se dnes používá jen pro jednorázové platby; opakované strhávání je novinka.
+- Část živých funkcí je definována jen ve `supabase/functions/migrations/` — poslední definici hledej v OBOU složkách.
 
-## 4. Přesná pravidla (návrh výkladu — potvrdit v P4)
-Vše po CELÝCH DNECH (systém je denní):
-- **Délka:** `end_date − start_date + 1 ≤ max. délka tarifu`.
-- **Pauza:** mezi dvěma výpůjčkami z předplatného musí být aspoň `pauza` celých dnů bez motorky. Další začátek ≥ `den vrácení + pauza + 1`. Den vrácení = u dokončené skutečnost: `COALESCE(actual_return_date, returned_at)` převedené na datum v čase Prahy (POZOR: ruční „Přijmout zpět“ ve Velínu plní jen `returned_at`, kiosk obojí; chybí‑li obojí → `end_date`); dřívější vrácení pauzu uspíší, pozdější posune. U budoucí / běžící rezervace plánovaný `end_date`. Příklad START: jízda 1.–2. 5., pauza 3.–11. 5., další nejdřív 12. 5. (cyklus 11 dní — sedí se zadáním).
-- Pauza platí napříč pobočkami a motorkami; **placené (běžné) výpůjčky pauzu neovlivňují** a lze je mít i během pauzy.
-- **Budoucí rezervace:** nejvýš 3 nezrušené rezervace z předplatného se začátkem v budoucnu.
-- **Současně jedna motorka:** stávající hlídání překryvu zákazníka.
-- **Pobočka:** motorka z obslužné pobočky jen pro tarif s `staffed_branches=true`.
-- **Platnost:** celý termín musí ležet uvnitř `starts_at`–`ends_at` předplatného.
-- **Stav:** aktivní a zaplacené (`paid_until ≥ dnes`), ne pozastavené.
-- Řidičský průkaz, věk, doklady, dostupnost motorky, uzavírky poboček — beze změny jako u běžné rezervace.
-- Příplatky (přistavení, doplňková výbava…) se platí běžně; věrnostní sleva, slevové kódy a poukazy se na rezervaci z předplatného nepoužijí (ať si je zákazník nespálí na nulové ceně).
+## 4. Jak to funguje (stavební kameny)
+1. **Tarify** `subscription_plans` + nastavení `app_settings.subscription`.
+2. **Předplatné** `subscriptions` (KOPIE parametrů tarifu v okamžiku koupě / obnovení / upgradu) + `subscription_payments` + `subscription_events` + `subscription_debts`.
+3. **Koupě** (přihlášený, 18+, souhlasy): ročně = objednávka e‑shopu s vazbou na předplatné → karta / QR / krypto → aktivuje trigger po zaplacení; měsíčně = Stripe Subscription přes hostovanou stránku → `webhook-receiver`.
+4. **Výpůjčka z předplatného** = běžná rezervace s `bookings.subscription_id` (+ `subscription_list_price` = běžná cena pro statistiku). Vzniká standardním postupem; hned po vytvoření nezaplacené rezervace klient zavolá `apply_subscription_to_booking` → server ověří pravidla, vynuluje pronájem, doplňky i všechny slevy a zapíše vazbu. Celkem 0 Kč → rovnou potvrzeno způsobem platby `subscription` (bez karty). Vazbu smí nastavit JEN tato funkce.
+5. **Jedna funkce pravidel** `_subscription_check` pro náhled, vytvoření, každou úpravu i pojistný trigger.
+6. **Úpravy** rezervace z předplatného jdou vlastní funkcí `subscription_change_booking`; všechny staré cesty úprav rezervaci s předplatným předají jí, nebo odmítnou (P2 §4).
+7. **Denní úloha** řeší upomínky, pozastavení, zesplatnění, obnovení a kolize.
 
-## 5. Hlášky (kódy → texty v 8 jazycích, stejné na webu i v appce)
-| Kód | Text (cs) |
+## 5. Pravidla čerpání (přesně)
+Výpůjčky z předplatného zákazníka = jeho rezervace se `subscription_id` ve stavu `pending / reserved / active / completed` + zrušené s příznakem „počítá se do pauzy“.
+- **Délka:** `E − S + 1 ≤ max_rental_days`.
+- **Pauza:** pro každou jinou výpůjčku `b` musí platit `S ≥ vrácení(b) + pauza + 1` NEBO `začátek(b) ≥ E + pauza + 1`. `vrácení(b)`: dokončená = datum (Praha) z `COALESCE(actual_return_date, returned_at)` — ruční „Přijmout zpět“ ve Velínu plní jen `returned_at`; dokončená noční automatikou bez skutečného vrácení = `end_date`; ostatní = plánovaný `end_date`. Příklad START: jízda 1.–2. 5. → další nejdřív 12. 5.
+- **Nevyužitá (R3):** nevyzvednutá rezervace se počítá plánovaným koncem; zrušení méně než 48 h před začátkem nastaví „počítá se do pauzy“.
+- **Budoucí rezervace:** nejvýš `max_future_bookings` výpůjček z předplatného se začátkem po dnešku.
+- **Jedna motorka současně:** stávající `check_user_booking_overlap`.
+- **Pobočka:** motorka z pobočky `obslužná` jen s `staffed_branches`.
+- **Platnost:** `S ≥ starts_at` a `E ≤ ends_at` (přes hranici období až po obnovení).
+- **Stav:** jen `active` (po splatnosti do 30 dnů je stále `active`).
+- Placená (běžná) výpůjčka pauzu neovlivňuje a jde i během pauzy.
+- Ostatní beze změny: doklady, řidičské oprávnění, dostupnost, uzavírky.
+- Nesplní‑li termín pravidla → hláška s důvodem + „Pokračovat za běžnou cenu“ (běžná rezervace bez vazby na předplatné).
+- **Zdarma (R6):** pronájem + všechny doplňky výbavy (`booking_extras` z `accessory_types`). **Přistavení na adresu: OTEVŘENÁ OTÁZKA** (P4 §2) — nastavení `included.delivery` = `paid` (výchozí, platí se běžně) / `free` / `off`. Slevové kódy, poukazy, věrnostní sleva ani sleva za pozdní vyzvednutí se nepoužijí.
+
+## 6. Trvání a obnovení (R2)
+- Období = 12 měsíců od aktivace. `auto_renew` výchozí zapnuto; zákazník ho vypne / zapne kdykoli do posledního dne období.
+- 30 a 7 dní před koncem e‑mail s cenou dalšího období (ceník v den prvního upozornění) a volbou tarifu pro další období (i nižšího — jediná cesta k downgradu). Bez včas odeslaného prvního upozornění se neobnovuje.
+- Měsíční platba: splátky pokračují (Stripe běží dál), začíná nové 12měsíční období s novou kopií parametrů. Vypnuté obnovení = Stripe skončí po 12. splátce.
+- Roční platba: obnovuje se ZAPLACENÍM výzvy na další období (karta / QR / krypto) nebo přechodem na měsíční; bez úhrady končí, dluh nevzniká. (Kartu po roce automaticky nestrháváme na desítky tisíc — riziko sporů u banky.)
+
+## 7. Neplacení splátek (R5) — časová osa (dny nastavitelné)
+| Den | Co se stane |
 |---|---|
-| `sub_pause` | Vaše další výpůjčka v rámci předplatného je možná od {datum}. |
-| `sub_max_future` | Již máte tři aktivní budoucí rezervace. Další vytvoříte po dokončení nebo zrušení některé z nich. |
-| `sub_too_long` | Váš tarif umožňuje výpůjčku nejvýše na {X} dní. Upravte prosím termín. |
-| `sub_pause_between` | Mezi výpůjčkami musí být pauza nejméně {X} dní. Nejbližší možný termín je {datum}. |
-| `sub_branch` | Tato pobočka není součástí vašeho tarifu. |
-| `sub_moto_unavailable` | Vybraný motocykl není v požadovaném termínu dostupný. |
-| `sub_payment_overdue` | Vaše předplatné je dočasně pozastaveno z důvodu neuhrazené platby. |
-| `sub_card_failed` | Platbu se nepodařilo provést. Zkontrolujte nebo aktualizujte svou platební kartu. |
-| `sub_ended` | Vaše předplatné již není aktivní. |
-| `sub_outside_validity` | Vybraný termín přesahuje dobu platnosti vašeho předplatného. |
-| `sub_conflict` | Vybraný termín není slučitelný s některou z vašich již vytvořených rezervací. |
-U každého zamítnutí nabídka: **„Pokračovat za běžnou cenu {cena} Kč“** (výslovné potvrzení) — rezervace pak vznikne jako obyčejná placená. Žádné pouze zašedlé tlačítko bez vysvětlení.
+| 0 | splátka neprošla → 1. upomínka (e‑mail + oznámení), Stripe zkouší znovu; čerpání běží |
+| 10 | 2. upomínka |
+| 30 | 3. upomínka + **pozastavení**: nové výpůjčky z předplatného nejdou; budoucí se ruší 24 h před začátkem, není‑li uhrazeno |
+| 53 | poslední výzva |
+| 60 | **zesplatnění**: všechny zbývající splátky do konce období splatné do 15 dnů; pohledávka do Velínu; Stripe se zastaví; vymáhání ručně |
+Úhrada všeho dlužného kdykoli → čerpání se obnoví (po zesplatnění až do konce období).
 
-## 6. Stavy předplatného
-`pending` (čeká na první platbu; po 7 dnech bez platby zaniká) → `active` → `suspended` (neuhrazená splátka) ↔ `active` → `ended` (po 12 měsících) / `cancelled` (zásah obsluhy, odstoupení). Jeden zákazník smí mít nejvýš jedno předplatné ve stavu `pending/active/suspended`.
+## 8. Změna tarifu a odstoupení (R12)
+- **Vyšší tarif kdykoli:** účinné zaplacením doplatku (poměrně podle dnů do konce období; u splátek poměrný rozdíl za zbytek zaplaceného měsíce + vyšší splátka od příště). Období se nemění. Vystaví se dodatek.
+- **Nižší tarif:** jen volbou pro další období.
+- **Odstoupení do 14 dnů:** samoobslužně; zákazník zaplatí poměrnou část podle dnů (probíhá‑li výpůjčka, do dne vrácení), zbytek se vrací stejnou cestou (karta přes Stripe, převod na účet, krypto ručně) — vratky se objeví v jednotném přehledu vratek (K4). Budoucí výpůjčky z předplatného se ruší.
 
-## 7. Přepínače
-`feature_flags`: `subscription_web`, `subscription_app`, `subscription_app_ios` (výchozí vypnuto). Vypnuto = žádná nabídka ani stránka; STÁVAJÍCÍ předplatitelé čerpají dál (přepínač skrývá jen prodej).
+## 9. Stavy
+`pending` (čeká na první platbu, po 7 dnech zaniká) → `active` → `suspended` → `defaulted` (zesplatněno) → zpět `active` po úhradě; konec `ended` (bez obnovení) / `cancelled` (odstoupení, zásah obsluhy). Po splatnosti do 30 dnů = stále `active` + `overdue_since`.
 
-## 8. Fáze provedení (po schválení)
-P‑1 SQL návrh (text majiteli) · P‑2 edge + Stripe + doklady + e‑maily (nečinné bez SQL) · P‑3 Velín (tarify, předplatitelé, zásahy, odznaky) · P‑4 web (stránka, koupě, čerpání ve formuláři) · P‑5 appka (tlačítko na Domů, e‑shop, obrazovka, čerpání, „Moje předplatné“) · P‑6 zkoušky se Stripe v testovacím režimu + ostrý test · zapnutí. Krypto u roční platby funguje samo, jakmile je hotová část K (objednávka e‑shopu).
+## 10. Přepínače a verze
+`feature_flags`: `subscription_web`, `subscription_app`, `subscription_app_ios` (výchozí vypnuto; vypnutí skryje jen prodej, stávající předplatitelé čerpají dál). Před zapnutím zvednout povinnou verzi appky na 5.0.5 (`Motogo-app-main/POVINNE_AKTUALIZACE.md`) — starší appka rezervaci z předplatného neumí upravit.
+
+## 11. Co první verze vědomě NEUMÍ (říct majiteli)
+1. Výměnu motorky JEN na část výpůjčky / v jejím průběhu samoobslužně (dnešní dělení rezervace) — u předplatného jen výměna celé nevyzvednuté rezervace; zbytek přes obsluhu.
+2. Prodloužení nad limit tarifu jako „část zdarma + část placená“ — systém řekne důvod a doporučí novou běžnou rezervaci.
+3. Rezervaci přes hranici období před jeho obnovením.
+4. Změnu přistavení po vytvoření rezervace samoobslužně (jen pokud zůstane přistavení placené) — přes obsluhu.
+5. Předplatné pro firmy, darování, více předplatných na účet.

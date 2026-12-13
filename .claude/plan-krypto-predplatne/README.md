@@ -5,7 +5,7 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 ## Pořadí čtení
 1. `README.md` (tento soubor) — pravidla, fáze, rozhodnutí, stav.
 2. Krypto (připraveno k provedení): `K1_krypto_navrh.md` → `K2_krypto_sql.md` → `K3_krypto_edge.md` → `K4_krypto_velin_vratky.md` → `K5_krypto_web.md` → `K6_krypto_appka.md` → `K7_krypto_testy_spusteni.md`.
-3. Předplatné (PRVNÍ NÁVRH — neprovádět, dokud majitel neodpoví na otázky v `P4`): `P1_predplatne_navrh.md` → `P2_predplatne_backend.md` → `P3_predplatne_ui.md` → `P4_predplatne_otazky_rizika.md`.
+3. Předplatné (připraveno k provedení po rozhodnutích majitele 2026-12-13; zbylé otázky s výchozími volbami v `P4` §2): `P1_predplatne_navrh.md` (pravidla a rozhodnutí) → `P2_predplatne_backend.md` (databáze, pojistky) → `P2b_predplatne_edge_stripe.md` (edge, Stripe, výpočty) → `P3_predplatne_ui.md` (web, appka, Velín) → `P4_predplatne_otazky_rizika.md` → `P5a_smlouva_cast1.md` + `P5b_smlouva_cast2.md` (smlouva pro advokáta) → `P6_emaily.md` → `P7_letak_texty.md` (stránka, srovnání, leták) → `P8_predplatne_postup_testy.md` (postup, zkoušky, spuštění).
 
 ## Závazná pravidla (výtah z `/CLAUDE.md` + doplnění pro tento úkol)
 - Na začátku KAŽDÉ session: přečti `/CLAUDE.md`, příslušné části `SUPABASE_BACKEND_STATE_1–6.md` (grepem — jsou obrovské) a zkontroluj otevřená issues `sql-deploy-failed` / `backup-failed` (`gh api`, REST).
@@ -29,7 +29,7 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 | K-5 | Web | `crypto-pay.php`, `js/crypto-pay.js`, háčky v 5 tocích | K-2 |
 | K-6 | Appka 5.0.5+123 | oba stromy, oba vzhledy | K-2 |
 | K-7 | Ověření + ostrý test malou částkou + zapnutí | protokol testu | vše |
-| P-1…P-5 | Předplatné | viz `P1`–`P4` | odpovědi majitele |
+| P-0…P-7 | Předplatné | postup, „hotovo když“ a protokol zkoušek v `P8` | doporučeně po části K (jde i samostatně) |
 
 ## Rozhodnutí majitele (2026-12-13) — závazná
 1. Vlastní peněženky, žádná třetí strana, vše jen on-chain (žádný Lightning).
@@ -42,12 +42,15 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 8. Firma není plátce DPH → žádné DPH v cenách ani textech předplatného.
 9. Předplatné: 3 tarify dle zadání V1.2 (v `P1`), zapínání přes Feature flags, prodej přes e‑shop (web i appka), stránka u poukazů („Poukazy a předplatné“), animované tlačítko na Domů v appce; kryptoměnou jen roční platba.
 
-## Předpoklady autora (platí, dokud majitel neřekne jinak) — viz otázky v závěrečné zprávě
-- A1: Vratka se posílá ve STEJNÉ minci, jakou zákazník platil; množství = poměrná část přijatých mincí (kurz původní platby), síťový poplatek platí MotoGo.
-- A2: Rezervace motorky drží termín při krypto platbě nejvýš 3 h (delší lhůta by blokovala motorky); 24 h jen tam, kde se nic neblokuje (e‑shop, poukaz, předplatné).
-- A3: Tři přepínače: web, aplikace Android, aplikace iPhone (kvůli schvalování Applu jde iPhone vypnout zvlášť).
-- A4: Nedoplatek do 1 % se přijme sám; větší nedoplatek / pozdní platba k obsazenému termínu jde obsluze.
-- A5: Adresu pro vratku zadává zákazník sám přes odkaz z e‑mailu (nikdy se nevrací „odkud to přišlo“ — z burzy by se peníze ztratily).
+## Potvrzeno majitelem 2026-12-13 (druhé kolo) — krypto
+- Vratka ve STEJNÉ minci, jakou zákazník platil; množství = poměrná část přijatých mincí (kurz původní platby); síťový poplatek platí MotoGo.
+- Rezervace drží termín při krypto platbě 3 hodiny — **i v appce** (dnes appka drží 30 min; u krypta se lhůta i odpočet na obrazovce řídí platností krypto požadavku — K1 §5, K6 „Zákazník odejde před zaplacením“). 24 h jen e‑shop, poukaz, předplatné.
+- Tři přepínače: web, Android, iPhone zvlášť.
+- Adresu pro vratku zadává zákazník sám přes odkaz z e‑mailu.
+- Nedoplatek: majitel se ptal, co to znamená (vysvětleno v závěrečné zprávě). Dokud neřekne jinak, platí výchozí 1 % (`underpay_tolerance_pct`, nastavitelné ve Velínu): pošle‑li zákazník nejvýš o 1 % méně (peněženka si strhla poplatek, zaokrouhlení), platba se uzná celá; větší rozdíl jde obsluze k rozhodnutí.
+
+## Rozhodnutí majitele 2026-12-13 (druhé kolo) — předplatné
+Úplný seznam R1–R19 je v `P1` §2 (obnovení po roce, časová osa neplacení, vše u výpůjčky zdarma včetně výbavy pro dva, úpravy rezervací neobejitelně, samoobslužná správa, odstoupení do 14 dnů, vyšší tarif kdykoli, smlouva a e‑maily, leták místo kalkulačky). Otevřené body s výchozí volbou: `P4` §2 (hlavně přistavení na adresu).
 
 ## Stav (odškrtávej)
 - [ ] K-1 SQL návrh odeslán majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
@@ -57,4 +60,6 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - [ ] K-5 web (php74_scan 0, zip majiteli)
 - [ ] K-6 appka 5.0.5+123 (oba stromy, diff 20, testy)
 - [ ] K-7 ostrý test, zapnutí
-- [ ] P: odpovědi majitele → doplnit `P1`–`P4` → provést
+- [ ] P-0 příprava a ověření · [ ] P-1 SQL návrh majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
+- [ ] P-2 edge + Stripe (majitel nastavil Stripe) · [ ] P-3 Velín · [ ] P-4 web (zip majiteli) · [ ] P-5 appka 5.0.5
+- [ ] P-6 protokol zkoušek (15 bodů) · [ ] advokát schválil smlouvu · [ ] P-7 zapnutí

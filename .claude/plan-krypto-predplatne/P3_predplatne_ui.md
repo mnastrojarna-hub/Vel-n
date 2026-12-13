@@ -1,63 +1,64 @@
-# P3 — Předplatné: web, appka, Velín (první návrh)
+# P3 — Předplatné: web, appka, Velín
 
-Platí README: web PHP 7.4 i 8.4 (`php74_scan.php` → `hits: 0`), 8 jazyků, texty přes CMS; appka v OBOU stromech bytově shodně (kromě 20 platformních souborů), verze 5.0.5+123 společně s kryptem; Velín nečinný, dokud neexistuje SQL.
+Platí README: web PHP 7.4 i 8.4 (`php74_scan.php` → `hits: 0`, zip + seznam souborů majiteli), 8 jazyků, texty přes CMS; appka v OBOU stromech shodně (rozdíl jen 20 platformních souborů), verze 5.0.5+123 spolu s kryptem; Velín nečinný, dokud neexistuje SQL (detekce RPC). Hotové texty: P7 (stránka, srovnání, leták, časté dotazy), P6 (e‑maily).
+
+## 0. Hlášky pravidel (jedna tabulka kódů pro web i appku, 8 jazyků)
+| Kód | Text (cs) |
+|---|---|
+| `sub_pause` | Vaše další výpůjčka v rámci předplatného je možná od {datum}. |
+| `sub_pause_between` | Mezi výpůjčkami musí být pauza nejméně {X} dní. Nejbližší možný termín je {datum}. |
+| `sub_max_future` | Již máte tři aktivní budoucí rezervace. Další vytvoříte po dokončení nebo zrušení některé z nich. |
+| `sub_too_long` | Váš tarif umožňuje výpůjčku nejvýše na {X} dní. Upravte prosím termín. |
+| `sub_branch` | Tato pobočka není součástí vašeho tarifu. |
+| `sub_moto_unavailable` | Vybraný motocykl není v požadovaném termínu dostupný. |
+| `sub_payment_overdue` | Vaše předplatné je dočasně pozastaveno z důvodu neuhrazené platby. |
+| `sub_card_failed` | Platbu se nepodařilo provést. Zkontrolujte nebo aktualizujte svou platební kartu. |
+| `sub_ended` | Vaše předplatné již není aktivní. |
+| `sub_outside_validity` | Vybraný termín přesahuje dobu platnosti vašeho předplatného. |
+| `sub_conflict` | Vybraný termín není slučitelný s některou z vašich již vytvořených rezervací. |
+| `sub_change_via_support` / `sub_swap_via_support` | Tuto změnu s vámi rádi vyřešíme — zavolejte nebo napište nám. |
+| `sub_no_delivery` | Přistavení není u výpůjčky z předplatného dostupné. |
+Při VYTVÁŘENÍ rezervace je u každého zamítnutí tlačítko **„Pokračovat za běžnou cenu {cena} Kč“** (výslovné potvrzení → běžná rezervace). Při ÚPRAVĚ se místo toho nabídne „Vytvořit novou rezervaci za běžnou cenu“. Nikdy jen zašedlé tlačítko bez vysvětlení.
 
 ## 1. Web
-### 1.1 Stránka `/predplatne` (nová, jednoduchý trychtýř)
-Pořadí bloků (jedna dlouhá stránka, nic navíc):
-1. **Úvod** — nadpis „Motorka, kdykoli chcete. Za jednu měsíční cenu.“, podnadpis, jedno tlačítko „Vybrat tarif“ (skok na ceník), fotka/ilustrace.
-2. **Jak to funguje** — 3 kroky: Vyberete tarif → Rezervujete jako obvykle, cena pronájmu 0 Kč → Jezdíte, kolikrát chcete.
-3. **Ceník** — 3 karty tarifů (STANDARD zvýrazněný „Nejoblíbenější“), přepínač **Měsíčně / Ročně (−8 %)** přepočítá ceny i „ušetříte X Kč“; v kartě 4–5 řádků (max. délka, pauza, pobočky, všechny motorky, bez limitu km); tlačítko „Chci {TARIF}“.
-4. **Kalkulačka úspory** (volitelná, až po odpovědi P4) — „kolik dní ročně jezdíte“ → srovnání s běžnou cenou.
-5. **Pravidla lidsky** — krátké vysvětlení pauzy s příkladem v kalendáři, 3 budoucí rezervace, pobočky dle tarifu, závazek 12 měsíců.
-6. **Časté dotazy** (rozbalovací; + strukturovaná data FAQ pro vyhledávače).
-7. **Závěrečná výzva** — zopakované tlačítko.
-Data výhradně z `get_subscription_offer()` (žádná cena natvrdo). Přepínač `subscription_web` vypnutý → stránka vrací 404 a z menu zmizí.
+### 1.1 Stránka `/predplatne` (nové `pages/predplatne.php`, `js/pages-predplatne.js`, `css/predplatne.css`)
+Bloky v pořadí (texty P7 §1): úvod s jedním tlačítkem → jak to funguje (3 kroky) → tarify (3 karty, přepínač Měsíčně / Ročně −8 %, STANDARD zvýrazněný) → srovnávací tabulka → „Který tarif je pro mě“ → jak funguje pauza (obrázek kalendáře pro každý tarif) → co je dobré vědět (závazek 12 měsíců, zima, pobočky dle tarifu, automatické obnovení) → časté dotazy (+ strukturovaná data FAQ) → závěrečná výzva. Bez kalkulačky. Ceny, parametry a seznam poboček podle tarifu VÝHRADNĚ z `get_subscription_offer()`. Tisková podoba téže stránky = informační leták (P7 §3; `@media print` + tlačítko „Stáhnout leták“).
+Vypnutý `subscription_web` → 404, položky menu a pásy zmizí.
+### 1.2 Zapojení
+Menu `layout.php` (~ř. 71): „Poukazy“ → „Poukazy a předplatné“ s rozbalením (Dárkové poukazy · Předplatné); vypnuto = dnešní stav. Pás s odkazem na stránce poukazů, na úvodní stránce a v detailu motorky (texty v CMS). Směrování `index.php`, `i18n_slugs.php`, `sitemap.php`, titulky `lang/*.php`, texty `lang/pages_*.php` + `scripts/build_pages_cs.php`.
+### 1.3 Koupě (`pages/predplatne-koupit.php`)
+Tarif → přihlášení / registrace (bez účtu nelze) → kontrola 18+ (chybí‑li datum narození, doplnit) → shrnutí = **předsmluvní informace**: tarif a parametry, cena a způsob úhrady, začátek a konec období, automatické obnovení a jak ho vypnout, závazek 12 měsíců včetně zimy, právo odstoupit do 14 dnů, odkaz na plné znění smlouvy (náhled s parametry tarifu) → zaškrtnutí: „Souhlasím se smlouvou o předplatném“, „Žádám o zahájení čerpání hned, před uplynutím 14denní lhůty pro odstoupení“ (bez něj lze koupit, ale čerpání začne až 15. den — nebo to pole udělej povinné; rozhodne advokát), u splátek „Souhlasím s měsíčním strháváním z karty“ → tlačítko **„Objednat a zaplatit“** → platba: měsíčně karta (Stripe); ročně karta · QR / převod (`bank-qr.php`) · kryptoměna (`crypto-pay.php`) → děkovací stránka (stav z `get_my_subscription()`; u převodu / krypta „čekáme na platbu“) → „Rezervovat první jízdu“.
+### 1.4 Čerpání v rezervaci motorky
+Přihlášený předplatitel: po výběru motorky a termínu `subscription_check_booking` → pás „Hrazeno předplatným {TARIF} — 0 Kč“ (výbava řidiče i spolujezdce 0 Kč; pole pro slevový kód a poukaz skrýt), nebo hláška + „Pokračovat za běžnou cenu“. U kalendáře nápověda „Nejbližší možný termín v předplatném: {datum}“. Odeslání: `create_web_booking` (beze změny, bez kódů) → `apply_subscription_to_booking` → 0 Kč = rovnou potvrzeno (žádný platební krok ani ověření karty); s placeným přistavením běžná platba. Novou logiku do `js/subscription-booking.js` (stávající husté soubory rezervace měnit co nejméně). Nepřihlášený: jen odkaz „Mám předplatné — přihlásit se“.
+### 1.5 Spravovat předplatné (R12) — v „Upravit rezervaci“ po přihlášení
+`pages/upravit-rezervaci.php`: po přihlášení nová záložka / karta **„Spravovat předplatné“** (+ přímá adresa `/moje-predplatne`), `js/pages-predplatne-sprava.js`:
+- přehled: tarif, stav, období, zaplaceno do, další splátka, nejbližší možný termín, budoucí výpůjčky, doklady a smlouva ke stažení;
+- **Přejít na vyšší tarif** (náhled doplatku → platba → hotovo);
+- **Tarif pro další období** (i nižší) a **Automatické obnovení** zapnout / vypnout;
+- **Aktualizovat kartu** (Stripe portál), **Uhradit dlužnou splátku**, po zesplatnění **Uhradit zbývající cenu** (karta / QR);
+- u roční platby před koncem: **Zaplatit další rok** / **Přejít na měsíční platbu**;
+- **Odstoupit od smlouvy** (jen prvních 14 dnů): náhled „zaplatíte X Kč za Y dnů, vrátíme Z Kč“ → u převodu pole pro číslo účtu, u krypta odkaz na zadání adresy → potvrzení.
+Úpravy jednotlivých výpůjček z předplatného: stávající obrazovky úprav (`js/pages-upravit-rezervaci*.js` — posun, zkrácení / prodloužení, výměna, výbava, zrušení) volají stejné RPC jako dnes; server je sám předá `subscription_change_booking` (P2 §4). Web jen: zobrazí doplatek 0 Kč, hlášku pravidla, skryje platební krok a PŘÍMÉ zápisy do `bookings` pro tyto rezervace nahradí voláním RPC (jinak je pojistka odmítne). Kolize po pozdním vrácení: karta se třemi volbami (přesunout · zrušit · za běžnou cenu).
 
-### 1.2 Zapojení do webu
-- Menu `layout.php` (~ř. 71): položka „Poukazy“ → při zapnutém přepínači „Poukazy a předplatné“ s rozbalením (Dárkové poukazy · Předplatné); vypnuto = dnešní stav beze změny.
-- Na stránce poukazů pás s odkazem na předplatné; na úvodní stránce a v detailu motorky krátký pás „S předplatným od 4 490 Kč měsíčně“ (jen zapnuto; texty v CMS).
-- Směrování `index.php`, překlady adres `i18n_slugs.php`, `sitemap.php`, titulek / popisek (`lang/*.php`), texty stránky do `lang/pages_*.php` + `build_pages_cs.php` (pravidlo zdrojů textů z CLAUDE.md).
-- Nové soubory: `pages/predplatne.php`, `js/pages-predplatne.js`, `css/predplatne.css`; koupě `pages/predplatne-koupit.php` (nebo krok na téže stránce).
-
-### 1.3 Koupě na webu
-Klik na tarif → přihlášení / registrace (web má přihlášení e‑mailem a heslem / kódem; předplatné je vázané na účet — bez účtu nejde) → shrnutí (tarif, varianta, cena, od kdy platí, konec za 12 měsíců) + souhlasy (podmínky předplatného, smlouva, u okamžitého začátku souhlas se započetím služby) → platba:
-- měsíčně: přesměrování na Stripe (karta),
-- ročně: karta · QR / převod (sdílený panel `bank-qr.php`) · kryptoměna (panel `crypto-pay.php` z části K) — krypto a převod JEN u roční varianty.
-→ děkovací stránka (stav přes `get_my_subscription()`; u převodu / krypta „čekáme na platbu“) → tlačítko „Rezervovat první jízdu“.
-
-### 1.4 Čerpání v rezervačním formuláři webu
-- Přihlášený předplatitel: po výběru motorky a termínu se volá `subscription_check_booking` → pás „Kryto předplatným {TARIF} — pronájem 0 Kč“ (příplatky se dál sčítají) NEBO hláška dle P1 §5 + tlačítko „Pokračovat za běžnou cenu“.
-- V kalendáři nápověda „Nejbližší možný termín v předplatném: {datum}“.
-- Odeslání: `create_web_booking` (beze změny) → `apply_subscription_to_booking` → při 0 Kč rovnou potvrzení (bez platebního kroku), jinak platba příplatků.
-- Nepřihlášený návštěvník: nic nového (jen malý odkaz „Mám předplatné — přihlásit se“).
-- Dotčené soubory: rezervační stránka a její JS (`pages/rezervace*.php`, `js/pages-rezervace*.js` — husté soubory bez sestavovacího kroku; měnit minimálně, novou logiku dát do `js/subscription-booking.js`).
-
-### 1.5 Moje předplatné na webu (minimum)
-Stránka `/moje-predplatne` po přihlášení: tarif, stav, platnost, zaplaceno do, další splátka, nejbližší možný termín, budoucí rezervace, doklady, tlačítko „Aktualizovat kartu“ (Stripe portál), odkaz „Rezervovat“. Bez vlastního rušení (závazek 12 měsíců; ukončení řeší obsluha).
-
-## 2. Appka (5.0.5, oba stromy, oba vzhledy; nové obrazovky stačí ve v2 + jednoduchá podoba ve starém vzhledu)
-Nová složka `lib/features/subscription/`: `subscription_models.dart`, `subscription_api.dart` (RPC + edge), `subscription_provider.dart`, `subscription_offer_screen.dart` (tarify, přepínač měsíčně / ročně, FAQ, tlačítko), `subscription_checkout_screen.dart` (shrnutí + souhlasy + volba platby), `my_subscription_screen.dart`, `v2/…` vzhled; texty `core/i18n/translations_ext_71_subscription_*` (70 má krypto) + registrace v `_mergeAll`.
-- **Domů:** animované tlačítko podle vzoru `home/v2/home_gear_row_v2.dart` (jemný přeliv barvy / pulz, respektovat „omezit pohyb“ v systému). Nepředplatitel: „Jezdi za jednu měsíční cenu — MotoGo24 předplatné“ → nabídka. Předplatitel: karta „Předplatné {TARIF} · další jízda možná od {datum}“ → Moje předplatné. Název „klub“ viz P4 (koliduje s věrnostním klubem).
-- **E‑shop:** nahoře karta / sekce „Předplatné“ → stejná obrazovka nabídky (zadání: „prodávat přes e‑shop v aplikaci“).
-- **Koupě:** ročně kartou = stávající platba e‑shopu v appce (PaymentSheet / Apple Pay / Google Pay, `PaymentFlowType.shop`) nebo kryptem (část K); měsíčně = otevření zabezpečené stránky Stripe (stejný mechanismus, jakým appka dnes otevírá stránku pro uložení karty), návrat přes odkaz zpět do appky + stav z `get_my_subscription()`.
-- **Rezervace:** v `core/booking_form_widget.dart` (starý) a `features/booking/v2/booking_v2_*` po výběru motorky a termínu volat `subscription_check_booking`; ve shrnutí ceny řádek „Předplatné {TARIF} −X Kč“; při zamítnutí karta s hláškou + „Pokračovat za běžnou cenu“. Tvorba rezervace beze změny (`_createDraftBooking` v `payment_screen.dart`), hned po ní `apply_subscription_to_booking`; 0 Kč → stávající větev „zdarma“ (`_doPayment` → `process-payment` → potvrzeno), jinak platba příplatků.
-- **Profil:** řádek „Moje předplatné“ (stav, doklady, aktualizace karty).
-- **Úprava rezervace z předplatného:** dle rozhodnutí P4 (V1: přesun termínu a zrušení; jinak hláška).
-- **Pravidla obchodů (ověřit před vydáním, viz P4):** předplatné je služba ve fyzickém světě (půjčení motorky) → platí se mimo nákupy v aplikaci Apple / Google, stejně jako rezervace; samostatný přepínač `subscription_app_ios` pro případ námitky při schvalování.
-- Testy (Android strom): pravidla zobrazení hlášek, přepočet cen karty tarifu, tok „zamítnuto → běžná cena“, vypnutý přepínač = žádný nový prvek (shoda se snímky stávajících obrazovek).
+## 2. Appka 5.0.5 (oba stromy; starý i nový vzhled)
+Nová složka `lib/features/subscription/` (+ `v2/`): modely, `subscription_api.dart` (RPC + edge), `subscription_provider.dart`, `subscription_offer_screen` (tarify, přepínač, srovnání, časté dotazy — P7 §4), `subscription_checkout_screen` (shrnutí + souhlasy jako web §1.3), `subscription_manage_screen` (vše z §1.5); texty `translations_ext_71_subscription_*` + `_mergeAll`.
+- **Domů:** animované tlačítko podle `home/v2/home_gear_row_v2.dart` (jemný přeliv / pulz; respektovat systémové „omezit pohyb“). Nepředplatitel: „Jezdi za jednu měsíční cenu — MotoGo24 Předplatné“. Předplatitel: „Předplatné {TARIF} · další jízda možná od {datum}“ → správa.
+- **E‑shop:** nahoře karta „Předplatné“ → nabídka.
+- **Profil:** řádek **„Spravovat předplatné“** (`profile/v2/profile_groups_v2.dart` + starý `profile_screen.dart`).
+- **Koupě:** ročně kartou = platba e‑shopu v appce (PaymentSheet / Apple Pay / Google Pay), kryptem dle části K; převod / QR jen na webu (appka platí kartou a kryptem — v appce odkaz „Zaplatit převodem na webu“); měsíčně = stránka Stripe (mechanismus `setupNewCard`) a návrat do appky.
+- **Rezervace:** `core/booking_form_widget.dart` + `features/booking/v2/booking_v2_*`: po výběru motorky a termínu `subscription_check_booking`; ve shrnutí „Hrazeno předplatným {TARIF}“, doplňky výbavy 0 Kč, bez slev a kódů; zamítnutí = karta s hláškou + „Pokračovat za běžnou cenu“. Tvorba beze změny (`_createDraftBooking`), hned po ní `apply_subscription_to_booking`; 0 Kč → existující větev rezervace zdarma (`_doPayment` → `process-payment`).
+- **Úprava výpůjčky z předplatného:** `reservations/reservation_edit_screen.dart` (`_save` ~777, `_saveMove` ~656), `widgets/reservation_swap_section.dart`, výbava: pro rezervaci se `subscription_id` NEpočítat cenu v appce (`reservation_edit_price_calc.dart`) a NEzapisovat `bookings` přímo (~1164) — volat RPC (`subscription_change_booking` s náhledem; výbava přes `update_booking_gear`), zobrazit 0 Kč / hlášku. Ověř i přímé zápisy `reservation_provider.dart:418` a `core/pending_booking_fab_provider.dart:195`.
+- **Seznam / detail rezervace:** štítek „Předplatné“, cena „0 Kč — hrazeno předplatným“; žádné „Zaplatit“.
+- **Pravidla obchodů:** služba ve fyzickém světě → platba mimo nákupy v aplikaci jako rezervace; před odesláním do obchodů ověř aktuální pravidla Apple / Google (zvlášť opakované platby a krypto); `subscription_app_ios` je samostatný přepínač.
+- **Testy** (Android strom): hlášky pravidel, karty tarifů a přepočet ročně / měsíčně, tok „zamítnuto → běžná cena“, úprava přes RPC (žádný přímý zápis), správa (upgrade, obnovení, odstoupení), vypnutý přepínač = žádný nový prvek.
 
 ## 3. Velín
 - **CMS → Feature Flags:** `KNOWN_FLAGS` + popisy tří přepínačů.
-- **Nová sekce „Předplatné“** (`velin/src/pages/subscriptions/`):
-  - *Přehled:* počty aktivních / pozastavených / čekajících, měsíční pravidelný příjem, splátky po splatnosti, končící do 30 dní.
-  - *Předplatitelé:* tabulka (zákazník, tarif, varianta, stav, od–do, zaplaceno do, počet výpůjček, dny), filtry, detail s časovou osou událostí, splátkami a doklady, rezervacemi; zásahy: pozastavit, obnovit, ukončit, prodloužit, změnit tarif / parametry, založit ručně (platba hotově / převodem), poznámka. Každý zásah přes `admin_subscription_*` s auditem.
-  - *Tarify a nastavení:* úprava cen, délek, pauz, poboček, limitu rezervací, slevy za roční platbu, textů a překladů; změna se týká jen NOVÝCH předplatných (stávající mají kopii parametrů).
-- **Rezervace:** odznak „PŘEDPLATNÉ {TARIF}“ v seznamu i detailu; filtr; v detailu původní běžná cena a tlačítko „Převést na placenou“; výstraha u kolize po pozdním vrácení (`subscription_conflict`).
-- **Zákazník:** karta „Předplatné“ v detailu zákazníka.
-- **Nová rezervace ve Velínu** (`NewBookingModal`): u předplatitele volba „Čerpat z předplatného“ (stejná kontrola pravidel; obsluha může pravidlo vědomě přebít s poznámkou — zapisuje se do auditu).
-- **Finance:** tržby z předplatného odděleně; upozornění (zvonek) na neuhrazenou splátku a na kolizi.
-- Popisek způsobu platby `subscription` v `bookingConstants.js` a v šabloně dokladu.
-
-## 4. Texty
-Všechny zákaznické texty (hlášky P1 §5, stránka, e‑maily, appka) v 8 jazycích; česká předloha je zdroj, cizí přes stávající překladový postup (web: Velín → CMS → Texty webu; appka: soubory `translations_ext_71_*`; e‑maily: šablony). Hlášky mají stejný význam na webu i v appce (jedna tabulka kódů).
+- **Nová sekce „Předplatné“** (`velin/src/pages/subscriptions/`): *Přehled* (aktivní / po splatnosti / pozastavená / zesplatněná, měsíční pravidelný příjem, končící do 30 dnů); *Předplatitelé* (tabulka + filtry; detail: časová osa událostí, splátky a doklady, výpůjčky, smlouva; zásahy přes `admin_subscription_*`: založit ručně, pozastavit, obnovit, ukončit, prodloužit, změnit tarif, poznámka); *Pohledávky* (zesplatněné částky: stav, výzva znovu, zaplaceno, odepsat); *Tarify a nastavení* (ceny, délky, pauzy, pobočky, limit rezervací, strop počtu, sleva za roční platbu, lhůty upomínek, co je zdarma, texty a překlady; změna platí jen pro NOVÁ a obnovená předplatná).
+- **Rezervace:** odznak „PŘEDPLATNÉ {TARIF}“ v seznamu i detailu + filtr; v detailu běžná cena pro informaci; výstraha u kolize; úprava přes `admin_subscription_change_booking` (kontrola pravidel, možnost vědomě přebít s poznámkou).
+- **Nová rezervace ve Velínu** (`NewBookingModal`): u předplatitele volba „Čerpat z předplatného“.
+- **Zákazník:** karta „Předplatné“ v detailu.
+- **Vratky:** odstoupení do 14 dnů se objeví v jednotném přehledu vratek (K4) — „vrátit X Kč na účet / kartou selhalo / X BTC na adresu“ + potvrzení odeslání.
+- **Dokumenty → E‑maily:** nové šablony P6; **Dokumenty → Šablony:** smlouva o předplatném, dodatek.
+- **Finance:** tržby z předplatného zvlášť; výpůjčky za 0 Kč nezkreslují průměry.
+- Zvonek / Dashboard: P6 §5. Popisek způsobu platby `subscription`.
