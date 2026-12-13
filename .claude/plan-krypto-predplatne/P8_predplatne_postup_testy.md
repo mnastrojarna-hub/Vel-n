@@ -3,7 +3,7 @@
 Doporučené pořadí: nejdřív celá část K (krypto), potom P. Část P jde provést i samostatně — pak se u roční platby nenabízí kryptoměna a přehled vratek z odstoupení je jen v sekci Předplatné (obojí se detekuje podle existence tabulek / RPC části K). Jedna fáze = jedna session; na konci každé fáze commit + push na pracovní větev a krátká zpráva majiteli česky (co je hotové, co má udělat on).
 
 ## Čeho se NEDOTÝKAT / co nedělat
-1. Neměnit tělo `_apply_booking_changes_core`, pojistku dopravy (`_delivery_guard_violation`, `_delivery_fee_floor`), logiku slev (`booking_discounts`, `_recalc_booking_discount`, `redeem_booking_discounts_on_paid`) ani kartové platební cesty mimo popsané bloky.
+1. Neměnit tělo `_apply_booking_changes_core`, tělo pojistky dopravy (`_delivery_guard_violation`; funkci `_delivery_fee_floor` jen přesně podle P10 §1.2), logiku slev (`booking_discounts`, `_recalc_booking_discount`, `redeem_booking_discounts_on_paid`) ani kartové platební cesty mimo popsané bloky.
 2. Do starých funkcí vkládat jen blok „rezervace s předplatným → předat / odmítnout“ na začátek; zbytek těla zkopírovat z POSLEDNÍ definice beze změny (hledat v `supabase/migrations/` i `supabase/functions/migrations/`).
 3. SQL nikdy do `supabase/migrations/` před majitelovým „ano“; edge a Velín v každém commitu bezpečně nasaditelné (majitel merguje kdykoli).
 4. Žádné ceny, účty, počty poboček ani názvy tarifů natvrdo — vše ze serveru.
@@ -34,6 +34,9 @@ Oba stromy; starý i nový vzhled. **Hotovo, když:** `flutter analyze` 0 chyb a
 
 ## P‑D Doprava pro předplatitele (`P9`)
 Část A (sleva na cenu za km, jen ČR) se dělá spolu s P‑1 až P‑5 — SQL v souboru B, klienti ve webu a appce. Část B (doprava ze samoobslužných poboček) je samostatná: celá je v `P9b` — nejdřív návrh majiteli (P9b §6), pak SQL, edge a Velín (kiosk se nemění), zkouška na skutečné pobočce; zapíná se vlastním vypínačem až po ní. **Hotovo, když:** P9 §6 body 1–7 a 9 (část A), resp. zkoušky P9b §6 (část B) mají zapsaný výsledek.
+
+## P‑S Vše samoobslužně (`P10`)
+Dělá se spolu s P‑2 až P‑5 (SQL do souborů B a C, klienti ve webu a appce): úprava místa / přistavení u rezervací s podmínkami předplatitele, výměna motorky na část výpůjčky, rezervace do dalšího období, tlačítka dalšího kroku u každého zamítnutí. Fáze P‑E (dny navíc za běžnou cenu) jen po výslovném „ano“ majitele. **Hotovo, když:** zkoušky P10 §6 mají zapsaný výsledek a v textech není žádná výzva volat / psát.
 
 ## P‑6 Zkoušky (protokol — každý bod zapsat s výsledkem)
 Tichý režim: přepínače vypnuté, nabídku vidí jen admin a účty z neveřejné tabulky `subscription_testers` (`app_settings` je veřejně čitelné — seznam účtů tam nepatří). Stripe nejdřív v testovacím režimu, nakonec jedna ostrá koupě nejlevnějšího tarifu s následným odstoupením.

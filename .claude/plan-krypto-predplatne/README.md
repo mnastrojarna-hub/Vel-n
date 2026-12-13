@@ -5,7 +5,7 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 ## Pořadí čtení
 1. `README.md` (tento soubor) — pravidla, fáze, rozhodnutí, stav.
 2. Krypto (připraveno k provedení): `K1_krypto_navrh.md` → `K2_krypto_sql.md` → `K3_krypto_edge.md` → `K4_krypto_velin_vratky.md` → `K5_krypto_web.md` → `K6_krypto_appka.md` → `K7_krypto_testy_spusteni.md`.
-3. Předplatné (připraveno k provedení po rozhodnutích majitele 2026-12-13; zbylé otázky s výchozími volbami v `P4` §2): `P1_predplatne_navrh.md` (pravidla a rozhodnutí) → `P2_predplatne_backend.md` (databáze, pojistky) → `P2b_predplatne_edge_stripe.md` (edge, Stripe, výpočty) → `P3_predplatne_ui.md` (web, appka, Velín) → `P4_predplatne_otazky_rizika.md` → `P5a_smlouva_cast1.md` + `P5b_smlouva_cast2.md` (smlouva pro advokáta) → `P6_emaily.md` → `P7_letak_texty.md` (stránka, srovnání, leták) → `P8_predplatne_postup_testy.md` (postup, zkoušky, spuštění) → `P9_doprava_predplatitele.md` (sleva na dopravu, jen ČR) → `P9b_doprava_samoobsluha.md` (doprava ze samoobslužných poboček — postup předání přes kiosk a Velín).
+3. Předplatné (připraveno k provedení po rozhodnutích majitele 2026-12-13; zbylé otázky s výchozími volbami v `P4` §2): `P1_predplatne_navrh.md` (pravidla a rozhodnutí) → `P2_predplatne_backend.md` (databáze, pojistky) → `P2b_predplatne_edge_stripe.md` (edge, Stripe, výpočty) → `P3_predplatne_ui.md` (web, appka, Velín) → `P4_predplatne_otazky_rizika.md` → `P5a_smlouva_cast1.md` + `P5b_smlouva_cast2.md` (smlouva pro advokáta) → `P6_emaily.md` → `P7_letak_texty.md` (stránka, srovnání, leták) → `P8_predplatne_postup_testy.md` (postup, zkoušky, spuštění) → `P9_doprava_predplatitele.md` (sleva na dopravu, jen ČR) → `P9b_doprava_samoobsluha.md` (doprava ze samoobslužných poboček — postup předání přes kiosk a Velín) → `P10_vse_samoobsluzne.md` (vše samoobslužně: úprava přistavení, výměna motorky, další období; má přednost před staršími formulacemi).
 
 ## Závazná pravidla (výtah z `/CLAUDE.md` + doplnění pro tento úkol)
 - Na začátku KAŽDÉ session: přečti `/CLAUDE.md`, příslušné části `SUPABASE_BACKEND_STATE_1–6.md` (grepem — jsou obrovské) a zkontroluj otevřená issues `sql-deploy-failed` / `backup-failed` (`gh api`, REST).
@@ -66,6 +66,9 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 ## Rozhodnutí majitele 2026-12-13 (páté kolo) — přistavení ze samoobslužné pobočky
 - Obsluha přijede na kiosek, zadá kódy rezervace (má je), vezme výbavu a motorku a protokol na kiosku vykliká. Rezervace se aktivuje AŽ když zákazník podepíše předávací protokol ve Velínu — stejně jako na pobočce s obsluhou (nadiktuje kód, podepíše se); protokol je už předvyplněný z kiosku → `P9b`. Kiosk se nemění.
 
+## Rozhodnutí majitele 2026-12-13 (šesté kolo) — vše samoobslužně
+- „Chci, aby všechno šlo v samoobsluze, jak na webu, tak v aplikaci.“ Žádná cesta zákazníka nesmí končit výzvou volat / psát → `P10` (úprava místa a přistavení, výměna motorky i na část výpůjčky, rezervace do dalšího období, tlačítko dalšího kroku u každého zamítnutí). Postup předání u přistavení ze samoobslužné pobočky (P9b) majitel potvrdil, s jednou změnou: zákazník si protokol může podepsat i sám v appce a na webu (ne jen na zařízení obsluhy).
+
 ## Stav (odškrtávej)
 - [ ] K-1 SQL návrh odeslán majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
 - [ ] K-2 edge jádro · [ ] testy Deno zelené
@@ -77,4 +80,5 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - [ ] P-0 příprava a ověření · [ ] P-1 SQL návrh majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
 - [ ] P-2 edge + Stripe (majitel nastavil Stripe) · [ ] P-3 Velín · [ ] P-4 web (zip majiteli) · [ ] P-5 appka 5.0.5
 - [ ] P-D doprava část A · [ ] část B (návrh majiteli, zkouška na pobočce, vypínač)
+- [ ] P-S vše samoobslužně (P10) · [ ] P-E dny navíc za běžnou cenu (jen po „ano“ majitele)
 - [ ] P-6 protokol zkoušek (15 bodů) · [ ] advokát schválil smlouvu · [ ] P-7 zapnutí

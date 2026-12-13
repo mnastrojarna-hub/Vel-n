@@ -16,9 +16,9 @@ Platí README: web PHP 7.4 i 8.4 (`php74_scan.php` → `hits: 0`, zip + seznam s
 | `sub_ended` | Vaše předplatné již není aktivní. |
 | `sub_outside_validity` | Vybraný termín přesahuje dobu platnosti vašeho předplatného. |
 | `sub_conflict` | Vybraný termín není slučitelný s některou z vašich již vytvořených rezervací. |
-| `sub_change_via_support` / `sub_swap_via_support` | Tuto změnu s vámi rádi vyřešíme — zavolejte nebo napište nám. |
+| `sub_two_steps` | (zákazník nevidí — klient provede změnu termínu a změnu místa ve dvou krocích za sebou) |
 | `sub_not_started` | První výpůjčku z předplatného můžete zahájit od {datum}. Chcete jezdit dřív? Ve správě předplatného potvrďte, že chcete začít hned. |
-Při VYTVÁŘENÍ rezervace je u každého zamítnutí tlačítko **„Pokračovat za běžnou cenu {cena} Kč“** (výslovné potvrzení → běžná rezervace). Při ÚPRAVĚ se místo toho nabídne „Vytvořit novou rezervaci za běžnou cenu“. Nikdy jen zašedlé tlačítko bez vysvětlení.
+Při VYTVÁŘENÍ rezervace je u každého zamítnutí tlačítko **„Pokračovat za běžnou cenu {cena} Kč“** (výslovné potvrzení → běžná rezervace). Při ÚPRAVĚ se místo toho nabídne „Vytvořit novou rezervaci za běžnou cenu“. Nikdy jen zašedlé tlačítko bez vysvětlení a NIKDY výzva „zavolejte / napište nám“ — každé zamítnutí má tlačítko na další samoobslužný krok podle tabulky v P10 §5 (R28).
 
 ## 1. Web
 ### 1.1 Stránka `/predplatne` (nové `pages/predplatne.php`, `js/pages-predplatne.js`, `css/predplatne.css`)
@@ -40,6 +40,9 @@ Přihlášený předplatitel: po výběru motorky a termínu `subscription_check
 - u roční platby kartou před koncem informace „{datum} strhneme {cena} Kč na další rok“; u roční platby převodem / kryptem **Zaplatit další rok** / **Přejít na měsíční platbu**;
 - **Odstoupit od smlouvy** (jen prvních 14 dnů): náhled „zaplatíte X Kč za Y dnů, vrátíme Z Kč“ → u převodu pole pro číslo účtu, u krypta odkaz na zadání adresy → potvrzení.
 Úpravy jednotlivých výpůjček z předplatného: stávající obrazovky úprav (`js/pages-upravit-rezervaci*.js` — posun, zkrácení / prodloužení, výměna, výbava, zrušení) volají stejné RPC jako dnes; server je sám předá `subscription_change_booking` (P2 §4). Web jen: zobrazí doplatek 0 Kč, hlášku pravidla, skryje platební krok a PŘÍMÉ zápisy do `bookings` pro tyto rezervace nahradí voláním RPC (jinak je pojistka odmítne). Kolize po pozdním vrácení: karta se třemi volbami (přesunout · zrušit · za běžnou cenu).
+
+### 1.5a Podpis předávacího protokolu na webu (P9b, P10 §4a)
+Nová stránka pod `/upravit-rezervaci` (přihlášený zákazník): stav z `get_handover_protocol_state`, formulář (u přistavení předvyplněný obsluhou), podpis prstem na plátně, odeslání do edge `submit-handover-protocol` (mode `customer`). Nové soubory `js/pages-protokol.js`, `css/protokol.css`; do stávajícího JS jen odkaz.
 
 ### 1.6 Doprava pro předplatitele (P9)
 U KAŽDÉ rezervace přihlášeného předplatitele (i běžně placené): cena dopravy po slevě s přeškrtnutou běžnou cenou, po vytvoření rezervace `apply_subscriber_delivery` a platba serverové částky; adresy dopravy jen v České republice (pro všechny zákazníky); při zapnuté části B může předplatitel zvolit dopravu i u motorky ze samoobslužné pobočky a vzdálenost se počítá od pobočky motorky. Stejné zásady platí v appce.
