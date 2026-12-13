@@ -38,15 +38,15 @@ Tichý režim: přepínače vypnuté, nabídku vidí jen admin a účty z neveř
 2. Koupě roční kartou, převodem (spárování Fio), kryptem.
 3. Výpůjčka z předplatného web i appka: 0 Kč, bez karty, potvrzení, nájemní smlouva s 0 Kč, kódy dveří, kiosk (vyzvednutí, vrácení, dokončení), žádná faktura, žádné věrnostní body.
 4. Každé pravidlo → správná hláška (délka, pauza před / po, 3 budoucí, pobočka u START, platnost, pozastavení) + „Pokračovat za běžnou cenu“.
-5. Výbava řidiče i spolujezdce 0 Kč; přistavení podle nastavení.
+5. Výbava řidiče i spolujezdce 0 Kč; přistavení v sazbě tarifu (30 / 20 / 10 Kč za km), platí se jen přistavení; běžná rezervace dál 40 Kč za km.
 6. Úpravy: posun, zkrácení, prodloužení v limitu, prodloužení nad limit (hláška), výměna celé rezervace, výbava, zrušení ≥ 48 h a < 48 h (pauza).
 7. Pokusy o obejití: přímý zápis termínu / ceny zákaznickým účtem, podvržená vazba při vytvoření, platba `extension`, starší appka → vše odmítnuto, data beze změny.
 8. Dřívější vrácení (pauza dřív), pozdní vrácení → kolize → tři volby → automatické zrušení 24 h předem.
 9. Nevyzvednutá rezervace → pauza běží.
 10. Neplacení na testovacích hodinách: den 0 / 10 / 30 (pozastavení, rušení rezervací 24 h předem) / 53 / 60 (zesplatnění, pohledávka, QR) → úhrada → obnova.
 11. Upgrade roční i měsíční (i neúspěšná platba = beze změny), dodatek.
-12. Volba nižšího tarifu na další období; vypnutí obnovení → konec bez 13. splátky; zapnuté → nové období s novou cenou; roční výzva zaplacena / nezaplacena.
-13. Odstoupení 1. a 14. den (karta, převod, krypto) → vratka v přehledu vratek, opravný doklad; 15. den nelze.
+12. Volba nižšího tarifu na další období; vypnutí obnovení → konec bez 13. splátky; zapnuté → nové období s novou cenou; roční kartou → automatické stržení po roce (úspěšné i neúspěšné → časová osa); roční převodem / kryptem → výzva zaplacena / nezaplacena.
+13. Odstoupení 1. a 14. den (karta, převod, krypto) → vratka v přehledu vratek, opravný doklad; 15. den nelze. Bez „chci čerpat hned“: první jízda až 15. den (hláška), při odstoupení vráceno vše; dodatečný souhlas ve správě → jízda hned a poměrná část od souhlasu.
 14. Regrese: běžná rezervace (web, appka), slevový kód, poukaz, výpůjčka výbavy, e‑shop, doplatek úpravy, zrušení s vratkou — shodné s dneškem.
 15. Texty ve všech 8 jazycích (web, appka, e‑maily, smlouva = česky závazná).
 

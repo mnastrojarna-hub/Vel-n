@@ -21,12 +21,14 @@
 > • všechny motorky z naší nabídky, na které máte řidičské oprávnění
 > • neomezený počet výpůjček, bez limitu kilometrů
 > • výbavu pro vás i spolujezdce
+> • zvýhodněné přistavení na adresu: {{delivery_km_rate}} Kč za kilometr místo běžných {{standard_km_rate}} Kč
 > • pobočky: {{branches_label}}
 >
 > **Jak na první jízdu**
 > 1. Přihlaste se na webu nebo v aplikaci MotoGo24.
 > 2. Vyberte motorku a termín jako obvykle.
 > 3. Místo ceny uvidíte „Hrazeno předplatným — 0 Kč“. Potvrďte a je to.
+> {{start_note}}
 >
 > **Tři pravidla, která je dobré znát**
 > • Jedna výpůjčka trvá nejdéle {{max_rental_days}} dní.
@@ -45,7 +47,8 @@
 > Ať se vám jezdí skvěle!
 > Tým MotoGo24
 
-`next_payment_line`: splátky → „Další splátka {{price_monthly}} Kč: {{next_payment_date}} (strhneme ji z karty automaticky)“; jednorázově → „Zaplaceno na celé období. Děkujeme!“
+`next_payment_line`: splátky → „Další splátka {{price_monthly}} Kč: {{next_payment_date}} (strhneme ji z karty automaticky)“; jednorázově → „Zaplaceno na celé období. Děkujeme!“ + u platby kartou „Za rok se předplatné samo obnoví a cenu dalšího roku strhneme z karty — měsíc i týden předem vám to připomeneme; obnovení můžete kdykoli vypnout.“
+`start_note`: bez souhlasu „chci čerpat hned“ → „První výpůjčku můžete zahájit od {{usable_from}}. Chcete jezdit dřív? Potvrďte to ve správě předplatného.“; se souhlasem prázdné.
 
 ## 2. Ostatní e‑maily zákazníkovi (předmět → jádro textu)
 | Slug | Kdy | Předmět | Jádro |
@@ -57,7 +60,7 @@
 | `subscription_final_notice` | den 53 | Poslední výzva před zesplatněním | krátké zopakování, datum, částky |
 | `subscription_accelerated` | den 60 | Výzva k úhradě zbývající ceny předplatného | „Protože splátky zůstaly neuhrazené, staly se podle čl. 7.5 smlouvy splatnými všechny zbývající splátky: {{remaining_total}} Kč, splatnost {{due_date}}.“ + platební údaje a QR (ze serveru), „Po úhradě předplatné znovu zprovozníme do {{ends_at}}.“ |
 | `subscription_resumed` | po úhradě dluhu | Hotovo — předplatné zase běží | poděkování, další splátka |
-| `subscription_renewal_notice` | 30 a 7 dní před koncem | Vaše předplatné se {{ends_at}} obnoví na další rok | „Tarif {{next_plan_name}}, cena {{next_price_line}}. Chcete‑li změnit tarif nebo nepokračovat, stačí to do {{ends_at}} nastavit ve správě předplatného.“ [Spravovat předplatné]; u jednorázové úhrady: „Pro pokračování uhraďte cenu dalšího období do {{ends_at}}.“ [Zaplatit další rok] [Přejít na měsíční platbu] |
+| `subscription_renewal_notice` | 30 a 7 dní před koncem | Vaše předplatné se {{ends_at}} obnoví na další rok | „Tarif {{next_plan_name}}, cena {{next_price_line}}. Chcete‑li změnit tarif nebo nepokračovat, stačí to do {{ends_at}} nastavit ve správě předplatného.“ [Spravovat předplatné]; u roční platby kartou: „{{charge_date}} strhneme z vaší karty {{next_price}} Kč na další rok.“; u roční platby převodem / kryptem: „Pro pokračování uhraďte cenu dalšího období do {{ends_at}}.“ [Zaplatit další rok] [Přejít na měsíční platbu] |
 | `subscription_renewed` | první den nového období | Předplatné obnoveno do {{ends_at}} | poděkování + doklad |
 | `subscription_ended` | konec bez obnovení | Vaše předplatné skončilo | poděkování, pozvánka zpět, běžné ceny platí dál |
 | `subscription_upgraded` | po zaplacení doplatku | Tarif změněn na {{plan_name}} | nové parametry, doplatek, příloha dodatek + doklad |

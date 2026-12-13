@@ -52,6 +52,12 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 ## Rozhodnutí majitele 2026-12-13 (druhé kolo) — předplatné
 Úplný seznam R1–R19 je v `P1` §2 (obnovení po roce, časová osa neplacení, vše u výpůjčky zdarma včetně výbavy pro dva, úpravy rezervací neobejitelně, samoobslužná správa, odstoupení do 14 dnů, vyšší tarif kdykoli, smlouva a e‑maily, leták místo kalkulačky). Otevřené body s výchozí volbou: `P4` §2 (hlavně přistavení na adresu).
 
+## Rozhodnutí majitele 2026-12-13 (třetí kolo) — předplatné
+- Přistavení na adresu se slevou podle tarifu: START 30, STANDARD 20, PREMIUM 10 Kč za km (běžně 40 Kč); základní poplatek zůstává běžný (předpoklad, `P4` §2).
+- Roční platba kartou se po roce obnovuje AUTOMATICKÝM stržením („jako každé jiné předplatné“) → platba kartou je vždy Stripe Subscription (interval měsíc / rok); převod a krypto se obnovují zaplacením výzvy.
+- „Chci čerpat hned“ je nepovinné: bez něj první jízda nejdříve 15. den od zaplacení; při odstoupení se pak vrací vše.
+- Řídit smí jen předplatitel. Obnovení vždy o dalších 12 měsíců.
+
 ## Stav (odškrtávej)
 - [ ] K-1 SQL návrh odeslán majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
 - [ ] K-2 edge jádro · [ ] testy Deno zelené

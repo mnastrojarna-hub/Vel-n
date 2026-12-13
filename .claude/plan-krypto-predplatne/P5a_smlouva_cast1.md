@@ -39,11 +39,12 @@ uzavřená podle § 1746 odst. 2 zákona č. 89/2012 Sb., občanský zákoník, 
 | Nejdelší jedna výpůjčka | {{max_rental_days}} dní |
 | Povinná pauza mezi výpůjčkami | {{pause_days}} dní |
 | Pobočky | {{branches_label}} |
+| Přistavení a odvoz motocyklu | základní poplatek podle ceníku + {{delivery_km_rate}} Kč za kilometr |
 | Nejvýše současně vedených budoucích rezervací | {{max_future_bookings}} |
 | Motocyklů půjčených současně | 1 |
 4.2 Předplatné zahrnuje všechny motocykly z nabídky Poskytovatele, k jejichž řízení má Zákazník řidičské oprávnění, neomezený počet výpůjček a neomezený počet ujetých kilometrů.
-4.3 V ceně Předplatného je u každé Výpůjčky z předplatného zapůjčení jezdecké výbavy pro řidiče a spolujezdce v rozsahu nabízeném u rezervace a podle dostupnosti velikostí{{included_extras_sentence}}.
-4.4 V ceně Předplatného nejsou: pohonné hmoty; náhrada škod, spoluúčast a smluvní pokuty podle Nájemních podmínek; pokuty a poplatky uložené orgány veřejné moci; služby, které jsou u rezervace označeny jako placené; samostatné výpůjčky výbavy bez motocyklu; zboží z e‑shopu.
+4.3 V ceně Předplatného je u každé Výpůjčky z předplatného zapůjčení jezdecké výbavy pro řidiče a spolujezdce v rozsahu nabízeném u rezervace a podle dostupnosti velikostí.
+4.4 V ceně Předplatného nejsou: pohonné hmoty; náhrada škod, spoluúčast a smluvní pokuty podle Nájemních podmínek; pokuty a poplatky uložené orgány veřejné moci; přistavení a odvoz motocyklu na adresu, za které Zákazník hradí základní poplatek podle ceníku a zvýhodněnou cenu {{delivery_km_rate}} Kč za kilometr; další služby, které jsou u rezervace označeny jako placené; samostatné výpůjčky výbavy bez motocyklu; zboží z e‑shopu.
 4.5 Otevře‑li Poskytovatel novou pobočku, vztahuje se na ni Předplatné podle jejího typu.
 
 ### 5. Pravidla čerpání
@@ -64,7 +65,7 @@ uzavřená podle § 1746 odst. 2 zákona č. 89/2012 Sb., občanský zákoník, 
 6.2 Zákazník zvolil úhradu: **{{billing_label}}**.
  a) *Jednorázově* — cena za Období po slevě {{annual_discount_pct}} % je splatná při uzavření smlouvy, a to platební kartou, bankovním převodem nebo kryptoměnou.
  b) *Ve splátkách* — cena za Období je rozložena do 12 měsíčních splátek po {{price_monthly}} Kč, hrazených výhradně platební kartou. První splátka je splatná při uzavření smlouvy, každá další téhož dne každého následujícího měsíce; nemá‑li měsíc takový den, posledního dne měsíce.
-6.3 **Souhlas s opakovanými platbami.** Zvolil‑li Zákazník úhradu ve splátkách, souhlasí s tím, aby Poskytovatel prostřednictvím poskytovatele platebních služeb strhával splátky z platební karty uložené Zákazníkem, a to až do úplného zaplacení ceny, včetně ceny za další Období podle čl. 8. Kartu může Zákazník kdykoli změnit ve svém Zákaznickém účtu. Údaje o kartě Poskytovatel neuchovává.
+6.3 **Souhlas s opakovanými platbami.** Platí‑li Zákazník platební kartou, souhlasí s tím, aby Poskytovatel prostřednictvím poskytovatele platebních služeb strhával z karty uložené Zákazníkem splátky ceny a při obnovení smlouvy podle čl. 8 cenu, případně splátky ceny, dalšího Období. Kartu může Zákazník kdykoli změnit ve svém Zákaznickém účtu. Údaje o kartě Poskytovatel neuchovává.
 6.4 **Cena se sjednává za Období jako celek.** Zákazník bere na vědomí, že provoz poboček je sezónní a že mimo motocyklovou sezónu (zpravidla od listopadu do března) mohou být pobočky uzavřeny nebo v omezeném provozu. Cena je stanovena s ohledem na to; splátky jsou rozložením ceny za celé Období, nikoli úhradou za jednotlivé měsíce, a z důvodu sezónní uzavírky ani menšího rozsahu čerpání se nesnižují.
 6.5 Doklady o zaplacení vystavuje Poskytovatel elektronicky a zasílá je na e‑mail Zákazníka; Zákazník s tím souhlasí.
 6.6 Po dobu běžícího Období se cena nemění.
@@ -78,12 +79,13 @@ uzavřená podle § 1746 odst. 2 zákona č. 89/2012 Sb., občanský zákoník, 
 7.5 Neuhradí‑li Zákazník splatné splátky ani do 30 dnů od pozastavení, ztrácí výhodu splátek a Poskytovatel je oprávněn požadovat zaplacení všech zbývajících splátek ceny za běžící Období najednou, a to do 15 dnů od doručení výzvy. Po úplném zaplacení se čerpání obnoví do konce Období.
 7.6 Po dobu prodlení náleží Poskytovateli úrok z prodlení v zákonné výši.
 7.7 Při jednorázové úhradě nabývá smlouva účinnosti až zaplacením; není‑li cena zaplacena do 7 dnů od objednávky, objednávka zaniká.
+7.8 Nepodaří‑li se při obnovení smlouvy strhnout z karty cenu dalšího Období hrazenou jednorázově, použijí se čl. 7.1 až 7.4 a 7.6 obdobně; Zákazník může v takovém případě přejít na úhradu ve splátkách.
 
 ### 8. Doba trvání a obnovení
 8.1 Smlouva se uzavírá na dobu určitou v délce jednoho Období a nabývá účinnosti Dnem aktivace.
 8.2 **Automatické obnovení.** Neoznámí‑li Zákazník nejpozději poslední den Období, že o pokračování nemá zájem, prodlužuje se smlouva o další Období, a to i opakovaně. Obnovení může Zákazník kdykoli vypnout ve svém Zákaznickém účtu („Spravovat předplatné“) nebo e‑mailem na info@motogo24.cz; vypnutí nemá vliv na běžící Období.
 8.3 Poskytovatel Zákazníka upozorní e‑mailem nejméně 30 dnů a znovu 7 dnů před koncem Období na blížící se obnovení, na možnost je odmítnout a na cenu pro další Období. Cenou dalšího Období je cena Tarifu podle ceníku platného v den odeslání prvního upozornění. Neodešle‑li Poskytovatel první upozornění včas, smlouva se neprodlužuje.
-8.4 Při úhradě ve splátkách pokračují po obnovení měsíční splátky. Při jednorázové úhradě se smlouva obnovuje zaplacením ceny dalšího Období na základě výzvy Poskytovatele; není‑li cena zaplacena do konce Období, smlouva uplynutím Období končí a Zákazníkovi z toho nevzniká žádný dluh.
+8.4 Při úhradě ve splátkách pokračují po obnovení měsíční splátky. Při jednorázové úhradě platební kartou strhne Poskytovatel cenu dalšího Období z uložené karty první den nového Období; částku a den stržení Zákazníkovi předem sdělí v upozorněních podle čl. 8.3. Při jednorázové úhradě bankovním převodem nebo kryptoměnou se smlouva obnovuje zaplacením ceny dalšího Období na základě výzvy Poskytovatele; není‑li cena zaplacena do konce Období, smlouva uplynutím Období končí a Zákazníkovi z toho nevzniká žádný dluh.
 8.5 Pro další Období může Zákazník zvolit jiný Tarif, včetně nižšího, i jiný způsob úhrady.
 
 *(pokračování — čl. 9–16, přílohy, proměnné a poznámky pro advokáta: `P5b_smlouva_cast2.md`)*

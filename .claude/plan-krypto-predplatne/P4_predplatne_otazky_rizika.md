@@ -3,14 +3,16 @@
 ## 1. Rozhodnuto majitelem 2026-12-13 (podrobně P1 §2)
 Platí se 12 měsíců i přes zimu · samo se obnovuje, minimální doba rok · nevyužitá rezervace = pauza běží · název MotoGo24 Předplatné · pauza po celých dnech · upomínky → 30 dnů běží → pozastavení → dalších 30 dnů → zesplatnění, vymáhání ručně · u výpůjčky se neplatí nic navíc (výbava řidiče i spolujezdce zdarma) · bez věrnostních bodů · bez ověření karty · roční platba kartou / převodem / QR / kryptem, měsíční jen kartou · koupit smí každý přihlášený 18+ · úpravy rezervací plně dostupné a neobejitelné · správa předplatného samoobslužně (odstoupení do 14 dnů, vyšší tarif kdykoli, nižší až od dalšího období) · bez darování · výpůjčky jen výbavy mimo předplatné · nové pobočky podle typu · bez kalkulačky, místo ní srovnání a leták · smlouva e‑mailem + potvrzení s fakturou · k rezervacím standardní e‑maily a smlouvy s cenou 0 · strop počtu předplatných zatím ne.
 
-## 2. Zbývá potvrdit (provedení NEBLOKUJE — platí uvedená výchozí volba, dokud majitel neřekne jinak)
-| # | Otázka | Výchozí volba v plánu | Proč se ptám |
-|---|---|---|---|
-| 1 | **Přistavení motorky na adresu** u výpůjčky z předplatného: zdarma, za běžnou cenu, nebo nenabízet? | **za běžnou cenu** (`included.delivery='paid'`) | „žádné příplatky“ jste řekl u výbavy; přistavení stojí 1 000 Kč + 40 Kč/km a při neomezeném počtu výpůjček by zdarma bylo drahé. Přepíná se jedním nastavením. |
-| 2 | **Obnovení po roce** — rozumím správně: vždy o dalších 12 měsíců se stejnými pravidly; zákazník ho může vypnout do posledního dne? | ano | druhá možnost by byla „po roce měsíc po měsíci s výpovědí“ — to by lidé na zimu rušili |
-| 3 | **Obnovení u roční platby** — po roce pošleme výzvu k zaplacení dalšího roku; nezaplatí‑li, předplatné skončí (kartu automaticky nestrhneme). | ano | automatické stržení 50–190 tisíc Kč po roce je časté téma sporů s bankou |
-| 4 | Zaškrtnutí „chci začít čerpat hned“ při koupi (kvůli 14denní lhůtě) povinné? | povinné | bez něj by zákazník mohl 14 dní jezdit a pak odstoupit bez placení; potvrdí advokát |
-| 5 | Řídit smí jen předplatitel (čl. 3.4 smlouvy)? | ano | vyplývá z „nepřenosné“; běžné podmínky případně dovolují dalšího řidiče |
+## 2. Potvrzeno ve třetím kole (2026-12-13) a zbývající předpoklady
+**Potvrzeno:** přistavení na adresu se slevou podle tarifu (START 30, STANDARD 20, PREMIUM 10 Kč za km místo 40 Kč) · roční platba kartou se po roce obnoví automatickým stržením · obnovení vždy o dalších 12 měsíců · „chci čerpat hned“ je nepovinné, bez něj první jízda nejdříve 15. den od zaplacení · řídit smí jen předplatitel.
+
+**Předpoklady autora (provedení neblokují; platí, dokud majitel neřekne jinak):**
+| # | Předpoklad | Proč |
+|---|---|---|
+| 1 | Základní poplatek přistavení (dnes 1 000 Kč) platí i předplatitel; sleva je jen na cenu za km. | Majitel mluvil jen o ceně za km. U každého tarifu jde nastavit i vlastní základ (`delivery_base_fee`). |
+| 2 | Roční platba převodem / kryptem: po roce výzva k úhradě dalšího roku; bez úhrady předplatné skončí, dluh nevzniká. | Bez uložené karty není z čeho strhnout. |
+| 3 | Neprojde‑li po roce stržení roční ceny z karty: stejné upomínky jako u splátek, po 30 dnech pozastavení, po 60 dnech pohledávka na celou roční cenu; zákazník může přejít na měsíční platbu. | Odpovídá pravidlu u splátek; posoudí advokát. |
+| 4 | Bez „chci čerpat hned“ běží 12 měsíců už od zaplacení (prvních 14 dní se jen nejezdí). | Jinak by se rozešly dny plateb a konec období. |
 
 ## 3. Co první verze vědomě neumí (P1 §11)
 Výměnu motorky jen na část výpůjčky samoobslužně · prodloužení nad limit tarifu jako „část zdarma + část placená“ · rezervaci přes hranici období před obnovením · samoobslužnou změnu přistavení po vytvoření rezervace · předplatné pro firmy. Vše jde řešit přes obsluhu ve Velínu; doplnit lze v další etapě.

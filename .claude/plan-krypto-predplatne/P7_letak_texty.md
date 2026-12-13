@@ -11,7 +11,7 @@
 - **START** — „Na víkendové vyjížďky.“ 4 490 Kč měsíčně. Výpůjčka až 2 dny · pauza 9 dní · samoobslužné pobočky. [Chci START]
 - **STANDARD** *(štítek „Nejoblíbenější“)* — „Na prodloužené víkendy a výlety.“ 7 790 Kč měsíčně. Výpůjčka až 4 dny · pauza 9 dní · samoobslužné pobočky. [Chci STANDARD]
 - **PREMIUM** — „Motorka skoro pořád.“ 16 890 Kč měsíčně. Výpůjčka až 7 dní · pauza 7 dní · všechny pobočky včetně poboček s obsluhou. [Chci PREMIUM]
-Pod kartami: „Ve všech tarifech: všechny motorky, na které máte řidičák · neomezený počet výpůjček · bez limitu kilometrů · výbava pro řidiče i spolujezdce v ceně · až 3 rezervace dopředu.“ U roční volby: „Zaplatíte najednou {roční cena} Kč a ušetříte {úspora} Kč. Platit můžete kartou, převodem i kryptoměnou.“
+Pod kartami: „Ve všech tarifech: všechny motorky, na které máte řidičák · neomezený počet výpůjček · bez limitu kilometrů · výbava pro řidiče i spolujezdce v ceně · zvýhodněné přistavení na adresu · až 3 rezervace dopředu.“ U roční volby: „Zaplatíte najednou {roční cena} Kč a ušetříte {úspora} Kč. Platit můžete kartou, převodem i kryptoměnou.“
 
 ## 2. Srovnávací tabulky
 **Tarify vedle sebe**
@@ -24,6 +24,7 @@ Pod kartami: „Ve všech tarifech: všechny motorky, na které máte řidičák
 | Jak často to vychází | dvoudenní jízda zhruba každých 11 dní | čtyřdenní výlet zhruba každých 13 dní | týden jezdíte, týden pauza |
 | Samoobslužné pobočky | ✔ | ✔ | ✔ |
 | Pobočky s obsluhou | — | — | ✔ |
+| Přistavení na adresu — cena za km (běžně 40 Kč) | 30 Kč | 20 Kč | 10 Kč |
 | Všechny motorky z nabídky | ✔ | ✔ | ✔ |
 | Počet výpůjček | bez omezení | bez omezení | bez omezení |
 | Kilometry | bez limitu | bez limitu | bez limitu |
@@ -37,6 +38,7 @@ Pod kartami: „Ve všech tarifech: všechny motorky, na které máte řidičák
 | Cena | podle ceníku za každý den | jedna cena, ať jezdíte jakkoli často |
 | Výbava spolujezdce a boty | za příplatek | v ceně |
 | Výběr motorky | každá zvlášť podle ceníku | kterákoli z nabídky za stejné předplatné |
+| Přistavení na adresu | 40 Kč za km | 30 / 20 / 10 Kč za km podle tarifu |
 | Délka výpůjčky | libovolná | podle tarifu (delší jízdu si kdykoli půjčíte za běžnou cenu) |
 | Závazek | žádný | 12 měsíců |
 | Pro koho | jezdím párkrát za sezónu | chci jezdit pravidelně a zkoušet různé stroje |
@@ -54,8 +56,9 @@ Příklad START (kalendář, květen 2027): „So 1. 5. a Ne 2. 5. jedete · 3.�
 - Motorky se rezervují podle dostupnosti — v oblíbených termínech se vyplatí rezervovat včas (můžete mít až 3 rezervace dopředu).
 - Když na rezervaci nedorazíte nebo ji zrušíte méně než 48 hodin předem, pauza běží, jako byste jeli.
 - Palivo, případné škody a pokuty se řídí běžnými podmínkami půjčovny.
-- Po roce se předplatné samo obnoví. Obnovení můžete kdykoli vypnout ve správě předplatného; měsíc i týden předem vám to připomeneme.
-- Do 14 dnů od koupě můžete od smlouvy odstoupit pár kliknutími.
+- Po roce se předplatné samo obnoví na další rok; při platbě kartou strhneme další období automaticky. Obnovení můžete kdykoli vypnout ve správě předplatného; měsíc i týden předem vám to připomeneme.
+- Do 14 dnů od koupě můžete od smlouvy odstoupit pár kliknutími. Když při koupi nezaškrtnete, že chcete začít hned, první jízda je možná od 15. dne.
+- Přistavení motorky na adresu máte se slevou: základní poplatek jako u běžné rezervace a nižší cena za kilometr podle tarifu.
 - Slevové kódy, poukazy a věrnostní slevy se s předplatným nesčítají.
 
 **Informační leták (tisk stránky / PDF, 1 list A4 oboustranně).** Strana 1: úvodní nadpis, 3 kroky, tři karty tarifů s cenami, řádek „ve všech tarifech“. Strana 2: tabulka „Tarify vedle sebe“, obrázek pauzy, „Co je dobré vědět“, kontakty a QR kód na `/predplatne`. Vzniká tiskovým stylem z téže stránky (jedny texty, jedna data) — žádný ručně udržovaný soubor.
@@ -75,6 +78,8 @@ Příklad START (kalendář, květen 2027): „So 1. 5. a Ne 2. 5. jedete · 3.�
 12. **Dostanu ke každé jízdě smlouvu a potvrzení?** Ano, všechno jako u běžné rezervace — jen s cenou 0 Kč.
 13. **Sbírám za jízdy z předplatného věrnostní body?** Ne, věrnostní program se týká placených výpůjček.
 14. **Potřebuji kauci?** Ne, MotoGo24 půjčuje bez kauce — i v předplatném.
+15. **Kolik stojí přistavení motorky na adresu?** Základní poplatek jako u běžné rezervace a zvýhodněná cena za kilometr: START 30 Kč, STANDARD 20 Kč, PREMIUM 10 Kč (běžně 40 Kč).
+16. **Kdy můžu poprvé vyjet?** Hned po zaplacení, pokud při koupi zaškrtnete, že chcete začít čerpat hned. Jinak od 15. dne — to je doba, po kterou můžete od smlouvy odstoupit a dostat zpět vše.
 
 ## 5. Appka — krátké texty
 - Tlačítko na Domů (nepředplatitel): „**Jezdi za jednu měsíční cenu**“ / „MotoGo24 Předplatné · od 4 490 Kč měsíčně“.
