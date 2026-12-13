@@ -21,7 +21,7 @@
 > • všechny motorky z naší nabídky, na které máte řidičské oprávnění
 > • neomezený počet výpůjček, bez limitu kilometrů
 > • výbavu pro vás i spolujezdce
-> • zvýhodněné přistavení na adresu: {{delivery_km_rate}} Kč za kilometr místo běžných {{standard_km_rate}} Kč
+> • zvýhodněné přistavení na adresu: {{delivery_km_rate}} Kč za kilometr místo běžných {{standard_km_rate}} Kč — u všech vašich výpůjček, i těch za běžnou cenu, a nově i ze samoobslužných poboček (v rámci České republiky)
 > • pobočky: {{branches_label}}
 >
 > **Jak na první jízdu**

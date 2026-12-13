@@ -39,13 +39,14 @@ uzavřená podle § 1746 odst. 2 zákona č. 89/2012 Sb., občanský zákoník, 
 | Nejdelší jedna výpůjčka | {{max_rental_days}} dní |
 | Povinná pauza mezi výpůjčkami | {{pause_days}} dní |
 | Pobočky | {{branches_label}} |
-| Přistavení a odvoz motocyklu | základní poplatek podle ceníku + {{delivery_km_rate}} Kč za kilometr |
+| Přistavení a odvoz motocyklu (jen v České republice) | základní poplatek podle ceníku + {{delivery_km_rate}} Kč za kilometr; i ze samoobslužných poboček |
 | Nejvýše současně vedených budoucích rezervací | {{max_future_bookings}} |
 | Motocyklů půjčených současně | 1 |
 4.2 Předplatné zahrnuje všechny motocykly z nabídky Poskytovatele, k jejichž řízení má Zákazník řidičské oprávnění, neomezený počet výpůjček a neomezený počet ujetých kilometrů.
 4.3 V ceně Předplatného je u každé Výpůjčky z předplatného zapůjčení jezdecké výbavy pro řidiče a spolujezdce v rozsahu nabízeném u rezervace a podle dostupnosti velikostí.
 4.4 V ceně Předplatného nejsou: pohonné hmoty; náhrada škod, spoluúčast a smluvní pokuty podle Nájemních podmínek; pokuty a poplatky uložené orgány veřejné moci; přistavení a odvoz motocyklu na adresu, za které Zákazník hradí základní poplatek podle ceníku a zvýhodněnou cenu {{delivery_km_rate}} Kč za kilometr; další služby, které jsou u rezervace označeny jako placené; samostatné výpůjčky výbavy bez motocyklu; zboží z e‑shopu.
 4.5 Otevře‑li Poskytovatel novou pobočku, vztahuje se na ni Předplatné podle jejího typu.
+4.6 **Přistavení a odvoz.** Po dobu trvání smlouvy má Zákazník u všech svých výpůjček motocyklu — z předplatného i za Běžnou cenu — nárok na zvýhodněnou cenu přistavení a odvozu podle čl. 4.1 a může si přistavení a odvoz objednat i z poboček samoobslužných, ze kterých je jinak Poskytovatel nenabízí. Přistavení a odvoz se poskytují pouze na adresy na území České republiky a v časech nabízených rezervačním systémem.
 
 ### 5. Pravidla čerpání
 5.1 Zákazník rezervuje běžným postupem na webu nebo v aplikaci po přihlášení ke svému Zákaznickému účtu.
