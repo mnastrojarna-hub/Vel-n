@@ -33,12 +33,15 @@ const belowMin = (amountCzk: number, text: string) =>
 // Položka dorovnání na Stripe stránce v jazyce webu (checkout-labels.ts).
 // Výpůjčka výbavy (2026-10-23): název položky + návratové adresy gear rezervace (gear-checkout.ts).
 import { isGearRow, gearBookingLabel, gearCheckoutUrls } from './gear-checkout.ts'
+import { applySubscriberDelivery } from './sub-extra.ts'
 
 /** Handle web anonymous booking checkout (no auth required) */
 export async function handleWebBookingCheckout(
   body: PaymentRequest,
   supabaseAdmin: ReturnType<typeof createClient>
 ): Promise<Response> {
+  // Předplatné (P11a 2.6): doprava předplatitele sazbou tarifu před výpočtem částky (bez SQL nic neudělá)
+  await applySubscriberDelivery(supabaseAdmin, body.booking_id)
   const { data: booking, error: bErr } = await supabaseAdmin
     .from('bookings')
     .select('*, profiles:user_id(full_name, email, phone, stripe_customer_id)')

@@ -13,6 +13,7 @@ import { logGearTemplateFallback } from '../_shared/email-gear-fallback.ts'
 import { DEFERRED_MARK, modifiedRefundCovered, modifiedRefundDeferredNote, modifiedRefundMissingMail, newestModificationMs } from './modified-refund.ts'
 // Patička e-mailu + patička záložního HTML poukazu: provozovatel z app_settings.company_info (_shared/company.ts).
 import { companyFooterLine, companyNow, emailFooterCompanyHtml, loadCompany } from '../_shared/company.ts'
+import { isCompletedType, stripDiscountBlock, subscriptionCompletedHtml } from './completed-mail.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || ''
 const PDFSHIFT_API_KEY = Deno.env.get('PDFSHIFT_API_KEY') || ''
@@ -1184,7 +1185,9 @@ serve(async (req) => {
         const resolved = await resolveTemplateForLang(supabase, tpl as any, custLang)
         // U poděkovacího mailu (booking_completed / web_booking_completed): odkaz na recenze
         // jen Google — ostatní recenzní weby (Facebook/Instagram/Firmy.cz…) se odstraní.
-        const bodySrc = trySlug.includes('completed') ? googleOnlyReviewLinks(resolved.body, vars.google_review_url) : resolved.body
+        const bodySrc0 = trySlug.includes('completed') ? googleOnlyReviewLinks(resolved.body, vars.google_review_url) : resolved.body
+        // P-V: kód VRACENI nevznikl (4. a další jízda / předplatné) → věta o slevě ze šablony pryč (completed-mail.ts)
+        const bodySrc = trySlug.includes('completed') && !vars.discount_code ? stripDiscountBlock(bodySrc0) : bodySrc0
         // gate_codes_block patří jen vestavěné šabloně booking_modified — DB šablona by s oběma
         // placeholdery vykreslila blok dvakrát.
         templateHtml = renderTemplate(bodySrc, { ...vars, gate_codes_block: '' })
@@ -1457,6 +1460,15 @@ ${vars.tracking_number ? `<table style="width:100%;border-collapse:collapse;marg
     }
     // Zdoménuj odkazy v těle mailu na zákazníkovu doménu (jen non-cs; e-mail
     // info@motogo24.cz se nemění). Pokrývá DB šablonu, i18n překlad i CZ fallback.
+    // Předplatné (P11b 4.1): výpůjčka hrazená předplatným — bez věty o faktuře, s poznámkou (jen s `subscription: true`)
+    if (isCompletedType(type) && (body as Record<string, unknown>).subscription === true && booking_id) {
+      let hasKf = false
+      try {
+        const { data: kf } = await supabase.from('invoices').select('id').eq('booking_id', booking_id).eq('type', 'final').neq('status', 'cancelled').limit(1)
+        hasKf = !!kf?.length
+      } catch { /* bez KF */ }
+      templateHtml = subscriptionCompletedHtml(templateHtml, custLang, String((body as Record<string, unknown>).subscription_plan || ''), hasKf)
+    }
     templateHtml = localizeBodyLinks(templateHtml, custLang)
     const html = wrapInBrandedLayout(templateHtml, custLang)
 
@@ -1485,7 +1497,8 @@ ${vars.tracking_number ? `<table style="width:100%;border-collapse:collapse;marg
           .eq('active', true)
           .maybeSingle()
         if (tpl?.body_html) {
-          const csBodySrc = trySlug.includes('completed') ? googleOnlyReviewLinks(tpl.body_html, vars.google_review_url) : tpl.body_html
+          const csBodySrc0 = trySlug.includes('completed') ? googleOnlyReviewLinks(tpl.body_html, vars.google_review_url) : tpl.body_html
+          const csBodySrc = trySlug.includes('completed') && !vars.discount_code ? stripDiscountBlock(csBodySrc0) : csBodySrc0
           csTemplateHtml = renderTemplate(csBodySrc, { ...varsCs, gate_codes_block: '' })
           csSubject = renderTemplate(tpl.subject || '', subjectVars(varsCs))
           break

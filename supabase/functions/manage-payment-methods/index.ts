@@ -6,6 +6,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import Stripe from 'https://esm.sh/stripe@14'
+import { subscriptionCardGuard } from './subscription-card.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -257,12 +258,18 @@ Deno.serve(async (req: Request) => {
             { status: 403, headers: { ...CORS, 'Content-Type': 'application/json' } }
           )
         }
+        const subBlockS = await subscriptionCardGuard(supabase, stripe, user.id, payment_method_id)
+        if (subBlockS) return subBlockS
         try { await stripe.paymentMethods.detach(payment_method_id) } catch { /* ignore */ }
         return new Response(
           JSON.stringify({ success: true, action: 'delete' }),
           { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } }
         )
       }
+
+      // Předplatné (P11b 4.8): karta předplatného jen s jinou kartou (přepne se), jinak 409 — bez SQL nečinné
+      const subBlock = await subscriptionCardGuard(supabase, stripe, user.id, payment_method_id)
+      if (subBlock) return subBlock
 
       // Detach from Stripe (best-effort — always clean up Supabase)
       try {

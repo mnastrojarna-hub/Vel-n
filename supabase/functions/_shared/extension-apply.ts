@@ -11,6 +11,7 @@ import { chgDigest, isMissingFunction, logDebug, otherPaymentEntry, round2 } fro
 import { applyColumnChange } from './extension-apply-columns.ts'
 import { applyGear } from './extension-apply-gear.ts'
 import { applyGearAdd, gearAddOf } from './extension-apply-gear-add.ts'
+import { applySubChange, subChangeOf } from './extension-apply-sub.ts'
 import { roundingFixup } from './extension-apply-rounding.ts'
 
 export type { ApplyArgs, ApplyResult, Sb } from './extension-apply-types.ts'
@@ -31,6 +32,9 @@ export async function applyPaidExtension(sb: Sb, args: ApplyArgs): Promise<Apply
   let srv: Record<string, unknown> = {}
   try { if (args.srv) srv = (JSON.parse(args.srv) || {}) as Record<string, unknown> } catch { srv = {} }
 
+  // Předplatné (P-E): zaplacené dny navíc / výměna přes placené dny → subscription RPC s p_paid + p_payment_ref.
+  const sub = subChangeOf(a)
+  if (sub) return await applySubChange(sb, args, sub)
   const swap = a._swap as { m?: string; d?: string; t?: string } | undefined
   if (swap && typeof swap === 'object' && swap.m && swap.d) {
     return await commitSwap(sb, args, { m: swap.m, d: swap.d, t: swap.t })

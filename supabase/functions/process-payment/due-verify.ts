@@ -30,6 +30,9 @@ export async function verifiedBookingFloor(sb: Sb, b: Record<string, unknown>): 
 export async function verifiedBookingFloors(sb: Sb, b: Record<string, unknown>): Promise<{ floor: number; full: number } | null> {
   try {
     if (!b.moto_id || !b.start_date || !b.end_date) return { floor: 0, full: 0 }
+    // Předplatné (P11a 3.11): nájem rezervace z předplatného = 0 + zaplacené dny navíc (bez SQL → null → dnešní výpočet)
+    const subFloor = await subscriptionFloor(sb, b)
+    if (subFloor != null) return { floor: subFloor, full: subFloor + Math.max(num(b.extras_price), 0) + Math.max(num(b.delivery_fee), 0) }
     const { data: rent, error: rErr } = await sb.rpc('_moto_dayprice_sum', {
       p_moto_id: b.moto_id, p_start: day(b.start_date), p_end: day(b.end_date),
     })
@@ -108,4 +111,17 @@ export async function verifiedBookingFloors(sb: Sb, b: Record<string, unknown>):
     const disc = vouchers + promos + loyalty + late
     return { floor: r2(rental - disc), full: r2(gross - disc) }
   } catch { return null }
+}
+
+/** Spodní mez rezervace z předplatného (zaplacené dny navíc), null = není z předplatného / SQL chybí. */
+export async function subscriptionFloor(sb: Sb, b: Record<string, unknown>): Promise<number | null> {
+  let sid = b.subscription_id, paid = b.subscription_extra_paid
+  if (sid === undefined && b.id) {
+    try {
+      const { data, error } = await sb.from('bookings').select('subscription_id, subscription_extra_paid').eq('id', b.id).maybeSingle()
+      if (error || !data) return null
+      sid = data.subscription_id; paid = data.subscription_extra_paid
+    } catch { return null }
+  }
+  return sid ? Math.max(num(paid), 0) : null
 }

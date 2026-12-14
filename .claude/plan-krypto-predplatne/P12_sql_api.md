@@ -82,6 +82,20 @@ Realtime: `subscriptions`, `subscription_events`, `subscription_refunds`. Čísl
 8. `process-refund`: nové důvody `edit_shortening` (už existuje), `subscription_late_payment`; vratky předplatného (`subscription_refunds`)
    karta → Stripe, převod/krypto → ručně ve Velínu.
 
+### 5a. Stav edge P-2 (2026-12-14) a návrh `p16`
+- **`sql-navrhy/p16_email_templates.sql`** (nový, idempotentní, `ON CONFLICT (slug) DO NOTHING`, ověřeno 2× na místní DB): 19 šablon
+  `subscription_*` v `email_templates` (CS text = záloha z `_shared/subscription/texts-a.ts`). Bez p16 edge posílá záložní texty (8 jazyků).
+  Nasazení: za `p15b` (`LC_ALL=C sort`). Jiné SQL edge nepotřebuje.
+- Hotovo: `subscription-checkout` (`buy` / `upgrade` / `pay` / `portal`), `subscription-cron` (všechny typy z bodu 1; služba nebo admin),
+  `webhook-receiver/subscription-events.ts` (= bod 3; skok hned po `webhook_received`, platby faktur v `payment_intent.*` / `charge.*` přeskočí),
+  dny navíc `_sub_change` / `_sub_swap` (bod 5a, `_shared/extension-apply-sub.ts` pro všechny potvrzovací cesty), `apply_subscriber_delivery`
+  před platbou rezervace (P11a 2.6), spodní mez ceny (P11a 3.11, `due-verify.ts`), karta předplatného v `manage-payment-methods` (P11b 4.8),
+  bod 7 (`send-booking-email/completed-mail.ts`).
+- Karta: Stripe Checkout `mode: subscription` s `price_data` v CZK (žádná ručně založená cena), Adaptive Pricing vypnuté; ročně = roční
+  interval (ne PaymentIntent). `withdrawn` / `late_payment_refund` / duplicita vrací kartou edge sám a řádek `subscription_refunds` zapíše
+  přímo (`admin_subscription_refund_done` je jen pro admina) + událost `refund_sent`.
+- Zbývá (mimo P-2 edge): bod 5c `sub_not_revived`, bod 6 `submit-handover-protocol`, bod 8 `process-refund`, texty storna P11b 4.2.
+
 ## 6. Web a appka (fáze P-3/P-4)
 - Nabídka: `get_subscription_offer(source)` (anon). Stav: `get_my_subscription(source)`. Vybraný termín: `subscription_check_booking`
   (vrací `ok`, `code`, `params`, `next_possible_date`, `list_price`, `conditional`).

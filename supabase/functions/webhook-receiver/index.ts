@@ -13,6 +13,7 @@ import { handlePaidChangeFailure, changeKindOf } from '../_shared/paid-change-fa
 import { paidChangeEligibility, markApplied, failureRow, type PiLike } from '../_shared/paid-change-guard.ts'
 import { applyChargeRounding } from '../_shared/charge-rounding.ts'
 import { refundLatePaymentOnCancelled } from './late-payment.ts'
+import { handleSubscriptionEvent } from './subscription-events.ts'
 // Oprava i5 (2026-11-07, V6 / R1): nová platba zrušené a už vracené rezervace → vratka / mail obsluze (ne tiché ponechání)
 import { handleCancelledPayment } from './cancelled-payment.ts'
 import { refundDuplicatePayment, type StripeDupLike } from '../_shared/duplicate-payment.ts'
@@ -291,6 +292,10 @@ Deno.serve(async (req: Request) => {
         request_data: { event_type: event.type, event_id: event.id },
       })
     } catch (e) { /* ignore */ }
+
+    // MotoGo24 Předplatné (Stripe Subscription) — vlastní obsluha; bez SQL předplatného vrací null (dnešní chování)
+    const subResp = await handleSubscriptionEvent(supabase, stripe, event as unknown as Parameters<typeof handleSubscriptionEvent>[2])
+    if (subResp) return subResp
 
     // Handle events
     if (event.type === 'checkout.session.completed') {
