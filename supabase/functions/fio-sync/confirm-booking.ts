@@ -104,8 +104,11 @@ export async function handleBooking(ctx: Ctx, p: Tx, booking: Row, o: PairOpts):
     followup: overpay ? 'overpaid' : null, note: notes.length ? notes.join('; ') : null }
 }
 
-/** Doklady, potvrzovací mail, zpráva do appky a audit po potvrzené platbě (beze změny proti dřívějšku). */
-async function afterBookingPaid(ctx: Ctx, p: Tx, booking: Row, vs: string) {
+/** Doklady, potvrzovací mail, zpráva do appky a audit po potvrzené platbě (beze změny proti dřívějšku).
+ *  Exportováno pro platby kryptoměnou (_shared/crypto/confirm.ts): volitelný 5. parametr mění JEN způsob
+ *  platby a akci v auditu; bez něj (převod) přesně dřívější hodnoty. */
+export async function afterBookingPaid(ctx: Ctx, p: Tx, booking: Row, vs: string,
+  opts: { method?: string; auditAction?: string } = {}) {
   const { sb, env } = ctx
   const bId = String(booking.id)
   // ── ZF (pokud chybí) + DP se skutečným VS a datem úhrady — stejné
@@ -183,8 +186,8 @@ async function afterBookingPaid(ctx: Ctx, p: Tx, booking: Row, vs: string) {
   } catch { /* best-effort */ }
 
   // ── Audit (správné sloupce admin_audit_log — new_data, žádný `details`) ──
-  await audit(sb, 'booking_payment_confirmed_fio', 'booking', bId,
-    { fio_id: p.fio_id, amount: p.amount, vs, paid_date: p.tx_date, method: 'bank_transfer' })
+  await audit(sb, opts.auditAction ?? 'booking_payment_confirmed_fio', 'booking', bId,
+    { fio_id: p.fio_id, amount: p.amount, vs, paid_date: p.tx_date, method: opts.method ?? 'bank_transfer' })
 }
 
 /** Doplatek za úpravu zaplacené rezervace zadaný ve Velínu (bookings.mod_surcharge_due / _vs). */

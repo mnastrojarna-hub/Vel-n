@@ -12,6 +12,7 @@ import { isTriggerDispatch, resolveTriggerDispatch } from './trigger-dispatch.ts
 import { loadRefundSplit, refundSplitNote, stornoCnSinceIso, type RefundSplit } from './refund-split.ts'
 // Patička e-mailu: provozovatel z app_settings.company_info (_shared/company.ts), nic natvrdo.
 import { emailFooterCompanyHtml, loadCompany } from '../_shared/company.ts'
+import { cryptoCancelNote } from './crypto-note.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || ''
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
@@ -725,7 +726,9 @@ serve(async (req) => {
         uk: 'Суму повернемо банківським переказом на ваш рахунок протягом 14 днів (бронювання не було оплачено карткою).',
       }
       // Výpůjčka výbavy: tykání (styl gear šablon), v jazyce skutečně odeslaného textu.
-      const note = gear ? gearTexts(bodyLang).manualRefund : (manualNotes[custLang] || manualNotes.cs)
+      // Krypto (K-2): zaplaceno kryptoměnou → vratka v kryptoměně (bez SQL krypta null = dnešní text)
+      const cryptoNote = await cryptoCancelNote(supabase, booking_id, gear ? bodyLang : custLang)
+      const note = cryptoNote ?? (gear ? gearTexts(bodyLang).manualRefund : (manualNotes[custLang] || manualNotes.cs))
       templateHtml += `<p><strong>${note}</strong></p>`
     }
 
