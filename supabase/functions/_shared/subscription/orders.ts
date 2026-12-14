@@ -8,6 +8,7 @@
 // Bez SQL předplatného (chybí sloupce) nic nedělá. Nikdy nevyhodí.
 import { isMissing, kickCron, type Row, type Sb, subLog } from './core.ts'
 import type { StripeLike } from './stripe.ts'
+import { expireCheckout, markSessionClosed } from './order-sessions.ts'
 
 /** Krypto platba už je na cestě (viděná v síti) — takovou objednávku nerušíme. */
 const CRYPTO_IN_FLIGHT = ['detected', 'review']
@@ -16,7 +17,7 @@ export async function cancelOpenSubOrders(sb: Sb, stripe: StripeLike | null, sub
   exceptOrderId?: string | null): Promise<number> {
   let n = 0
   try {
-    const { data, error } = await sb.from('shop_orders').select('id, stripe_session_id, subscription_purpose')
+    const { data, error } = await sb.from('shop_orders').select('id, stripe_session_id, subscription_purpose, subscription_meta')
       .eq('subscription_id', subId).eq('payment_status', 'pending').in('subscription_purpose', purposes)
       .not('status', 'in', '(cancelled,refunded)')
     if (error) return 0
@@ -36,11 +37,13 @@ export async function cancelOpenSubOrders(sb: Sb, stripe: StripeLike | null, sub
         } catch { /* tabulka chybí */ }
       }
       const ses = String(o.stripe_session_id || '')
-      if (stripe && ses.startsWith('cs_')) { try { await stripe.checkout.sessions.expire(ses) } catch { /* dokončená / prošlá */ } }
+      const now = new Date().toISOString()
       try {
-        await sb.from('shop_orders').update({ status: 'cancelled', cancelled_at: new Date().toISOString() }).eq('id', oid).eq('payment_status', 'pending')
+        await sb.from('shop_orders').update({ status: 'cancelled', cancelled_at: now }).eq('id', oid).eq('payment_status', 'pending')
         n++
       } catch { /* ignore */ }
+      // otevřená platební stránka Stripe pryč (FK3); nepodaří-li se teď, dokončí to úklid v subscription-cron
+      if (ses.startsWith('cs_')) await markSessionClosed(sb, oid, o.subscription_meta, await expireCheckout(stripe, ses), now)
     }
   } catch { /* ignore */ }
   if (n) await subLog(sb, 'orders_cancelled', 'ok', { subscription_id: subId, purposes, why, count: n })

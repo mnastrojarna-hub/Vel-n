@@ -3,7 +3,7 @@ import type { Row } from '../_shared/subscription/core.ts'
 import { type H, type Res } from './ctx.ts'
 import { accelerated, activated, debtPaid, dunning, installment, paymentFailed, renewalCharge, renewalPaid, renewed, resend, suspended, upgraded } from './pay-events.ts'
 import { autoRenewOff, autoRenewOn, conflict, ended, lateRefund, refundSent, renewalNotice, renewalStop, renewalUnstop, replaced, staffOnly, withdrawn } from './life-events.ts'
-import { nextPlanSet, revived, switchRequest } from './sync-events.ts'
+import { cardLost, nextPlanSet, revived, switchRequest } from './sync-events.ts'
 
 export async function dispatch(h: H, e: Row): Promise<Res> {
   const d = (e.data || {}) as Row
@@ -34,6 +34,7 @@ export async function dispatch(h: H, e: Row): Promise<Res> {
     case 'next_plan_set': return await nextPlanSet(h)
     case 'switch_monthly_request': return await switchRequest(h)
     case 'billing_set': return d.needs_card === true ? await switchRequest(h) : await nextPlanSet(h)
+    case 'card_lost': return await cardLost(h, e)
     case 'resend_contract': return await resend(h, 'contract')
     case 'resend_confirmation': return await resend(h, 'confirmation')
     case 'resend_payment_request': return await resend(h, 'payment_request')

@@ -4,6 +4,7 @@
 import { loadSub, loadSubByStripe, rpc, type Row, type Sb, subLog } from '../_shared/subscription/core.ts'
 import { invoiceInfo, isSwitchInvoice, type StripeLike, voidOpenInvoices } from '../_shared/subscription/stripe.ts'
 import { adminNoticeOnce } from '../_shared/subscription/mail.ts'
+import { raiseCardLost } from '../_shared/subscription/card-lost.ts'
 import { BIND_PURPOSES, bindCard } from './subscription-switch.ts'
 import { clearNext, findRow, invMd, ok, retry } from './subscription-wh-util.ts'
 
@@ -53,6 +54,9 @@ export async function subDeleted(sb: Sb, obj: Row): Promise<Response> {
   const r = await rpc(sb, 'subscription_card_lost', { p_id: row.id, p_stripe_subscription: sid, p_reason: reason })
   if (r.error && !r.missing) return retry(r.error)
   await subLog(sb, 'stripe_sub_deleted_external', 'warning', { sub: row.id, stripe: sid, reason, sql: r.missing ? 'missing' : r.data })
+  // e-mail zákazníkovi „zadejte kartu znovu“ (FK2): přes událost card_lost → subscription-cron, právě jednou
+  const mail = await raiseCardLost(sb, row, sid, reason)
+  if (mail === 'failed') await subLog(sb, 'card_lost_mail', 'error', { sub: row.id, stripe: sid })
   await adminNoticeOnce(sb, String(row.id), 'card_lost:' + sid, 'Stripe předplatné bylo zrušeno mimo MotoGo24 — další platby kartou nepoběží',
     [['Předplatné', String(row.number)], ['Stripe', sid], ['Důvod', reason],
       ['Co dál', 'Zákazník zadá kartu znovu ve správě předplatného nebo platí převodem / kryptem; nezaplacené splátky hlídá systém (upomínky).']])

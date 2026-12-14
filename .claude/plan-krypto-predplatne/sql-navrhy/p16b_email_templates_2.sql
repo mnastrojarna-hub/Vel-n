@@ -3,8 +3,10 @@
 --   subscription_revived        — pozdní platba předplatné obnovila (P13 A2, C2; událost `revived`)
 --   subscription_switch_monthly — výzva k zadání karty pro měsíční platbu dalšího období (P13 A4, C3;
 --                                 událost `switch_monthly_request`, obnovení kartou bez Stripe předplatného)
+--   subscription_card_lost      — platební karta u předplatného už není připojená (P13 F-K FK2; událost
+--                                 `card_lost` — Stripe předplatné zaniklo mimo MotoGo24), výzva zadat kartu znovu
 -- Edge subscription-cron posílá šablonu přes send-email (jiný jazyk přeloží send-email); když řádek chybí / je
--- neaktivní, pošle záložní text z _shared/subscription/texts-e.ts (8 jazyků). Texty = záložní CS texty.
+-- neaktivní, pošle záložní text z _shared/subscription/texts-e.ts a texts-f.ts (8 jazyků). Texty = záložní CS texty.
 -- Idempotentní: existující šablonu NEPŘEPISUJE (ON CONFLICT DO NOTHING) — lze pustit opakovaně.
 -- =============================================================================
 INSERT INTO public.email_templates (slug, name, subject, body_html, variables, description)
@@ -17,4 +19,12 @@ VALUES
 <p>další období předplatného {{plan_name}} (od {{next_start}}) můžete platit měsíčně: {{next_price}} měsíčně, dvanáct splátek. Měsíční splátky strháváme z platební karty — zadejte ji prosím ve správě předplatného. Teď se nic nestrhne; první splátku strhneme {{next_start}}. Dokud kartu nezadáte, zůstává platba dalšího období roční.</p>
 <p><a href="{{manage_url}}">Správa předplatného</a></p>
 <p>Tým MotoGo24</p>', ARRAY['plan_name', 'next_start', 'next_price', 'first_name', 'manage_url']::text[], 'MotoGo24 Předplatné (P13) — edge subscription-cron; bez řádku posílá záložní text v jazyce zákazníka.')
+ON CONFLICT (slug) DO NOTHING;
+
+INSERT INTO public.email_templates (slug, name, subject, body_html, variables, description)
+VALUES
+  ('subscription_card_lost', 'Předplatné — platební karta už není připojená', 'Platební karta u předplatného {{plan_name}} už není připojená', '<p>Dobrý den {{first_name}},</p>
+<p>platební karta u vašeho předplatného {{plan_name}} už není připojená, a další splátky z ní proto nemůžeme strhnout. Předplatné běží dál do {{paid_until}} — do tohoto data máte zaplaceno. Aby pokračovalo bez přerušení, zadejte prosím kartu znovu ve správě předplatného (tlačítko „Zadat kartu znovu“). Splátku můžete uhradit také převodem nebo kryptoměnou.</p>
+<p><a href="{{manage_url}}">Správa předplatného</a></p>
+<p>Tým MotoGo24</p>', ARRAY['plan_name', 'paid_until', 'first_name', 'manage_url']::text[], 'MotoGo24 Předplatné (P13 F-K) — edge subscription-cron, událost card_lost; bez řádku posílá záložní text v jazyce zákazníka.')
 ON CONFLICT (slug) DO NOTHING;

@@ -9,11 +9,12 @@ import { TEXTS_DE, TEXTS_ES } from './texts-b.ts'
 import { TEXTS_FR, TEXTS_NL } from './texts-c.ts'
 import { TEXTS_PL, TEXTS_UK } from './texts-d.ts'
 import { TEXTS_EXTRA } from './texts-e.ts'
+import { TEXTS_CARD } from './texts-f.ts'
 
-const X = TEXTS_EXTRA
+const X = TEXTS_EXTRA, C = TEXTS_CARD
 export const TEXTS: Record<SubLang, SubTexts> = {
-  cs: { ...TEXTS_CS, ...X.cs }, en: { ...TEXTS_EN, ...X.en }, de: { ...TEXTS_DE, ...X.de }, es: { ...TEXTS_ES, ...X.es },
-  fr: { ...TEXTS_FR, ...X.fr }, nl: { ...TEXTS_NL, ...X.nl }, pl: { ...TEXTS_PL, ...X.pl }, uk: { ...TEXTS_UK, ...X.uk },
+  cs: { ...TEXTS_CS, ...X.cs, ...C.cs }, en: { ...TEXTS_EN, ...X.en, ...C.en }, de: { ...TEXTS_DE, ...X.de, ...C.de }, es: { ...TEXTS_ES, ...X.es, ...C.es },
+  fr: { ...TEXTS_FR, ...X.fr, ...C.fr }, nl: { ...TEXTS_NL, ...X.nl, ...C.nl }, pl: { ...TEXTS_PL, ...X.pl, ...C.pl }, uk: { ...TEXTS_UK, ...X.uk, ...C.uk },
 }
 
 export function render(tpl: string, vars: Record<string, string>): string {

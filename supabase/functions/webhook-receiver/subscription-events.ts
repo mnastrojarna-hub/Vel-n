@@ -5,7 +5,7 @@
 // 500 (Stripe doručí znovu). Opakované doručení a libovolné pořadí událostí nic nezdvojí (idempotence drží SQL podle
 // čísla dokladu, kroky ve Stripe mají klíče).
 import { isMissing, kickCron, rpc, type Row, type Sb, subAvailable, subLog } from '../_shared/subscription/core.ts'
-import { belongsToInvoice, classifyInvoice, invoiceInfo, isOutOfBand, isSwitchInvoice, stopStripeSub, type StripeLike } from '../_shared/subscription/stripe.ts'
+import { belongsToInvoice, classifyInvoice, invoiceInfo, isOutOfBand, isRebindInvoice, isSwitchInvoice, stopStripeSub, type StripeLike } from '../_shared/subscription/stripe.ts'
 import { loadRefund, refundCardRow } from '../_shared/subscription/refund.ts'
 import { adminNoticeOnce } from '../_shared/subscription/mail.ts'
 import { BIND_PURPOSES, bindCard } from './subscription-switch.ts'
@@ -49,7 +49,9 @@ async function invoicePaid(sb: Sb, stripe: StripeLike, inv: Row): Promise<Respon
   if (info.paidCzk <= 0) return ok({ ignored: 'zero' })
   const upPlan = invMd(inv).mg_upgrade
   const sw = !upPlan && isSwitchInvoice(row, info)
-  if (sw && info.subId && BIND_PURPOSES.has(String(info.md.mg_purpose)) && !(row.next_pay_channel === 'card' || row.stripe_subscription_id === info.subId)) {
+  const rb = !upPlan && isRebindInvoice(row, info)
+  const unbound = rb ? row.stripe_subscription_id !== info.subId : !(row.next_pay_channel === 'card' || row.stripe_subscription_id === info.subId)
+  if ((sw || rb) && info.subId && BIND_PURPOSES.has(String(info.md.mg_purpose)) && unbound) {
     // první doklad dorazil dřív než checkout.session.completed → vazbu karty zapsat teď
     const b = await bindCard(sb, stripe, { subId: String(row.id), customer: info.customer, stripeSub: info.subId, prevSub: info.md.mg_prev_sub, purpose: String(info.md.mg_purpose) })
     if (b === 'retry') return retry('bind_card')

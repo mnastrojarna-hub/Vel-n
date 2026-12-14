@@ -327,3 +327,40 @@ FK3. **Souběžné objednávky téhož účelu.** Po zaplacení jedné objednáv
 FK4. **Krypto vratka předplatného nepokrytá kryptem.** Když `crypto_refund_open` vrátí `uncovered_czk > 0` (nebo vratku
      kryptem založit nejde), zbytek se NESMÍ ztratit: zůstane jako otevřená vratka předplatného k ručnímu vyřízení
      převodem (viditelná ve Velínu ve vratkách předplatného + upozornění obsluze, s částkou krypto části a zbytku).
+
+### F-edge 2 — co edge k F-K potřebuje od SQL (doplnil agent edge funkcí, 2026-12-14)
+Vše nepovinné: bez toho edge dělá totéž jinou cestou (popsáno u každého bodu).
+
+FE16. (FK2) `subscription_card_lost` má zapsat událost `card_lost` s `notify:true`, daty `{stripe_subscription, reason}`
+    a klíčem `card_lost:<stripe předplatné>` (`_sub_event`). Dokud ji nezapisuje, zapíše ji webhook sám týmž klíčem
+    (jedna událost); zapíše-li ji SQL jiným klíčem, cron druhý e-mail k téže ztrátě do 24 h nepošle. Cron posílá
+    e-mail `subscription_card_lost` (proměnné `plan_name`, `paid_until` = `subscriptions.paid_until`, jinak `ends_at`,
+    `first_name`, `manage_url`) jen předplatnému `active` / `suspended` s `billing='monthly'` nebo
+    `next_billing='monthly'`; u měsíčního ne, když `stripe_subscription_id` už ukazuje na jiné Stripe předplatné
+    (karta zadaná znovu). Šablona: `sql-navrhy/p16b_email_templates_2.sql`.
+FE17. (FK3) Úklid čte `shop_orders` (`status='cancelled'`, `payment_status='pending'`, `subscription_purpose` vyplněný,
+    `stripe_session_id` začíná `cs_`, `cancelled_at` do 26 h zpět) a značí hotové do `shop_orders.subscription_meta`
+    klíči `session_closed` (čas) a `session_result` (`expired` | `gone`) — SQL tyto dva klíče nesmí mazat (ostatní
+    klíče `subscription_meta`, např. `plan`, edge zachovává). Objednávka zrušená SQL má mít vyplněné `cancelled_at`.
+    Závod (platba zrušené objednávky přesto projde): SQL při potvrzení objednávky platbu odmítne a založí
+    `subscription_refunds` s `order_id` + událost `late_payment_refund {refund_id}` (dnešní `_sub_late_refund`) —
+    cron kartu vrací hned z `shop_orders.stripe_payment_intent_id` (klíč idempotence = id vratky).
+FE18. (FK4) Nepokrytá krypto vratka — edge zapisuje do `subscription_refunds` službou (service role) přímo:
+    - krypto část: původní řádek — `crypto_refund_id` = id první krypto vratky, `amount` SNÍŽENÁ na krytou část,
+      `note`; `method` zůstává `crypto`, `status` `pending` (uzavře ho potvrzení odeslání ve Finance → Krypto, F6);
+    - zbytek: NOVÝ řádek `{subscription_id, reason:<stejný>, amount:<uncovered_czk>, method:'bank',
+      status:'pending', order_id:<stejné>, note:'zbytek krypto vratky <id původního řádku> — kryptem X Kč, převodem
+      zbývá Y Kč'}`, `credit_note_id` NULL (dobropis zůstává na původním řádku);
+    - krypto vratku nejde založit vůbec: původní řádek `method` → `'bank'`, `status` zůstává `pending`, `note`.
+    SQL proto nesmí mít pravidlo, které by službě zakázalo UPDATE `amount` / `method` / `note` / `crypto_refund_id`
+    otevřeného řádku nebo INSERT řádku (hodnoty jsou z povolených výčtů p01: method `card|bank|crypto`, status
+    `pending|sent|failed|cancelled`). `crypto_refund_open` se volá po objednávkách zaplacených kryptem
+    (`p_order_id`, `p_amount_czk` = zbývající částka) a čte se `uncovered_czk` / `covered_czk`; zbytek pod 1 Kč
+    se neřeší. Upozornění obsluze nese celek, krypto část i zbytek (jednou na vratku — `staff_alert`
+    `alert:crypto_uncovered:<id vratky>`).
+FE19. (FK1) `rebind_card`: odpověď `{success, checkout_url, url, session_id, first_charge_date, first_amount,
+    charge_now}`; vazbu zapisuje `subscription_bind_card(p_id, p_stripe_customer, p_stripe_subscription)` z
+    `checkout.session.completed` i z prvního zaplaceného dokladu nového Stripe předplatného (metadata
+    `mg_purpose:'rebind_card'`) — funkce musí u měsíčního předplatného přepsat `stripe_subscription_id` na nové a
+    snést opakované volání. První doklad nové karty zapisuje edge jako běžnou splátku
+    (`subscription_record_payment` kind `installment`, po 12. splátce `renewal`).
