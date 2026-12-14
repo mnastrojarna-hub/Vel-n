@@ -15,7 +15,7 @@ napsal agent edge funkcí (jen vkládají šablony, `ON CONFLICT DO NOTHING`).
 | 2 | `p02_pomocne.sql` | `20261215a02_sub_p02_pomocne.sql` | 13322 | pomocné funkce (nastavení, zámek, události, doprava) |
 | 3 | `p02b_storno_kody.sql` | `20261215a03_sub_p02b_storno_kody.sql` | 7121 | storno zdarma + kódy dveří podmíněných výpůjček |
 | 4 | `p03_kontrola.sql` | `20261215a04_sub_p03_kontrola.sql` | 14878 | kontrola pravidel tarifu |
-| 5 | `p04_nabidka.sql` | `20261215a05_sub_p04_nabidka.sql` | 12423 | nabídka, moje předplatné |
+| 5 | `p04_nabidka.sql` | `20261215a05_sub_p04_nabidka.sql` | 12777 | nabídka, moje předplatné |
 | 6 | `p05_cerpani.sql` | `20261215a06_sub_p05_cerpani.sql` | 20275 | čerpání (použití předplatného na rezervaci) |
 | 7 | `p06_pojistka.sql` | `20261215a07_sub_p06_pojistka.sql` | 11521 | pojistka sloupců rezervace, kontext dopravy |
 | 8 | `p07_zmena.sql` | `20261215a08_sub_p07_zmena.sql` | 16478 | změna výpůjčky |
@@ -48,7 +48,7 @@ napsal agent edge funkcí (jen vkládají šablony, `ON CONFLICT DO NOTHING`).
 | 35 | `p15a_samoobsluha_aktivace.sql` | `20261215a35_sub_p15a_samoobsluha_aktivace.sql` | 8188 | samoobsluha — aktivace |
 | 36 | `p15b_samoobsluha_kiosk.sql` | `20261215a36_sub_p15b_samoobsluha_kiosk.sql` | 15192 | samoobsluha — kiosk |
 | 37 | `p16_email_templates.sql` | `20261215a37_sub_p16_email_templates.sql` | 13063 | e-mailové šablony |
-| 38 | `p16b_email_templates_2.sql` | `20261215a38_sub_p16b_email_templates_2.sql` | 2623 | e-mailové šablony 2 (edge) |
+| 38 | `p16b_email_templates_2.sql` | `20261215a38_sub_p16b_email_templates_2.sql` | 5168 | e-mailové šablony 2 (edge) |
 | 39 | `p17_smlouvy.sql` | `20261215a39_sub_p17_smlouvy.sql` | 28239 | smluvní šablony (edge) |
 
 Pravidla při přesunu: obsah beze změny, název po aplikaci už neměnit (evidence `_git_migrations` je podle názvu),
@@ -65,11 +65,16 @@ Databáze `mg_clean` = čerstvá kopie referenční databáze (snímek živého 
 | před: tabulky `subscription*` / funkce předplatného / sloupce `bookings.subscription*` / e-maily / smluvní šablony | 0 / 0 / 0 / 0 / 0 |
 | 1. aplikace všech 39 souborů (každý `psql -1 -v ON_ERROR_STOP=1`) | bez chyby |
 | 2. aplikace týchž 39 souborů | bez chyby |
-| po: tabulky / funkce / sloupce / e-maily / smluvní šablony | 7 / 121 / 7 / 21 / 3 |
+| po: tabulky / funkce / sloupce / e-maily / smluvní šablony | 7 / 121 / 7 / 23 / 3 |
 | úlohy pg_cron | `subscription-tick` `17 * * * *`, `subscription-dispatch` `*/5 * * * *` (každá jednou) |
-| `sh test_run.sh` (zkoušky předplatného, jedna transakce + ROLLBACK) | **313 OK / 0 FAIL** |
+| `sh test_run.sh` (zkoušky předplatného, jedna transakce + ROLLBACK) | **314 OK / 0 FAIL** |
 | kontroly krypta `supabase/functions/_tests/sql/crypto_hardening_{1,2,3}.sql` PO předplatném | 8 + 7 + 7 = **22 / 22 PASS** (stejně jako před ním) |
 | funkce předplatného spustitelné bez přihlášení (anon) | jen `get_subscription_offer(text)`; žádná není spustitelná rolí PUBLIC |
+
+Poslední důkaz (2026-12-14): 39 návrhů zkopírovaných pod konečnými názvy `20261215a01_… a39_…` (kopie shodné bajt po
+bajtu; `LC_ALL=C sort` názvů = toto pořadí a všechny se řadí za `20261214d7_crypto_hardening_lists.sql`; žádný soubor nemá
+`BEGIN;` / `COMMIT;` na vrchní úrovni) aplikováno v seřazeném pořadí na další čerstvou kopii reference — 39 / 39 bez chyby
+(i podruhé), stav po 7 / 121 / 7 / 23 / 3, zkoušky 314 OK / 0 FAIL, kontroly krypta 22 / 22 PASS.
 
 ## 3. Shoda s živými funkcemi (parita)
 31 živých funkcí návrhy nahrazují celým tělem. Porovnáno `pg_get_functiondef` referenční databáze (po `d7`) proti

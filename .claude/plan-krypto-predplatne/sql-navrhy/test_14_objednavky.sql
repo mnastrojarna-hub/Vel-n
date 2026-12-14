@@ -127,6 +127,16 @@ BEGIN
   PERFORM pg_temp.ok('T308b pozdní platba, která obnovit nešla: last.not_revived{refund_amount, code} pro vysvětlení zákazníkovi',
     v2->>'error' = 'sub_not_revived' AND (v3->'last'->'not_revived'->>'refund_amount')::numeric = a AND v3->'last'->'not_revived'->>'code' = 'blocked'
     AND v3->'last'->'not_revived'->>'refund_status' = 'pending', (v3->'last')::text);
+  -- k poznámce vratky se později připisuje (krypto vratka, Stripe, chyba vratky kartou) — kód důvodu musí zůstat čistý
+  UPDATE subscription_refunds SET note = concat_ws(' · ', note, 'krypto vratka odeslána, zbývá 300 Kč vrátit převodem', 'Stripe re_T308: card_declined')
+   WHERE subscription_id = s2 AND reason = 'late_payment';
+  PERFORM pg_temp.as_(u2, 'authenticated');
+  v3 := public.get_my_subscription('web');
+  PERFORM pg_temp.as_(NULL, NULL);
+  PERFORM pg_temp.ok('T308c připsaný text za „ · “ v poznámce vratky kód neznečistí: not_revived.code = blocked, error = sub_not_revived',
+    v3->'last'->'not_revived'->>'code' = 'blocked' AND v3->'last'->'not_revived'->>'error' = 'sub_not_revived'
+    AND (SELECT note LIKE 'inv:in_T308 sub_not_revived:blocked · %' FROM subscription_refunds WHERE subscription_id = s2 AND reason = 'late_payment'),
+    concat_ws(' ', v3->'last'->'not_revived', (SELECT note FROM subscription_refunds WHERE subscription_id = s2 AND reason = 'late_payment')));
 
   -- ukončené měsíční předplatné s dluhem: úhrada dluhu dluh JEN uzavře (nové období nezakládá), obnova až potom
   s3 := pg_temp.mksub(u3, 'start', 'monthly', 'card', t - 400, 'sub_T309');

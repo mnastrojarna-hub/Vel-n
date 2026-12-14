@@ -6,7 +6,7 @@ Spuštění: `sh test_run.sh [připojení psql]` (místní PG16: snímek živéh
 granty, RLS i `_rpc_caller_is_staff` jako přes PostgREST. `net.http_post` je v transakci podvržený a volání edge se
 zapisují do `pg_temp.http_calls`.
 
-**Výsledek posledního běhu (čerstvá kopie reference, viz `PORADI_MIGRACI.md`): 313 OK / 0 FAIL.** Všech 39 návrhů se
+**Výsledek posledního běhu (čerstvá kopie reference, viz `PORADI_MIGRACI.md`): 314 OK / 0 FAIL.** Všech 39 návrhů se
 aplikuje 2× po sobě bez chyby. Kontroly krypta (`supabase/functions/_tests/sql/crypto_hardening_{1,2,3}.sql`) po
 aplikaci návrhů: 22 / 22 PASS.
 
@@ -18,7 +18,7 @@ aplikaci návrhů: 22 / 22 PASS.
 | `test_11_pozdni_platba.sql` | T220–T257 (22) | A2, C2, E2: obnova pozdní platbou, důvody neobnovení; R1-2, 5, 15, 16; B5 dvojí platba proti Stripe |
 | `test_12_prechod.sql` | T260–T271 (19) | A4, B1, B3, E1: přechod na měsíční platbu, zadání / zrušení karty, první splátka po konci období, obsluha |
 | `test_13_admin.sql` | T280–T292 (22) | C3, E3: ruční „zaplaceno“, výpůjčka založená obsluhou, opětovné odeslání; R1-9, R1-12, R2-13 |
-| `test_14_objednavky.sql` | T300–T310 (18) | A5, B5, F-web F2–F4: objednávky (převod / krypto / karta), obnova objednávkou; R1-3, R1-17, R2-3 |
+| `test_14_objednavky.sql` | T300–T310 (19) | A5, B5, F-web F2–F4: objednávky (převod / krypto / karta), obnova objednávkou; R1-3, R1-17, R2-3 |
 | `test_15_tick.sql` | T320–T334b (19) | C4, C6: hodinová úloha, fronta, kódy dveří podmíněných výpůjček; R1-4, 6, 7, 11, 16, 23 |
 | `test_16_ostatni.sql` | T350–T359h (23) | R1-1 / R2-10, R1-8, 10, 20, 21, 22, 24; C5 odvoz při výměně; R2-1 krypto vratka (i víc řádků / nekrytý zbytek); F-APP |
 | `test_17_edge.sql` | T370–T382b (25) | F-edge FE1–FE9: zaniklé Stripe předplatné, nová karta, vrácená / reklamovaná platba, lhůta po konci období, fronta |
