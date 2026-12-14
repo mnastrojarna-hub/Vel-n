@@ -63,6 +63,14 @@ class CryptoPayVm {
   String get network => req.info.network;
   String get amountLine => '${req.amountText} $ticker';
   String get czkLine => req.amountCzk > 0 ? Money.czk(req.amountCzk) : '';
+
+  /// „Vidíme v síti (zatím nepotvrzeno): 0.0012 BTC“ — jen u rozjeté platby
+  /// s nepotvrzeným převodem; jinak null.
+  String? seenLine(AppTranslations tr) {
+    final p = req.pendingText;
+    if (p == null || req.state != CryptoState.detected) return null;
+    return tr.trArgs('cryptoSeenLine', {'amount': '$p $ticker'});
+  }
 }
 
 /// Nadpis a vysvětlení stavu (co se děje · co dál) — stejné v obou vzhledech.
@@ -74,7 +82,9 @@ class CryptoPayVm {
       return (tr.tr('cryptoStatePending'), tr.tr(vm.holdsBooking ? 'cryptoStatePendingHold' : 'cryptoStatePendingSub'));
     case CryptoState.detected:
       final conf = tr.trArgs('cryptoConfirmations', {'n': r.confirmations, 'm': r.minConfirmations});
-      return (tr.tr('cryptoStateDetected'), '$conf ${tr.tr('cryptoStateDetectedSub')}');
+      // Převod je v síti vidět, ale ještě ho nic nepotvrdilo (může i zmizet).
+      final title = r.pendingText != null ? 'cryptoStateSeen' : 'cryptoStateDetected';
+      return (tr.tr(title), '$conf ${tr.tr('cryptoStateDetectedSub')}');
     case CryptoState.paid:
       return (tr.tr('cryptoStatePaid'), tr.tr('cryptoStatePaidSub'));
     case CryptoState.expired:

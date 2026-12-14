@@ -74,4 +74,15 @@ return [
     'cryptopay.refNotFound' => 'This link is not valid or has expired. Please write to us.',
     'cryptopay.refNeedConfirm' => 'Please confirm the address is yours and on the right network.',
     'cryptopay.refPageTitle' => 'Cryptocurrency refund | MotoGo24',
+    // Zpevnění 2026-12-14: strop požadavků, souběh, převod viděný v síti, platnost odkazu vratky
+    'cryptopay.tooMany' => 'You have tried to start a cryptocurrency payment too many times in a row. Please wait a while and try again, or pay by card or bank transfer.',
+    'cryptopay.conflict' => 'Another request for this payment is being created right now. Please wait a moment and try again, or reload the page.',
+    'cryptopay.seen' => 'We can see your payment of {amount} on the network and are waiting for network confirmations ({c}/{n}). Do not send anything else; this page updates by itself.',
+    'cryptopay.refExpired' => 'This link has expired, so the address can no longer be entered through it. Please write to us — we will e-mail you a new link.',
+    'cryptopay.refExpiredSet' => 'This link has expired. We will send the refund to the address we have from you: {a}. If you want to change it, write to us — we will send you a new link.',
+    'cryptopay.refCancelled' => 'This cryptocurrency refund has been cancelled, so there is no need to enter an address. If we still owe you money, we will agree on another way with you by e-mail.',
+    'cryptopay.refNoChecksum' => 'We have saved the address: {a}. It is written in lower-case (or upper-case) letters only, so we cannot detect a typo in it. Please check it once more, character by character, against your wallet; if it does not match, change it.',
+    'cryptopay.refChange' => 'Change address',
+    'cryptopay.refOwn' => 'This is a MotoGo24 address, not your wallet. Please enter the address of your own wallet where we should send the refund.',
+    'cryptopay.refTooMany' => 'Too many attempts in a row. Please wait a few minutes and try again.',
 ];

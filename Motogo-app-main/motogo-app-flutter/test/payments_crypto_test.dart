@@ -5,6 +5,8 @@ import 'package:motogo_app/core/i18n/translations_ext_70_crypto_a.dart';
 import 'package:motogo_app/core/i18n/translations_ext_70_crypto_b.dart';
 import 'package:motogo_app/core/i18n/translations_ext_70_crypto_c.dart';
 import 'package:motogo_app/core/i18n/translations_ext_70_crypto_d.dart';
+import 'package:motogo_app/core/i18n/translations_ext_70_crypto_e.dart';
+import 'package:motogo_app/core/i18n/translations_ext_70_crypto_f.dart';
 import 'package:motogo_app/core/pending_booking_fab_provider.dart';
 import 'package:motogo_app/features/payment/crypto/crypto_method_row.dart';
 import 'package:motogo_app/features/payment/crypto/crypto_models.dart';
@@ -127,13 +129,19 @@ void main() {
 
   group('texty', () {
     final all = <String, Map<String, String>>{};
-    for (final part in [translationsExt70CryptoA, translationsExt70CryptoB, translationsExt70CryptoC, translationsExt70CryptoD]) {
+    for (final part in [
+      translationsExt70CryptoA, translationsExt70CryptoB, translationsExt70CryptoC, translationsExt70CryptoD,
+      translationsExt70CryptoE, translationsExt70CryptoF,
+    ]) {
       part.forEach((l, m) => all.putIfAbsent(l, () => {}).addAll(m));
     }
 
     test('8 jazyků se stejnou sadou klíčů a zástupnými symboly', () {
       final keys = all['cs']!.keys.toSet();
-      expect(keys.length, greaterThanOrEqualTo(47));
+      expect(keys.length, greaterThanOrEqualTo(56));
+      for (final k in ['cryptoTooManyBody', 'cryptoConflictBody', 'cryptoStateSeen', 'cryptoSeenLine', 'cryptoRefundLinkExpired']) {
+        expect(keys, contains(k));
+      }
       for (final l in _langs) {
         expect(all[l]?.keys.toSet(), keys, reason: l);
         for (final k in keys) {

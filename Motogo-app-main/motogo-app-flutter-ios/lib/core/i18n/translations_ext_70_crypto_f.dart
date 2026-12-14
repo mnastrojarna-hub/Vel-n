@@ -1,0 +1,48 @@
+// Platba kryptoměnou — zpevnění serveru 2026-12-14 — fr, nl, pl, uk (klíče jako `translations_ext_70_crypto_e.dart`).
+
+const Map<String, Map<String, String>> translationsExt70CryptoF = {
+  'fr': {
+    'cryptoTooManyBody': 'Tu as essayé de lancer un paiement en cryptomonnaie trop de fois de suite. Patiente un moment et réessaie, ou paie par carte.',
+    'cryptoConflictBody': 'Une autre demande pour ce paiement est en cours de création. Patiente un instant et réessaie.',
+    'cryptoStateSeen': 'Nous voyons le paiement sur le réseau, en attente de confirmation',
+    'cryptoSeenLine': 'Vu sur le réseau (pas encore confirmé) : {amount}',
+    'cryptoRefundLinkExpired': 'Le lien pour saisir ton adresse de remboursement a expiré. Nous t’en enverrons un nouveau par e-mail — tu pourras ensuite y saisir l’adresse.',
+    'subWhy_crypto_too_many': 'Tu as essayé de lancer un paiement en cryptomonnaie trop de fois de suite.',
+    'subHow_crypto_too_many': 'Patiente un moment et réessaie, paie par carte ou termine le paiement sur le site.',
+    'subWhy_crypto_conflict': 'Une autre demande pour ce paiement est en cours de création.',
+    'subHow_crypto_conflict': 'Patiente un instant et réessaie.',
+  },
+  'nl': {
+    'cryptoTooManyBody': 'Je hebt te vaak achter elkaar geprobeerd een cryptobetaling te starten. Wacht even en probeer het opnieuw, of betaal met kaart.',
+    'cryptoConflictBody': 'Er wordt op dit moment een andere aanvraag voor deze betaling aangemaakt. Wacht even en probeer het opnieuw.',
+    'cryptoStateSeen': 'We zien de betaling in het netwerk, wachten op bevestiging',
+    'cryptoSeenLine': 'Gezien in het netwerk (nog niet bevestigd): {amount}',
+    'cryptoRefundLinkExpired': 'De link om je terugbetalingsadres in te vullen is verlopen. We sturen je per e-mail een nieuwe — daarmee vul je het adres dan in.',
+    'subWhy_crypto_too_many': 'Je hebt te vaak achter elkaar geprobeerd een cryptobetaling te starten.',
+    'subHow_crypto_too_many': 'Wacht even en probeer het opnieuw, betaal met kaart of rond de betaling af op de website.',
+    'subWhy_crypto_conflict': 'Er wordt op dit moment een andere aanvraag voor deze betaling aangemaakt.',
+    'subHow_crypto_conflict': 'Wacht even en probeer het opnieuw.',
+  },
+  'pl': {
+    'cryptoTooManyBody': 'Zbyt wiele razy z rzędu próbowano rozpocząć płatność kryptowalutą. Odczekaj chwilę i spróbuj ponownie albo zapłać kartą.',
+    'cryptoConflictBody': 'Właśnie tworzy się inne żądanie tej płatności. Odczekaj chwilę i spróbuj ponownie.',
+    'cryptoStateSeen': 'Widzimy płatność w sieci, czekamy na potwierdzenie',
+    'cryptoSeenLine': 'Widoczne w sieci (jeszcze niepotwierdzone): {amount}',
+    'cryptoRefundLinkExpired': 'Link do podania adresu zwrotu już wygasł. Wyślemy ci nowy e-mailem — przez niego podasz adres.',
+    'subWhy_crypto_too_many': 'Zbyt wiele razy z rzędu próbowano rozpocząć płatność kryptowalutą.',
+    'subHow_crypto_too_many': 'Odczekaj chwilę i spróbuj ponownie, zapłać kartą albo dokończ płatność na stronie.',
+    'subWhy_crypto_conflict': 'Właśnie tworzy się inne żądanie tej płatności.',
+    'subHow_crypto_conflict': 'Odczekaj chwilę i spróbuj ponownie.',
+  },
+  'uk': {
+    'cryptoTooManyBody': 'Ти забагато разів поспіль пробував(-ла) розпочати оплату криптовалютою. Зачекай трохи й спробуй ще раз або сплати карткою.',
+    'cryptoConflictBody': 'Саме зараз створюється інший запит на цей платіж. Зачекай хвилинку й спробуй ще раз.',
+    'cryptoStateSeen': 'Бачимо платіж у мережі, чекаємо на підтвердження',
+    'cryptoSeenLine': 'Бачимо в мережі (ще не підтверджено): {amount}',
+    'cryptoRefundLinkExpired': 'Термін дії посилання для введення адреси повернення минув. Ми надішлемо тобі нове e-mailом — через нього ти вкажеш адресу.',
+    'subWhy_crypto_too_many': 'Ти забагато разів поспіль пробував(-ла) розпочати оплату криптовалютою.',
+    'subHow_crypto_too_many': 'Зачекай трохи й спробуй ще раз, сплати карткою або заверши оплату на сайті.',
+    'subWhy_crypto_conflict': 'Саме зараз створюється інший запит на цей платіж.',
+    'subHow_crypto_conflict': 'Зачекай хвилинку й спробуй ще раз.',
+  },
+};

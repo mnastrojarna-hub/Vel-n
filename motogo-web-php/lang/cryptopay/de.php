@@ -74,4 +74,15 @@ return [
     'cryptopay.refNotFound' => 'Der Link ist ungültig oder abgelaufen. Bitte schreiben Sie uns.',
     'cryptopay.refNeedConfirm' => 'Bitte bestätigen Sie, dass die Adresse Ihnen gehört und im richtigen Netzwerk ist.',
     'cryptopay.refPageTitle' => 'Rückzahlung in Kryptowährung | MotoGo24',
+    // Zpevnění 2026-12-14: strop požadavků, souběh, převod viděný v síti, platnost odkazu vratky
+    'cryptopay.tooMany' => 'Sie haben zu oft hintereinander versucht, eine Zahlung mit Kryptowährung zu starten. Bitte warten Sie einen Moment und versuchen Sie es erneut, oder zahlen Sie per Karte oder Überweisung.',
+    'cryptopay.conflict' => 'Eine andere Anfrage für diese Zahlung wird gerade angelegt. Bitte warten Sie einen Moment und versuchen Sie es erneut, oder laden Sie die Seite neu.',
+    'cryptopay.seen' => 'Wir sehen Ihre Zahlung über {amount} im Netzwerk und warten auf die Netzwerkbestätigungen ({c}/{n}). Senden Sie nichts weiter; die Seite aktualisiert sich von selbst.',
+    'cryptopay.refExpired' => 'Dieser Link ist abgelaufen, die Adresse kann darüber nicht mehr eingegeben werden. Bitte schreiben Sie uns — wir senden Ihnen per E-Mail einen neuen Link.',
+    'cryptopay.refExpiredSet' => 'Dieser Link ist abgelaufen. Wir senden die Rückzahlung an die Adresse, die wir von Ihnen haben: {a}. Wenn Sie sie ändern möchten, schreiben Sie uns — wir senden Ihnen einen neuen Link.',
+    'cryptopay.refCancelled' => 'Diese Rückzahlung in Kryptowährung wurde storniert, Sie müssen keine Adresse mehr eingeben. Falls wir Ihnen noch Geld zurückzahlen, stimmen wir uns per E-Mail über einen anderen Weg mit Ihnen ab.',
+    'cryptopay.refNoChecksum' => 'Wir haben die Adresse gespeichert: {a}. Sie ist nur in Kleinbuchstaben (oder nur in Großbuchstaben) geschrieben, deshalb können wir einen Tippfehler darin nicht erkennen. Bitte prüfen Sie sie noch einmal Zeichen für Zeichen mit Ihrer Wallet; stimmt sie nicht, ändern Sie sie.',
+    'cryptopay.refChange' => 'Adresse ändern',
+    'cryptopay.refOwn' => 'Das ist eine Adresse von MotoGo24, nicht die Ihrer Wallet. Bitte geben Sie die Adresse Ihrer eigenen Wallet ein, an die wir die Rückzahlung senden sollen.',
+    'cryptopay.refTooMany' => 'Zu viele Versuche hintereinander. Bitte warten Sie einige Minuten und versuchen Sie es erneut.',
 ];

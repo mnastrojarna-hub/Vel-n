@@ -81,7 +81,7 @@
       if (!tm || !isFinite(until)) return;
       var ms = until - Date.now();
       tm.textContent = ms > 0 ? tpl(T.validFor, { time: left(ms) }) : T.validExpired;
-      if (ms <= 0) tm.classList.add('cp-deadline--over');
+      if (ms <= 0) tm.classList.add('cp-deadline--over'); else tm.classList.remove('cp-deadline--over');
     }
     if (tm) { tick(); var iv = setInterval(tick, 1000); stops.push(function () { clearInterval(iv); }); }
     var ctl = {
@@ -109,13 +109,29 @@
           if (fin && h.end) h.end(r.status);
           return fin;
         }
+        var seen = 'pending';
         function step(r) {
           var s = r && r.status;
           if (!s || s === 'none') return false;
-          if (s === 'pending') return false;
+          // lhůta vždy podle serveru (držení termínu může být kratší než platnost kurzu)
+          var u = Date.parse(r.expires_at || '');
+          if (isFinite(u) && u !== until) { until = u; tick(); }
+          if (s === 'pending') {
+            // převod zmizel ze sítě (nahrazen / zahozen) → zpět do čekání i s odpočtem
+            if (seen !== 'pending') { if (tm) tm.hidden = false; ctl.status('', T.waiting, true); }
+            seen = s;
+            return false;
+          }
+          if (tm && seen === 'detected' && s !== 'detected') tm.hidden = false;
+          seen = s;
           if (s === 'detected') {
             if (tm) tm.hidden = true;
-            ctl.status('', tpl(T.detected, { c: r.confirmations || 0, n: r.min_confirmations || x.min_confirmations || '?' }), true);
+            var p = { c: r.confirmations || 0, n: r.min_confirmations || x.min_confirmations || '?' };
+            // pending_crypto = viděno v síti, zatím nepotvrzeno (starší server pole nevrací → dnešní text)
+            if (T.seen && Number(r.pending_crypto) > 0) {
+              p.amount = C.coinText(r.pending_crypto) + ' ' + C.info(r.asset || x.asset).sym;
+              ctl.status('', tpl(T.seen, p), true);
+            } else ctl.status('', tpl(T.detected, p), true);
             return false;
           }
           if (s === 'paid') {

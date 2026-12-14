@@ -27,9 +27,7 @@ extension _CheckoutCrypto on _CheckoutState {
       PaymentErrorSheet.show(
         context,
         title: tr.tr('cryptoUnavailableTitle'),
-        message: tr.tr(r.network
-            ? 'cryptoNetBody'
-            : (r.code == 'below_minimum' ? 'cryptoBelowMinBody' : 'cryptoUnavailableBody')),
+        message: tr.tr(r.network ? 'cryptoNetBody' : cryptoRefusalKey(r.code)),
         buttonLabel: tr.tr('close'),
       );
       return;

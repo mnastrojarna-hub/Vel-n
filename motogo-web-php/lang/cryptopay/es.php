@@ -74,4 +74,15 @@ return [
     'cryptopay.refNotFound' => 'El enlace no es válido o ha caducado. Escríbenos, por favor.',
     'cryptopay.refNeedConfirm' => 'Confirma que la dirección es tuya y está en la red correcta.',
     'cryptopay.refPageTitle' => 'Devolución en criptomoneda | MotoGo24',
+    // Zpevnění 2026-12-14: strop požadavků, souběh, převod viděný v síti, platnost odkazu vratky
+    'cryptopay.tooMany' => 'Has intentado iniciar el pago con criptomoneda demasiadas veces seguidas. Espera un momento e inténtalo de nuevo, o paga con tarjeta o por transferencia.',
+    'cryptopay.conflict' => 'Ahora mismo se está creando otra solicitud para este pago. Espera un momento e inténtalo de nuevo, o recarga la página.',
+    'cryptopay.seen' => 'Vemos tu pago de {amount} en la red y esperamos las confirmaciones de la red ({c}/{n}). No envíes nada más; la página se actualiza sola.',
+    'cryptopay.refExpired' => 'Este enlace ha caducado y ya no permite introducir la dirección. Escríbenos y te enviaremos un enlace nuevo por correo electrónico.',
+    'cryptopay.refExpiredSet' => 'Este enlace ha caducado. Enviaremos la devolución a la dirección que nos diste: {a}. Si quieres cambiarla, escríbenos y te enviaremos un enlace nuevo.',
+    'cryptopay.refCancelled' => 'Esta devolución en criptomoneda se ha cancelado, ya no hace falta introducir una dirección. Si todavía tenemos que devolverte dinero, acordaremos contigo otra forma por correo electrónico.',
+    'cryptopay.refNoChecksum' => 'Hemos guardado la dirección: {a}. Está escrita solo en minúsculas (o solo en mayúsculas), así que no podemos detectar un error de escritura. Compruébala otra vez, carácter por carácter, con tu monedero; si no coincide, cámbiala.',
+    'cryptopay.refChange' => 'Cambiar dirección',
+    'cryptopay.refOwn' => 'Esta es una dirección de MotoGo24, no la de tu monedero. Introduce la dirección de tu propio monedero, a la que debemos enviar la devolución.',
+    'cryptopay.refTooMany' => 'Demasiados intentos seguidos. Espera unos minutos e inténtalo de nuevo.',
 ];

@@ -74,4 +74,15 @@ return [
     'cryptopay.refNotFound' => 'Deze link is ongeldig of verlopen. Schrijf ons alsjeblieft.',
     'cryptopay.refNeedConfirm' => 'Bevestig dat het adres van jou is en op het juiste netwerk staat.',
     'cryptopay.refPageTitle' => 'Terugbetaling in cryptovaluta | MotoGo24',
+    // Zpevnění 2026-12-14: strop požadavků, souběh, převod viděný v síti, platnost odkazu vratky
+    'cryptopay.tooMany' => 'Je hebt te vaak achter elkaar geprobeerd een betaling met cryptovaluta te starten. Wacht even en probeer het opnieuw, of betaal met kaart of per overschrijving.',
+    'cryptopay.conflict' => 'Er wordt op dit moment een andere aanvraag voor deze betaling aangemaakt. Wacht even en probeer het opnieuw, of laad de pagina opnieuw.',
+    'cryptopay.seen' => 'We zien je betaling van {amount} in het netwerk en wachten op de netwerkbevestigingen ({c}/{n}). Stuur niets meer; de pagina werkt zichzelf bij.',
+    'cryptopay.refExpired' => 'Deze link is verlopen, het adres kan er niet meer mee worden ingevuld. Schrijf ons — we mailen je een nieuwe link.',
+    'cryptopay.refExpiredSet' => 'Deze link is verlopen. We sturen de terugbetaling naar het adres dat we van je hebben: {a}. Wil je het wijzigen, schrijf ons dan — we sturen je een nieuwe link.',
+    'cryptopay.refCancelled' => 'Deze terugbetaling in cryptovaluta is geannuleerd, je hoeft geen adres meer in te vullen. Als we je nog geld terugbetalen, spreken we per e-mail een andere manier met je af.',
+    'cryptopay.refNoChecksum' => 'We hebben het adres opgeslagen: {a}. Het is alleen in kleine letters (of alleen in hoofdletters) geschreven, dus we kunnen er geen typefout in herkennen. Controleer het nog een keer, teken voor teken, met je wallet; klopt het niet, wijzig het dan.',
+    'cryptopay.refChange' => 'Adres wijzigen',
+    'cryptopay.refOwn' => 'Dit is een adres van MotoGo24, niet van je wallet. Vul het adres van je eigen wallet in, waar we de terugbetaling naartoe moeten sturen.',
+    'cryptopay.refTooMany' => 'Te veel pogingen achter elkaar. Wacht een paar minuten en probeer het opnieuw.',
 ];

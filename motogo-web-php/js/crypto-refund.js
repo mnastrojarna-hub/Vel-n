@@ -10,6 +10,10 @@
 
   function err(text) { return '<p class="cp-err" role="alert">' + esc(text) + '</p>'; }
   function notFound() { box.innerHTML = err(R.refNotFound + ' ' + C.T.contact); }
+  function note(text, kind) { return '<p class="cp-status' + (kind ? ' cp-status--' + kind : '') + '">' + esc(text) + '</p>'; }
+  /* Odpověď není rozhodnutí serveru o odkazu (strop volání, výpadek) → neříkat „odkaz neplatí“. */
+  function busy(r) { return !r || !r._status || r._status === 429 || r._status >= 500 || r.error === 'rate_limited'; }
+  function busyText(r) { return r && (r._status === 429 || r.error === 'rate_limited') ? (R.refTooMany || C.T.error) : C.T.error + ' ' + C.T.contact; }
 
   function what(x) {
     /* server vrací target 'booking' | 'shop_order' (objednávka e-shopu, poukaz, předplatné); 'order' = starší tvar */
@@ -27,11 +31,20 @@
     var head = '<p class="cp-coin">' + (f.logo ? '<img src="' + esc(f.logo) + '" alt="" width="28" height="28">' : '') +
       '<strong>' + esc(f.name) + '</strong><span class="cp-net">' + esc(f.netLabel) + '</span></p>' +
       '<p><strong>' + esc(tpl(R.refLead, { amount: amount, what: what(x) })) + '</strong></p>';
+    if (x.status === 'cancelled' && R.refCancelled) {
+      box.innerHTML = head + note(R.refCancelled + ' ' + C.T.contact, 'warn');
+      return;
+    }
     if (x.status === 'sent' || x.status === 'done' || x.status === 'cancelled') {
       box.innerHTML = head + '<p class="cp-status cp-status--ok">' + esc(R.refSent) + '</p>';
       return;
     }
     var cur = x.address || x.address_masked || (x.address_set ? '•••' : '');
+    // odkaz z e-mailu má platnost (60 dní) — po ní adresu měnit nejde, nový odkaz pošle obsluha
+    function expired() {
+      box.innerHTML = head + note((cur ? tpl(R.refExpiredSet, { a: cur }) : R.refExpired) + ' ' + C.T.contact, 'warn');
+    }
+    if (x.token_expired === true && R.refExpired) return expired();
     box.innerHTML = head + '<p>' + esc(tpl(R.refHow, { net: net })) + '</p>' +
       (cur ? '<p class="cp-status">' + esc(tpl(R.refCurrent, { a: cur })) + '</p>' : '') +
       '<form data-cp-form novalidate>' +
@@ -55,20 +68,34 @@
         btn.disabled = false;
         var c = r && (r.code || r.error);
         if (r && r.success) {
-          box.innerHTML = head + '<p class="cp-status cp-status--ok">' + esc(R.refSaved) + '</p>';
+          var saved = '<p class="cp-status cp-status--ok">' + esc(R.refSaved) + '</p>';
+          // adresa 0x… bez kontrolního zápisu velikosti písmen: uložená, ale překlep nejde poznat → zkontrolovat
+          if (r.warning === 'no_checksum' && R.refNoChecksum) {
+            var now = Object.assign({}, x, r);
+            box.innerHTML = head + saved + note(tpl(R.refNoChecksum, { a: r.address_masked || a1 }), 'warn') +
+              '<p><button type="button" class="btn btndark" data-cp-change>' + esc(R.refChange) + '</button></p>';
+            box.querySelector('[data-cp-change]').addEventListener('click', function () { render(now); });
+            return;
+          }
+          box.innerHTML = head + saved;
           return;
         }
         if (c === 'mismatch' || c === 'address_mismatch') msg.innerHTML = err(R.refMismatch);
-        else if (c === 'bad_address' || c === 'invalid_address' || c === 'wrong_network' || c === 'bad_format' || c === 'bad_checksum' || c === 'empty') msg.innerHTML = err(tpl(R.refBad, { net: net }));
+        else if (c === 'own_address' && R.refOwn) msg.innerHTML = err(R.refOwn);
+        else if (c === 'bad_address' || c === 'invalid_address' || c === 'wrong_network' || c === 'bad_format' || c === 'bad_checksum' || c === 'empty' || c === 'own_address') msg.innerHTML = err(tpl(R.refBad, { net: net }));
+        else if ((c === 'token_expired' || (r && r._status === 410)) && R.refExpired) expired();
+        else if (c === 'wrong_status' && r.status === 'cancelled' && R.refCancelled) box.innerHTML = head + note(R.refCancelled + ' ' + C.T.contact, 'warn');
         else if (c === 'wrong_status' || c === 'already_sent') { box.innerHTML = head + '<p class="cp-status cp-status--ok">' + esc(R.refSent) + '</p>'; }
         else if (c === 'not_found' || c === 'invalid_token') notFound();
+        else if (busy(r)) msg.innerHTML = err(busyText(r));
         else msg.innerHTML = err(C.T.error + ' ' + C.T.contact);
       });
     });
   }
 
   C.edge('crypto-payment', { action: 'refund_get', token: token }).then(function (x) {
-    if (!x || x.error || !x.asset || x.amount_crypto == null) return notFound();
-    render(x);
+    if (x && !x.error && x.asset && x.amount_crypto != null) return render(x);
+    if (busy(x)) { box.innerHTML = err(busyText(x)); return; }
+    notFound();
   });
 })(window, document);

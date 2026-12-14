@@ -58,7 +58,17 @@
             if (j.request_id) C.remember(body.booking_id, j.request_id);
             return json({ success: true, checkout_url: pageUrl('crypto_pay', body.booking_id) });
           }
-          if (j && C.isUnavailable(j)) return choose(C.errText(j));
+          // jiný požadavek na tentýž doplatek už čeká (druhá záložka, dvojí klepnutí) → ukázat ten místo chyby
+          if (j && C.isConflict(j)) {
+            return C.edge('crypto-payment', { action: 'request', booking_id: body.booking_id, locale: lang() }, token).then(function (x) {
+              if (!C.openReq(x, asset) || (x.kind && x.kind !== 'booking_change') || Math.abs(Number(x.amount_czk) - Number(body.amount)) >= 0.5) return choose(C.errText(j));
+              store(KEY, body.booking_id); dropPending(body.booking_id);
+              if (x.request_id) C.remember(body.booking_id, x.request_id);
+              return json({ success: true, checkout_url: pageUrl('crypto_pay', body.booking_id) });
+            }, function () { return choose(C.errText(j)); });
+          }
+          // nedostupné / strop požadavků (too_many_requests) → důvod + znovu volba (karta, převod, později krypto)
+          if (j && (C.isUnavailable(j) || resp.status === 429)) return choose(C.errText(Object.assign({ _status: resp.status }, j)));
           return resp; // chyby ověření, prominutý doplatek… → beze změny původnímu kódu stránky
         });
       });

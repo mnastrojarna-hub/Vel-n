@@ -136,6 +136,9 @@ class CryptoRequest {
   final CryptoState state;
   final String? reason;
   final String? receivedText;
+  /// Viděno v síti, zatím nepotvrzeno (`pending_crypto`, server 20261214d);
+  /// null = nic / starší server pole nevrací.
+  final String? pendingText;
   final int confirmations;
   final int minConfirmations;
   final String? payUri;
@@ -156,6 +159,7 @@ class CryptoRequest {
     this.state = CryptoState.pending,
     this.reason,
     this.receivedText,
+    this.pendingText,
     this.confirmations = 0,
     this.minConfirmations = 1,
     this.payUri,
@@ -192,6 +196,7 @@ class CryptoRequest {
       state: j['status'] == null ? CryptoState.pending : cryptoStateOf(j['status']),
       reason: j['reason']?.toString(),
       receivedText: received == null || (_num(received) ?? 0) == 0 ? null : cryptoAmountText(received, 8),
+      pendingText: _coin(j['pending_crypto']),
       confirmations: _int(j['confirmations']) ?? 0,
       minConfirmations: _int(j['min_confirmations']) ?? 1,
       payUri: (j['pay_uri'] ?? j['payment_uri'])?.toString(),
@@ -214,6 +219,7 @@ class CryptoRequest {
         state: state,
         reason: reason,
         receivedText: receivedText,
+        pendingText: pendingText,
         confirmations: confirmations,
         minConfirmations: minConfirmations,
         payUri: full.payUri ?? payUri,
@@ -240,6 +246,8 @@ class CryptoRequest {
       receivedText: received == null
           ? receivedText
           : ((_num(received) ?? 0) == 0 ? null : cryptoAmountText(received, 8)),
+      // Převod může ze sítě zase zmizet (0 = nic nevidíme); pole chybí = beze změny.
+      pendingText: json.containsKey('pending_crypto') ? _coin(json['pending_crypto']) : pendingText,
       confirmations: _int(json['confirmations']) ?? confirmations,
       minConfirmations: _int(json['min_confirmations']) ?? minConfirmations,
       payUri: payUri,
@@ -255,9 +263,22 @@ class CryptoRefund {
   final String amountText;
   final bool addressSet;
   final String? token;
-  const CryptoRefund({required this.status, required this.asset, required this.amountText, this.addressSet = false, this.token});
+  /// Odkaz pro zadání adresy vypršel (server pak `token` neposílá) — nový
+  /// pošle obsluha. Starší server pole nevrací = false.
+  final bool tokenExpired;
+  const CryptoRefund({
+    required this.status,
+    required this.asset,
+    required this.amountText,
+    this.addressSet = false,
+    this.token,
+    this.tokenExpired = false,
+  });
 
   bool get needsAddress => status == 'awaiting_address' && (token ?? '').isNotEmpty;
+
+  /// Adresa chybí a odkaz už neplatí → zákazník má napsat o nový.
+  bool get linkExpired => status == 'awaiting_address' && tokenExpired && !needsAddress;
 
   static CryptoRefund? fromJson(Object? j) {
     if (j is! Map || j['status'] == null || j['asset'] == null) return null;
@@ -268,6 +289,7 @@ class CryptoRefund {
       amountText: j['amount_crypto'] == null ? '' : cryptoAmountText(j['amount_crypto'], cryptoInfo(asset).decimals),
       addressSet: j['address_set'] == true,
       token: j['token']?.toString(),
+      tokenExpired: j['token_expired'] == true,
     );
   }
 }
@@ -282,6 +304,9 @@ String cryptoAmountText(Object? v, int decimals) {
   if (s.contains('.')) s = s.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
   return s;
 }
+
+/// Množství mince jako text; null / 0 / nečitelné = null.
+String? _coin(Object? v) => v == null || (_num(v) ?? 0) <= 0 ? null : cryptoAmountText(v, 8);
 
 List<String> _qr(Object? v) {
   final rows = v is Map ? (v['matrix'] ?? v['modules'] ?? v['rows']) : v;

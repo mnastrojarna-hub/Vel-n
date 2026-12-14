@@ -23,7 +23,10 @@ Uri cryptoRefundUri(String token, String lang) =>
 
 /// Vratka platby v kryptoměně u rezervace (K6 §5): „pošleme do 30 dnů“ +
 /// „Zadat adresu pro vratku“ (otevře web v prohlížeči). Žádná nová
-/// obrazovka; bez vratky / bez SQL se nic neukáže. Oba vzhledy.
+/// obrazovka; bez vratky / bez SQL se nic neukáže. Oba vzhledy. Vypršel-li
+/// odkaz pro zadání adresy (server `token_expired`), řekne to a že nový
+/// přijde e-mailem (D5: žádné kontakty) — žádné tlačítko, které by vedlo
+/// na neplatný odkaz.
 class CryptoRefundNote extends ConsumerWidget {
   final String bookingId;
   const CryptoRefundNote({super.key, required this.bookingId});
@@ -46,15 +49,16 @@ class CryptoRefundNote extends ConsumerWidget {
         ? tr.tr('cryptoRefundSent')
         : (amount.isEmpty ? tr.tr('cryptoRefundNoteGeneric') : tr.trArgs('cryptoRefundNote', {'amount': amount}));
     final token = f.needsAddress ? f.token : null;
+    final expired = f.linkExpired ? tr.tr('cryptoRefundLinkExpired') : null;
     if (MgV2.on(context)) {
       return Padding(
         padding: const EdgeInsets.only(top: 12),
         child: MgStateBanner(
           key: const ValueKey('crypto-refund-note'),
-          tone: sent ? MgTone.ok : MgTone.info,
+          tone: sent ? MgTone.ok : (expired != null ? MgTone.warn : MgTone.info),
           icon: MgIcons.refresh,
           title: title,
-          text: token != null ? tr.tr('cryptoRefundAddressHint') : null,
+          text: token != null ? tr.tr('cryptoRefundAddressHint') : expired,
           actions: [
             if (token != null)
               MgBtnText(label: tr.tr('cryptoRefundAddress'), icon: MgIcons.external, onTap: () => _open(context, token)),
@@ -81,6 +85,9 @@ class CryptoRefundNote extends ConsumerWidget {
             onPressed: () => _open(context, token),
             child: Text(tr.tr('cryptoRefundAddress')),
           ),
+        ] else if (expired != null) ...[
+          const SizedBox(height: 4),
+          Text(expired, style: const TextStyle(fontSize: 11, color: MotoGoColors.g600)),
         ],
       ]),
     );

@@ -111,9 +111,15 @@ class CryptoPayViewOld extends StatelessWidget {
                           style: const TextStyle(fontSize: 12, height: 1.35, fontWeight: FontWeight.w600, color: MotoGoColors.amber)),
                       const SizedBox(height: 6),
                       Text(tr.tr('cryptoWarnFee'), style: const TextStyle(fontSize: 11, height: 1.35, color: MotoGoColors.g500)),
-                    ] else if (vm.req.receivedText != null)
-                      Text(tr.trArgs('cryptoReceived', {'amount': '${vm.req.receivedText} ${vm.ticker}'}),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MotoGoColors.black)),
+                    ] else ...[
+                      if (vm.seenLine(tr) case final String seen)
+                        Text(seen,
+                            key: const ValueKey('crypto-seen'),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MotoGoColors.black)),
+                      if (vm.req.receivedText != null)
+                        Text(tr.trArgs('cryptoReceived', {'amount': '${vm.req.receivedText} ${vm.ticker}'}),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MotoGoColors.black)),
+                    ],
                   ]),
                 ),
                 const SizedBox(height: 80),

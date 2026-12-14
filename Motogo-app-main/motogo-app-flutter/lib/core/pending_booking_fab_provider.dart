@@ -66,14 +66,20 @@ class PendingBooking {
     final c = crypto;
     if (c != null) {
       final exp = c.expiresAt;
-      // Peníze už dorazily (čeká se na síť) → server drží dál; nikdy „0:00“.
-      if (c.state == CryptoState.detected && (exp == null || exp.isBefore(DateTime.now()))) {
+      // Peníze už dorazily (čeká se na síť / platbu kontroluje obsluha) →
+      // server drží dál; nikdy „0:00“.
+      if ((c.state == CryptoState.detected || c.state == CryptoState.review) &&
+          (exp == null || exp.isBefore(DateTime.now()))) {
         return DateTime.now().add(const Duration(hours: 1));
       }
       if (exp != null) return exp;
     }
     return createdAt.add(const Duration(minutes: 30));
   }
+
+  /// Text proužku / tlačítka, když rezervaci drží krypto platba: čeká se na
+  /// ni, nebo ji kontroluje obsluha (pak žádná další platba).
+  String get cryptoLabelKey => crypto?.state == CryptoState.review ? 'cryptoStateReview' : 'cryptoAwaiting';
 
   /// Remaining milliseconds before expiry (30 min from created_at) —
   /// zrcadlí serverové okno auto_cancel_expired_pending (mig. 20260904b);

@@ -18,7 +18,23 @@ String cryptoSource() => !kIsWeb && Platform.isIOS ? 'app_ios' : 'app';
 const kCryptoCodes = {
   'crypto_unavailable', 'crypto_not_allowed', 'asset_disabled', 'rate_stale',
   'below_minimum', 'no_free_amount', 'no_free_address', 'forbidden',
+  ...kCryptoTooManyCodes, kCryptoConflict,
 };
+
+/// Strop zakládání požadavků (HTTP 429; server 20261214d): počkat a zkusit
+/// později, nebo zaplatit kartou.
+const kCryptoTooManyCodes = {'too_many_requests', 'rate_limited'};
+
+/// Jiný požadavek na tutéž platbu se právě založil (HTTP 409).
+const kCryptoConflict = 'request_conflict';
+
+/// Klíč textu „proč krypto teď nejde a co dál“ pro [code] zamítnutí.
+String cryptoRefusalKey(String? code) {
+  if (code == 'below_minimum') return 'cryptoBelowMinBody';
+  if (kCryptoTooManyCodes.contains(code)) return 'cryptoTooManyBody';
+  if (code == kCryptoConflict) return 'cryptoConflictBody';
+  return 'cryptoUnavailableBody';
+}
 
 /// Výsledek založení požadavku: [request], nebo proč ne ([code] / [refusal]
 /// ve tvaru kartové cesty pro `payment_refusals.dart`, [network]).
@@ -31,6 +47,9 @@ class CryptoCreateResult {
 
   /// Zamítnutí patří kryptu (hláška „krypto teď nejde“ + nabídka karty).
   bool get cryptoProblem => request == null && (refusal == null || kCryptoCodes.contains(code));
+
+  /// Souběh nevyřešený ani opakováním → má smysl nabídnout „Zkusit znovu“.
+  bool get conflict => request == null && code == kCryptoConflict;
 }
 
 /// Volání serveru pro krypto platby. Edge funkce i RPC jsou nečinné, dokud
@@ -56,13 +75,13 @@ class CryptoApi {
 
   /// Celá platba rezervace (motorka i výbava, i obnovená).
   static Future<CryptoCreateResult> createBooking({required String bookingId, required String asset, required String locale}) =>
-      _create('crypto-payment', {
+      _createOrExisting('crypto-payment', {
         'action': 'create',
         'booking_id': bookingId,
         'asset': asset,
         'locale': locale,
         'source': cryptoSource(),
-      });
+      }, kind: 'booking', asset: asset, bookingId: bookingId);
 
   /// Doplatek úpravy / výměny / „přidat kus“ — stejné tělo jako karta
   /// (`process-payment`, `type: extension`) + `pay_method: crypto`.
@@ -73,7 +92,7 @@ class CryptoApi {
     required String locale,
     Map<String, dynamic>? change,
   }) =>
-      _create('process-payment', {
+      _createOrExisting('process-payment', {
         'type': 'extension',
         'booking_id': bookingId,
         'amount': amount,
@@ -82,7 +101,7 @@ class CryptoApi {
         'locale': locale,
         'source': cryptoSource(),
         if (change != null && change.isNotEmpty) 'change': change,
-      });
+      }, kind: 'booking_change', asset: asset, bookingId: bookingId, amount: amount);
 
   /// E-shop / poukaz (`process-payment`, `type: shop`).
   static Future<CryptoCreateResult> createShop({
@@ -91,7 +110,7 @@ class CryptoApi {
     required String asset,
     required String locale,
   }) =>
-      _create('process-payment', {
+      _createOrExisting('process-payment', {
         'type': 'shop',
         'order_id': orderId,
         'amount': amount,
@@ -99,7 +118,57 @@ class CryptoApi {
         'asset': asset,
         'locale': locale,
         'source': cryptoSource(),
-      });
+      }, kind: 'shop_order', asset: asset, orderId: orderId, amount: amount);
+
+  /// Pauza před druhým pokusem po `request_conflict` (testy ji zkracují).
+  @visibleForTesting
+  static Duration conflictRetryDelay = const Duration(milliseconds: 1200);
+
+  /// Založení s ošetřením souběhu: na `request_conflict` (jiný požadavek na
+  /// tutéž platbu se právě založil — dvojí klepnutí, druhé zařízení) ukáže
+  /// ten existující; není-li, zkusí to jednou znovu. Teprve pak hláška.
+  static Future<CryptoCreateResult> _createOrExisting(
+    String fn,
+    Map<String, dynamic> body, {
+    required String kind,
+    required String asset,
+    String? bookingId,
+    String? orderId,
+    num? amount,
+  }) async {
+    var r = await _create(fn, body);
+    for (var i = 0; i < 2 && r.conflict; i++) {
+      final open = await _existing(kind: kind, asset: asset, bookingId: bookingId, orderId: orderId, amount: amount);
+      if (open != null) return CryptoCreateResult(request: open);
+      if (i > 0) break;
+      await Future<void>.delayed(conflictRetryDelay);
+      r = await _create(fn, body);
+    }
+    return r;
+  }
+
+  /// Otevřený požadavek téhož cíle, druhu a (u doplatku / objednávky) částky.
+  /// Čekající jen ve stejné minci; rozjetý (peníze na cestě) vždy.
+  static Future<CryptoRequest?> _existing({
+    required String kind,
+    required String asset,
+    String? bookingId,
+    String? orderId,
+    num? amount,
+  }) async {
+    try {
+      final e = await read(bookingId: orderId == null ? bookingId : null, orderId: orderId);
+      if (e == null || !cryptoOpen(e.state) || e.kind != kind) return null;
+      if (e.state == CryptoState.pending) {
+        final exp = e.expiresAt;
+        if (e.asset != asset || (exp != null && exp.isBefore(DateTime.now()))) return null;
+        if (amount != null && (e.amountCzk - amount).abs() >= 0.5) return null;
+      }
+      return e;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Údaje existujícího požadavku i s QR (edge `request`).
   static Future<CryptoRequest?> read({String? requestId, String? bookingId, String? orderId}) async {
@@ -126,11 +195,15 @@ class CryptoApi {
     }
   }
 
-  /// Otevřený (čekající / rozjetý) požadavek rezervace, nebo null.
+  /// Otevřený (čekající / rozjetý) požadavek rezervace, nebo null. Platbu,
+  /// kterou právě kontroluje obsluha (`review`), vrací také — appka pak
+  /// ukáže „Platbu kontroluje obsluha“ a nenabídne druhou platbu kartou.
   static Future<CryptoRequest?> openForBooking(String bookingId) async {
     final s = await status(bookingId: bookingId);
     final r = CryptoRequest.fromJson(s);
-    if (r == null || !cryptoOpen(r.state)) return null;
+    if (r == null) return null;
+    if (r.state == CryptoState.review) return r;
+    if (!cryptoOpen(r.state)) return null;
     final exp = r.expiresAt;
     if (r.state == CryptoState.pending && exp != null && exp.isBefore(DateTime.now())) return null;
     return r;
@@ -207,10 +280,12 @@ class CryptoApi {
     try {
       var status = 200;
       final map = await _post(fn, body, onStatus: (s) => status = s);
-      if (map == null) return const CryptoCreateResult(code: 'crypto_unavailable');
+      if (map == null) return CryptoCreateResult(code: status == 429 ? kCryptoTooManyCodes.first : 'crypto_unavailable');
       final req = map['success'] == false ? null : CryptoRequest.fromJson(map);
       if (req != null) return CryptoCreateResult(request: req);
-      final code = (map['code'] ?? map['error'])?.toString() ?? 'crypto_unavailable';
+      var code = (map['code'] ?? map['error'])?.toString() ?? 'crypto_unavailable';
+      // 429 bez známého kódu (brána před funkcí) = strop požadavků.
+      if (status == 429 && !kCryptoCodes.contains(code)) code = kCryptoTooManyCodes.first;
       if (status == 401) {
         return CryptoCreateResult(code: code, refusal: PaymentResult.error('session expired', code: PaymentErrorCode.authExpired, httpStatus: 401));
       }

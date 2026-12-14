@@ -2,7 +2,8 @@
 // ===== MotoGo24 Web PHP — Adresa pro vrácení platby v kryptoměně (/vratka-krypto?t=<token>) =====
 // Odkaz přichází e-mailem z vratky (process-refund → crypto_refunds.address_token). Stránka ukáže, co
 // vracíme (edge crypto-payment {action:'refund_get', token}), zákazník zadá adresu dvakrát + potvrdí síť
-// → {action:'refund_set'} (formát adresy ověřuje server). Adresu jde měnit až do odeslání vratky.
+// → {action:'refund_set'} (formát adresy ověřuje server). Adresu jde měnit až do odeslání vratky, dokud odkaz
+// platí (60 dní; pak `token_expired` → vysvětlení a kontakt, nový odkaz posílá obsluha).
 // Funguje i při vypnuté platbě kryptoměnou (vratky běží dál). noindex, mimo sitemapu i mezipaměť stránek.
 
 require_once __DIR__ . '/../crypto-pay.php';
@@ -12,7 +13,8 @@ $token = (string)($_GET['t'] ?? '');
 if (!preg_match('/^[0-9a-fA-F-]{36}$/', $token)) $token = '';
 
 $refKeys = ['refTitle', 'refLead', 'refBooking', 'refOrder', 'refPayment', 'refHow', 'refAddr', 'refAddr2', 'refConfirm',
-    'refSubmit', 'refSaved', 'refCurrent', 'refSent', 'refMismatch', 'refBad', 'refNotFound', 'refNeedConfirm'];
+    'refSubmit', 'refSaved', 'refCurrent', 'refSent', 'refMismatch', 'refBad', 'refNotFound', 'refNeedConfirm',
+    'refExpired', 'refExpiredSet', 'refCancelled', 'refNoChecksum', 'refChange', 'refOwn', 'refTooMany'];
 $RT = [];
 foreach ($refKeys as $k) {
     $RT[$k] = t('cryptopay.' . $k);

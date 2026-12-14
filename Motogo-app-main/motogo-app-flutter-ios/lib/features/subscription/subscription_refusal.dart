@@ -229,6 +229,14 @@ SubRefusalInfo subRefusal(
     case 'no_free_address':
       key = 'sub_crypto_unavailable';
       next = [SubNext.retry, SubNext.web];
+    case 'too_many_requests':
+    case 'rate_limited':
+      // Strop zakládání krypto požadavků (server 20261214d) — počkat / kartou.
+      key = 'crypto_too_many';
+      next = [SubNext.retry, SubNext.web];
+    case 'request_conflict':
+      key = 'crypto_conflict';
+      next = [SubNext.retry];
     case 'sub_use_subscription_change':
     case 'sub_change_not_allowed':
       key = 'sub_use_subscription_change';
@@ -268,7 +276,7 @@ const kSubKnownCodes = <String>{
   'rate_stale', 'below_minimum', 'no_free_amount', 'no_free_address', 'sub_use_subscription_change',
   'sub_change_not_allowed', 'stale_booking', 'cancelled_by_staff', 'internal_error', 'subscription_unavailable',
   'unknown_action', 'validation_unavailable', 'invalid_input', 'invalid_json', 'order_not_found', 'failed',
-  'active_subscription', 'missing_identifier',
+  'active_subscription', 'missing_identifier', 'too_many_requests', 'rate_limited', 'request_conflict',
 };
 
 /// Kód z odpovědi RPC (chyba nebo neúspěšná kontrola).
