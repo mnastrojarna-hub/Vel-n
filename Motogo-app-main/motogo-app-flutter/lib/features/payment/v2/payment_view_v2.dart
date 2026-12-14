@@ -52,6 +52,9 @@ class PaymentViewV2 extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onPay;
 
+  /// Další způsob platby pod kartou (K6: „Zaplatit kryptoměnou“), null = nic.
+  final Widget? extraMethod;
+
   const PaymentViewV2({
     super.key,
     required this.ctx,
@@ -73,6 +76,7 @@ class PaymentViewV2 extends StatelessWidget {
     required this.upsellProducts,
     required this.onBack,
     required this.onPay,
+    this.extraMethod,
   });
 
   bool get _isNew => ctx == null;
@@ -182,6 +186,7 @@ class PaymentViewV2 extends StatelessWidget {
               const SizedBox(height: MgSpace.s12),
               PayMethodCardV2(card: defaultCard),
             ],
+            if (extraMethod != null) extraMethod!,
             const SizedBox(height: MgSpace.s8),
             PayTrustV2(booking: _booking, showStripe: !charge.noCharge, showHold: _holds),
           ]),

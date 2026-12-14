@@ -440,7 +440,8 @@ extension _PaymentProblems on _PaymentScreenState {
     final gear = _ctx?.gear == true;
     if (gear) {
       if (mounted) ref.invalidate(reservationsProvider);
-    } else if (!edit && bid != null && !await PaymentPendingMarker.isPending(bid)) {
+    } else if (!edit && bid != null && _cryptoUntil == null && !await PaymentPendingMarker.isPending(bid)) {
+      // (S otevřenou krypto platbou rezervaci drží server — nerušit.)
       try {
         await cancelPendingBooking(bid,
             reason: 'Čas na zaplacení v appce vypršel');

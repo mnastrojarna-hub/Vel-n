@@ -31,7 +31,7 @@ Změněné soubory oproti Android kopii: `lib/features/payment/widgets/card_paym
 (Apple Pay větev), `lib/features/payment/widgets/apple_pay_failure.dart` (JEN iOS — selhání
 Apple Pay), `lib/core/update_check_provider.dart` (App Store URL), `pubspec.yaml` (komentáře)
 a další záměrné rozdíly vyjmenované v kořenovém `CLAUDE.md`.
-Zbytek `lib/` + `assets/` je 1:1 kopie z 5.0.4 (vč. nového vzhledu v2 za kill-switchem `app_v2_ui`, od 2026-11-05 v obou stromech).
+Zbytek `lib/` + `assets/` je 1:1 kopie z 5.0.5 (vč. nového vzhledu v2 za kill-switchem `app_v2_ui`, od 2026-11-05 v obou stromech).
 
 ## Jednorázové kroky před prvním buildem (ručně)
 

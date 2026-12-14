@@ -20,8 +20,9 @@ class ResPayNowV2 extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => MgCta(
         key: const ValueKey('res-pay-now'),
-        label: t(context).tr('coPayNowFab'),
-        price: booking.totalPrice > 0 ? Money.czk(booking.totalPrice) : null,
+        // K6: čekající platba kryptoměnou → otevře ji (ne novou platbu).
+        label: t(context).tr(booking.crypto != null ? 'cryptoContinue' : 'coPayNowFab'),
+        price: booking.totalPrice > 0 && booking.crypto == null ? Money.czk(booking.totalPrice) : null,
         onTap: () => openPendingPayment(context, ref, booking),
         size: size,
         arrow: size != MgCtaSize.sm48,

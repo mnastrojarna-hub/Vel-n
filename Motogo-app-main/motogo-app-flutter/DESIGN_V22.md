@@ -24,6 +24,12 @@ Tabulka je převzatá beze změny (odkazy „§1“ … „§9“ míří do pů
 
 Původní `DESIGN_V22.md` (iterace 2.2, rozšíření `DESIGN_V21.md` → `DESIGN_V2.md` → `appdesign_spec.md`; ~150 kB, z repa odešel při úklidu) popisoval návrhové tabule a port do Flutteru: rampu 20 barev hodností (R1, SQL `20261016_loyalty_colors_ramp` dosud nenasazené), systém ploch „bílé sekce, tmavé hero“ a barevné tokeny (R5), jednotný zelený pás termínu v kalendářích (R4), tlačítko „Zaznamenat jízdu“ a nahrávání jízdy (R3), tabuli Stavy se ~290 stavy výsledků, poděkování a chyb s pravidlem „co · proč · jak opravit · funkční akce · nikdy se nezasekne“ (R2), standard tlačítka zpět/zavřít 44 px (R6), opravy detailů po tabulích, poznámky k portu, otevřené otázky majitele (§9) a kontrolní seznam. Oslava level-upu zůstává beze změny. Podrobnosti jsou v historii gitu (soubor existoval do úklidu repa).
 
+## 5.0.5 — rozhodnutí majitele 2026-12-13
+
+Změna vydaná ve verzi appky 5.0.5+123 (Android i iOS). Je to **výslovná výjimka** z pravidla „v2 = jen upgrade vzhledu“; platí v obou vzhledech.
+
+- **Platba kryptoměnou — výjimka (majitel 2026-12-13, oba vzhledy):** na platební obrazovce (rezervace, doplatek úpravy rezervace) a v pokladně e-shopu přibyl pod platbou kartou řádek „Zaplatit kryptoměnou“ → výběr mince (síť zvýrazněná u tokenů) → obrazovka platby (přesná částka a adresa s kopírováním, QR, „Otevřít v peněžence“, odpočet platnosti kurzu, stav čeká / dorazila / zaplaceno / vypršelo, „Zaplatit kartou“ jako únik). Rezervaci s otevřeným krypto požadavkem drží server po dobu platnosti kurzu (3 h) — plovoucí tlačítko nezaplacené rezervace odpočítává do `expires_at` a otevře krypto platbu. U rezervace placené kryptem je v Platbách poznámka k vratce s odkazem na web („Zadat adresu pro vratku“). Volba se ukáže jen, když ji server nabízí (`get_crypto_payment_options`); jinak je appka jako dřív. Appka krypto nedrží ani neposílá — jen zobrazuje údaje ze serveru (`features/payment/crypto/**`).
+
 ## 5.0.4 — rozhodnutí majitele 2026-12-03
 
 Změny vydané ve verzi appky 5.0.4+122 (Android i iOS). Jsou to **výslovné výjimky** z pravidla „v2 = jen upgrade vzhledu“; platí v obou vzhledech.

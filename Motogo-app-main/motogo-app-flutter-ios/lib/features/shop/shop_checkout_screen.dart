@@ -36,6 +36,13 @@ import 'v2/checkout_parts_v2.dart';
 import 'v2/checkout_view_v2.dart';
 import '../../core/currency.dart';
 import '../../core/widgets/mg_nav_controls.dart';
+import '../payment/crypto/crypto_api.dart';
+import '../payment/crypto/crypto_method_row.dart';
+import '../payment/crypto/crypto_models.dart';
+import '../payment/crypto/crypto_pay_vm.dart';
+import '../payment/crypto/crypto_provider.dart';
+
+part 'shop_checkout_crypto.dart';
 
 /// Shop checkout — mirrors s-checkout from cart-checkout.js.
 /// Address, shipping method, promo code, stock validation, payment.
@@ -411,7 +418,9 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
     }
   }
 
-  Future<void> _finalize() async {
+  /// [crypto] = platba kryptoměnou (K6): objednávka vzniká stejně, pak
+  /// `_payCrypto` místo karty. Bez něj beze změny.
+  Future<void> _finalize({CryptoAsset? crypto}) async {
     if (_processing) return;
     final cart = ref.read(cartProvider);
     final shipMode = ref.read(shipModeProvider);
@@ -503,6 +512,11 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
       _orderId = orderId;
       _orderTotal = total;
       _orderSig = sig;
+    }
+
+    if (crypto != null) {
+      await _payCrypto(orderId, total, crypto);
+      return;
     }
 
     // D2 (2026-10-16): do 1 Kč se neúčtuje (server objednávku potvrdí bez
@@ -705,6 +719,12 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
                     cityCtrl: _cityCtrl,
                   ),
                 const CheckoutPaymentCard(),
+                CryptoMethodRow(
+                  amountCzk: total,
+                  enabled: !_processing,
+                  onPick: (a) => _finalize(crypto: a),
+                  padding: const EdgeInsets.only(bottom: 12),
+                ),
                 _buildPromoCard(appliedCodes),
                 CheckoutSummarySection(
                   cart: cart,
@@ -778,6 +798,13 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
 
                     // Payment method card
                     const CheckoutPaymentCard(),
+                    // Platba kryptoměnou (K6) — jen když ji server nabízí.
+                    CryptoMethodRow(
+                      amountCzk: total,
+                      enabled: !_processing,
+                      onPick: (a) => _finalize(crypto: a),
+                      padding: const EdgeInsets.only(bottom: 12),
+                    ),
 
                     // ── Promo / voucher code card ──
                     _buildPromoCard(appliedCodes),
