@@ -218,6 +218,11 @@ Deno.test('A6/E5: smlouva — měsíční i roční varianta se vyplní celá (�
     eq([/\{\{/.test(n), n.includes('Plus'), n.includes('PP-2027-0001'), n.includes('2 300')], [false, true, true, true], l)
   }
   eq(renderSubNote(b, sub, 'cs', '<p>{{sub_plan_name}} / {{sub_covered_days}} + {{sub_extra_days}}</p>'), '<p>Plus / 3 + 1</p>')
+  // dny navíc odpuštěné obsluhou (P12c §10): subscription_extra_days = zaplacené + odpuštěné → na smlouvě jen placené, odpuštěné mezi krytými
+  const T = '{{sub_covered_days}}+{{sub_extra_days}}'
+  eq([renderSubNote({ ...b, subscription_extra_days: 3, subscription_extra_waived: 2 }, sub, 'cs', T), renderSubNote({ ...b, subscription_extra_days: 2, subscription_extra_waived: 2 }, sub, 'cs', T),
+    renderSubNote({ ...b, subscription_extra_days: 1, subscription_extra_waived: 5 }, sub, 'cs', T), renderSubNote({ ...b, subscription_extra_waived: null }, sub, 'cs', T),
+    renderSubNote({ ...b, subscription_extra_days: 3, subscription_extra_waived: 2 }, sub, 'en').includes(': 1 —')], ['3+1', '4+0', '4+0', '3+1', true])
   eq([placeSubNote('<h1>Smlouva</h1><p>a</p>', '<i>n</i>'), placeSubNote('<p>{{subscription_note}}</p>', ''), placeSubNote('<p>a</p>', '')],
     ['<h1>Smlouva</h1>\n<i>n</i><p>a</p>', '<p></p>', '<p>a</p>'])
   const d = new FakeDb({ subscriptions: [{ id: 's1', number: 'PP-2027-0001', plan_name: 'Plus' }], document_templates: [] })

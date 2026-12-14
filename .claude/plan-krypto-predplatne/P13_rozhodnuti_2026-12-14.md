@@ -439,3 +439,9 @@ FG7. **Pro SQL (nálezy):** (a) `get_my_subscription.last.not_revived.code` bere
      ke které SQL samo připsalo (` · krypto vratka odeslána, zbývá …`), dá kód i s tímto textem; řez má končit
      na ` · ` (`split_part(…, ' · ', 1)` před rozborem). (b) `PORADI_MIGRACI.md` uvádí u `p16b` 2623 bajtů; soubor má
      po doplnění šablon `subscription_card_lost` a `subscription_payment_reversed` 5168 bajtů.
+FG8. **Doplněk P12c §10 (FS10):** rámeček „hrazeno předplatným“ ve smlouvě / předávacím protokolu počítá dny navíc jako
+     `subscription_extra_days − subscription_extra_waived` (sloupec chybí → 0, odpuštěných nejvýš tolik, kolik je dnů
+     navíc); odpuštěné dny jdou mezi dny kryté předplatným. `process-payment` u `_sub_change` / `_sub_swap` počet dnů
+     neověřuje — bere jen částku `net_diff` / `net` ze suchého běhu, takže `extra_payable_days` nepotřebuje.
+     `admin_mark_paid_refused` je jen záznam (dispatcher ho vrací jako hotový, bez upozornění). Seznam
+     `admin_open_refunds()` edge nečte.
