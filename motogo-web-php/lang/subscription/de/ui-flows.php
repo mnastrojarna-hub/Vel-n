@@ -81,7 +81,7 @@ return [
     'sub.ui.a_wd_quote' => 'Sie haben {paid} bezahlt. Das Abo lief {used} von {period}, dafür berechnen wir {part}. Wir erstatten {refund}. Rücktritt möglich bis {until}.',
     'sub.ui.a_wd_bookings' => 'Auch künftige Abo-Mieten werden storniert: {n}.',
     'sub.ui.a_wd_account' => 'Konto für die Rückzahlung',
-    'sub.ui.a_wd_crypto' => 'Die Adresse für die Krypto-Rückzahlung geben Sie über den Link ein, den wir Ihnen per E-Mail senden.',
+    'sub.ui.a_wd_crypto' => 'Den Link zur Eingabe der Adresse für die Krypto-Rückzahlung erhalten Sie per E-Mail.',
     'sub.ui.a_wd_account_bad' => 'Geben Sie die Kontonummer als 123456789/0100 oder als IBAN ein.',
     'sub.ui.a_wd_done' => 'Sie sind vom Vertrag zurückgetreten. Wir erstatten {refund}.',
     'sub.ui.rz_login' => 'Sie haben ein Abo? Melden Sie sich an und fahren Sie für 0.',

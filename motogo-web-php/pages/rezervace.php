@@ -209,7 +209,7 @@ MG._rez = { startDate: null, endDate: null, motos: [], motoId: "", allBookings: 
 <script src="' . assetUrl('/js/rezervace-dates.js') . '"></script>
 <script src="' . assetUrl('/js/rezervace-delivery-carry.js') . '"></script>
 <script src="' . assetUrl('/js/rezervace-dayprice.js') . '"></script>
-' . cryptoPayAssets(['/js/crypto-pay-rez.js']) . subHookAssets(['/js/subscription-booking.js']) . '
+' . cryptoPayAssets(['/js/crypto-pay-rez.js']) . subHookAssets(['/js/subscription-booking-extra.js', '/js/subscription-booking.js']) . '
 <script>
 // Vynucení min_rental_days / max_rental_days z DB (per-motorka, nastavuje admin ve Velíně).
 // Default je 1 den. Hookne se na _rezPickDate (po vyběru rozsahu v kalendáři),

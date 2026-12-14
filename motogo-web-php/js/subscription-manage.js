@@ -57,10 +57,12 @@
       row(S.t('m_next_ride'), nextLbl) +
       row(S.t('m_auto_renew'), S.t(m.auto_renew ? 'yes' : 'no')) +
       row(S.t('m_next_plan'), m.next_plan_code && m.next_plan_code !== m.plan_code ? String(m.next_plan_code).toUpperCase() : '') +
+      row(S.t('m_next_billing'), m.next_pay_channel === 'card' && m.pay_channel !== 'card' ? S.t('bill_monthly') + ' · ' + S.t('ch_card') : '') +
+      row(S.t('m_free_cancel'), m.free_cancel === true ? S.t('m_free_cancel_yes') : '') +
       row(S.t('m_rides'), usage.rides_period != null ? String(usage.rides_period) : '') +
       row(S.t('m_value'), usage.list_value_period ? S.money(usage.list_value_period) : '') +
       row(S.t('m_debt'), Number(m.debt_open) > 0 ? S.money(m.debt_open) : '') +
-      '</table>' + (m.overdue_since ? '<p class="sub-err">' + esc(S.t('e_sub_payment_overdue')) + '</p>' : '') + contract +
+      '</table>' + (m.overdue_since ? '<p class="sub-err">' + esc(S.t('e_sub_payment_overdue')) + ' <a href="#sub-debt">' + esc(S.t('b_pay_now')) + '</a></p>' : '') + contract +
       '<p><a class="btn btngreen-small" href="/rezervace">' + esc(S.t('b_book')) + '</a></p></section>' +
       '<section class="sub-card"><h2>' + esc(S.t('m_bookings')) + '</h2>' + bookingsHtml(m) + '</section>' +
       ordersHtml(m) + (S.mgActionsHtml ? S.mgActionsHtml(m, offer) : '') + paymentsHtml(m);
@@ -68,23 +70,40 @@
   function noneHtml(m, offer) {
     var last = m && m.last ? '<p>' + esc(S.t('m_last', { plan: m.last.plan_name, status: S.statusLabel(m.last.status), date: S.date(m.last.ended_at) })) + '</p>' : '';
     var buy = offer && offer.sales_open ? '<a class="btn btngreen" href="/predplatne">' + esc(S.t('b_buy')) + '</a>' : '<span class="sub-note">' + esc(S.t('buy_closed')) + '</span>';
-    return '<section class="sub-card"><h2>' + esc(S.t('m_none')) + '</h2>' + last + '<p>' + buy + '</p></section>';
+    var lo = m && m.last && (m.last.open_orders || []).length ? ordersHtml(m.last).replace('</h2>', '</h2><p>' + esc(S.t('rv_orders')) + '</p>') : '';
+    return (S.mgNoneMore ? S.mgNoneMore(m) : '') + lo + '<section class="sub-card"><h2>' + esc(S.t('m_none')) + '</h2>' + last + '<p>' + buy + '</p></section>';
   }
 
+  var seq = 0;
   S.mgRender = function () {
-    return Promise.all([S.mine(true), S.offer(true)]).then(function (r) {
+    var my = ++seq;
+    return Promise.all([S.mine(true), S.offer(true), S.session()]).then(function (r) {
       var m = r[0], offer = r[1];
+      if (my !== seq) return; // novější načtení už běží
+      if (!r[2]) return w.location.reload(); // odhlášeno mezitím (jiná záložka, vypršelo) → přihlášení
       S.payHide();
+      if (m === null) {
+        /* stav se nepodařilo načíst (spojení / server): žádné „Nemáte předplatné“, ale zkusit znovu */
+        root.innerHTML = S.userBar(S._ses) + '<section class="sub-card"><p class="sub-err">' + esc(S.t('e_network')) + '</p><p><button type="button" class="btn btngreen-small" data-reload>' +
+          esc(S.t('b_retry')) + '</button></p></section>';
+        root.querySelector('[data-reload]').onclick = function (e) { S.busy(e.currentTarget, true, S.t('loading')); S.mgRender(); };
+        return;
+      }
       var head = S.userBar(S._ses);
       if (root.getAttribute('data-welcome') === '1' && m && m.has_subscription) {
         head += '<p class="sub-ok" role="status">' + esc(S.t(m.status === 'pending' ? 'welcome_pending' : 'welcome_active')) + '</p>';
       }
+      if (S.mgNoteHtml) head += S.mgNoteHtml(m);
       root.innerHTML = head + (m && m.has_subscription ? overview(m, offer) : noneHtml(m, offer));
       if (m && m.has_subscription && S.mgBind) S.mgBind(root, m, offer);
+      if (!(m && m.has_subscription) && S.mgNoneBind) S.mgNoneBind(root, m);
       bindCommon(m);
-      if (location.hash) { var t = d.getElementById(location.hash.slice(1)); if (t) try { t.scrollIntoView({ block: 'center' }); } catch (e) {} }
+      if (S.mgWatch) S.mgWatch(m);
+      if (location.hash && !S._mgHashDone) { S._mgHashDone = true; var t = d.getElementById(location.hash.slice(1)); if (t) try { t.scrollIntoView({ block: 'center' }); } catch (e) {} }
     });
   };
+  S.onShow(function () { S.mgRender(); });
+  w.addEventListener('hashchange', function () { var t = d.getElementById(location.hash.slice(1)); if (t) try { t.scrollIntoView({ block: 'center' }); } catch (e) {} });
   function bindCommon(m) {
     root.querySelectorAll('[data-pay-order]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -93,7 +112,8 @@
           S.payBox(box);
           box.insertAdjacentHTML('beforeend', '<button type="button" class="btn btngreen" data-go>' + esc(S.t('b_continue_pay')) + '</button>');
         }
-        box.querySelector('[data-go]').onclick = function (e) { S.busy(e.currentTarget, true, S.t('working')); S.payOrder(b.getAttribute('data-pay-order'), null, b.getAttribute('data-amount'), e.currentTarget); };
+        box.querySelector('[data-go]').onclick = function (e) { S.payOrder(b.getAttribute('data-pay-order'), null, b.getAttribute('data-amount'), e.currentTarget); };
+        try { box.scrollIntoView({ block: 'nearest' }); } catch (e) {}
       });
     });
     root.querySelectorAll('[data-conflict-cancel]').forEach(function (b) {
@@ -101,7 +121,7 @@
         S.confirm(S.t('b_cancel_free'), S.t('m_conflict_cancel_q'), S.t('b_cancel_free')).then(function (y) {
           if (!y) return;
           S.rpc('cancel_booking_tracked', { p_booking_id: b.getAttribute('data-conflict-cancel'), p_reason: 'subscription_conflict' }).then(function (r) {
-            if (!r.ok || (r.data && r.data.success === false)) return S.alert(S.msg(r.data));
+            if (!r.ok || (r.data && (r.data.success === false || r.data.error))) return S.refusalDialog(r.data || { error: 'network' }, 'manage');
             S.mgRender();
           });
         });
@@ -111,7 +131,7 @@
       b.addEventListener('click', function () {
         S.rpc('subscription_conflict_to_commercial', { p_booking_id: b.getAttribute('data-conflict-regular') }).then(function (r) {
           var x = r.data || {}, p = x.prefill || {};
-          if (!r.ok || !x.success) return S.alert(S.msg(x));
+          if (!r.ok || !x.success) return S.refusalDialog(r.missing ? { error: 'unavailable' } : x, 'manage');
           w.location.href = '/rezervace?moto=' + encodeURIComponent(p.moto_id || '') + '&start=' + encodeURIComponent(S.iso(p.start_date)) + '&end=' + encodeURIComponent(S.iso(p.end_date));
         });
       });
