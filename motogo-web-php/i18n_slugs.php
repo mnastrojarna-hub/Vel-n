@@ -71,6 +71,7 @@ const I18N_SLUG_ROUTES = [
     '/rezervace' => ['en' => '/booking', 'de' => '/reservierung', 'es' => '/reserva', 'fr' => '/reservation', 'nl' => '/reservering', 'pl' => '/rezerwacja', 'uk' => '/booking'],
     '/upravit-rezervaci' => ['en' => '/manage-booking', 'de' => '/reservierung-verwalten', 'es' => '/gestionar-reserva', 'fr' => '/gerer-reservation', 'nl' => '/reservering-beheren', 'pl' => '/zarzadzaj-rezerwacja', 'uk' => '/manage-booking'],
     '/potvrzeni' => ['en' => '/confirmation', 'de' => '/bestaetigung', 'es' => '/confirmacion', 'fr' => '/confirmation', 'nl' => '/bevestiging', 'pl' => '/potwierdzenie', 'uk' => '/confirmation'],
+    '/vratka-krypto' => ['en' => '/crypto-refund', 'de' => '/krypto-rueckzahlung', 'es' => '/reembolso-cripto', 'fr' => '/remboursement-crypto', 'nl' => '/crypto-terugbetaling', 'pl' => '/zwrot-krypto', 'uk' => '/crypto-refund'],
     '/kosik' => ['en' => '/cart', 'de' => '/warenkorb', 'es' => '/cesta', 'fr' => '/panier', 'nl' => '/winkelwagen', 'pl' => '/koszyk', 'uk' => '/cart'],
     '/objednavka' => ['en' => '/checkout', 'de' => '/kasse', 'es' => '/pedido', 'fr' => '/commande', 'nl' => '/afrekenen', 'pl' => '/zamowienie', 'uk' => '/checkout'],
     '/objednavka/dokoncit' => ['en' => '/checkout/complete', 'de' => '/kasse/abgeschlossen', 'es' => '/pedido/completado', 'fr' => '/commande/terminee', 'nl' => '/afrekenen/voltooid', 'pl' => '/zamowienie/zakonczone', 'uk' => '/checkout/complete'],

@@ -700,6 +700,11 @@ switch (true) {
         require __DIR__ . '/pages/potvrzeni.php';
         break;
 
+    // Adresa pro vrácení platby v kryptoměně (odkaz z e-mailu, noindex)
+    case $path === '/vratka-krypto':
+        require __DIR__ . '/pages/vratka-krypto.php';
+        break;
+
     // 404
     default:
         http_response_code(404);
