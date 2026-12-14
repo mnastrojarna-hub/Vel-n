@@ -77,7 +77,7 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - Každá hláška: proč to nejde, jak postupovat, tlačítko na další krok a „Zpět“.
 
 ## Kontrola kombinací 2026-12-13
-- Pět nezávislých kontrol proti kódu (vytvoření, úpravy, peníze a zprávy, samoobsluha s dopravou, život předplatného) → `P11a`/`P11b`. Otevřené rozhodnutí majitele: vozík u výpůjčky z předplatného (P11b §8).
+- Pět nezávislých kontrol proti kódu (vytvoření, úpravy, peníze a zprávy, samoobsluha s dopravou, život předplatného) → `P11a`/`P11b`. Rozhodnutí majitele 2026-12-14 (P11b §8): vozík u předplatného zdarma; kód VRACENI 200 Kč jen za první 3 jízdy každého zákazníka, předplatné nikdy (fáze P‑V, platí pro všechny); vypnutí prodeje = žádná nová koupě ani prodloužení, stávající doběhnou nebo zruší.
 
 ## Stav (odškrtávej)
 - [ ] K-1 SQL návrh odeslán majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
@@ -91,5 +91,6 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - [ ] P-2 edge + Stripe (majitel nastavil Stripe) · [ ] P-3 Velín · [ ] P-4 web (zip majiteli) · [ ] P-5 appka 5.0.5
 - [ ] P-D doprava část A · [ ] část B (návrh majiteli, zkouška na pobočce, vypínač)
 - [ ] P-S vše samoobslužně (P10) · [ ] P-E dny navíc za běžnou cenu (povinné)
+- [ ] P-V kód VRACENI jen za první 3 jízdy (P11b §8.2)
 - [ ] P-K opravy z P11a/P11b zapracované (každá se zkouškou z P11b §9)
 - [ ] P-6 protokol zkoušek (15 bodů) · [ ] advokát schválil smlouvu · [ ] P-7 zapnutí
