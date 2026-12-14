@@ -48,9 +48,12 @@ export type OpenArgs = {
   mail?: boolean; lang?: string | null; env?: MailEnv
 }
 export type OpenResult =
-  | { ok: true; reused: boolean; refund: Row; mailed: boolean }
-  | { ok: false; code: string; detail?: string }
+  | { ok: true; reused: boolean; refund: Row; mailed: boolean; refunds: Row[]; capped: boolean; uncoveredCzk: number; coveredCzk: number }
+  | { ok: false; code: string; detail?: string; uncoveredCzk?: number }
 
+/** Založí vratku. H6: kryptem jde vrátit nejvýš to, co kryptem přišlo (po dřívějších vratkách) — zbytek
+ *  (`uncoveredCzk`, `capped`) musí volající vyřídit jinou cestou (převod / ruční vratka). Při platbách více mincemi
+ *  vznikne řádek na každou z nich (`refunds`), každá svým kurzem; e-mail o adrese jde ke každému. */
 export async function openCryptoRefund(sb: Sb, a: OpenArgs): Promise<OpenResult> {
   let data: Row | null = null
   try {
@@ -61,10 +64,17 @@ export async function openCryptoRefund(sb: Sb, a: OpenArgs): Promise<OpenResult>
     if (res.error) return { ok: false, code: 'crypto_unavailable', detail: cryptoSqlMissing(res.error) ? 'sql_missing' : res.error.message }
     data = (res.data || null) as Row | null
   } catch (e) { return { ok: false, code: 'crypto_unavailable', detail: (e as Error).message } }
-  if (!data || data.success !== true || !data.id) return { ok: false, code: String(data?.error || 'crypto_unavailable') }
+  if (!data || data.success !== true || !data.id) {
+    return { ok: false, code: String(data?.error || 'crypto_unavailable'), ...(data?.uncovered_czk != null ? { uncoveredCzk: Number(data.uncovered_czk) || 0 } : {}) }
+  }
+  const refunds = Array.isArray(data.refunds) && data.refunds.length ? data.refunds as Row[] : [data]
   let mailed = false
-  if (a.mail !== false && !data.reused && String(data.status) === 'awaiting_address') mailed = await mailRefundAddress(sb, data, a.lang, a.env)
-  return { ok: true, reused: data.reused === true, refund: data, mailed }
+  if (a.mail !== false && !data.reused) {
+    for (const f of refunds) if (String(f.status) === 'awaiting_address') mailed = (await mailRefundAddress(sb, f, a.lang, a.env)) || mailed
+  }
+  const uncovered = Math.max(0, Number(data.uncovered_czk) || 0)
+  const covered = data.covered_czk != null ? Number(data.covered_czk) || 0 : refunds.reduce((s, f) => s + (Number(f.amount_czk) || 0), 0)
+  return { ok: true, reused: data.reused === true, refund: data, mailed, refunds, capped: data.capped === true && uncovered > 0, uncoveredCzk: uncovered, coveredCzk: covered }
 }
 
 /** E-mail „zadejte adresu pro vrácení“ (i znovu z Velína). */
@@ -92,6 +102,9 @@ export async function mailRefundSent(sb: Sb, f: Row, env?: MailEnv): Promise<boo
   })
 }
 
+/** Odkaz z e-mailu má platnost (60 dní, obnovuje obsluha) — M15. */
+export const tokenExpired = (f: Row) => !!f.token_expires_at && Date.parse(String(f.token_expires_at)) < Date.now()
+
 /** Veřejný pohled na vratku pro stránku /vratka-krypto (nositel odkazu z e-mailu). */
 export function refundPublic(f: Row) {
   const a = isAsset(f.asset) ? ASSETS[f.asset as AssetCode] : null
@@ -105,7 +118,8 @@ export function refundPublic(f: Row) {
     target: f.booking_id ? 'booking' : 'shop_order',
     number_masked: target ? '…' + target.slice(-4).toUpperCase() : null,
     address_set: !!f.address, address_masked: f.address ? maskAddress(String(f.address)) : null,
-    can_change: f.status === 'awaiting_address' || f.status === 'ready',
+    can_change: (f.status === 'awaiting_address' || f.status === 'ready') && !tokenExpired(f),
+    token_expired: tokenExpired(f),
     due_at: f.due_at ?? null, sent_at: f.sent_at ?? null,
   }
 }

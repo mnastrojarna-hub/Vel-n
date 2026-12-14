@@ -3,17 +3,19 @@
 //   celá platba rezervace (motorka i výpůjčka jen výbavy; web i appka) — částka = bookings.total_price (jako qr-payment;
 //   bez kartového dorovnání); mode:'surcharge' = doplatek zadaný ve Velínu (bookings.mod_surcharge_due).
 // Oprávnění: vlastník (JWT) / admin / server; bez přihlášení jen WEBOVÁ rezervace (znalost UUID — jako qr-payment).
+// Strop zakládání: paměť funkce (limit.ts) + trvalý v DB (crypto_request_guard: IP / e-mail; SQL: mince / cíl) →
+// `too_many_requests` (429). Kanál (web / appka) se bere z rezervace, ne z těla.
 // Postup: SQL + přepínač kanálu (admin/server i při vypnutém) → stav rezervace → create_crypto_payment_request
 // (adresa, částka v minci, lhůta = quote_minutes_booking) → set_booking_crypto_payment (kanál, potlačení mailu
 // „nedokončená rezervace“) → e-mail s údaji (jen u NOVÉHO požadavku; admin/server může poslat znovu resend:true).
 import { isAsset } from '../_shared/crypto/assets.ts'
-import { cryptoAvailable, createCryptoRequest, cryptoSettings, errorStatus, normSource, type Source } from '../_shared/crypto/request.ts'
+import { cryptoAvailable, createCryptoRequest, cryptoSettings, errorStatus, normSource, requestGuard, type Source } from '../_shared/crypto/request.ts'
 import { sendCryptoRequestMail, type MailEnv } from '../_shared/crypto/mail.ts'
 import { cryptoLang } from '../_shared/crypto/texts.ts'
 import { type Caller, fail, isUuid, json, privileged, type Row, type Sb } from './util.ts'
 import { allow } from './limit.ts'
 
-export async function handleCreate(sb: Sb, caller: Caller, body: Row, env: MailEnv): Promise<Response> {
+export async function handleCreate(sb: Sb, caller: Caller, body: Row, env: MailEnv, ip: string | null = null): Promise<Response> {
   if (!isUuid(body.booking_id)) return fail('missing_booking_id')
   const bookingId = body.booking_id
   const surcharge = body.mode === 'surcharge' || body.surcharge === true
@@ -28,8 +30,10 @@ export async function handleCreate(sb: Sb, caller: Caller, body: Row, env: MailE
   const owner = caller.kind === 'user' && !!caller.userId && caller.userId === b.user_id
   if (!priv && !owner && b.booking_source !== 'web') return fail('forbidden', 403)
 
-  // kanál: anonymní volající = vždy web; appka posílá source 'app' / 'app_ios'
-  const source: Source = priv || owner ? normSource(body.source) : 'web'
+  // kanál určuje SERVER podle rezervace (L22): webová rezervace = web, rezervace z appky = appka (iOS / Android podle
+  // těla — jiný přepínač, stejná rezervace); jen admin / server smí kanál zvolit sám
+  const fromWeb = b.booking_source === 'web'
+  const source: Source = priv ? normSource(body.source) : fromWeb ? 'web' : body.source === 'app_ios' ? 'app_ios' : 'app'
   const avail = await cryptoAvailable(sb, source, priv)
   if (!avail.ok) return fail(avail.code, avail.status)
   if (!isAsset(body.asset)) return fail('asset_disabled', 400)
@@ -46,6 +50,11 @@ export async function handleCreate(sb: Sb, caller: Caller, body: Row, env: MailE
   }
 
   const prof = (b.profiles ?? null) as Row | null
+  if (!priv) {
+    // H2: strop zakládání podle IP / e-mailu (trvalý, v DB) — dřív než se sáhne na adresu peněženky
+    const g = await requestGuard(sb, { asset: body.asset, ip, email: (prof?.email as string | null) ?? null, target: 'b:' + bookingId })
+    if (!g.ok) return fail(g.code, 429)
+  }
   const lang = cryptoLang(body.locale, b.language, prof?.language)
   const s = await cryptoSettings(sb)
   const res = await createCryptoRequest(sb, {

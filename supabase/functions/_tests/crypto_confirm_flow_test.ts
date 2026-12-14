@@ -2,6 +2,8 @@
 // Krypto K-2: potvrzení cíle zaplaceného kryptoměnou (_shared/crypto/confirm.ts → processReady) nad in-memory DB:
 // běžná platba, duplicita, uzavřený cíl, pozdní platba (oživení / neúspěch), změněná cena, doplatek bez nároku,
 // objednávka, přechodná chyba (retry → po 6 h obsluha). Konečný stav jde vždy přes crypto_finish_request.
+// Zpevnění 2026-12-14: M12 (zrušená rezervace s už začatým termínem se sama neobnoví), L17 (přeplatek → followup),
+// L22 (odkaz platby z ID požadavku — nemění se s transakcí), M10 („Zpracovat znovu“ dává novou lhůtu).
 // Spuštění: deno test --allow-all --no-check --import-map=supabase/functions/_tests/storno-flow-map.json supabase/functions/_tests/crypto_confirm_flow_test.ts
 // deno-lint-ignore-file no-explicit-any
 import { BankDb, BID, booking, clock, eq, FN, MAPPED, net, now, OID, ok, order, opsSubjects, type Row, SB, SVC, useDb } from './bank-helpers.ts'
@@ -41,7 +43,7 @@ T('rezervace: platba potvrzena stejnou rutinou (confirm_payment crypto, doklady,
   const out = await run(w)
   eq(out.status, 'paid')
   const b = w.db.rows('bookings')[0]
-  eq([b.payment_status, b.payment_method, b.payment_reference], ['paid', 'crypto', 'KRYPTO BTC abcdef012345'])
+  eq([b.payment_status, b.payment_method, b.payment_reference], ['paid', 'crypto', 'KRYPTO BTC 555555552222'])
   eq(w.finished.map((f) => [f.p_status, f.p_reason]), [['paid', null]])
   ok(w.n.calls.some((c) => c.url.endsWith('/generate-invoice') && c.body?.type === 'payment_receipt'), 'DP')
   ok(w.n.calls.some((c) => c.url.endsWith('/send-booking-email')), 'e-mail zákazníkovi')
@@ -60,7 +62,7 @@ T('rezervace už zaplacená kartou → review duplicate + e-mail obsluze, nic se
 })
 
 T('opakované zpracování téže platby → paid bez dalšího potvrzení', async () => {
-  const w = world({ bookings: [booking({ payment_status: 'paid', payment_method: 'crypto', payment_reference: 'KRYPTO BTC abcdef012345' })] })
+  const w = world({ bookings: [booking({ payment_status: 'paid', payment_method: 'crypto', payment_reference: 'KRYPTO BTC 555555552222' })] })
   const out = await run(w)
   eq(out.status, 'paid')
   eq(w.db.callsOf('rpc', 'confirm_payment').length, 0)
@@ -115,5 +117,47 @@ T('přechodná chyba → retry bez konečného stavu; po 6 h od zachycení → r
   const o = await run(w2)
   eq([o.status, o.reason], ['review', 'confirm_failed'])
   eq(w2.finished[0].p_status, 'review')
+  clock.t = Date.parse('2026-12-01T10:00:00Z')
+})
+
+T('M12: pozdní platba po automatickém zrušení, termín UŽ ZAČAL → review late_started, rezervace se neobnoví', async () => {
+  clock.t = Date.parse('2026-12-01T10:00:00Z')
+  const w = world({ bookings: [booking({ status: 'cancelled', cancelled_by_source: 'auto', start_date: '2026-11-30T08:00:00Z', end_date: '2026-12-02T08:00:00Z' })] })
+  const out = await run(w)
+  eq([out.status, out.reason], ['review', 'late_started'])
+  eq(w.db.callsOf('rpc', 'confirm_payment').length, 0, 'rezervace se neobnovuje')
+  eq([w.finished[0].p_status, w.finished[0].p_reason, w.finished[0].p_result.ops_mail], ['review', 'late_started', true])
+  ok(opsSubjects(w.n).some((s) => s.includes('termín rezervace už začal')), 'e-mail obsluze')
+  // obsluha po domluvě se zákazníkem přijme → obnoví se stejnou rutinou
+  const w2 = world({ bookings: [booking({ status: 'cancelled', cancelled_by_source: 'auto', start_date: '2026-11-30T08:00:00Z', end_date: '2026-12-02T08:00:00Z' })],
+    request: req({ result: { accept_underpaid: true } }) })
+  const o2 = await run(w2)
+  eq([o2.status, o2.result?.late_revived], ['paid', true])
+})
+
+T('L17: cena po vytvoření platby klesla → zaplaceno + followup overpaid s částkou přeplatku; drobný rozdíl ne', async () => {
+  const w = world({ bookings: [booking({ total_price: 2400 })] })   // požadavek 3000 Kč
+  const out = await run(w)
+  eq([out.status, out.followup, out.result?.overpaid_czk], ['paid', 'overpaid', 600])
+  eq([w.finished[0].p_status, w.finished[0].p_followup, w.finished[0].p_result.overpaid_czk], ['paid', 'overpaid', 600])
+  const w2 = world({ bookings: [booking({ total_price: 2980 })] })  // 20 Kč = šum
+  const o2 = await run(w2)
+  eq([o2.status, o2.followup ?? null, w2.finished[0].p_followup], ['paid', null, null])
+})
+
+T('L22: odkaz platby je z ID požadavku — jiná transakce téhož požadavku není „duplicitní platba“', async () => {
+  const w = world({ bookings: [booking({ payment_status: 'paid', payment_method: 'crypto', payment_reference: 'KRYPTO BTC 555555552222' })],
+    request: req({ txids: ['ffff000011112222'] }) })   // nahrazená transakce (RBF) → jiné txid, stejný požadavek
+  const out = await run(w)
+  eq(out.status, 'paid')
+  eq(opsSubjects(w.n).length, 0, 'žádný planý poplach')
+})
+
+T('M10: „Zpracovat znovu“ (result.retry_since) dává přechodné chybě novou lhůtu 6 h', async () => {
+  clock.t = Date.parse('2026-12-01T18:00:00Z')   // 8 h po zachycení
+  const w = world({ request: req({ result: { retry_since: '2026-12-01T17:30:00Z' } }) })
+  w.db.rpcs.confirm_payment = () => ({ data: null, error: { message: 'timeout' } })
+  eq((await run(w)).status, 'retry')
+  eq(w.finished.length, 0, 'nespadne hned zpět do kontroly')
   clock.t = Date.parse('2026-12-01T10:00:00Z')
 })

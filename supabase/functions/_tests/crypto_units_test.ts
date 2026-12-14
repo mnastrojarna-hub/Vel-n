@@ -3,13 +3,15 @@
 // (Esplora, Ethereum logy, TronGrid, kurzy) bez sítě, QR a veřejné údaje požadavku.
 // Spuštění: deno test -A --no-check supabase/functions/_tests/crypto_units_test.ts (QR knihovna z esm.sh)
 import { fmtCrypto, quoteAmount, refundAmount, uniqueAmount, withinTolerance } from '../_shared/crypto/math.ts'
-import { parseEsploraTxs } from '../_shared/crypto/provider-esplora.ts'
-import { parseLogs, TRANSFER_TOPIC, topicFor } from '../_shared/crypto/provider-evm.ts'
+import { esploraTransfers, PAGE, parseEsploraTxs } from '../_shared/crypto/provider-esplora.ts'
+import { evmScan, parseLogs, TRANSFER_TOPIC, topicFor } from '../_shared/crypto/provider-evm.ts'
 import { parseTron } from '../_shared/crypto/provider-tron.ts'
-import { combineRates } from '../_shared/crypto/rates.ts'
+import { backoffMs, combineRates, fetchRates, stableProblem } from '../_shared/crypto/rates.ts'
 import { requestDetails } from '../_shared/crypto/request.ts'
-import { USDC_ETH, USDT_ETH, USDT_TRON } from '../_shared/crypto/assets.ts'
+import { type AssetCode, USDC_ETH, USDT_ETH, USDT_TRON } from '../_shared/crypto/assets.ts'
 
+const ALL: AssetCode[] = ['btc', 'ltc', 'dgb', 'usdt_trc20', 'usdt_erc20', 'usdc_erc20']
+const ok = (c: unknown, m = '') => { if (!c) throw new Error(m || 'assertion failed') }
 const eq = (a: unknown, b: unknown, m = '') => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m} expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`) }
 
 Deno.test('math: částka v minci nahoru, vratka dolů se stropem, tolerance, jedinečnost', () => {
@@ -58,8 +60,9 @@ Deno.test('tron: jen oficiální USDT kontrakt, jen na naši adresu, potvrzení 
   eq(r.map((x) => [x.txid, x.idx, x.amount, x.conf]), [['tx1', 0, '25', 19], ['tx1', 1, '1', 19]])
 })
 
-Deno.test('kurzy: průměr dvou zdrojů, varování při rozdílu > 3 %, jeden zdroj, žádný', () => {
-  const r = combineRates({ bitcoin: 2_000_000, litecoin: 2000, tether: 23 }, { 'btc-bitcoin': 2_020_000, 'ltc-litecoin': 2200, 'usdc-usd-coin': 23.1 })
+Deno.test('kurzy: průměr dvou zdrojů, poznámka při rozdílu > 3 %, jeden zdroj, žádný', () => {
+  const r = combineRates({ bitcoin: { czk: 2_000_000 }, litecoin: { czk: 2000 }, tether: { czk: 23, usd: 1.0 } },
+    { 'btc-bitcoin': { czk: 2_020_000 }, 'ltc-litecoin': { czk: 2080 }, 'usdc-usd-coin': { czk: 23.1, usd: 0.999 } }, ALL)
   const by = Object.fromEntries(r.rows.map((x) => [x.asset, x]))
   eq(by.btc.czk, '2010000')
   eq(by.ltc.sources.warn, 'divergence')
@@ -67,6 +70,95 @@ Deno.test('kurzy: průměr dvou zdrojů, varování při rozdílu > 3 %, jeden z
   eq(by.usdc_erc20.czk, '23.1')
   eq(by.dgb, undefined)
   eq(r.warnings.some((w) => w.startsWith('dgb')), true)
+  eq(r.rejected, [])
+})
+
+Deno.test('kurzy H4: zdroje > 5 % od sebe → kurz se NEPOŠLE; stablecoin mimo pásmo → zdroj se zahodí', () => {
+  // jeden zdroj lže o 10× (kompromitovaný / chybný) — dřív se uložil průměr, teď nic
+  const r = combineRates({ bitcoin: { czk: 2_000_000 }, litecoin: { czk: 2000 } }, { 'btc-bitcoin': { czk: 200_000 }, 'ltc-litecoin': { czk: 2110 } }, ['btc', 'ltc'])
+  eq(r.rows.map((x) => x.asset), [], 'btc (10×) ani ltc (5,5 %) se neposílá')
+  eq(r.rejected.length, 2)
+  // USDT: jeden zdroj tvrdí 0,5 USD / 11,5 Kč → zahozen, druhý (1 USD, 23 Kč) zůstane jako jediný
+  const s = combineRates({ tether: { czk: 11.5, usd: 0.5 } }, { 'usdt-tether': { czk: 23, usd: 1.001 } }, ['usdt_trc20'])
+  eq([s.rows.length, s.rows[0].czk, s.rows[0].sources.warn, s.rejected.length], [1, '23', 'single', 1])
+  // kurz mimo pásmo 10–60 Kč za „dolar“ u obou → nic
+  const t = combineRates({ tether: { czk: 2300, usd: 1 } }, { 'usdt-tether': { czk: 2300, usd: 1 } }, ['usdt_erc20'])
+  eq([t.rows.length, t.rejected.length], [0, 2])
+  eq(stableProblem({ czk: 23.4, usd: 1.02 }), null)
+  ok(stableProblem({ czk: 23.4, usd: 1.05 }) !== null, 'odchylka 5 % od 1 USD')
+})
+
+Deno.test('kurzy L18: jen zapnuté mince, zdroj po chybě v odstupu (roste do 30 min)', async () => {
+  const urls: string[] = []
+  const orig = globalThis.fetch
+  globalThis.fetch = ((input: string | URL | Request) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    urls.push(url)
+    if (url.includes('coingecko')) return Promise.resolve(new Response('limit', { status: 429 }))
+    return Promise.resolve(new Response(JSON.stringify({ quotes: { CZK: { price: 2_000_000 }, USD: { price: 87000 } } })))
+  }) as typeof fetch
+  try {
+    const now = 1_800_000_000_000
+    const a = await fetchRates(['btc'], {}, now)
+    eq(urls.filter((u) => u.includes('coinpaprika')).length, 1, 'jen 1 mince (dřív 5)')
+    ok(urls.some((u) => u.includes('ids=bitcoin&')), 'coingecko jen bitcoin')
+    eq([a.rows.length, a.rows[0].sources.warn, a.backoff.coingecko?.fails, a.backoff.coingecko?.until], [1, 'single', 1, now + 60_000])
+    urls.length = 0
+    const b = await fetchRates(['btc'], a.backoff, now + 30_000)
+    eq(urls.some((u) => u.includes('coingecko')), false, 'v odstupu se nevolá')
+    eq(b.backoff.coingecko?.fails, 1)
+    const c = await fetchRates(['btc'], b.backoff, now + 61_000)
+    eq([c.backoff.coingecko?.fails, c.backoff.coingecko?.until], [2, now + 61_000 + 120_000])
+    eq([backoffMs(1), backoffMs(3), backoffMs(9)], [60_000, 240_000, 1_800_000])
+    eq((await fetchRates([], {}, now)).rows, [], 'žádná zapnutá mince = žádné volání')
+  } finally { globalThis.fetch = orig }
+})
+
+Deno.test('esplora: sdílená adresa se stránkuje (/txs/chain/<poslední>) až po transakce starší než nejstarší sledovaný požadavek', async () => {
+  const A = 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu'
+  const tx = (n: number, time: number) => ({ txid: n.toString(16).padStart(64, '0'), vin: [{ prevout: { scriptpubkey_address: 'bc1qpayer' } }],
+    vout: [{ scriptpubkey_address: A, value: 1000 + n }], status: { confirmed: true, block_height: 800000 - n, block_time: time } })
+  const page1 = Array.from({ length: PAGE }, (_, k) => tx(k + 1, 1_764_000_000 - k * 600))          // novější než hranice
+  const page2 = Array.from({ length: PAGE }, (_, k) => tx(100 + k, 1_763_000_000 - k * 600))         // končí pod hranicí
+  const urls: string[] = []
+  const orig = globalThis.fetch
+  globalThis.fetch = ((input: string | URL | Request) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    urls.push(url)
+    if (url.endsWith('/blocks/tip/height')) return Promise.resolve(new Response('800010'))
+    if (url.includes('/txs/chain/' + page1[PAGE - 1].txid)) return Promise.resolve(new Response(JSON.stringify(page2)))
+    if (url.includes('/txs/chain/')) return Promise.resolve(new Response('[]'))
+    return Promise.resolve(new Response(JSON.stringify(page1)))
+  }) as typeof fetch
+  try {
+    const tips = new Map<string, number>()
+    const all = await esploraTransfers('btc', A, { tips, floorMs: 1_763_500_000_000 })
+    eq(all.length, 2 * PAGE, 'obě stránky (dřív jen prvních 25 → starší platba na sdílené adrese zapadla)')
+    eq(urls.filter((u) => u.includes('/txs/chain/')).length, 1, 'třetí stránka se nečte — druhá už končí pod hranicí')
+    await esploraTransfers('btc', A, { tips, floorMs: 1_764_100_000_000 })
+    eq(urls.filter((u) => u.endsWith('/blocks/tip/height')).length, 1, 'výška řetězce jednou (L20)')
+  } finally { globalThis.fetch = orig }
+})
+
+Deno.test('evm: bez kurzoru se začíná od nejstaršího sledovaného požadavku (ne jen 300 bloků zpět); další kurzor drží nepotvrzené bloky', async () => {
+  const ranges: Array<[number, number]> = []
+  const orig = globalThis.fetch
+  globalThis.fetch = ((_input: string | URL | Request, init?: RequestInit) => {
+    const b = JSON.parse(String(init?.body || '{}'))
+    const res = b.method === 'eth_blockNumber' ? '0x' + (20_000_000).toString(16)
+      : b.method === 'eth_getLogs' ? (ranges.push([parseInt(b.params[0].fromBlock, 16), parseInt(b.params[0].toBlock, 16)]), []) : null
+    return Promise.resolve(new Response(JSON.stringify({ jsonrpc: '2.0', id: b.id, result: res })))
+  }) as typeof fetch
+  try {
+    const me = '0x1111111111111111111111111111111111111111'
+    const a = await evmScan(USDT_ETH, me, null, 12, ['https://rpc.test'], 1200)   // požadavek starý ~4 h = 1200 bloků
+    eq([a.from, ranges[0][0], a.to, a.next], [20_000_000 - 1200, 20_000_000 - 1200, 20_000_000, 20_000_000 - 11])
+    ranges.length = 0
+    const b = await evmScan(USDT_ETH, me, null, 12, ['https://rpc.test'], 10)     // čerstvý požadavek → aspoň 300 bloků
+    eq(b.from, 20_000_000 - 300)
+    const c = await evmScan(USDT_ETH, me, null, 12, ['https://rpc.test'], 10_000_000) // strop 7 dní
+    eq(c.from, 20_000_000 - 50_400)
+  } finally { globalThis.fetch = orig }
 })
 
 Deno.test('requestDetails: veřejné údaje + QR, vypršení, bez interních polí', () => {

@@ -1,91 +1,107 @@
 // ===== crypto-sync/admin-actions.ts =====
-// Akce Velínu (Finance → Krypto). Rozhodnutí obsluhy jde přes admin RPC POD JWT VOLAJÍCÍHO (is_admin + auth.uid
-// do auditu) a hned potom ho dokončí stejná rutina jako automatika (processOne):
-//   pair           {tx_id, request_id, accept?, note?}    ruční spárování převodu s požadavkem
-//   resolve        {request_id, action, note?}            accept | refund (→ e-mail o adrese) | dismiss | followup_done
-//   refund_open    {booking_id | order_id, amount_czk, credit_note_id?, mail?}   vratka (server / admin)
-//   refund_address {refund_id, address}                  adresa zadaná obsluhou (kontrola sítě a formátu)
-//   refund_sent    {refund_id, txid, note?}               vratka odeslána → e-mail zákazníkovi
-//   refund_mail    {refund_id}                            znovu poslat žádost o adresu
-import { validateAddress } from '../_shared/crypto/address-validate.ts'
-import type { OpsEnv } from '../_shared/crypto/ops.ts'
-import { mailRefundAddress, mailRefundSent, openCryptoRefund } from '../_shared/crypto/refund.ts'
+// Akce Velínu (Finance → Krypto) nad platbami. Rozhodnutí obsluhy jde přes admin RPC POD JWT VOLAJÍCÍHO (is_admin +
+// auth.uid do auditu) a hned potom ho dokončí stejná rutina jako automatika (processOne):
+//   pair        {tx_id, request_id, accept?, note?}            ruční spárování převodu s požadavkem. Převod v JINÉ minci
+//               → {error:'asset_mismatch', tx_asset, request_asset, credit_amount, value_czk, confirm_with} — nic se nezapíše
+//   pair_cross  {tx_id, request_id, confirm:true, accept?, note?}  totéž s výslovným potvrzením přepočtu z jiné mince
+//   resolve     {request_id, decision, note?} decision = accept | retry (jakýkoli důvod kontroly i stav failed) |
+//               to_review (zachycená platba → obsluze) | refund (→ vratka + e-mail o adrese) | dismiss | followup_done
+//               (pole se jmenuje `decision`: `action` je název akce edge — dřívější {action:'resolve', action:…}
+//               nešlo v JSON vůbec poslat)
+//   fetch_tx    {asset, txid}                 dohledat převod podle ID transakce u zdroje dat a zapsat ho (když ho
+//               běžná synchronizace minula); páruje stejné SQL jako automatika
+// Vratky (refund_*) → refund-admin.ts. Chyby mají stabilní kódy (other_request_has_money, request_conflict, no_money,
+// refund_exists, not_allowed, …) — nikdy syrová chyba databáze.
+import { ASSETS, type AssetCode, isAsset } from '../_shared/crypto/assets.ts'
+import type { Transfer } from '../_shared/crypto/net.ts'
+import { esploraTxTransfers } from '../_shared/crypto/provider-esplora.ts'
+import { evmTxTransfers } from '../_shared/crypto/provider-evm.ts'
+import { tronTransfers } from '../_shared/crypto/provider-tron.ts'
+import { mailRefundAddress } from '../_shared/crypto/refund.ts'
 import { cryptoSqlMissing } from '../_shared/crypto/request.ts'
+import { type AdminCtx, callerRpc, isUuid, note, ok, refundRow, type Result } from './admin-util.ts'
 import { processOne } from './run.ts'
+import { refundAction } from './refund-admin.ts'
+
+export type { AdminCtx } from './admin-util.ts'
 
 // deno-lint-ignore no-explicit-any
 type Sb = any
 type Row = Record<string, unknown>
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v)
-const note = (v: unknown) => (typeof v === 'string' ? v.slice(0, 500) : null)
 
-export type AdminCtx = { sb: Sb; caller: () => Sb; env: OpsEnv; service: boolean }
+const TXID = /^(0x)?[0-9a-fA-F]{64}$/
 
-async function callerRpc(a: AdminCtx, fn: string, args: Row): Promise<Row> {
-  const { data, error } = await a.caller().rpc(fn, args)
-  if (error) return { success: false, error: cryptoSqlMissing(error) ? 'crypto_unavailable' : 'rpc_failed' }
-  return (data || { success: false, error: 'rpc_failed' }) as Row
+/** Převody transakce `txid` na NAŠE adresy mince (pevná adresa, nebo všechny adresy odvozené z veřejného klíče). */
+async function txTransfers(sb: Sb, asset: AssetCode, txid: string): Promise<Transfer[]> {
+  const a = ASSETS[asset]
+  const { data: w } = await sb.from('crypto_wallets').select('mode, address, min_confirmations').eq('asset', asset).maybeSingle()
+  if (!w) throw new Error('wallet_missing')
+  let mine: string[] = []
+  if (w.mode === 'static') mine = w.address ? [String(w.address)] : []
+  else {
+    const { data } = await sb.from('crypto_addresses').select('address').eq('asset', asset).limit(5000)
+    mine = ((data || []) as Row[]).map((r) => String(r.address))
+  }
+  if (!mine.length) throw new Error('wallet_missing')
+  if (a.chain === 'utxo') return await esploraTxTransfers(asset, txid.replace(/^0x/i, '').toLowerCase(), mine)
+  if (a.chain === 'evm') return await evmTxTransfers('0x' + txid.replace(/^0x/i, '').toLowerCase(), a.contract!, mine[0])
+  // Tron: zdroj neumí dotaz na jednu transakci s převody tokenu → poslední převody adresy (60 dní) a filtr podle ID
+  const id = txid.replace(/^0x/i, '').toLowerCase()
+  return (await tronTransfers(mine[0], Date.now() - 60 * 86400_000, Number(w.min_confirmations) || 1)).filter((t) => t.txid.toLowerCase() === id)
 }
 
-const refundRow = async (sb: Sb, id: string): Promise<Row | null> =>
-  ((await sb.from('crypto_refunds').select('*').eq('id', id).maybeSingle()).data || null) as Row | null
+async function fetchTx(a: AdminCtx, body: Row): Promise<Result> {
+  const txid = typeof body.txid === 'string' ? body.txid.trim() : ''
+  if (!isAsset(body.asset) || !TXID.test(txid)) return ok({ success: false, error: 'bad_input' })
+  let list: Transfer[]
+  try { list = await txTransfers(a.sb, body.asset, txid) } catch (e) {
+    const m = (e as Error).message
+    return ok({ success: false, error: m === 'wallet_missing' ? 'wallet_missing' : 'source_unavailable' })
+  }
+  if (!list.length) return ok({ success: false, error: 'tx_not_found' })   // transakce neexistuje, nebo nic neposílá na naši adresu
+  const out: Row[] = []
+  const ready = new Set<string>()
+  for (const t of list) {
+    const { data, error } = await a.sb.rpc('crypto_record_transfer', { p_asset: body.asset, p_txid: t.txid, p_idx: t.idx, p_address: t.address,
+      p_from: t.from, p_amount: t.amount, p_height: t.height, p_time: t.time, p_conf: t.conf })
+    if (error) return ok({ success: false, error: cryptoSqlMissing(error) ? 'crypto_unavailable' : 'record_failed' })
+    const d = (data || {}) as Row
+    if (d.ready === true && d.request_id) ready.add(String(d.request_id))
+    out.push({ txid: t.txid, idx: t.idx, amount: t.amount, confirmations: t.conf, tx_id: d.tx_id ?? null, matched: !!d.request_id,
+      request_id: d.request_id ?? null, status: d.status ?? null })   // status = stav požadavku (spárováno) / převodu (nespárováno)
+  }
+  const processed: Row[] = []
+  for (const id of ready) processed.push(await processOne(a.sb, a.env, id))
+  return ok({ success: true, found: out.length, transfers: out, processed })
+}
 
-export async function adminAction(a: AdminCtx, action: string, body: Row): Promise<{ status: number; body: Row } | null> {
-  const ok = (b: Row) => ({ status: b.success === false ? 400 : 200, body: b })
-  if (action === 'pair') {
+export async function adminAction(a: AdminCtx, action: string, body: Row): Promise<Result | null> {
+  if (action === 'pair' || action === 'pair_cross') {
     const txId = Number(body.tx_id)
     if (!Number.isInteger(txId) || txId <= 0 || !isUuid(body.request_id)) return ok({ success: false, error: 'bad_input' })
-    const r = await callerRpc(a, 'admin_crypto_pair_transaction', { p_tx_id: txId, p_request_id: body.request_id,
-      p_accept: body.accept === true, p_note: note(body.note) })
+    const r = action === 'pair'
+      ? await callerRpc(a, 'admin_crypto_pair_transaction', { p_tx_id: txId, p_request_id: body.request_id, p_accept: body.accept === true, p_note: note(body.note) })
+      : await callerRpc(a, 'admin_crypto_pair_cross', { p_tx_id: txId, p_request_id: body.request_id, p_confirm: body.confirm === true,
+        p_accept: body.accept === true, p_note: note(body.note) })
     if (r.success !== true) return ok(r)
     return ok({ ...r, processed: r.ready === true ? await processOne(a.sb, a.env, body.request_id) : null })
   }
   if (action === 'resolve') {
-    if (!isUuid(body.request_id) || typeof body.action !== 'string') return ok({ success: false, error: 'bad_input' })
-    const r = await callerRpc(a, 'admin_crypto_resolve_request', { p_request_id: body.request_id, p_action: body.action, p_note: note(body.note) })
+    const decision = typeof body.decision === 'string' ? body.decision : null
+    if (!isUuid(body.request_id) || !decision) return ok({ success: false, error: 'bad_input' })
+    const r = await callerRpc(a, 'admin_crypto_resolve_request', { p_request_id: body.request_id, p_action: decision, p_note: note(body.note) })
     if (r.success !== true) return ok(r)
-    if (body.action === 'accept') return ok({ ...r, processed: r.ready === true ? await processOne(a.sb, a.env, body.request_id) : null })
-    if (body.action === 'refund' && isUuid(r.refund_id)) {
+    if (decision === 'accept' || decision === 'retry') {
+      return ok({ ...r, processed: r.ready === true ? await processOne(a.sb, a.env, body.request_id) : null })
+    }
+    if (decision === 'refund' && isUuid(r.refund_id)) {
+      // e-mail o adrese posílá server sám (SQL → akce refund_mail); tady jen když se ho zařadit nepodařilo
+      if (r.mail_queued === true) return ok({ ...r, mailed: true })
       const f = await refundRow(a.sb, r.refund_id)
       return ok({ ...r, mailed: f ? await mailRefundAddress(a.sb, f, null, a.env) : false })
     }
     return ok(r)
   }
-  if (action === 'refund_open') {
-    const amount = Number(body.amount_czk)
-    const bId = isUuid(body.booking_id) ? body.booking_id : null
-    const oId = isUuid(body.order_id) ? body.order_id : null
-    if (!(amount > 0) || (!bId) === (!oId)) return ok({ success: false, error: 'bad_input' })
-    const res = await openCryptoRefund(a.sb, { bookingId: bId, orderId: oId, creditNoteId: isUuid(body.credit_note_id) ? body.credit_note_id : null,
-      amountCzk: amount, mail: body.mail !== false, env: a.env })
-    if (!res.ok) return ok({ success: false, error: res.code })
-    const f = res.refund
-    return ok({ success: true, reused: res.reused, mailed: res.mailed, refund_id: f.id, asset: f.asset, amount_crypto: f.amount_crypto,
-      amount_czk: f.amount_czk, status: f.status, due_at: f.due_at })
-  }
-  if (action === 'refund_address') {
-    if (!isUuid(body.refund_id)) return ok({ success: false, error: 'bad_input' })
-    const f = await refundRow(a.sb, body.refund_id)
-    if (!f) return ok({ success: false, error: 'not_found' })
-    const chk = validateAddress(f.asset, body.address)
-    if (!chk.ok) return ok({ success: false, error: chk.error })
-    return ok(await callerRpc(a, 'admin_crypto_refund_set_address', { p_refund_id: f.id, p_address: chk.address }))
-  }
-  if (action === 'refund_sent') {
-    if (!isUuid(body.refund_id)) return ok({ success: false, error: 'bad_input' })
-    const r = await callerRpc(a, 'admin_crypto_refund_sent', { p_refund_id: body.refund_id,
-      p_txid: typeof body.txid === 'string' ? body.txid.trim() : '', p_note: note(body.note) })
-    if (r.success !== true) return ok(r)
-    const f = await refundRow(a.sb, body.refund_id)
-    return ok({ ...r, mailed: f ? await mailRefundSent(a.sb, f, a.env) : false })
-  }
-  if (action === 'refund_mail') {
-    if (!isUuid(body.refund_id)) return ok({ success: false, error: 'bad_input' })
-    const f = await refundRow(a.sb, body.refund_id)
-    if (!f) return ok({ success: false, error: 'not_found' })
-    if (f.status !== 'awaiting_address' && f.status !== 'ready') return ok({ success: false, error: 'wrong_status' })
-    return ok({ success: true, mailed: await mailRefundAddress(a.sb, f, null, a.env) })
-  }
-  return null
+  if (action === 'fetch_tx') return await fetchTx(a, body)
+  return await refundAction(a, action, body)
 }

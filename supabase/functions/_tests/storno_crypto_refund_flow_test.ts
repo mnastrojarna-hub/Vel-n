@@ -93,3 +93,54 @@ Deno.test({ name: 'K4 C4: objednávka zaplacená kryptem → krypto vratka bez d
   const r2 = await call('process-refund', { order_id: 'other-order', reason: 'x' }, 'admin')
   if (r2?.crypto || calls.length !== 1) throw new Error('jiná objednávka šla krypto cestou ' + JSON.stringify(r2))
 }})
+
+// ── Zpevnění 2026-12-14 (H6, SQL 20261214d6): kryptem jde vrátit jen to, co kryptem přišlo ──
+function cappedWorld(covered: number, uncovered: number) {
+  const calls = cryptoWorld()
+  db().rpcs.crypto_refund_capacity = (a: any) => ({ data: a.p_amount_czk == null ? { parts: [], covered_czk: covered, uncovered_czk: 0 }
+    : { parts: [], covered_czk: Math.min(covered, a.p_amount_czk), uncovered_czk: Math.max(a.p_amount_czk - covered, 0) }, error: null })
+  db().rpcs.crypto_refund_open = (a: any) => {
+    calls.push(a)
+    const row = { id: 'cr-1', asset: 'btc', amount_crypto: covered / 2_000_000, amount_czk: covered, address_token: 'tok123', status: 'awaiting_address',
+      created_at: '2026-12-14T10:00:00Z', due_at: '2027-01-13T10:00:00Z' }
+    return { data: { ...row, success: true, reused: false, capped: uncovered > 0, uncovered_czk: uncovered, covered_czk: covered, refunds: [row] }, error: null }
+  }
+  return calls
+}
+
+Deno.test({ name: 'H6 C5: kryptem přišla jen část ceny → krypto vratka na tu část, ZBYTEK zůstává otevřený (odpověď capped, dobropis, mail obsluze)', ignore: !MAPPED, fn: async () => {
+  const calls = cappedWorld(1000, 2000)   // rezervace 3000 Kč, kryptem zaplacen jen doplatek 1000 Kč
+  const r = await call('process-refund', { booking_id: BID, reason: 'cancellation' }, 'admin')
+  if (!r?.success || !r.crypto || r.capped !== true || r.uncovered_czk !== 2000 || r.crypto_amount_czk !== 1000 || r.fio_sent !== false) throw new Error('odpověď ' + JSON.stringify(r))
+  const cn = creditNotes()
+  if (cn.length !== 1 || Math.abs(Number(cn[0].total)) !== 3000) throw new Error('dobropis na celou částku ' + JSON.stringify(cn))
+  if (!/1[\s ]000 Kč vráceno v kryptoměně \(BTC\)/.test(String(cn[0].notes)) || !/zbytek 2[\s ]000 Kč převodem na účet/.test(String(cn[0].notes))) throw new Error('text dobropisu: ' + cn[0].notes)
+  if (calls.length !== 1 || calls[0].p_amount_czk !== 3000) throw new Error('RPC ' + JSON.stringify(calls))
+  const m = tplMails.filter((x) => x.slug === 'crypto_refund_address')
+  if (m.length !== 1 || !String(m[0].vars.amount).startsWith('1')) throw new Error('mail zákazníkovi jen na krytou část ' + JSON.stringify(m))
+  if (!opsMails.some((x) => x.subject.includes('nejde vrátit kryptoměnou'))) throw new Error('chybí mail obsluze o zbytku: ' + JSON.stringify(opsMails.map((x) => x.subject)))
+  if (bk().payment_status !== 'refund_pending') throw new Error('payment_status ' + bk().payment_status)
+  if (!rows('debug_log').some((d: any) => d.action === 'crypto_refund_capped')) throw new Error('chybí záznam crypto_refund_capped')
+}})
+
+Deno.test({ name: 'H6 C6: kryptem už není co vracet (vše vráceno dřív) → běžná ruční vratka převodem, žádná krypto vratka', ignore: !MAPPED, fn: async () => {
+  const calls = cappedWorld(0, 3000)
+  const r = await call('process-refund', { booking_id: BID, reason: 'cancellation' }, 'admin')
+  if (!r?.success || r.crypto || r.code !== 'manual_refund_pending') throw new Error('odpověď ' + JSON.stringify(r))
+  if (calls.length) throw new Error('crypto_refund_open se nemá volat')
+  if (!String(creditNotes()[0]?.notes).includes('převodem na účet do 14 dnů')) throw new Error('text dobropisu ' + creditNotes()[0]?.notes)
+  if (tplMails.some((x) => x.slug === 'crypto_refund_address')) throw new Error('krypto mail bez krypto vratky')
+}})
+
+Deno.test({ name: 'H6 C7: plně krytá vratka = beze změny (bez capped); objednávka krytá jen zčásti přizná zbytek', ignore: !MAPPED, fn: async () => {
+  cappedWorld(3000, 0)
+  const r = await call('process-refund', { booking_id: BID, reason: 'cancellation' }, 'admin')
+  if (!r?.success || !r.crypto || 'capped' in r || 'uncovered_czk' in r) throw new Error('odpověď ' + JSON.stringify(r))
+  if (!String(creditNotes()[0]?.notes).includes('v kryptoměně (BTC) do 30 dnů')) throw new Error('text dobropisu ' + creditNotes()[0]?.notes)
+  if (opsMails.some((x) => x.subject.includes('nejde vrátit kryptoměnou'))) throw new Error('planý mail obsluze')
+  cappedWorld(1000, 500)
+  rows('shop_orders').push({ id: OID, order_number: 'OBJ-2026-01234', total: 1500, payment_status: 'paid', customer_email: 'shop@example.com', customer_id: null })
+  rows('crypto_payment_requests').push({ id: 'req-2', order_id: OID, status: 'paid', asset: 'btc', rate_czk: 2_000_000, paid_at: '2026-12-02T10:00:00Z' })
+  const o = await call('process-refund', { order_id: OID, amount: 1500, reason: 'crypto_order_refund' }, 'admin')
+  if (!o?.success || o.capped !== true || o.uncovered_czk !== 500 || o.crypto_amount_czk !== 1000) throw new Error('objednávka ' + JSON.stringify(o))
+}})
