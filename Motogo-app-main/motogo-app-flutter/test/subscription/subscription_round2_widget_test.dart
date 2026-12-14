@@ -22,6 +22,7 @@ import 'package:motogo_app/features/subscription/subscription_manage_screen.dart
 import 'package:motogo_app/features/subscription/subscription_models.dart';
 import 'package:motogo_app/features/subscription/subscription_offer_screen.dart';
 import 'package:motogo_app/features/subscription/subscription_provider.dart';
+import 'package:motogo_app/features/subscription/subscription_refusal_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../v2/support/v2_harness.dart';
@@ -220,6 +221,77 @@ void main() {
       await t.pumpWidget(const SizedBox());
       await manage(t, mine: _sub({'pay_channel': 'card'}), crypto: _crypto);
       expect(_k('sub-pay-next-year'), findsOneWidget);
+    });
+
+    testWidgets('$look: karta není připojená — upozornění a „Zadat kartu znovu“ (rebind_card)', (t) async {
+      final monthly = {'billing': 'monthly', 'pay_channel': 'card', 'paid_until': '2027-05-31'};
+      // Klíč chybí / false → nic nového, „Aktualizovat kartu“ zůstává.
+      await manage(t, mine: _sub(monthly));
+      expect(_k('sub-needs-card'), findsNothing);
+      expect(_k('sub-update-card'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await manage(t, mine: _sub({...monthly, 'needs_card': false}));
+      expect(_k('sub-needs-card'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+
+      final calls = <Map<String, dynamic>>[];
+      var answer = const SubResult(success: false, error: 'card_active');
+      SubscriptionApi.edgeHook = (fn, body) async {
+        calls.add({'fn': fn, ...body});
+        return answer;
+      };
+      var loads = 0;
+      // S vnějším Scaffoldem jako v appce (obrazovka žije ve skořápce) — kvůli hlášce.
+      await pumpV2(t, const SubscriptionManageScreen(), v2: v2, reducedMotion: true, size: _tall,
+          overrides: [
+            ..._ov(),
+            mySubscriptionProvider.overrideWith((ref) async {
+              loads++;
+              return _sub({...monthly, 'needs_card': true});
+            }),
+          ]);
+      await _settle(t, 2);
+      expect(_k('sub-needs-card'), findsOneWidget);
+      expect(find.textContaining('31. 5. 2027'), findsWidgets); // běží dál do zaplaceného data
+      expect(_k('sub-update-card'), findsNothing);
+      expect(loads, 1);
+
+      // `card_active` = karta už zase je → jen načíst znovu, žádná chyba.
+      await _tap(t, _k('sub-rebind-card'));
+      expect(calls, hasLength(1));
+      expect(calls.single['fn'], 'subscription-checkout');
+      expect(calls.single['action'], 'rebind_card');
+      expect(calls.single['locale'], 'cs');
+      expect(calls.single['source'], isNotEmpty);
+      expect(loads, 2);
+      expect(find.byType(SubRefusalCard), findsNothing);
+      await t.pump(const Duration(seconds: 4)); // hláška „karta je připojená“ zmizí
+
+      // Starší server akci nezná → klidné „zkus později“ + Zkusit znovu.
+      answer = const SubResult(success: false, error: 'unknown_action');
+      await _tap(t, _k('sub-rebind-card'));
+      expect(calls, hasLength(2));
+      expect(_k('sub-refusal-rebind_later'), findsWidgets);
+      answer = const SubResult(success: false, error: 'not_monthly');
+      await t.tap(find.text('Zkusit znovu')); // krok v listu zamítnutí
+      await _settle(t);
+      expect(calls, hasLength(3));
+      expect(_k('sub-refusal-not_monthly'), findsWidgets);
+      expect(find.text('Zpět'), findsWidgets);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('$look: upozornění na kartu se vejde ve všech 8 jazycích (úzký telefon)', (t) async {
+      for (final lang in kV2Langs) {
+        await pumpV2(t, const SubscriptionManageScreen(), v2: v2, lang: lang, scaffold: false, reducedMotion: true,
+            size: const Size(320, 2600),
+            overrides: _ov(mine: _sub({'billing': 'monthly', 'pay_channel': 'card', 'needs_card': true})));
+        await _settle(t, 2);
+        expect(_k('sub-needs-card'), findsOneWidget, reason: lang);
+        expect(_k('sub-rebind-card'), findsOneWidget, reason: lang);
+        expect(t.takeException(), isNull, reason: lang);
+        await t.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('$look: chyba načtení má důvod a „Zkusit znovu“', (t) async {

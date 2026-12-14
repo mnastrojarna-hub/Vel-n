@@ -199,6 +199,8 @@ class MySubscription {
   final DateTime? lastEndedAt;
   /// Kdy pozdní platba předplatné obnovila (`revived_at`, P13 C2); null = ne.
   final DateTime? revivedAt;
+  /// Měsíční předplatné na kartu bez navázané karty (`needs_card`, P13 FK1).
+  final bool needsCard;
 
   const MySubscription({
     this.has = false,
@@ -248,6 +250,7 @@ class MySubscription {
     this.lastPlanName,
     this.lastEndedAt,
     this.revivedAt,
+    this.needsCard = false,
   });
 
   static const none = MySubscription();
@@ -312,6 +315,7 @@ class MySubscription {
       canSwitchMonthly: _bool(j['can_switch_monthly']),
       nextPayChannel: _str(j['next_pay_channel']),
       revivedAt: _date(j['revived_at']),
+      needsCard: j['needs_card'] == true,
     );
   }
 
