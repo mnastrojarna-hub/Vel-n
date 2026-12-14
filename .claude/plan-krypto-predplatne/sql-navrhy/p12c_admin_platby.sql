@@ -97,10 +97,12 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     GET STACKED DIAGNOSTICS v_msg = MESSAGE_TEXT, v_det = PG_EXCEPTION_DETAIL;
     PERFORM set_config('motogo.sub_internal', '', true);
-    IF v_msg = 'SUBREJECT' THEN       -- platbu nejde použít → nic se nezapsalo
-      RETURN (v_det::jsonb - 'refund_id') || jsonb_build_object('success', false, 'saved', false);
-    ELSIF v_msg = 'SUBAPPLY' THEN
-      RETURN jsonb_build_object('success', false, 'error', 'apply_failed', 'saved', false);
+    IF v_msg IN ('SUBREJECT','SUBAPPLY') THEN
+      -- platbu nejde použít → nic se nezapsalo (objednávka, platba ani vratka); zůstane jen stopa pokusu pro obsluhu
+      v_res := CASE WHEN v_msg = 'SUBREJECT' THEN v_det::jsonb - 'refund_id' ELSE jsonb_build_object('error', 'apply_failed') END;
+      PERFORM public._sub_event(s.id, 'admin_mark_paid_refused', jsonb_build_object('what', p_what, 'amount', p_amount,
+        'method', p_method, 'note', v_note, 'error', v_res->>'error', 'code', v_res->>'code', 'by', auth.uid()), NULL, false);
+      RETURN v_res || jsonb_build_object('success', false, 'saved', false);
     END IF;
     RAISE;
   END;
@@ -166,7 +168,8 @@ BEGIN
   PERFORM public._sub_event(s.id, 'admin_booking_created', jsonb_build_object('booking_id', v_id, 'override', COALESCE(p_override, false),
     'overridden', COALESCE(v->'overridden', '[]'::jsonb), 'note', v_note, 'by', auth.uid()), 'admin_booking:' || v_id, false, v_id);
   RETURN jsonb_build_object('success', true, 'saved', true, 'booking_id', v_id, 'overridden', COALESCE(v->'overridden', '[]'::jsonb),
-    'status', b.status, 'total', b.total_price, 'conditional', v->'conditional', 'conditional_until', v->'conditional_until');
+    'status', b.status, 'total', b.total_price, 'conditional', v->'conditional', 'conditional_until', v->'conditional_until',
+    'extra_days', COALESCE((v->>'extra_days')::int, 0), 'extra_waived', COALESCE((v->>'extra_waived')::int, 0));
 END $$;
 
 -- P13 E3: opětovné odeslání e-mailu — jen zapíše událost, pošle ji subscription-cron jako každou jinou.

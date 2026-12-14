@@ -230,6 +230,13 @@ BEGIN
   UPDATE subscription_refunds SET crypto_refund_id = cf WHERE id = rf;
   UPDATE crypto_refunds SET status = 'sent', sent_at = now() WHERE id = cf;
   ok := (SELECT status = 'pending' FROM subscription_refunds WHERE id = rf);
+  PERFORM pg_temp.as_(adm, 'authenticated');
+  j := public.admin_open_refunds();
+  PERFORM pg_temp.as_(NULL, NULL);
+  PERFORM pg_temp.ok('T359g jeden řádek krypto vratky odeslán, druhý čeká: v přehledu jen čekající krypto řádek (s odkazem na vratku předplatného), vratka předplatného se nezdvojí',
+    EXISTS (SELECT 1 FROM jsonb_array_elements(j) e WHERE e->>'kind' = 'manual_crypto' AND e->>'refund_id' = cf2::text
+              AND e->>'subscription_refund_id' = rf::text)
+    AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(j) e WHERE e->>'kind' = 'subscription' AND e->>'refund_id' = rf::text), NULL);
   UPDATE crypto_refunds SET status = 'sent', sent_at = now() WHERE id = cf2;
   PERFORM pg_temp.ok('T359d krypto vratka o dvou řádcích: vratka předplatného se uzavře až po odeslání OBOU',
     ok AND (SELECT status = 'sent' FROM subscription_refunds WHERE id = rf), NULL);
@@ -247,4 +254,19 @@ BEGIN
     AND EXISTS (SELECT 1 FROM subscription_events WHERE subscription_id = s4 AND type = 'refund_crypto_partial' AND notify
                   AND (data->>'uncovered_czk')::numeric = 300 AND (data->>'covered_czk')::numeric > 0),
     (SELECT note FROM subscription_refunds WHERE id = rf));
+  PERFORM pg_temp.ok('T359f řádek vratky předplatného v přehledu nese skutečné částky: celá vratka, část kryptem, odesláno, zbytek převodem (FK4)',
+    (SELECT (e->>'amount_czk')::numeric = 2000 AND (e->>'crypto_part_czk')::numeric = 1700 AND (e->>'crypto_sent_czk')::numeric = 1700
+            AND (e->>'remainder_czk')::numeric = 300 AND (e->>'uncovered_czk')::numeric = 300 AND e->>'crypto_refund_id' = cf::text
+            AND e->>'status' = 'pending' AND e->>'method' = 'crypto' AND e->>'subscription_id' = s4::text AND e ? 'note'
+       FROM jsonb_array_elements(j) e WHERE e->>'refund_id' = rf::text AND e->>'kind' = 'subscription'),
+    (SELECT e::text FROM jsonb_array_elements(j) e WHERE e->>'refund_id' = rf::text));
+  -- vratka bez krypto části: zbytek = celá částka
+  rf := public._sub_refund_row(s4, 'admin', 500, 'bank', NULL, NULL, 'převodem');
+  PERFORM pg_temp.as_(adm, 'authenticated');
+  j := public.admin_open_refunds();
+  PERFORM pg_temp.as_(NULL, NULL);
+  PERFORM pg_temp.ok('T359h vratka předplatného bez krypto části: crypto_part_czk 0, remainder_czk = celá částka',
+    (SELECT (e->>'amount_czk')::numeric = 500 AND (e->>'crypto_part_czk')::numeric = 0 AND (e->>'remainder_czk')::numeric = 500
+            AND e->>'crypto_refund_id' IS NULL FROM jsonb_array_elements(j) e WHERE e->>'refund_id' = rf::text AND e->>'kind' = 'subscription'),
+    (SELECT e::text FROM jsonb_array_elements(j) e WHERE e->>'refund_id' = rf::text));
 END $$;

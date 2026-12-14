@@ -66,13 +66,15 @@
     var h = '';
     if (note && note.k && m && m.has_subscription) {
       var ok = note.wait ? note.wait(m) : true;
-      h += '<p class="' + (note.warn ? 'sub-note sub-warnline' : 'sub-ok') + '" role="status">' + esc(S.t(ok && note.done ? note.done : note.k)) + '</p>';
+      h += '<p class="' + (note.warn ? 'sub-note sub-warnline' : 'sub-ok') + '" role="status">' + esc(S.t(ok && note.done ? note.done : note.k, note.p)) + '</p>';
     }
     if (m && m.has_subscription && m.revived_at && days(m.revived_at) <= 30) {
       h += '<p class="sub-ok" role="status">' + esc(S.t('rv_ok', { date: S.date(m.ends_at) })) + '</p>';
     }
     return h;
   };
+  /* Hláška po platbě provedené bez odchodu ze stránky (doplatek vyššího tarifu stržený z uložené karty). */
+  S.mgSetNote = function (n) { note = n; };
   /* Po návratu z platby: stav potvrzuje server (webhook / banka) — dotazovat se, dokud se nepropíše. */
   S.mgWatch = function (m) {
     clearTimeout(watchT);
@@ -88,8 +90,15 @@
     if (!l) return '';
     var nr = l.not_revived;
     if (nr) {
+      var why = S.nrReason(nr);
       h += '<section class="sub-card sub-warn"><h2>' + esc(S.t('rv_no_title')) + '</h2><p>' +
-        esc(S.t(Number(nr.refund_amount) > 0 ? 'rv_no_refund' : 'rv_no', { price: S.money(nr.refund_amount) })) + '</p></section>';
+        esc(S.t(Number(nr.refund_amount) > 0 ? 'rv_no_refund' : 'rv_no', { price: S.money(nr.refund_amount) }) + (why ? ' ' + why : '')) + '</p></section>';
+    }
+    /* dluh ukončeného předplatného: úhrada ho jen uzavře, předplatné neobnoví (P12c §4 last.debt) */
+    var db = l.debt;
+    if (l.id && db && db.purpose && Number(db.amount) > 0 && !(l.open_orders || []).length) {
+      h += '<section class="sub-card sub-act" id="sub-debt"><h2>' + esc(S.t('rv_debt_title')) + '</h2><p>' + esc(S.t('rv_debt_text', { price: S.money(db.amount) })) + '</p>' +
+        btn('lastdebt', S.t('b_pay_now')) + '<div data-panel></div></section>';
     }
     var rv = l.revive;
     if (l.id && rv && rv.purpose && Number(rv.amount) > 0 && !(l.open_orders || []).length) {
@@ -99,10 +108,14 @@
     return h;
   };
   S.mgNoneBind = function (root, m) {
-    var b = root.querySelector('[data-a="revive"]'), l = m && m.last;
-    if (!b || !l) return;
-    b.onclick = function () {
-      S.mgPayPanel(b.closest('.sub-act'), S.t('b_continue_pay'), function (pick, g) { S.orderAndPay(l.id, l.revive.purpose, null, pick, g); });
-    };
+    var l = m && m.last;
+    if (!l) return;
+    [['revive', l.revive], ['lastdebt', l.debt]].forEach(function (a) {
+      var b = root.querySelector('[data-a="' + a[0] + '"]');
+      if (!b || !a[1]) return;
+      b.onclick = function () {
+        S.mgPayPanel(b.closest('.sub-act'), S.t('b_continue_pay'), function (pick, g) { S.orderAndPay(l.id, a[1].purpose, null, pick, g); });
+      };
+    });
   };
 })(window, document);

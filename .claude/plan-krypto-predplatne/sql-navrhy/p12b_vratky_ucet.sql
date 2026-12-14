@@ -110,7 +110,21 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Všechny řádky krypto vratky z téhož založení (zpevněné crypto_refund_open jich může založit víc: stejný čas,
+-- objednávka / rezervace / dobropis). NULL → nic.
+CREATE OR REPLACE FUNCTION public._sub_crypto_refund_group(p_crypto_refund_id uuid)
+RETURNS SETOF public.crypto_refunds LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT c.* FROM crypto_refunds l JOIN crypto_refunds c
+    ON c.created_at = l.created_at AND c.order_id IS NOT DISTINCT FROM l.order_id
+   AND c.booking_id IS NOT DISTINCT FROM l.booking_id AND c.credit_note_id IS NOT DISTINCT FROM l.credit_note_id
+   WHERE l.id = p_crypto_refund_id
+$$;
+REVOKE ALL ON FUNCTION public._sub_crypto_refund_group(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public._sub_crypto_refund_group(uuid) TO service_role;
+
 -- Tělo = krypto zpevnění 20261214d7 (H6, L17) + dva označené bloky PŘEDPLATNÉ; mimo ně beze změny.
+-- Řádek vratky předplatného (kind 'subscription'): amount_czk = celá vratka, crypto_part_czk = část krytá kryptem
+-- (nezrušené řádky), crypto_sent_czk = z toho už odesláno, remainder_czk = zbývá vrátit převodem (P13 FK4).
 CREATE OR REPLACE FUNCTION public.admin_open_refunds()
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 BEGIN
@@ -137,8 +151,10 @@ BEGIN
              'address_set_by', f.address_set_by, 'address_set_at', f.address_set_at, 'token_expires_at', f.token_expires_at,
              'token_expired', COALESCE(f.token_expires_at < now(), false),
              -- PŘEDPLATNÉ (R2-1): krypto vratka patřící k vratce předplatného nese odkaz na ni
-             'subscription_refund_id', (SELECT sr.id FROM subscription_refunds sr WHERE sr.crypto_refund_id = f.id LIMIT 1),
-             'subscription_id', (SELECT sr.subscription_id FROM subscription_refunds sr WHERE sr.crypto_refund_id = f.id LIMIT 1))
+             'subscription_refund_id', (SELECT sr.id FROM subscription_refunds sr
+                WHERE sr.crypto_refund_id IN (SELECT g.id FROM public._sub_crypto_refund_group(f.id) g) LIMIT 1),
+             'subscription_id', (SELECT sr.subscription_id FROM subscription_refunds sr
+                WHERE sr.crypto_refund_id IN (SELECT g.id FROM public._sub_crypto_refund_group(f.id) g) LIMIT 1))
       FROM crypto_refunds f WHERE f.status IN ('awaiting_address','ready')
     UNION ALL
     SELECT jsonb_build_object('kind', 'card_pending', 'booking_id', b.id, 'order_id', NULL, 'method', 'card',
@@ -172,11 +188,18 @@ BEGIN
     UNION ALL   -- PŘEDPLATNÉ: vratky předplatného (odstoupení, pozdní platba, obsluha) čekající na odeslání
     SELECT jsonb_build_object('kind', 'subscription', 'booking_id', NULL, 'order_id', sr.order_id, 'method', sr.method,
              'amount_czk', sr.amount, 'subscription_id', sr.subscription_id, 'refund_id', sr.id, 'reason', sr.reason,
-             'bank_account', sr.bank_account, 'crypto_refund_id', sr.crypto_refund_id, 'status', sr.status,
+             'bank_account', sr.bank_account, 'crypto_refund_id', sr.crypto_refund_id, 'status', sr.status, 'note', sr.note,
+             'crypto_part_czk', cg.live, 'crypto_sent_czk', cg.sent, 'uncovered_czk', cg.unc,
+             'remainder_czk', GREATEST(sr.amount - cg.live, 0),
              'since', sr.created_at, 'due_at', sr.created_at + interval '14 days', 'overdue', sr.created_at < now() - interval '14 days')
-      FROM subscription_refunds sr WHERE sr.status IN ('pending','failed')
-       -- propojená otevřená krypto vratka je už v řádku manual_crypto (žádné dvojí počítání)
-       AND NOT EXISTS (SELECT 1 FROM crypto_refunds cf WHERE cf.id = sr.crypto_refund_id AND cf.status IN ('awaiting_address','ready'))
+      FROM subscription_refunds sr
+      CROSS JOIN LATERAL (SELECT COALESCE(sum(g.amount_czk) FILTER (WHERE g.status <> 'cancelled'), 0) AS live,
+                                 COALESCE(sum(g.amount_czk) FILTER (WHERE g.status = 'sent'), 0) AS sent,
+                                 COALESCE(max(g.uncovered_czk) FILTER (WHERE g.status <> 'cancelled'), 0) AS unc,
+                                 count(*) FILTER (WHERE g.status IN ('awaiting_address','ready')) AS open
+                            FROM public._sub_crypto_refund_group(sr.crypto_refund_id) g) cg
+     WHERE sr.status IN ('pending','failed')
+       AND cg.open = 0      -- otevřená krypto vratka (kterýkoli její řádek) je už v řádku manual_crypto — žádné dvojí počítání
   ) s), '[]'::jsonb);
 END $$;
 

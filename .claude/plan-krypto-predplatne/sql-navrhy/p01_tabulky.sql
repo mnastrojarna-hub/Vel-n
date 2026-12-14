@@ -180,6 +180,7 @@ ALTER TABLE public.bookings
   ADD COLUMN IF NOT EXISTS subscription_conflict     text,
   ADD COLUMN IF NOT EXISTS subscription_extra_days   integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS subscription_extra_paid   numeric(12,2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS subscription_extra_waived integer NOT NULL DEFAULT 0,   -- z dnů navíc odpuštěné obsluhou (neplatí se)
   ADD COLUMN IF NOT EXISTS delivery_km_rate          numeric(8,2),
   ADD COLUMN IF NOT EXISTS delivery_base_fee         numeric(10,2),
   ADD COLUMN IF NOT EXISTS delivery_origin_branch_id uuid REFERENCES public.branches(id),

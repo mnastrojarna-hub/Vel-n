@@ -45,14 +45,16 @@
       else if (m.auto_renew && !rn.sales_active) info = S.t('a_renew_closed', { date: S.date(m.ends_at) });
       else info = S.t('a_renew_off', { date: S.date(m.ends_at) });
       var b = btn('renew', S.t(m.auto_renew ? 'b_renew_off' : 'b_renew_on'), m.auto_renew ? 'btndark' : 'btngreen-small');
-      if (rn.will_renew && !rn.paid_at && !toCard && (m.pay_channel !== 'card' || (S.payAny(m) && annualNext))) b += ' ' + btn('payyear', S.t('b_pay_year'));
+      if (rn.will_renew && !rn.paid_at && !toCard && !m.admin_suspended && (m.pay_channel !== 'card' || (S.payAny(m) && annualNext))) b += ' ' + btn('payyear', S.t('b_pay_year'));
       if (rn.paid_at) info += ' ' + S.t('a_renew_paid', { date: S.date(rn.paid_at) });
       h += card('sub-renew', S.t('a_renew_title'), S.t('m_auto_renew') + ': ' + S.t(m.auto_renew ? 'yes' : 'no') + '. ' + info, b);
     }
     if (m.pay_channel === 'card' && ['active', 'suspended', 'defaulted'].indexOf(m.status) >= 0) {
       h += card('sub-cardupd', S.t('a_card_title'), S.t('a_card_text'), btn('portal', S.t('b_card')));
     }
-    if (m.status === 'defaulted' && Number(m.debt_open) > 0) {
+    if (m.admin_suspended === true) {
+      /* pozastaveno obsluhou: platba ho nerozběhne — žádné tlačítko k platbě, vysvětlení je v přehledu */
+    } else if (m.status === 'defaulted' && Number(m.debt_open) > 0) {
       h += card('sub-debt', S.t('a_debt_title'), S.t('a_debt_acc', { price: S.money(m.debt_open) }), btn('payacc', S.t('b_pay_now')));
     } else if (m.overdue_since) {
       h += card('sub-debt', S.t('a_debt_title'), S.t('a_debt_inst', { date: S.date(m.overdue_since), price: S.money(m.debt_open || m.monthly_price) }), btn('paydue', S.t('b_pay_now')));
@@ -137,7 +139,8 @@
           var x = r.data || {}, p = sec.querySelector('[data-panel]');
           S.busy(b, false);
           if (!r.ok || !x.success) { p.innerHTML = S.refusalHtml(r.missing ? { error: 'unavailable' } : x, 'manage'); S.bindActs(p, x, { back: function () { p.innerHTML = ''; }, retry: function () { b.click(); } }); return; }
-          var txt = S.t('a_up_quote', { plan: x.plan_name, price: S.money(x.amount), days: S.days(x.days_left), monthly: S.money(x.monthly_price) });
+          /* exact:false (předplatné na kartě): částka je odhad, skutečnou určí server až při platbě — bez počtu dní */
+          var txt = S.t(x.exact === false ? 'a_up_quote_est' : 'a_up_quote', { plan: x.plan_name, price: S.money(x.amount), days: S.days(x.days_left), monthly: S.money(x.monthly_price) });
           oneOff(sec, { action: 'upgrade', plan: plan }, b, txt);
         });
       }

@@ -400,6 +400,12 @@ FS7. **Šablona smlouvy:** platí JEDNA `subscription_contract` s bloky `data-on
 FS8. **Nastavení:** nové klíče `switch_grace_days` (3), `overdue_grace_days` (3), `payment_in_progress_minutes` (10).
 FS9. **Názvy migrací** musí být řazené za `20261214d7_crypto_hardening_lists.sql` (návrh `20261215a01_…` až
      `20261215a39_…`); `admin_open_refunds` je odvozená z těla d7 + dva označené bloky předplatného.
+FS10. **Po nezávislé kontrole (P12c §10):** nový sloupec `bookings.subscription_extra_waived` (dny navíc odpuštěné
+     obsluhou — nikdy se nechtějí podruhé; `extra_waived`, `extra_payable_days` v odpovědích změny výpůjčky);
+     `subscription_conflict_to_commercial` → `not_in_conflict` bez značky kolize a `already:true` při opakování;
+     `admin_subscription_update` → `invalid_input` + `field` + `reason`, při odmítnutí se nezapíše nic;
+     řádek vratky předplatného v `admin_open_refunds()` nese `crypto_part_czk`, `crypto_sent_czk`, `remainder_czk`;
+     auditní událost `admin_mark_paid_refused`.
 
 ### F-edge 3 — edge srovnaná s finálním SQL (doplnil agent edge funkcí, 2026-12-14)
 FG1. **Poznámka vratky patří SQL.** Edge poznámku `subscription_refunds.note` zapsanou SQL nikdy nepřepisuje (SQL podle

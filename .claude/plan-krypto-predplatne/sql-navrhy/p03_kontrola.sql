@@ -129,6 +129,30 @@ BEGIN
     'days', v_oe - v_os + 1, 'max_days', v_max);
 END $$;
 
+-- Kolik dnů jízdy přesahuje limit tarifu — STEJNÝ výpočet jako pravidlo délky v _sub_rules, ale bez ohledu na ostatní
+-- pravidla a stav předplatného. Slouží výjimce obsluhy: dny nad limit se zapíší jako odpuštěné (P13 audit 1).
+CREATE OR REPLACE FUNCTION public._sub_extra_need(s public.subscriptions, p_start date, p_end date,
+  p_exclude uuid DEFAULT NULL, p_chain uuid DEFAULT NULL)
+RETURNS integer LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_max int := s.max_rental_days; v_root uuid; v_os date; v_oe date; v_x int;
+BEGIN
+  IF s.id IS NULL OR p_start IS NULL OR p_end IS NULL OR p_end < p_start THEN RETURN 0; END IF;
+  IF p_start > s.ends_at AND s.next_plan_code IS NOT NULL AND s.next_plan_code <> s.plan_code THEN
+    SELECT max_rental_days INTO v_max FROM subscription_plans WHERE code = s.next_plan_code;
+  END IF;
+  IF COALESCE(p_chain, p_exclude) IS NOT NULL THEN v_root := public._sub_ride_root(COALESCE(p_chain, p_exclude)); END IF;
+  SELECT min((b.start_date AT TIME ZONE 'Europe/Prague')::date), max((b.end_date AT TIME ZONE 'Europe/Prague')::date),
+         COALESCE(sum(b.subscription_extra_days), 0)::int
+    INTO v_os, v_oe, v_x
+    FROM bookings b
+   WHERE v_root IS NOT NULL
+     AND (b.subscription_id = s.id OR b.subscription_id IN (SELECT x.id FROM subscriptions x WHERE x.user_id = s.user_id))
+     AND b.id IS DISTINCT FROM p_exclude
+     AND (b.status IN ('pending','reserved','active','completed') OR (b.status = 'cancelled' AND b.subscription_pause_counts))
+     AND public._sub_ride_root(b.id) = v_root;
+  RETURN GREATEST(0, (GREATEST(p_end, COALESCE(v_oe, p_end)) - LEAST(p_start, COALESCE(v_os, p_start)) + 1) - v_max - COALESCE(v_x, 0));
+END $$;
+
 -- Obal: předplatné zákazníka + běžná cena + nejbližší možný termín (jednodenní výpůjčka; uzavírky poboček)
 CREATE OR REPLACE FUNCTION public._subscription_check(p_user uuid, p_moto uuid, p_start date, p_end date,
   p_exclude uuid DEFAULT NULL, p_extra_days integer DEFAULT 0, p_chain uuid DEFAULT NULL)
@@ -186,6 +210,7 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION public._sub_rules(public.subscriptions, uuid, date, date, uuid, uuid, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public._sub_extra_need(public.subscriptions, date, date, uuid, uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._sub_moto_block(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public._sub_moto_block(uuid, uuid) TO service_role;
 REVOKE ALL ON FUNCTION public._subscription_check(uuid, uuid, date, date, uuid, integer, uuid) FROM PUBLIC, anon, authenticated;
