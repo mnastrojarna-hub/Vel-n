@@ -26,6 +26,8 @@ import '../features/home/v2/home_screen_v2.dart';
 import '../features/payment/payment_screen.dart';
 import '../features/payment/payment_confirmation_screen.dart';
 import '../features/payment/payment_result_screen.dart';
+import '../features/payment/crypto/crypto_pay_screen.dart';
+import '../features/payment/crypto/crypto_pay_vm.dart' show CryptoPayArgs;
 import '../features/reservations/reservations_screen.dart';
 import '../features/reservations/v2/reservations_screen_v2.dart';
 import '../features/reservations/reservation_detail_screen.dart';
@@ -82,6 +84,8 @@ class Routes {
   static const String detail = '/moto/:id';
   static const String booking = '/booking';
   static const String payment = '/payment';
+  /// Platba kryptoměnou (K6, 5.0.5) — data v `extra` ([CryptoPayArgs]).
+  static const String cryptoPay = '/payment/crypto';
   static const String success = '/success';
   static const String paymentResult = '/payment-result';
   static const String reservations = '/reservations';
@@ -289,6 +293,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.paymentResult,
         builder: (context, state) => const MgBackGuard(child: PaymentResultScreen()),
+      ),
+      // Platba kryptoměnou: nad shellem (plovoucí proužky ji nepřekryjí);
+      // vzhled starý / v2 přepíná obrazovka sama (MgV2.on), logika je jedna.
+      GoRoute(
+        path: Routes.cryptoPay,
+        builder: (context, state) => CryptoPayScreen(
+            args: state.extra is CryptoPayArgs ? state.extra as CryptoPayArgs : null),
       ),
       GoRoute(
         path: Routes.docs,

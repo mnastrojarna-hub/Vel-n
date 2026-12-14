@@ -14,6 +14,7 @@ import '../../../core/v2/widgets/mg_word_fit.dart';
 import '../../documents/document_models.dart';
 import '../../documents/invoices_screen.dart' show InvoiceTile;
 import '../../payment/card_minimum.dart' show kcExact;
+import '../../payment/crypto/crypto_refund_note.dart';
 import '../reservation_models.dart';
 import '../widgets/res_payment_details_tab.dart' show PaymentDetails;
 import 'res_fit_v2.dart';
@@ -116,6 +117,7 @@ class ResPaymentDetailsV2 extends StatelessWidget {
             Expanded(child: Text(tr('paymentProcessed'), style: MgType.small.copyWith(fontWeight: FontWeight.w700, color: MgColors.onTintOk))),
           ]),
         ),
+      if (cryptoRefundRelevant(d?.s('payment_method'), d?.s('pay_channel'))) CryptoRefundNote(bookingId: res.id),
       if (d != null && d.invoices.isNotEmpty) ...[
         const SizedBox(height: 16),
         Text(tr('payDocsTitle').toUpperCase(), style: MgType.eyebrow.copyWith(color: MgColors.link)),

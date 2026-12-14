@@ -174,6 +174,10 @@ import 'translations_uk_main.dart';
 import 'translations_uk_ext_a.dart';
 import 'translations_uk_ext_b.dart';
 import 'translations_uk_fill.dart';
+import 'translations_ext_70_crypto_a.dart';
+import 'translations_ext_70_crypto_b.dart';
+import 'translations_ext_70_crypto_c.dart';
+import 'translations_ext_70_crypto_d.dart';
 
 /// Deep-merges translation maps so all language keys are combined.
 final translations = _mergeAll([
@@ -354,6 +358,10 @@ final translations = _mergeAll([
   translationsUkExt10,
   translationsUkExt11,
   translationsUkFill,
+  translationsExt70CryptoA,
+  translationsExt70CryptoB,
+  translationsExt70CryptoC,
+  translationsExt70CryptoD,
 ]);
 
 Map<String, Map<String, String>> _mergeAll(

@@ -50,9 +50,15 @@ import 'payment_verify.dart';
 import 'widgets/card_rounding_note.dart';
 import '../../core/v2/flag/v2_scope.dart';
 import 'v2/payment_view_v2.dart';
+import 'crypto/crypto_api.dart';
+import 'crypto/crypto_method_row.dart';
+import 'crypto/crypto_models.dart';
+import 'crypto/crypto_pay_vm.dart';
+import 'crypto/crypto_provider.dart';
 
 part 'payment_screen_problems.dart';
 part 'payment_screen_changes.dart';
+part 'payment_screen_crypto.dart';
 
 /// Proč se nepodařilo založit koncept rezervace (určuje hlášku a akci).
 enum _DraftKind { motoTaken, trailerTaken, network, auth, input, unknown }
@@ -100,6 +106,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   Timer? _countdownTimer;
   late DateTime _deadline;
   String _timeRemaining = '';
+  /// Konec okna pro platbu kartou (zdroj [_deadline] bez krypta).
+  late DateTime _cardDeadline;
+  /// Rezervaci drží krypto požadavek do tohoto okamžiku (K6: 3 h místo
+  /// 30 min) — odpočet běží podle něj a vypršení ji nezruší.
+  DateTime? _cryptoUntil;
+  /// Nad obrazovkou je otevřená krypto platba (obnova po návratu z pozadí
+  /// tu nic neověřuje — rozhoduje obrazovka krypta).
+  bool _cryptoActive = false;
+  /// Zaplaceno kryptem: e-mail a doklady poslal server, appka je neposílá.
+  bool _cryptoPaid = false;
   // Idempotentní pojistka — flow se smí dokončit (děkovací stránka) jen jednou,
   // i kdyby se sešel úspěch z Payment Sheetu a recovery po app-resume zároveň.
   bool _completed = false;
@@ -162,6 +178,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     _deadline = createdAt != null
         ? createdAt.add(window)
         : DateTime.now().add(window);
+    _cardDeadline = _deadline;
     _timeRemaining = _fmtRemaining(_deadline.difference(DateTime.now()));
     _startCountdown();
     if (_ctx != null) {
@@ -216,7 +233,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   }
 
   Future<void> _recoverPaymentOnResume() async {
-    if (_completed) return;
+    if (_completed || _cryptoActive) return;
     final bookingId = _pendingBookingId;
     final orderId = _pendingOrderId;
     if (bookingId == null && orderId == null) return;
@@ -1370,7 +1387,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     }
 
     if (_isNewBooking) {
-      if (_pendingBookingId != null) {
+      if (_pendingBookingId != null && !_cryptoPaid) {
         EmailService.sendBookingReserved(_pendingBookingId!);
         _advanceInvoiceBackup(_pendingBookingId!);
         InvoiceService.generateBookingDocs(_pendingBookingId!);
@@ -1438,7 +1455,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
           if (_pendingBookingId != null) {
             // Výpůjčka výbavy: mail, doklady a smlouvu řeší webhook podle
             // stavu dokladů (web gear — smlouva až s doklady) → appka nic.
-            if (!_ctx!.gear) {
+            if (!_ctx!.gear && !_cryptoPaid) {
               EmailService.sendBookingReserved(_pendingBookingId!);
               _advanceInvoiceBackup(_pendingBookingId!);
               InvoiceService.generateBookingDocs(_pendingBookingId!);
@@ -1578,6 +1595,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
                     ref.watch(reservationUpsellEnabledProvider).maybeWhen(data: (v) => v, orElse: () => false),
                 onBack: _onBack,
                 onPay: _doPayment,
+                extraMethod: _cryptoAllowed(charge)
+                    ? CryptoMethodRow(
+                        amountCzk: _bookingDue,
+                        enabled: !_processing && !_expired,
+                        onPick: _startCryptoPayment,
+                      )
+                    : null,
               )
             : Scaffold(
       backgroundColor: MotoGoColors.bg,
@@ -1655,6 +1679,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
                     // Saved card info
                     if (defaultCard != null && !charge.noCharge)
                       SavedCardPreview(card: defaultCard),
+                    // Platba kryptoměnou (K6) — jen když ji server nabízí.
+                    if (_cryptoAllowed(charge))
+                      CryptoMethodRow(
+                        amountCzk: _bookingDue,
+                        enabled: !_processing && !_expired,
+                        onPick: _startCryptoPayment,
+                      ),
 
                     if (!charge.noCharge)
                       Padding(

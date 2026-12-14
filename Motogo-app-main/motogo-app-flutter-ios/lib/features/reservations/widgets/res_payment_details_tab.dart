@@ -10,6 +10,7 @@ import '../../auth/widgets/toast_helper.dart';
 import '../../documents/document_models.dart';
 import '../../documents/invoices_screen.dart' show InvoiceTile;
 import '../../payment/card_minimum.dart' show kcExact;
+import '../../payment/crypto/crypto_refund_note.dart';
 import '../reservation_models.dart';
 import 'res_detail_card.dart';
 import 'res_detail_row.dart';
@@ -165,6 +166,9 @@ class ResPaymentDetailsTab extends ConsumerWidget {
                 ),
               ]),
             ),
+          // Vratka v kryptoměně (K6): „do 30 dnů“ + zadání adresy na webu.
+          if (cryptoRefundRelevant(d?.s('payment_method'), d?.s('pay_channel')))
+            CryptoRefundNote(bookingId: res.id),
           if (d != null && d.invoices.isNotEmpty) ...[
             const SizedBox(height: 16),
             Padding(

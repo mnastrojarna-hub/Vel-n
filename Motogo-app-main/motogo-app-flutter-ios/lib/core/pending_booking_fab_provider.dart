@@ -4,6 +4,8 @@ import 'payment_pending_marker.dart';
 import 'supabase_client.dart';
 import '../features/payment/stripe_service.dart'
     show StripeService, NextActionOutcome;
+import '../features/payment/crypto/crypto_api.dart' show CryptoApi;
+import '../features/payment/crypto/crypto_models.dart' show CryptoRequest, CryptoState;
 
 // Oznámení výsledku platby po restartu appky (dřív v tomto souboru).
 export 'paid_after_restart.dart' show PaidAfterRestart, paidAfterRestartProvider;
@@ -47,30 +49,49 @@ class PendingBooking {
   /// Platba už byla odeslána a čeká se na potvrzení (lokální značka) — FAB
   /// pak NEnabízí další platbu, jen „Platba se ověřuje".
   final bool verifying;
+  /// Otevřená platba kryptoměnou (K6): rezervaci drží server do její
+  /// platnosti (3 h, ne 30 min) — FAB ji pak otevře, ne platbu kartou.
+  final CryptoRequest? crypto;
 
   const PendingBooking({
     required this.id,
     required this.totalPrice,
     required this.createdAt,
     this.verifying = false,
+    this.crypto,
   });
 
-  /// Remaining milliseconds before expiry (30 min from created_at) —
-  /// zrcadlí serverové okno auto_cancel_expired_pending (mig. 20260904b).
-  int get remainingMs {
-    const expiryMs = 1800000; // 30 minutes
-    return expiryMs - DateTime.now().difference(createdAt).inMilliseconds;
+  /// Konec okna na zaplacení: krypto požadavek, jinak 30 min od vzniku.
+  DateTime get deadline {
+    final c = crypto;
+    if (c != null) {
+      final exp = c.expiresAt;
+      // Peníze už dorazily (čeká se na síť) → server drží dál; nikdy „0:00“.
+      if (c.state == CryptoState.detected && (exp == null || exp.isBefore(DateTime.now()))) {
+        return DateTime.now().add(const Duration(hours: 1));
+      }
+      if (exp != null) return exp;
+    }
+    return createdAt.add(const Duration(minutes: 30));
   }
+
+  /// Remaining milliseconds before expiry (30 min from created_at) —
+  /// zrcadlí serverové okno auto_cancel_expired_pending (mig. 20260904b);
+  /// s krypto platbou do platnosti požadavku.
+  int get remainingMs => deadline.difference(DateTime.now()).inMilliseconds;
 
   bool get isExpired => remainingMs <= 0;
 
-  /// Format remaining time as "M:SS".
+  /// Format remaining time as "M:SS" (od hodiny „H:MM:SS“ — krypto).
   String get timeLabel {
     final ms = remainingMs;
     if (ms <= 0) return '0:00';
-    final min = ms ~/ 60000;
-    final sec = (ms % 60000) ~/ 1000;
-    return '$min:${sec.toString().padLeft(2, '0')}';
+    final sec = ((ms % 60000) ~/ 1000).toString().padLeft(2, '0');
+    if (ms >= 3600000) {
+      final min = ((ms % 3600000) ~/ 60000).toString().padLeft(2, '0');
+      return '${ms ~/ 3600000}:$min:$sec';
+    }
+    return '${ms ~/ 60000}:$sec';
   }
 }
 
@@ -90,7 +111,7 @@ const _recheckSeconds = 5;
 Future<PendingBooking?> _fetchPendingBooking(String userId) async {
   final res = await MotoGoSupabase.client
       .from('bookings')
-      .select('id, status, payment_status, total_price, created_at, restored_at')
+      .select('id, status, payment_status, total_price, created_at, restored_at, pay_channel')
       .eq('user_id', userId)
       .inFilter('status', ['reserved', 'pending'])
       .eq('payment_status', 'unpaid')
@@ -103,7 +124,9 @@ Future<PendingBooking?> _fetchPendingBooking(String userId) async {
       .timeout(const Duration(seconds: 10));
   if (res == null) return null;
   final id = res['id'] as String;
+  final crypto = res['pay_channel'] == 'crypto' ? await _openCrypto(id) : null;
   return PendingBooking(
+    crypto: crypto,
     id: id,
     totalPrice: (res['total_price'] as num?)?.toDouble() ?? 0,
     // Obnovená rezervace (D3) má nové 30min okno od obnovy (server
@@ -113,6 +136,21 @@ Future<PendingBooking?> _fetchPendingBooking(String userId) async {
         await _expiredIntentStillRunning(id),
   );
 }
+
+/// Otevřený krypto požadavek rezervace — nejvýš jednou za 30 s (FAB se
+/// ptá DB každých 5 s); chyba / chybí SQL = žádný (dnešní chování).
+final _cryptoCache = <String, (DateTime, CryptoRequest?)>{};
+
+Future<CryptoRequest?> _openCrypto(String id) async {
+  final hit = _cryptoCache[id];
+  if (hit != null && DateTime.now().difference(hit.$1) < const Duration(seconds: 30)) return hit.$2;
+  final r = await CryptoApi.openForBooking(id);
+  _cryptoCache[id] = (DateTime.now(), r);
+  return r;
+}
+
+/// Zapomenout uložený krypto stav (po zaplacení / zrušení / nové platbě).
+void forgetPendingCrypto(String id) => _cryptoCache.remove(id);
 
 /// Značka „platba odeslána" vypršela (15 min), ale PaymentIntent posledního
 /// pokusu známe → zeptat se Stripe, než FAB nabídne DALŠÍ platbu. Prošla /

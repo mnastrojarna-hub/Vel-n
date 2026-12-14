@@ -54,6 +54,8 @@ class Reservation {
   final double? latePickupDiscount;
   final double? loyaltyDiscountAmount;
   final String? bookingSource; // 'app' | 'web' | null (legacy)
+  /// Zvolený kanál nezaplacené rezervace (`qr`, `crypto`, null = karta).
+  final String? payChannel;
   final String? discountCode;
   final bool sosReplacement;
   final bool endedBySos;
@@ -148,6 +150,7 @@ class Reservation {
     this.latePickupDiscount,
     this.loyaltyDiscountAmount,
     this.bookingSource,
+    this.payChannel,
     this.discountCode,
     this.sosReplacement = false,
     this.endedBySos = false,
@@ -250,6 +253,7 @@ class Reservation {
       latePickupDiscount: (json['late_pickup_discount_amount'] as num?)?.toDouble(),
       loyaltyDiscountAmount: (json['loyalty_discount_amount'] as num?)?.toDouble(),
       bookingSource: json['booking_source'] as String?,
+      payChannel: json['pay_channel'] as String?,
       discountCode: json['discount_code'] as String?,
       sosReplacement: json['sos_replacement'] as bool? ?? false,
       endedBySos: json['ended_by_sos'] as bool? ?? false,
@@ -420,6 +424,9 @@ class Reservation {
   /// Termín rezervace právě běží (kalendářně, bez ohledu na vydání motorky).
   bool get inRentalTerm => _calendarStatus == ResStatus.aktivni;
 
+  /// Nezaplacená rezervace čeká na platbu kryptoměnou (`pay_channel`).
+  bool get isCryptoPending => status == 'pending' && paymentStatus == 'unpaid' && payChannel == 'crypto';
+
   /// Kalendářní stav — mirrors _mapStatus() from reservations-ui.js.
   ResStatus get _calendarStatus {
     if (status == 'cancelled') return ResStatus.cancelled;
@@ -428,10 +435,12 @@ class Reservation {
       // (app = 30 min, mig. 20260904b). Dřív tu bylo 10 min z původního
       // okna, takže appka mezi 10. a 30. minutou tvrdila „zrušeno“,
       // zatímco server rezervaci pořád držel a FAB nabízel doplacení.
+      // Krypto platba (K6): termín drží server do platnosti požadavku
+      // (3 h, při příchozí platbě déle) — zrušení hlásí až sám serverem.
       final age = DateTime.now().difference(createdAt);
       // Webová výpůjčka výbavy: server ji drží 4 h (auto_cancel web).
       final window = isGearOnly && bookingSource == 'web' ? gearWebPaymentWindow : paymentTimeoutDuration;
-      if (age >= window) return ResStatus.cancelled;
+      if (age >= window && !isCryptoPending) return ResStatus.cancelled;
     }
     if (status == 'completed' || endedBySos) return ResStatus.dokoncene;
     final now = DateTime.now();
