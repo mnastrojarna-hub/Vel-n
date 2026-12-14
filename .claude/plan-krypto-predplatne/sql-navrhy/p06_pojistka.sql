@@ -110,16 +110,19 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     IF NEW.subscription_id IS NOT NULL OR NEW.subscription_list_price IS NOT NULL OR COALESCE(NEW.subscription_pause_counts, false)
        OR NEW.subscription_conflict IS NOT NULL OR COALESCE(NEW.subscription_extra_days, 0) <> 0 OR COALESCE(NEW.subscription_extra_paid, 0) <> 0
+       OR COALESCE(NEW.subscription_extra_waived, 0) <> 0
        OR NEW.delivery_km_rate IS NOT NULL OR NEW.delivery_base_fee IS NOT NULL OR NEW.delivery_origin_branch_id IS NOT NULL THEN
       RAISE EXCEPTION 'subscription_forbidden' USING ERRCODE = 'P0001';
     END IF;
     RETURN NEW;
   END IF;
   IF (NEW.subscription_id, NEW.subscription_list_price, NEW.subscription_pause_counts, NEW.subscription_conflict,
-      NEW.subscription_extra_days, NEW.subscription_extra_paid, NEW.delivery_km_rate, NEW.delivery_base_fee, NEW.delivery_origin_branch_id)
+      NEW.subscription_extra_days, NEW.subscription_extra_paid, NEW.subscription_extra_waived, NEW.delivery_km_rate, NEW.delivery_base_fee,
+      NEW.delivery_origin_branch_id)
      IS DISTINCT FROM
      (OLD.subscription_id, OLD.subscription_list_price, OLD.subscription_pause_counts, OLD.subscription_conflict,
-      OLD.subscription_extra_days, OLD.subscription_extra_paid, OLD.delivery_km_rate, OLD.delivery_base_fee, OLD.delivery_origin_branch_id) THEN
+      OLD.subscription_extra_days, OLD.subscription_extra_paid, OLD.subscription_extra_waived, OLD.delivery_km_rate, OLD.delivery_base_fee,
+      OLD.delivery_origin_branch_id) THEN
     RAISE EXCEPTION 'subscription_forbidden' USING ERRCODE = 'P0001';
   END IF;
   v_sub := OLD.subscription_id IS NOT NULL;

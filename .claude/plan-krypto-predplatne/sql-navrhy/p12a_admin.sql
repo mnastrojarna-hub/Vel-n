@@ -63,37 +63,81 @@ BEGIN
   RETURN jsonb_build_object('success', true);
 END $$;
 
--- Úprava kopie parametrů / platnosti (prodloužení, změna tarifu bez platby, usable_from, auto_renew)
+-- Úprava kopie parametrů / platnosti (prodloužení, změna tarifu bez platby, usable_from, auto_renew).
+-- Hodnoty se ověřují PŘED zápisem jako u tarifu (stejné rozsahy, dny jen celá čísla): `invalid_input` + `field` + `reason`
+-- (not_a_number | not_an_integer | out_of_range | not_a_boolean | not_a_date); při odmítnutí se nezapíše nic.
+-- Klíč s hodnotou null = beze změny (jen delivery_base_fee: null = běžný základ).
 CREATE OR REPLACE FUNCTION public.admin_subscription_update(p_id uuid, p_fields jsonb, p_note text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE s subscriptions; pl subscription_plans;
+DECLARE s subscriptions; pl subscription_plans; f jsonb := COALESCE(p_fields, '{}'::jsonb); r record; k text; v_txt text;
+  v_num numeric; v_d date;
 BEGIN
   PERFORM public._sub_admin_guard();
+  IF jsonb_typeof(f) <> 'object' THEN RETURN jsonb_build_object('success', false, 'error', 'invalid_input', 'field', 'fields'); END IF;
   SELECT * INTO s FROM subscriptions WHERE id = p_id;
   IF NOT FOUND THEN RETURN jsonb_build_object('success', false, 'error', 'not_found'); END IF;
   PERFORM public._sub_lock(s.user_id);
   SELECT * INTO s FROM subscriptions WHERE id = p_id FOR UPDATE;
-  IF p_fields ? 'plan_code' THEN
-    SELECT * INTO pl FROM subscription_plans WHERE code = p_fields->>'plan_code';
+  FOR r IN SELECT * FROM (VALUES ('max_rental_days', 1, 60, true), ('pause_days', 0, 120, true), ('max_future_bookings', 1, 20, true),
+                                 ('delivery_km_rate', 0, 999999, false), ('delivery_base_fee', 0, 99999999, false)) t(k, lo, hi, is_int) LOOP
+    IF NOT f ? r.k OR jsonb_typeof(f->r.k) = 'null' THEN CONTINUE; END IF;
+    v_txt := btrim(COALESCE(f->>r.k, ''));
+    IF jsonb_typeof(f->r.k) NOT IN ('number','string') OR v_txt !~ '^-?[0-9]+([.][0-9]+)?$' THEN
+      RETURN jsonb_build_object('success', false, 'error', 'invalid_input', 'field', r.k, 'reason', 'not_a_number');
+    END IF;
+    v_num := v_txt::numeric;
+    IF r.is_int AND v_num <> trunc(v_num) THEN
+      RETURN jsonb_build_object('success', false, 'error', 'invalid_input', 'field', r.k, 'reason', 'not_an_integer');
+    END IF;
+    IF v_num < r.lo OR v_num > r.hi THEN
+      RETURN jsonb_build_object('success', false, 'error', 'invalid_input', 'field', r.k, 'reason', 'out_of_range',
+        'min', r.lo, 'max', r.hi);
+    END IF;
+  END LOOP;
+  FOREACH k IN ARRAY ARRAY['staffed_branches','auto_renew'] LOOP
+    IF f ? k AND jsonb_typeof(f->k) NOT IN ('boolean','null') AND lower(COALESCE(f->>k, '')) NOT IN ('true','false') THEN
+      RETURN jsonb_build_object('success', false, 'error', 'invalid_input', 'field', k, 'reason', 'not_a_boolean');
+    END IF;
+  END LOOP;
+  FOREACH k IN ARRAY ARRAY['ends_at','usable_from'] LOOP
+    IF NOT f ? k OR jsonb_typeof(f->k) = 'null' THEN CONTINUE; END IF;
+    BEGIN
+      IF COALESCE(f->>k, '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN RAISE EXCEPTION 'bad date'; END IF;
+      v_d := (f->>k)::date;
+    EXCEPTION WHEN OTHERS THEN
+      RETURN jsonb_build_object('success', false, 'error', 'invalid_input', 'field', k, 'reason', 'not_a_date');
+    END;
+    IF k = 'ends_at' AND v_d < COALESCE(s.starts_at, v_d) THEN
+      RETURN jsonb_build_object('success', false, 'error', 'invalid_input', 'field', k, 'reason', 'out_of_range');
+    END IF;
+  END LOOP;
+  IF f ? 'plan_code' AND jsonb_typeof(f->'plan_code') <> 'null' THEN
+    SELECT * INTO pl FROM subscription_plans WHERE code = f->>'plan_code';
     IF NOT FOUND THEN RETURN jsonb_build_object('success', false, 'error', 'plan_unavailable'); END IF;
     s.plan_code := pl.code; s.plan_name := pl.name; s.max_rental_days := pl.max_rental_days; s.pause_days := pl.pause_days;
     s.staffed_branches := pl.staffed_branches; s.max_future_bookings := pl.max_future_bookings;
     s.delivery_km_rate := pl.delivery_km_rate; s.delivery_base_fee := pl.delivery_base_fee;
   END IF;
-  UPDATE subscriptions SET plan_code = s.plan_code, plan_name = s.plan_name,
-    max_rental_days = COALESCE((p_fields->>'max_rental_days')::int, s.max_rental_days),
-    pause_days = COALESCE((p_fields->>'pause_days')::int, s.pause_days),
-    staffed_branches = COALESCE((p_fields->>'staffed_branches')::boolean, s.staffed_branches),
-    max_future_bookings = COALESCE((p_fields->>'max_future_bookings')::int, s.max_future_bookings),
-    delivery_km_rate = COALESCE((p_fields->>'delivery_km_rate')::numeric, s.delivery_km_rate),
-    delivery_base_fee = CASE WHEN p_fields ? 'delivery_base_fee' THEN (p_fields->>'delivery_base_fee')::numeric ELSE s.delivery_base_fee END,
-    ends_at = COALESCE((p_fields->>'ends_at')::date, s.ends_at),
-    paid_until = CASE WHEN s.billing = 'annual' AND p_fields ? 'ends_at' THEN (p_fields->>'ends_at')::date ELSE s.paid_until END,
-    usable_from = COALESCE((p_fields->>'usable_from')::date, s.usable_from),
-    auto_renew = COALESCE((p_fields->>'auto_renew')::boolean, s.auto_renew),
-    note = COALESCE(p_note, note), updated_at = now()
-  WHERE id = p_id;
-  PERFORM public._sub_event(p_id, 'admin_update', jsonb_build_object('fields', p_fields, 'note', p_note), NULL, false);
+  BEGIN
+    UPDATE subscriptions SET plan_code = s.plan_code, plan_name = s.plan_name,
+      max_rental_days = COALESCE((f->>'max_rental_days')::numeric::int, s.max_rental_days),
+      pause_days = COALESCE((f->>'pause_days')::numeric::int, s.pause_days),
+      staffed_branches = COALESCE((f->>'staffed_branches')::boolean, s.staffed_branches),
+      max_future_bookings = COALESCE((f->>'max_future_bookings')::numeric::int, s.max_future_bookings),
+      delivery_km_rate = COALESCE((f->>'delivery_km_rate')::numeric, s.delivery_km_rate),
+      delivery_base_fee = CASE WHEN f ? 'delivery_base_fee' THEN (f->>'delivery_base_fee')::numeric ELSE s.delivery_base_fee END,
+      ends_at = COALESCE((f->>'ends_at')::date, s.ends_at),
+      paid_until = CASE WHEN s.billing = 'annual' AND (f->>'ends_at') IS NOT NULL THEN (f->>'ends_at')::date ELSE s.paid_until END,
+      usable_from = COALESCE((f->>'usable_from')::date, s.usable_from),
+      auto_renew = COALESCE((f->>'auto_renew')::boolean, s.auto_renew),
+      note = COALESCE(p_note, note), updated_at = now()
+    WHERE id = p_id;
+  EXCEPTION WHEN check_violation OR not_null_violation OR invalid_text_representation OR numeric_value_out_of_range
+              OR datetime_field_overflow OR invalid_datetime_format THEN
+    RETURN jsonb_build_object('success', false, 'error', 'invalid_input', 'field', 'fields', 'reason', 'out_of_range');
+  END;
+  PERFORM public._sub_event(p_id, 'admin_update', jsonb_build_object('fields', f, 'note', p_note), NULL, false);
+  PERFORM public._sub_codes_sync(p_id);       -- posun konce období mění, které výpůjčky jsou podmíněné
   RETURN jsonb_build_object('success', true);
 END $$;
 
@@ -149,6 +193,11 @@ BEGIN
                            'delivery_base_fee','sort_order'] LOOP
     IF f ? k AND NULLIF(btrim(COALESCE(f->>k, '')), '') IS NOT NULL AND (f->>k) !~ '^-?[0-9]+([.][0-9]+)?$' THEN
       RETURN jsonb_build_object('success', false, 'error', 'invalid_input', 'field', k, 'reason', 'not_a_number');
+    END IF;
+  END LOOP;
+  FOREACH k IN ARRAY ARRAY['max_rental_days','pause_days','max_future_bookings','max_active_count','sort_order'] LOOP
+    IF f ? k AND NULLIF(btrim(COALESCE(f->>k, '')), '') IS NOT NULL AND (f->>k)::numeric <> trunc((f->>k)::numeric) THEN
+      RETURN jsonb_build_object('success', false, 'error', 'invalid_input', 'field', k, 'reason', 'not_an_integer');
     END IF;
   END LOOP;
   FOREACH k IN ARRAY ARRAY['staffed_branches','is_active'] LOOP
