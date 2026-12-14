@@ -45,8 +45,16 @@ final hasSubscriptionProvider = Provider<bool>(
 /// funguje i při vypnutém prodeji — P11b §5.9), ostatní jen při otevřeném
 /// prodeji pro tento kanál. Vypnuto / chyba / načítání = nic se neukáže.
 final subscriptionEntryProvider = Provider<bool>((ref) {
-  if (ref.watch(hasSubscriptionProvider)) return true;
+  if (ref.watch(subManageEntryProvider)) return true;
   return ref.watch(subscriptionOfferProvider).valueOrNull?.canBuy ?? false;
+});
+
+/// Vstup vede do SPRÁVY předplatného: běžící předplatné, nebo skončené, se
+/// kterým jde ještě něco udělat (obnovit, uhradit dluh, dokončit platbu,
+/// vratka na cestě) — i při vypnutém prodeji, bez nabídky koupě.
+final subManageEntryProvider = Provider<bool>((ref) {
+  final s = ref.watch(mySubscriptionProvider).valueOrNull;
+  return s != null && (s.has || (s.last?.actionable ?? false));
 });
 
 /// Kontrola termínu proti tarifu; klíč `moto|yyyy-mm-dd|yyyy-mm-dd[|vyjmout]`.

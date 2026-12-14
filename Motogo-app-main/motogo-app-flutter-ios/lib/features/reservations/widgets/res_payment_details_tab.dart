@@ -123,10 +123,10 @@ class ResPaymentDetailsTab extends ConsumerWidget {
                 label: tr('subResCoveredLabel'),
                 value: t(context).trArgs('subResListValue', {'price': Money.czk(res.sub!.listPrice ?? 0)}),
               ),
-            if ((res.sub?.extraDays ?? 0) > 0)
+            if ((res.sub?.extraPaidDays ?? 0) > 0)
               ResDetailRow(
                 label: tr('subResExtraDays'),
-                value: '${res.sub!.extraDays} · ${Money.czk(res.sub!.extraPaid)}',
+                value: '${res.sub!.extraPaidDays} · ${Money.czk(res.sub!.extraPaid)}',
               ),
             // Dorovnání na minimální platbu kartou (+) / neúčtovaný zbytek do 1 Kč (−),
             // je součástí celkové ceny a na dokladu má vlastní řádek (D1).

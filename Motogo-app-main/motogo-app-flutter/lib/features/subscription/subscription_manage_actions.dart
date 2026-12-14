@@ -87,6 +87,17 @@ Future<void> subSetNextPlan(BuildContext context, WidgetRef ref, String plan, {b
   r.success ? _done(context, ref) : subShowRefusal(context, r, onRetry: () => subSetNextPlan(context, ref, plan));
 }
 
+/// Je částka z `subscription_upgrade_quote` přesná? U předplatného na kartě
+/// (`via:'stripe', exact:false`) doplatek dopočítá Stripe — `amount` je jen
+/// odhad a `days_left` míří na konec celého období (P12c).
+bool subQuoteExact(SubResult q) => q.data['exact'] != false;
+
+/// Text potvrzení přechodu na vyšší tarif: přesná částka + zbývající dny,
+/// nebo „přibližně“ s odkazem na platební stránku (bez dnů).
+String subUpgradeBody(AppTranslations tr, SubResult q) => subQuoteExact(q)
+    ? tr.trArgs('subUpgradeText', {'price': Money.czk(q.numOf('amount')), 'days': q.numOf('days_left').toInt()})
+    : tr.trArgs('subUpgradeTextApprox', {'price': Money.czk(q.numOf('amount'))});
+
 /// Přechod na vyšší tarif (platí hned — P13 A3): náhled doplatku →
 /// kartou (Stripe) nebo kryptoměnou, i když předplatné běží na kartě.
 Future<void> subUpgrade(BuildContext context, WidgetRef ref, MySubscription s, SubPlan plan) async {
@@ -103,11 +114,11 @@ Future<void> subUpgrade(BuildContext context, WidgetRef ref, MySubscription s, S
   final ok = await _confirm(
     context,
     tr.trArgs('subUpgradeTitle', {'plan': name}),
-    tr.trArgs('subUpgradeText', {'price': Money.czk(amount), 'days': q.numOf('days_left').toInt()}),
+    subUpgradeBody(tr, q),
     tr.tr('subCheckoutPay'),
   );
   if (!ok || !context.mounted) return;
-  final c = await subPickMethod(context, ref, amount);
+  final c = await subPickMethod(context, ref, amount, approx: !subQuoteExact(q));
   if (c == null || !context.mounted) return;
   final r = await subOnce(
       ref, () => SubscriptionApi.upgrade(plan.code, method: c.method, asset: c.asset?.code, locale: tr.lang));

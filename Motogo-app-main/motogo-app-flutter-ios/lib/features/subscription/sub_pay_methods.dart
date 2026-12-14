@@ -88,7 +88,8 @@ Future<CryptoOptions> _options(WidgetRef ref) async {
 /// jde se rovnou kartou (převod zůstává tlačítkem webu ve správě). [card] =
 /// false: platba, která kartou jednorázově nejde (další rok u předplatného
 /// na kartě se strhne sám) → krypto, nebo převod na webu.
-Future<SubPayChoice?> subPickMethod(BuildContext context, WidgetRef ref, num amount, {bool card = true}) async {
+Future<SubPayChoice?> subPickMethod(BuildContext context, WidgetRef ref, num amount,
+    {bool card = true, bool approx = false}) async {
   final o = await _options(ref);
   if (!context.mounted) return null;
   if (!o.allows(amount)) {
@@ -96,7 +97,8 @@ Future<SubPayChoice?> subPickMethod(BuildContext context, WidgetRef ref, num amo
     await subOpenUrl(subWebUrl(context, kSubWebManagePath));
     return null;
   }
-  final m = await showSubMethodSheet(context, amount, card: card);
+  // [approx]: částka je jen odhad (přesnou ukáže platební stránka) → v listu se neuvádí.
+  final m = await showSubMethodSheet(context, approx ? 0 : amount, card: card);
   if (m == null || !context.mounted) return null;
   if (m == 'card') return const SubPayChoice();
   final a = o.assets.length == 1 ? o.assets.first : await pickCryptoAsset(context, o.assets);
@@ -208,6 +210,11 @@ Future<void> subPayOneOff(BuildContext context, WidgetRef ref,
 
 const _kPayPurposes = {'renewal', 'accelerated', 'installments'};
 
+/// Jde rozpracovanou objednávku s účelem [purpose] zaplatit i kartou akcí
+/// `pay`? Úhrady ano; první koupě (`annual` / `monthly`) a vyšší tarif mají
+/// vlastní cestu (objednávka / tlačítko tarifu).
+bool subOrderCardOk(String? purpose) => _kPayPurposes.contains(purpose);
+
 /// Rozpracovaná objednávka předplatného (`open_orders[]`: převod / krypto,
 /// i po zabití appky uprostřed platby): pokračovat v krypto platbě, založit
 /// ji, nebo dokončit převod na webu.
@@ -229,7 +236,7 @@ Future<void> subResumeOrder(BuildContext context, WidgetRef ref, Map<String, dyn
   // serveru jako tlačítka správy. Koupě / vyšší tarif mají vlastní tlačítko.
   final purpose = '${order['purpose'] ?? ''}';
   final method = '${order['payment_method'] ?? ''}';
-  final cardOk = _kPayPurposes.contains(purpose);
+  final cardOk = subOrderCardOk(purpose);
   final o = await _options(ref);
   if (!context.mounted) return;
   // Objednávka převodem → platební údaje jsou na webu; bez krypta pro

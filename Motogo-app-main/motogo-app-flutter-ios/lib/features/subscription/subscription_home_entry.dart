@@ -32,6 +32,16 @@ import 'subscription_routes.dart';
                 : tr.tr('subHomeNow');
     return (title: tr.trArgs('subHomeMine', {'plan': s.planName}), sub: sub, route: kSubManageRoute);
   }
+  // Skončené předplatné, se kterým jde ještě něco udělat → správa (i při
+  // vypnutém prodeji; koupi nenabízí).
+  final last = s.last;
+  if (last != null && last.actionable) {
+    return (
+      title: tr.trArgs('subHomeMine', {'plan': last.planName ?? ''}),
+      sub: tr.tr(last.openOrders.isNotEmpty ? 'subHomePending' : 'subHomeLast'),
+      route: kSubManageRoute,
+    );
+  }
   if (!o.canBuy) return null;
   final min = o.plans.where((p) => !p.soldOut).map((p) => p.monthlyPrice).fold<num?>(null, (a, b) => a == null || b < a ? b : a);
   return (
@@ -157,6 +167,6 @@ class SubHomeEntry extends ConsumerWidget {
 
 /// Řádek „Spravovat předplatné“ / „MotoGo24 Předplatné“ (Profil, E-shop).
 String subEntryLabel(AppTranslations tr, WidgetRef ref) =>
-    (ref.watch(hasSubscriptionProvider)) ? tr.tr('subManageTitle') : tr.tr('subOfferTitle');
+    (ref.watch(subManageEntryProvider)) ? tr.tr('subManageTitle') : tr.tr('subOfferTitle');
 
-String subEntryRoute(WidgetRef ref) => ref.watch(hasSubscriptionProvider) ? kSubManageRoute : kSubOfferRoute;
+String subEntryRoute(WidgetRef ref) => ref.watch(subManageEntryProvider) ? kSubManageRoute : kSubOfferRoute;

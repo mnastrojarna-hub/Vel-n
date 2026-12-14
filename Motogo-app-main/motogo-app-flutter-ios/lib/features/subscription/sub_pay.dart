@@ -86,7 +86,8 @@ void subShowRefusal(BuildContext context, SubResult r,
         };
     return SubRefusalCard.of(sheet,
         code: subCodeOf(r) ?? r.error,
-        params: r.params,
+        // `sub_not_revived` nese důvod v `code` (proč platba neobnovila).
+        params: {...r.params, if (r.str('code') != null) 'reason': r.str('code')},
         nextPossible: r.nextPossible,
         where: where,
         on: {
