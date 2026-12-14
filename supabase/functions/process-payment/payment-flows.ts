@@ -16,6 +16,8 @@ import { CZK } from '../_shared/currency.ts'
 // Web 2026-11-30: dárkový poukaz QR kódem / převodem (`pay_method:'bank'`) — bank-shop.ts; založení
 // objednávky poukazu sdílí karta i převod (voucher-order.ts).
 import { bankProductCheckout, bankVoucherCheckout, cancelPendingBankOrder } from './bank-shop.ts'
+// Krypto 2026-12-14 (K-2): poukaz i zboží kryptoměnou (`pay_method:'crypto'` + `asset`) — crypto-shop.ts
+import { cancelPendingCryptoOrder, CRYPTO_PRIVILEGED, cryptoProductCheckout, cryptoVoucherCheckout } from './crypto-shop.ts'
 import { insertVoucherOrder } from './voucher-order.ts'
 
 // D1/D2 (2026-10-16): web (hosted Checkout) — zbytek rezervace / objednávky do 1 Kč se
@@ -527,7 +529,16 @@ async function handleWebProductCheckout(
     return await bankProductCheckout(supabaseAdmin, { orderId, total: orderTotal, locale: body.locale, origin: body.origin,
       customerEmail: customerEmail || order.customer_email || '', customerName: customerName || order.customer_name || '' })
   }
+  if (webBody.pay_method === 'crypto' && orderTotal > 1) {
+    if (order.payment_status !== 'pending' || order.status === 'cancelled') return refuse(409, 'wrong_status', {}, CS.wrong_status_shop)
+    const { data: gr } = await supabaseAdmin.from('gear_rentals').select('order_id').eq('order_id', orderId).maybeSingle()
+    if (gr) return refuse(400, 'crypto_flow_unsupported', {}, 'Kryptoměnou tady zaplatit nejde. Objednávka se nezměnila.')
+    return await cryptoProductCheckout(supabaseAdmin, { orderId, total: orderTotal, locale: body.locale, origin: body.origin,
+      customerEmail: customerEmail || order.customer_email || '', customerName: customerName || order.customer_name || '',
+      asset: webBody.asset, privileged: CRYPTO_PRIVILEGED.has(webBody) })
+  }
   if (!payBank) await cancelPendingBankOrder(supabaseAdmin, orderId)
+  if (webBody.pay_method !== 'crypto') await cancelPendingCryptoOrder(supabaseAdmin, orderId)
   // D2: cenu objednávky počítá server (create_web_shop_order) → do 1 Kč se neúčtuje, 1–15 Kč = 15 Kč.
   let shopRounding: { due: number; r: number } | null = null
   if (orderTotal > 0 && orderTotal < CARD_MIN) {
@@ -741,6 +752,10 @@ export async function handleWebShopCheckout(
   // poukaz vznikne až po připsání peněz (fio-sync → confirmShopPayment). Vždy vlastní nová objednávka.
   if (webBody.pay_method === 'bank') {
     return await bankVoucherCheckout(supabaseAdmin, { ...voucherOrder, orderId: crypto.randomUUID(), origin: body.origin })
+  }
+  if (webBody.pay_method === 'crypto') {
+    return await cryptoVoucherCheckout(supabaseAdmin, { ...voucherOrder, orderId: crypto.randomUUID(), origin: body.origin,
+      asset: webBody.asset, privileged: CRYPTO_PRIVILEGED.has(webBody) })
   }
 
   const customers = await stripe.customers.list({ email: customerEmail, limit: 1 })

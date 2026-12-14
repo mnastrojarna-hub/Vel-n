@@ -42,6 +42,8 @@ interface TemplateParams {
   // QR / bankovní převod ZF — VS pro párování + text splatnosti do bankovního bloku.
   variableSymbol?: string | null
   dueNote?: string | null
+  /** Krypto (K-2): řádky bloku „Uhrazeno kryptoměnou“ (crypto-block.ts) — místo karty / bankovního účtu */
+  cryptoRows?: Array<[string, string]> | null
 }
 
 // Split "Pronájem BMW R 1200 GS — 13.5.2026 – 13.5.2026" → name + desc
@@ -118,7 +120,9 @@ export function generateInvoiceHtml(p: TemplateParams): string {
   // Payment block — Stripe (karta NEBO existující Stripe PI) vs bank.
   // Pozn.: rozhoduje i samotné `stripePaymentIntentId` — app rezervace placené
   // Stripe často nemají uloženou kartu (payment_methods), přesto je to Stripe.
-  const paymentBlock = (p.cardInfo || p.stripePaymentIntentId) ? `
+  const paymentBlock = p.cryptoRows?.length
+    ? payRow('Stav', status) + p.cryptoRows.map(([l, v]) => payRow(l, v)).join('') + payRow('Uhrazeno', fmtPrice(p.total))
+    : (p.cardInfo || p.stripePaymentIntentId) ? `
     <div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0">
       <span style="color:#16a34a;font-weight:600">Stav</span>
       <span style="color:#0f1a14;font-weight:700">${status}</span>

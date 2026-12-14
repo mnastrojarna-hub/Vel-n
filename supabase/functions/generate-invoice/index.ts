@@ -7,6 +7,7 @@ import { authClassify, forbidden } from '../_shared/auth.ts'
 import { issuerOf, loadCompany } from '../_shared/company.ts'
 // Výpůjčka výbavy (2026-10-23): položky dokladu gear rezervace z bookings.gear_lines (gear-lines.ts).
 import { isGearBooking, gearInvoiceItems, gearDaySource, GEAR_DAY_LABEL, GEAR_SUBJECT } from './gear-lines.ts'
+import { cryptoPaymentFor } from './crypto-block.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -1004,6 +1005,10 @@ serve(async (req) => {
       }
     } catch { /* ignore → 'cs' */ }
 
+    // Krypto (K-2): zaplaceno kryptoměnou → blok „Uhrazeno kryptoměnou“ (bez SQL / jinak beze změny)
+    const cryptoPay = isProforma ? null : await cryptoPaymentFor(supabase, { bookingId: booking_id, orderId: order_id, isShop: !!isShop, isEdit })
+    if (cryptoPay) { paymentMethodLabel = cryptoPay.label; cardInfo = null; stripePaymentId = '' }
+
     const html = generateInvoiceHtml({
       // Dodavatel = vystavitel uložený u dokladu (nový řádek ho dostal od DB triggeru, přegenerovaný
       // si drží původního); bez snapshotu aktuální provozovatel.
@@ -1014,6 +1019,7 @@ serve(async (req) => {
       isPaid: invoice.status === 'paid' || !!invoice.paid_date,
       voucher_codes, voucherValidUntil, doorCodes, isProforma, isPaymentReceipt, isShopFinal, dpNumber, bookingNumber,
       paymentMethodLabel, cardInfo, isEdit, lang: invLang, stripePaymentIntentId: stripePaymentId,
+      cryptoRows: cryptoPay?.rows ?? null,
       gearOnly, // Výpůjčka výbavy (2026-10-23): text zadržených kódů bez ŘP (template.ts)
       variableSymbol: String(invoice.variable_symbol || numericVs).replace(/\D/g, '') || numericVs,
       dueNote: (reqDueNote && String(reqDueNote).trim()) ? String(reqDueNote).trim() : null,
