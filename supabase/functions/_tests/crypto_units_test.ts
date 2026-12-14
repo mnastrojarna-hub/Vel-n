@@ -1,0 +1,82 @@
+// ===== _tests/crypto_units_test.ts =====
+// Krypto K-2: částky (nahoru / jedinečnost / tolerance / strop vratky), rozbor uložených odpovědí poskytovatelů
+// (Esplora, Ethereum logy, TronGrid, kurzy) bez sítě, QR a veřejné údaje požadavku.
+// Spuštění: deno test -A --no-check supabase/functions/_tests/crypto_units_test.ts (QR knihovna z esm.sh)
+import { fmtCrypto, quoteAmount, refundAmount, uniqueAmount, withinTolerance } from '../_shared/crypto/math.ts'
+import { parseEsploraTxs } from '../_shared/crypto/provider-esplora.ts'
+import { parseLogs, TRANSFER_TOPIC, topicFor } from '../_shared/crypto/provider-evm.ts'
+import { parseTron } from '../_shared/crypto/provider-tron.ts'
+import { combineRates } from '../_shared/crypto/rates.ts'
+import { requestDetails } from '../_shared/crypto/request.ts'
+import { USDC_ETH, USDT_ETH, USDT_TRON } from '../_shared/crypto/assets.ts'
+
+const eq = (a: unknown, b: unknown, m = '') => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m} expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`) }
+
+Deno.test('math: částka v minci nahoru, vratka dolů se stropem, tolerance, jedinečnost', () => {
+  eq(quoteAmount(3000, 2_000_000, 6), '0.001500', 'přesně míst mince')
+  eq(quoteAmount(1000, 3_000_000, 6), '0.000334', 'nahoru (0.000333…)')
+  eq(quoteAmount(500, 23.4567, 2), '21.32', 'USDT nahoru')
+  eq(refundAmount(1000, 3_000_000, 6, '1'), '0.000333', 'vratka dolů')
+  eq(refundAmount(1000, 3_000_000, 6, '0.0002'), '0.000200', 'strop = přijato')
+  eq(withinTolerance('0.00099', '0.001', 1), true)
+  eq(withinTolerance('0.000989', '0.001', 1), false)
+  eq(uniqueAmount('21.32', 2, ['21.32', 21.33]), '21.34')
+  eq(uniqueAmount('1', 2, ['1'], 0), null)
+  eq(fmtCrypto('0.00150000', 8, 'BTC'), '0,0015 BTC')
+  eq(fmtCrypto('12.5', 2, 'USDT', 'en'), '12.5 USDT')
+})
+
+Deno.test('esplora: příchozí výstupy, potvrzení, mempool, vlastní útrata se nepočítá', () => {
+  const A = 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu'
+  const txs = [
+    { txid: 'aa', vin: [{ prevout: { scriptpubkey_address: 'bc1qother' } }], vout: [{ scriptpubkey_address: 'bc1qchange', value: 5 }, { scriptpubkey_address: A, value: 150000 }],
+      status: { confirmed: true, block_height: 800000, block_time: 1700000000 } },
+    { txid: 'bb', vin: [{ prevout: { scriptpubkey_address: 'bc1qx' } }], vout: [{ scriptpubkey_address: A, value: 1 }], status: { confirmed: false } },
+    { txid: 'cc', vin: [{ prevout: { scriptpubkey_address: A } }], vout: [{ scriptpubkey_address: A, value: 999 }], status: { confirmed: true, block_height: 800001 } },
+  ]
+  const r = parseEsploraTxs(txs, A, 800002)
+  eq(r.map((t) => [t.txid, t.idx, t.amount, t.conf, t.height]), [['aa', 1, '0.0015', 3, 800000], ['bb', 0, '0.00000001', 0, null]])
+  eq(r[0].from, 'bc1qother')
+  eq(r[0].time, '2023-11-14T22:13:20.000Z')
+  eq(parseEsploraTxs({ error: 'x' }, A, 1), [])
+})
+
+Deno.test('evm: jen Transfer z oficiálního kontraktu na naši adresu, ne odvolané logy', () => {
+  const ME = '0x1111111111111111111111111111111111111111'
+  const log = (o: Record<string, unknown>) => ({ address: USDT_ETH, topics: [TRANSFER_TOPIC, topicFor('0x2222222222222222222222222222222222222222'), topicFor(ME)],
+    data: '0x' + (12_500_000).toString(16), blockNumber: '0x' + (100).toString(16), transactionHash: '0xABC', logIndex: '0x3', ...o })
+  const r = parseLogs([log({}), log({ address: USDC_ETH }), log({ removed: true }), log({ topics: [TRANSFER_TOPIC, topicFor(ME), topicFor('0x3333333333333333333333333333333333333333')] }), log({ data: '0x0' })], USDT_ETH, ME, 111)
+  eq(r.length, 1)
+  eq([r[0].txid, r[0].idx, r[0].amount, r[0].conf, r[0].from], ['0xabc', 3, '12.5', 12, '0x2222222222222222222222222222222222222222'])
+})
+
+Deno.test('tron: jen oficiální USDT kontrakt, jen na naši adresu, potvrzení ≥ minimum', () => {
+  const ME = 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE'
+  const t = (o: Record<string, unknown>) => ({ transaction_id: 'tx1', block_timestamp: 1700000000000, from: 'TFrom', to: ME, type: 'Transfer', value: '25000000',
+    token_info: { address: USDT_TRON, decimals: 6 }, ...o })
+  const r = parseTron({ data: [t({}), t({ transaction_id: 'fake', token_info: { address: 'TFakeToken', decimals: 6 } }), t({ transaction_id: 'out', to: 'TOther' }), t({ transaction_id: 'tx1', value: '1000000' })] }, ME, 19)
+  eq(r.map((x) => [x.txid, x.idx, x.amount, x.conf]), [['tx1', 0, '25', 19], ['tx1', 1, '1', 19]])
+})
+
+Deno.test('kurzy: průměr dvou zdrojů, varování při rozdílu > 3 %, jeden zdroj, žádný', () => {
+  const r = combineRates({ bitcoin: 2_000_000, litecoin: 2000, tether: 23 }, { 'btc-bitcoin': 2_020_000, 'ltc-litecoin': 2200, 'usdc-usd-coin': 23.1 })
+  const by = Object.fromEntries(r.rows.map((x) => [x.asset, x]))
+  eq(by.btc.czk, '2010000')
+  eq(by.ltc.sources.warn, 'divergence')
+  eq(by.usdt_trc20.sources.warn, 'single')
+  eq(by.usdc_erc20.czk, '23.1')
+  eq(by.dgb, undefined)
+  eq(r.warnings.some((w) => w.startsWith('dgb')), true)
+})
+
+Deno.test('requestDetails: veřejné údaje + QR, vypršení, bez interních polí', () => {
+  const d = requestDetails({ id: 'r1', kind: 'booking', asset: 'btc', address: 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu', amount_crypto: 0.0015,
+    amount_czk: 3000, rate_czk: 2_000_000, expires_at: '2020-01-01T00:00:00Z', status: 'pending', min_confirmations: 1, chg: 'x', srv: 'y' })
+  eq(d.status, 'expired')
+  eq(d.amount_crypto, '0.001500')
+  eq(d.pay_uri, 'bitcoin:bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu?amount=0.001500')
+  eq(Array.isArray(d.qr) && d.qr.length > 20 && /^[01]+$/.test(d.qr[0]), true, 'QR matice')
+  eq('chg' in d || 'srv' in d, false, 'bez chg/srv')
+  const t = requestDetails({ id: 'r2', asset: 'usdt_trc20', address: USDT_TRON, amount_crypto: '21.32', status: 'detected' })
+  eq([t.pay_uri, t.token, t.network], [null, true, 'TRON (TRC-20)'])
+})
