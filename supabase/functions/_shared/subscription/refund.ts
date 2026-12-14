@@ -14,9 +14,29 @@ export async function paidInvoiceIds(sb: Sb, subId: string): Promise<string[]> {
   } catch { return [] }
 }
 
+/** Poznámka vratky = `[inv:<doklad> ]<chyba>[:<kód>]` — píše ji SQL a podle ní pozná opakované doručení téže platby
+ *  i důvod neobnovení (`get_my_subscription.last.not_revived.code`). Edge ji proto NIKDY nepřepisuje: do prázdné
+ *  poznámky zapíše svou, k poznámce SQL připisuje (za ` · `) jen to, co obsluha musí vědět kvůli penězům (`must`). */
+export function appendNote(old: unknown, add: string, must = true): string {
+  const cur = String(old || '').trim()
+  if (!cur) return add.slice(0, 900)
+  return (!must || !add || cur.split(' · ').includes(add) ? cur : `${cur} · ${add}`).slice(0, 900)
+}
+
+/** Rozbor poznámky vratky: doklad Stripe, chyba SQL a kód za dvojtečkou (`sub_not_revived:blocked` → kód `blocked`). */
+export function parseRefundNote(note: unknown): { invoice: string | null; error: string; code: string | null } {
+  const first = String(note || '').split(' · ')[0].trim()
+  const m = first.match(/^inv:(\S+)\s+(.*)$/)
+  const rest = m ? m[2] : first
+  const i = rest.indexOf(':')
+  return { invoice: m ? m[1] : null, error: (i < 0 ? rest : rest.slice(0, i)).trim(), code: i < 0 ? null : rest.slice(i + 1).trim() || null }
+}
+
 export async function markRefund(sb: Sb, refundId: string, status: 'sent' | 'failed', subId: string, note: string): Promise<void> {
   try {
-    await sb.from('subscription_refunds').update({ status, sent_at: status === 'sent' ? new Date().toISOString() : null, note })
+    let old: unknown = null
+    try { old = (await sb.from('subscription_refunds').select('note').eq('id', refundId).maybeSingle()).data?.note } catch { /* jen připsat */ }
+    await sb.from('subscription_refunds').update({ status, sent_at: status === 'sent' ? new Date().toISOString() : null, note: appendNote(old, note, status === 'failed') })
       .eq('id', refundId).in('status', ['pending', 'failed'])
   } catch { /* ignore */ }
   if (status === 'sent') await rpc(sb, '_sub_event', { p_sub: subId, p_type: 'refund_sent', p_data: { refund_id: refundId, auto: true },

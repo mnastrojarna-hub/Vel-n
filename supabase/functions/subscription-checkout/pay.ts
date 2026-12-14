@@ -125,7 +125,9 @@ export async function pay(ctx: Ctx): Promise<Response> {
   const asked = String(ctx.body.purpose || '')
   if (asked && !PURPOSES.has(asked)) return json({ success: false, error: 'invalid_input' }, 400)
   const dead = !['active', 'suspended', 'defaulted'].includes(String(s.status))
-  const purpose = asked || debtKind || (s.status === 'defaulted' ? 'accelerated'
+  // ukončené předplatné: dluh se jen doplácí (installments / accelerated), bez dluhu ho obnoví JEN `renewal` (FS4);
+  // co nejde, odmítne SQL svým kódem (`no_debt`, `sub_payment_overdue`, `sub_not_revived` + důvod) — jde ke klientovi beze změny
+  const purpose = asked || debtKind || (dead ? 'renewal' : s.status === 'defaulted' ? 'accelerated'
     : (s.overdue_since || s.status === 'suspended') ? 'installments' : 'renewal')
   if (!dead && method === 'card' && purpose !== 'accelerated' && s.pay_channel === 'card' && s.stripe_subscription_id) {
     // dlužná splátka / obnovení kartou: otevřený doklad Stripe na hostované stránce (zákazník může zadat jinou kartu)

@@ -3,7 +3,8 @@ import type { Row } from '../_shared/subscription/core.ts'
 import { type H, type Res } from './ctx.ts'
 import { accelerated, activated, debtPaid, dunning, installment, paymentFailed, renewalCharge, renewalPaid, renewed, resend, suspended, upgraded } from './pay-events.ts'
 import { autoRenewOff, autoRenewOn, conflict, ended, lateRefund, refundSent, renewalNotice, renewalStop, renewalUnstop, replaced, staffOnly, withdrawn } from './life-events.ts'
-import { nextPlanSet, revived, switchRequest } from './sync-events.ts'
+import { cardLost, nextPlanSet, revived, switchRequest } from './sync-events.ts'
+import { cryptoPartial, renewalShortfall, stripeVoid, switchUnbound, tickError } from './staff-events.ts'
 
 export async function dispatch(h: H, e: Row): Promise<Res> {
   const d = (e.data || {}) as Row
@@ -34,12 +35,22 @@ export async function dispatch(h: H, e: Row): Promise<Res> {
     case 'next_plan_set': return await nextPlanSet(h)
     case 'switch_monthly_request': return await switchRequest(h)
     case 'billing_set': return d.needs_card === true ? await switchRequest(h) : await nextPlanSet(h)
+    case 'card_lost': return await cardLost(h, e)
     case 'resend_contract': return await resend(h, 'contract')
     case 'resend_confirmation': return await resend(h, 'confirmation')
     case 'resend_payment_request': return await resend(h, 'payment_request')
     case 'late_payment_refund': return await lateRefund(h, e)
     case 'refund_sent': return await refundSent(h, d)
     case 'order_paid_failed': return await staffOnly(h, e, 'Platba objednávky předplatného se nepromítla — zkontrolujte')
-    default: return 'ok'          // early_start, card_bound, card_lost, staff_alert… — bez e-mailu (stav vidí zákazník ve správě)
+    case 'refund_crypto_partial': return await cryptoPartial(h, e)
+    case 'tick_error': return await tickError(h, e)
+    case 'renewal_shortfall': return await renewalShortfall(h, e)
+    case 'switch_unbound': return await switchUnbound(h, e)
+    case 'stripe_void_invoice': return await stripeVoid(h, e)
+    // vědomě bez kroku: kroky ve Stripe dělá webhook hned při vazbě karty (switch_bound, card_bound), stav vidí zákazník
+    // ve správě (early_start), ostatní jsou jen záznam (SQL je posílá bez `notify`, sem běžně nedojdou)
+    case 'switch_bound': case 'card_bound': case 'early_start': case 'payment_reversed': case 'not_revived':
+    case 'refund_crypto_linked': case 'staff_alert': return 'ok'
+    default: return 'ok'          // neznámý typ nikdy nezůstane ve frontě (žádné opakování, žádné upozornění)
   }
 }

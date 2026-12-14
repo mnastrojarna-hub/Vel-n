@@ -7,6 +7,7 @@ Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'svc')
 Deno.env.set('STRIPE_SECRET_KEY', Deno.env.get('STRIPE_SECRET_KEY') || 'sk_test_dummy')
 import { bookingPaidBySubscription, refundCardPaidOverSubscription, refundNotRevivedBooking } from '../_shared/subscription/paid-over.ts'
 import { subOrderOutcome } from '../_shared/subscription/orders.ts'
+import { parseRefundNote } from '../_shared/subscription/refund.ts'
 import { BUILTIN_CONTRACT_HTML, contractVars, fillContract } from '../_shared/subscription/contract.ts'
 import { subscriberDeliveryAfterCreate, subscriptionFaq, subscriptionPromptBlock } from '../_shared/subscription/public-info.ts'
 import { isSubOrder, subNotRevived, subOrderCardCheckout, subOrderGate, subOrderRefusal } from '../process-payment/sub-order-card.ts'
@@ -78,7 +79,7 @@ Deno.test('C2: sub_not_revived u rezervace — PI se uloží, vratka celé čás
     const m = posts.find((p) => p.url.includes('/send-email'))!
     eq([String(m.body.subject).includes('vratka pozdní platby se nepodařila'), String(m.body.idempotency_key).startsWith('sub-notrev-' + B1)], [true, true])
     const res = subNotRevived({ success: false, error: 'sub_not_revived', code: 'sub_ended', refund_dispatched: true }, B1)
-    eq([res.status, await res.json()], [409, { success: false, error: 'sub_not_revived', code: 'sub_not_revived', reason: 'sub_ended', booking_id: B1, refund_dispatched: true }])
+    eq([res.status, await res.json()], [409, { success: false, error: 'sub_not_revived', code: 'sub_not_revived', reason: 'sub_ended', booking_id: B1, refund_dispatched: true, new_status: 'cancelled' }])
   } finally { restore() }
 })
 
@@ -114,8 +115,30 @@ Deno.test('C2: výsledek zaplacené objednávky — applied / revived / not_revi
   eq([(await subOrderOutcome(d, O1))!.state, await subOrderOutcome(d, 'o2')], ['applied', null])
   d.rows('subscription_events').push({ id: 1, subscription_id: 's1', type: 'revived', data: { order_id: O1 } })
   eq((await subOrderOutcome(d, O1))!.state, 'revived')
-  d.rows('subscription_refunds').push({ id: 'r1', order_id: O1, status: 'pending', reason: 'late_payment', note: 'sub_ended' })
-  eq([(await subOrderOutcome(d, O1))!.state, (await subOrderOutcome(d, O1))!.code], ['not_revived', 'sub_ended'])
+  // přeplatek (`overpayment`) není „neobnoveno“ (FS6b); odmítnutá platba ano — důvod je až ZA dvojtečkou poznámky (FS6a)
+  d.rows('subscription_refunds').push({ id: 'r0', order_id: O1, status: 'pending', reason: 'overpayment', note: 'revive_overpaid' })
+  eq((await subOrderOutcome(d, O1))!.state, 'revived')
+  d.rows('subscription_refunds').push({ id: 'r1', order_id: O1, status: 'pending', reason: 'late_payment', note: 'sub_not_revived:blocked' })
+  const no = (await subOrderOutcome(d, O1))!
+  eq([no.state, no.error, no.code], ['not_revived', 'sub_not_revived', 'blocked'])
+  // zdroj pravdy = výsledek zapsaný SQL na objednávku (`_sub_order_apply` → subscription_meta.applied / result)
+  const o = d.rows('shop_orders')[0]
+  o.subscription_meta = { plan: 'start', applied: false, result: { success: false, error: 'sub_not_revived', code: 'auto_renew_off', refund_id: 'r1' } }
+  eq(await subOrderOutcome(d, O1), { subscription_id: 's1', purpose: 'renewal', state: 'not_revived', error: 'sub_not_revived', code: 'auto_renew_off' })
+  o.subscription_meta = { applied: false, result: { success: false, error: 'renewal_already_paid', refund_id: 'r2' } }
+  eq(await subOrderOutcome(d, O1), { subscription_id: 's1', purpose: 'renewal', state: 'not_revived', error: 'renewal_already_paid', code: null })
+  o.subscription_meta = { applied: true, result: { success: true, revived: true, status: 'active' } }
+  d.rows('subscription_events').length = 0
+  eq((await subOrderOutcome(d, O1))!.state, 'revived')
+  o.subscription_meta = { applied: true, result: { success: true, renewal_paid: true, revived: false } }
+  eq((await subOrderOutcome(d, O1))!.state, 'applied')
+  o.subscription_meta = { applied: false, result: { success: false, error: 'not_found' } }                  // SQL platbu nezapsalo ani nevrátilo
+  eq([(await subOrderOutcome(d, O1))!.state, (await subOrderOutcome(d, O1))!.error], ['unknown', 'not_found'])
+  // první koupě se „obnovením“ nenazývá, ani když šla cestou obnovy vypršelé koupě
+  Object.assign(o, { subscription_purpose: 'annual', subscription_meta: { applied: true, result: { success: true, revived: true } } })
+  eq((await subOrderOutcome(d, O1))!.state, 'applied')
+  eq([parseRefundNote('inv:in_1 sub_not_revived:withdrawn · Stripe vratka 100 Kč'), parseRefundNote('renewal_already_paid'), parseRefundNote(null)],
+    [{ invoice: 'in_1', error: 'sub_not_revived', code: 'withdrawn' }, { invoice: null, error: 'renewal_already_paid', code: null }, { invoice: null, error: '', code: null }])
   const old = new FakeDb({ shop_orders: [{ id: O1 }] }); old.missingCols.add('subscription_id')
   eq(await subOrderOutcome(old, O1), null)
 })

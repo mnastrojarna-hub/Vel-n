@@ -12,6 +12,7 @@ import { adminNotice } from '../_shared/subscription/mail.ts'
 import type { StripeLike } from '../_shared/subscription/stripe.ts'
 import { loadCfg, makeCtx, type Res } from './ctx.ts'
 import { dispatch } from './dispatch.ts'
+import { sweepOrderSessions } from '../_shared/subscription/order-sessions.ts'
 
 export const MAX_ATTEMPTS = 5
 const PAGE = 100
@@ -93,6 +94,9 @@ export async function runCron(sb: Sb, stripe: StripeLike | null, o: RunOpts = {}
     }
     if (rows.length < PAGE) break
   }
-  if (out.length) await subLog(sb, 'cron_run', 'ok', { run: runId, events: out.slice(0, 200), more })
+  // úklid: otevřené platební stránky Stripe zrušených objednávek předplatného (FK3) — jen když zbyl čas
+  let swept = 0
+  if (!more && now() - started < budget) { try { swept = await sweepOrderSessions(sb, stripe, { nowMs: now() }) } catch { /* příště */ } }
+  if (out.length || swept) await subLog(sb, 'cron_run', 'ok', { run: runId, events: out.slice(0, 200), more, swept })
   return { success: true, processed, events: out, more }
 }

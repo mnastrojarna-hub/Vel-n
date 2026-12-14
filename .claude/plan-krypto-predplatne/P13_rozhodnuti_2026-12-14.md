@@ -328,6 +328,43 @@ FK4. **Krypto vratka předplatného nepokrytá kryptem.** Když `crypto_refund_o
      kryptem založit nejde), zbytek se NESMÍ ztratit: zůstane jako otevřená vratka předplatného k ručnímu vyřízení
      převodem (viditelná ve Velínu ve vratkách předplatného + upozornění obsluze, s částkou krypto části a zbytku).
 
+### F-edge 2 — co edge k F-K potřebuje od SQL (doplnil agent edge funkcí, 2026-12-14)
+Vše nepovinné: bez toho edge dělá totéž jinou cestou (popsáno u každého bodu).
+
+FE16. (FK2) `subscription_card_lost` má zapsat událost `card_lost` s `notify:true`, daty `{stripe_subscription, reason}`
+    a klíčem `card_lost:<stripe předplatné>` (`_sub_event`). Dokud ji nezapisuje, zapíše ji webhook sám týmž klíčem
+    (jedna událost); zapíše-li ji SQL jiným klíčem, cron druhý e-mail k téže ztrátě do 24 h nepošle. Cron posílá
+    e-mail `subscription_card_lost` (proměnné `plan_name`, `paid_until` = `subscriptions.paid_until`, jinak `ends_at`,
+    `first_name`, `manage_url`) jen předplatnému `active` / `suspended` s `billing='monthly'` nebo
+    `next_billing='monthly'`; u měsíčního ne, když `stripe_subscription_id` už ukazuje na jiné Stripe předplatné
+    (karta zadaná znovu). Šablona: `sql-navrhy/p16b_email_templates_2.sql`.
+FE17. (FK3) Úklid čte `shop_orders` (`status='cancelled'`, `payment_status='pending'`, `subscription_purpose` vyplněný,
+    `stripe_session_id` začíná `cs_`, `cancelled_at` do 26 h zpět) a značí hotové do `shop_orders.subscription_meta`
+    klíči `session_closed` (čas) a `session_result` (`expired` | `gone`) — SQL tyto dva klíče nesmí mazat (ostatní
+    klíče `subscription_meta`, např. `plan`, edge zachovává). Objednávka zrušená SQL má mít vyplněné `cancelled_at`.
+    Závod (platba zrušené objednávky přesto projde): SQL při potvrzení objednávky platbu odmítne a založí
+    `subscription_refunds` s `order_id` + událost `late_payment_refund {refund_id}` (dnešní `_sub_late_refund`) —
+    cron kartu vrací hned z `shop_orders.stripe_payment_intent_id` (klíč idempotence = id vratky).
+FE18. (FK4) Nepokrytá krypto vratka — edge zapisuje do `subscription_refunds` službou (service role) přímo:
+    - krypto část: původní řádek — `crypto_refund_id` = id první krypto vratky, `amount` SNÍŽENÁ na krytou část,
+      `note`; `method` zůstává `crypto`, `status` `pending` (uzavře ho potvrzení odeslání ve Finance → Krypto, F6);
+    - zbytek: NOVÝ řádek `{subscription_id, reason:<stejný>, amount:<uncovered_czk>, method:'bank',
+      status:'pending', order_id:<stejné>, note:'zbytek krypto vratky <id původního řádku> — kryptem X Kč, převodem
+      zbývá Y Kč'}`, `credit_note_id` NULL (dobropis zůstává na původním řádku);
+    - krypto vratku nejde založit vůbec: původní řádek `method` → `'bank'`, `status` zůstává `pending`, `note`.
+    SQL proto nesmí mít pravidlo, které by službě zakázalo UPDATE `amount` / `method` / `note` / `crypto_refund_id`
+    otevřeného řádku nebo INSERT řádku (hodnoty jsou z povolených výčtů p01: method `card|bank|crypto`, status
+    `pending|sent|failed|cancelled`). `crypto_refund_open` se volá po objednávkách zaplacených kryptem
+    (`p_order_id`, `p_amount_czk` = zbývající částka) a čte se `uncovered_czk` / `covered_czk`; zbytek pod 1 Kč
+    se neřeší. Upozornění obsluze nese celek, krypto část i zbytek (jednou na vratku — `staff_alert`
+    `alert:crypto_uncovered:<id vratky>`).
+FE19. (FK1) `rebind_card`: odpověď `{success, checkout_url, url, session_id, first_charge_date, first_amount,
+    charge_now}`; vazbu zapisuje `subscription_bind_card(p_id, p_stripe_customer, p_stripe_subscription)` z
+    `checkout.session.completed` i z prvního zaplaceného dokladu nového Stripe předplatného (metadata
+    `mg_purpose:'rebind_card'`) — funkce musí u měsíčního předplatného přepsat `stripe_subscription_id` na nové a
+    snést opakované volání. První doklad nové karty zapisuje edge jako běžnou splátku
+    (`subscription_record_payment` kind `installment`, po 12. splátce `renewal`).
+
 ### F-SQL (doplnil agent SQL, kolo 2, 2026-12-14)
 Úplný kontrakt kola 2 je v `P12c_sql_api_kolo2.md`, pořadí souborů a důkaz čisté aplikace v
 `sql-navrhy/PORADI_MIGRACI.md`, zkoušky v `sql-navrhy/test_vysledky.md` (295 OK / 0 FAIL). Tady jen to, co se liší od
@@ -369,3 +406,36 @@ FS10. **Po nezávislé kontrole (P12c §10):** nový sloupec `bookings.subscript
      `admin_subscription_update` → `invalid_input` + `field` + `reason`, při odmítnutí se nezapíše nic;
      řádek vratky předplatného v `admin_open_refunds()` nese `crypto_part_czk`, `crypto_sent_czk`, `remainder_czk`;
      auditní událost `admin_mark_paid_refused`.
+
+### F-edge 3 — edge srovnaná s finálním SQL (doplnil agent edge funkcí, 2026-12-14)
+FG1. **Poznámka vratky patří SQL.** Edge poznámku `subscription_refunds.note` zapsanou SQL nikdy nepřepisuje (SQL podle
+     `inv:<id> ` pozná opakované doručení a z části za dvojtečkou bere `last.not_revived.code`). Do prázdné poznámky
+     zapíše svou; k poznámce SQL připíše za ` · ` jen chybu vratky kartou (`markRefund` se stavem `failed`).
+FG2. **`order_status` u neobnovené platby** vrací HTTP 409 `{success:false, error:<chyba SQL>, code:<chyba SQL>,
+     reason:<kód za dvojtečkou | null>, state:'not_revived', refund:true}`. Zdroj = `shop_orders.subscription_meta.result`
+     (zapisuje `_sub_order_apply`), nouzově řádek `subscription_refunds` s `reason IN ('late_payment','duplicate')`
+     (přeplatek `overpayment` není „neobnoveno“). `revived` se u účelu `annual` nehlásí.
+FG3. **FE18 neplatí** (nahrazeno finálním SQL): řádek vratky se nedělí a částka se nemění. K jednomu řádku patří jedna
+     krypto vratka (první zaplacená krypto objednávka, u které jde založit); vazbu zapisuje
+     `subscription_refund_set_crypto(p_refund_id, p_crypto_refund_id)` (bez funkce přímý zápis `crypto_refund_id`).
+     Nejde-li krypto vratka založit, řádek zůstává `pending` s `method='bank'`. Zbytek po částečné krypto vratce hlídá
+     SQL: nechá řádek `pending` a zapíše `refund_crypto_partial` → edge pošle obsluze jedno upozornění (celkem /
+     kryptem / zbývá převodem); když je řádek mezitím uzavřený, neposílá nic.
+FG4. **Vratka / reklamace mimo systém:** `subscription_payment_reversed` se volá ZVLÁŠŤ pro každou cizí vratku platby
+     (`p_ref` = `re_…`, `p_amount` = její částka; reklamace `dp_…`). `already:true` → nic. Obsluha jedno upozornění na
+     `p_ref`. Zákazník dostane krátký e-mail `subscription_payment_reversed` (šablona v p16b, záložní text 8 jazyků)
+     jen po `action` ∈ `installment_unpaid | renewal_unpaid | debt` — právě jednou (klíč = předplatné + `p_ref`);
+     po `own_refund_settled` a `recorded` e-mail nejde.
+FG5. **Zánik Stripe předplatného:** webhook volá `subscription_card_lost` vždy; `ignored:true` / `success:false` → nic
+     (jen záznam). E-mail zákazníkovi jde z události `card_lost`, kterou zapisuje SQL: `which='current'` a
+     `'next_period'` e-mail „zadejte kartu znovu“, `'previous'` jen upozornění obsluze. Webhook vlastní událost
+     zapisuje jen proti SQL, které `which` nevrací.
+FG6. **Nové větve dispatcheru:** `refund_crypto_partial`, `tick_error`, `renewal_shortfall` (upozornění obsluze jednou),
+     `switch_unbound` (Stripe předplatné z `data.stripe_subscription_id` se zastaví se značkou `mg_stop`),
+     `stripe_void_invoice` (otevřené doklady Stripe se označí „zaplaceno mimo“ se značkou `mg_oob`, vyjmenované
+     `invoice_ids` se zneplatní). Vědomě bez kroku: `switch_bound`, `card_bound`, `early_start`, `payment_reversed`,
+     `not_revived`, `refund_crypto_linked`, `staff_alert`; neznámý typ = hotovo (žádné opakování, žádné upozornění).
+FG7. **Pro SQL (nálezy):** (a) `get_my_subscription.last.not_revived.code` bere z poznámky vše za dvojtečkou — poznámka,
+     ke které SQL samo připsalo (` · krypto vratka odeslána, zbývá …`), dá kód i s tímto textem; řez má končit
+     na ` · ` (`split_part(…, ' · ', 1)` před rozborem). (b) `PORADI_MIGRACI.md` uvádí u `p16b` 2623 bajtů; soubor má
+     po doplnění šablon `subscription_card_lost` a `subscription_payment_reversed` 5168 bajtů.

@@ -24,7 +24,8 @@ export async function orderCheckout(ctx: Ctx, subId: string, purpose: string, pl
   }
   if (r.error) return json({ success: false, error: 'internal_error' }, 500)
   const d = r.data || {}
-  if (d.success !== true) return json({ ...extra, success: false, error: String(d.error || 'failed') }, 409)
+  // odmítnutí SQL jde ke klientovi beze změny (kód v `error`; důvod neobnovení `sub_not_revived` v `reason`)
+  if (d.success !== true) return json({ ...extra, success: false, error: String(d.error || 'failed'), ...(d.code != null ? { reason: String(d.code) } : {}) }, 409)
   const { data: o } = await sb.from('shop_orders').select('*').eq('id', d.order_id).maybeSingle()
   if (!o) return json({ success: false, error: 'order_not_found' }, 500)
   const origin = String(body.origin || '')
@@ -56,7 +57,10 @@ export async function orderCheckout(ctx: Ctx, subId: string, purpose: string, pl
 }
 
 /** `order_status {order_id}` — stav objednávky předplatného po návratu z platby (klient ho nikdy neodvozuje z adresy).
- *  `state`: pending | applied | revived | not_revived | unknown | cancelled; u `not_revived` i `error:'sub_not_revived'`. */
+ *  `state`: pending | applied | revived | not_revived | unknown | cancelled. `not_revived` = platbu nešlo použít a vrací
+ *  se: 409 s kódem SQL v `error` / `code` (`sub_not_revived`, `duplicate`, `no_debt`, `nothing_to_pay`, `amount_too_low`,
+ *  `renewal_already_paid`, `upgrade_amount_mismatch`…) a u `sub_not_revived` s důvodem v `reason` (`blocked`, `withdrawn`,
+ *  `cancelled_by_staff`, `other_subscription`, `plan_gone`, `auto_renew_off`, `sales_closed`). */
 export async function orderStatus(ctx: Ctx): Promise<Response> {
   const id = String(ctx.body.order_id || '')
   if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ success: false, error: 'invalid_input' }, 400)
@@ -66,6 +70,9 @@ export async function orderStatus(ctx: Ctx): Promise<Response> {
   if (o.payment_status !== 'paid') return json({ success: true, ...base, state: o.status === 'cancelled' ? 'cancelled' : 'pending' })
   const out = await subOrderOutcome(ctx.sb, id)
   const state = out?.state || 'unknown'
-  if (state === 'not_revived') return json({ success: false, error: 'sub_not_revived', code: 'sub_not_revived', reason: out?.code ?? null, ...base, state, refund: true }, 409)
+  if (state === 'not_revived') {
+    const error = out?.error || 'sub_not_revived'
+    return json({ success: false, error, code: error, reason: out?.code ?? null, ...base, state, refund: true }, 409)
+  }
   return json({ success: true, ...base, state, revived: state === 'revived' })
 }
