@@ -8,6 +8,7 @@ const KIND_TEXT = {
   card_pending: 'vratka na kartu — zpracovává Stripe',
   undecided: 'zrušená zaplacená — rozhodněte „s vratkou / bez vratky“',
   overpaid: 'přeplatek k vrácení',
+  subscription: 'vratka předplatného (Předplatné → Vratky)',
 }
 
 export function refundAmountText(r) {

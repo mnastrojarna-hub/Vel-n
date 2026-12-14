@@ -12,6 +12,7 @@ import ExportBar from '../components/ui/ExportBar'
 import BannerEditor from './DashboardBannerEditor'
 import KioskAlertsBanner from '../components/KioskAlertsBanner'
 import RefundsDueBanner from '../components/RefundsDueBanner'
+import SubAlertsBanner from './subscriptions/SubAlertsBanner'
 import { useKioskAlerts } from '../hooks/useKioskAlerts'
 import { isGearBooking } from '../lib/bookingKind'
 import {
@@ -204,6 +205,7 @@ export default function Dashboard() {
       <KioskAlertsBanner alerts={kioskAlerts.alerts} onAck={kioskAlerts.reload} onOpenBranch={id => nav(`/pobocky?branch=${id}&tab=4`)} />
       {/* nevyřízené vratky všech způsobů platby (admin_open_refunds; bez SQL se nezobrazí) — K4 §3 */}
       <RefundsDueBanner onOpen={nav} />
+      <SubAlertsBanner onOpen={nav} />
       {/* tablet (640–1023 px): dlaždice v mřížce 3 + 3 místo 4 + 2 roztažených; telefon = flex-wrap (2 vedle sebe) */}
       <div className="flex gap-3.5 mb-5 flex-wrap sm:max-lg:grid sm:max-lg:grid-cols-3">
         {clickable('/flotila', <Stat icon="🏍️" label="Aktivní motorky" value={`${data.activeMotos}/${data.totalMotos}`} sub={`Ø využití ${data.utilization}%`} />)}

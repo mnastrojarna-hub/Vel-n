@@ -10,7 +10,7 @@ const days = (d) => Math.max(0, Math.floor((Date.now() - Date.parse(d)) / 864000
 // Bez tlačítka „Potvrdit“: zmizí až skutečným vyřízením. Bez SQL (admin_open_refunds) nic nevykreslí.
 export default function RefundsDueBanner({ onOpen }) {
   const open = useOpenRefunds()
-  const items = open.available ? open.rows.filter(r => isUrgent(r) && (r.booking_id || r.order_id)) : []
+  const items = open.available ? open.rows.filter(r => isUrgent(r) && (r.booking_id || r.order_id || r.subscription_id)) : []
   const ids = [...new Set(items.map(r => r.booking_id).filter(Boolean))]
   const key = ids.join(',')
   const [names, setNames] = useState({})
@@ -38,9 +38,9 @@ export default function RefundsDueBanner({ onOpen }) {
         {sorted.slice(0, MAX_ROWS).map((r, i) => (
           <div key={`${r.kind}:${r.booking_id || r.order_id}:${i}`} className="flex items-center gap-x-2 gap-y-0.5 flex-wrap lg:rounded-btn max-lg:rounded-xl"
             style={{ background: '#fff', padding: '6px 10px', fontSize: 13, color: '#1a2e22' }}>
-            <button onClick={() => onOpen(r.booking_id ? `/rezervace/${r.booking_id}` : '/finance')} className="font-extrabold underline cursor-pointer border-none p-0 max-lg:py-1.5"
+            <button onClick={() => onOpen(r.booking_id ? `/rezervace/${r.booking_id}` : r.kind === 'subscription' ? `/predplatne?tab=Vratky&id=${r.subscription_id}` : '/finance')} className="font-extrabold underline cursor-pointer border-none p-0 max-lg:py-1.5"
               style={{ background: 'none', color: '#b91c1c' }}>
-              {r.booking_id ? (names[r.booking_id] || `Rezervace #${String(r.booking_id).slice(-8).toUpperCase()}`) : `Objednávka #${String(r.order_id).slice(-8).toUpperCase()}`}
+              {r.booking_id ? (names[r.booking_id] || `Rezervace #${String(r.booking_id).slice(-8).toUpperCase()}`) : r.kind === 'subscription' ? 'Předplatné' : `Objednávka #${String(r.order_id).slice(-8).toUpperCase()}`}
             </button>
             {refundAmountText(r) && <span className="font-bold">{refundAmountText(r)}</span>}
             <span style={{ color: '#6b8c7a' }}>· {refundKindText(r)}</span>

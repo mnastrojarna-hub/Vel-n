@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button'
 import { logAudit } from './bookingMessageHelpers'
 import PickupReadiness from './PickupReadiness'
 import { isGearBooking, bookingBranchType, gearSizeSummary } from '../../lib/bookingKind'
+import { isDeliverySide } from './protocolPrefill'   // přistavení i z webu (metoda 'store' + adresa) — P11b 6.6
 
 // Rychlé odbavení kódem motorky (záložka Velín): operátor nemusí hledat, kdo
 // přijel — začne 6místným kódem k motorce, který zákazník nadiktuje. Podle kódu
@@ -37,7 +38,7 @@ function BookingSummaryBox({ b }) {
         : <>{b.motorcycles?.model || '—'}{b.motorcycles?.spz ? ` (${b.motorcycles.spz})` : ''}</>}
       <div className="mt-1" style={{ color: '#64748b' }}>
         {bookingNo(b.id)} · {fmtDay(b.start_date)} – {fmtDay(b.end_date)}
-        {b.pickup_method === 'delivery' ? ` · 🚚 ${b.pickup_address || 'na adresu'}` : br?.name ? ` · 🏍️ ${br.name}` : ''}
+        {isDeliverySide(b.pickup_method, b.pickup_address) ? ` · 🚚 ${b.pickup_address || 'na adresu'}` : br?.name ? ` · 🏍️ ${br.name}` : ''}
         {br?.type ? ` (${br.type})` : ''}
       </div>
     </div>
