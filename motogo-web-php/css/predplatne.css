@@ -1,0 +1,58 @@
+/* MotoGo24 Předplatné — stránka /predplatne; tisk = informační leták (P7). */
+.sub-page .ccontent{text-align:left}
+.sub-hero{text-align:center;padding:1.5rem 0 1rem}
+.sub-hero h1{margin:0 0 .6rem}
+.sub-lead{font-size:1.15rem;max-width:760px;margin:0 auto .8rem}
+.sub-closed{max-width:760px;margin:1rem auto;padding:1rem 1.25rem;border-radius:14px;background:#fffbea;border:1px solid #f4c76b;text-align:center}
+.sub-closed h2{margin:0 0 .4rem;font-size:1.2rem}
+.sub-sec{margin:2rem 0}
+.sub-sec h2{color:#0f3d2e}
+.sub-steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
+.sub-steps li{padding:1rem;border:1px solid #d4e8e0;border-radius:14px;background:#fff}
+.sub-steps span{display:inline-flex;width:32px;height:32px;border-radius:50%;background:#74fb71;color:#0a1f14;font-weight:800;align-items:center;justify-content:center}
+.sub-steps h3{margin:.5rem 0 .3rem;font-size:1.05rem}
+.sub-toggle{display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center;margin:0 0 1rem}
+.sub-toggle label{padding:.45rem 1rem;border:1px solid #c7d7cf;border-radius:20px;cursor:pointer;font-weight:600}
+.sub-toggle label:has(input:checked){background:#0f3d2e;color:#fff;border-color:#0f3d2e}
+.sub-toggle input{position:absolute;opacity:0;pointer-events:none}
+.sub-toggle label:focus-within{outline:2px solid #1a8a4a;outline-offset:2px}
+.sub-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem}
+.sub-plan{position:relative;padding:1.4rem 1.2rem;border:1px solid #d4e8e0;border-radius:18px;background:#fff;display:flex;flex-direction:column}
+.sub-plan--pop{border:2px solid #1a8a4a;box-shadow:0 10px 30px rgba(15,61,46,.12)}
+.sub-pop{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:#1a8a4a;color:#fff;font-size:.75rem;font-weight:700;padding:.2rem .7rem;border-radius:20px;white-space:nowrap}
+.sub-plan h3{margin:0 0 .2rem}
+.sub-tag{color:#4b5563;margin:0 0 .6rem}
+.sub-price{font-size:1rem;margin:0 0 .6rem}
+.sub-price strong{font-size:1.6rem;color:#0f3d2e}
+.sub-price small{display:block;color:#14643a;font-weight:600}
+.sub-feat{padding-left:1.1rem;margin:0 0 1rem;line-height:1.5;flex:1}
+.sub-soldout{font-weight:700;color:#9b1c1c}
+.sub-all,.sub-annual-note{text-align:center;color:#4b5563;font-size:.92rem}
+.sub-tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.sub-table{width:100%;border-collapse:collapse;min-width:520px;font-size:.92rem}
+.sub-table th,.sub-table td{padding:.55rem .5rem;border-bottom:1px solid #e3ece7;text-align:left;vertical-align:top}
+.sub-table thead th{background:#f0f7f3;color:#0f3d2e}
+.sub-yes{color:#14643a;font-weight:700}.sub-no{color:#9aa4ab}
+.sub-strip{margin:.6rem 0}
+.sub-cells{display:flex;flex-wrap:wrap;gap:3px;margin-top:.3rem}
+.sub-cells i,.sub-legend i{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:middle}
+.sub-legend i{margin:0 .25rem 0 .6rem}
+i.r{background:#1a8a4a}i.p{background:#d0d7dc}i.a{background:#74fb71}
+.sub-good{line-height:1.6;padding-left:1.2rem}
+.sub-which p{margin:.4rem 0}
+.sub-final{text-align:center;padding:1.5rem;border-radius:18px;background:#0f3d2e;color:#fff;margin:2rem 0}
+.sub-final h2{color:#74fb71}
+.sub-print-only{display:none}
+@media print{
+  header,footer,nav,.breadcrumb,.sub-noprint,.sub-print,.sub-toggle,.sub-buy,.btn,.cookie-bar,#cookie-banner{display:none!important}
+  .sub-print-only{display:block}
+  body{background:#fff;color:#000;font-size:11pt}
+  .sub-final{background:none;color:#000;border:1px solid #000}
+  .sub-final h2{color:#000}
+  .sub-plan,.sub-steps li{break-inside:avoid}
+  .sub-break{break-before:page}
+  .sub-price span[hidden]{display:inline!important}
+  .sub-price span[data-b="annual"]::before{content:" / "}
+  .sub-annual-note{display:block!important}
+  i.r,i.p,i.a{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

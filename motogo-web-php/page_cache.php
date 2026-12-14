@@ -50,6 +50,7 @@ function _pageCacheSkipPath($path) {
     $skipPrefixes = [
         '/rezervace', '/potvrzeni', '/kosik', '/checkout', '/upravit-rezervaci',
         '/cms', '/api/', '/order-confirm', '/.well-known/', '/pujceni-obleceni', '/vratka-krypto',
+        '/predplatne', '/moje-predplatne', '/podminky-predplatneho',
     ];
     foreach ($skipPrefixes as $p) {
         if ($path === $p || strpos($path, $p) === 0) return true;

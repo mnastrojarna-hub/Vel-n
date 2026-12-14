@@ -107,6 +107,9 @@ $static = [
     ['loc' => '/mapa-stranek',           'priority' => '0.4',  'changefreq' => 'monthly'],
     ['loc' => '/partneri',               'priority' => '0.6',  'changefreq' => 'monthly'],
 ];
+// Předplatné: jen při otevřeném prodeji (přepínač subscription_web + nabídka ze serveru)
+require_once __DIR__ . '/subscription.php';
+if (subSalesOpen()) $static[] = ['loc' => '/predplatne', 'priority' => '0.8', 'changefreq' => 'monthly'];
 
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
 echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'

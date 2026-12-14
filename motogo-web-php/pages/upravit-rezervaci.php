@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../bank-qr.php'; // doplatek úpravy QR kódem / převodem
 require_once __DIR__ . '/../crypto-pay.php'; // doplatek úpravy kryptoměnou (skrytý, dokud ho Velín nezapne)
+require_once __DIR__ . '/../subscription.php'; // výpůjčky z předplatného (bez SQL předplatného nic)
 
 // ===== MotoGo24 Web PHP — Upravit rezervaci =====
 // PHP renderuje shell + i18n payload, JS řeší login + edit/cancel/extend/shorten flow.
@@ -322,7 +323,7 @@ if (typeof MG.t !== "function") {
 <script src="' . assetUrl('/js/pages-rezervace-selfservice.js') . '"></script>
 ' . bankQrAssets() . '
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-bank.js') . '"></script>
-' . cryptoPayAssets(['/js/pages-upravit-rezervaci-crypto.js'], isset($_GET['crypto_pay'])) . '
+' . cryptoPayAssets(['/js/pages-upravit-rezervaci-crypto.js'], isset($_GET['crypto_pay'])) . subHookAssets(['/js/subscription-edit.js', '/js/subscription-edit-term.js']) . '
 <script>
 (function(){
   function tryInit(){

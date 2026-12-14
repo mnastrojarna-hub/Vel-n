@@ -6,6 +6,7 @@ require_once __DIR__ . '/i18n.php';
 require_once __DIR__ . '/i18n_currency.php';
 require_once __DIR__ . '/layout-ld.php';
 require_once __DIR__ . '/layout-banner.php';
+require_once __DIR__ . '/subscription.php';
 
 // Menu struktura — labels jsou klíče i18n, route zůstává stejná napříč jazyky.
 // `tc()` obalí text spanem `data-cms-key="web.layout.<key>"` jen pro adminy
@@ -68,7 +69,8 @@ function getMenuItems() {
         // Pobočky (majitel 2026-11-26: místo zrušených Oblastí) — podmenu s oběma
         // pobočkami a SEO stránkami „Motopůjčovna Brno / Vysočina“ (jen česky).
         ['label' => tc('menu.branches'), 'route' => '/pobocky', 'children' => menuBranchChildren()],
-        ['label' => tc('menu.vouchers'), 'route' => '/poukazy', 'highlight' => true],
+        // Předplatné (subscription.php): při otevřeném prodeji „Poukazy a předplatné“ s podmenu, jinak beze změny
+        subMenuVouchers(['label' => tc('menu.vouchers'), 'route' => '/poukazy', 'highlight' => true]),
         // Půjčení samotné výbavy bez motorky (2026-10-22) — hned vedle poukazů
         ['label' => tc('menu.gearRental'), 'route' => '/pujceni-obleceni'],
         // E-shop je v menu dočasně skrytý (zadání majitele 2026-10-01) — vrátí se

@@ -1,0 +1,126 @@
+/* MotoGo24 Předplatné — Spravovat předplatné (/moje-predplatne): přehled z get_my_subscription('web').
+   Akce (vyšší tarif, obnovení, odstoupení, platby …) vykresluje a obsluhuje subscription-manage-actions.js
+   (S.mgActionsHtml / S.mgBind). Funguje i při vypnutém prodeji — stávající předplatitel spravuje vše. */
+(function (w, d) {
+  var S = w.MGSub, root = d.getElementById('sub-manage');
+  if (!S || !root) return;
+  var esc = S.esc;
+
+  function row(label, value) {
+    return value === '' || value == null ? '' : '<tr><th scope="row">' + esc(label) + '</th><td>' + esc(value) + '</td></tr>';
+  }
+  function bookingsHtml(m) {
+    var b = m.bookings || [];
+    if (!b.length) return '<p class="sub-note">' + esc(S.t('m_no_bookings')) + ' <a href="/rezervace">' + esc(S.t('b_book')) + '</a></p>';
+    return '<ul class="sub-blist">' + b.map(function (x) {
+      var conf = x.conflict ? '<div class="sub-refusal"><p class="sub-why">' + esc(S.t('m_conflict')) + '</p><div class="sub-btns">' +
+        '<a class="btn btngreen-small" href="/upravit-rezervaci?edit_booking=' + esc(x.id) + '">' + esc(S.t('b_move')) + '</a>' +
+        '<button type="button" class="btn btndark" data-conflict-cancel="' + esc(x.id) + '">' + esc(S.t('b_cancel_free')) + '</button>' +
+        '<button type="button" class="btn btndark" data-conflict-regular="' + esc(x.id) + '">' + esc(S.t('b_regular0')) + '</button></div></div>' : '';
+      return '<li><a href="/upravit-rezervaci?edit_booking=' + esc(x.id) + '"><strong>' + esc(S.date(x.start_date)) + ' – ' + esc(S.date(x.end_date)) + '</strong> · ' +
+        esc(S.t('bs_' + x.status)) + '</a>' + (x.extra_days ? ' · ' + esc(S.t('m_extra_days', { n: S.days(x.extra_days) })) : '') +
+        (x.conditional ? '<br><small>' + esc(S.t('m_conditional', { date: S.date(m.ends_at) })) + '</small>' : '') + conf + '</li>';
+    }).join('') + '</ul>';
+  }
+  function paymentsHtml(m) {
+    var p = m.payments || [];
+    if (!p.length) return '';
+    return '<details class="sub-card"><summary>' + esc(S.t('m_payments')) + '</summary><table class="sub-kv">' + p.map(function (x) {
+      return '<tr><th scope="row">' + esc(S.t('pk_' + x.kind)) + (x.seq ? ' ' + esc(x.seq) : '') + '</th><td>' + esc(S.money(x.amount)) + ' · ' +
+        esc(x.paid_at ? S.date(x.paid_at) : S.t('ps_' + (x.status || 'pending'))) + '</td></tr>';
+    }).join('') + '</table><p><a href="/upravit-rezervaci">' + esc(S.t('m_docs')) + '</a></p></details>';
+  }
+  function ordersHtml(m) {
+    var o = m.open_orders || [];
+    if (!o.length) return '';
+    return '<section class="sub-card sub-warn"><h2>' + esc(S.t('m_open_orders')) + '</h2>' + o.map(function (x) {
+      return '<p>' + esc(S.t('op_' + x.purpose)) + ' · ' + esc(x.order_number || '') + ' · <strong>' + esc(S.money(x.amount)) + '</strong> ' +
+        '<button type="button" class="btn btngreen-small" data-pay-order="' + esc(x.order_id) + '" data-amount="' + esc(x.amount) + '">' + esc(S.t('b_pay_now')) + '</button></p>';
+    }).join('') + '<div data-order-pay></div></section>';
+  }
+  function overview(m, offer) {
+    var bill = S.t('bill_' + m.billing, { pct: offer && offer.annual_discount_pct }) + ' · ' + S.t('ch_' + m.pay_channel);
+    var today = S.iso(new Date()), nextLbl = '';
+    if (m.status === 'active') {
+      nextLbl = m.next_possible_date ? (m.next_possible_date <= today ? S.t('m_ride_now') : S.date(m.next_possible_date)) : S.t('m_next_none');
+    }
+    var usage = m.usage || {};
+    var contract = root.getAttribute('data-contract') === '1'
+      ? '<p><a href="/podminky-predplatneho?tarif=' + encodeURIComponent(m.plan_code) + '&platba=' + esc(m.billing) + '" target="_blank" rel="noopener">' + esc(S.t('m_contract')) + '</a></p>' : '';
+    return '<section class="sub-card sub-summary"><h2>' + esc(m.plan_name) + ' <span class="sub-pill sub-pill--' + esc(m.status) + '">' + esc(S.statusLabel(m.status)) + '</span></h2>' +
+      '<table class="sub-kv">' +
+      row(S.t('m_number'), m.number) + row(S.t('m_billing'), bill) +
+      row(S.t('m_period'), m.starts_at ? S.date(m.starts_at) + ' – ' + S.date(m.ends_at) : '') +
+      row(S.t('m_paid_until'), m.paid_until ? S.date(m.paid_until) : '') +
+      row(S.t('m_next_installment'), m.next_installment_date ? S.date(m.next_installment_date) + ' · ' + S.money(m.monthly_price) : '') +
+      row(S.t('m_usable_from'), m.usable_from && m.usable_from > today ? S.date(m.usable_from) : '') +
+      row(S.t('m_next_ride'), nextLbl) +
+      row(S.t('m_auto_renew'), S.t(m.auto_renew ? 'yes' : 'no')) +
+      row(S.t('m_next_plan'), m.next_plan_code && m.next_plan_code !== m.plan_code ? String(m.next_plan_code).toUpperCase() : '') +
+      row(S.t('m_rides'), usage.rides_period != null ? String(usage.rides_period) : '') +
+      row(S.t('m_value'), usage.list_value_period ? S.money(usage.list_value_period) : '') +
+      row(S.t('m_debt'), Number(m.debt_open) > 0 ? S.money(m.debt_open) : '') +
+      '</table>' + (m.overdue_since ? '<p class="sub-err">' + esc(S.t('e_sub_payment_overdue')) + '</p>' : '') + contract +
+      '<p><a class="btn btngreen-small" href="/rezervace">' + esc(S.t('b_book')) + '</a></p></section>' +
+      '<section class="sub-card"><h2>' + esc(S.t('m_bookings')) + '</h2>' + bookingsHtml(m) + '</section>' +
+      ordersHtml(m) + (S.mgActionsHtml ? S.mgActionsHtml(m, offer) : '') + paymentsHtml(m);
+  }
+  function noneHtml(m, offer) {
+    var last = m && m.last ? '<p>' + esc(S.t('m_last', { plan: m.last.plan_name, status: S.statusLabel(m.last.status), date: S.date(m.last.ended_at) })) + '</p>' : '';
+    var buy = offer && offer.sales_open ? '<a class="btn btngreen" href="/predplatne">' + esc(S.t('b_buy')) + '</a>' : '<span class="sub-note">' + esc(S.t('buy_closed')) + '</span>';
+    return '<section class="sub-card"><h2>' + esc(S.t('m_none')) + '</h2>' + last + '<p>' + buy + '</p></section>';
+  }
+
+  S.mgRender = function () {
+    return Promise.all([S.mine(true), S.offer(true)]).then(function (r) {
+      var m = r[0], offer = r[1];
+      S.payHide();
+      var head = S.userBar(S._ses);
+      if (root.getAttribute('data-welcome') === '1' && m && m.has_subscription) {
+        head += '<p class="sub-ok" role="status">' + esc(S.t(m.status === 'pending' ? 'welcome_pending' : 'welcome_active')) + '</p>';
+      }
+      root.innerHTML = head + (m && m.has_subscription ? overview(m, offer) : noneHtml(m, offer));
+      if (m && m.has_subscription && S.mgBind) S.mgBind(root, m, offer);
+      bindCommon(m);
+      if (location.hash) { var t = d.getElementById(location.hash.slice(1)); if (t) try { t.scrollIntoView({ block: 'center' }); } catch (e) {} }
+    });
+  };
+  function bindCommon(m) {
+    root.querySelectorAll('[data-pay-order]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var box = root.querySelector('[data-order-pay]');
+        if (!box.firstChild) {
+          S.payBox(box);
+          box.insertAdjacentHTML('beforeend', '<button type="button" class="btn btngreen" data-go>' + esc(S.t('b_continue_pay')) + '</button>');
+        }
+        box.querySelector('[data-go]').onclick = function (e) { S.busy(e.currentTarget, true, S.t('working')); S.payOrder(b.getAttribute('data-pay-order'), null, b.getAttribute('data-amount'), e.currentTarget); };
+      });
+    });
+    root.querySelectorAll('[data-conflict-cancel]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        S.confirm(S.t('b_cancel_free'), S.t('m_conflict_cancel_q'), S.t('b_cancel_free')).then(function (y) {
+          if (!y) return;
+          S.rpc('cancel_booking_tracked', { p_booking_id: b.getAttribute('data-conflict-cancel'), p_reason: 'subscription_conflict' }).then(function (r) {
+            if (!r.ok || (r.data && r.data.success === false)) return S.alert(S.msg(r.data));
+            S.mgRender();
+          });
+        });
+      });
+    });
+    root.querySelectorAll('[data-conflict-regular]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        S.rpc('subscription_conflict_to_commercial', { p_booking_id: b.getAttribute('data-conflict-regular') }).then(function (r) {
+          var x = r.data || {}, p = x.prefill || {};
+          if (!r.ok || !x.success) return S.alert(S.msg(x));
+          w.location.href = '/rezervace?moto=' + encodeURIComponent(p.moto_id || '') + '&start=' + encodeURIComponent(S.iso(p.start_date)) + '&end=' + encodeURIComponent(S.iso(p.end_date));
+        });
+      });
+    });
+  }
+
+  S.auth(root, { signup: false, intro: '<p class="sub-note">' + esc(S.t('m_login_intro')) + '</p>' }).then(function (ses) {
+    S._ses = ses;
+    root.innerHTML = '<p><span class="sub-spin" aria-hidden="true"></span> ' + esc(S.t('loading')) + '</p>';
+    S.mgRender();
+  });
+})(window, document);
