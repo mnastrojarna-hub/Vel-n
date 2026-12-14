@@ -308,3 +308,22 @@ FE15. Stripe metadata, podle kterých edge rozhoduje (nikdo jiný je nesmí pře
     `mg_number`, `mg_purpose` (`switch_monthly` | `rebind_card`), `mg_switch_period`, `mg_prev_sub`, `mg_stop`,
     `mg_next`, `mg_renewed`; doklad `mg_upgrade` (doplatek vyššího tarifu), `mg_oob` (srovnáno platbou mimo
     Stripe), `mg_amount`; vratka `type:'subscription_refund'`.
+
+### F-K — koordinace, pokyn majitele 2026-12-14 („ty mezery taky vyřeš“)
+
+FK1. **Ztracená vazba karty u měsíčního předplatného.** `get_my_subscription.needs_card` (boolean, vždy přítomný) = předplatné
+     běží (není ukončené), platí se měsíčně kartou a NEMÁ navázané Stripe předplatné (nikdy nenavázané, nebo vazbu
+     zrušil `subscription_card_lost`). Web i appka pak ve správě předplatného ukážou výrazný blok „Platební karta už není
+     připojená“ + tlačítko „Zadat kartu znovu“ → edge `subscription-checkout` akce `rebind_card` (odpověď jako
+     `switch_monthly`: `checkout_url` | `url`; odmítnutí `sub_none`, `wrong_status`, `not_monthly`, `card_active`).
+     Klíč chybí / false = nic se neukazuje (dnešní chování).
+FK2. **E-mail zákazníkovi při ztrátě vazby karty.** `subscription_card_lost` zapíše událost `card_lost`; cron pošle
+     zákazníkovi e-mail `subscription_card_lost` (8 jazyků; co se stalo, že předplatné běží dál do zaplaceného data,
+     odkaz na správu předplatného se „Zadat kartu znovu“) a obsluze upozornění jako dnes. Jednou na událost.
+FK3. **Souběžné objednávky téhož účelu.** Po zaplacení jedné objednávky předplatného se u zrušených sourozenců
+     ukončí i otevřená platební stránka Stripe (`checkout.sessions.expire`) — hned, když má volající klienta Stripe,
+     jinak v nejbližším běhu `subscription-cron` (úklid nad zrušenými objednávkami předplatného s otevřenou relací).
+     Platba, která přesto projde (závod), dál končí v kontrole duplicit s vratkou.
+FK4. **Krypto vratka předplatného nepokrytá kryptem.** Když `crypto_refund_open` vrátí `uncovered_czk > 0` (nebo vratku
+     kryptem založit nejde), zbytek se NESMÍ ztratit: zůstane jako otevřená vratka předplatného k ručnímu vyřízení
+     převodem (viditelná ve Velínu ve vratkách předplatného + upozornění obsluze, s částkou krypto části a zbytku).
