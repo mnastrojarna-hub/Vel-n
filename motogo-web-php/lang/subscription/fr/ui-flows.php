@@ -81,7 +81,7 @@ return [
     'sub.ui.a_wd_quote' => 'Vous avez payé {paid}. L’abonnement a duré {used} sur {period}, pour lesquels nous facturons {part}. Nous remboursons {refund}. Rétractation possible jusqu’au {until}.',
     'sub.ui.a_wd_bookings' => 'Les locations futures de l’abonnement seront aussi annulées : {n}.',
     'sub.ui.a_wd_account' => 'Compte pour le remboursement',
-    'sub.ui.a_wd_crypto' => 'Vous indiquerez l’adresse de remboursement en cryptomonnaie via le lien envoyé par e-mail.',
+    'sub.ui.a_wd_crypto' => 'Le lien pour saisir l’adresse de remboursement en cryptomonnaie vous sera envoyé par e-mail.',
     'sub.ui.a_wd_account_bad' => 'Saisissez le compte au format 123456789/0100 ou un IBAN.',
     'sub.ui.a_wd_done' => 'Vous vous êtes rétracté du contrat. Nous rembourserons {refund}.',
     'sub.ui.rz_login' => 'Vous avez un abonnement ? Connectez-vous et roulez pour 0.',

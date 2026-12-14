@@ -3,6 +3,7 @@
    voláním process-payment {type:'extension', mode:'checkout'}. Tenhle skript to volání zachytí,
    zeptá se „kartou / QR“ a při QR přidá pay_method:'bank'. Stránka se pak načte s ?bank_pay=<id>
    a nahoře ukáže platební údaje (js/bank-qr.js); stav hlídá RPC get_bank_payment_request.
+   Stejně se chytá doplatek dnů navíc u výpůjčky z předplatného (type 'subscription_extra', P13 B4).
    Dokud databázová část není nasazená (RPC neexistuje), nic se neptá a platí se kartou jako dosud. */
 (function (w, d) {
   var B = w.MGBankQR, CFG = w.MOTOGO_CONFIG || {};
@@ -28,7 +29,7 @@
     if (url.indexOf('/functions/v1/process-payment') < 0 || !init || typeof init.body !== 'string') return card();
     var body = null;
     try { body = JSON.parse(init.body); } catch (e) {}
-    if (!body || body.type !== 'extension' || body.mode !== 'checkout' || body.pay_method || !body.booking_id || !(Number(body.amount) > 1)) return card();
+    if (!body || (body.type !== 'extension' && body.type !== 'subscription_extra') || body.mode !== 'checkout' || body.pay_method || !body.booking_id || !(Number(body.amount) > 1)) return card();
     var token = tokenOf(init);
 
     function bank() {

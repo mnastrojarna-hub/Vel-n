@@ -32,7 +32,7 @@
 
   /* ---- sb.rpc: zachycení kódů pravidel + dva kroky ---- */
   var last = null;
-  function isRule(c) { return c && (/^sub_/.test(c) || ['active_start_locked', 'active_moto_locked', 'trailer_staffed_only', 'subscription_change_only_via_rpc', 'subscription_forbidden', 'sales_closed'].indexOf(c) >= 0); }
+  function isRule(c) { return c && (/^sub_/.test(c) || ['active_start_locked', 'active_moto_locked', 'active_pickup_time_locked', 'trailer_staffed_only', 'subscription_change_only_via_rpc', 'subscription_forbidden', 'sales_closed'].indexOf(c) >= 0); }
   function wrapRpc() {
     if (!w.sb || w.sb._subWrapped || typeof w.sb.rpc !== 'function') return;
     var orig = w.sb.rpc.bind(w.sb);

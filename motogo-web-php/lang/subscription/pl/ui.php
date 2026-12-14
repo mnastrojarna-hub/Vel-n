@@ -47,7 +47,7 @@ return [
     'sub.ui.e_sub_license' => 'Ten motocykl wymaga prawa jazdy kategorii {required}.',
     'sub.ui.e_sub_chain_locked' => 'Tego wypożyczenia nie można teraz zmienić, bo bezpośrednio po nim jest kolejne.',
     'sub.ui.e_sub_no_payment_needed' => 'W wypożyczeniu z subskrypcji ta zmiana jest bezpłatna — wprowadź ją w zakładce „Termin i motocykl”.',
-    'sub.ui.e_sub_not_revived' => 'Anulowanego wypożyczenia z subskrypcji nie można przywrócić. Utwórz nową rezerwację.',
+    'sub.ui.e_sub_not_revived' => 'Tej płatności nie można już wykorzystać — subskrypcja lub wypożyczenie w międzyczasie się skończyły i nie da się ich przywrócić. Jeśli pieniądze mimo to dotrą, zwrócimy je w całości tą samą drogą.',
     'sub.ui.e_invalid_range' => 'Wybrany termin jest nieprawidłowy. Sprawdź datę początku i końca.',
     'sub.ui.e_one_at_time' => 'W trwającym wypożyczeniu zmień motocykl i datę końca osobno.',
     'sub.ui.e_self_service_no_delivery' => 'Motocykla z oddziału samoobsługowego nie można dostarczyć. Odbierzesz go bezpośrednio w oddziale.',

@@ -91,7 +91,7 @@ $form = '<div class="gift-voucher-order gv-order">' .
         '</div>' .
     '</div>' .
 
-    bankQrChooserHtml('gv-pay', 'bankqr.qrNoteVoucher', true) . cryptoPayOptionHtml('gv-pay', 'cryptopay.noteVoucher') .
+    bankQrChooserHtml('gv-pay', 'bankqr.qrNoteVoucher', true) . cryptoPayOptionHtml('gv-pay', 'cryptopay.noteVoucher', 'other', true) .
 
     '<div class="dfcs"><div></div><div>' .
         '<button type="submit" id="gvSubmitBtn" class="btn btngreen">' . te('voucher.continueToPay') . '</button>' .
@@ -125,7 +125,7 @@ $localeMap = ['cs' => 'cs-CZ', 'en' => 'en-GB', 'de' => 'de-DE', 'es' => 'es-ES'
 $jsLocale = $localeMap[$lang] ?? 'cs-CZ';
 
 // voucher-codes.js se načítá PŘED inline skriptem (bez defer) — ten z něj hned volá MGVoucherCodes
-$js = bankQrAssets() . cryptoPayAssets() . '<script src="' . assetUrl('/js/voucher-codes.js') . '"></script>
+$js = bankQrAssets() . cryptoPayAssets([], false, true) . '<script src="' . assetUrl('/js/voucher-codes.js') . '"></script>
 <script>
 var SUPABASE_URL=' . json_encode(SUPABASE_URL) . ';
 var SUPABASE_ANON_KEY=' . json_encode(SUPABASE_ANON_KEY) . ';

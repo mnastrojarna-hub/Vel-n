@@ -81,7 +81,7 @@ return [
     'sub.ui.a_wd_quote' => 'Zapłaciłeś {paid}. Subskrypcja trwała {used} z {period}, za to naliczamy {part}. Zwrócimy {refund}. Odstąpić możesz do {until}.',
     'sub.ui.a_wd_bookings' => 'Odwołamy też przyszłe wypożyczenia z subskrypcji: {n}.',
     'sub.ui.a_wd_account' => 'Numer konta do zwrotu',
-    'sub.ui.a_wd_crypto' => 'Adres do zwrotu kryptowaluty podasz w linku, który wyślemy e-mailem.',
+    'sub.ui.a_wd_crypto' => 'Link do podania adresu do zwrotu kryptowaluty przyjdzie e-mailem.',
     'sub.ui.a_wd_account_bad' => 'Podaj numer konta w formacie 123456789/0100 lub IBAN.',
     'sub.ui.a_wd_done' => 'Odstąpiłeś od umowy. Zwrócimy {refund}.',
     'sub.ui.rz_login' => 'Masz subskrypcję? Zaloguj się i jeździj za 0.',

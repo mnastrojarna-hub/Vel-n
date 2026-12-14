@@ -55,11 +55,14 @@
       h = '<div class="sub-rez">' + S.refusalHtml(c, 'booking') + dlHtml + '</div>';
     }
     el.innerHTML = h;
+    if (S.extraNote) S.extraNote(el, sel(), !!(c.ok && st.use));
   }
   var handlers = {
+    extra: function (x) { if (S.extraStart) S.extraStart(x, sel(), pick); },
     regular: function () { st.use = false; MG._rezUpdatePrice(); },
     back: function () { st.use = false; MG._rezUpdatePrice(); },
     retry: function () { st.mine = null; init(); },
+    login: function () { S.relogin(true); }, reload: function () { w.location.reload(); },
     change: function () { var c = d.getElementById('rez-calendar') || d.getElementById('rez-step-cal'); if (c) try { c.scrollIntoView({ behavior: 'smooth' }); } catch (e) {} },
     pickup: function () { ['rez-delivery', 'rez-return-other'].forEach(function (i) { var x = d.getElementById(i); if (x && x.checked) x.click(); }); },
     from: function (x) { pick(x.next_possible_date, length()); },
@@ -78,7 +81,8 @@
     if (!st.mine || !st.mine.has_subscription || !s.moto || !s.start || !s.end) { st.check = null; return render(); }
     S.rpc('subscription_check_booking', { p_moto_id: s.moto, p_start: s.start, p_end: s.end, p_exclude_booking_id: MG._rez.bookingId || null }).then(function (r) {
       if (my !== st.seq) return;
-      st.check = r.ok && r.data && !r.data.error ? r.data : null;
+      st.check = r.ok && r.data && (typeof r.data.ok === 'boolean' || !r.data.error) ? r.data : null;
+      if (!r.ok && !r.missing && r.data && (r.data.error === 'network' || r.data.error === 'auth_required')) st.check = { ok: false, error: r.data.error };
       if (st.check && st.check.ok && on()) {
         MG._rez.appliedCodes = [];
         if (typeof MG._renderAppliedCodes === 'function') try { MG._renderAppliedCodes(); } catch (e) {}
@@ -114,6 +118,7 @@
     if (!st.applied) return;
     var a = st.applied, ib = d.getElementById('rez-invoice-box'), am = d.querySelector('.rez-step2-amount');
     var shop = typeof MG._rezShopTotal === 'function' ? Number(MG._rezShopTotal()) || 0 : 0;
+    if (ib && S.extraStep2) S.extraStep2(ib);
     if (ib && !ib.querySelector('.sub-rez-pill')) ib.insertAdjacentHTML('afterbegin', '<p class="sub-rez-pill">' + esc(S.t('rz_paid_by', { plan: a.plan_name || '' })) + '</p>');
     if (am) am.textContent = S.money((Number(a.total) || 0) + shop);
     if (Number(a.total) <= 0 && !shop) {

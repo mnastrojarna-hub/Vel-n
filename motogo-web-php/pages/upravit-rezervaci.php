@@ -323,7 +323,7 @@ if (typeof MG.t !== "function") {
 <script src="' . assetUrl('/js/pages-rezervace-selfservice.js') . '"></script>
 ' . bankQrAssets() . '
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-bank.js') . '"></script>
-' . cryptoPayAssets(['/js/pages-upravit-rezervaci-crypto.js'], isset($_GET['crypto_pay'])) . subHookAssets(['/js/subscription-edit.js', '/js/subscription-edit-term.js']) . '
+' . cryptoPayAssets(['/js/pages-upravit-rezervaci-crypto.js'], isset($_GET['crypto_pay'])) . subHookAssets(['/js/subscription-edit.js', '/js/subscription-edit-term.js', '/js/subscription-cancel-terms.js']) . '
 <script>
 (function(){
   function tryInit(){

@@ -47,7 +47,7 @@ return [
     'sub.ui.e_sub_license' => 'Cette moto nécessite le permis {required}.',
     'sub.ui.e_sub_chain_locked' => 'Cette location ne peut pas être modifiée maintenant car une autre location la suit.',
     'sub.ui.e_sub_no_payment_needed' => 'Pour une location avec abonnement, ce changement est gratuit — faites-le dans l’onglet « Dates et moto ».',
-    'sub.ui.e_sub_not_revived' => 'Une location annulée de l’abonnement ne peut pas être rétablie. Créez une nouvelle réservation.',
+    'sub.ui.e_sub_not_revived' => 'Ce paiement ne peut plus être utilisé — l’abonnement ou la location a pris fin entre-temps et ne peut pas être rétabli. Si l’argent arrive malgré tout, nous le rembourserons intégralement par le même moyen.',
     'sub.ui.e_invalid_range' => 'Les dates choisies ne sont pas valides. Vérifiez le début et la fin.',
     'sub.ui.e_one_at_time' => 'Pour une location en cours, modifiez la moto et la date de fin séparément.',
     'sub.ui.e_self_service_no_delivery' => 'Une moto d’une agence en libre-service ne peut pas être livrée. Vous pouvez la retirer directement à l’agence.',

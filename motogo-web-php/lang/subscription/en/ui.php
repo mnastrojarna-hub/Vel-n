@@ -47,7 +47,7 @@ return [
     'sub.ui.e_sub_license' => 'This motorcycle requires a {required} licence.',
     'sub.ui.e_sub_chain_locked' => 'This rental cannot be changed right now because another rental follows it.',
     'sub.ui.e_sub_no_payment_needed' => 'Subscription rentals do not pay for this change — make it in the “Dates and motorcycle” tab.',
-    'sub.ui.e_sub_not_revived' => 'A cancelled subscription rental cannot be restored. Please create a new booking.',
+    'sub.ui.e_sub_not_revived' => 'This payment can no longer be used — the subscription or rental has ended in the meantime and cannot be restored. If the money still arrives, we will refund all of it the same way.',
     'sub.ui.e_invalid_range' => 'The selected dates are not valid. Please check the start and end date.',
     'sub.ui.e_one_at_time' => 'For a rental in progress, please change the motorcycle and the end date one at a time.',
     'sub.ui.e_self_service_no_delivery' => 'A motorcycle from a self-service branch cannot be delivered. You can pick it up directly at the branch.',

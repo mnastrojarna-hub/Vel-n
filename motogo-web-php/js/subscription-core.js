@@ -44,28 +44,56 @@
     return w.sb.auth.getSession().then(function (r) { return r && r.data ? r.data.session : null; }, function () { return null; });
   };
   function hdr(tok) { return { 'Content-Type': 'application/json', apikey: CFG.key, Authorization: 'Bearer ' + (tok || CFG.key) }; }
+  /* fetch s časovým limitem (pomalé / visící spojení nesmí nechat tlačítko navždy „Pracuji…“). */
+  function fetchT(url, opt, ms) {
+    var ac = w.AbortController ? new w.AbortController() : null, timer = null;
+    if (ac) { opt.signal = ac.signal; timer = setTimeout(function () { try { ac.abort(); } catch (e) {} }, ms); }
+    return fetch(url, opt).then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
+  }
+  /* Čtení (get_*, *_quote, *_check_*) se při výpadku spojení jednou zopakuje samo; zápisy nikdy (nic se nezdvojí). */
+  var READ = /^(get_|subscription_check_|subscription_upgrade_quote$|subscription_withdraw_quote$)/;
   S.rpc = function (fn, args) {
-    return S.token().then(function (tok) {
-      return fetch(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: hdr(tok), body: JSON.stringify(args || {}) })
+    var tries = READ.test(fn) ? 2 : 1;
+    function once(tok) {
+      return fetchT(CFG.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: hdr(tok), body: JSON.stringify(args || {}) }, 20000)
         .then(function (r) {
           return r.json().catch(function () { return null; }).then(function (j) {
             var miss = r.status === 404 || !!(j && j.code === 'PGRST202');
-            return { ok: r.ok && !miss, status: r.status, data: j, missing: miss };
+            var x = { ok: r.ok && !miss, status: r.status, data: j, missing: miss };
+            /* vypršelé přihlášení: jednotný kód, ať každé místo nabídne „Přihlásit se znovu“ */
+            if (r.status === 401 || (j && (j.code === 'PGRST301' || j.error === 'not_authenticated' || j.error === 'auth_required'))) { x.ok = false; x.data = { error: 'auth_required' }; }
+            return x;
           });
+        }, function () {
+          if (--tries > 0) return once(tok);
+          return { ok: false, status: 0, data: { error: 'network' }, missing: false };
         });
-    }).catch(function () { return { ok: false, status: 0, data: null, missing: false }; });
+    }
+    return S.token().then(once).catch(function () { return { ok: false, status: 0, data: { error: 'network' }, missing: false }; });
   };
+  /* Kódy serveru se stejným významem pro zákazníka → jeden text a jeden další krok. */
+  var ALIAS = {};
+  [['auth_required', 'unauthenticated not_authenticated'], ['unavailable', 'subscription_unavailable unknown_action'],
+    ['server', 'internal_error invalid_json stripe_customer_failed validation_unavailable payment_uncertain free_confirm_failed'],
+    ['payment_in_progress', 'duplicate_request'], ['not_found', 'order_not_found booking_not_found'],
+    ['stale', 'stale_booking amount_mismatch price_outdated change_not_applicable free_mismatch invalid_amount rounding_unavailable invalid_input invalid_type invalid_currency missing_order_id missing_booking_id paid_mismatch'],
+    ['already_paid', 'no_payment_needed renewal_already_paid'], ['wrong_status', 'not_active not_applicable'],
+    ['no_card', 'no_card_subscription stripe_subscription_missing no_stripe_customer'], ['sub_ended', 'cancelled_by_staff'],
+    ['method_unavailable', 'bank_unavailable bank_not_allowed crypto_unavailable']
+  ].forEach(function (a) { a[1].split(' ').forEach(function (k) { ALIAS[k] = a[0]; }); });
   S.edge = function (fn, body) {
     return S.token().then(function (tok) {
-      return fetch(CFG.url + '/functions/v1/' + fn, { method: 'POST', headers: hdr(tok), body: JSON.stringify(body || {}) })
+      return fetchT(CFG.url + '/functions/v1/' + fn, { method: 'POST', headers: hdr(tok), body: JSON.stringify(body || {}) }, 30000)
         .then(function (r) {
           return r.json().catch(function () { return null; }).then(function (j) {
             j = j && typeof j === 'object' ? j : {};
             j._status = r.status;
+            if (r.status === 401 && !j.code) j.code = 'auth_required';
+            if (r.status === 404 && !j.error && !j.code) j.code = 'unavailable';
             return j;
           });
         });
-    }).catch(function () { return { _status: 0 }; });
+    }).catch(function () { return { _status: 0, success: false, code: 'network' }; });
   };
   var offerP = null, mineP = null;
   /* Nabídka s přihlášením (testovací účet vidí prodej i při vypnutém přepínači); jinak ze stránky. */
@@ -91,7 +119,11 @@
   S.statusLabel = function (s) { return S.t('st_' + s); };
 
   /* ---- Hlášky pravidel ---- */
-  S.code = function (x) { return x ? (x.code || x.error || '') : ''; };
+  S.code = function (x) {
+    var c = x ? (x.code || x.error || '') : '';
+    c = typeof c === 'string' ? c : '';
+    return ALIAS[c] || c;
+  };
   S.params = function (x) {
     var p = Object.assign({}, (x && x.params) || {});
     var np = x && x.next_possible_date;
@@ -117,20 +149,28 @@
     sub_payment_overdue: ['pay'], sub_card_failed: ['pay'], sub_not_started: ['startnow', 'regular'],
     sub_outside_validity: ['renew', 'regular'], sub_ended: ['buy', 'regular'], sub_none: ['buy', 'regular'],
     sub_pending: ['manage', 'regular'], self_service_no_delivery: ['pickup', 'regular'], outside_cz: ['pickup', 'regular'],
-    payment_in_progress: ['retry'], sales_closed: ['manage']
+    payment_in_progress: ['retry'], sales_closed: ['manage'],
+    auth_required: ['login'], network: ['retry'], server: ['retry'], unavailable: ['reload'], not_found: ['reload'], wrong_status: ['manage'],
+    monthly_card_only: ['tomonthly'], not_annual: ['reload'], already_monthly: ['reload'], switch_wrong_status: ['renew'], sub_not_revived: ['buy', 'regular'],
+    nothing_to_pay: ['manage'], no_debt: ['manage'], use_card: ['pay'], no_card: ['pay'], stale: ['reload'], already_paid: ['reload'],
+    booking_cancelled: ['mybookings'], sub_change_not_allowed: ['change'], sub_use_subscription_change: ['change'], method_unavailable: ['retry'], below_minimum: ['retry']
   };
-  var LINK = { mybookings: '/upravit-rezervaci', upgrade: '/moje-predplatne#sub-upgrade', pay: '/moje-predplatne', renew: '/moje-predplatne#sub-renew',
-    buy: '/predplatne', manage: '/moje-predplatne' };
+  var LINK = { mybookings: '/upravit-rezervaci', upgrade: '/moje-predplatne#sub-upgrade', pay: '/moje-predplatne#sub-debt', renew: '/moje-predplatne#sub-renew',
+    buy: '/predplatne', manage: '/moje-predplatne', tomonthly: '/moje-predplatne#sub-monthly' };
+  S.btnFor = function (c) { return (BTN[c] || []).slice(); };
   S.refusalHtml = function (x, ctx, extra) {
-    var c = S.code(x), p = S.params(x), list = (BTN[c] || []).slice();
+    var c = S.code(x), p = S.params(x), list = (BTN[c] || []).slice(), rp = (x && x.params) || {};
+    if (c === 'sub_too_long' && S.extraOk && Number(rp.extra_days) > 0 && Number(rp.extra_price) > 0 && Number(rp.max_days) >= 1) list.unshift('extra');
     if (ctx === 'booking' && list.indexOf('regular') < 0) list.push('regular');
     if (ctx !== 'booking') list = list.filter(function (a) { return a !== 'regular' && a !== 'shorten'; });
-    if (ctx === 'edit' && c !== 'sub_two_steps') list.push('newregular');
+    if (ctx === 'edit' && c !== 'sub_two_steps' && ['auth_required', 'network', 'server', 'unavailable'].indexOf(c) < 0) list.push('newregular');
+    if (ctx === 'manage') list = list.filter(function (a) { return a !== 'manage'; });
+    if (ctx !== 'booking' && c === 'sub_too_long') list = list.filter(function (a) { return a !== 'extra'; });
     if (list.indexOf('buy') >= 0 && !CFG.sales) list.splice(list.indexOf('buy'), 1);
     if (list.indexOf('from') >= 0 && !(x && x.next_possible_date)) list.splice(list.indexOf('from'), 1);
     var lp = x && x.list_price != null ? S.money(x.list_price) : '';
     var b = list.map(function (a) {
-      var lbl = S.t('b_' + a, { date: p.date || '', days: p.max_days_l || '', price: lp, n: p.extra_l || '' });
+      var lbl = S.t('b_' + a, { date: p.date || '', days: p.max_days_l || '', price: a === 'extra' ? (p.extra_price || '') : lp, n: p.extra_l || '' });
       if (a === 'regular' && !lp) lbl = S.t('b_regular0');
       if (LINK[a]) return '<a class="btn btngreen-small" href="' + LINK[a] + '">' + esc(lbl) + '</a>';
       return '<button type="button" class="btn ' + (a === 'regular' || a === 'newregular' ? 'btndark' : 'btngreen-small') + '" data-sub-act="' + a + '">' + esc(lbl) + '</button>';
@@ -149,8 +189,17 @@
         S.startNow().then(function (ok) { if (ok && handlers && handlers.retry) handlers.retry(); });
         return;
       }
-      if (handlers && handlers[a]) handlers[a](x, b);
+      if (handlers && handlers[a]) return handlers[a](x, b);
+      /* výchozí chování tlačítek, která nepotřebují znalost stránky */
+      if (a === 'login' || a === 'reload') { if (handlers && handlers._close) handlers._close(); S.relogin(a === 'login'); }
     });
+  };
+  /* Vypršelé přihlášení / zastaralá stránka: obnovit — stránky předplatného i úprava rezervace po načtení
+     samy ukážou přihlášení a vrátí zákazníka tam, kde byl (adresa se nemění). */
+  S.relogin = function (signOut) {
+    var go = function () { w.location.reload(); };
+    if (signOut && w.sb && w.sb.auth) { try { return w.sb.auth.signOut().then(go, go); } catch (e) {} }
+    go();
   };
   S.startNow = function () {
     return S.confirm(S.t('startnow_title'), S.t('startnow_text'), S.t('b_startnow')).then(function (yes) {
@@ -198,11 +247,22 @@
     dl.el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-sub-act]'); if (b && b.getAttribute('data-sub-act') !== 'startnow') dl.close(); });
     return dl;
   };
+  var busyList = [];
   S.busy = function (btn, on, text) {
     if (!btn) return;
-    if (on) { btn._t = btn.textContent; btn.disabled = true; if (text) btn.textContent = text; }
-    else { btn.disabled = false; if (btn._t != null) btn.textContent = btn._t; }
+    if (on) { if (btn.disabled && btn._t != null) return; btn._t = btn.textContent; btn.disabled = true; if (text) btn.textContent = text; busyList.push(btn); }
+    else { btn.disabled = false; if (btn._t != null) btn.textContent = btn._t; btn._t = null; }
   };
+  /* Návrat tlačítkem Zpět z platební brány (stránka z paměti prohlížeče): tlačítka zase fungují a stránka
+     si načte čerstvý stav (S.onShow), aby nic nezůstalo viset na „Pracuji…“. */
+  var showCb = [];
+  S.onShow = function (fn) { showCb.push(fn); };
+  w.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    busyList.splice(0).forEach(function (b) { S.busy(b, false); });
+    S._paying = false;
+    showCb.forEach(function (fn) { try { fn(); } catch (x) {} });
+  });
 
   w.MGSub = S;
 })(window, document);

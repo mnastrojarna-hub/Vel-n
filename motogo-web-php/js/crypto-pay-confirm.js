@@ -18,13 +18,17 @@
   }
 
   C.confirmOrder = function (el, orderId) {
+    var n = '', voucher = false, subs = false;
+    try {
+      n = sessionStorage.getItem('mg_cp_order_' + orderId) || '';
+      voucher = sessionStorage.getItem('mg_cp_kind_' + orderId) === 'voucher';
+      subs = sessionStorage.getItem('mg_cp_kind_' + orderId) === 'subscription';
+    } catch (e) {}
+    /* objednávka předplatného: po zaplacení zpět do správy předplatného (ne potvrzení e-shopu) */
+    function subDone() { location.replace('/moje-predplatne?zaplaceno=1'); return true; }
     return load({ order_id: orderId }).then(function (x) {
+      if (subs && x && x.status === 'paid') return subDone();
       if (!x || !x.status || x.status === 'none' || x.status === 'paid' || !x.address) return false;
-      var n = '', voucher = false;
-      try {
-        n = sessionStorage.getItem('mg_cp_order_' + orderId) || '';
-        voucher = sessionStorage.getItem('mg_cp_kind_' + orderId) === 'voucher';
-      } catch (e) {}
       var box = d.createElement('div');
       box.className = 'confirm-page cp-confirm';
       el.innerHTML = '';
@@ -37,6 +41,7 @@
             .then(function (r) { return r.ok ? r.data : null; });
         },
         paid: function () {
+          if (subs) return subDone();
           var u = new URL(location.href);
           u.searchParams.delete('flow');
           location.replace(u.toString());
