@@ -576,6 +576,23 @@ switch (true) {
         require __DIR__ . '/pages/poukazy-objednat.php';
         break;
 
+    // MotoGo24 Předplatné (subscription.php; bez SQL předplatného = 404)
+    case $path === '/predplatne':
+        require __DIR__ . '/pages/predplatne.php';
+        break;
+
+    case $path === '/predplatne/koupit':
+        require __DIR__ . '/pages/predplatne-koupit.php';
+        break;
+
+    case $path === '/moje-predplatne':
+        require __DIR__ . '/pages/moje-predplatne.php';
+        break;
+
+    case $path === '/podminky-predplatneho':
+        require __DIR__ . '/pages/podminky-predplatneho.php';
+        break;
+
     // Půjčení oblečení — jen výbava bez motorky (2026-10-22, gear_rentals)
     case $path === '/pujceni-obleceni':
         require __DIR__ . '/pages/pujceni-obleceni.php';

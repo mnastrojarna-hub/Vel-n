@@ -1,0 +1,59 @@
+/* MotoGo24 Předplatné — společné prvky (pás, karty, zamítnutí, dialogy, rezervace, úprava rezervace). */
+.sub-band{margin:1.25rem auto;padding:1rem 1.25rem;border-radius:16px;background:#0f3d2e;color:#fff;display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap;max-width:1100px}
+.sub-band p{margin:0;flex:1 1 260px}
+.sub-band strong{color:#74fb71}
+.sub-buy-page,.sub-manage-page{max-width:820px;margin:0 auto;text-align:left}
+.sub-card{margin:1rem 0;padding:1.25rem;border:1px solid #d4e8e0;border-radius:16px;background:#fff;color:#1a2e22;text-align:left}
+.sub-card h2{margin:0 0 .6rem;font-size:1.2rem;color:#0f3d2e}
+fieldset.sub-card legend{font-weight:700;color:#0f3d2e;padding:0 .3rem}
+.sub-card summary{cursor:pointer;font-weight:700;color:#0f3d2e}
+.sub-warn{border-color:#f4c76b;background:#fffbea}
+.sub-userbar{margin:.5rem 0;font-size:.9rem;color:#4b5563}
+.sub-auth-links{display:flex;gap:1rem;flex-wrap:wrap;margin-top:.75rem;font-size:.9rem}
+.sub-field{display:flex;flex-direction:column;gap:.3rem;margin:.6rem 0;font-weight:600;font-size:.92rem}
+.sub-field input,.sub-field select{padding:.6rem .7rem;border:1px solid #c7d7cf;border-radius:10px;font:inherit;font-weight:400;max-width:100%}
+.sub-check{display:flex;gap:.6rem;align-items:flex-start;margin:.6rem 0;font-size:.92rem;line-height:1.4}
+.sub-check input{margin-top:.2rem;flex:0 0 auto;width:18px;height:18px}
+.sub-choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.6rem;margin:.5rem 0}
+.sub-opt{display:flex;gap:.6rem;padding:.75rem;border:1px solid #d4e8e0;border-radius:12px;cursor:pointer;align-items:flex-start}
+.sub-opt:has(input:checked){border-color:#1a8a4a;background:#f0fbf3}
+.sub-opt input:disabled+span{opacity:.5}
+.sub-pc{margin:.3rem 0;padding-left:1.2rem;line-height:1.5}
+.sub-total{font-size:1.15rem;font-weight:700;margin:1rem 0}
+.sub-kv{width:100%;border-collapse:collapse;font-size:.92rem}
+.sub-kv th,.sub-kv td{padding:.4rem .3rem;border-bottom:1px solid #eef3f0;text-align:left;vertical-align:top}
+.sub-kv th{font-weight:600;color:#4b5563;width:45%}
+.sub-pill{display:inline-block;padding:.15rem .6rem;border-radius:20px;font-size:.78rem;font-weight:700;background:#e6f7ea;color:#14643a;vertical-align:middle}
+.sub-pill--pending,.sub-st-pending{background:#fff4d6;color:#7a5600}
+.sub-pill--suspended,.sub-pill--defaulted,.sub-st-suspended,.sub-st-defaulted{background:#fde2e2;color:#9b1c1c}
+.sub-pill--ended,.sub-pill--cancelled,.sub-st-ended,.sub-st-cancelled{background:#eceff1;color:#4b5563}
+.sub-btns{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.8rem;align-items:center}
+.sub-btns .btn{cursor:pointer}
+.sub-note{color:#4b5563;font-size:.9rem;margin:.4rem 0}
+.sub-ok{color:#14643a;font-weight:600}
+.sub-err{color:#b42318;font-weight:600}
+.sub-small{font-size:.85rem;color:#4b5563}
+.sub-refusal{margin:.75rem 0;padding:1rem;border-left:4px solid #e0a100;background:#fffbea;border-radius:10px;text-align:left}
+.sub-why{margin:0 0 .4rem;font-weight:600}
+.sub-how{margin:0;color:#4b5563}
+.sub-dlg{position:fixed;inset:0;background:rgba(10,20,15,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10000}
+.sub-dlg-box{background:#fff;color:#1a2e22;border-radius:16px;padding:1.4rem;max-width:520px;width:100%;max-height:90vh;overflow:auto;text-align:left;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.sub-dlg-box h3{margin:0 0 .6rem;color:#0f3d2e}
+.sub-dlg-box .sub-refusal{margin:0;border:0;background:none;padding:0}
+.sub-spin{display:inline-block;width:22px;height:22px;border:3px solid #d4e8e0;border-top-color:#1a8a4a;border-radius:50%;animation:subspin .8s linear infinite;vertical-align:middle}
+@keyframes subspin{to{transform:rotate(360deg)}}
+/* Rezervace */
+#sub-rez-box{margin:.75rem 0}
+.sub-rez{padding:.9rem 1rem;border:1px solid #d4e8e0;border-radius:12px;background:#f7fcf8;text-align:left}
+.sub-rez--ok{border-color:#74fb71;background:#eefdf0}
+.sub-rez-pill{margin:0 0 .3rem;font-weight:700;color:#14643a}
+.sub-rez-hint{margin:.3rem 0;font-size:.9rem}
+.sub-rez-total{font-size:1.1rem;font-weight:700;padding:.5rem 0}
+#rez-form.sub-on .rez-voucher-row,#rez-form.sub-on #rez-applied-codes,#rez-form.sub-on #rez-voucher-msg{display:none!important}
+/* Úprava rezervace */
+.sub-edit-row{display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.sub-edit-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.4rem 1rem}
+.sub-edit-out{margin-top:.6rem}
+.sub-badge{margin-left:.3rem}
+.edit-rez-tab[hidden]{display:none!important}
+@media (max-width:600px){.sub-card{padding:1rem}.sub-dlg-box{padding:1.1rem}.sub-band{flex-direction:column;align-items:flex-start}}

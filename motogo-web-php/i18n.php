@@ -339,6 +339,8 @@ function i18nDictionary() {
         if (isset($extra[$code]) && is_array($extra[$code])) $base = array_merge($base, $extra[$code]);
         // Platba kryptoměnou (crypto-pay.php): lang/cryptopay/<code>.php = [ 'cryptopay.*' => text ]
         $base = array_merge($base, $loadFile(__DIR__ . '/lang/cryptopay/' . $code . '.php'));
+        // Předplatné (subscription.php): lang/subscription/<code>/*.php = [ 'sub.*' => text ]
+        foreach ((glob(__DIR__ . '/lang/subscription/' . $code . '/*.php') ?: []) as $f) $base = array_merge($base, $loadFile($f));
         $pages = $loadFile(__DIR__ . '/lang/pages_' . $code . '.php');
         if (!empty($pages)) {
             // pages_xx.php vrací buď [ 'pages' => [...] ] nebo rovnou strom — sjednotíme.

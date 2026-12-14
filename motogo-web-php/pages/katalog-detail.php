@@ -805,6 +805,7 @@ if ($kcV2) {
     array_push($mdMeta['scripts'], '/js/landing.js', '/js/moto-detail-v2.js', '/js/live-viewers.js');
     $mdMeta['body_class'] = trim(($mdMeta['body_class'] ?? '') . ' md-v2');
 }
+if (function_exists('subInjectBanner')) $content = subInjectBanner($content, 'moto'); // Předplatné: pás jen při otevřeném prodeji
 renderPage($pageTitle, $content, '/katalog/' . $motoId, $mdMeta + [
     'description' => $metaDescBuilt,   // escapuje renderPage (dřív dvakrát → &amp;#039;)
     'keywords' => t('detail.descKeywords', ['model' => $moto['model'] ?? '']),

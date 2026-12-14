@@ -144,6 +144,7 @@ $content = '<main id="content" class="gv-page"><div class="container">' . $bc .
     '<div class="ccontent">' . $intro . $stepsHtml . $listsHtml . $faqSection . $ctaHtml .
     '</div></div></main>';
 
+if (function_exists('subInjectBanner')) $content = subInjectBanner($content, 'vouchers'); // Předplatné: pás jen při otevřeném prodeji
 renderPage($C['seo']['title'], $content, '/poukazy', [
     'description' => $C['seo']['description'],
     'keywords' => $C['seo']['keywords'],
