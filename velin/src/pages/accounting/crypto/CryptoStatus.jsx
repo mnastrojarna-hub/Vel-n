@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Button from '../../../components/ui/Button'
 import { syncNow } from './cryptoApi'
 import { assetOf, errorText, fmtAgo, fmtDateTime, fmtRate } from './cryptoFormat'
+import { enableAfterOf } from './cryptoHardening'
 
 const TONE = { ok: '#1a8a18', warn: '#b45309', bad: '#dc2626', mute: '#4a6357' }
 
@@ -27,9 +28,12 @@ export default function CryptoStatus({ overview, now, onChanged }) {
   const fails = Number(s.consecutive_failures) || 0
   const stale = enabled.length > 0 && (!s.last_ok_at || now - Date.parse(s.last_ok_at) > 20 * 60000)
   const syncTone = fails >= 5 || stale ? 'bad' : fails > 0 ? 'warn' : s.last_ok_at ? 'ok' : 'warn'
+  // otevřené platby: zapnuté mince, mince s čekající platbou a mince v čekací době po změně peněženky
+  const shown = assets.filter(a => a.enabled || Number(a.open_requests) > 0 || !!enableAfterOf(a, now))
   const syncLabel = fails >= 5 ? 'Chyba' : stale ? 'Neběží' : fails > 0 ? 'Občasné chyby' : s.last_ok_at ? 'OK' : 'Zatím neproběhla'
 
   async function doSync() {
+    if (busy) return
     setBusy(true); setMsg(null)
     const r = await syncNow()
     setBusy(false)
@@ -62,17 +66,20 @@ export default function CryptoStatus({ overview, now, onChanged }) {
       </Tile>
 
       <Tile label="Otevřené platby a adresy">
-        {assets.filter(a => a.enabled || Number(a.open_requests) > 0).length === 0 && <Sub>Žádné otevřené platby.</Sub>}
-        {assets.filter(a => a.enabled || Number(a.open_requests) > 0).map(a => {
+        {shown.length === 0 && <Sub>Žádné otevřené platby.</Sub>}
+        {shown.map(a => {
           const open = Number(a.open_requests) || 0
+          const wait = enableAfterOf(a, now)
           // novější server posílá skutečný rozestup adres (nejvyšší vydaná − nejvyšší zaplacená); jinak odhad z počtu čekajících
           const hasGap = a.mode === 'xpub' && a.gap != null
           const gap = hasGap ? a.gap_warning === true : a.mode === 'xpub' && open >= 15
           return (
-            <Sub key={a.asset} tone={gap ? 'warn' : 'mute'}>
+            <Sub key={a.asset} tone={gap || wait ? 'warn' : 'mute'}>
               <b>{assetOf(a.asset).name}</b>: {open} čeká{a.mode === 'xpub' ? ` · volných adres ${a.free_addresses ?? '—'}` : ''}
               {hasGap ? ` · rozestup adres ${a.gap} z 20` : ''}
-              {gap ? ' — pozor: peněženka nemusí ukazovat platby za 20 nepoužitými adresami' : ''}
+              {hasGap && a.max_issued_idx != null ? ` (poslední vydaná adresa č. ${a.max_issued_idx}, poslední s platbou ${a.max_funded_idx != null ? `č. ${a.max_funded_idx}` : 'zatím žádná'})` : ''}
+              {gap ? ' — pozor: peněženka nemusí ukazovat platby za 20 nepoužitými adresami; v peněžence zvyšte limit nepoužitých adres („gap limit“), nebo počkejte, až se některá čekající platba zaplatí' : ''}
+              {wait ? <span data-status-cooldown={a.asset}> · peněženka byla změněna, minci půjde zapnout nejdřív {fmtDateTime(wait)}</span> : null}
             </Sub>
           )
         })}

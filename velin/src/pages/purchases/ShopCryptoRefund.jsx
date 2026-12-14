@@ -27,6 +27,7 @@ export default function ShopCryptoRefund({ order }) {
   if (rows === null || !isCrypto) return null
 
   async function create() {
+    if (busy) return
     const n = Number(String(amount).replace(',', '.'))
     if (!(n > 0) || n > Number(order.total || 0) + 0.005) { setMsg({ bad: true, text: `Zadejte částku 1–${order.total} Kč.` }); return }
     setBusy(true); setMsg(null)
@@ -38,7 +39,14 @@ export default function ShopCryptoRefund({ order }) {
       if (res?.error) { try { data = await res.error.context.json() } catch { data = null } }
     } catch { data = null }
     setBusy(false)
-    if (data?.success) { setOpen(false); setAmount(''); setMsg({ text: 'Krypto vratka založena — zákazník dostal e-mail s odkazem pro zadání adresy.' }); load(); refreshOpenRefunds() }
+    if (data?.success) {
+      // kryptem jde vrátit jen to, co kryptem přišlo — zbytek (uncovered_czk) musí obsluha poslat převodem
+      const rest = data.capped === true ? Number(data.uncovered_czk) || 0 : 0
+      setOpen(false); setAmount('')
+      setMsg(rest > 0 ? { bad: true, text: `Krypto vratka založena jen na ${Number(data.crypto_amount_czk || 0).toLocaleString('cs-CZ')} Kč (víc kryptoměnou nepřišlo). Zbývajících ${rest.toLocaleString('cs-CZ')} Kč pošlete zákazníkovi převodem na účet.` }
+        : { text: 'Krypto vratka založena — zákazník dostal e-mail s odkazem pro zadání adresy.' })
+      load(); refreshOpenRefunds()
+    }
     else setMsg({ bad: true, text: data?.code === 'no_stripe_payment' ? 'Krypto vratku k objednávce půjde založit po nasazení serverové části.' : (data?.error || 'Vratku se nepodařilo založit.') })
   }
 

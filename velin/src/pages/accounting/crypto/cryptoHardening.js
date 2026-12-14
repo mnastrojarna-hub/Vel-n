@@ -2,7 +2,8 @@
 // umí — dokud ne, vrací { ok:false, missing:true }, ovládací prvek se schová nebo ukáže klidnou poznámku a Velín
 // se chová jako před zpevněním. Zjištění platí do obnovení stránky (po nasazení SQL stačí Velín znovu načíst).
 import { supabase } from '../../../lib/supabase'
-import { REQ_COLS, loadWallets, resolveRequest, rpc, rpcAction, safe } from './cryptoApi'
+import { REQ_COLS, loadWallets, resolveRequest } from './cryptoApi'
+import { NIL_UUID, capability, cryptoEdge, rpc, rpcAction, safe } from './cryptoCore'
 import { maskKey } from './cryptoFormat'
 
 const MISSING = { ok: false, missing: true, code: 'missing' }
@@ -19,15 +20,12 @@ export async function resolveNew(id, action, note, okStatuses, key = action) {
 }
 
 // ── Spárování převodu s platbou v JINÉ minci (admin_crypto_pair_cross; obsluha výslovně potvrdí přepočet) ──
-let crossState = null
-/** Zjištění bez vedlejších účinků: bez potvrzení (p_confirm=false) server nic nedělá a odpoví confirm_required. */
-export async function pairCrossAvailable() {
-  if (crossState !== null) return crossState
-  const r = await rpc('admin_crypto_pair_cross', { p_tx_id: 0, p_request_id: '00000000-0000-0000-0000-000000000000', p_confirm: false })
-  if (r.missing) crossState = false
-  else if (r.code === 'confirm_required') crossState = true
-  return crossState === true // nejasná odpověď (výpadek) → teď nenabízet, příště zkusit znovu
-}
+/** Zjištění bez vedlejších účinků: bez potvrzení (p_confirm=false) server nic nedělá a odpoví confirm_required.
+ *  Nejasná odpověď (výpadek) → teď nenabízet, příště zkusit znovu. */
+export const pairCrossAvailable = capability(async () => {
+  const r = await rpc('admin_crypto_pair_cross', { p_tx_id: 0, p_request_id: NIL_UUID, p_confirm: false })
+  return r.missing ? false : r.code === 'confirm_required' ? true : null
+})
 /** Nová rozhodnutí obsluhy (retry, to_review, accept pro každý důvod) přicházejí stejnou migrací jako pair_cross. */
 export const hardeningAvailable = pairCrossAvailable
 export const pairCross = (txId, requestId, accept, note) => rpcAction('pair_cross', 'admin_crypto_pair_cross',
@@ -41,6 +39,16 @@ export async function pairCandidatesOther(tx) {
   const rows = (r.data || []).map(q => ({ ...q, _dt: Math.abs(Date.parse(q.created_at) - t) })).sort((a, b) => a._dt - b._dt)
   return { ok: true, rows: rows.slice(0, 10) }
 }
+
+// ── Dohledání převodu podle ID transakce (edge crypto-sync, akce fetch_tx — když ho běžná synchronizace minula) ──
+/** Umí to edge? Dotaz bez mince a ID nic nehledá ani nezapisuje: novější edge odpoví bad_input, starší „neznámá akce“. */
+export const fetchTxAvailable = capability(async () => {
+  const r = await cryptoEdge({ action: 'fetch_tx' }, null, false)
+  return r.missing ? false : r.code === 'bad_input' ? true : null
+})
+/** Odpověď: { found, transfers[{ txid, idx, amount, confirmations, matched, request_id, status }], processed[] }. */
+export const fetchTx = (asset, txid) => cryptoEdge({ action: 'fetch_tx', asset, txid })
+export const TXID_RE = /^(0x)?[0-9a-fA-F]{64}$/
 
 // ── Peněženky: přednostně RPC admin_crypto_wallets (klíč zkrácený už serverem + čekací doba po změně klíče) ──
 let walletsRpc = null

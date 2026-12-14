@@ -67,6 +67,9 @@ export default function CryptoRequestDetail({ id, onClose }) {
           <Row label="Adresa"><span className="font-mono">{q.address}</span> <CopyBtn value={q.address} /> <ExtLink href={addrUrl(q.asset, q.address)}>prohlížeč sítě ↗</ExtLink></Row>
           <Row label="Očekáváno">{fmtCrypto(q.amount_crypto, q.asset)} = {fmtCzk(q.amount_czk)} (kurz {fmtRate(q.rate_czk)} / {a.sym})</Row>
           <Row label="Přijato">{fmtCrypto(q.received_crypto, q.asset)}{q.confirmations != null ? ` · potvrzení ${q.confirmations} / ${q.min_confirmations}` : ''}</Row>
+          {Number(q.pending_crypto) > 0 && (
+            <Row label="Na cestě"><span data-crypto-pending><b>{fmtCrypto(q.pending_crypto, q.asset)}</b> — převod je v síti vidět, ale ještě není potvrzený. Do přijaté částky se započítá až po potvrzení; kdyby ze sítě zmizel, nepočítá se.</span></Row>
+          )}
           <Row label="Vytvořeno / platnost">{fmtDateTime(q.created_at)} → {fmtDateTime(q.expires_at)}{q.source ? ` · ${q.source}` : ''}</Row>
           {q.detected_at && <Row label="Zachyceno">{fmtDateTime(q.detected_at)}</Row>}
           {q.paid_at && <Row label="Zaplaceno">{fmtDateTime(q.paid_at)}</Row>}
@@ -79,9 +82,11 @@ export default function CryptoRequestDetail({ id, onClose }) {
           {msg && <div className="mt-2" style={{ fontSize: 13, fontWeight: 700, color: '#1a2e22' }}>{msg}</div>}
           <div className="mt-4 mb-2 text-xs font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Převody ({txs.length})</div>
           {txs.length === 0 ? <p style={{ fontSize: 13, color: '#4a6357' }}>Zatím žádný převod.</p> : txs.map(t => (
-            <div key={t.id} className="p-2 mb-1.5 rounded-btn" style={{ background: '#f8fbfa', border: '1px solid #e3efe9', fontSize: 13 }}>
-              <b>{fmtCrypto(t.amount, t.asset)}</b> · potvrzení {t.confirmations} · {fmtDateTime(t.block_time || t.first_seen_at)} · <ExtLink href={txUrl(t.asset, t.txid)}><span className="font-mono">{shortTx(t.txid)}</span> ↗</ExtLink>
+            <div key={t.id} className="p-2 mb-1.5 rounded-btn" data-crypto-tx={t.status} style={{ background: '#f8fbfa', border: '1px solid #e3efe9', fontSize: 13, opacity: t.status === 'dropped' ? 0.75 : 1 }}>
+              <b style={t.status === 'dropped' ? { textDecoration: 'line-through' } : undefined}>{fmtCrypto(t.amount, t.asset)}</b> · potvrzení {t.confirmations} · {fmtDateTime(t.block_time || t.first_seen_at)} · <ExtLink href={txUrl(t.asset, t.txid)}><span className="font-mono">{shortTx(t.txid)}</span> ↗</ExtLink>
               {t.status !== 'matched' && <span style={{ color: '#b45309', fontWeight: 700 }}> · {txStatusText(t.status)}</span>}
+              {t.status === 'dropped' && <div style={{ color: '#b45309' }}>Převod se v síti přestal ukazovat dřív, než byl potvrzen (odesílatel ho nahradil nebo zahodil) — do přijaté částky se nepočítá. Objeví-li se znovu, započítá se sám.</div>}
+              {t.credit_amount != null && <div style={{ color: '#4a6357' }}>Převod v jiné minci — platbě připsáno {fmtCrypto(t.credit_amount, q.asset)}.</div>}
               {t.note && <div style={{ color: '#4a6357' }}>{t.note}</div>}
             </div>
           ))}

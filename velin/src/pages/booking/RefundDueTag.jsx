@@ -15,7 +15,16 @@ export function refundAmountText(r) {
   if (r.kind === 'manual_crypto' || (r.kind === 'overpaid' && r.asset)) return fmtCrypto(r.amount_crypto, r.asset)
   return Number(r.amount_czk) > 0 ? `${Number(r.amount_czk).toLocaleString('cs-CZ')} Kč` : ''
 }
-export const refundKindText = (r) => KIND_TEXT[r.kind] || r.kind
+const czk = (n) => `${Number(n).toLocaleString('cs-CZ')} Kč`
+/** Popis řádku; u krypto vratky navíc část, kterou kryptem nejde pokrýt (jde převodem), a vypršelý odkaz pro adresu. */
+export function refundKindText(r) {
+  const base = KIND_TEXT[r.kind] || r.kind
+  const extra = []
+  if (r.kind === 'manual_bank' && Number(r.crypto_part_czk) > 0) extra.push(`zbytek — ${czk(r.crypto_part_czk)} se vrací kryptoměnou`)
+  if (r.kind === 'manual_crypto' && Number(r.uncovered_czk) > 0) extra.push(`+ ${czk(r.uncovered_czk)} převodem na účet`)
+  if (r.kind === 'manual_crypto' && r.token_expired === true && r.status === 'awaiting_address') extra.push('odkaz pro zadání adresy vypršel')
+  return extra.length ? `${base} (${extra.join(', ')})` : base
+}
 
 export default function RefundDueTag({ info, fs = 'text-sm' }) {
   if (!info?.main) return null
