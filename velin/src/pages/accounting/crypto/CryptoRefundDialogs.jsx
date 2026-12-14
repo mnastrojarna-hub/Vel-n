@@ -17,6 +17,7 @@ export function RefundAddressDialog({ refund, onClose, onDone }) {
   const [err, setErr] = useState(null)
   const a = assetOf(refund.asset)
   async function go() {
+    if (busy) return
     const v = a1.trim()
     if (!addressShapeOk(refund.asset, v)) { setErr(`Adresa nemá tvar adresy ${a.name} v síti ${a.net}.`); return }
     if (v !== a2.trim()) { setErr('Adresy se neshodují — zadejte ji dvakrát stejně.'); return }
@@ -49,12 +50,14 @@ export function RefundSentDialog({ refund, onClose, onDone }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
   async function go() {
+    if (busy) return
     const t = txid.trim()
     if (!txidShapeOk(t)) { setErr('ID transakce nemá správný tvar (zkopírujte ho z peněženky).'); return }
     setBusy(true); setErr(null)
     const r = await markRefundSent(refund.id, t, note.trim())
     if (!r.ok) { setBusy(false); setErr(errorText(r.code)); return }
-    const m = await sendRefundSentMail(refund, t)
+    // přes edge posílá e-mail server; přímé RPC (starší nasazení) → e-mail pošle Velín
+    const m = r.viaEdge ? { sent: r.data?.mailed === true, error: 'server e-mail neodeslal' } : await sendRefundSentMail(refund, t)
     setBusy(false)
     onDone(m.sent ? 'Vratka označena jako odeslaná, zákazník dostal e-mail s ID transakce.'
       : `Vratka označena jako odeslaná. E-mail zákazníkovi se neodeslal (${m.error}) — pošlete mu ID transakce ručně.`, m.sent ? 'ok' : 'warn')

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import { Notice, Spinner } from '../accounting/crypto/cryptoUi'
 import { listDebts } from './subscriptionApi'
-import { DEBT_KIND, DEBT_STATUS, fmtDate, fmtKc } from './subscriptionFormat'
+import { DEBT_KIND, DEBT_STATUS, errText, fmtDate, fmtKc } from './subscriptionFormat'
 import { DebtActions } from './SubRowActions'
 
 // Pohledávky: dlužné splátky a zesplatněné zbytky období (vymáhání ručně, P1 §7) — výzva k úhradě, odpis.
@@ -14,16 +14,18 @@ export default function SubDebts({ onOpen, tick }) {
   const [own, setOwn] = useState(0)
   const load = useCallback(async () => {
     const r = await listDebts()
-    if (r.ok) { setRows(r.data || []); setError(null) } else setError(r.code)
+    if (r.ok) { setRows(r.data || []); setError(null) } else setError(errText(r))
   }, [])
   useEffect(() => { load() }, [load, tick, own])
 
-  if (error) return <Notice tone="bad">Načtení selhalo: {error}</Notice>
-  if (!rows) return <Spinner />
+  // chyba obnovy (realtime) nesmí zahodit tabulku s otevřeným dialogem — jen upozornění nad ní
+  const errBox = error && <Notice tone="bad">Načtení pohledávek se nezdařilo — {error} <button onClick={load} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice>
+  if (!rows) return errBox || <Spinner />
   const list = all ? rows : rows.filter(d => d.status === 'open')
   const sum = rows.filter(d => d.status === 'open').reduce((a, d) => a + Number(d.amount || 0), 0)
   return (
     <div className="space-y-3">
+      {errBox}
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <strong>Otevřeno celkem: {fmtKc(sum)}</strong>
         <label className="flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> Zobrazit i uhrazené a odepsané</label>

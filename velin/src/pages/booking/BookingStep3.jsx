@@ -5,7 +5,7 @@ import SubBookingOption from '../subscriptions/SubBookingOption'
 
 function fmtDate(d) { return d ? d.toLocaleDateString('cs-CZ') : '—' }
 
-export default function BookingStep3({ selectedMoto, startDate, endDate, days, totalPrice, firstDayPrice, customers, onBack, onCreate, err, saving, noPayment, setNoPayment, useSub = false, setUseSub = null }) {
+export default function BookingStep3({ selectedMoto, startDate, endDate, days, totalPrice, firstDayPrice, customers, onBack, onCreate, err, saving, noPayment, setNoPayment, useSub = false, setUseSub = null, subOpts = null, setSubOpts = null }) {
   const [customerSearch, setCustomerSearch] = useState('')
   const [selectedCustomer, setSelectedCustomer] = useState(null)
   const [pickupTime, setPickupTime] = useState('09:00')
@@ -111,7 +111,7 @@ export default function BookingStep3({ selectedMoto, startDate, endDate, days, t
             </div>
           </div>
 
-          {setUseSub && <SubBookingOption customer={selectedCustomer} value={useSub} onChange={setUseSub} />}
+          {setUseSub && <SubBookingOption customer={selectedCustomer} value={useSub} onChange={setUseSub} opts={subOpts} onOpts={setSubOpts} />}
           {!useSub && <label className="flex items-center gap-2 mt-4 cursor-pointer p-3 rounded-lg" style={{ background: '#fffbeb', border: '1px solid #fbbf24' }}>
             <input type="checkbox" checked={noPayment} onChange={e => setNoPayment(e.target.checked)}
               style={{ width: 16, height: 16, accentColor: '#1a8a18' }} />

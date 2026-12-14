@@ -28,9 +28,14 @@ export default function SubSettings() {
   const [f, setF] = useState(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [loadErr, setLoadErr] = useState(null)
+  const [again, setAgain] = useState(0)
   useEffect(() => {
     loadSettings().then(r => {
-      const s = r.ok ? r.data : {}
+      // nepodařené načtení NESMÍ skončit prázdným formulářem — uložení by přepsalo seznamy upomínek prázdnými
+      if (!r.ok) { setLoadErr(errText(r)); return }
+      setLoadErr(null)
+      const s = r.data
       const d = s.dunning || {}
       setV(s)
       setF({
@@ -40,11 +45,13 @@ export default function SubSettings() {
         cz_only: s.cz_only !== false, self_service_delivery: s.self_service_delivery === true,
       })
     })
-  }, [])
+  }, [again])
+  if (loadErr && !f) return <Notice tone="bad">Nastavení se nepodařilo načíst — {loadErr} <button onClick={() => setAgain(x => x + 1)} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice>
   if (!f) return <Spinner />
   const set = (k, val) => setF(x => ({ ...x, [k]: val }))
 
   async function save() {
+    if (busy) return
     const out = { cz_only: f.cz_only, self_service_delivery: f.self_service_delivery }
     const dunning = { ...(v.dunning || {}) }
     for (const [k] of NUMS) if (f[k] !== '') out[k] = Number(f[k])

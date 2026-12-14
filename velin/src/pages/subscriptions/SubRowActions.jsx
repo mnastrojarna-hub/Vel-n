@@ -1,21 +1,26 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import CryptoNoteDialog from '../accounting/crypto/CryptoNoteDialog'
-import { debtWriteOff, refundDone, createOrder } from './subscriptionApi'
+import { debtWriteOff, refundDone, createOrder, rpcMissing } from './subscriptionApi'
+import { MarkPaidModal } from './SubPayActions'
+import { cryptoLink } from '../../lib/financeLinks'
 import { errText, fmtKc } from './subscriptionFormat'
 import { refreshOpenRefunds } from '../booking/refundBadgeStore'
 
 // Akce obsluhy nad pohledávkou a vratkou předplatného — sdílené detailem předplatitele i záložkami Pohledávky / Vratky.
 
-/** Pohledávka: výzva k úhradě převodem (objednávka s QR; zaplacení potvrdí běžná cesta objednávky), odpis. */
-export function DebtActions({ debt, onChanged }) {
+/** Pohledávka: výzva k úhradě převodem (objednávka s QR; zaplacení potvrdí běžná cesta objednávky), zaplaceno mimo systém, odpis. */
+export function DebtActions({ debt, sub = null, onChanged }) {
   const [dlg, setDlg] = useState(null)
   const [msg, setMsg] = useState(null)
   if (debt.status !== 'open') return null
   const subId = debt.subscription_id
+  const s = sub || { ...(debt.subscriptions || {}), id: subId, number: debt.subscriptions?.number || '' }
   return (
     <div className="flex flex-wrap gap-1.5 items-center">
       <Button small onClick={() => setDlg('order')}>Výzva k úhradě</Button>
+      {!rpcMissing('admin_subscription_mark_paid') && <Button small green onClick={() => setDlg('paid')}>Zaplaceno</Button>}
       <Button small onClick={() => setDlg('off')} style={{ color: '#b91c1c' }}>Odepsat</Button>
       {msg && <span className="text-xs font-bold" style={{ color: '#15803d' }}>{msg}</span>}
       {dlg === 'order' && (
@@ -30,6 +35,7 @@ export function DebtActions({ debt, onChanged }) {
             return { ok: true }
           }} />
       )}
+      {dlg === 'paid' && <MarkPaidModal s={s} debts={[debt]} preset={`debt:${debt.id}`} only onClose={() => setDlg(null)} onDone={() => onChanged?.()} />}
       {dlg === 'off' && (
         <CryptoNoteDialog title="Odepsat pohledávku" confirmLabel="Odepsat" danger required
           text={`Pohledávka ${fmtKc(debt.amount)} se označí jako odepsaná (nevymáhá se). Akce se zapíše do časové osy.`}
@@ -46,7 +52,11 @@ export function DebtActions({ debt, onChanged }) {
 
 const REFUND_TEXT = {
   sent: (r) => r.method === 'crypto'
-    ? 'Potvrďte, že vratka v kryptoměně byla ODESLÁNA (adresu a částku najdete ve Finance → Krypto → Vratky, tam potvrďte i ID transakce).'
+    ? (r.crypto_refund_id
+      ? <>Odeslání krypto vratky se potvrzuje ve <Link to={cryptoLink('refunds')} style={{ color: '#2563eb', fontWeight: 700 }}>Finance → Krypto → Vratky ↗</Link> (adresa, množství, ID transakce).
+        Zde potvrzujte jen tehdy, když je tam vratka už odeslaná a tento řádek přesto zůstal otevřený — do poznámky uveďte ID transakce.</>
+      : <>Tato vratka zatím <strong>čeká na adresu zákazníka</strong> (odkaz pro její zadání dostává e-mailem) — bez adresy ji nelze poslat.
+        Potvrzujte jen tehdy, když jste ji prokazatelně odeslali jinou cestou; do poznámky uveďte minci, adresu a ID transakce.</>)
     : r.method === 'card' ? 'Potvrďte, že vratka na kartu proběhla (např. ručně ve Stripe, když automatická selhala).'
       : `Potvrďte, že vratka ${fmtKc(r.amount)} byla ODESLÁNA převodem${r.bank_account ? ` na účet ${r.bank_account}` : ''}.`,
   failed: () => 'Označit vratku jako neúspěšnou (např. neplatný účet) — zůstane v přehledu k vyřízení.',
@@ -58,13 +68,15 @@ export function RefundActions({ refund, onChanged }) {
   const [dlg, setDlg] = useState(null)
   if (!['pending', 'failed'].includes(refund.status)) return null
   const title = { sent: 'Vratka odeslána', failed: 'Vratka selhala', cancelled: 'Zrušit vratku' }
+  const crypto = refund.method === 'crypto'
   return (
     <div className="flex flex-wrap gap-1.5">
-      <Button small green onClick={() => setDlg('sent')}>Odesláno</Button>
+      {crypto && refund.crypto_refund_id && <Link to={cryptoLink('refunds')} className="rounded-btn text-xs font-extrabold uppercase tracking-wide" style={{ padding: '6px 12px', background: '#74FB71', color: '#1a2e22', textDecoration: 'none' }}>Vyřídit v Krypto ↗</Link>}
+      <Button small green={!crypto} onClick={() => setDlg('sent')}>Odesláno</Button>
       {refund.status === 'pending' && <Button small onClick={() => setDlg('failed')}>Selhalo</Button>}
       <Button small onClick={() => setDlg('cancelled')} style={{ color: '#b91c1c' }}>Zrušit</Button>
       {dlg && (
-        <CryptoNoteDialog title={title[dlg]} confirmLabel="Potvrdit" required={dlg === 'cancelled'} danger={dlg === 'cancelled'}
+        <CryptoNoteDialog title={title[dlg]} confirmLabel="Potvrdit" required={dlg === 'cancelled' || (crypto && dlg === 'sent')} danger={dlg === 'cancelled'}
           text={REFUND_TEXT[dlg](refund)} onClose={() => setDlg(null)}
           onConfirm={async (note) => {
             const r = await refundDone(refund.id, dlg, note)

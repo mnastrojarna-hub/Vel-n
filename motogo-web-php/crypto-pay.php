@@ -5,6 +5,9 @@
 // process-payment pay_method:'crypto', RPC get_crypto_payment_request) — na stránce nic natvrdo.
 // Viditelnost: přepínač feature_flags.crypto_payments_web (chybí = vypnuto) + RPC
 // get_crypto_payment_options('web') (zapnuté mince s čerstvým kurzem). Vypnuto = žádné HTML ani skript.
+// Výjimka $live (stránky uložené v mezipaměti stránek, např. objednávka poukazu): skrytá volba a skript se
+// vypíšou vždy a o zobrazení rozhodne ŽIVĚ prohlížeč dotazem na get_crypto_payment_options (RPC už přepínač
+// zahrnuje) — zapnutí krypta se tak projeví hned, ne až po vypršení mezipaměti stránky a přepínače.
 // Texty: lang/cryptopay/<jazyk>.php (klíče cryptopay.*). PHP 7.4+.
 
 function cryptoPayOn() {
@@ -27,7 +30,7 @@ function cryptoPayTexts() {
         'contact', 'continue', 'back', 'chooseTitle', 'docsPayInfo', 'docsEmailInfo', 'amountChanged', 'notStarted'];
     $out = [];
     foreach ($keys as $k) {
-        $out[$k] = t('cryptopay.' . $k);
+        $out[$k] = function_exists('tSafe') ? tSafe('cryptopay.' . $k) : t('cryptopay.' . $k);
     }
     $email = defined('EMAIL_FULL') ? EMAIL_FULL : 'info@motogo24.cz';
     $phone = defined('PHONE') ? PHONE : '';
@@ -38,9 +41,9 @@ function cryptoPayTexts() {
 // <link> + konfigurace + skripty. Vypnutý přepínač = prázdný řetězec (stránka beze změny), pokud
 // $force (stránka s rozjetou krypto platbou: ?flow=crypto …) nevyžaduje panel i tak.
 // $extra = další skripty toku (např. '/js/crypto-pay-rez.js'), načtou se hned za jádrem.
-function cryptoPayAssets($extra = [], $force = false) {
+function cryptoPayAssets($extra = [], $force = false, $live = false) {
     $on = cryptoPayOn();
-    if (!$on && !$force) return '';
+    if (!$on && !$force && !$live) return '';
     $logos = [];
     foreach (['btc', 'ltc', 'dgb', 'usdt', 'usdc'] as $c) {
         $logos[$c] = assetUrl('/gfx/crypto/' . $c . '.svg');
@@ -49,7 +52,7 @@ function cryptoPayAssets($extra = [], $force = false) {
         'url'   => SUPABASE_URL,
         'key'   => SUPABASE_ANON_KEY,
         'lang'  => function_exists('i18nDetectLanguage') ? i18nDetectLanguage() : 'cs',
-        'on'    => $on,
+        'on'    => ($live && !$on) ? null : $on, // null = rozhodne prohlížeč živě (RPC)
         'logos' => $logos,
         'T'     => cryptoPayTexts(),
     ];
@@ -65,8 +68,8 @@ function cryptoPayAssets($extra = [], $force = false) {
 
 // Třetí volba „Kryptoměnou“ k volbě kartou / QR (bankQrChooserHtml se stejným $name). Skrytá; js/crypto-pay.js
 // ji vloží do volby a odkryje, až server potvrdí zapnuté mince. $kind = booking | other (platnost kurzu).
-function cryptoPayOptionHtml($name, $noteKey, $kind = 'other') {
-    if (!cryptoPayOn()) return '';
+function cryptoPayOptionHtml($name, $noteKey, $kind = 'other', $live = false) {
+    if (!$live && !cryptoPayOn()) return '';
     $e = function ($k) { return htmlspecialchars(t($k), ENT_QUOTES, 'UTF-8'); };
     $n = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
     return '<div class="cp-opt" data-cp-gate data-cp-name="' . $n . '" data-cp-kind="' . ($kind === 'booking' ? 'booking' : 'other') . '" hidden>'

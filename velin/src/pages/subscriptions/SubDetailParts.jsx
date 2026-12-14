@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
-import { PAY_KIND, PAY_STATUS, DEBT_KIND, DEBT_STATUS, REFUND_REASON, REFUND_STATUS, CHANNEL, CONFLICT, eventLabel, fmtDate, fmtDT, fmtKc } from './subscriptionFormat'
+import { PAY_KIND, PAY_STATUS, DEBT_KIND, DEBT_STATUS, REFUND_REASON, REFUND_STATUS, CHANNEL, CONFLICT, BILLING, eventLabel, ruleLabel, fmtDate, fmtDT, fmtKc } from './subscriptionFormat'
 import { STATUS_LABELS } from '../booking/bookingConstants'
 import { DebtActions, RefundActions } from './SubRowActions'
+import SubCryptoRefund from './SubCryptoRefund'
 
 // Tabulky detailu předplatitele.
 export function Section({ title, children }) {
@@ -24,7 +25,7 @@ export function PaymentsTable({ rows }) {
         {rows.map(p => (
           <tr key={p.id} style={{ borderBottom: '1px solid #d4e8e0' }}>
             <TD>{PAY_KIND[p.kind] || p.kind}{p.seq ? ` ${p.seq}/12` : ''}</TD>
-            <TD>{p.period_no}. rok</TD>
+            <TD>{p.period_no ? `${p.period_no}. rok` : '—'}</TD>
             <TD bold color={p.status === 'refunded' ? '#b91c1c' : undefined}>{fmtKc(p.amount)}</TD>
             <TD>{PAY_STATUS[p.status] || p.status}</TD>
             <TD>{fmtDate(p.due_date)}</TD>
@@ -63,7 +64,7 @@ export function BookingsTable({ rows }) {
   )
 }
 
-export function DebtsTable({ rows, onChanged }) {
+export function DebtsTable({ rows, sub, onChanged }) {
   return (
     <Table stack>
       <thead><TRow header><TH>Druh</TH><TH>Částka</TH><TH>Splatnost</TH><TH>Stav</TH><TH>Akce</TH></TRow></thead>
@@ -74,7 +75,7 @@ export function DebtsTable({ rows, onChanged }) {
             <TD bold>{fmtKc(d.amount)}</TD>
             <TD>{fmtDate(d.due_date)}</TD>
             <TD>{DEBT_STATUS[d.status] || d.status}{d.paid_at ? ` ${fmtDT(d.paid_at)}` : ''}</TD>
-            <TD><DebtActions debt={d} onChanged={onChanged} /></TD>
+            <TD><DebtActions debt={d} sub={sub} onChanged={onChanged} /></TD>
           </tr>
         ))}
       </tbody>
@@ -92,7 +93,7 @@ export function RefundsTable({ rows, onChanged }) {
             <TD>{REFUND_REASON[r.reason] || r.reason}{r.note ? <div className="text-xs" style={{ color: '#6b8c7a' }}>{r.note}</div> : null}</TD>
             <TD bold>{fmtKc(r.amount)}</TD>
             <TD>{CHANNEL[r.method] || r.method}{r.bank_account ? ` · ${r.bank_account}` : ''}
-              {r.method === 'crypto' && <div><Link to="/finance" style={{ color: '#2563eb', fontWeight: 700, fontSize: 12 }}>Finance → Krypto → Vratky ↗</Link></div>}
+              <SubCryptoRefund refund={r} />
               {r.method === 'bank' && !r.bank_account && <div className="text-xs font-bold" style={{ color: '#b45309' }}>číslo účtu chybí</div>}
             </TD>
             <TD>{REFUND_STATUS[r.status] || r.status}{r.sent_at ? ` ${fmtDT(r.sent_at)}` : ''}</TD>
@@ -112,6 +113,10 @@ function eventDetail(e) {
   if (d.amount != null) parts.push(fmtKc(d.amount))
   if (d.fields) parts.push(Object.entries(d.fields).map(([k, v]) => `${k}: ${v}`).join(', '))
   if (d.plan || d.plan_code) parts.push(String(d.plan || d.plan_code).toUpperCase())
+  if (d.next_billing) parts.push(`další období: ${BILLING[d.next_billing] || d.next_billing}`)
+  if (d.method) parts.push(CHANNEL[d.method] || (d.method === 'cash' ? 'hotově' : d.method))
+  if (Array.isArray(d.overridden) && d.overridden.length) parts.push(`přebito: ${d.overridden.map(ruleLabel).join(' ')}`)
+  if (d.revived) parts.push('předplatné obnoveno')
   return parts.join(' · ')
 }
 

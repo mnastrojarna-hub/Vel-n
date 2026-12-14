@@ -110,7 +110,7 @@ const Map<String, Map<String, String>> translationsExt71SubCsB = {
     'subWithdrawTitle': 'Odstoupit od smlouvy?',
     'subWithdrawText': 'Zaplaceno {paid}. Za {days} dní využití zaplatíš {used}, vrátíme {refund}.',
     'subWithdrawBookings': 'Zruší se budoucí výpůjčky z předplatného: {n}.',
-    'subWithdrawCrypto': 'Adresu pro vrácení kryptoměny zadáš na webu ve správě předplatného.',
+    'subWithdrawCrypto': 'Odkaz pro zadání adresy, na kterou kryptoměnu vrátíme, ti přijde e-mailem.',
     'subWithdrawAccount': 'Číslo účtu pro vrácení',
     'subWithdrawAccountMissing': 'Vyplň číslo účtu, na které peníze vrátíme.',
     'subWithdrawGo': 'Odstoupit',

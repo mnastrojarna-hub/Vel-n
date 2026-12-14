@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
+import { CRYPTO_VIEWS } from '../../../lib/financeLinks'
 import { useAdminIdentity } from '../../../hooks/useAdminIdentity'
 import { useNow } from '../bank/bankLive'
 import { loadOverview } from './cryptoApi'
@@ -38,7 +40,15 @@ export default function CryptoTab() {
   const isSuper = me?.role === 'superadmin'
   const [gate, setGate] = useState('loading') // loading | ready | missing | forbidden
   const [overview, setOverview] = useState(null)
-  const [view, setView] = useState('requests')
+  // pohled jde otevřít odkazem /finance?tab=Krypto&view=refunds (lib/financeLinks.js)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const viewParam = searchParams.get('view')
+  const [view, setViewState] = useState(() => (CRYPTO_VIEWS.includes(viewParam) ? viewParam : 'requests'))
+  useEffect(() => { if (CRYPTO_VIEWS.includes(viewParam)) setViewState(viewParam) }, [viewParam])
+  const setView = (v) => {
+    setViewState(v)
+    setSearchParams(prev => { const n = new URLSearchParams(prev); if (v === 'requests') n.delete('view'); else n.set('view', v); return n }, { replace: true })
+  }
   const [toast, setToast] = useState(null)
   const toastTimer = useRef(null)
   const alive = useRef(true)

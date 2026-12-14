@@ -110,7 +110,7 @@ const Map<String, Map<String, String>> translationsExt71SubEsB = {
     'subWithdrawTitle': '¿Desistir del contrato?',
     'subWithdrawText': 'Pagado {paid}. Por {days} días de uso pagas {used}, te devolvemos {refund}.',
     'subWithdrawBookings': 'Se cancelarán los alquileres futuros de la suscripción: {n}.',
-    'subWithdrawCrypto': 'La dirección para la devolución en criptomoneda la introduces en la web, en la gestión de la suscripción.',
+    'subWithdrawCrypto': 'El enlace para introducir la dirección de la devolución en criptomoneda te llegará por correo electrónico.',
     'subWithdrawAccount': 'Cuenta para la devolución',
     'subWithdrawAccountMissing': 'Indica la cuenta a la que devolveremos el dinero.',
     'subWithdrawGo': 'Desistir',

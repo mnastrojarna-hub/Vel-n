@@ -12,9 +12,11 @@
   function notFound() { box.innerHTML = err(R.refNotFound + ' ' + C.T.contact); }
 
   function what(x) {
-    var n = x.booking_number || x.booking_ref || (x.target !== 'order' ? x.number_masked : '') || '';
+    /* server vrací target 'booking' | 'shop_order' (objednávka e-shopu, poukaz, předplatné); 'order' = starší tvar */
+    var order = x.target === 'shop_order' || x.target === 'order', bk = !x.target || x.target === 'booking';
+    var n = x.booking_number || x.booking_ref || (bk ? x.number_masked : '') || '';
     if (n) return tpl(R.refBooking, { n: String(n).toUpperCase() });
-    var o = x.order_number || (x.target === 'order' ? x.number_masked : '');
+    var o = x.order_number || (order ? x.number_masked : '');
     if (o) return tpl(R.refOrder, { n: o });
     return R.refPayment;
   }

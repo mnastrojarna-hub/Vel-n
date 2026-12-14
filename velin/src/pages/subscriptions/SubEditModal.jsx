@@ -17,16 +17,20 @@ const str = (v) => (v == null ? '' : String(v))
 
 export default function SubEditModal({ s, onClose, onSaved }) {
   const [plans, setPlans] = useState([])
-  const init = {
-    plan_code: s.plan_code, staffed_branches: !!s.staffed_branches, ends_at: str(s.ends_at), usable_from: str(s.usable_from),
+  // Výchozí hodnoty = stav při otevření (zmrazené): detail se pod dialogem obnovuje realtime a porovnání s čerstvým
+  // řádkem by poslalo i pole, která obsluha neměnila (a přepsalo třeba právě vypnuté obnovení zákazníkem).
+  const [init] = useState(() => ({
+    plan_code: s.plan_code, staffed_branches: !!s.staffed_branches, ends_at: str(s.ends_at).slice(0, 10), usable_from: str(s.usable_from).slice(0, 10),
     auto_renew: !!s.auto_renew, ...Object.fromEntries(NUM.map(([k]) => [k, str(s[k])])),
-  }
+  }))
   const [f, setF] = useState(init)
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const set = (k, v) => setF(x => ({ ...x, [k]: v }))
   useEffect(() => { listPlans().then(r => { if (r.ok) setPlans(r.data || []) }) }, [])
+  // vlastní tarif předplatného v nabídce vždy (i když seznam tarifů nedorazil nebo tarif už není v ceníku)
+  const planOpts = plans.some(p => p.code === init.plan_code) ? plans : [{ code: init.plan_code, name: s.plan_name || init.plan_code }, ...plans]
 
   async function save() {
     const fields = {}
@@ -38,6 +42,7 @@ export default function SubEditModal({ s, onClose, onSaved }) {
       if (f[k] === '' || isNaN(Number(f[k]))) { setError('Zadejte platná čísla.'); return }
       fields[k] = Number(f[k])
     }
+    if (saving) return
     if (!Object.keys(fields).length && !note.trim()) { onClose(); return }
     if (fields.plan_code && !window.confirm('Změna tarifu bez platby přepíše parametry předplatného podle nového tarifu (cena se nemění). Pokračovat?')) return
     setSaving(true); setError(null)
@@ -48,14 +53,14 @@ export default function SubEditModal({ s, onClose, onSaved }) {
   }
 
   return (
-    <Modal open title={`Upravit předplatné ${s.number}`} onClose={onClose} wide>
+    <Modal open title={`Upravit předplatné ${s.number}`} onClose={saving ? () => {} : onClose} wide>
       <div className="space-y-4">
         {error && <Notice tone="bad">{error}</Notice>}
         <div className="text-sm" style={{ color: '#475569' }}>Mění se jen toto předplatné (ceník a ostatní zákazníci beze změny). Prodloužení = nové datum konce.</div>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))' }}>
           <div><L>Tarif (bez platby)</L>
             <select value={f.plan_code} onChange={e => set('plan_code', e.target.value)} className={inputCls} style={inputStyle}>
-              {plans.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}
+              {planOpts.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}
             </select></div>
           <div><L>Platí do (prodloužit)</L><input type="date" value={f.ends_at} onChange={e => set('ends_at', e.target.value)} className={inputCls} style={inputStyle} /></div>
           <div><L>Čerpat lze od</L><input type="date" value={f.usable_from} onChange={e => set('usable_from', e.target.value)} className={inputCls} style={inputStyle} /></div>

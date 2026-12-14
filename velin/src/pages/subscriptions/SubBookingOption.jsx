@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react'
-import { customerSubscriptions, applyToBooking } from './subscriptionApi'
+import { customerSubscriptions, applyToBooking, createSubBooking, rpcMissing, CREATE_BOOKING_RPC } from './subscriptionApi'
 import { useSubscriptionState } from './subscriptionProbe'
-import { errText } from './subscriptionFormat'
+import { errText, OVERRIDABLE, ruleLabel } from './subscriptionFormat'
 
-// Nová rezervace ve Velínu (P3 §3, P11a 2.8): u předplatitele volba „Čerpat z předplatného“. Rezervace se založí jako
-// čekající nezaplacená a server (apply_subscription_to_booking) ji se STEJNÝMI kontrolami jako u zákazníka převede na 0 Kč
-// a potvrdí; zamítnutí = rezervace se smaže a obsluha vidí důvod. Bez SQL / bez aktivního předplatného se nic nezobrazí.
-export default function SubBookingOption({ customer, value, onChange }) {
+// Nová rezervace ve Velínu (P3 §3, P13 C3): u předplatitele volba „Čerpat z předplatného“.
+// S druhou vlnou SQL ji zakládá jedno volání admin_create_subscription_booking (žádný mezistav „čekající nezaplacená“,
+// žádný e-mail o nezaplacené rezervaci); pravidla tarifu lze VĚDOMĚ přebít s povinnou poznámkou — dostupnost motorky
+// a stav předplatného přebít nejde. Chybí-li RPC, použije se dosavadní cesta (rezervace pending/unpaid →
+// apply_subscription_to_booking) a přebití se nenabízí. Bez SQL / bez aktivního předplatného se nic nezobrazí.
+export default function SubBookingOption({ customer, value, onChange, opts = null, onOpts = null }) {
   const { available } = useSubscriptionState()
   const [sub, setSub] = useState(null)
   useEffect(() => {
@@ -20,21 +22,59 @@ export default function SubBookingOption({ customer, value, onChange }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [available, customer?.id])
   if (!sub) return null
+  const canOverride = !!onOpts && !rpcMissing(CREATE_BOOKING_RPC)
+  const o = opts || { override: false, note: '' }
   return (
-    <label className="flex items-center gap-2 mt-4 cursor-pointer p-3 rounded-lg" style={{ background: '#f5f3ff', border: '1px solid #a78bfa' }}>
-      <input type="checkbox" checked={value} onChange={e => onChange(e.target.checked)} style={{ width: 16, height: 16, accentColor: '#7c3aed' }} />
-      <div>
-        <div className="text-sm font-bold" style={{ color: '#0f1a14' }}>Čerpat z předplatného {sub.plan_name} ({sub.number})</div>
-        <div className="text-sm" style={{ color: '#1a2e22' }}>
-          {value ? 'Nájem a výbava 0 Kč — server ověří pravidla tarifu (pauza, délka, pobočka, platnost) a rezervaci rovnou potvrdí.' : 'Zákazník má aktivní předplatné.'}
+    <div className="mt-4 p-3 rounded-lg" style={{ background: '#f5f3ff', border: '1px solid #a78bfa' }}>
+      <label className="flex items-center gap-2 cursor-pointer">
+        <input type="checkbox" checked={value} onChange={e => onChange(e.target.checked)} style={{ width: 16, height: 16, accentColor: '#7c3aed' }} />
+        <div>
+          <div className="text-sm font-bold" style={{ color: '#0f1a14' }}>Čerpat z předplatného {sub.plan_name} ({sub.number})</div>
+          <div className="text-sm" style={{ color: '#1a2e22' }}>
+            {value ? 'Nájem a výbava 0 Kč — server ověří pravidla tarifu (pauza, délka, pobočka, platnost) a rezervaci rovnou potvrdí.' : 'Zákazník má aktivní předplatné.'}
+          </div>
         </div>
-      </div>
-    </label>
+      </label>
+      {value && canOverride && (
+        <div className="mt-2 pt-2" style={{ borderTop: '1px solid #ddd6fe' }}>
+          <label className="flex items-start gap-2 text-sm font-bold cursor-pointer" style={{ color: '#b45309' }}>
+            <input type="checkbox" checked={!!o.override} onChange={e => onOpts({ ...o, override: e.target.checked })} style={{ marginTop: 3 }} />
+            <span>Vědomě přebít pravidla tarifu (pauza, délka, počet, pobočka, platnost) — dostupnost motorky se kontroluje vždy</span>
+          </label>
+          {o.override && (
+            <div className="mt-2">
+              <label className="block text-xs font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Důvod přebití (povinný, zapíše se do časové osy)</label>
+              <input value={o.note || ''} onChange={e => onOpts({ ...o, note: e.target.value })} maxLength={500}
+                className="w-full rounded-btn text-sm outline-none" style={{ padding: '8px 12px', background: '#fff', border: '1px solid #d4e8e0' }} />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 
-/** Po vložení rezervace (pending / unpaid) ji převede na výpůjčku z předplatného; při zamítnutí vrací text chyby. */
+/** Dosavadní cesta: po vložení rezervace (pending / unpaid) ji převede na výpůjčku z předplatného; při zamítnutí vrací text chyby. */
 export async function applySubscriptionToNewBooking(bookingId) {
   const r = await applyToBooking(bookingId)
   return r.ok ? { ok: true, data: r.data } : { ok: false, text: errText(r) }
+}
+
+/**
+ * Nová cesta (P13 C3): jedno volání serveru. Vrací
+ *  { ok:true, bookingId, overridden: [text…] } · { ok:false, text, canOverride } · { missing:true } (RPC není → dosavadní cesta).
+ */
+export async function createSubscriptionBooking({ userId, motoId, start, end, pickupTime, notes, override, note }) {
+  if (override && !String(note || '').trim()) return { ok: false, text: 'Při přebití pravidel tarifu je poznámka (důvod) povinná.' }
+  const r = await createSubBooking({
+    user: userId, moto: motoId, start, end, override, note: String(note || '').trim(),
+    fields: { pickup_time: pickupTime || null, notes: notes || null },
+  })
+  if (r.missing) return { missing: true }
+  if (!r.ok) {
+    const can = !override && OVERRIDABLE.includes(r.code)
+    return { ok: false, canOverride: can, text: errText(r) + (can ? ' Pravidlo tarifu můžete vědomě přebít — zaškrtněte „Vědomě přebít pravidla tarifu“ a doplňte důvod.' : '') }
+  }
+  const ov = Array.isArray(r.data?.overridden) ? r.data.overridden : []
+  return { ok: true, bookingId: r.data?.booking_id || null, overridden: ov.map(ruleLabel) }
 }

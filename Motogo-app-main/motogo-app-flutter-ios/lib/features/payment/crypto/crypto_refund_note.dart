@@ -12,9 +12,14 @@ import '../../../core/v2/widgets/mg_buttons.dart';
 import 'crypto_models.dart';
 import 'crypto_provider.dart';
 
-/// Webová stránka pro zadání adresy vratky (K5 `/vratka-krypto?t=…`).
-Uri cryptoRefundUri(String token, String lang) => Uri.parse('https://motogo24.cz/vratka-krypto')
-    .replace(queryParameters: {'t': token, if (lang != 'cs') 'lang': lang});
+/// Webová stránka pro zadání adresy vratky (K5 `/vratka-krypto?t=…`) —
+/// stejná adresa jako v e-mailu ze serveru (`_shared/crypto/links.ts`):
+/// čeština na `www.motogo24.cz`, ostatní jazyky na mezinárodní doméně
+/// s `&lang=` (česká cesta funguje na všech doménách). Vždy `www.` —
+/// holá doména nemusí mít platný certifikát (`core/web_links.dart`).
+Uri cryptoRefundUri(String token, String lang) =>
+    Uri.parse('https://www.${lang == 'cs' ? 'motogo24.cz' : 'motogo24.com'}/vratka-krypto')
+        .replace(queryParameters: {'t': token, if (lang != 'cs' && lang != 'en') 'lang': lang});
 
 /// Vratka platby v kryptoměně u rezervace (K6 §5): „pošleme do 30 dnů“ +
 /// „Zadat adresu pro vratku“ (otevře web v prohlížeči). Žádná nová

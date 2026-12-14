@@ -840,10 +840,10 @@ export default function BookingDetail() {
         danger={confirm.danger}
         onConfirm={() => confirm.refund ? confirmManualRefundSent() : confirm.restore ? handleRestore() : changeStatus(confirm.status)}
         onCancel={() => setConfirm(null)} />}
-      <BookingCancelModal open={showCancelModal} onClose={() => setShowCancelModal(false)} cancelReason={cancelReason} setCancelReason={setCancelReason} cancelReasonCustom={cancelReasonCustom} setCancelReasonCustom={setCancelReasonCustom} onCancel={handleCancel} saving={saving} error={error}
+      <BookingCancelModal open={showCancelModal} onClose={() => setShowCancelModal(false)} cancelReason={cancelReason} setCancelReason={setCancelReason} cancelReasonCustom={cancelReasonCustom} setCancelReasonCustom={setCancelReasonCustom} onCancel={handleCancel} saving={saving} error={error} bookingId={booking.id}
         paid={paidForRefund(booking.payment_status)} totalPrice={booking.total_price} />
       <RefundConfirmModal open={showRefundModal} onClose={() => { setShowRefundModal(false); setError(null) }}
-        totalPrice={booking.total_price} defaultAmount={manualRefundDue > 0 && !booking.stripe_refund_id ? manualRefundDue : booking.total_price}
+        bookingId={booking.id} totalPrice={booking.total_price} defaultAmount={manualRefundDue > 0 && !booking.stripe_refund_id ? manualRefundDue : booking.total_price}
         saving={saving} error={error} onConfirm={confirmCancelledRefund} />
       <PaymentConfirmModal open={showPaymentModal} onClose={() => { setShowPaymentModal(false); setSurchargeMode(false); setError(null) }}
         onConfirm={surchargeMode ? confirmSurchargePayment : confirmManualPayment} saving={saving} error={error}

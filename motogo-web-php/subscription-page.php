@@ -17,7 +17,8 @@ function subPlanCards($offer, $sales) {
         $isPop = $code === $pop;
         $feat = [subT('page.feat_days', ['days' => subDaysLabel($p['max_rental_days'])]),
             subT('page.feat_pause', ['days' => subDaysLabel($p['pause_days'])]),
-            subT(!empty($p['staffed_branches']) ? 'page.feat_all_br' : 'page.feat_self')];
+            subT(!empty($p['staffed_branches']) ? 'page.feat_all_br' : 'page.feat_self'),
+            subT('page.feat_cancel')]; // P13 A1: storno zdarma do převzetí motorky (všechny tarify)
         $lis = '';
         foreach ($feat as $f) $lis .= '<li>' . subH($f) . '</li>';
         $btn = '';
@@ -61,6 +62,7 @@ function subCompareTable($offer) {
         [subT('page.cmp_kmlimit'), function ($p) { return subT('page.no_limit'); }],
         [subT('page.cmp_gear'), function ($p) { return subT('page.included'); }],
         [subT('page.cmp_future'), function ($p) { return (string)(int)$p['max_future_bookings']; }],
+        [subT('page.cmp_cancel'), function ($p) { return 1; }],
     ];
     $max = 0;
     foreach ($pl as $p) $max = max($max, (float)$p['monthly_price']);
@@ -81,9 +83,9 @@ function subVsTable($offer) {
     $rates = [];
     foreach ($offer['plans'] as $p) $rates[] = subMoney($p['delivery_km_rate']);
     $tb = '';
-    for ($i = 1; $i <= 7; $i++) {
+    for ($i = 1; $i <= 8; $i++) {
         $pp = ['km40' => subMoney(SUB_REGULAR_KM_RATE), 'rates' => implode(' / ', $rates), 'months' => (int)($offer['period_months'] ?? 12)];
-        $tb .= '<tr><th scope="row">' . subE('page.vs' . $i . '_l') . '</th><td>' . subE('page.vs' . $i . '_a', $pp) . '</td><td>' . subE('page.vs' . $i . '_b', $pp) . '</td></tr>';
+        $tb .= '<tr><th scope="row">' . subC('page.vs' . $i . '_l') . '</th><td>' . subC('page.vs' . $i . '_a', $pp) . '</td><td>' . subC('page.vs' . $i . '_b', $pp) . '</td></tr>';
     }
     return '<div class="sub-tablewrap"><table class="sub-table sub-table--vs"><thead><tr><th></th><th scope="col">' . subE('page.vs_single')
         . '</th><th scope="col">' . subE('page.vs_sub') . '</th></tr></thead><tbody>' . $tb . '</tbody></table></div>';
@@ -121,11 +123,12 @@ function subFaq($offer, &$schema) {
     $pp = subFaqParams($offer);
     $items = '';
     $ld = [];
-    for ($i = 1; $i <= 16; $i++) {
+    $admin = function_exists('mgCmsAdminValid') && mgCmsAdminValid(); // správce webu: texty upravitelné přímo na stránce
+    for ($i = 1; $i <= 17; $i++) {
         $q = subT('page.faq' . $i . '_q', $pp);
         $a = subT('page.faq' . $i . '_a', $pp);
         if ($q === '' || $q === 'sub.page.faq' . $i . '_q') continue;
-        $items .= renderFaqItem(subH($q), subH($a));
+        $items .= $admin ? renderFaqItem(subC('page.faq' . $i . '_q', $pp), subC('page.faq' . $i . '_a', $pp)) : renderFaqItem(subH($q), subH($a));
         $ld[] = ['@type' => 'Question', 'name' => $q, 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $a]];
     }
     $schema = '<script type="application/ld+json">' . json_encode(['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $ld],

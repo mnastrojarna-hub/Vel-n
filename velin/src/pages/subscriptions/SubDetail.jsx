@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import Modal from '../../components/ui/Modal'
 import { Notice, Spinner, Pill, CopyBtn } from '../accounting/crypto/cryptoUi'
 import { getSubscription, loadSubscriptionDetail } from './subscriptionApi'
-import { statusOf, BILLING, CHANNEL, SOURCE, fmtDate, fmtDT, fmtKc } from './subscriptionFormat'
+import { statusOf, BILLING, CHANNEL, SOURCE, errText, fmtDate, fmtDT, fmtKc } from './subscriptionFormat'
 import { PaymentsTable, BookingsTable, DebtsTable, RefundsTable, EventsList, Section } from './SubDetailParts'
 import SubActions from './SubActions'
 
@@ -18,11 +18,17 @@ export default function SubDetail({ id, onClose, onChanged, tick }) {
   const [d, setD] = useState(null)
   const [error, setError] = useState(null)
 
+  // Obnova (po akci i realtime) nikdy nezahodí to, co je na obrazovce: selže-li načtení a detail už máme, zůstane
+  // zobrazený (i s otevřenými dialogy a rozepsanou poznámkou) a nahoře se ukáže jen upozornění s „Zkusit znovu“.
+  const seq = useRef(0)
   const load = useCallback(async () => {
+    const my = ++seq.current
     const r = await getSubscription(id)
-    if (!r.ok || !r.data) { setError(r.ok ? 'Předplatné nenalezeno.' : r.code); return }
+    if (my !== seq.current) return
+    if (!r.ok || !r.data) { setError(r.ok ? 'Předplatné nenalezeno.' : `Načtení se nezdařilo — ${errText(r)}`); return }
     setS(r.data); setError(null)
-    setD(await loadSubscriptionDetail(id))
+    const det = await loadSubscriptionDetail(id)
+    if (my === seq.current) setD(det)
   }, [id])
   useEffect(() => { load() }, [load, tick])
 
@@ -32,7 +38,10 @@ export default function SubDetail({ id, onClose, onChanged, tick }) {
 
   return (
     <Modal open title={s ? `Předplatné ${s.number}` : 'Předplatné'} onClose={onClose} wide stickyHeader>
-      {error ? <Notice tone="bad">{error}</Notice> : !s ? <Spinner /> : (
+      {error && (
+        <div className="mb-3"><Notice tone="bad">{error} <button onClick={load} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice></div>
+      )}
+      {!s ? (error ? null : <Spinner />) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <Pill s={statusOf(s.status)} />
@@ -45,7 +54,7 @@ export default function SubDetail({ id, onClose, onChanged, tick }) {
           <div className="grid gap-x-6 gap-y-1" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
             <Row k="Platba" v={`${BILLING[s.billing] || s.billing} · ${CHANNEL[s.pay_channel] || s.pay_channel}`} />
             <Row k="Cena" v={`${fmtKc(s.monthly_price)}/měs. · období ${fmtKc(s.price_period)}`} />
-            <Row k="Období" v={s.starts_at ? `${fmtDate(s.starts_at)} – ${fmtDate(s.ends_at)} (${s.period_no}. rok)` : '—'} />
+            <Row k="Období" v={s.starts_at ? `${fmtDate(s.starts_at)} – ${fmtDate(s.ends_at)}${s.period_no ? ` (${s.period_no}. rok)` : ''}` : '—'} />
             <Row k="Zaplaceno do" v={fmtDate(s.paid_until)} />
             <Row k="Splátek zaplaceno" v={s.billing === 'monthly' ? `${s.installments_paid} / 12` : '—'} />
             <Row k="Čerpat lze od" v={fmtDate(s.usable_from)} />
@@ -56,7 +65,7 @@ export default function SubDetail({ id, onClose, onChanged, tick }) {
             <Row k="Budoucích výpůjček" v={`max. ${s.max_future_bookings}`} />
             <Row k="Doprava" v={`${s.delivery_km_rate} Kč/km${s.delivery_base_fee != null ? ` · základ ${fmtKc(s.delivery_base_fee)}` : ''}`} />
             <Row k="Automatické obnovení" v={s.auto_renew ? 'zapnuto' : 'vypnuto'} />
-            <Row k="Další období" v={s.next_plan_code ? `${String(s.next_plan_code).toUpperCase()}${s.next_billing ? ` · ${BILLING[s.next_billing]}` : ''}${s.next_price_monthly ? ` · ${fmtKc(s.next_price_monthly)}/měs.` : ''}` : 'stejný tarif'} />
+            <Row k="Další období" v={`${s.next_plan_code ? String(s.next_plan_code).toUpperCase() : 'stejný tarif'}${s.next_billing ? ` · ${BILLING[s.next_billing] || s.next_billing}` : ''}${s.next_pay_channel ? ` · ${CHANNEL[s.next_pay_channel] || s.next_pay_channel}` : ''}${s.next_price_monthly ? ` · ${fmtKc(s.next_price_monthly)}/měs.` : ''}`} />
             <Row k="Obnovení" v={s.renewal_paid_at ? `zaplaceno ${fmtDT(s.renewal_paid_at)}` : s.renewal_failed_at ? `neprošlo ${fmtDT(s.renewal_failed_at)}` : '—'} />
             <Row k="Čerpání v období" v={`${usedRides} výpůjček · běžná cena ${fmtKc(listValue)}`} />
             <Row k="Zdroj / jazyk" v={`${SOURCE[s.source] || s.source || '—'} · ${s.language || '—'}`} />
@@ -65,7 +74,7 @@ export default function SubDetail({ id, onClose, onChanged, tick }) {
             {s.ended_at && <Row k="Konec" v={`${fmtDT(s.ended_at)}${s.cancel_reason ? ` · ${s.cancel_reason}` : ''}`} />}
             {s.note && <Row k="Poznámka" v={s.note} />}
           </div>
-          <SubActions s={s} onChanged={changed} />
+          <SubActions s={s} debts={d?.debts || []} onChanged={changed} />
           {!d ? <Spinner /> : (
             <>
               <Section title={`Výpůjčky (${d.bookings.length})`}><BookingsTable rows={d.bookings} /></Section>

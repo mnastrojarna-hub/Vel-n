@@ -296,7 +296,7 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
           )}
           {kioskPf && (
             <div className="p-3 rounded-card" style={{ background: '#dbeafe', fontSize: 13, color: '#1e3a8a', border: '1px solid #93c5fd' }}>
-              <strong>Předvyplněno na kiosku</strong> {new Date(kioskPf.at).toLocaleString('cs-CZ')} — zkontrolujte (stav km opravte na skutečný),
+              <strong>Předvyplněno na kiosku</strong> {new Date(kioskPf.at).toLocaleString('cs-CZ')}{kioskPf.by ? ` (${kioskPf.by})` : ''} — zkontrolujte (stav km opravte na skutečný),
               zákazník nadiktuje kód k motorce a podepíše se. Podpisem se rezervace aktivuje.
             </div>
           )}

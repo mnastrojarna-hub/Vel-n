@@ -47,7 +47,7 @@ return [
     'sub.ui.e_sub_license' => 'Voor deze motor is rijbewijs {required} nodig.',
     'sub.ui.e_sub_chain_locked' => 'Deze huur kan nu niet worden gewijzigd, omdat er direct een andere huur op volgt.',
     'sub.ui.e_sub_no_payment_needed' => 'Bij abonnementshuur is deze wijziging gratis — gebruik het tabblad „Data en motor”.',
-    'sub.ui.e_sub_not_revived' => 'Een geannuleerde abonnementshuur kan niet worden hersteld. Maak een nieuwe reservering.',
+    'sub.ui.e_sub_not_revived' => 'Deze betaling kan niet meer worden gebruikt — het abonnement of de huur is intussen beëindigd en kan niet worden hersteld. Komt het geld toch binnen, dan betalen we het volledig terug langs dezelfde weg.',
     'sub.ui.e_invalid_range' => 'De gekozen data zijn ongeldig. Controleer begin en einde.',
     'sub.ui.e_one_at_time' => 'Wijzig bij een lopende huur de motor en de einddatum afzonderlijk.',
     'sub.ui.e_self_service_no_delivery' => 'Een motor uit een selfservicevestiging kan niet worden bezorgd. U kunt hem in de vestiging ophalen.',

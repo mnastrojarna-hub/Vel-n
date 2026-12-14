@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { fetchAllResult } from '../../lib/branchFleet'
 import TimePeriodSelector, { filterByPeriod, hasMinimumData, diffDays } from './TimePeriodSelector'
 import { isRealizedBooking } from '../../lib/revenueUtils'
+import { withSubCols, notSubBooking, subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
 import { useTableSort, sortRows, SortableHeaderRow, STACK_WRAP, TabScroll, TAB_STICKY, stickyStripe } from '../../components/sortableTable'
 import NavratnostKapitalu from './NavratnostKapitalu'
 import RezervaceDnyTydne from './RezervaceDnyTydne'
@@ -55,7 +56,7 @@ export default function VykonMotorek() {
     try {
       const [mRes, bRes, brRes, kmRes] = await Promise.all([
         supabase.from('motorcycles').select('id, model, brand, category, purchase_price, branch_id, status, acquired_at, tracking_unit'),
-        fetchAllResult(() => supabase.from('bookings').select('id, moto_id, start_date, end_date, total_price, status, created_at, payment_status, is_test').order('id')),
+        withSubCols(x => fetchAllResult(() => supabase.from('bookings').select('id, moto_id, start_date, end_date, total_price, status, created_at, payment_status, is_test' + x).order('id'))),
         supabase.from('branches').select('id, name'),
         supabase.rpc('analytics_moto_km'),
       ])
@@ -116,7 +117,10 @@ export default function VykonMotorek() {
     const opDays = opStart ? (opStart > winTo ? 0 : diffDays(opStart, winTo)) : periodDays
     const avgDaysPerReservation = reservationCount > 0 ? rentedDays / reservationCount : 0
     const utilizationIndex = periodDays > 0 ? (rentedDays / periodDays) * 100 : 0
-    const avgDailyRate = rentedDays > 0 ? revenue / rentedDays : 0
+    // Avg Kč/den jen z rezervací za cenu — výpůjčky z předplatného (0 Kč) by průměr stáhly dolů (zobrazují se zvlášť)
+    const mPriced = mCompleted.filter(notSubBooking)
+    const pricedDays = mPriced.reduce((s, b) => s + diffDays(b.start_date, b.end_date), 0)
+    const avgDailyRate = pricedDays > 0 ? mPriced.reduce((s, b) => s + (Number(b.total_price) || 0), 0) / pricedDays : 0
     const branchName = branchMap[m.branch_id] || '—'
     const kmDriven = Number(kmByMoto[m.id]?.total_driven) || 0
     const totalRevenue = totalRevenueByMoto[m.id] || 0
@@ -125,6 +129,7 @@ export default function VykonMotorek() {
     return { ...m, rentedDays, revenue, reservationCount, avgDaysPerReservation, utilizationIndex, avgDailyRate, branchName, opDays, kmDriven, totalRevenue, revenuePerKm, kmUnit }
   }).sort((a, b) => b.totalRevenue - a.totalRevenue) // výchozí pořadí prázdných hodnot při řazení
   const sortedMotoStats = sortRows(motoStats, RANK_COLUMNS, rankSort.sort)
+  const subSummary = subBookingSummary(completed, b => diffDays(b.start_date, b.end_date))
 
   // Brand aggregation
   const brandMap = {}
@@ -147,6 +152,11 @@ export default function VykonMotorek() {
     <div>
       <TimePeriodSelector value={period} onChange={setPeriod} />
       {completed.length === 0 && <div className="p-4 text-center mb-4" style={{ background: '#f3f4f6', borderRadius: 14, color: '#6b7280' }}>Žádné dokončené rezervace pro vybrané období</div>}
+
+      <SubBookingsNote summary={subSummary}>
+        Počítají se do počtu rezervací, pronajatých dní, obsazenosti a nájezdu; do „Avg Kč/den“ ne (příjem nese předplatné — stránka Předplatné).
+        „Kč/km“ a „Revenue“ motorek půjčovaných předplatitelům jsou proto nižší, než odpovídá jejich vytížení.
+      </SubBookingsNote>
 
       {/* Ranking table */}
       {/* Telefon: řádky jako karty (mg-stack), obal bez bílé karty a paddingu */}

@@ -81,7 +81,7 @@ return [
     'sub.ui.a_wd_quote' => 'U betaalde {paid}. Het abonnement liep {used} van {period}, daarvoor rekenen we {part}. We betalen {refund} terug. Afzien kan tot {until}.',
     'sub.ui.a_wd_bookings' => 'Ook toekomstige abonnementshuur wordt geannuleerd: {n}.',
     'sub.ui.a_wd_account' => 'Rekeningnummer voor terugbetaling',
-    'sub.ui.a_wd_crypto' => 'Het adres voor terugbetaling in crypto vult u in via de link die we u per e-mail sturen.',
+    'sub.ui.a_wd_crypto' => 'De link om het adres voor de terugbetaling in crypto in te vullen ontvangt u per e-mail.',
     'sub.ui.a_wd_account_bad' => 'Vul het rekeningnummer in als 123456789/0100 of als IBAN.',
     'sub.ui.a_wd_done' => 'U hebt afgezien van het contract. We betalen {refund} terug.',
     'sub.ui.rz_login' => 'Hebt u een abonnement? Log in en rijd voor 0.',

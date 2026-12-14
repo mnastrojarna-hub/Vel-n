@@ -24,7 +24,7 @@ export const VELIN_SECTIONS = [
   { id: 'discount-codes', path: '/slevove-kody', label: 'Slevové kódy', icon: '🏷️' },
   { id: 'eshop', path: '/e-shop', label: 'E-shop', icon: '🛒' },
   // Předplatné (P3 §3): v menu jen když je nasazené SQL (Sidebar → subscriptionProbe), jinak skryté
-  { id: 'subscriptions', path: '/predplatne', label: 'Předplatné', icon: '🎫', needsSql: 'subscriptions' },
+  { id: 'subscriptions', path: '/predplatne', label: 'Předplatné', icon: '🎫', needsSql: 'subscriptions', badgeKey: 'subRefunds' },   // vratky předplatného k odeslání (admin_open_refunds)
   { id: 'government', path: '/statni-sprava', label: 'Státní správa', icon: '🏛️' },
   { id: 'ai', path: '/ai-copilot', label: 'AI Copilot', icon: '🤖' },
   { id: 'orchestrator', path: '/orchestrator', label: 'AI Ředitel', icon: '👔' },

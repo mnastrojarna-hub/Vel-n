@@ -7,6 +7,7 @@ import { fmtTimeHM, DEFAULT_PICKUP_TIME, DEFAULT_RETURN_TIME } from './bookingMo
 import { kioskReleaseGate, LATE_PICKUP_KIOSK_CHIP, fmtPragueDateTime, isLegacyNoPickupTime } from '../../lib/latePickup'
 import { pickDoorCode } from '../../lib/branchGate'
 import { isGearBooking, bookingBranchType } from '../../lib/bookingKind'
+import CryptoPaymentLine from './CryptoPaymentLine'
 
 export function SOSSection({ booking, sosIncidents, navigate }) {
   if (!booking.sos_replacement && !booking.ended_by_sos && sosIncidents.length === 0) return null
@@ -323,6 +324,8 @@ export function DatesAndPaymentSection({ booking, bookingExtras, sosIncidents, o
   const stripeUrl = stripePaymentIntentUrl(booking.stripe_payment_intent_id)
   const refundUrl = stripeRefundUrl(booking.stripe_refund_id)
   const cardText = cardLabel(booking.card_brand, booking.card_last4)
+  // platba kryptoměnou: množství, kurz a transakce pod způsobem platby (bez SQL krypta nic)
+  const isCryptoPay = booking.payment_method === 'crypto' || booking.chosen_payment_method === 'crypto'
 
   return (
     <Card className="md:col-span-2">
@@ -416,6 +419,7 @@ export function DatesAndPaymentSection({ booking, bookingExtras, sosIncidents, o
             {booking.payment_reference && (
               <div className="text-[11px] font-bold mt-0.5" style={{ color: '#4a5a52' }}>Č. transakce: {booking.payment_reference}</div>
             )}
+            {isCryptoPay && <CryptoPaymentLine bookingId={booking.id} paymentStatus={booking.payment_status} />}
             {stripeUrl && (
               <a href={stripeUrl} target="_blank" rel="noopener noreferrer" title={booking.stripe_payment_intent_id}
                 className="inline-flex items-center gap-1 mt-1 text-[11px] font-extrabold rounded-btn max-lg:min-h-[30px]"

@@ -100,4 +100,137 @@ E6. Kdo potřebuje další funkci / klíč mimo tento dokument, DOPÍŠE ho do o
     a uvede to v závěrečné zprávě.
 
 ## F. Dodatečně doplněná rozhraní
+
+### F-Velín (2. vlna, 2026-12-14) — co Velín posílá a čte nad rámec oddílu C
+Nic z toho není nová funkce; jsou to upřesnění tvarů, které oddíl C nechává otevřené. Velín je čte tolerantně
+(chybějící pole = nic se nezobrazí), SQL / edge by je měly dodržet.
+
+F1. `admin_create_subscription_booking` — `p_fields` posílá Velín jako `{ "pickup_time": "HH:MM" | null,
+    "notes": text | null }` (totéž, co dosud vkládal do `bookings`; nic dalšího nová rezervace ve Velínu nezadává).
+    `p_start` / `p_end` = `YYYY-MM-DD` (pražský den). `overridden[]` = pole KÓDŮ přebitých pravidel (stejné kódy jako
+    odmítnutí: `sub_pause`, `sub_pause_between`, `sub_too_long`, `sub_branch`, `sub_future_limit`, `sub_not_started`,
+    `sub_outside_validity`, `sub_sold_out`…); Velín snese i objekty `{code, params}`. Bez `p_override` vrací funkce
+    odmítnutí běžným tvarem `{success:false, error:<kód>, params:{…}, next_possible_date?}` — podle kódu Velín nabídne
+    vědomé přebití (dostupnost motorky, doklady a blokaci zákazníka přebít nenabízí). `p_override=true` bez poznámky →
+    `note_required`.
+F2. `admin_subscription_mark_paid` — Velín posílá `p_what` = `purchase` (předplatné čeká na první platbu),
+    `installment` (měsíční splátka po splatnosti), `renewal` (další období; i ZPĚTNÁ úhrada u předplatného ve stavu
+    `ended` — C2, „pozdní platba předplatné obnoví“), `debt:<uuid>` (otevřená pohledávka). `p_amount` = přijatá částka
+    v Kč (číslo), `p_note` povinná. Z odpovědi čte: `success`, `revived` (bool — předplatné se obnovilo), `already`
+    (bool — bylo už zaplaceno, nic se nezměnilo), `refund_id` (uuid — platba nešla použít a založila se vratka);
+    odmítnutí `sub_not_revived`, `nothing_to_pay`, `no_debt`, `wrong_status`, `invalid_input`, `amount_mismatch`,
+    `note_required`.
+F3. `admin_subscription_set_billing` — `p_billing` ∈ `monthly` | `annual`, `p_note` povinná. Odmítnutí, pro která má
+    Velín text: `already_monthly`, `already_annual`, `not_annual`, `wrong_status`, `note_required`.
+F4. `get_booking_cancel_terms(p_booking_id uuid)` — Velín ji volá pod přihlášeným adminem u storna (detail rezervace
+    i přehled), u „vratka po stornu“, u zkrácení v úpravě rezervace a u úpravy výpůjčky z předplatného; funkce tedy
+    musí pustit i admina (ne jen vlastníka rezervace). Čte `refund_pct`, `free_cancel`, `reason`, `refund_amount`
+    (může být `null`). Výši vratky dál volí obsluha (výchozí 100 % jako dosud) — údaj je nápověda s tlačítkem „Použít“.
+F5. `handover_prefill` (C7) — `by` čte Velín jako text (jméno / označení jednotky) nebo objekt
+    `{ name | full_name | email | device_id | kiosk }`; samotné `"kiosk"` nezobrazuje. Stav km: `mileage` na vrchní
+    úrovni má přednost před `form.mileage`. `form.checks` = `{ klíč: true|false }` se stejnými klíči, jaké má
+    elektronický protokol ve Velínu; `form.accessories[]` = `{ field, checked }` (párování přes `field`, např.
+    `helmet_size`).
+F6. `subscription_refunds.crypto_refund_id` (R2 nález 1) — Velín podle něj načte řádek `crypto_refunds` (RLS: admin)
+    a ukáže stav / adresu / odkaz do Finance → Krypto → Vratky; `NULL` u otevřené krypto vratky = „čeká na adresu
+    zákazníka“. Očekává se, že potvrzení odeslání ve Finance → Krypto (`refund_sent`) uzavře i řádek
+    `subscription_refunds` (jinak ho obsluha uzavře ručně tlačítkem „Odesláno“ s povinnou poznámkou).
+F7. `admin_open_refunds()` — řádky předplatného (`kind='subscription'`, `booking_id NULL`, `subscription_id`,
+    `refund_id`, `overdue`) počítá zvonek a odznak položky Předplatné; realtime nad `subscription_refunds` (tabulka
+    by měla být v publikaci `supabase_realtime`, jinak se počet obnoví do 2 minut).
+F8. Edge `crypto-sync` — Velín volá akce `refund_address {refund_id, address}`, `refund_sent {refund_id, txid, note}`
+    (odpověď s `mailed`) a `refund_mail {refund_id}` (odpověď `{success, mailed}`); na odpověď „neznámá akce“ přejde
+    u prvních dvou na přímé RPC `admin_crypto_refund_set_address` / `admin_crypto_refund_sent`.
+F9. Adresy Velínu: `/finance?tab=<název záložky>` (např. `Krypto`, `Banka`) a `&view=requests|review|refunds|wallets`
+    u záložky Krypto; `/predplatne?tab=Vratky[&id=<uuid>]`. E-maily obsluze mohou tyto odkazy používat.
+F10. Texty webu ve Velínu (CMS → Texty webu → Předplatné / Platba kryptoměnou): řádek `cms_variables` s klíčem
+    `web.layout.<klíč textu>` (`sub.page.*`, `sub.ui.*`, `cryptopay.*`), `category='web'`, prostý text. Web je čte
+    stávajícím `_i18nCmsOverlay()` — beze změny webu a bez SQL.
+    Texty se do databáze NEPŘEDVYPLŇUJÍ (583 klíčů: 510 předplatné + 73 krypto; řádek vznikne až úpravou textu) —
+    `_i18nCmsOverlay()` čte `web.layout.*` jedním dotazem bez stránkování (strop PostgREST 1000 řádků, Velín dnes
+    deklaruje ~760 takových klíčů) a strojový překlad řádku by přebil ruční překlady v `lang/subscription/<jazyk>`.
+    Předvyplnění jde zapnout jedním přepínačem (`SEED_DEFAULTS` ve `velin/src/pages/cms/webTextsSubscription.js`),
+    až web bude overlay číst po stránkách.
+F11. Zpevnění krypta (SQL `20261214d*`, názvy přečtené z návrhu 2026-12-14 13:41 — po dokončení ověřit):
+    Velín nové prvky ukáže jen když `admin_crypto_pair_cross(p_tx_id:=0, p_request_id:=<nulové uuid>,
+    p_confirm:=false)` odpoví `confirm_required` (funkce chybí → prvky skryté). Pak volá:
+    `admin_crypto_resolve_request(p_request_id, p_action, p_note)` s `p_action` = `retry` (review / failed
+    s penězi), `accept` i pro jiný důvod než `underpaid` (poznámka povinná), `to_review` (stav `detected` déle než
+    hodinu); po `retry` / `accept` následuje edge `crypto-sync {action:'process', request_id}`. U `refund` čte
+    `mail_queued` — je-li `true`, sám `refund_mail` už nevolá.
+    `admin_crypto_pair_transaction` → `asset_mismatch` s `confirm_with`, `credit_amount`, `value_czk` = Velín ukáže
+    přepočet a po potvrzení volá `admin_crypto_pair_cross(p_tx_id, p_request_id, p_confirm:=true, p_accept, p_note)`.
+    `admin_crypto_wallets()` (pole řádků s `has_key`, `xpub` zkrácený / celý, `address`, `enable_after`) — přednostně
+    před čtením tabulky `crypto_wallets`; `admin_crypto_wallet_enable` → `cooldown` + `enable_after`;
+    `admin_crypto_wallet_save` → je-li v odpovědi `key_changed`, Velín e-mail majiteli o změně neposílá (posílá ho
+    server) a čte `enable_after`. `admin_crypto_overview().assets[]`: `gap`, `gap_warning`.
+    `admin_crypto_settings_save` — nové klíče `max_requests_per_hour`, `max_requests_per_target_day`,
+    `max_requests_per_client_hour` (na `bad_key` u nich je Velín schová a zbytek uloží znovu).
+    ZATÍM NEZAPOJENO (chybí názvy / tvar od autora zpevnění): akce vratky „založit z rozhodnutí“ a „zrušit“ přes
+    edge, edge `wallet_save` (kontrolní součet adresy Etherea), „načíst převod podle txid“.
+
+### F-web (doplnil agent webu, kolo 2, 2026-12-14)
+Web tyto klíče ČTE, pokud přijdou; chybí-li, příslušný prvek se neukáže a web se chová jako dosud (nic z toho
+není podmínkou nasazení webu). Server je doplní, aby šlo splnit A2 / A7 i u zákazníka.
+
+F1. `get_my_subscription` — předplatné běží (`has_subscription:true`): `revived_at` (timestamptz | NULL) = kdy
+    bylo předplatné obnoveno pozdní platbou (C2). Web do 30 dnů ukáže „Předplatné jsme obnovili, platí do …“.
+F2. `get_my_subscription` — předplatné neběží (`has_subscription:false`), objekt `last`:
+    - `last.id` (uuid ukončeného předplatného),
+    - `last.open_orders[]` `{order_id, order_number, purpose, amount}` — nezaplacené objednávky (QR / krypto)
+      k ukončenému předplatnému; web je nabídne k zaplacení (stejný tvar jako `open_orders` u běžícího),
+    - `last.revive` `{purpose, amount}` — čím lze ukončené předplatné obnovit (purpose pro
+      `subscription_create_order`: `installments` | `accelerated` | `renewal`); web ukáže „Zaplatit a obnovit“
+      a založí objednávku `subscription_create_order(p_id:=last.id, p_purpose:=last.revive.purpose,
+      p_plan:=NULL, p_payment_method:='bank'|'crypto')` — RPC proto musí přijmout i předplatné, které už
+      neběží (dnes `wrong_status`). Nejde-li obnovit (C2 výjimky), klíč `revive` nepřijde,
+    - `last.not_revived` `{refund_amount}` — poslední pozdní platba obnovit nešla a jde do vratky (C2);
+      web ukáže vysvětlení + částku vratky, tlačítka „Koupit předplatné“ / „Rezervovat za běžnou cenu“.
+F3. `subscription_create_order`, `subscription-checkout` (`pay`) a `process-payment` (`type:'shop'` u objednávky
+    předplatného), když předplatné obnovit nejde: `{success:false, error|code:'sub_not_revived'}` — web má text
+    + tlačítka (koupit nové / běžná cena).
+F4. `subscription_check_booking` při `sub_too_long` MUSÍ poslat `params {max_days, extra_days, extra_price}`
+    (P12b to tak popisuje) — bez nich web tlačítko „Doplatit {n} za {cena}“ při zakládání rezervace neukáže.
+F5. Dny navíc už při zakládání rezervace řeší web dvěma kroky nad EXISTUJÍCÍMI cestami (žádné nové RPC):
+    rezervace na dny v rámci tarifu (`apply_subscription_to_booking`, dokončení `process-payment type:'booking'`
+    s odpovědí `{success, free:true}` / `already_paid`) → web přesměruje do `/upravit-rezervaci?edit_booking=<id>
+    &edit_tab=sub&sub_end=<YYYY-MM-DD>` a spustí suchý běh `subscription_change_booking` + doplatek
+    `process-payment type:'subscription_extra'` (B4). Kdyby server uměl dny navíc přímo při založení
+    (`apply_subscription_to_booking` s doplatkem), web stačí přepojit v `js/subscription-booking-extra.js`.
+F6. Návratové adresy, které web posílá edge funkcím a na které po návratu reaguje:
+    `/moje-predplatne?mesicne=ok|zruseno` (`switch_monthly`), `/moje-predplatne?zaplaceno=1` a
+    `/moje-predplatne?platba=zrusena` (`pay` / `upgrade` kartou, objednávka zaplacená QR / kryptem),
+    koupě posílá `success_url=/moje-predplatne?vitejte=1` a `cancel_url` = stránka koupě; výchozí adresy edge
+    `/moje-predplatne?purchase=ok&sub=…` a `/predplatne?purchase=cancel` web zná také. Stav po návratu web NIKDY neodvozuje z adresy — dotazuje se
+    `get_my_subscription`, dokud ho server nepotvrdí (`next_pay_channel='card'` nebo `can_switch_monthly=false`;
+    `status='active'` bez `overdue_since` a bez `open_orders`).
+F7. `process-payment` (`subscription_extra`) při odmítnutí změny vrací `code:'change_not_applicable'` + skutečný
+    kód v `reason` — web čte `reason || code || error`. Totéž očekává u ostatních edge odpovědí.
+
 (zatím prázdné)
+
+### F-APP — appka, kolo 2 (2026-12-14)
+Vše NEPOVINNÉ: chybí-li klíč, appka se chová jako bez něj (nic se nerozbije).
+F-APP1. `get_my_subscription.revived_at` (date / timestamptz, jinak NULL) — kdy pozdní platba předplatné obnovila
+    (C2). Appka 30 dnů ukazuje kartu „Předplatné je obnovené“ (od kdy, do kdy běží).
+F-APP2. `get_my_subscription.open_orders[]` — vedle `order_id`, `amount` i `payment_method` ('bank' | 'crypto' |
+    'card') a `purpose` ('new' | 'renewal' | 'accelerated' | 'installments' | 'upgrade'). Podle nich appka
+    rozpracovanou objednávku dokončí správnou cestou (krypto = obrazovka krypto platby, převod = web, úhrady i
+    kartou přes `pay`); bez nich nabídne volbu způsobu platby.
+F-APP3. `get_my_subscription.last{status, plan_name, ended_at}` při `has_subscription:false` — text „Tvé předplatné
+    {tarif} skončilo {datum}“ + vysvětlení pozdní platby (C2) u `status='ended'`.
+F-APP4. `get_subscription_offer.free_cancel` (bool) — výhoda „storno zdarma“ v nabídce; chybí = `true` (A1 platí
+    pro všechny placené tarify), `false` ji skryje.
+F-APP5. `subscription-checkout` `pay` s `pay_method:'card'` bez otevřeného dokladu Stripe (zesplatněný zbytek,
+    další rok, dluh nekaretního předplatného) → karetní checkout objednávky; appka čte adresu jako
+    `checkout_url || pay_url || url` (R2 nález 2). Starší odpověď `nothing_to_pay` / `no_card_subscription` u
+    dlužné částky appka ukáže jako „platební stránka teď nejde otevřít“ s kroky Zkusit znovu / web.
+F-APP6. `subscription-checkout` `buy.consents` = `{contract, terms, early_start, monthly_card?}` (R2 nález 12b;
+    `monthly_card:true` jen u měsíčních splátek).
+F-APP7. Datum narození před koupí: appka (jako web) zapisuje `profiles.date_of_birth` přihlášeného zákazníka
+    přímým UPDATE vlastního řádku; server dál vrací `dob_required` / `underage`.
+F-APP8. `process-payment` `type:'extension'`: u výpůjčky z předplatného appka posílá výměnu motorky s doplatkem
+    jako `change:{_sub_swap:{m,d,t}}` (R2 nález 6), změnu termínu `change:{_sub_change:{s,e,m,t}}`; vždy i `source`.
+F-APP9. Edge `crypto-payment {action:'cancel', request_id}` → `{success:true}` | `{success:false, error, status}`
+    — appka jím ruší čekající krypto požadavek (i objednávky předplatného před platbou kartou, R2 nález 8b);
+    `not_found` a stav `cancelled` / `expired` bere jako zrušeno.

@@ -47,7 +47,7 @@ import 'v2/res_edit_notes_v2.dart' show ResEditNoteV2;
 import '../payment/sub_change.dart';
 import '../subscription/subscription_api.dart';
 import '../subscription/subscription_models.dart' show SubResult, subDay, subscriberDeliverySide;
-import '../subscription/subscription_provider.dart' show mySubscriptionProvider;
+import '../subscription/subscription_provider.dart' show mySubscriptionProvider, bookingCancelTermsProvider;
 import '../subscription/subscription_refusal.dart';
 import '../subscription/subscription_refusal_view.dart';
 import '../subscription/subscription_routes.dart';
@@ -136,6 +136,10 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
   String? _wantTab;
   bool _wantTabRead = false;
 
+  /// Konec z adresy (`?end=RRRR-MM-DD` — „Doplatit dny navíc“ hned po
+  /// vytvoření výpůjčky z předplatného přes limit tarifu, P13 D).
+  DateTime? _wantEnd;
+
   /// Předplatné: suchý běh `subscription_change_booking` pro aktuální výběr.
   SubResult? _subQuote;
   String? _subQuoteKey;
@@ -151,7 +155,9 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
     if (_wantTabRead) return;
     _wantTabRead = true;
     try {
-      _wantTab = GoRouterState.of(context).uri.queryParameters['tab'];
+      final q = GoRouterState.of(context).uri.queryParameters;
+      _wantTab = q['tab'];
+      _wantEnd = DateTime.tryParse(q['end'] ?? '');
     } catch (_) {/* mimo router (test) */}
     // První načtení — dřív v initState. Flutter volá didChangeDependencies
     // hned po initState ve stejném synchronním kroku (před prvním build),
@@ -234,6 +240,12 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
           _tab = 'swap';
         }
         _wantTab = null;
+        // Předvolený pozdější konec (dny navíc) — jen prodloužení.
+        final we = _wantEnd;
+        if (we != null && DateTime(we.year, we.month, we.day).isAfter(res.endDate)) {
+          _newEnd = DateTime(we.year, we.month, we.day);
+        }
+        _wantEnd = null;
       });
       _loadDiscountType(res);
       _loadOriginalExtras();
@@ -411,6 +423,7 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
       returnDelivFee: _isSub ? _subFee(_returnDelivFee) : _returnDelivFee,
       subscription: _isSub,
       subQuoteNet: _subNet,
+      stornoOverride: _freeStornoPct,
       selectedExtras: _selectedExtras,
       origExtras: _origExtras,
       origExtrasPaidTotal: _origExtrasPaid,
@@ -511,7 +524,7 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
     // Server (_apply_booking_changes_core) pocita storno % z NOVEHO STARTU
     // (v_fs), ne z konce — zrcadlime, jinak UI slibuje jiny tier nez server.
     final targetDate = _newStart ?? _booking!.startDate;
-    final pct = StornoCalc.effectiveRefundPercent(targetDate, _booking!);
+    final pct = _freeStornoPct ?? StornoCalc.effectiveRefundPercent(targetDate, _booking!);
     final Color bgColor;
     final Color textColor;
     final IconData icon;
@@ -1326,6 +1339,9 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
         onReload: _loadBooking,
       );
     }
+    // Podmínky storna ze serveru (P13 B2) — drží provider načtený pro
+    // náhled zkrácení ([_freeStornoPct]).
+    ref.watch(bookingCancelTermsProvider(widget.bookingId));
     if (_confirmed) {
       // E3-02 (v2 only): a refund without a date change (e.g. a later pickup
       // time with the late-pickup discount) is not a shortening — neutral
@@ -1635,7 +1651,7 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
           subscription: _tab != 'swap' ? subSection : null,
         ),
         stornoPct: _tab == 'shorten' && calc.diffDays < 0
-            ? StornoCalc.effectiveRefundPercent(_newStart ?? _booking!.startDate, _booking!)
+            ? (_freeStornoPct ?? StornoCalc.effectiveRefundPercent(_newStart ?? _booking!.startDate, _booking!))
             : null,
         missingSizes: !datesOrSwap ? _missingGearSizes() : const [],
         saveLabel: _tab == 'swap'

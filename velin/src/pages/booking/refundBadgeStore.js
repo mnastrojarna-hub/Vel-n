@@ -5,6 +5,7 @@
 // všechna místa se pak chovají přesně jako dřív (available = false).
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
+import { probeSubscriptions } from '../subscriptions/subscriptionProbe'
 
 const SKIP_KEY = 'velin_refunds_missing_at'
 const SKIP_MS = 30 * 60000
@@ -12,6 +13,7 @@ const listeners = new Set()
 let state = { available: false, rows: [] }
 let known = null
 let channel = null
+let subChannel = null
 let poll = null
 let timer = null
 let running = false
@@ -29,11 +31,20 @@ function startLive() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'crypto_refunds' }, bump)
     .subscribe()
   poll = setInterval(() => { if (!document.hidden) recompute() }, 120000)
+  // Vratky předplatného (řádky kind 'subscription') — vlastní kanál a jen když tabulka existuje (subscriptionProbe),
+  // aby chybějící tabulka neshodila odběr rezervací a faktur.
+  probeSubscriptions().then(s => {
+    if (!s.available || subChannel || !channel) return
+    subChannel = supabase.channel('velin-open-refunds-sub')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'subscription_refunds' }, bump)
+      .subscribe()
+  }, () => {})
 }
 function stopLive() {
   clearTimeout(timer); clearInterval(poll)
   if (channel) supabase.removeChannel(channel)
-  channel = null; poll = null
+  if (subChannel) supabase.removeChannel(subChannel)
+  channel = null; subChannel = null; poll = null
 }
 
 async function recompute() {
@@ -88,6 +99,13 @@ export function urgentBookingCount(rows) {
   return new Set((rows || []).filter(r => r.booking_id && isUrgent(r)).map(r => r.booking_id)).size
 }
 export const anyOverdue = (rows) => (rows || []).some(r => r.booking_id && r.overdue && isUrgent(r))
+
+/** Vratky předplatného (odstoupení do 14 dnů apod. — řádky bez rezervace, kind 'subscription'): zvonek a odznak Předplatné. */
+const isSubRefund = (r) => !r.booking_id && (r.kind === 'subscription' || !!r.subscription_id)
+export function urgentSubscriptionRefundCount(rows) {
+  return new Set((rows || []).filter(r => isSubRefund(r) && isUrgent(r)).map(r => r.refund_id || r.subscription_id)).size
+}
+export const anySubscriptionRefundOverdue = (rows) => (rows || []).some(r => isSubRefund(r) && r.overdue && isUrgent(r))
 
 /** Řádky přehledu: _refund pro štítek VRATKA a refund_none u zrušené zaplacené bez nároku na vratku
  *  (není v seznamu jako „undecided“ = storno s rozhodnutím „bez vratky“). Bez RPC beze změny. */

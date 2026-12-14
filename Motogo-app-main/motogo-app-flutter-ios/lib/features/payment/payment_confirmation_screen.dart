@@ -21,6 +21,7 @@ import 'v2/confirmation_view_v2.dart';
 import '../gear_rental/gear_contract.dart' show gearPaymentIdsProvider;
 import '../gear_rental/gear_done_screen.dart';
 import '../reservations/gear/gear_booking_api.dart' show fetchGearBookingJson;
+import '../subscription/booking/sub_extra_after.dart';
 
 /// Stav dokladů na děkovací stránce — parita s webovou `/potvrzeni`:
 /// - `verified` = doklady OK (nebo dětská motorka, kde se nevyžadují) → zelený badge
@@ -116,7 +117,11 @@ class _PaymentConfirmationScreenState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadConfirmInfo());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadConfirmInfo();
+      // Výpůjčka z předplatného přes limit tarifu: nabídka doplatku dnů navíc.
+      subOfferExtraAfter(context, ref, ref.read(lastConfirmedBookingProvider));
+    });
   }
 
   Future<void> _loadConfirmInfo() async {

@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import { Notice, Spinner, CopyBtn } from '../accounting/crypto/cryptoUi'
 import { listRefunds } from './subscriptionApi'
-import { REFUND_REASON, REFUND_STATUS, CHANNEL, fmtDT, fmtKc } from './subscriptionFormat'
+import { REFUND_REASON, REFUND_STATUS, CHANNEL, errText, fmtDT, fmtKc } from './subscriptionFormat'
 import { RefundActions } from './SubRowActions'
+import { cryptoLink } from '../../lib/financeLinks'
+import SubCryptoRefund from './SubCryptoRefund'
 
 // Vratky předplatného (odstoupení do 14 dnů, pozdní / nečekaná platba, obsluha). Karta → Stripe automaticky (edge);
 // převod a kryptoměna → obsluha pošle ručně a potvrdí zde. Stejné řádky jsou i v jednotném přehledu vratek (admin_open_refunds).
@@ -15,17 +17,19 @@ export default function SubRefunds({ onOpen, tick }) {
   const [own, setOwn] = useState(0)
   const load = useCallback(async () => {
     const r = await listRefunds()
-    if (r.ok) { setRows(r.data || []); setError(null) } else setError(r.code)
+    if (r.ok) { setRows(r.data || []); setError(null) } else setError(errText(r))
   }, [])
   useEffect(() => { load() }, [load, tick, own])
 
-  if (error) return <Notice tone="bad">Načtení selhalo: {error}</Notice>
-  if (!rows) return <Spinner />
+  // chyba obnovy (realtime) nesmí zahodit tabulku s otevřeným dialogem — jen upozornění nad ní
+  const errBox = error && <Notice tone="bad">Načtení vratek se nezdařilo — {error} <button onClick={load} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice>
+  if (!rows) return errBox || <Spinner />
   const list = all ? rows : rows.filter(r => r.status === 'pending' || r.status === 'failed')
   return (
     <div className="space-y-3">
+      {errBox}
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span style={{ color: '#475569' }}>Lhůta pro vratku: do 14 dnů (odstoupení). Vratky kryptoměnou se posílají ve stejné minci — adresu a částku najdete ve <Link to="/finance" style={{ color: '#2563eb', fontWeight: 700 }}>Finance → Krypto → Vratky</Link>.</span>
+        <span style={{ color: '#475569' }}>Lhůta pro vratku: do 14 dnů (odstoupení). Vratky kryptoměnou se posílají ve stejné minci: zákazník dostane e-mail s odkazem pro zadání adresy a vratka se pak vyřizuje (adresa, množství, ID transakce) ve <Link to={cryptoLink('refunds')} style={{ color: '#2563eb', fontWeight: 700 }}>Finance → Krypto → Vratky ↗</Link>.</span>
         <label className="flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> Zobrazit i vyřízené</label>
       </div>
       <Table stack="tablet">
@@ -41,6 +45,7 @@ export default function SubRefunds({ onOpen, tick }) {
                 <TD>{REFUND_REASON[r.reason] || r.reason}</TD>
                 <TD bold>{fmtKc(r.amount)}</TD>
                 <TD>{CHANNEL[r.method] || r.method}{r.bank_account ? <div className="flex items-center gap-1 font-mono text-xs">{r.bank_account}<CopyBtn value={r.bank_account} /></div> : null}
+                  <SubCryptoRefund refund={r} />
                   {r.method === 'bank' && !r.bank_account && <div className="text-xs font-bold" style={{ color: '#b45309' }}>číslo účtu chybí — vyžádejte od zákazníka</div>}</TD>
                 <TD>{REFUND_STATUS[r.status] || r.status}{r.sent_at ? ` ${fmtDT(r.sent_at)}` : ''}{overdue ? <div className="text-xs font-bold" style={{ color: '#b91c1c' }}>po lhůtě</div> : null}</TD>
                 <TD>{fmtDT(r.created_at)}</TD>

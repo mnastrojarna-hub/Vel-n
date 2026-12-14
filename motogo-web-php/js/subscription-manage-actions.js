@@ -1,7 +1,9 @@
 /* MotoGo24 Předplatné — akce ve správě předplatného (P3 §1.5): začít čerpat hned, vyšší tarif, tarif pro další
    období, automatické obnovení, karta (Stripe portál), dlužné částky, další rok převodem / kryptem, přechod na
-   měsíční platbu, odstoupení do 14 dnů. Rozhoduje a počítá server (RPC předplatného, edge subscription-manage);
-   každé „nejde“ = důvod + další krok (S.refusalHtml). Platební panel je inline (blok [data-sub-pay] se přesouvá). */
+   měsíční platbu (subscription-manage-more.js), odstoupení do 14 dnů. Rozhoduje a počítá server (RPC předplatného,
+   edge subscription-checkout); každé „nejde“ = důvod + další krok (S.refusalHtml). Platební panel je inline (blok
+   [data-sub-pay] se přesouvá). Jednorázové platby (dluh, zbývající cena, další rok, vyšší tarif) jdou kartou,
+   převodem / QR i kryptoměnou (P13 A5) — S.payOnce; starší server u předplatného na kartě = jen karta jako dosud. */
 (function (w, d) {
   var S = w.MGSub;
   if (!S) return;
@@ -36,12 +38,15 @@
     }
     if (act || m.status === 'suspended') {
       var info = '';
-      if (rn.will_renew && m.pay_channel === 'card') info = S.t(m.billing === 'annual' ? 'a_renew_card_annual' : 'a_renew_card_monthly', { date: S.date(rn.charge_date), price: S.money(nextPrice(m, offer)) });
+      var toCard = m.next_pay_channel === 'card' && m.pay_channel !== 'card', annualNext = (m.next_billing || m.billing) === 'annual';
+      if (rn.will_renew && toCard) info = S.t('a_renew_card_monthly', { date: S.date(rn.charge_date || m.ends_at), price: S.money(nextPrice(m, offer)) });
+      else if (rn.will_renew && m.pay_channel === 'card') info = S.t(m.billing === 'annual' ? 'a_renew_card_annual' : 'a_renew_card_monthly', { date: S.date(rn.charge_date), price: S.money(nextPrice(m, offer)) });
       else if (rn.will_renew) info = S.t('a_renew_other', { date: S.date(m.ends_at) });
       else if (m.auto_renew && !rn.sales_active) info = S.t('a_renew_closed', { date: S.date(m.ends_at) });
       else info = S.t('a_renew_off', { date: S.date(m.ends_at) });
       var b = btn('renew', S.t(m.auto_renew ? 'b_renew_off' : 'b_renew_on'), m.auto_renew ? 'btndark' : 'btngreen-small');
-      if (rn.will_renew && m.pay_channel !== 'card' && !rn.paid_at) b += ' ' + btn('payyear', S.t('b_pay_year'));
+      if (rn.will_renew && !rn.paid_at && !toCard && (m.pay_channel !== 'card' || (S.payAny(m) && annualNext))) b += ' ' + btn('payyear', S.t('b_pay_year'));
+      if (rn.paid_at) info += ' ' + S.t('a_renew_paid', { date: S.date(rn.paid_at) });
       h += card('sub-renew', S.t('a_renew_title'), S.t('m_auto_renew') + ': ' + S.t(m.auto_renew ? 'yes' : 'no') + '. ' + info, b);
     }
     if (m.pay_channel === 'card' && ['active', 'suspended', 'defaulted'].indexOf(m.status) >= 0) {
@@ -52,6 +57,7 @@
     } else if (m.overdue_since) {
       h += card('sub-debt', S.t('a_debt_title'), S.t('a_debt_inst', { date: S.date(m.overdue_since), price: S.money(m.debt_open || m.monthly_price) }), btn('paydue', S.t('b_pay_now')));
     }
+    if (S.mgMoreHtml) h += S.mgMoreHtml(m, offer);
     var wd = m.withdrawal || {};
     if (wd.can_withdraw) h += card('sub-withdraw', S.t('a_wd_title', { date: S.date(wd.until) }), S.t('a_wd_text'), btn('wdquote', S.t('b_wd_quote'), 'btndark'));
     return h;
@@ -65,17 +71,30 @@
         if (S.payDone(x, null)) return;
         S.busy(b, false);
         if (x && x.success) { S.mgRender(); return; }
-        S.alert(!x._status || x._status === 404 ? S.t('e_unavailable') : S.payErr(x));
+        S.payFail(x, b);
       });
+  }
+  S.mgEdge = edgeAct;
+  /* Jednorázová platba: volba způsobu (karta / QR / krypto), nebo rovnou karta u staršího serveru. */
+  function oneOff(sec, spec, b, intro) {
+    var m = S._mg.m;
+    spec.subId = m.id;
+    if (!S.payAny(m) && !intro) return S.payOnce(spec, { method: 'card', asset: '' }, b);
+    payPanel(sec, S.t(S.payAny(m) ? 'b_continue_pay' : 'b_pay_card'), function (pick, g) { S.payOnce(spec, pick, g); }, !S.payAny(m));
+    if (intro) sec.querySelector('[data-panel]').insertAdjacentHTML('afterbegin', '<p>' + esc(intro) + '</p>');
   }
   function payPanel(sec, label, onGo, cardOnly) {
     var p = sec.querySelector('[data-panel]');
     S.payHide();
     p.innerHTML = '';
     if (!cardOnly) S.payBox(p);
-    p.insertAdjacentHTML('beforeend', '<button type="button" class="btn btngreen" data-go>' + esc(label) + '</button>');
-    p.querySelector('[data-go]').onclick = function (e) { onGo(S.payPicked(), e.currentTarget); };
+    p.insertAdjacentHTML('beforeend', '<div class="sub-btns"><button type="button" class="btn btngreen" data-go>' + esc(label) + '</button>' +
+      '<button type="button" class="btn btndark" data-x>' + esc(S.t('b_back')) + '</button></div>');
+    p.querySelector('[data-x]').onclick = function (e) { e.stopPropagation(); S.payHide(); p.innerHTML = ''; };
+    p.querySelector('[data-go]').onclick = function (e) { e.stopPropagation(); onGo(S.payPicked(), e.currentTarget); };
+    try { p.scrollIntoView({ block: 'nearest' }); } catch (e) {}
   }
+  S.mgPayPanel = payPanel;
   function bookingsList(list) {
     return '<ul class="sub-blist">' + (list || []).map(function (b) { return '<li>' + esc(S.date(b.start_date)) + ' – ' + esc(S.date(b.end_date)) + '</li>'; }).join('') + '</ul>';
   }
@@ -91,7 +110,7 @@
           if (y) return confirmRpc(fn, Object.assign({}, args, { p_confirm: true }), title, b);
         });
       }
-      S.refusalDialog(r.missing ? { error: 'unavailable' } : x, 'manage');
+      S.refusalDialog(r.missing ? { error: 'unavailable' } : x, 'manage', { retry: function () { if (b && d.body.contains(b)) b.click(); } });
     });
   }
 
@@ -107,32 +126,19 @@
       if (a === 'renew') return confirmRpc('subscription_set_auto_renew', { p_on: !m.auto_renew, p_confirm: false }, S.t('a_renew_title'), b);
       if (a === 'nextplan') return confirmRpc('subscription_set_next_plan', { p_plan: f('np'), p_billing: f('nb'), p_confirm: false }, S.t('a_next_title'), b);
       if (a === 'portal') return edgeAct('portal', {}, b);
-      if (a === 'paydue') return edgeAct('pay', { pay_method: 'card', purpose: 'installments' }, b);
-      if (a === 'payyear') return payPanel(sec, S.t('b_continue_pay'), function (pick, g) { S.orderAndPay(m.id, 'renewal', null, pick, g); });
-      if (a === 'payacc') {
-        return payPanel(sec, S.t('b_continue_pay'), function (pick, g) {
-          if (pick.method === 'card' && m.pay_channel === 'card') return edgeAct('pay', { pay_method: 'card', purpose: 'accelerated' }, g);
-          S.orderAndPay(m.id, 'accelerated', null, pick, g);
-        });
-      }
+      if (a === 'paydue') return oneOff(sec, { action: 'pay', purpose: 'installments' }, b);
+      if (a === 'payacc') return oneOff(sec, { action: 'pay', purpose: 'accelerated' }, b);
+      if (a === 'payyear') return oneOff(sec, { action: 'pay', purpose: 'renewal' }, b, m.pay_channel === 'card' ? S.t('a_renew_prepay') : S.t('a_renew_pay_any'));
+      if (S.mgMoreAct && S.mgMoreAct(a, b, sec, m)) return;
       if (a === 'upquote') {
         var plan = f('up');
         S.busy(b, true, S.t('working'));
         return S.rpc('subscription_upgrade_quote', { p_plan: plan }).then(function (r) {
           var x = r.data || {}, p = sec.querySelector('[data-panel]');
           S.busy(b, false);
-          if (!r.ok || !x.success) { p.innerHTML = S.refusalHtml(r.missing ? { error: 'unavailable' } : x, 'manage'); S.bindActs(p, x, { back: function () { p.innerHTML = ''; } }); return; }
+          if (!r.ok || !x.success) { p.innerHTML = S.refusalHtml(r.missing ? { error: 'unavailable' } : x, 'manage'); S.bindActs(p, x, { back: function () { p.innerHTML = ''; }, retry: function () { b.click(); } }); return; }
           var txt = S.t('a_up_quote', { plan: x.plan_name, price: S.money(x.amount), days: S.days(x.days_left), monthly: S.money(x.monthly_price) });
-          if (x.via === 'stripe') {
-            p.innerHTML = '<p>' + esc(txt) + '</p>' + btn('upcard', S.t('b_pay_card'));
-            p.querySelector('[data-a="upcard"]').onclick = function (ev) { ev.stopPropagation(); edgeAct('upgrade', { plan: plan }, ev.currentTarget); };
-          } else {
-            payPanel(sec, S.t('b_continue_pay'), function (pick, g) {
-              if (pick.method === 'card') return edgeAct('upgrade', { plan: plan, pay_method: 'card' }, g);
-              S.orderAndPay(m.id, 'upgrade', plan, pick, g);
-            });
-            p.insertAdjacentHTML('afterbegin', '<p>' + esc(txt) + '</p>');
-          }
+          oneOff(sec, { action: 'upgrade', plan: plan }, b, txt);
         });
       }
       if (a === 'wdquote') {
@@ -140,7 +146,7 @@
         return S.rpc('subscription_withdraw_quote', {}).then(function (r) {
           var x = r.data || {}, p = sec.querySelector('[data-panel]');
           S.busy(b, false);
-          if (!r.ok || !x.success) { p.innerHTML = S.refusalHtml(r.missing ? { error: 'unavailable' } : x, 'manage'); S.bindActs(p, x, { back: function () { p.innerHTML = ''; } }); return; }
+          if (!r.ok || !x.success) { p.innerHTML = S.refusalHtml(r.missing ? { error: 'unavailable' } : x, 'manage'); S.bindActs(p, x, { back: function () { p.innerHTML = ''; }, retry: function () { b.click(); } }); return; }
           p.innerHTML = '<p>' + esc(S.t('a_wd_quote', { paid: S.money(x.paid), used: S.days(x.used_days), period: S.days(x.period_days),
             part: S.money(x.used_part), refund: S.money(x.refund), until: S.date(x.until) })) + '</p>' +
             (x.cancel_bookings ? '<p>' + esc(S.t('a_wd_bookings', { n: x.cancel_bookings })) + '</p>' : '') +
@@ -157,6 +163,7 @@
               var y = r2.data || {};
               S.busy(g, false);
               if (r2.ok && y.success) { S.alert(S.t('a_wd_done', { refund: S.money(y.refund) })); return S.mgRender(); }
+              if (S.code(y) === 'auth_required') return S.refusalDialog(y, 'manage');
               er.textContent = S.msg(y); er.hidden = false;
             });
           };

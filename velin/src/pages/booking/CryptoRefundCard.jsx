@@ -1,13 +1,27 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { cryptoLink } from '../../lib/financeLinks'
 import Button from '../../components/ui/Button'
 import { assetOf, fmtCrypto, fmtCzk, fmtDateTime, fmtRate, rawCrypto, refundStatusOf, addrUrl, txUrl, shortTx } from '../accounting/crypto/cryptoFormat'
 import { CopyBtn, ExtLink, Pill, TargetLink } from '../accounting/crypto/cryptoUi'
 import { RefundAddressDialog, RefundSentDialog } from '../accounting/crypto/CryptoRefundDialogs'
+import { mailRefundAddressRequest, refundMailMissing } from '../accounting/crypto/cryptoApi'
 
 // Karta „Vratka kryptoměnou“ (detail rezervace i fronta Finance → Krypto → Vratky): mince, množství a adresa
 // ke zkopírování, částka v Kč, kurz PŮVODNÍ platby, lhůta, stav; akce „Zadat adresu“ a „Vratka odeslána“ (s ID transakce).
 export default function CryptoRefundCard({ refund: f, onChanged, notify, showTarget = false }) {
   const [dlg, setDlg] = useState(null)
+  const [mailing, setMailing] = useState(false)
+  const [mailMsg, setMailMsg] = useState(null)
+  // zákazník e-mail s odkazem ztratil / nedostal → poslat žádost o adresu znovu (edge; starší nasazení tlačítko skryje)
+  async function remind() {
+    if (mailing) return
+    setMailing(true); setMailMsg(null)
+    const r = await mailRefundAddressRequest(f.id)
+    setMailing(false)
+    setMailMsg(r.ok && r.data?.mailed ? { text: 'Žádost o adresu odeslána zákazníkovi.' }
+      : { bad: true, text: r.missing ? 'Opětovné odeslání bude dostupné po nasazení serverové části.' : 'E-mail se neodeslal — vyžádejte si adresu od zákazníka jinak a zadejte ji tlačítkem „Zadat adresu“.' })
+  }
   const a = assetOf(f.asset)
   const open = ['awaiting_address', 'ready'].includes(f.status)
   const overdue = open && f.due_at && Date.parse(f.due_at) < Date.now()
@@ -18,7 +32,8 @@ export default function CryptoRefundCard({ refund: f, onChanged, notify, showTar
         <span className="font-black uppercase tracking-wide" style={{ color: open ? '#b91c1c' : '#1a2e22' }}>Vratka kryptoměnou</span>
         <Pill s={refundStatusOf(f.status)} />
         {overdue && <Pill s={{ label: '! Po lhůtě', color: '#fff', bg: '#dc2626' }} />}
-        {showTarget && <TargetLink bookingId={f.booking_id} orderId={f.order_id} />}
+        {showTarget ? <TargetLink bookingId={f.booking_id} orderId={f.order_id} />
+          : <Link to={cryptoLink('refunds')} style={{ color: '#2563eb', fontWeight: 700, fontSize: 12 }}>Finance → Krypto → Vratky ↗</Link>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         Vrátit <b style={{ fontSize: 15 }}>{fmtCrypto(f.amount_crypto, f.asset)}</b> <CopyBtn value={rawCrypto(f.amount_crypto)} label="Kopírovat množství" />
@@ -38,6 +53,8 @@ export default function CryptoRefundCard({ refund: f, onChanged, notify, showTar
         <div className="flex flex-wrap gap-2 mt-2">
           {f.status === 'ready' && <Button small green onClick={() => setDlg('sent')}>Vratka odeslána</Button>}
           <Button small onClick={() => setDlg('address')}>{f.address ? 'Změnit adresu' : 'Zadat adresu'}</Button>
+          {f.status === 'awaiting_address' && !refundMailMissing() && <Button small onClick={remind} disabled={mailing}>{mailing ? 'Odesílám…' : 'Poslat žádost o adresu znovu'}</Button>}
+          {mailMsg && <span className="self-center font-bold" style={{ fontSize: 12, color: mailMsg.bad ? '#b91c1c' : '#15803d' }}>{mailMsg.text}</span>}
         </div>
       )}
       {dlg === 'address' && <RefundAddressDialog refund={f} onClose={() => setDlg(null)} onDone={done} />}

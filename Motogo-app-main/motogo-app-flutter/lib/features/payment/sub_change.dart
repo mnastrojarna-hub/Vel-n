@@ -12,6 +12,9 @@
 
 const kSubChangeKey = '_sub_change';
 
+/// Výměna motorky u výpůjčky z předplatného (`{m, d, t}`; R2 6).
+const kSubSwapKey = '_sub_swap';
+
 /// Je rozpracovaná platba doplatkem změny výpůjčky z předplatného?
 bool isSubChange(Map<String, dynamic>? pending) => pending?[kSubChangeKey] is Map;
 
@@ -54,3 +57,15 @@ Map<String, dynamic>? subChangePayload(Map<String, dynamic>? pending) {
     if (total is num) 'new_total': total,
   };
 }
+
+/// Payload `change` zaplacené VÝMĚNY motorky z `_swap_commit` sekce výměny:
+/// běžná rezervace `_swap` (`split_booking_moto_swap`), výpůjčka z
+/// předplatného (`sub: true`) `_sub_swap` (`subscription_swap_moto`) — jiný
+/// klíč server u předplatného odmítne (`sub_use_subscription_change`).
+Map<String, dynamic> swapChangePayload(Map swapCommit) => {
+      (swapCommit['sub'] == true ? kSubSwapKey : '_swap'): {
+        'm': swapCommit['p_new_moto_id'],
+        'd': swapCommit['p_swap_date'],
+        't': swapCommit['p_swap_time'],
+      },
+    };

@@ -4,6 +4,7 @@ import { fetchAllResult } from '../../lib/branchFleet'
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import TimePeriodSelector, { filterByPeriod, hasMinimumData, diffDays } from './TimePeriodSelector'
 import { isRealizedBooking } from '../../lib/revenueUtils'
+import { withSubCols, notSubBooking, subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
 import { useTableSort, sortRows, SortableHeaderRow, STACK_WRAP, TabScroll, TAB_STICKY, stickyStripe } from '../../components/sortableTable'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import { PHONE_QUERY, sideLegend } from './AnalyzaWrapTick'
@@ -45,7 +46,7 @@ export default function AnalyzaZakazniku() {
     try {
       const [pRes, bRes, mRes, iRes, aRes] = await Promise.all([
         fetchAllResult(() => supabase.from('profiles').select('id, full_name, email, phone, city, date_of_birth, license_group, riding_experience, preferred_branch, created_at').order('id')),
-        fetchAllResult(() => supabase.from('bookings').select('id, user_id, moto_id, start_date, end_date, total_price, status, created_at, rating, booking_source, payment_status, is_test').order('id')),
+        withSubCols(x => fetchAllResult(() => supabase.from('bookings').select('id, user_id, moto_id, start_date, end_date, total_price, status, created_at, rating, booking_source, payment_status, is_test' + x).order('id'))),
         supabase.from('motorcycles').select('id, model, category, branch_id'),
         fetchAllResult(() => supabase.from('invoices').select('id, customer_id, total, status, issue_date, type').eq('type', 'issued').order('id')),
         supabase.rpc('get_app_installation_stats'),
@@ -82,7 +83,12 @@ export default function AnalyzaZakazniku() {
   const totalCustomers = profiles.length
   const activeCustomers = new Set(completed.map(b => b.user_id)).size
   const totalRevenue = completed.reduce((s, b) => s + (Number(b.total_price) || 0), 0)
-  const avgRevenuePerCustomer = activeCustomers > 0 ? totalRevenue / activeCustomers : 0
+  // Průměrný obrat na zákazníka jen z rezervací za cenu: výpůjčky z předplatného (0 Kč) i zákazníci, kteří v období
+  // jezdili jen z předplatného, by průměr stáhli dolů — zobrazují se zvlášť (SubBookingsNote).
+  const priced = completed.filter(notSubBooking)
+  const pricedCustomers = new Set(priced.map(b => b.user_id)).size
+  const avgRevenuePerCustomer = pricedCustomers > 0 ? priced.reduce((s, b) => s + (Number(b.total_price) || 0), 0) / pricedCustomers : 0
+  const subSummary = subBookingSummary(completed, b => diffDays(b.start_date, b.end_date))
   const avgBookingsPerCustomer = activeCustomers > 0 ? completed.length / activeCustomers : 0
   const ratings = completed.filter(b => b.rating > 0).map(b => b.rating)
   const avgRating = ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0
@@ -177,6 +183,10 @@ export default function AnalyzaZakazniku() {
   return (
     <div>
       <TimePeriodSelector value={period} onChange={setPeriod} />
+      <SubBookingsNote summary={subSummary}>
+        Do počtu rezervací a aktivních zákazníků se počítají; „Průměrný obrat/zákazník“ je jen z rezervací za cenu
+        ({pricedCustomers} zákazníků) — příjem z předplatného je na stránce Předplatné.
+      </SubBookingsNote>
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">

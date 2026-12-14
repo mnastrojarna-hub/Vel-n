@@ -2,7 +2,10 @@
    Přesun, prodloužení, zkrácení i jiná motorka jdou samoobslužně přes subscription_change_booking
    (rozjetá výpůjčka: výměna motorky přes subscription_swap_moto). Nejdřív vždy suchý běh — server
    řekne, jestli je změna zdarma, kolik se vrací, nebo kolik dní navíc se doplácí (ceník, bez slev).
-   Doplatek jde dnešní cestou „extension“ (process-payment) s payment_type 'subscription_extra'. */
+   Doplatek jde dnešní cestou „extension“ (process-payment) s payment_type 'subscription_extra' — kartou,
+   převodem / QR i kryptoměnou (volbu způsobu přidají pages-upravit-rezervaci-bank.js / -crypto.js, P13 B4).
+   Rezervace založená přes limit tarifu (subscription-booking-extra.js) sem přijde s ?sub_end=… — konec se
+   předvyplní a kontrola se spustí sama, zákazník jen zvolí způsob platby. */
 (function (w, d) {
   var S = w.MGSub;
   if (!S) return;
@@ -15,6 +18,18 @@
     return motosP;
   }
   function today() { return S.iso(new Date()); }
+  /* Požadovaný konec z rezervačního formuláře (dny navíc): adresa, nebo uložený požadavek pro tuhle rezervaci. */
+  /* adresu stránka po načtení čistí (history.replaceState) → parametr si přečíst hned při načtení skriptu */
+  var URL_END = '';
+  try { URL_END = new URLSearchParams(location.search).get('sub_end') || ''; } catch (x) {}
+  function wanted(b, en) {
+    var v = URL_END, e = null;
+    try { e = JSON.parse(sessionStorage.getItem('mg_sub_extra') || 'null'); } catch (x) {}
+    var mine = e && e.booking === b.id && Date.now() - (e.at || 0) < 864e5;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) v = mine ? e.end : '';
+    if (v && v <= en) { if (mine) try { sessionStorage.removeItem('mg_sub_extra'); } catch (x) {} return ''; }
+    return v;
+  }
   function back(b, tab) { location.href = '/upravit-rezervaci?edit_booking=' + encodeURIComponent(b.id) + '&edit_tab=' + (tab || 'detail'); }
 
   S.editTerm = function (box, b) {
@@ -37,6 +52,7 @@
       if (!has && cur) sel.insertAdjacentHTML('afterbegin', '<option value="' + S.esc(cur) + '" selected>—</option>');
     });
     if (active) sel.addEventListener('change', function () { q('[data-swapdate]').hidden = sel.value === b.moto_id; });
+    var want = b.status === 'reserved' && S._subEndOff !== b.id ? wanted(b, en) : '';
 
     function vals() {
       return { start: active ? st : q('[data-f="start"]').value, end: q('[data-f="end"]').value, moto: sel.value,
@@ -55,7 +71,7 @@
     var curX = null;
     function refuse(x) {
       curX = x;
-      out.innerHTML = S.refusalHtml(x, 'edit');
+      out.innerHTML = intro + S.refusalHtml(x, 'edit');
     }
     function addDays(iso, n) { var p = iso.split('-'); return S.iso(new Date(+p[0], +p[1] - 1, +p[2] + n)); }
     var ACT = {
@@ -67,13 +83,13 @@
         run();
       },
       change: function () { out.innerHTML = ''; var f = q(active ? '[data-f="end"]' : '[data-f="start"]'); if (f) f.focus(); },
-      back: function () { out.innerHTML = ''; },
+      back: function () { S._subEndOff = b.id; intro = ''; out.innerHTML = ''; },
       retry: function () { run(); },
       newregular: function () { var v = vals(); location.href = '/rezervace?moto=' + encodeURIComponent(v.moto || b.moto_id || '') + '&start=' + v.start + '&end=' + v.end; }
     };
     S.bindActs(out, null, ACT);
 
-    var lastV = null, lastX = null;
+    var lastV = null, lastX = null, intro = '';
     function run() {
       var v = vals();
       if (!v.start || !v.end || v.end < v.start) return refuse({ error: 'invalid_range' });
@@ -101,7 +117,7 @@
             '<div class="sub-btns"><button type="button" class="btn btngreen-small" data-a="save">' + S.esc(S.t('ed_save')) + '</button>' +
             '<button type="button" class="btn btndark" data-sub-act="back">' + S.esc(S.t('b_back')) + '</button></div>';
         }
-        out.innerHTML = h;
+        out.innerHTML = intro + h;
       });
     }
     function save(btn) {
@@ -122,24 +138,39 @@
         : { _sub_change: { s: v.start !== st ? v.start : null, e: v.end !== en ? v.end : null, m: v.moto !== b.moto_id ? v.moto : null } };
       S.busy(btn, true, S.t('working'));
       S.edge('process-payment', {
-        type: 'subscription_extra', mode: 'checkout', booking_id: b.id, amount: amt, change: change,
+        type: 'subscription_extra', mode: 'checkout', booking_id: b.id, amount: amt, change: change, locale: S.cfg.lang || 'cs',
         success_url: location.origin + '/upravit-rezervaci?paid_booking=' + b.id,
-        cancel_url: location.origin + '/upravit-rezervaci?edit_booking=' + b.id + '&edit_tab=extend'
+        cancel_url: location.origin + '/upravit-rezervaci?edit_booking=' + b.id + '&edit_tab=sub'
       }).then(function (j) {
-        var u = j.checkout_url || j.url;
+        var u = j.checkout_url || j.pay_url || j.url;
         if (u) { location.href = u; return; }
+        /* process-payment: kód change_not_applicable nese skutečný důvod (pravidlo předplatného) v reason */
+        if (j.reason && (j.code === 'change_not_applicable' || !j.code) && S.T['e_' + j.reason] != null) j = Object.assign({}, j, { code: j.reason, error: j.reason });
         S.busy(btn, false);
+        if (S.code(j) === 'pay_not_started') return; // zákazník zavřel volbu způsobu platby — nabídka zůstává
         if (j.already_paid || j.success === true) return back(b);
-        refuse(j.error ? j : { error: 'pay' });
+        refuse(S.code(j) ? j : { error: 'pay' });
       });
     }
+    if (want) {
+      /* dny navíc z rezervačního formuláře: konec předvyplnit a kontrolu spustit hned (i po překreslení
+         záložky; přestane, jakmile zákazník sám klikne na kontrolu nebo Zpět) */
+      q('[data-f="end"]').value = want;
+      intro = '<p class="sub-note">' + S.esc(S.t('ed_extra_auto', { date: S.date(en), end: S.date(want) })) + '</p>';
+      run();
+    }
+    /* záložka se může vykreslit vícekrát do téhož prvku — poslouchat jednou, vždy s aktuálními funkcemi */
+    box._subTerm = { run: function () { S._subEndOff = b.id; intro = ''; run(); }, save: save, pay: pay };
+    if (box._subTermBound) return;
+    box._subTermBound = true;
     box.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('[data-a]') : null;
       if (!t || !box.contains(t)) return;
       var a = t.getAttribute('data-a');
-      if (a === 'check') run();
-      else if (a === 'save') save(t);
-      else if (a === 'pay') pay(t);
+      var h = box._subTerm || {};
+      if (a === 'check') h.run();
+      else if (a === 'save') h.save(t);
+      else if (a === 'pay') h.pay(t);
     });
   };
 })(window, document);

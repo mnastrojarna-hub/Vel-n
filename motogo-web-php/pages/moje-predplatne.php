@@ -36,7 +36,7 @@ $content = '<main id="content" class="sub-manage-page"><div class="container">' 
     . '</div></div></main>';
 
 $js = bankQrAssets() . cryptoPayAssets()
-    . subAssets(['/js/subscription-auth.js', '/js/subscription-pay.js', '/js/subscription-manage.js', '/js/subscription-manage-actions.js'], true);
+    . subAssets(['/js/subscription-auth.js', '/js/subscription-pay.js', '/js/subscription-manage-more.js', '/js/subscription-manage.js', '/js/subscription-manage-actions.js'], true);
 
 renderPage(subT('ui.manage_title') . ' | MotoGo24', $content . $js, '/moje-predplatne', [
     'description' => subT('page.seo_desc'),

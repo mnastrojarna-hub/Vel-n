@@ -431,7 +431,7 @@ export default function Bookings() {
         cancelReason={cancelReason} setCancelReason={setCancelReason}
         cancelReasonCustom={cancelReasonCustom} setCancelReasonCustom={setCancelReasonCustom}
         onCancel={handleConfirmCancel} saving={cancelSaving} error={cancelError}
-        paid={paidForRefund(cancelTarget?.payment_status)} totalPrice={cancelTarget?.total_price}
+        paid={paidForRefund(cancelTarget?.payment_status)} totalPrice={cancelTarget?.total_price} bookingId={cancelTarget?.id || null}
       />
     </div>
   )

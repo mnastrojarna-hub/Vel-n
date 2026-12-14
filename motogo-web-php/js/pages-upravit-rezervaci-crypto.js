@@ -1,6 +1,6 @@
 /* MotoGo24 — Úprava rezervace: doplatek kryptoměnou (2026-12-14). Načítá se ZA pages-upravit-rezervaci-bank.js.
    Doplatky všech záložek (termín, prodloužení, výměna motorky, výbava, „Přidat kus“) jdou voláním
-   process-payment {type:'extension', mode:'checkout'}. Když server nabízí kryptoměny, tenhle skript to
+   process-payment {type:'extension', mode:'checkout'} (dny navíc z předplatného: type 'subscription_extra'). Když server nabízí kryptoměny, tenhle skript to
    volání zachytí dřív než bankovní, zeptá se „kartou / QR / kryptoměnou“ (dialog crypto-pay-panel.js) a:
    karta → původní volání (pay_method:'card', bankovní skript pak nic neptá; server ji bere jako dosud),
    převod → pay_method:'bank' (stejně jako bank.js → ?bank_pay=), krypto → pay_method:'crypto' + asset
@@ -31,7 +31,7 @@
     if (url.indexOf('/functions/v1/process-payment') < 0 || !init || typeof init.body !== 'string') return pass();
     var body = null;
     try { body = JSON.parse(init.body); } catch (e) {}
-    if (!body || body.type !== 'extension' || body.mode !== 'checkout' || body.pay_method || !body.booking_id || !(Number(body.amount) > 1)) return pass();
+    if (!body || (body.type !== 'extension' && body.type !== 'subscription_extra') || body.mode !== 'checkout' || body.pay_method || !body.booking_id || !(Number(body.amount) > 1)) return pass();
     var token = tokenOf(init), bankOk = false;
 
     function send(extra) {

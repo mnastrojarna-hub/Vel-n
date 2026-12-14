@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { Table, TRow, TH, TD } from '../../../components/ui/Table'
 import Button from '../../../components/ui/Button'
 import { TAB_ROW } from '../FinanceAStack'
-import { enableWallet, loadWallets } from './cryptoApi'
+import { enableWallet } from './cryptoApi'
+import { enableAfterOf, loadWalletsAny } from './cryptoHardening'
 import { assetOf, errorText, fmtDateTime } from './cryptoFormat'
 import { Notice, Pill, Spinner } from './cryptoUi'
 import CryptoWalletModal from './CryptoWalletModal'
@@ -16,33 +17,37 @@ export default function CryptoWallets({ notify, onChanged }) {
   const [busy, setBusy] = useState(null)
 
   const load = useCallback(async () => {
-    const r = await loadWallets()
-    if (r.ok) { setRows(r.rows); setState('ready') } else setState(r.missing ? 'missing' : r.code === 'forbidden' ? 'forbidden' : 'error')
+    const r = await loadWalletsAny()
+    // chyba obnovy po akci nesmí schovat už zobrazenou tabulku (jen první načtení ukáže hlášku)
+    if (r.ok) { setRows(r.rows); setState('ready') } else setState(s => (s === 'ready' ? s : r.missing ? 'missing' : r.code === 'forbidden' ? 'forbidden' : 'error'))
   }, [])
   useEffect(() => { load() }, [load])
 
   async function toggle(w) {
+    if (busy) return
     setBusy(w.asset)
     const r = await enableWallet(w.asset, !w.enabled)
     setBusy(null)
-    if (!r.ok) notify('bad', errorText(r.code))
+    if (!r.ok) notify('bad', r.code === 'cooldown' && r.data?.enable_after ? `Peněženka byla nedávno změněná — minci půjde zapnout nejdřív ${fmtDateTime(r.data.enable_after)}.` : errorText(r.code))
     else notify('ok', `${assetOf(w.asset).name}: platba ${w.enabled ? 'vypnuta' : 'zapnuta'}.`)
     load(); onChanged()
   }
 
   if (state === 'loading') return <Spinner />
-  if (state !== 'ready') return <Notice>{state === 'missing' ? 'Peněženky půjde nastavit po nasazení databázové části.' : state === 'forbidden' ? 'Peněženky nastavuje jen superadmin.' : 'Peněženky se nepodařilo načíst.'}</Notice>
+  if (state === 'error') return <Notice tone="bad">Peněženky se nepodařilo načíst. <button onClick={() => { setState('loading'); load() }} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice>
+  if (state !== 'ready') return <Notice>{state === 'missing' ? 'Peněženky půjde nastavit po nasazení databázové části.' : 'Peněženky nastavuje jen superadmin.'}</Notice>
   return (
     <div className="mb-6">
       <p className="mb-3" style={{ fontSize: 13, color: '#1a2e22', lineHeight: 1.55 }}>
         Zadávejte jen <b>veřejný klíč účtu</b> (xpub / zpub…) nebo <b>adresu</b> firemní peněženky — nikdy obnovovací slova ani soukromý klíč.
-        Každá změna minci vypne; zapnout jde až po kontrole adres ve vaší peněžence. Zákazníci minci uvidí, až bude zapnutá i platba kryptoměnou v CMS → Feature flags.
+        Každá změna minci vypne; zapnout jde až po kontrole adres ve vaší peněžence (po změně už dříve nastavené peněženky nejdřív za 24 hodin — o změně chodí e-mail na adresu firmy). Zákazníci minci uvidí, až bude zapnutá i platba kryptoměnou v CMS → Feature flags.
       </p>
       <Table stack="tablet">
         <thead><TRow header><TH>Mince</TH><TH>Režim</TH><TH>Klíč / adresa</TH><TH>Potvrzení</TH><TH>Ověřeno</TH><TH>Stav</TH><TH>Akce</TH></TRow></thead>
         <tbody>
           {rows.map(w => {
             const a = assetOf(w.asset)
+            const wait = !w.enabled ? enableAfterOf(w) : null
             return (
               <tr key={w.asset} className={TAB_ROW} style={{ borderBottom: '1px solid #d4e8e0' }}>
                 <TD bold>{a.name}<div style={{ fontSize: 11, color: '#4a6357', fontWeight: 500 }}>{a.net}</div></TD>
@@ -54,8 +59,9 @@ export default function CryptoWallets({ notify, onChanged }) {
                 <TD>
                   <div className="flex flex-wrap gap-1.5">
                     <Button small onClick={() => setEdit(w)}>{w.has_key ? (w.verified_at ? 'Změnit' : 'Ověřit / změnit') : 'Nastavit'}</Button>
-                    {w.verified_at && <Button small green={!w.enabled} disabled={busy === w.asset} onClick={() => toggle(w)}>{w.enabled ? 'Vypnout' : 'Zapnout'}</Button>}
+                    {w.verified_at && <Button small green={!w.enabled} disabled={busy === w.asset || !!wait} onClick={() => toggle(w)}>{w.enabled ? 'Vypnout' : 'Zapnout'}</Button>}
                   </div>
+                  {wait && <div style={{ fontSize: 11, color: '#b45309', fontWeight: 700 }} data-wallet-cooldown={w.asset}>Po změně peněženky jde zapnout nejdřív {fmtDateTime(wait)}.</div>}
                 </TD>
               </tr>
             )
