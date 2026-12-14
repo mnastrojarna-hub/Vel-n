@@ -9,7 +9,7 @@ import { dispatch } from '../subscription-cron/dispatch.ts'
 import { afterSubOrderPaid } from '../_shared/subscription/orders.ts'
 import { expireCheckout, sweepOrderSessions } from '../_shared/subscription/order-sessions.ts'
 import { FakeDb } from './fake-supabase.ts'
-import { clearMails, db, eq, net, order, restore, type Row, setStripeReply, staff, stripe, stripeCallsOf } from './sub_r3_helpers.ts'
+import { clearMails, cust, db, eq, net, order, restore, type Row, setStripeReply, staff, stripe, stripeCallsOf } from './sub_r3_helpers.ts'
 
 Deno.test('FK3: úklid — otevřené stránky Stripe zrušených objednávek předplatného se ukončí, hotové se značí, chyba se zkusí příště', async () => {
   net()
@@ -69,15 +69,16 @@ Deno.test('FK3: po zaplacení objednávky se sourozenec zruší i s platební st
     eq([o2.status, (o2.subscription_meta as Row).session_result, stripeCallsOf().map((c) => c.url.split('/sessions/')[1])], ['cancelled', 'expired', ['cs_2/expire']])
     // ZÁVOD: zákazník stránku dokončil dřív, než se ukončila → objednávka o2 se potvrdí, SQL platbu odmítne a založí vratku
     Object.assign(o2, { payment_status: 'paid', stripe_payment_intent_id: 'pi_2' })
-    d.rows('subscription_refunds').push({ id: 'r1', subscription_id: 's1', amount: 16450, method: 'card', status: 'pending', reason: 'late_payment',
-      note: 'renewal_renewal_already_paid', order_id: 'o2' })
-    eq(await afterSubOrderPaid(d, null, 'o2'), { subscription_id: 's1', purpose: 'renewal', state: 'not_revived', code: 'renewal_renewal_already_paid' })
+    d.rows('subscription_refunds').push({ id: 'r1', subscription_id: 's1', amount: 16450, method: 'card', status: 'pending', reason: 'duplicate',
+      note: 'renewal_already_paid', order_id: 'o2' })
+    eq(await afterSubOrderPaid(d, null, 'o2'), { subscription_id: 's1', purpose: 'renewal', state: 'not_revived', error: 'renewal_already_paid', code: null })
     const st = stripe()
     const e = { id: 7, subscription_id: 's1', type: 'late_payment_refund', data: { refund_id: 'r1' }, created_at: new Date().toISOString() }
     eq(await dispatch(await makeCtx(d, st, d.rows('subscriptions')[0], {}, e, null), e), 'ok', 'platba objednávky se vrací hned (nečeká 15 min na webhook)')
     const ref = st.calls.filter((c) => c[0] === 'refund')
     eq([ref.length, (ref[0][1] as Row).payment_intent, (ref[0][1] as Row).amount, (ref[0][2] as Row).idempotencyKey, d.rows('subscription_refunds')[0].status],
       [1, 'pi_2', 1645000, 'subref-r1-pi_2', 'sent'])
+    eq(d.rows('subscription_refunds')[0].note, 'renewal_already_paid', 'poznámku SQL edge nepřepisuje (podle ní SQL pozná opakování i důvod)')
     await dispatch(await makeCtx(d, st, d.rows('subscriptions')[0], {}, e, null), e)                              // opakovaná událost
     eq(st.calls.filter((c) => c[0] === 'refund').length, 1)
   } finally { if (key) Deno.env.set('STRIPE_SECRET_KEY', key); else Deno.env.delete('STRIPE_SECRET_KEY'); restore() }
@@ -91,51 +92,76 @@ function cryptoDb(amount = 16450) {
 }
 const wd = { id: 8, subscription_id: 's1', type: 'withdrawn', data: { refund_id: 'r1', refund: 16450, used_part: 0 } }
 
-Deno.test('FK4: krypto vratka pokryje jen část → krypto část + otevřená vratka převodem na zbytek, obsluha zná obě částky (jednou)', async () => {
+Deno.test('FK4: krypto vratka pokryje jen část → vazba přes SQL, řádek se nedělí; zbytek hlásí obsluze událost refund_crypto_partial (jednou)', async () => {
   net()
   try {
     const d = cryptoDb()
-    const opened: Row[] = []
+    const opened: Row[] = [], linked: Row[] = []
     d.rpcs.crypto_refund_open = (a) => { opened.push(a); return { data: { success: true, id: 'cr1', asset: 'usdt_trc20', amount_crypto: 430, amount_czk: 10000, address_token: 'tok',
       created_at: '2027-01-01T00:00:00Z', due_at: '2027-01-15T00:00:00Z', reused: opened.length > 1, covered_czk: 10000, uncovered_czk: Number(a.p_amount_czk) - 10000 }, error: null } }
+    // finální SQL: vazbu zapisuje subscription_refund_set_crypto(p_refund_id, p_crypto_refund_id)
+    d.rpcs.subscription_refund_set_crypto = (a) => { linked.push(a); d.rows('subscription_refunds')[0].crypto_refund_id = a.p_crypto_refund_id; return { data: { success: true }, error: null } }
     eq(await dispatch(await makeCtx(d, null, d.rows('subscriptions')[0], {}, wd, null), wd), 'ok')
     const rows = d.rows('subscription_refunds')
-    eq([rows.length, rows[0].amount, rows[0].method, rows[0].crypto_refund_id, rows[0].status], [2, 10000, 'crypto', 'cr1', 'pending'])
-    eq([rows[1].amount, rows[1].method, rows[1].status, rows[1].reason, rows[1].order_id, String(rows[1].note).startsWith('zbytek krypto vratky r1'), rows[1].crypto_refund_id ?? null],
-      [6450, 'bank', 'pending', 'withdrawal', 'o1', true, null])
-    const n = staff().find((m) => String(m.subject).includes('nepokrývá celou částku'))!
-    eq([/10[\s ]000/.test(String(n.raw_html)), /6[\s ]450/.test(String(n.raw_html)), /16[\s ]450/.test(String(n.raw_html))], [true, true, true], 'obě částky i celek v upozornění')
-    // opakování (zápis vazby se nepovedl / událost znovu): žádný druhý řádek zbytku ani druhé upozornění
-    rows[0].crypto_refund_id = null; rows[0].amount = 16450
+    eq([rows.length, rows[0].amount, rows[0].method, rows[0].crypto_refund_id, rows[0].status, rows[0].note, linked],
+      [1, 16450, 'crypto', 'cr1', 'pending', null, [{ p_refund_id: 'r1', p_crypto_refund_id: 'cr1' }]], 'jeden řádek na celou částku, poznámku píše SQL')
+    const n = staff().find((m) => String(m.subject).includes('Odstoupení'))!
+    eq([/10[\s ]000/.test(String(n.raw_html)), /6[\s ]450/.test(String(n.raw_html)), String(n.raw_html).includes('zůstane po odeslání krypto části otevřená')], [true, true, true])
+    // opakovaná událost: krypto vratka se podruhé nezakládá ani nepropojuje
+    d.rows('crypto_refunds').push({ id: 'cr1', uncovered_czk: 6450 })
     await dispatch(await makeCtx(d, null, d.rows('subscriptions')[0], {}, wd, null), wd)
-    eq([d.rows('subscription_refunds').length, rows[0].amount, rows[0].crypto_refund_id, staff().filter((m) => String(m.subject).includes('nepokrývá')).length], [2, 10000, 'cr1', 1])
+    eq([opened.length, linked.length, d.rows('subscription_refunds').length], [1, 1, 1])
+    // SQL po odeslání krypto části nechá vratku otevřenou a zapíše refund_crypto_partial → obsluha zná celek, krypto část i zbytek
+    clearMails()
+    d.rpcs._sub_event({ p_sub: 's1', p_type: 'refund_crypto_partial', p_data: { refund_id: 'r1', crypto_refund_id: 'cr1', uncovered_czk: 6450, covered_czk: 10000 },
+      p_dedupe: 'refund_partial:r1', p_notify: true })
+    await runCron(d, null); await runCron(d, null)
+    const p = staff().filter((m) => String(m.subject).includes('nepokryla celou částku'))
+    eq([p.length, cust().length, /16[\s ]450/.test(String(p[0].raw_html)), /10[\s ]000/.test(String(p[0].raw_html)), /6[\s ]450/.test(String(p[0].raw_html)),
+      d.rows('subscription_events').find((e) => e.type === 'refund_crypto_partial')!.processed_at], [1, 0, true, true, true, 'now'])
+    // obsluha zbytek mezitím vyřídila (vratka uzavřená) → žádné upozornění
+    const d2 = cryptoDb()
+    d2.rows('subscription_refunds')[0].status = 'sent'
+    d2.rpcs._sub_event({ p_sub: 's1', p_type: 'refund_crypto_partial', p_data: { refund_id: 'r1', uncovered_czk: 6450, covered_czk: 10000 }, p_dedupe: 'refund_partial:r1', p_notify: true })
+    clearMails()
+    await runCron(d2, null)
+    eq(staff().length, 0)
   } finally { restore() }
 })
 
-Deno.test('FK4: krypto vratku nejde založit → celá částka zůstává otevřená k převodu; dvě krypto objednávky pokryjí vše bez zbytku', async () => {
+Deno.test('FK4: krypto vratku nejde založit → celá částka zůstává otevřená k převodu; starší SQL bez funkce vazby; jedna krypto vratka na řádek', async () => {
   net()
   try {
     const d = cryptoDb()
+    d.rows('subscription_refunds')[0].note = 'sub_not_revived:blocked'
     d.rpcs.crypto_refund_open = () => ({ data: { success: false, error: 'no_paid_request' }, error: null })
     eq(await dispatch(await makeCtx(d, null, d.rows('subscriptions')[0], {}, wd, null), wd), 'ok')
     const r = d.rows('subscription_refunds')
-    eq([r.length, r[0].method, r[0].status, r[0].amount, r[0].crypto_refund_id ?? null, String(r[0].note).includes('převodem')], [1, 'bank', 'pending', 16450, null, true])
-    const n = staff().find((m) => String(m.subject).includes('nejde poslat kryptem'))!
-    eq([!!n, /16[\s ]450/.test(String(n.raw_html))], [true, true])
-    // SQL krypta chybí úplně (funkce neexistuje) → stejný výsledek: nic se neztratí
+    eq([r.length, r[0].method, r[0].status, r[0].amount, r[0].crypto_refund_id ?? null, r[0].note], [1, 'bank', 'pending', 16450, null, 'sub_not_revived:blocked'])
+    const n = staff().find((m) => String(m.subject).includes('Odstoupení'))!
+    eq([String(n.raw_html).includes('Krypto vratku se nepodařilo založit'), /16[\s ]450/.test(String(n.raw_html))], [true, true])
+    // SQL krypta chybí úplně (funkce neexistuje) → stejný výsledek: nic se neztratí; prázdná poznámka dostane vysvětlení
     const d0 = cryptoDb()
     await dispatch(await makeCtx(d0, null, d0.rows('subscriptions')[0], {}, wd, null), wd)
-    eq([d0.rows('subscription_refunds')[0].method, d0.rows('subscription_refunds')[0].status], ['bank', 'pending'])
-    // koupě i vyšší tarif zaplacené kryptem: první objednávka pokryje 10 000, druhá zbytek → žádný řádek převodem
+    eq([d0.rows('subscription_refunds')[0].method, d0.rows('subscription_refunds')[0].status, String(d0.rows('subscription_refunds')[0].note).includes('převodem')], ['bank', 'pending', true])
+    // první objednávku kryptem vrátit nejde, druhou ano → JEDNA krypto vratka (SQL vede jedinou vazbu); bez funkce vazby přímý zápis
     const d2 = cryptoDb()
     d2.rows('shop_orders').push(order('o9', { payment_status: 'paid', payment_method: 'crypto', subscription_purpose: 'upgrade', confirmed_at: '2026-12-01' }))
     const opened: Row[] = []
-    d2.rpcs.crypto_refund_open = (a) => { opened.push(a); const first = a.p_order_id === 'o1'
-      return { data: { success: true, id: first ? 'cr1' : 'cr2', asset: 'btc', amount_crypto: 1, address_token: 't' + opened.length, created_at: '2027-01-01T00:00:00Z', due_at: '2027-01-15T00:00:00Z',
-        covered_czk: first ? 10000 : a.p_amount_czk, uncovered_czk: first ? Number(a.p_amount_czk) - 10000 : 0 }, error: null } }
+    d2.rpcs.crypto_refund_open = (a) => { opened.push(a)
+      return a.p_order_id === 'o1' ? { data: { success: false, error: 'no_paid_request' }, error: null }
+        : { data: { success: true, id: 'cr2', asset: 'btc', amount_crypto: 1, address_token: 't2', created_at: '2027-01-01T00:00:00Z', due_at: '2027-01-15T00:00:00Z', covered_czk: a.p_amount_czk, uncovered_czk: 0 }, error: null } }
     clearMails()
     await dispatch(await makeCtx(d2, null, d2.rows('subscriptions')[0], {}, wd, null), wd)
     eq([opened.map((o) => [o.p_order_id, o.p_amount_czk]), d2.rows('subscription_refunds').length, d2.rows('subscription_refunds')[0].amount, d2.rows('subscription_refunds')[0].crypto_refund_id,
-      staff().some((m) => /nepokrývá|nejde poslat/.test(String(m.subject)))], [[['o1', 16450], ['o9', 6450]], 1, 16450, 'cr1', false])
+      d2.rows('subscription_refunds')[0].method], [[['o1', 16450], ['o9', 16450]], 1, 16450, 'cr2', 'crypto'])
+    // částečně krytá první objednávka → další se už neotvírá (zbytek jde převodem, hlídá ho SQL)
+    const d3 = cryptoDb()
+    d3.rows('shop_orders').push(order('o9', { payment_status: 'paid', payment_method: 'crypto', confirmed_at: '2026-12-01' }))
+    let n3 = 0
+    d3.rpcs.crypto_refund_open = (a) => { n3++; return { data: { success: true, id: 'cr3', asset: 'btc', amount_crypto: 1, address_token: 't3', created_at: '2027-01-01T00:00:00Z', due_at: '2027-01-15T00:00:00Z',
+      covered_czk: 10000, uncovered_czk: Number(a.p_amount_czk) - 10000 }, error: null } }
+    await dispatch(await makeCtx(d3, null, d3.rows('subscriptions')[0], {}, wd, null), wd)
+    eq([n3, d3.rows('subscription_refunds').length, d3.rows('subscription_refunds')[0].crypto_refund_id], [1, 1, 'cr3'])
   } finally { restore() }
 })

@@ -10,11 +10,15 @@ import { TEXTS_FR, TEXTS_NL } from './texts-c.ts'
 import { TEXTS_PL, TEXTS_UK } from './texts-d.ts'
 import { TEXTS_EXTRA } from './texts-e.ts'
 import { TEXTS_CARD } from './texts-f.ts'
+import { TEXTS_REVERSED } from './texts-g.ts'
 
-const X = TEXTS_EXTRA, C = TEXTS_CARD
+const PARTS: Array<Record<SubLang, SubTexts>> = [
+  { cs: TEXTS_CS, en: TEXTS_EN, de: TEXTS_DE, es: TEXTS_ES, fr: TEXTS_FR, nl: TEXTS_NL, pl: TEXTS_PL, uk: TEXTS_UK },
+  TEXTS_EXTRA, TEXTS_CARD, TEXTS_REVERSED,
+]
+const merged = (l: SubLang): SubTexts => Object.assign({}, ...PARTS.map((p) => p[l]))
 export const TEXTS: Record<SubLang, SubTexts> = {
-  cs: { ...TEXTS_CS, ...X.cs, ...C.cs }, en: { ...TEXTS_EN, ...X.en, ...C.en }, de: { ...TEXTS_DE, ...X.de, ...C.de }, es: { ...TEXTS_ES, ...X.es, ...C.es },
-  fr: { ...TEXTS_FR, ...X.fr, ...C.fr }, nl: { ...TEXTS_NL, ...X.nl, ...C.nl }, pl: { ...TEXTS_PL, ...X.pl, ...C.pl }, uk: { ...TEXTS_UK, ...X.uk, ...C.uk },
+  cs: merged('cs'), en: merged('en'), de: merged('de'), es: merged('es'), fr: merged('fr'), nl: merged('nl'), pl: merged('pl'), uk: merged('uk'),
 }
 
 export function render(tpl: string, vars: Record<string, string>): string {

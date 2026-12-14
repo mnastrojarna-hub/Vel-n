@@ -104,6 +104,8 @@ async function invoicePaid(sb: Sb, stripe: StripeLike, inv: Row): Promise<Respon
         [['Předplatné', String(row.number)], ['Doklad Stripe', info.id], ['Částka', `${info.paidCzk} Kč`], ['Důvod', err], ['Druh', kind]])
     }
   } else if (d.already !== true) {
+    // přijatá platba s přeplatkem (SQL založilo vratku `overpayment`) → vrátit hned z téhož dokladu
+    if (d.refund_id) { const ref = await loadRefund(sb, String(d.refund_id)); if (ref) await refundCardRow(sb, stripe, ref, [info.id]) }
     await afterPaid(sb, stripe, row, info, kind)
   }
   await subLog(sb, 'invoice_paid_' + kind, d.success === false ? 'warning' : 'ok', { invoice: info.id, sub: row.id, revived: d.revived === true, result: d })

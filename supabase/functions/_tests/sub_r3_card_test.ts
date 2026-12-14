@@ -15,7 +15,7 @@ Deno.test('FK2: ztracená vazba karty — webhook zapíše událost jednou, cron
     const lost: Row[] = []
     d.rpcs.subscription_card_lost = (a) => { lost.push(a); return { data: { success: true }, error: null } }   // SQL událost (zatím) nezapisuje
     const del = evt('customer.subscription.deleted', { id: 'sub_A', metadata: { mg_sub_id: 's1' }, cancellation_details: { reason: 'payment_failed' } })
-    eq(await (await handleSubscriptionEvent(d, stripe(), del))?.json(), { received: true, subscription: 'card_lost' })
+    eq(await (await handleSubscriptionEvent(d, stripe(), del))?.json(), { received: true, subscription: 'card_lost', which: null })
     await handleSubscriptionEvent(d, stripe(), del)                                // Stripe doručí událost podruhé
     eq([lost.length, lostEvents(d).length, lostEvents(d)[0].dedupe_key, lostEvents(d)[0].notify, cust().length, staff().length],
       [2, 1, 'card_lost:sub_A', true, 0, 1])

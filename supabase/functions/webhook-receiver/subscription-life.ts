@@ -4,7 +4,7 @@
 import { loadSub, loadSubByStripe, rpc, type Row, type Sb, subLog } from '../_shared/subscription/core.ts'
 import { invoiceInfo, isSwitchInvoice, type StripeLike, voidOpenInvoices } from '../_shared/subscription/stripe.ts'
 import { adminNoticeOnce } from '../_shared/subscription/mail.ts'
-import { raiseCardLost } from '../_shared/subscription/card-lost.ts'
+import { lostHow, raiseCardLost } from '../_shared/subscription/card-lost.ts'
 import { BIND_PURPOSES, bindCard } from './subscription-switch.ts'
 import { clearNext, findRow, invMd, ok, retry } from './subscription-wh-util.ts'
 
@@ -40,27 +40,38 @@ export async function invoiceFailed(sb: Sb, stripe: StripeLike, inv: Row): Promi
 }
 
 /** Stripe předplatné zaniklo. Naše zastavení nese `mg_stop`; cizí zásah (zrušení ve Stripe, vyčerpané pokusy) →
- *  definovaný stav přes SQL (`subscription_card_lost`, P13 F) + upozornění obsluze (R1 nález 7). */
+ *  definovaný stav přes SQL (`subscription_card_lost`, P12c §3) + upozornění obsluze (R1 nález 7). SQL samo pozná, zda
+ *  se zaniklé předplatné řádku týká (`ignored`), a zapíše událost `card_lost` → e-mail zákazníkovi pošle subscription-cron. */
 export async function subDeleted(sb: Sb, obj: Row): Promise<Response> {
   const md = (obj.metadata || {}) as Row
   const sid = String(obj.id || '')
   if (md.mg_stop) return ok({ subscription: 'deleted_known' })
   const row = (await loadSubByStripe(sb, sid)) || (md.mg_sub_id ? await loadSub(sb, String(md.mg_sub_id)) : null)
   if (!row) return ok({ subscription: 'deleted_unknown' })
-  const linked = String(row.stripe_subscription_id || '') === sid
-  const boundSwitch = BIND_PURPOSES.has(String(md.mg_purpose || '')) && row.next_pay_channel === 'card'
-  if (!['active', 'suspended'].includes(String(row.status)) || !(linked || boundSwitch)) return ok({ subscription: 'deleted' })
   const reason = String(((obj.cancellation_details || {}) as Row).reason || 'external')
   const r = await rpc(sb, 'subscription_card_lost', { p_id: row.id, p_stripe_subscription: sid, p_reason: reason })
   if (r.error && !r.missing) return retry(r.error)
-  await subLog(sb, 'stripe_sub_deleted_external', 'warning', { sub: row.id, stripe: sid, reason, sql: r.missing ? 'missing' : r.data })
-  // e-mail zákazníkovi „zadejte kartu znovu“ (FK2): přes událost card_lost → subscription-cron, právě jednou
-  const mail = await raiseCardLost(sb, row, sid, reason)
-  if (mail === 'failed') await subLog(sb, 'card_lost_mail', 'error', { sub: row.id, stripe: sid })
+  const d = (r.data || {}) as Row
+  if (r.missing) {
+    // SQL funkci nemá → dosavadní odhad, zda se zánik předplatného týká
+    const linked = String(row.stripe_subscription_id || '') === sid
+    const boundSwitch = BIND_PURPOSES.has(String(md.mg_purpose || '')) && row.next_pay_channel === 'card'
+    if (!['active', 'suspended'].includes(String(row.status)) || !(linked || boundSwitch)) return ok({ subscription: 'deleted' })
+  } else if (d.success !== true || d.ignored === true) {
+    // netýká se řádku (jiné / nedokončené zadání karty, opakované doručení, předplatné už neběží) → nic neposílat
+    await subLog(sb, 'stripe_sub_deleted_ignored', d.success === true ? 'ok' : 'warning', { sub: row.id, stripe: sid, reason, sql: d })
+    return ok({ subscription: 'deleted', ignored: String(d.reason || d.error || '') })
+  }
+  await subLog(sb, 'stripe_sub_deleted_external', 'warning', { sub: row.id, stripe: sid, reason, sql: r.missing ? 'missing' : d })
+  // e-mail zákazníkovi „zadejte kartu znovu“ (FK2) jde z události card_lost, kterou zapsalo SQL; jen když ji SQL
+  // nezapisuje (starší SQL), zapíše ji webhook sám týmž klíčem → právě jednou
+  if (r.missing || !d.which) {
+    const mail = await raiseCardLost(sb, row, sid, reason)
+    if (mail === 'failed') await subLog(sb, 'card_lost_mail', 'error', { sub: row.id, stripe: sid })
+  }
   await adminNoticeOnce(sb, String(row.id), 'card_lost:' + sid, 'Stripe předplatné bylo zrušeno mimo MotoGo24 — další platby kartou nepoběží',
-    [['Předplatné', String(row.number)], ['Stripe', sid], ['Důvod', reason],
-      ['Co dál', 'Zákazník zadá kartu znovu ve správě předplatného nebo platí převodem / kryptem; nezaplacené splátky hlídá systém (upomínky).']])
-  return ok({ subscription: 'card_lost' })
+    [['Předplatné', String(row.number)], ['Stripe', sid], ['Důvod', reason], ['Co dál', lostHow(d.which)]])
+  return ok({ subscription: 'card_lost', which: d.which ?? null })
 }
 
 export async function checkoutDone(sb: Sb, stripe: StripeLike, o: Row): Promise<Response> {

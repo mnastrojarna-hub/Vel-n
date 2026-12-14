@@ -188,14 +188,15 @@ Deno.test('R1-18: vratka / reklamace platby předplatného mimo systém → SQL 
     const rev: Row[] = []
     db.rpcs.subscription_payment_reversed = (a) => { rev.push(a); return { data: { success: true, suspended: true }, error: null } }
     const st = fake(stripeSub())
-    const ch = { id: 'ch_1', payment_intent: 'pi_x', invoice: 'in_1', amount_refunded: 100000, refunds: { data: [{ id: 're_ext', metadata: {} }] } }
+    const ch = { id: 'ch_1', payment_intent: 'pi_x', invoice: 'in_1', amount_refunded: 100000, refunds: { data: [{ id: 're_ext', amount: 100000, metadata: {} }] } }
     eq((await handleSubscriptionEvent(db, st, evt('charge.refunded', ch)))?.status, 200)
-    eq([rev[0].p_id, rev[0].p_kind, rev[0].p_amount, rev[0].p_stripe_invoice_id], ['s1', 'refund', 1000, 'in_1'])
+    // klíč idempotence SQL = id vratky `re_…` (FS6c), ne id platby
+    eq([rev[0].p_id, rev[0].p_kind, rev[0].p_amount, rev[0].p_stripe_invoice_id, rev[0].p_ref], ['s1', 'refund', 1000, 'in_1', 're_ext'])
     eq(mails.length, 1)
     await handleSubscriptionEvent(db, st, evt('charge.dispute.created', { id: 'dp_1', charge: 'ch_1', payment_intent: 'pi_x', amount: 100000 }))
-    eq([rev.length, rev[1].p_kind], [2, 'dispute'])
+    eq([rev.length, rev[1].p_kind, rev[1].p_ref], [2, 'dispute', 'dp_1'])
     // naše vlastní vratka (odstoupení…) → nic
-    const own = { ...ch, refunds: { data: [{ id: 're_own', metadata: { type: 'subscription_refund' } }] } }
+    const own = { ...ch, refunds: { data: [{ id: 're_own', amount: 100000, metadata: { type: 'subscription_refund' } }] } }
     eq(await (await handleSubscriptionEvent(db, st, evt('charge.refunded', own)))?.json(), { received: true, ignored: 'own_refund' })
     // platba rezervace → null (dosavadní zpracování)
     eq(await handleSubscriptionEvent(db, st, evt('charge.refunded', { id: 'ch_b', payment_intent: 'pi_booking', metadata: { booking_id: 'b' } })), null)

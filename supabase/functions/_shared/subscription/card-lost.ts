@@ -11,6 +11,13 @@ import { baseVars, sendSubMail } from './mail.ts'
 
 export const CARD_LOST_SLUG = 'subscription_card_lost'
 export const cardLostKey = (stripeSub: string) => 'card_lost:' + stripeSub
+/** Co má obsluha udělat — podle toho, které Stripe předplatné zaniklo (`which` z SQL `subscription_card_lost`). */
+export const LOST_HOW: Record<string, string> = {
+  current: 'Zákazník dostane e-mail s výzvou zadat kartu znovu (správa předplatného), může platit i převodem / kryptem; nezaplacené splátky hlídá systém (upomínky).',
+  next_period: 'Šlo o kartu zadanou pro měsíční platbu DALŠÍHO období — to zůstává s roční platbou, dokud zákazník kartu nezadá znovu (dostane e-mail).',
+  previous: 'Šlo o dosavadní Stripe předplatné; karta pro další období je zadaná — nic dalšího není potřeba.',
+}
+export const lostHow = (which: unknown): string => LOST_HOW[String(which || 'current')] || LOST_HOW.current
 
 /** E-mail má smysl jen tam, kde zákazník kartu znovu zadat může: měsíční platba (teď nebo od dalšího období). */
 export function cardLostWanted(sub: Row | null): boolean {

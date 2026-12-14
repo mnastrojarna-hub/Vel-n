@@ -122,5 +122,5 @@ export async function cancelPendingOrderRequests(sb: Sb, orderId: string): Promi
 export function subNotRevived(cp: unknown, bookingId: string): Response {
   const d = (cp || {}) as Row
   return out({ success: false, error: 'sub_not_revived', code: 'sub_not_revived', reason: d.code ?? null, booking_id: bookingId,
-    refund_dispatched: d.refund_dispatched === true }, 409)
+    refund_dispatched: d.refund_dispatched === true, new_status: d.new_status ?? 'cancelled' }, 409)
 }

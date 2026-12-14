@@ -5,8 +5,11 @@
 --                                 událost `switch_monthly_request`, obnovení kartou bez Stripe předplatného)
 --   subscription_card_lost      — platební karta u předplatného už není připojená (P13 F-K FK2; událost
 --                                 `card_lost` — Stripe předplatné zaniklo mimo MotoGo24), výzva zadat kartu znovu
+--   subscription_payment_reversed — platba předplatného se vrátila mimo MotoGo24 (vratka přímo ve Stripe / reklamace
+--                                 u banky; F-SQL FS6c) a předplatné je kvůli tomu znovu nezaplacené / pozastavené;
+--                                 posílá webhook-receiver po `subscription_payment_reversed`, jednou na vratku Stripe
 -- Edge subscription-cron posílá šablonu přes send-email (jiný jazyk přeloží send-email); když řádek chybí / je
--- neaktivní, pošle záložní text z _shared/subscription/texts-e.ts a texts-f.ts (8 jazyků). Texty = záložní CS texty.
+-- neaktivní, pošle záložní text z _shared/subscription/texts-e.ts, texts-f.ts a texts-g.ts (8 jazyků). Texty = záložní CS texty.
 -- Idempotentní: existující šablonu NEPŘEPISUJE (ON CONFLICT DO NOTHING) — lze pustit opakovaně.
 -- =============================================================================
 INSERT INTO public.email_templates (slug, name, subject, body_html, variables, description)
@@ -27,4 +30,12 @@ VALUES
 <p>platební karta u vašeho předplatného {{plan_name}} už není připojená, a další splátky z ní proto nemůžeme strhnout. Předplatné běží dál do {{paid_until}} — do tohoto data máte zaplaceno. Aby pokračovalo bez přerušení, zadejte prosím kartu znovu ve správě předplatného (tlačítko „Zadat kartu znovu“). Splátku můžete uhradit také převodem nebo kryptoměnou.</p>
 <p><a href="{{manage_url}}">Správa předplatného</a></p>
 <p>Tým MotoGo24</p>', ARRAY['plan_name', 'paid_until', 'first_name', 'manage_url']::text[], 'MotoGo24 Předplatné (P13 F-K) — edge subscription-cron, událost card_lost; bez řádku posílá záložní text v jazyce zákazníka.')
+ON CONFLICT (slug) DO NOTHING;
+
+INSERT INTO public.email_templates (slug, name, subject, body_html, variables, description)
+VALUES
+  ('subscription_payment_reversed', 'Předplatné — platba se vrátila (vratka / reklamace mimo MotoGo24)', 'Platba předplatného {{plan_name}} se vrátila', '<p>Dobrý den {{first_name}},</p>
+<p>platba {{amount}} za vaše předplatné {{plan_name}} se vrátila zpět na vaši kartu. {{reversed_note}} Částku můžete uhradit kartou, převodem nebo kryptoměnou ve správě předplatného. Pokud jde o omyl, ozvěte se nám.</p>
+<p><a href="{{manage_url}}">Správa předplatného</a></p>
+<p>Tým MotoGo24</p>', ARRAY['amount', 'plan_name', 'reversed_note', 'first_name', 'manage_url']::text[], 'MotoGo24 Předplatné (F-SQL FS6c) — edge webhook-receiver po vratce / reklamaci platby ve Stripe; bez řádku posílá záložní text v jazyce zákazníka.')
 ON CONFLICT (slug) DO NOTHING;
