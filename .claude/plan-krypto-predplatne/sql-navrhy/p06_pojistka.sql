@@ -55,6 +55,23 @@ END $$;
 DROP TRIGGER IF EXISTS trg_aa_delivery_ctx ON public.bookings;
 CREATE TRIGGER trg_aa_delivery_ctx BEFORE INSERT OR UPDATE ON public.bookings FOR EACH ROW EXECUTE FUNCTION public._trg_delivery_ctx();
 
+-- R1-22: po zápisu řádku se kontext vynuluje — další rezervace / výpočet v téže transakci (jiná rezervace, RPC bez
+-- vlastního kontextu) nezdědí sazbu předchozí. Všechna čtení podlahy v jádru změn i v pojistce dopravy proběhnou
+-- PŘED zápisem řádku (BEFORE triggery); obaly si kontext nastavují samy těsně před výpočtem.
+CREATE OR REPLACE FUNCTION public._trg_delivery_ctx_reset()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF COALESCE(current_setting('motogo.dlv_rate', true), '') <> '' OR COALESCE(current_setting('motogo.dlv_base', true), '') <> ''
+     OR COALESCE(current_setting('motogo.dlv_olat', true), '') <> '' THEN
+    PERFORM public._delivery_ctx_set(NULL, NULL, NULL);
+  END IF;
+  RETURN NULL;
+EXCEPTION WHEN OTHERS THEN RETURN NULL;
+END $$;
+DROP TRIGGER IF EXISTS trg_zzzz_delivery_ctx_reset ON public.bookings;
+CREATE TRIGGER trg_zzzz_delivery_ctx_reset AFTER INSERT OR UPDATE ON public.bookings
+  FOR EACH ROW EXECUTE FUNCTION public._trg_delivery_ctx_reset();
+
 -- Role zapisovatele podle JWT (jako _guard_booking_delivery); NULL = bez JWT (cron, SQL editor, migrace)
 CREATE OR REPLACE FUNCTION public._sub_jwt_role()
 RETURNS text LANGUAGE plpgsql STABLE AS $$
@@ -151,7 +168,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['_delivery_ctx_set(numeric, numeric, uuid)','_delivery_ctx_for_booking(uuid)',
-                           '_trg_delivery_ctx()','_sub_jwt_role()','_subscription_guard()'] LOOP
+                           '_trg_delivery_ctx()','_trg_delivery_ctx_reset()','_sub_jwt_role()','_subscription_guard()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon, authenticated', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO service_role', f);
   END LOOP;

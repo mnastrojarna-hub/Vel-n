@@ -62,6 +62,8 @@ class SubscriptionManageScreen extends ConsumerWidget {
       onRefresh: refresh,
       children: [
         if (busy) const LinearProgressIndicator(key: ValueKey('sub-manage-busy'), minHeight: 3),
+        // Karta už není připojená (P13 FK1) — nahoře, ať ji nejde přehlédnout.
+        if (s.needsCard) IgnorePointer(ignoring: busy, child: SubNeedsCardCard(s: s)),
         SubCard(
           key: const ValueKey('sub-manage-status'),
           highlight: s.isActive,

@@ -5,7 +5,7 @@
 cd "$(dirname "$0")"
 CONN=${*:-"-h /tmp -p 54329 -U postgres -d mg"}
 { echo 'BEGIN;'; cat test_00_fixtures.sql
-  for f in test_0[1-9]_*.sql; do
+  for f in test_0[1-9]_*.sql test_[1-9][0-9]_*.sql; do
     awk '/^DO \$\$/ { print "RESET ROLE;"; print "SELECT set_config('"'"'request.jwt.claims'"'"', '"'"''"'"', true) AS _x \\gset" } { print }' "$f"
   done
   echo "\\pset footer off"

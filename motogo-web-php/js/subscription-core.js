@@ -153,7 +153,8 @@
     auth_required: ['login'], network: ['retry'], server: ['retry'], unavailable: ['reload'], not_found: ['reload'], wrong_status: ['manage'],
     monthly_card_only: ['tomonthly'], not_annual: ['reload'], already_monthly: ['reload'], switch_wrong_status: ['renew'], sub_not_revived: ['buy', 'regular'],
     nothing_to_pay: ['manage'], no_debt: ['manage'], use_card: ['pay'], no_card: ['pay'], stale: ['reload'], already_paid: ['reload'],
-    booking_cancelled: ['mybookings'], sub_change_not_allowed: ['change'], sub_use_subscription_change: ['change'], method_unavailable: ['retry'], below_minimum: ['retry']
+    booking_cancelled: ['mybookings'], sub_change_not_allowed: ['change'], sub_use_subscription_change: ['change'], method_unavailable: ['retry'], below_minimum: ['retry'],
+    not_monthly: ['reload'], rebind_wrong_status: ['reload'], rebind_unavailable: ['retry']
   };
   var LINK = { mybookings: '/upravit-rezervaci', upgrade: '/moje-predplatne#sub-upgrade', pay: '/moje-predplatne#sub-debt', renew: '/moje-predplatne#sub-renew',
     buy: '/predplatne', manage: '/moje-predplatne', tomonthly: '/moje-predplatne#sub-monthly' };

@@ -13,6 +13,7 @@ import 'package:motogo_app/features/subscription/booking/sub_booking.dart';
 import 'package:motogo_app/features/subscription/sub_pay.dart';
 import 'package:motogo_app/features/subscription/sub_pay_methods.dart';
 import 'package:motogo_app/features/subscription/subscription_api.dart';
+import 'package:motogo_app/features/subscription/subscription_manage_actions.dart';
 import 'package:motogo_app/features/subscription/subscription_models.dart';
 import 'package:motogo_app/features/subscription/subscription_refusal.dart';
 import 'package:motogo_app/features/subscription/subscription_terms.dart';
@@ -155,6 +156,12 @@ void main() {
       expect(sent.single['source'], anyOf('app', 'app_ios'));
     });
 
+    test('rebind_card (P13 FK1): akce, jazyk, kanál — nic dalšího', () async {
+      await SubscriptionApi.rebindCard(locale: 'pl');
+      expect(sent.single, {'action': 'rebind_card', 'locale': 'pl', 'source': sent.single['source']});
+      expect(sent.single['source'], anyOf('app', 'app_ios'));
+    });
+
     test('pay: účel + způsob platby vždy; krypto s mincí', () async {
       await SubscriptionApi.pay('accelerated', method: 'card', locale: 'cs');
       await SubscriptionApi.pay('renewal', method: 'crypto', asset: 'btc', locale: 'cs');
@@ -198,6 +205,61 @@ void main() {
       expect(subCardFallback(const SubResult(success: true), 2990).success, isTrue);
       expect(subCardFallback(const SubResult(success: false, error: 'sub_payment_overdue'), 1).error,
           'sub_payment_overdue');
+    });
+  });
+
+  group('karta není připojená (P13 FK1)', () {
+    test('needs_card: jen výslovné true; chybí / false = dnešní chování', () {
+      Map<String, dynamic> j(Object? v) => {'has_subscription': true, 'status': 'active', if (v != null) 'needs_card': v};
+      expect(MySubscription.fromJson(j(true)).needsCard, isTrue);
+      expect(MySubscription.fromJson(j(false)).needsCard, isFalse);
+      expect(MySubscription.fromJson(j(null)).needsCard, isFalse);
+      expect(MySubscription.fromJson(j('true')).needsCard, isFalse);
+      expect(MySubscription.none.needsCard, isFalse);
+    });
+
+    test('odpověď rebind_card: card_active není chyba, starší server = zkus později', () {
+      SubResult r(String e) => SubResult(success: false, error: e);
+      expect(subRebindRefusal(const SubResult(success: true, data: {'checkout_url': 'https://s'})), isNull);
+      expect(subRebindRefusal(r('card_active')), isNull);
+      expect(subRebindRefusal(r('wrong_status'))!.error, 'rebind_wrong_status');
+      expect(subRebindRefusal(r('not_monthly'))!.error, 'not_monthly');
+      expect(subRebindRefusal(r('sub_none'))!.error, 'sub_none');
+      expect(subRebindRefusal(SubResult.offline)!.error, 'network');
+      // Starší edge (akci nezná), 404 i 503 bez těla → klidné „zkus později“.
+      for (final old in [
+        r('unknown_action'),
+        SubscriptionApi.edgeResult(404, 'Not found'),
+        SubscriptionApi.edgeResult(503, 'Service Unavailable'),
+        SubscriptionApi.edgeResult(503, '{}'),
+        SubscriptionApi.edgeResult(400, '{"error":"unknown_action"}'),
+        r('internal_error'),
+      ]) {
+        expect(subRebindRefusal(old)!.error, 'rebind_later', reason: '${old.error}');
+      }
+      // Potíž na straně Stripe má vlastní text (platební stránka nejde otevřít).
+      expect(subRebindRefusal(r('stripe_unavailable'))!.error, 'stripe_unavailable');
+    });
+
+    test('každé zamítnutí má vlastní důvod a krok dál v 8 jazycích', () {
+      for (final l in _langs) {
+        String tr(String k, Map<String, Object?> a) => AppTranslations.of(l).trArgs(k, a);
+        final generic = subRefusal('whatever', tr: tr).why;
+        final seen = <String>{};
+        for (final c in const ['card_active', 'not_monthly', 'rebind_wrong_status', 'rebind_later']) {
+          final i = subRefusal(c, tr: tr, where: SubWhere.edit);
+          expect(i.why, isNot(generic), reason: '$l:$c');
+          expect(i.why, isNot(startsWith('subWhy_')), reason: '$l:$c');
+          expect(i.how, isNot(startsWith('subHow_')), reason: '$l:$c');
+          expect(seen.add(i.why), isTrue, reason: '$l:$c');
+          expect(i.next, c == 'rebind_later' ? [SubNext.retry] : [SubNext.manage]);
+        }
+        expect(subRefusal('sub_none', tr: tr, where: SubWhere.edit).next, contains(SubNext.buy));
+        for (final k in const ['subNeedsCardTitle', 'subNeedsCardTextPlain', 'subRebindCard', 'subCardActive', 'subCardActiveNote']) {
+          expect(AppTranslations.of(l).tr(k), isNot(k), reason: '$l:$k');
+        }
+        expect(AppTranslations.of(l).trArgs('subNeedsCardText', {'date': '31. 5. 2027'}), contains('31. 5. 2027'));
+      }
     });
   });
 
