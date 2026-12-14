@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import Button from '../../components/ui/Button'
 import { latePickupDiscount, LATE_PICKUP_LABEL, LATE_PICKUP_HINT, LATE_PICKUP_KIOSK_HINT, SELF_SERVICE_BRANCH_TYPE } from '../../lib/latePickup'
+import SubBookingOption from '../subscriptions/SubBookingOption'
 
 function fmtDate(d) { return d ? d.toLocaleDateString('cs-CZ') : '—' }
 
-export default function BookingStep3({ selectedMoto, startDate, endDate, days, totalPrice, firstDayPrice, customers, onBack, onCreate, err, saving, noPayment, setNoPayment }) {
+export default function BookingStep3({ selectedMoto, startDate, endDate, days, totalPrice, firstDayPrice, customers, onBack, onCreate, err, saving, noPayment, setNoPayment, useSub = false, setUseSub = null }) {
   const [customerSearch, setCustomerSearch] = useState('')
   const [selectedCustomer, setSelectedCustomer] = useState(null)
   const [pickupTime, setPickupTime] = useState('09:00')
@@ -110,7 +111,8 @@ export default function BookingStep3({ selectedMoto, startDate, endDate, days, t
             </div>
           </div>
 
-          <label className="flex items-center gap-2 mt-4 cursor-pointer p-3 rounded-lg" style={{ background: '#fffbeb', border: '1px solid #fbbf24' }}>
+          {setUseSub && <SubBookingOption customer={selectedCustomer} value={useSub} onChange={setUseSub} />}
+          {!useSub && <label className="flex items-center gap-2 mt-4 cursor-pointer p-3 rounded-lg" style={{ background: '#fffbeb', border: '1px solid #fbbf24' }}>
             <input type="checkbox" checked={noPayment} onChange={e => setNoPayment(e.target.checked)}
               style={{ width: 16, height: 16, accentColor: '#1a8a18' }} />
             <div>
@@ -119,7 +121,7 @@ export default function BookingStep3({ selectedMoto, startDate, endDate, days, t
                 {noPayment ? 'Rezervace bude označena jako zaplacená' : 'Zákazníkovi se v appce zobrazí výzva k platbě'}
               </div>
             </div>
-          </label>
+          </label>}
         </div>
       </div>
 
@@ -128,7 +130,7 @@ export default function BookingStep3({ selectedMoto, startDate, endDate, days, t
         <div className="flex justify-between mt-5 max-sm:flex-col-reverse max-sm:gap-2">
           <Button onClick={onBack} className="max-sm:justify-center">← Zpět</Button>
           <Button green className="max-sm:justify-center" onClick={() => onCreate({ selectedCustomer, pickupTime, notes })} disabled={saving || !selectedCustomer}>
-            {saving ? 'Vytvářím…' : noPayment ? 'Vytvořit (zaplaceno)' : 'Vytvořit a odeslat k platbě'}
+            {saving ? 'Vytvářím…' : useSub ? 'Vytvořit z předplatného' : noPayment ? 'Vytvořit (zaplaceno)' : 'Vytvořit a odeslat k platbě'}
           </Button>
         </div>
       </div>

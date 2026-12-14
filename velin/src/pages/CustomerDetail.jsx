@@ -17,6 +17,7 @@ import ProfileTab from './CustomerProfileTab'
 import { CustomerBookings, CustomerReviews } from './CustomerSubTabs'
 import AppInstallBadge, { loadAppInstalls } from '../components/AppInstallBadge'
 import { profileChanges } from '../lib/customerProfileSave'
+import CustomerSubscriptionCard from './subscriptions/CustomerSubscriptionCard'   // karta Předplatné (bez SQL nic)
 
 const TABS = ['Profil', 'Skóre', 'Rezervace', 'Dokumenty', 'Hodnocení', 'SOS', 'Reklamace']
 
@@ -296,6 +297,7 @@ export default function CustomerDetail() {
       </div>
       )}
 
+      {tab === 'Profil' && customer && <CustomerSubscriptionCard customer={customer} />}
       {tab === 'Profil' && (
         <ProfileTab
           customer={customer}

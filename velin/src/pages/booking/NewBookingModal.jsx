@@ -7,6 +7,7 @@ import BookingStep3 from './BookingStep3'
 import { latePickupDiscount } from '../../lib/latePickup'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import GearNewBookingFlow from './GearNewBookingFlow'
+import { applySubscriptionToNewBooking } from '../subscriptions/SubBookingOption'
 
 const STEP_LABELS = ['Termín', 'Motorka', 'Zákazník & shrnutí']
 // „Jen výbava“ = výpůjčka výbavy bez motorky (booking_kind 'gear', GearNewBookingFlow → admin_create_gear_booking)
@@ -62,6 +63,7 @@ export default function NewBookingModal({ onClose, onSaved }) {
   const [branchFilter, setBranchFilter] = useState('')
   const [customers, setCustomers] = useState([])
   const [noPayment, setNoPayment] = useState(false)
+  const [useSub, setUseSub] = useState(false)   // „Čerpat z předplatného“ (jen předplatitel, po nasazení SQL)
 
   // Load motorcycles, prices, branches, customers on mount
   useEffect(() => {
@@ -203,10 +205,19 @@ export default function NewBookingModal({ onClose, onSaved }) {
       // bez ní zákazník platil přes Velín víc než za stejnou rezervaci online.
       const lateDiscount = latePickupDiscount(startDate, endDate, pickupTime, firstDayPrice(selectedMoto.id))
       const bookingData = { user_id: selectedCustomer.id, moto_id: selectedMoto.id, start_date: isoDate(startDate), end_date: isoDate(endDate), pickup_time: pickupTime, total_price: Math.max(0, (totalPrice || 0) - lateDiscount), late_pickup_discount_amount: lateDiscount, status: 'reserved', payment_status: noPayment ? 'paid' : 'pending', notes: notes || null }
+      // Předplatné: čekající nezaplacená → apply_subscription_to_booking (server přecení na 0 Kč a potvrdí), bez slevy za pozdní vyzvednutí
+      if (useSub) Object.assign(bookingData, { status: 'pending', payment_status: 'unpaid', total_price: totalPrice || 0, late_pickup_discount_amount: 0 })
       const result = await debugAction('bookings.create', 'NewBookingModal', () => supabase.from('bookings').insert(bookingData).select().single(), bookingData)
       if (result?.error) throw result.error
+      if (useSub) {
+        const ap = await applySubscriptionToNewBooking(result.data.id)
+        if (!ap.ok) {
+          await supabase.from('bookings').delete().eq('id', result.data.id)
+          throw new Error(`Z předplatného nelze: ${ap.text} Rezervace nebyla vytvořena — zrušte volbu „Čerpat z předplatného“ pro běžnou rezervaci.`)
+        }
+      }
       const { data: { user } } = await supabase.auth.getUser()
-      await supabase.from('admin_audit_log').insert({ admin_id: user?.id, action: 'booking_created_admin', new_data: { booking_id: result.data?.id, moto: selectedMoto.model, customer: selectedCustomer.full_name, no_payment: noPayment } })
+      await supabase.from('admin_audit_log').insert({ admin_id: user?.id, action: 'booking_created_admin', new_data: { booking_id: result.data?.id, moto: selectedMoto.model, customer: selectedCustomer.full_name, no_payment: noPayment, subscription: useSub } })
       onSaved()
     } catch (e) { setErr(e.message) } finally { setSaving(false) }
   }
@@ -330,7 +341,7 @@ export default function NewBookingModal({ onClose, onSaved }) {
         </div>
       )}
 
-      {!gearMode && step === 3 && <BookingStep3 selectedMoto={selectedMoto} startDate={startDate} endDate={endDate} days={days} totalPrice={totalPrice} firstDayPrice={selectedMoto ? firstDayPrice(selectedMoto.id) : 0} customers={customers} onBack={() => setStep(2)} onCreate={handleCreate} err={isMobile ? err : null} saving={saving} noPayment={noPayment} setNoPayment={setNoPayment} />}
+      {!gearMode && step === 3 && <BookingStep3 selectedMoto={selectedMoto} startDate={startDate} endDate={endDate} days={days} totalPrice={totalPrice} firstDayPrice={selectedMoto ? firstDayPrice(selectedMoto.id) : 0} customers={customers} onBack={() => setStep(2)} onCreate={handleCreate} err={isMobile ? err : null} saving={saving} noPayment={noPayment} setNoPayment={setNoPayment} useSub={useSub} setUseSub={setUseSub} />}
     </Modal>
   )
 }
