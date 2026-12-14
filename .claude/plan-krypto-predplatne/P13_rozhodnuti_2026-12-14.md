@@ -327,3 +327,39 @@ FK3. **Souběžné objednávky téhož účelu.** Po zaplacení jedné objednáv
 FK4. **Krypto vratka předplatného nepokrytá kryptem.** Když `crypto_refund_open` vrátí `uncovered_czk > 0` (nebo vratku
      kryptem založit nejde), zbytek se NESMÍ ztratit: zůstane jako otevřená vratka předplatného k ručnímu vyřízení
      převodem (viditelná ve Velínu ve vratkách předplatného + upozornění obsluze, s částkou krypto části a zbytku).
+
+### F-SQL (doplnil agent SQL, kolo 2, 2026-12-14)
+Úplný kontrakt kola 2 je v `P12c_sql_api_kolo2.md`, pořadí souborů a důkaz čisté aplikace v
+`sql-navrhy/PORADI_MIGRACI.md`, zkoušky v `sql-navrhy/test_vysledky.md` (295 OK / 0 FAIL). Tady jen to, co se liší od
+oddílů C, E a bloků výše, a co má druhá strana vědět.
+
+FS1. **Nové / změněné funkce nad rámec oddílu E:** `subscription_card_lost`, `subscription_payment_reversed`
+     (obě jen service role; odpovědi v P12c §3), `subscription_bind_card` (opakování = `already:true` i po přetočení
+     období; měsíční předplatné = `rebound:true`), `subscription_dispatch()` (cron každých 5 min budí edge),
+     `subscription_events_claim(p_limit)` (záložní výdej — podpis BEZ druhého parametru), `subscription_refund_set_crypto
+     (p_refund_id, p_crypto_refund_id)`, `get_booking_cancel_terms(p_booking_id)`, `admin_subscription_mark_paid(…, p_key)`.
+FS2. **Klíče `get_my_subscription` (vždy přítomné, i bez předplatného):** `free_cancel`, `can_switch_monthly`,
+     `needs_card`. U běžícího navíc `next_pay_channel`, `revived_at`, `admin_suspended`, `renewal{…}`, `open_orders[]`;
+     u neběžícího `last{…, debt?, revive?, not_revived?}`. První koupě má `open_orders[].purpose = 'annual'`.
+FS3. **Události:** `renewal_unstop` (dřívější `renewal_unschedule` už SQL neposílá), `card_lost` (`notify:true`,
+     `dedupe 'card_lost:<stripe id>'`), `card_bound`, `billing_set {billing, needs_card}`, `switch_monthly_request`,
+     `stripe_void_invoice {invoice_ids[], void_open}`, `payment_reversed`, `refund_crypto_partial {refund_id,
+     crypto_refund_id, uncovered_czk, covered_czk}` (`notify:true` — FK4, edge pro ni zatím větev nemá), `tick_error`,
+     `order_paid_failed`, `not_revived`. `revived` nese `amount, new_period, order_id?, difference?`; platební událost
+     téže platby má `notify:false`. Na typ události není CHECK — nový typ nevyžaduje migraci.
+FS4. **Který účel objednávky obnovuje (FE7, F-web F2):** jen `renewal` založí ukončenému předplatnému nové období.
+     `installments` / `accelerated` / `debt` jen uzavřou dluh (bez dluhu `no_debt`); předplatné se jimi rozběhne jen
+     tehdy, když jeho původní období ještě běží. S otevřeným dluhem `renewal` vrací `sub_payment_overdue`.
+FS5. **Důvody `sub_not_revived` navíc proti C2:** `auto_renew_off`, `sales_closed`; pozastavení obsluhou, které doběhlo
+     do konce, se hlásí jako `cancelled_by_staff`.
+FS6. **Pro edge:** (a) poznámka vratky je `[inv:<id> ]<chyba>[:<kód>]` — důvod je až ZA dvojtečkou; (b) `subOrderOutcome`
+     má řádky `subscription_refunds` filtrovat podle `reason` (přeplatek `overpayment` není „neobnoveno“);
+     (c) `subscription_payment_reversed` bere `p_ref` jako klíč idempotence — u `charge.refunded` posílat id vratky
+     (`re_…`), ne id platby, jinak se druhá částečná vratka téže platby vyhodnotí jako `already`; (d) SQL při zaplacení
+     ruší sourozenecké objednávky téhož účelu jen na řádku `shop_orders` (`stripe_session_id` nechává — FK3 úklid
+     relace a požadavků QR / krypto je na edge); (e) ruční aktivace měsíčního předplatného nemá Stripe předplatné →
+     `needs_card:true`.
+FS7. **Šablona smlouvy:** platí JEDNA `subscription_contract` s bloky `data-only` (p17); Velín se má srovnat s ní.
+FS8. **Nastavení:** nové klíče `switch_grace_days` (3), `overdue_grace_days` (3), `payment_in_progress_minutes` (10).
+FS9. **Názvy migrací** musí být řazené za `20261214d7_crypto_hardening_lists.sql` (návrh `20261215a01_…` až
+     `20261215a39_…`); `admin_open_refunds` je odvozená z těla d7 + dva označené bloky předplatného.

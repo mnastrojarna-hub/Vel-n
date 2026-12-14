@@ -90,12 +90,19 @@ END $$;
 
 -- Výpůjčka z předplatného: ATOMICKY ověří, vynuluje nájem, výbavu, vozík i všechny slevy, dopravu dá do sazby
 -- tarifu a při 0 Kč rovnou potvrdí (payment_method 'subscription'). Idempotentní. Zamítnutí = nic se nemění.
-CREATE OR REPLACE FUNCTION public.apply_subscription_to_booking(p_booking_id uuid)
+-- p_override (jen obsluha přes admin_create_subscription_booking, P13 C3) vědomě přebije pravidla tarifu
+-- (pauza, délka, počet, platnost, pobočka) — ne řidičský průkaz ani dostupnost; přebitý kód vrací v `overridden`.
+-- Nezaplacená rezervace s rozpracovanou platbou převodem / kryptem (R1-1, R2-10): čekající požadavek se zruší a VS
+-- rezervace se smaže — pozdější převod se tak s rezervací nespáruje a skončí u obsluhy (Finance → Banka) k vrácení;
+-- krypto po zrušení požadavku hlídá krypto modul sám. Odmítne se jen karta rozjetá v posledních minutách a
+-- krypto platba, která už je vidět v síti.
+CREATE OR REPLACE FUNCTION public._sub_apply_to_booking(p_booking_id uuid, p_override boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_uid uuid := auth.uid(); v_staff boolean := public._rpc_caller_is_staff(); b bookings; s subscriptions;
   v_chk jsonb; v_today date := public._sub_today(); v_s date; v_e date; v_dlv boolean; v_btype text; v_bid uuid;
   v_blat numeric; v_r jsonb; v_min int := COALESCE((public._sub_cfg()->>'payment_in_progress_minutes')::int, 10); v_status text;
+  v_over jsonb := '[]'::jsonb; v_vs text; v_nb int := 0; v_nc int := 0; v_hard jsonb;
 BEGIN
   SELECT * INTO b FROM bookings WHERE id = p_booking_id;
   IF NOT FOUND OR (NOT v_staff AND (v_uid IS NULL OR b.user_id IS DISTINCT FROM v_uid)) THEN
@@ -117,16 +124,23 @@ BEGIN
   END IF;
   -- rozjetá platba (P11a 2.5): jiná záložka může právě platit běžnou cenu
   IF (b.checkout_started_at IS NOT NULL AND b.checkout_started_at > now() - make_interval(mins => v_min))
-     OR EXISTS (SELECT 1 FROM bank_payment_requests r WHERE r.booking_id = b.id AND r.status = 'pending')
-     OR EXISTS (SELECT 1 FROM crypto_payment_requests r WHERE r.booking_id = b.id AND r.status IN ('pending','detected')) THEN
+     OR EXISTS (SELECT 1 FROM crypto_payment_requests r WHERE r.booking_id = b.id AND r.status = 'detected') THEN
     RETURN jsonb_build_object('success', false, 'error', 'payment_in_progress', 'params', jsonb_build_object('minutes', v_min));
   END IF;
   v_chk := public._subscription_check(b.user_id, b.moto_id, v_s, v_e, b.id, 0, NULL);
   IF NOT COALESCE((v_chk->>'ok')::boolean, false) THEN
-    RETURN jsonb_build_object('success', false, 'error', v_chk->>'code', 'params', v_chk->'params',
-      'next_possible_date', v_chk->'next_possible_date', 'list_price', v_chk->'list_price');
+    IF COALESCE(p_override, false) AND v_chk->>'code' IN ('sub_pause','sub_pause_between','sub_max_future','sub_too_long',
+         'sub_not_started','sub_outside_validity','sub_branch') THEN
+      v_hard := public._sub_moto_block(b.user_id, b.moto_id);      -- motorku ani ŘP přebít nejde
+      IF v_hard IS NOT NULL THEN RETURN jsonb_build_object('success', false, 'error', v_hard->>'code', 'params', v_hard->'params'); END IF;
+      v_over := jsonb_build_array(v_chk->>'code');
+    ELSE
+      RETURN jsonb_build_object('success', false, 'error', v_chk->>'code', 'params', v_chk->'params',
+        'next_possible_date', v_chk->'next_possible_date', 'list_price', v_chk->'list_price');
+    END IF;
   END IF;
   s := public._sub_live(b.user_id);
+  IF s.id IS NULL OR s.status <> 'active' THEN RETURN jsonb_build_object('success', false, 'error', 'sub_none'); END IF;
   v_dlv := public._sub_side_delivery(b.pickup_method, b.pickup_address) OR public._sub_side_delivery(b.return_method, b.return_address);
   SELECT br.type, br.id, br.gps_lat INTO v_btype, v_bid, v_blat FROM motorcycles m JOIN branches br ON br.id = m.branch_id WHERE m.id = b.moto_id;
   IF v_dlv AND v_btype = 'samoobslužná' AND NOT public._sub_sd_enabled() THEN
@@ -137,7 +151,18 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'error', 'outside_cz');
   END IF;
 
+  -- rozpracovaná platba převodem / kryptem končí (R1-1, R2-10)
+  UPDATE bank_payment_requests SET status = 'cancelled', note = COALESCE(note || ' · ', '') || 'zrušeno: použito předplatné'
+   WHERE booking_id = b.id AND status = 'pending';
+  GET DIAGNOSTICS v_nb = ROW_COUNT;
+  UPDATE crypto_payment_requests SET status = 'cancelled', note = COALESCE(note || ' · ', '') || 'zrušeno: použito předplatné'
+   WHERE booking_id = b.id AND status = 'pending';
+  GET DIAGNOSTICS v_nc = ROW_COUNT;
+  v_vs := b.payment_vs;
   PERFORM public._sub_rpc(true);
+  IF b.payment_vs IS NOT NULL OR b.pay_channel IS NOT NULL THEN
+    UPDATE bookings SET payment_vs = NULL, pay_channel = NULL WHERE id = b.id;
+  END IF;
   DELETE FROM booking_discounts WHERE booking_id = b.id;     -- nezaplacená je ještě neuplatnila
   -- vše kromě dopravy zdarma: výbava řidiče i spolujezdce, boty, vozík (P11b 8.1)
   UPDATE booking_extras SET unit_price = 0
@@ -166,12 +191,18 @@ BEGIN
     picked_up_at = CASE WHEN v_status = 'active' THEN COALESCE(picked_up_at, now()) ELSE picked_up_at END
   WHERE id = b.id RETURNING * INTO b;
   PERFORM public._sub_rpc(false);
-  PERFORM public._sub_event(s.id, 'booking_applied', jsonb_build_object('total', b.total_price, 'list_price', b.subscription_list_price),
+  PERFORM public._sub_event(s.id, 'booking_applied', jsonb_build_object('total', b.total_price, 'list_price', b.subscription_list_price,
+    'overridden', v_over, 'cleared_vs', v_vs, 'cancelled_bank_requests', v_nb, 'cancelled_crypto_requests', v_nc),
     'booking_applied:' || b.id, false, b.id);
   RETURN jsonb_build_object('success', true, 'ok', true, 'total', b.total_price, 'list_price', b.subscription_list_price,
     'confirmed', b.payment_status = 'paid', 'status', b.status, 'subscription_id', s.id, 'plan_name', s.plan_name,
-    'conditional', v_chk->'conditional', 'conditional_until', v_chk->'conditional_until');
+    'conditional', v_chk->'conditional', 'conditional_until', v_chk->'conditional_until', 'overridden', v_over);
 END $$;
+
+CREATE OR REPLACE FUNCTION public.apply_subscription_to_booking(p_booking_id uuid)
+RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+  SELECT public._sub_apply_to_booking(p_booking_id, false)
+$$;
 
 -- Koncept webu znovu použitý (create_web_booking p_existing_booking_id) — vazba a podmínky pryč (P11a 2.2)
 CREATE OR REPLACE FUNCTION public._sub_detach_booking(p_booking_id uuid)
@@ -223,7 +254,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['_sub_dlv_std()','_sub_delivery_reprice(uuid, numeric, numeric)','_sub_detach_booking(uuid)',
-                           '_sub_booking_extras_zero()'] LOOP
+                           '_sub_booking_extras_zero()','_sub_apply_to_booking(uuid, boolean)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon, authenticated', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO service_role', f);
   END LOOP;

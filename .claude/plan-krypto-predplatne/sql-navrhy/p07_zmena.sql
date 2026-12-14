@@ -13,7 +13,7 @@ DECLARE
   b bookings; v_os date; v_oe date; v_fs date; v_fe date; v_moto uuid; v_active boolean; v_cnt int;
   v_chk jsonb; v_x_old int; v_x_new int := 0; v_paid_old numeric; v_new_paid numeric := 0; v_net numeric := 0;
   v_refund numeric := 0; v_pct int := 100; v_late boolean := false; v_hours int; v_list numeric; v_hist jsonb;
-  v_url text; v_key text; v_pickup time; v_chain_next boolean;
+  v_url text; v_key text; v_pickup time; v_chain_next boolean; v_free boolean := false; v_gone boolean := false;
 BEGIN
   SELECT * INTO b FROM bookings WHERE id = p_booking_id;
   IF NOT FOUND THEN RETURN jsonb_build_object('success', false, 'error', 'not_found'); END IF;
@@ -69,9 +69,17 @@ BEGIN
 
   -- pravidla tarifu (obsluha s p_override je přeskočí); dny navíc = nejmenší počet, se kterým kontrola projde
   v_x_old := COALESCE(b.subscription_extra_days, 0); v_paid_old := COALESCE(b.subscription_extra_paid, 0);
+  IF COALESCE(p_override, false) AND v_moto IS DISTINCT FROM b.moto_id THEN     -- motorku ani ŘP obsluha nepřebije
+    v_chk := public._sub_moto_block(b.user_id, v_moto);
+    IF v_chk IS NOT NULL THEN RETURN jsonb_build_object('success', false, 'error', v_chk->>'code', 'params', v_chk->'params'); END IF;
+  END IF;
   IF NOT COALESCE(p_override, false) THEN
     v_chk := public._subscription_check(b.user_id, v_moto, v_fs, v_fe, b.id, 0, NULL);
-    IF v_chk->>'code' = 'sub_too_long' THEN
+    -- R1-21: rozjetou výpůjčku jde vždy zkrátit a za běžnou cenu prodloužit, i když předplatné mezitím skončilo
+    v_gone := b.status = 'active' AND v_chk->>'code' IN ('sub_none','sub_pending','sub_payment_overdue','sub_ended');
+    IF v_gone THEN
+      v_chk := jsonb_build_object('ok', true, 'subscription_gone', true);
+    ELSIF v_chk->>'code' = 'sub_too_long' THEN
       v_x_new := GREATEST(0, (v_chk->'params'->>'extra_days')::int);
       IF v_x_new > v_fe - v_fs + 1 THEN
         RETURN jsonb_build_object('success', false, 'error', 'sub_too_long', 'params', v_chk->'params');
@@ -82,11 +90,16 @@ BEGIN
       RETURN jsonb_build_object('success', false, 'error', v_chk->>'code', 'params', v_chk->'params',
         'next_possible_date', v_chk->'next_possible_date');
     END IF;
+    IF v_gone THEN     -- placené dny = dosavadní ± rozdíl délky (přidané dny za ceník, odebrané se odečtou)
+      v_x_new := GREATEST(0, v_x_old + (v_fe - v_oe));
+    END IF;
     v_new_paid := CASE WHEN v_x_new > 0 THEN COALESCE(public._moto_dayprice_sum(v_moto, v_fe - v_x_new + 1, v_fe), 0) ELSE 0 END;
+    IF v_gone AND v_fe > v_oe THEN v_new_paid := v_paid_old + COALESCE(public._moto_dayprice_sum(v_moto, v_oe + 1, v_fe), 0); END IF;
     v_net := v_new_paid - v_paid_old;
     IF v_net < 0 AND v_x_new < v_x_old THEN   -- odebrané placené dny: storno jako u běžné rezervace
       v_pct := LEAST(public._refund_tier_pct(b.start_date, LEAST(b.refund_pickup_time, b.pickup_time), now()),
                      public._storno_cap_after_move(b.modification_history, b.original_start_date::date, b.start_date::date));
+      IF public._sub_free_cancel(b) THEN v_pct := 100; v_free := true; END IF;   -- P13 A1: nepřevzatá výpůjčka = vždy 100 %
       v_net := round(v_net * v_pct / 100.0);
     END IF;
   ELSE
@@ -114,7 +127,8 @@ BEGIN
     'net_diff', v_net, 'price_diff', v_net, 'refund_amount', v_refund, 'storno_pct', v_pct, 'subscription', true,
     'extra_days_from', v_x_old, 'extra_days_to', v_x_new, 'payment_ref', p_payment_ref, 'payment_type',
     CASE WHEN v_net > 0 THEN 'subscription_extra' END, 'override', COALESCE(p_override, false), 'note', p_note,
-    'source', COALESCE(p_source, 'subscription'));
+    'source', COALESCE(p_source, 'subscription'))
+    || CASE WHEN v_free THEN jsonb_build_object('free_cancel', true) ELSE '{}'::jsonb END;
   PERFORM public._sub_rpc(true);
   UPDATE bookings SET
     original_start_date = COALESCE(original_start_date, start_date), original_end_date = COALESCE(original_end_date, end_date),
@@ -127,6 +141,7 @@ BEGIN
   WHERE id = b.id RETURNING * INTO b;
   PERFORM public._sub_rpc(false);
   PERFORM public._sub_event(b.subscription_id, 'booking_changed', v_hist - 'at', NULL, false, b.id);
+  PERFORM public._sub_codes_sync(b.subscription_id);     -- P13 C6: nově podmíněná výpůjčka přijde o kódy a naopak
   IF v_refund > 0 THEN    -- vratka za odebrané placené dny (process-refund: PI dohledá, jinak dobropis)
     BEGIN
       SELECT value #>> '{}' INTO v_url FROM app_settings WHERE key = 'supabase_url';
