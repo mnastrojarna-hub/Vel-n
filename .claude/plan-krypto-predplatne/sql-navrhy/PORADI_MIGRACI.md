@@ -41,7 +41,7 @@ napsal agent edge funkcí (jen vkládají šablony, `ON CONFLICT DO NOTHING`).
 | 28 | `p11b_tick.sql` | `20261215a28_sub_p11b_tick.sql` | 20176 | hodinová úloha — kroky |
 | 29 | `p11c_fronta.sql` | `20261215a29_sub_p11c_fronta.sql` | 9653 | hodinová úloha — řízení, fronta, pg_cron |
 | 30 | `p12a_admin.sql` | `20261215a30_sub_p12a_admin.sql` | 19637 | Velín — správa |
-| 31 | `p12b_vratky_ucet.sql` | `20261215a31_sub_p12b_vratky_ucet.sql` | 15327 | přehled vratek, krypto vratky, smazání účtu |
+| 31 | `p12b_vratky_ucet.sql` | `20261215a31_sub_p12b_vratky_ucet.sql` | 15446 | přehled vratek, krypto vratky, smazání účtu |
 | 32 | `p12c_admin_platby.sql` | `20261215a32_sub_p12c_admin_platby.sql` | 16019 | Velín — platby, ruční rezervace, opětovné odeslání |
 | 33 | `p13_vernost.sql` | `20261215a33_sub_p13_vernost.sql` | 11176 | věrnost bez výpůjček z předplatného |
 | 34 | `p14_vraceni_kf.sql` | `20261215a34_sub_p14_vraceni_kf.sql` | 16033 | konečná faktura, kód VRACENI |
