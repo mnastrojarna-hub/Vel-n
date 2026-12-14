@@ -81,7 +81,7 @@ export default [
   ["sub.ui.a_wd_quote", "Zaplatili jste {paid}. Předplatné běželo {used} z {period}, za to účtujeme {part}. Vrátíme {refund}. Odstoupit můžete do {until}."],
   ["sub.ui.a_wd_bookings", "Zrušíme i budoucí výpůjčky z předplatného: {n}."],
   ["sub.ui.a_wd_account", "Číslo účtu pro vrácení peněz"],
-  ["sub.ui.a_wd_crypto", "Adresu pro vrácení kryptoměny zadáte na odkazu, který vám pošleme e-mailem."],
+  ["sub.ui.a_wd_crypto", "Odkaz pro zadání adresy, na kterou kryptoměnu vrátíme, vám přijde e-mailem."],
   ["sub.ui.a_wd_account_bad", "Zadejte číslo účtu ve tvaru 123456789/0100 nebo IBAN."],
   ["sub.ui.a_wd_done", "Od smlouvy jste odstoupili. Vrátíme vám {refund}."],
   ["sub.ui.rz_login", "Máte předplatné? Přihlaste se a jezděte za 0 Kč."],

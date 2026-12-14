@@ -146,6 +146,28 @@ F9. Adresy Velínu: `/finance?tab=<název záložky>` (např. `Krypto`, `Banka`)
 F10. Texty webu ve Velínu (CMS → Texty webu → Předplatné / Platba kryptoměnou): řádek `cms_variables` s klíčem
     `web.layout.<klíč textu>` (`sub.page.*`, `sub.ui.*`, `cryptopay.*`), `category='web'`, prostý text. Web je čte
     stávajícím `_i18nCmsOverlay()` — beze změny webu a bez SQL.
+    Texty se do databáze NEPŘEDVYPLŇUJÍ (583 klíčů: 510 předplatné + 73 krypto; řádek vznikne až úpravou textu) —
+    `_i18nCmsOverlay()` čte `web.layout.*` jedním dotazem bez stránkování (strop PostgREST 1000 řádků, Velín dnes
+    deklaruje ~760 takových klíčů) a strojový překlad řádku by přebil ruční překlady v `lang/subscription/<jazyk>`.
+    Předvyplnění jde zapnout jedním přepínačem (`SEED_DEFAULTS` ve `velin/src/pages/cms/webTextsSubscription.js`),
+    až web bude overlay číst po stránkách.
+F11. Zpevnění krypta (SQL `20261214d*`, názvy přečtené z návrhu 2026-12-14 13:41 — po dokončení ověřit):
+    Velín nové prvky ukáže jen když `admin_crypto_pair_cross(p_tx_id:=0, p_request_id:=<nulové uuid>,
+    p_confirm:=false)` odpoví `confirm_required` (funkce chybí → prvky skryté). Pak volá:
+    `admin_crypto_resolve_request(p_request_id, p_action, p_note)` s `p_action` = `retry` (review / failed
+    s penězi), `accept` i pro jiný důvod než `underpaid` (poznámka povinná), `to_review` (stav `detected` déle než
+    hodinu); po `retry` / `accept` následuje edge `crypto-sync {action:'process', request_id}`. U `refund` čte
+    `mail_queued` — je-li `true`, sám `refund_mail` už nevolá.
+    `admin_crypto_pair_transaction` → `asset_mismatch` s `confirm_with`, `credit_amount`, `value_czk` = Velín ukáže
+    přepočet a po potvrzení volá `admin_crypto_pair_cross(p_tx_id, p_request_id, p_confirm:=true, p_accept, p_note)`.
+    `admin_crypto_wallets()` (pole řádků s `has_key`, `xpub` zkrácený / celý, `address`, `enable_after`) — přednostně
+    před čtením tabulky `crypto_wallets`; `admin_crypto_wallet_enable` → `cooldown` + `enable_after`;
+    `admin_crypto_wallet_save` → je-li v odpovědi `key_changed`, Velín e-mail majiteli o změně neposílá (posílá ho
+    server) a čte `enable_after`. `admin_crypto_overview().assets[]`: `gap`, `gap_warning`.
+    `admin_crypto_settings_save` — nové klíče `max_requests_per_hour`, `max_requests_per_target_day`,
+    `max_requests_per_client_hour` (na `bad_key` u nich je Velín schová a zbytek uloží znovu).
+    ZATÍM NEZAPOJENO (chybí názvy / tvar od autora zpevnění): akce vratky „založit z rozhodnutí“ a „zrušit“ přes
+    edge, edge `wallet_save` (kontrolní součet adresy Etherea), „načíst převod podle txid“.
 
 ### F-web (doplnil agent webu, kolo 2, 2026-12-14)
 Web tyto klíče ČTE, pokud přijdou; chybí-li, příslušný prvek se neukáže a web se chová jako dosud (nic z toho
