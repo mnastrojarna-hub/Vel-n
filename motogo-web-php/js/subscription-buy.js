@@ -84,19 +84,24 @@
       pre = w.sb.from('profiles').update({ date_of_birth: v }).eq('id', st.ses.user.id).then(function (r) { return !(r && r.error); }, function () { return false; });
     }
     var pick = an ? S.payPicked() : { method: 'card', asset: '' };
+    if (btn.disabled) return; // dvojklik
+    S._paying = false;
     S.busy(btn, true, S.t('working'));
     pre.then(function (ok) {
       if (!ok) { S.busy(btn, false); return fail(S.t('e_generic')); }
       return S.edge('subscription-checkout', {
         action: 'buy', plan: st.plan, billing: st.billing, pay_method: pick.method, asset: pick.asset || undefined, source: 'web', locale: S.cfg.lang || 'cs',
-        consents: { contract: true, vop: true, terms: true, early_start: !!q('c_early').checked, monthly_card: !an },
+        consents: { contract: true, terms: true, early_start: !!q('c_early').checked, monthly_card: !an },
         origin: w.location.origin, success_url: w.location.origin + '/moje-predplatne?vitejte=1', cancel_url: w.location.href
       }).then(function (x) {
-        if (S.payDone(x, pick)) return;
+        if (S.payDone(x, pick, btn)) return;
         if (x && x.success && (x.subscription_id || x.paid)) { w.location.href = '/moje-predplatne?vitejte=1'; return; }
         S.busy(btn, false);
-        if (!x._status || x._status === 404) return fail(S.t('e_unavailable'));
-        fail(S.payErr(x));
+        var c = S.code(x);
+        if (c === 'auth_required') return S.refusalDialog(x, 'manage');
+        if (pick.method === 'crypto' && w.MGCryptoPay && w.MGCryptoPay.isUnavailable(x)) { w.MGCryptoPay.pickCard('sub-pay', d); return fail(w.MGCryptoPay.errText(x)); }
+        if (c === 'method_unavailable' && w.MGBankQR) w.MGBankQR.pickCard('sub-pay', d);
+        fail(S.T['e_' + c] != null ? S.msg(x) : S.payErr(x));
       });
     });
   }

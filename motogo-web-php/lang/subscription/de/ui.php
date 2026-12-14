@@ -47,7 +47,7 @@ return [
     'sub.ui.e_sub_license' => 'Für dieses Motorrad ist der Führerschein {required} nötig.',
     'sub.ui.e_sub_chain_locked' => 'Diese Miete kann gerade nicht geändert werden, weil eine weitere Miete direkt anschließt.',
     'sub.ui.e_sub_no_payment_needed' => 'Bei Abo-Mieten ist diese Änderung kostenlos — nutzen Sie den Reiter „Termin und Motorrad“.',
-    'sub.ui.e_sub_not_revived' => 'Eine stornierte Abo-Miete kann nicht wiederhergestellt werden. Bitte legen Sie eine neue Buchung an.',
+    'sub.ui.e_sub_not_revived' => 'Diese Zahlung kann nicht mehr verwendet werden — das Abo oder die Miete ist inzwischen beendet und lässt sich nicht wiederherstellen. Geht das Geld trotzdem ein, erstatten wir es vollständig auf demselben Weg.',
     'sub.ui.e_invalid_range' => 'Der gewählte Termin ist ungültig. Bitte prüfen Sie Beginn und Ende.',
     'sub.ui.e_one_at_time' => 'Bei einer laufenden Miete ändern Sie bitte Motorrad und Ende nacheinander.',
     'sub.ui.e_self_service_no_delivery' => 'Ein Motorrad aus einer Selbstbedienungsfiliale kann nicht zugestellt werden. Sie können es direkt in der Filiale abholen.',

@@ -48,7 +48,7 @@ return [
     'sub.ui.e_sub_license' => 'Na tuto motorku je potřeba řidičské oprávnění {required}.',
     'sub.ui.e_sub_chain_locked' => 'Tuto výpůjčku teď nejde měnit, protože na ni navazuje další výpůjčka.',
     'sub.ui.e_sub_no_payment_needed' => 'U výpůjčky z předplatného se tato změna neplatí — provedete ji v záložce „Termín a motorka“.',
-    'sub.ui.e_sub_not_revived' => 'Zrušenou výpůjčku z předplatného už nejde obnovit. Vytvořte prosím novou rezervaci.',
+    'sub.ui.e_sub_not_revived' => 'Tuhle platbu už nejde použít — předplatné nebo výpůjčka mezitím skončily a obnovit je nejde. Pokud peníze přesto dorazí, vrátíme je celé stejnou cestou.',
     'sub.ui.e_invalid_range' => 'Zvolený termín není platný. Zkontrolujte prosím datum začátku a konce.',
     'sub.ui.e_one_at_time' => 'U probíhající výpůjčky změňte prosím nejdřív motorku a potom konec (nebo naopak) — každou změnu zvlášť.',
     'sub.ui.e_self_service_no_delivery' => 'Motorku ze samoobslužné pobočky nejde přistavit. Vyzvednout si ji můžete přímo na pobočce.',

@@ -81,7 +81,7 @@ return [
     'sub.ui.a_wd_quote' => 'You paid {paid}. The subscription ran for {used} of {period}, for which we charge {part}. We refund {refund}. You can withdraw until {until}.',
     'sub.ui.a_wd_bookings' => 'Future subscription rentals will also be cancelled: {n}.',
     'sub.ui.a_wd_account' => 'Account number for the refund',
-    'sub.ui.a_wd_crypto' => 'You enter the address for the cryptocurrency refund via the link we send you by e-mail.',
+    'sub.ui.a_wd_crypto' => 'A link to enter the address for the cryptocurrency refund will come to you by e-mail.',
     'sub.ui.a_wd_account_bad' => 'Enter the account number as 123456789/0100 or an IBAN.',
     'sub.ui.a_wd_done' => 'You have withdrawn from the contract. We will refund {refund}.',
     'sub.ui.rz_login' => 'Have a subscription? Sign in and ride for 0.',

@@ -57,3 +57,9 @@ fieldset.sub-card legend{font-weight:700;color:#0f3d2e;padding:0 .3rem}
 .sub-badge{margin-left:.3rem}
 .edit-rez-tab[hidden]{display:none!important}
 @media (max-width:600px){.sub-card{padding:1rem}.sub-dlg-box{padding:1.1rem}.sub-band{flex-direction:column;align-items:flex-start}}
+/* P13 (2026-12-14): hlášky po návratu z platby, storno zdarma pro předplatitele, dny navíc při rezervaci */
+.sub-warnline{background:#fffbea;border:1px solid #f4c76b;border-radius:8px;padding:.6rem .8rem;color:#5c4400}
+.sub-free-cancel{background:#eefaf2;border:1px solid #b7e4c7;border-radius:8px;padding:.5rem .7rem;margin:.5rem 0}
+.sub-extra-note{background:#f3f6fb;border-radius:8px;padding:.5rem .7rem}
+.sub-return{margin-bottom:1rem}
+.sub-all--cancel{font-weight:600;color:#14643a}

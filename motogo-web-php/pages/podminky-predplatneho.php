@@ -46,6 +46,7 @@ $html = preg_replace_callback('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', function ($m) use
 $bc = renderBreadcrumb([['label' => t('breadcrumb.home'), 'href' => '/'], ['label' => subT('page.breadcrumb'), 'href' => '/predplatne'], subT('page.contract_title')]);
 $content = '<main id="content" class="sub-contract"><div class="container">' . $bc . '<div class="ccontent">'
     . '<p class="sub-note">' . subE('page.contract_note', ['plan' => $plan['name']]) . '</p>'
+    . '<p class="sub-note sub-ok">' . subE('page.contract_cancel') . '</p>' // P13 A1 — stejná věta jako na /predplatne
     . '<article class="sub-contract-body">' . $html . '</article></div></div></main>';
 
 renderPage(subT('page.contract_title') . ' | MotoGo24', $content, '/podminky-predplatneho', [

@@ -81,7 +81,7 @@ return [
     'sub.ui.a_wd_quote' => 'Has pagado {paid}. La suscripción ha estado activa {used} de {period}, por lo que cobramos {part}. Te devolvemos {refund}. Puedes desistir hasta el {until}.',
     'sub.ui.a_wd_bookings' => 'También se cancelarán los alquileres futuros con suscripción: {n}.',
     'sub.ui.a_wd_account' => 'Cuenta para el reembolso',
-    'sub.ui.a_wd_crypto' => 'La dirección para el reembolso en criptomoneda la indicarás en el enlace que te enviaremos por e-mail.',
+    'sub.ui.a_wd_crypto' => 'El enlace para indicar la dirección del reembolso en criptomoneda te llegará por e-mail.',
     'sub.ui.a_wd_account_bad' => 'Introduce la cuenta como 123456789/0100 o un IBAN.',
     'sub.ui.a_wd_done' => 'Has desistido del contrato. Te devolveremos {refund}.',
     'sub.ui.rz_login' => '¿Tienes suscripción? Inicia sesión y viaja por 0.',

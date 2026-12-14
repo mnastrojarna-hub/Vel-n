@@ -100,4 +100,41 @@ E6. Kdo potřebuje další funkci / klíč mimo tento dokument, DOPÍŠE ho do o
     a uvede to v závěrečné zprávě.
 
 ## F. Dodatečně doplněná rozhraní
-(zatím prázdné)
+
+### F-web (doplnil agent webu, kolo 2, 2026-12-14)
+Web tyto klíče ČTE, pokud přijdou; chybí-li, příslušný prvek se neukáže a web se chová jako dosud (nic z toho
+není podmínkou nasazení webu). Server je doplní, aby šlo splnit A2 / A7 i u zákazníka.
+
+F1. `get_my_subscription` — předplatné běží (`has_subscription:true`): `revived_at` (timestamptz | NULL) = kdy
+    bylo předplatné obnoveno pozdní platbou (C2). Web do 30 dnů ukáže „Předplatné jsme obnovili, platí do …“.
+F2. `get_my_subscription` — předplatné neběží (`has_subscription:false`), objekt `last`:
+    - `last.id` (uuid ukončeného předplatného),
+    - `last.open_orders[]` `{order_id, order_number, purpose, amount}` — nezaplacené objednávky (QR / krypto)
+      k ukončenému předplatnému; web je nabídne k zaplacení (stejný tvar jako `open_orders` u běžícího),
+    - `last.revive` `{purpose, amount}` — čím lze ukončené předplatné obnovit (purpose pro
+      `subscription_create_order`: `installments` | `accelerated` | `renewal`); web ukáže „Zaplatit a obnovit“
+      a založí objednávku `subscription_create_order(p_id:=last.id, p_purpose:=last.revive.purpose,
+      p_plan:=NULL, p_payment_method:='bank'|'crypto')` — RPC proto musí přijmout i předplatné, které už
+      neběží (dnes `wrong_status`). Nejde-li obnovit (C2 výjimky), klíč `revive` nepřijde,
+    - `last.not_revived` `{refund_amount}` — poslední pozdní platba obnovit nešla a jde do vratky (C2);
+      web ukáže vysvětlení + částku vratky, tlačítka „Koupit předplatné“ / „Rezervovat za běžnou cenu“.
+F3. `subscription_create_order`, `subscription-checkout` (`pay`) a `process-payment` (`type:'shop'` u objednávky
+    předplatného), když předplatné obnovit nejde: `{success:false, error|code:'sub_not_revived'}` — web má text
+    + tlačítka (koupit nové / běžná cena).
+F4. `subscription_check_booking` při `sub_too_long` MUSÍ poslat `params {max_days, extra_days, extra_price}`
+    (P12b to tak popisuje) — bez nich web tlačítko „Doplatit {n} za {cena}“ při zakládání rezervace neukáže.
+F5. Dny navíc už při zakládání rezervace řeší web dvěma kroky nad EXISTUJÍCÍMI cestami (žádné nové RPC):
+    rezervace na dny v rámci tarifu (`apply_subscription_to_booking`, dokončení `process-payment type:'booking'`
+    s odpovědí `{success, free:true}` / `already_paid`) → web přesměruje do `/upravit-rezervaci?edit_booking=<id>
+    &edit_tab=sub&sub_end=<YYYY-MM-DD>` a spustí suchý běh `subscription_change_booking` + doplatek
+    `process-payment type:'subscription_extra'` (B4). Kdyby server uměl dny navíc přímo při založení
+    (`apply_subscription_to_booking` s doplatkem), web stačí přepojit v `js/subscription-booking-extra.js`.
+F6. Návratové adresy, které web posílá edge funkcím a na které po návratu reaguje:
+    `/moje-predplatne?mesicne=ok|zruseno` (`switch_monthly`), `/moje-predplatne?zaplaceno=1` a
+    `/moje-predplatne?platba=zrusena` (`pay` / `upgrade` kartou, objednávka zaplacená QR / kryptem),
+    koupě posílá `success_url=/moje-predplatne?vitejte=1` a `cancel_url` = stránka koupě; výchozí adresy edge
+    `/moje-predplatne?purchase=ok&sub=…` a `/predplatne?purchase=cancel` web zná také. Stav po návratu web NIKDY neodvozuje z adresy — dotazuje se
+    `get_my_subscription`, dokud ho server nepotvrdí (`next_pay_channel='card'` nebo `can_switch_monthly=false`;
+    `status='active'` bez `overdue_since` a bez `open_orders`).
+F7. `process-payment` (`subscription_extra`) při odmítnutí změny vrací `code:'change_not_applicable'` + skutečný
+    kód v `reason` — web čte `reason || code || error`. Totéž očekává u ostatních edge odpovědí.

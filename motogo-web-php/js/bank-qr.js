@@ -179,19 +179,24 @@
   /* Potvrzovací stránka (/potvrzeni?order_id=…&flow=qr): objednávka e-shopu / poukaz čeká na převod.
      true = panel převzal stránku; false = běžný postup stránky (zaplaceno / nic nečeká / nedostupné). */
   B.confirmOrder = function (el, orderId) {
+    var n = '', voucher = false, subs = false;
+    try {
+      n = sessionStorage.getItem('mg_bq_order_' + orderId) || '';
+      voucher = sessionStorage.getItem('mg_bq_kind_' + orderId) === 'voucher';
+      subs = sessionStorage.getItem('mg_bq_kind_' + orderId) === 'subscription';
+    } catch (e) {}
+    /* objednávka předplatného (koupě, další rok, vyšší tarif, dluh): po zaplacení zpět do správy předplatného */
+    function subDone() { location.replace('/moje-predplatne?zaplaceno=1'); return true; }
     return B.edge('qr-payment', { action: 'request', order_id: orderId, locale: CFG.lang }).then(function (x) {
+      if (subs && x && x.success && x.status === 'paid') return subDone();
       if (!x || !x.success || !x.status || x.status === 'none' || x.status === 'paid' || !x.vs) return false;
-      var n = '', voucher = false;
-      try {
-        n = sessionStorage.getItem('mg_bq_order_' + orderId) || '';
-        voucher = sessionStorage.getItem('mg_bq_kind_' + orderId) === 'voucher';
-      } catch (e) {}
       var box = d.createElement('div');
       box.className = 'confirm-page bq-confirm';
       el.innerHTML = '';
       el.appendChild(box);
       var ctl = B.mount(box, x, { sub: sub(voucher ? T.subVoucher : (T.subOrder || T.subVoucher), n), mailed: true });
       function paid() {
+        if (subs) return subDone();
         var u = new URL(location.href);
         u.searchParams.delete('flow');
         location.replace(u.toString());

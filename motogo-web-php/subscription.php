@@ -9,12 +9,21 @@
 const SUB_REGULAR_KM_RATE = 40; // běžná sazba přistavení (jen pro text „běžně 40 Kč“; počítá vždy server)
 
 function subT($key, $params = []) {
-    $v = t('sub.' . $key);
+    $v = function_exists('tSafe') ? tSafe('sub.' . $key) : t('sub.' . $key);
     if (!is_string($v)) return '';
     foreach ((array)$params as $k => $p) $v = str_replace('{' . $k . '}', (string)$p, $v);
     return $v;
 }
 function subE($key, $params = []) { return htmlspecialchars(subT($key, $params), ENT_QUOTES, 'UTF-8'); }
+/**
+ * Jako subE(), ale pro přihlášeného správce webu (úprava textů přímo na stránce, js/cms-admin.js) obalí text
+ * do <span data-cms-key="web.layout.sub.…">. Jen v těle stránky, NIKDY v atributu. Text se značkami {…} se
+ * správci ukáže jako předloha (se značkami), aby úprava značky nepřepsala pevnou hodnotou.
+ */
+function subC($key, $params = []) {
+    if (!function_exists('mgCmsAdminValid') || !mgCmsAdminValid()) return subE($key, $params);
+    return '<span data-cms-key="web.layout.sub.' . subH($key) . '">' . subH(subT($key)) . '</span>';
+}
 function subH($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function subMoney($czk) { return function_exists('money') ? money($czk) : number_format((float)$czk, 0, ',', "\u{00A0}") . "\u{00A0}Kč"; }
 
@@ -79,7 +88,7 @@ function subUiTexts($prefix = 'sub.ui.') {
     $out = [];
     $dict = function_exists('i18nDictionary') ? i18nDictionary() : [];
     foreach ($dict as $k => $v) {
-        if (is_string($k) && strpos($k, $prefix) === 0) $out[substr($k, strlen($prefix))] = t($k);
+        if (is_string($k) && strpos($k, $prefix) === 0) $out[substr($k, strlen($prefix))] = function_exists('tSafe') ? tSafe($k) : t($k);
     }
     return $out;
 }

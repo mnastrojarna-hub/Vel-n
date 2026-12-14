@@ -512,6 +512,24 @@ function t($key, $params = null) {
  * BEZ wrapperu — bezpečné pro HTML atributy (alt, title, aria-label, value, …).
  * Pro editovatelné texty v <body> kontextu volej `tc()`.
  */
+/**
+ * Text s kontrolou zástupných značek: když úprava ve Velínu (CMS) nebo strojový překlad ztratí některou
+ * značku `{název}` z výchozího textu v souboru jazyka, vrátí se výchozí text (jinak by se zákazníkovi
+ * neukázala cena / datum). Pro texty skládané JavaScriptem (sub.*, cryptopay.*).
+ */
+function tSafe($key) {
+    $v = t($key);
+    $dict = i18nDictionary();
+    $def = isset($dict[$key]) && is_string($dict[$key]) ? $dict[$key] : null;
+    if (!is_string($v) || $def === null || $v === $def) return $v;
+    if (preg_match_all('/\{[a-z0-9_]+\}/i', $def, $m)) {
+        foreach (array_unique($m[0]) as $ph) {
+            if (strpos($v, $ph) === false) return $def;
+        }
+    }
+    return $v;
+}
+
 function te($key, $params = null) {
     $v = t($key, $params);
     if (!is_string($v)) return '';

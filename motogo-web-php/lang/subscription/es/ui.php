@@ -47,7 +47,7 @@ return [
     'sub.ui.e_sub_license' => 'Esta moto requiere el permiso {required}.',
     'sub.ui.e_sub_chain_locked' => 'Este alquiler no se puede cambiar ahora porque le sigue otro alquiler.',
     'sub.ui.e_sub_no_payment_needed' => 'En los alquileres con suscripción este cambio no se paga: hazlo en la pestaña «Fechas y moto».',
-    'sub.ui.e_sub_not_revived' => 'Un alquiler con suscripción cancelado no se puede restaurar. Crea una nueva reserva.',
+    'sub.ui.e_sub_not_revived' => 'Este pago ya no se puede usar: la suscripción o el alquiler han terminado entretanto y no se pueden restaurar. Si el dinero llega igualmente, lo devolveremos íntegro por la misma vía.',
     'sub.ui.e_invalid_range' => 'Las fechas elegidas no son válidas. Revisa el inicio y el fin.',
     'sub.ui.e_one_at_time' => 'En un alquiler en curso, cambia la moto y la fecha de fin por separado.',
     'sub.ui.e_self_service_no_delivery' => 'Una moto de una sucursal de autoservicio no se puede entregar a domicilio. Puedes recogerla en la sucursal.',
