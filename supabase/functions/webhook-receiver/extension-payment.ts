@@ -12,6 +12,7 @@
 //     _shared/duplicate-payment.ts (ponechá nejdřívější stržení, ostatní vrátí).
 import type { Sb } from '../_shared/extension-apply-types.ts'
 import { findDuplicateCharges, refundDuplicatePayment, type StripeDupLike } from '../_shared/duplicate-payment.ts'
+import { refundCardPaidOverSubscription } from '../_shared/subscription/paid-over.ts'
 export { markPaidAfterChange } from '../_shared/paid-change-guard.ts'
 
 export type ExtPrep = 'ok' | 'closed' | 'retry'
@@ -47,6 +48,8 @@ export async function refundDuplicateCharges(sb: Sb, stripe: StripeDupLike, a: {
   piId: string; customer: string | null; table: 'bookings' | 'shop_orders'; refId: string; type: string
 }): Promise<void> {
   try {
+    // R1-1: rezervaci mezitím potvrdilo předplatné (0 Kč) → tahle platba je navíc celá, i když je jediná
+    if (a.table === 'bookings' && a.type === 'booking' && await refundCardPaidOverSubscription(sb, stripe, { bookingId: a.refId, piId: a.piId, via: 'webhook' })) return
     const dup = await findDuplicateCharges(stripe, { piId: a.piId, customer: a.customer,
       refKey: a.table === 'bookings' ? 'booking_id' : 'order_id', refId: a.refId, type: a.type })
     if (!dup) return

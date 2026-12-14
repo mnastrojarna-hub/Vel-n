@@ -7,6 +7,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { waiveBooking, waiveShop, round2 } from './card-minimum.ts'
 import { CS, refuse, respond } from './refusals.ts'
+import { subNotRevived } from './sub-order-card.ts'
 import { confirmShopPayment } from '../webhook-receiver/payment-confirmers.ts'
 import { applyPaidExtension } from '../_shared/extension-apply.ts'
 import { chgHash } from './intent-guard.ts'
@@ -30,7 +31,8 @@ export async function waiveBookingFlow(sb: Sb, bookingId: string, due: number, s
     if (bk?.payment_status === 'paid') return refuse(409, 'already_paid', { already_paid: true })
     if (!bk || Number(bk.total_price) > 0) return refuse(409, 'amount_mismatch', { server_total: Number(bk?.total_price ?? 0) })
   }
-  const { error } = await sb.rpc('confirm_payment', { p_booking_id: bookingId, p_method: 'free' })
+  const { data: cp, error } = await sb.rpc('confirm_payment', { p_booking_id: bookingId, p_method: 'free' })
+  if (!error && (cp as Record<string, unknown> | null)?.error === 'sub_not_revived') return subNotRevived(cp, bookingId)
   if (error) {
     await log(sb, 'card_minimum_waive_confirm_failed', 'error', { booking_id: bookingId, due, error: error.message })
     return refuse(500, 'free_confirm_failed')

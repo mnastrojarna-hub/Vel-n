@@ -1,13 +1,14 @@
-// ===== subscription-cron/dispatch.ts — událost → krok (e-mail / Stripe / obsluha), P12 §5.1 =====
+// ===== subscription-cron/dispatch.ts — událost → krok (e-mail / Stripe / obsluha), P12 §5.1 + P13 =====
 import type { Row } from '../_shared/subscription/core.ts'
 import { type H, type Res } from './ctx.ts'
-import { accelerated, activated, debtPaid, dunning, installment, paymentFailed, renewalCharge, renewalPaid, suspended, upgraded } from './pay-events.ts'
-import { autoRenewOff, autoRenewOn, conflict, ended, lateRefund, refundSent, renewalNotice, renewalStop, replaced, staffOnly, withdrawn } from './life-events.ts'
+import { accelerated, activated, debtPaid, dunning, installment, paymentFailed, renewalCharge, renewalPaid, renewed, resend, suspended, upgraded } from './pay-events.ts'
+import { autoRenewOff, autoRenewOn, conflict, ended, lateRefund, refundSent, renewalNotice, renewalStop, renewalUnstop, replaced, staffOnly, withdrawn } from './life-events.ts'
+import { nextPlanSet, revived, switchRequest } from './sync-events.ts'
 
 export async function dispatch(h: H, e: Row): Promise<Res> {
   const d = (e.data || {}) as Row
   switch (String(e.type)) {
-    case 'activated': return await activated(h, e)
+    case 'activated': return await activated(h)
     case 'replaced': case 'pending_expired': return await replaced(h, e)
     case 'payment_installment': return await installment(h)
     case 'payment_debt': case 'payment_accelerated': return await debtPaid(h, e)
@@ -18,19 +19,27 @@ export async function dispatch(h: H, e: Row): Promise<Res> {
     case 'accelerated': return await accelerated(h, e)
     case 'renewal_notice': return await renewalNotice(h, d)
     case 'renewal_stop': return await renewalStop(h)
+    case 'renewal_unstop': case 'renewal_resume': case 'unschedule': return await renewalUnstop(h)
     case 'renewal_charge': return await renewalCharge(h, e)
     case 'renewal_paid': return await renewalPaid(h)
     case 'renewal_failed': return await h.mail('subscription_renewal_failed', { grace_until: h.vars.ends_at })
-    case 'renewed': return await h.mail('subscription_renewed')
+    case 'renewed': return await renewed(h)
+    case 'revived': return await revived(h, e)
     case 'ended': case 'admin_end': case 'admin_cancel': return await ended(h)
     case 'conflict': return await conflict(h, e)
     case 'withdrawn': return await withdrawn(h, d)
     case 'upgraded': return await upgraded(h, e)
     case 'auto_renew_on': return await autoRenewOn(h, d)
     case 'auto_renew_off': return await autoRenewOff(h)
+    case 'next_plan_set': return await nextPlanSet(h)
+    case 'switch_monthly_request': return await switchRequest(h)
+    case 'billing_set': return d.needs_card === true ? await switchRequest(h) : await nextPlanSet(h)
+    case 'resend_contract': return await resend(h, 'contract')
+    case 'resend_confirmation': return await resend(h, 'confirmation')
+    case 'resend_payment_request': return await resend(h, 'payment_request')
     case 'late_payment_refund': return await lateRefund(h, e)
     case 'refund_sent': return await refundSent(h, d)
     case 'order_paid_failed': return await staffOnly(h, e, 'Platba objednávky předplatného se nepromítla — zkontrolujte')
-    default: return 'ok'          // early_start, next_plan_set… — bez e-mailu (stav vidí zákazník ve správě)
+    default: return 'ok'          // early_start, card_bound, card_lost, staff_alert… — bez e-mailu (stav vidí zákazník ve správě)
   }
 }

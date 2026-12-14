@@ -23,6 +23,7 @@
  * Logging: každý request → ai_traffic_log (source='rest_api').
  */
 
+import { subscriberDeliveryAfterCreate } from '../_shared/subscription/public-info.ts'
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { normLang, siteUrl } from '../_shared/agent-knowledge/site-url.ts'
@@ -342,8 +343,11 @@ async function handleCreateBooking(req: Request): Promise<Response> {
   const bookingId = (data as Record<string, unknown>)?.booking_id
   const { error: langErr } = await sb.rpc('set_booking_language', { p_booking_id: bookingId, p_language: bookLang })
   if (langErr) console.warn('[public-api] set_booking_language failed:', langErr.message)
+  // Předplatné (P11a 2.9): zákazník s aktivním předplatným → přistavení sazbou tarifu; výpůjčku z předplatného API nezakládá
+  const subDlv = await subscriberDeliveryAfterCreate(sb, bookingId)
   return jsonResponse({
     ...((data as Record<string, unknown>) || {}),
+    ...(subDlv.applied && subDlv.total != null ? { amount: subDlv.total, total_price: subDlv.total, subscriber_delivery_rate: true } : {}),
     language: bookLang,
     // ?resume= (web /rezervace čte jen resume; dřívější ?id= vedl na prázdný formulář) v jazyce zákazníka
     payment_url: siteUrl(bookLang, `/rezervace?resume=${bookingId}`),

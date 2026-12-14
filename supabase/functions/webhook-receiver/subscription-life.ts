@@ -1,0 +1,70 @@
+// ===== webhook-receiver/subscription-life.ts =====
+// Události předplatného mimo zaplacený doklad: nezaplacený doklad, zánik Stripe předplatného (R1 nález 7),
+// dokončený Checkout (vazba karty — přechod na měsíční platbu / nová karta, P13 B3).
+import { loadSub, loadSubByStripe, rpc, type Row, type Sb, subLog } from '../_shared/subscription/core.ts'
+import { invoiceInfo, isSwitchInvoice, type StripeLike, voidOpenInvoices } from '../_shared/subscription/stripe.ts'
+import { adminNoticeOnce } from '../_shared/subscription/mail.ts'
+import { BIND_PURPOSES, bindCard } from './subscription-switch.ts'
+import { clearNext, findRow, invMd, ok, retry } from './subscription-wh-util.ts'
+
+export async function invoiceFailed(sb: Sb, stripe: StripeLike, inv: Row): Promise<Response> {
+  const info = invoiceInfo(inv)
+  const row = await findRow(sb, info, inv)
+  if (!row || row.status === 'pending') return ok({ ignored: row ? 'pending' : 'unknown_subscription' })
+  if (invMd(inv).mg_upgrade) {
+    // nezaplacený doplatek vyššího tarifu: nic se nemění; doklad zůstává k zaplacení na stránce Stripe (další pokus ho nahradí)
+    await subLog(sb, 'upgrade_failed', 'warning', { invoice: info.id, sub: row.id })
+    return ok({ subscription: 'upgrade_failed' })
+  }
+  const next = String(info.md.mg_next || '')
+  if (next.startsWith('upgrade:') && info.reason === 'subscription_update') {
+    if (info.subId) await voidOpenInvoices(stripe, info.subId)
+    await clearNext(stripe, info.subId)
+    await subLog(sb, 'upgrade_failed', 'warning', { invoice: info.id, sub: row.id })
+    return ok({ subscription: 'upgrade_failed' })
+  }
+  // událost o neúspěchu doručená AŽ PO zaplacení téhož dokladu nesmí zaplacené předplatné označit za dlužné
+  try {
+    const { data } = await sb.from('subscription_payments').select('id').eq('stripe_invoice_id', info.id).eq('status', 'paid').limit(1)
+    if (data?.length) return ok({ ignored: 'already_paid' })
+  } catch { /* rozhodne SQL */ }
+  const sw = isSwitchInvoice(row, info)
+  const renewal = sw ? Number(row.period_no || 1) < Number(info.md.mg_switch_period || 0) && !row.renewal_paid_at
+    : next === `renewal:${Number(row.period_no || 1) + 1}` || row.billing === 'annual' || Number(row.installments_paid || 0) >= 12
+  const r = await rpc(sb, 'subscription_payment_failed', { p_id: row.id, p_kind: renewal ? 'renewal' : 'installment',
+    p_amount: info.dueCzk, p_stripe_invoice_id: info.id, p_due_date: null })
+  if (r.error && !r.missing) return retry(r.error)
+  await subLog(sb, 'invoice_failed', 'warning', { invoice: info.id, sub: row.id, attempt: info.attempt, renewal, result: r.data })
+  return ok({ subscription: 'payment_failed' })
+}
+
+/** Stripe předplatné zaniklo. Naše zastavení nese `mg_stop`; cizí zásah (zrušení ve Stripe, vyčerpané pokusy) →
+ *  definovaný stav přes SQL (`subscription_card_lost`, P13 F) + upozornění obsluze (R1 nález 7). */
+export async function subDeleted(sb: Sb, obj: Row): Promise<Response> {
+  const md = (obj.metadata || {}) as Row
+  const sid = String(obj.id || '')
+  if (md.mg_stop) return ok({ subscription: 'deleted_known' })
+  const row = (await loadSubByStripe(sb, sid)) || (md.mg_sub_id ? await loadSub(sb, String(md.mg_sub_id)) : null)
+  if (!row) return ok({ subscription: 'deleted_unknown' })
+  const linked = String(row.stripe_subscription_id || '') === sid
+  const boundSwitch = BIND_PURPOSES.has(String(md.mg_purpose || '')) && row.next_pay_channel === 'card'
+  if (!['active', 'suspended'].includes(String(row.status)) || !(linked || boundSwitch)) return ok({ subscription: 'deleted' })
+  const reason = String(((obj.cancellation_details || {}) as Row).reason || 'external')
+  const r = await rpc(sb, 'subscription_card_lost', { p_id: row.id, p_stripe_subscription: sid, p_reason: reason })
+  if (r.error && !r.missing) return retry(r.error)
+  await subLog(sb, 'stripe_sub_deleted_external', 'warning', { sub: row.id, stripe: sid, reason, sql: r.missing ? 'missing' : r.data })
+  await adminNoticeOnce(sb, String(row.id), 'card_lost:' + sid, 'Stripe předplatné bylo zrušeno mimo MotoGo24 — další platby kartou nepoběží',
+    [['Předplatné', String(row.number)], ['Stripe', sid], ['Důvod', reason],
+      ['Co dál', 'Zákazník zadá kartu znovu ve správě předplatného nebo platí převodem / kryptem; nezaplacené splátky hlídá systém (upomínky).']])
+  return ok({ subscription: 'card_lost' })
+}
+
+export async function checkoutDone(sb: Sb, stripe: StripeLike, o: Row): Promise<Response> {
+  const md = (o.metadata || {}) as Row
+  const purpose = String(md.purpose || '')
+  await subLog(sb, 'checkout_completed', 'ok', { session: o.id, sub: o.subscription, md })
+  if (!BIND_PURPOSES.has(purpose) || !md.subscription_id || !o.subscription) return ok({ subscription: 'checkout' })
+  const b = await bindCard(sb, stripe, { subId: String(md.subscription_id), customer: typeof o.customer === 'string' ? o.customer : null,
+    stripeSub: String(typeof o.subscription === 'string' ? o.subscription : (o.subscription as Row).id), prevSub: md.prev_sub ? String(md.prev_sub) : null, purpose })
+  return b === 'retry' ? retry('bind_card') : ok({ subscription: purpose, bind: b })
+}

@@ -71,7 +71,7 @@ function fakeStripe(open: Row[] = []) {
 }
 
 Deno.test('sub stripe: obnovení 3 dny předem — otevřená faktura se zaplatí, jinak nový cyklus s cenou dalšího období', async () => {
-  const s1 = fakeStripe([{ id: 'in_open' }])
+  const s1 = fakeStripe([{ id: 'in_open', amount_due: 100000 }])
   eq(await chargeRenewal(s1, 'sub_A', 2, { amount: 1000, interval: 'month' }), 'paying')
   eq(s1.calls.some((c) => c[0] === 'inv.pay'), true)
   const s2 = fakeStripe()

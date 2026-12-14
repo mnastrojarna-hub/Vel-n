@@ -23,6 +23,7 @@
  *   { reply, tool_uses?: [...], booking_url?: string }
  */
 
+import { subscriberDeliveryAfterCreate, subscriptionPromptBlock } from '../_shared/subscription/public-info.ts'
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { readManual } from '../_shared/manual-reader.ts'
@@ -1174,7 +1175,10 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
       const result = data as Record<string, unknown>
       const bookingId = String(result?.booking_id || '')
       const userId = String(result?.user_id || '')
-      const amount = Number(result?.amount || 0)
+      let amount = Number(result?.amount || 0)
+      // Předplatné (P11a 2.9): zákazník s aktivním předplatným → přistavení sazbou tarifu hned (cena v odpovědi = cena platby)
+      const subDlv = await subscriberDeliveryAfterCreate(sb, bookingId)
+      if (subDlv.applied && subDlv.total != null) amount = subDlv.total
 
       // Označ rezervaci jako vytvořenou přes AI agenta — Velín tak zobrazí
       // 🤖 AI badge vedle WEB. Sloupec `created_via_ai` přibyl 2026-05-02
@@ -1934,6 +1938,9 @@ serve(async (req) => {
       : null
 
     const systemBlocks = buildSystemPrompt(lang, cfg, company, fleet, branches, pageCtx, kb)
+    // Předplatné: tarify a pravidla (neprodává, výpůjčku z předplatného nezakládá) — jen když se předplatné prodává
+    const subBlock = await subscriptionPromptBlock(sb)
+    if (subBlock) systemBlocks.push({ type: 'text', text: subBlock })
     // Jazyk zákazníka + odkazy v jeho jazyce (necachovaný blok — mění se per request).
     systemBlocks.push({
       type: 'text',

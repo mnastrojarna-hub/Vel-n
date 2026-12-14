@@ -54,14 +54,14 @@ function ctx(sub: Row, cfg: Row = {}): { h: H; mails: Array<[string, Row]>; stri
   const mails: Array<[string, Row]> = [], st: Array<[string, unknown]> = []
   const stripe = {
     subscriptions: {
-      retrieve: () => Promise.resolve({ cancel_at_period_end: false, current_period_end: 0, items: { data: [] } }),
+      retrieve: (id: string) => Promise.resolve({ id, status: 'active', cancel_at_period_end: false, current_period_end: 0, items: { data: [] } }),
       update: (id: string, p: Row) => { st.push(['update', p]); return Promise.resolve({ id }) },
       cancel: (id: string) => { st.push(['cancel', id]); return Promise.resolve({}) },
     },
     invoices: { list: () => Promise.resolve({ data: [] }), voidInvoice: () => Promise.resolve({}) },
   }
   const h: H = { sb: null, stripe, sub, profile: { email: 'a@b.cz' }, lang: 'cs', vars: { ends_at: '31. 12. 2026' },
-    cfg: { annual_discount_pct: 8, renewal_charge_days_before: 3, dunning: { suspend_day: 30 }, ...cfg },
+    cfg: { annual_discount_pct: 8, renewal_charge_days_before: 3, dunning: { suspend_day: 30 }, ...cfg }, ev: null, customer: null,
     mail: (slug: string, extra: Record<string, string> = {}) => { mails.push([slug, extra]); return Promise.resolve('ok' as Res) } }
   return { h, mails, stripe: st }
 }

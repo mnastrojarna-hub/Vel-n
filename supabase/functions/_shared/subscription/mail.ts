@@ -2,15 +2,18 @@
 // E-maily předplatného (P6): 1) DB šablona přes edge send-email (Velín → Dokumenty → E-maily; jiný jazyk přeloží
 // send-email, log do sent_emails); 2) chybí-li šablona → záložní text v jazyce předplatného (texts-*.ts) přes
 // send-email raw_html. Jiná chyba = výsledek `ok:false` → subscription-cron událost zkusí znovu.
-import { fmtCzk, fmtDate, FN_URL, manageUrl, type Row, type SubLang, svcHeaders } from './core.ts'
+import { fmtCzk, fmtDate, FN_URL, manageUrl, type Row, rpc, type Sb, type SubLang, svcHeaders } from './core.ts'
 import { companyNow } from '../company.ts'
 import { type SubTexts, TEXTS_CS, TEXTS_EN } from './texts-a.ts'
 import { TEXTS_DE, TEXTS_ES } from './texts-b.ts'
 import { TEXTS_FR, TEXTS_NL } from './texts-c.ts'
 import { TEXTS_PL, TEXTS_UK } from './texts-d.ts'
+import { TEXTS_EXTRA } from './texts-e.ts'
 
+const X = TEXTS_EXTRA
 export const TEXTS: Record<SubLang, SubTexts> = {
-  cs: TEXTS_CS, en: TEXTS_EN, de: TEXTS_DE, es: TEXTS_ES, fr: TEXTS_FR, nl: TEXTS_NL, pl: TEXTS_PL, uk: TEXTS_UK,
+  cs: { ...TEXTS_CS, ...X.cs }, en: { ...TEXTS_EN, ...X.en }, de: { ...TEXTS_DE, ...X.de }, es: { ...TEXTS_ES, ...X.es },
+  fr: { ...TEXTS_FR, ...X.fr }, nl: { ...TEXTS_NL, ...X.nl }, pl: { ...TEXTS_PL, ...X.pl }, uk: { ...TEXTS_UK, ...X.uk },
 }
 
 export function render(tpl: string, vars: Record<string, string>): string {
@@ -18,7 +21,7 @@ export function render(tpl: string, vars: Record<string, string>): string {
 }
 /** Věta `_key` v jazyce (s dosazením). */
 export function line(lang: SubLang, key: string, vars: Record<string, string> = {}): string {
-  const t = TEXTS[lang][key] || TEXTS_CS[key]
+  const t = TEXTS[lang][key] || TEXTS.cs[key]
   return t ? render(t[1], vars) : ''
 }
 
@@ -47,7 +50,7 @@ export function paymentBlock(lang: SubLang, d: Row | null): string {
 }
 
 export function fallbackHtml(slug: string, lang: SubLang, vars: Record<string, string>): { subject: string; html: string } | null {
-  const t = TEXTS[lang][slug] || TEXTS_CS[slug]
+  const t = TEXTS[lang][slug] || TEXTS.cs[slug]
   if (!t) return null
   const c = companyNow()
   const body = `<p style="margin:0 0 12px">${line(lang, '_greet', vars)}</p><p style="margin:0 0 16px;line-height:1.6">${render(t[1], vars)}</p>` +
@@ -63,6 +66,8 @@ export function fallbackHtml(slug: string, lang: SubLang, vars: Record<string, s
 export type SubMail = {
   slug: string; lang: SubLang; to: string; vars: Record<string, string>
   attachments?: Array<{ filename: string; path: string }>; customerId?: string | null
+  /** klíč idempotence (událost + šablona): opakované zpracování téže události e-mail neodešle dvakrát (P13 C4) */
+  idemKey?: string | null
 }
 export type MailResult = { ok: boolean; via?: 'template' | 'fallback'; error?: string }
 
@@ -71,19 +76,22 @@ export async function sendSubMail(m: SubMail, fetchImpl: (u: string, i: any) => 
   if (!m.to) return { ok: true, via: 'fallback', error: 'no_recipient' }
   const url = `${FN_URL()}/functions/v1/send-email`
   const common = { to: m.to, language: m.lang, customer_id: m.customerId ?? undefined, attachment_paths: m.attachments || [] }
+  const idem = (suffix: string) => (m.idemKey ? { idempotency_key: `${m.idemKey}-${suffix}` } : {})
+  // poskytovatel hlásí „tento klíč už byl použit“ = e-mail odešel při dřívějším pokusu
+  const dupe = (j: Row) => /idempot/i.test(String(j.error || ''))
   try {
     const r = await fetchImpl(url, { method: 'POST', headers: svcHeaders(),
-      body: JSON.stringify({ ...common, template_slug: m.slug, template_vars: m.vars }) })
+      body: JSON.stringify({ ...common, ...idem('t'), template_slug: m.slug, template_vars: m.vars }) })
     const j = await r.json().catch(() => ({})) as Row
-    if (r.ok && j.success !== false) return { ok: true, via: 'template' }
+    if ((r.ok && j.success !== false) || dupe(j)) return { ok: true, via: 'template' }
     if (!(r.status === 404 || /not found or inactive/i.test(String(j.error || '')))) return { ok: false, error: String(j.error || r.status) }
   } catch (e) { return { ok: false, error: (e as Error).message } }
   const fb = fallbackHtml(m.slug, m.lang, m.vars)
   if (!fb) return { ok: false, error: 'no_fallback_' + m.slug }
   try {
-    const r = await fetchImpl(url, { method: 'POST', headers: svcHeaders(), body: JSON.stringify({ ...common, raw_html: fb.html, subject: fb.subject }) })
+    const r = await fetchImpl(url, { method: 'POST', headers: svcHeaders(), body: JSON.stringify({ ...common, ...idem('f'), raw_html: fb.html, subject: fb.subject }) })
     const j = await r.json().catch(() => ({})) as Row
-    return r.ok && j.success !== false ? { ok: true, via: 'fallback' } : { ok: false, error: String(j.error || r.status) }
+    return (r.ok && j.success !== false) || dupe(j) ? { ok: true, via: 'fallback' } : { ok: false, error: String(j.error || r.status) }
   } catch (e) { return { ok: false, error: (e as Error).message } }
 }
 
@@ -96,4 +104,17 @@ export async function adminNotice(subject: string, rows: Array<[string, string]>
     await fetchImpl(`${FN_URL()}/functions/v1/send-email`, { method: 'POST', headers: svcHeaders(),
       body: JSON.stringify({ to: 'info@motogo24.cz', subject: '[Předplatné] ' + subject, raw_html: html }) })
   } catch { /* ignore */ }
+}
+
+/** Upozornění obsluze JEN JEDNOU na klíč (opakované doručení webhooku / opakovaný pokus neposílá další e-maily).
+ *  Zámek = řádek subscription_events (dedupe_key `alert:<klíč>`, bez notify). Když zámek nejde zapsat, pošle se. */
+export async function adminNoticeOnce(sb: Sb, subId: string | null, key: string, subject: string, rows: Array<[string, string]>,
+  fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  if (subId) {
+    const r = await rpc(sb, '_sub_event', { p_sub: subId, p_type: 'staff_alert', p_data: { subject, key }, p_dedupe: 'alert:' + key.slice(0, 180),
+      p_notify: false, p_booking: null })
+    if (!r.error && r.data && r.data.value === false) return false
+  }
+  await adminNotice(subject, rows, fetchImpl)
+  return true
 }

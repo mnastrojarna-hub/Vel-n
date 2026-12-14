@@ -1,34 +1,71 @@
-// ===== subscription-checkout/order.ts — platba převodem / kryptem přes objednávku e-shopu (P11b 4.6–4.7) =====
+// ===== subscription-checkout/order.ts — platba přes objednávku e-shopu: převod / krypto / jednorázově kartou =====
 // subscription_create_order (SQL) založí / znovu použije objednávku s účelem; QR / krypto požadavek stejnou cestou
-// jako e-shop (bank-shop.ts / crypto-shop.ts). Zaplacení potvrdí fio-sync / krypto → trigger _sub_order_paid_*.
+// jako e-shop (bank-shop.ts / crypto-shop.ts), karta = Stripe Checkout objednávky (sub-order-card.ts, P13 B5).
+// Zaplacení potvrdí webhook / fio-sync / krypto → trigger _sub_order_paid_*. Volbou jedné metody se čekající
+// požadavek druhé metody téže objednávky ruší (žádná dvojí platba).
 import { json, type Row, rpc } from '../_shared/subscription/core.ts'
-import { bankProductCheckout } from '../process-payment/bank-shop.ts'
-import { cryptoAppShop, cryptoProductCheckout } from '../process-payment/crypto-shop.ts'
+import { bankProductCheckout, cancelPendingBankOrder } from '../process-payment/bank-shop.ts'
+import { cancelPendingCryptoOrder, cryptoAppShop, cryptoProductCheckout } from '../process-payment/crypto-shop.ts'
+import { subOrderCardCheckout } from '../process-payment/sub-order-card.ts'
+import { settleStoredSession, type StripeCheckoutLike } from '../process-payment/checkout-guard.ts'
+import { getOrCreateStripeCustomer, stripe } from '../process-payment/stripe-customer.ts'
+import { subOrderOutcome } from '../_shared/subscription/orders.ts'
 import type { Ctx } from './index.ts'
+
+const METHODS = new Set(['bank', 'crypto', 'card'])
 
 export async function orderCheckout(ctx: Ctx, subId: string, purpose: string, plan: string | null, method: string, extra: Row): Promise<Response> {
   const { sb, body, lang, user } = ctx
-  if (method !== 'bank' && method !== 'crypto') return json({ success: false, error: 'invalid_input' }, 400)
-  const r = await rpc(sb, 'subscription_create_order', { p_id: subId, p_purpose: purpose, p_plan: plan, p_payment_method: method })
+  if (!METHODS.has(method)) return json({ success: false, error: 'invalid_input' }, 400)
+  let r = await rpc(sb, 'subscription_create_order', { p_id: subId, p_purpose: purpose, p_plan: plan, p_payment_method: method })
+  // SQL před P13 znalo jen bank / crypto → objednávku založit jako převod a způsob přepsat na kartu při platbě
+  if (method === 'card' && !r.error && r.data?.success === false && r.data.error === 'invalid_input') {
+    r = await rpc(sb, 'subscription_create_order', { p_id: subId, p_purpose: purpose, p_plan: plan, p_payment_method: 'bank' })
+  }
   if (r.error) return json({ success: false, error: 'internal_error' }, 500)
   const d = r.data || {}
   if (d.success !== true) return json({ ...extra, success: false, error: String(d.error || 'failed') }, 409)
-  const { data: o } = await sb.from('shop_orders').select('id, total, customer_email, customer_name, language, payment_status, status')
-    .eq('id', d.order_id).maybeSingle()
+  const { data: o } = await sb.from('shop_orders').select('*').eq('id', d.order_id).maybeSingle()
   if (!o) return json({ success: false, error: 'order_not_found' }, 500)
   const origin = String(body.origin || '')
   const source = String(body.source || 'web')
+  const tail = { purpose, pay_method: method, order_id: o.id, order_number: d.order_number, amount: d.amount, reused_order: d.reused === true }
   let res: Response
-  if (method === 'bank') {
-    res = await bankProductCheckout(sb, { orderId: String(o.id), total: Number(o.total), locale: lang, origin,
-      customerEmail: String(o.customer_email || user.email || ''), customerName: String(o.customer_name || '') })
-  } else if (source === 'web') {
-    res = await cryptoProductCheckout(sb, { orderId: String(o.id), total: Number(o.total), locale: lang, origin,
-      customerEmail: String(o.customer_email || user.email || ''), customerName: String(o.customer_name || ''), asset: body.asset, privileged: false })
+  if (method === 'card') {
+    res = await subOrderCardCheckout(sb, { order: o as Row, locale: lang, origin, successUrl: body.success_url, cancelUrl: body.cancel_url,
+      source, customer: await getOrCreateStripeCustomer(sb, ctx.req) })
   } else {
-    res = await cryptoAppShop(sb, { order: o as Row, asset: body.asset, source: source === 'app_ios' ? 'app_ios' : 'app', privileged: false,
-      userId: user.id, locale: lang })
+    // otevřená kartová session téže objednávky pryč (čerstvě dokončená = platba už běží)
+    const prev = await settleStoredSession(stripe as unknown as StripeCheckoutLike, (o as Row).stripe_session_id as string | null)
+    if (prev.action === 'refuse') return json({ ...extra, ...tail, success: false, error: 'payment_in_progress' }, 409)
+    if (method === 'bank') {
+      await cancelPendingCryptoOrder(sb, String(o.id))
+      res = await bankProductCheckout(sb, { orderId: String(o.id), total: Number(o.total), locale: lang, origin,
+        customerEmail: String(o.customer_email || user.email || ''), customerName: String(o.customer_name || '') })
+    } else {
+      await cancelPendingBankOrder(sb, String(o.id))
+      res = source === 'web'
+        ? await cryptoProductCheckout(sb, { orderId: String(o.id), total: Number(o.total), locale: lang, origin,
+          customerEmail: String(o.customer_email || user.email || ''), customerName: String(o.customer_name || ''), asset: body.asset, privileged: false })
+        : await cryptoAppShop(sb, { order: o as Row, asset: body.asset, source: source === 'app_ios' ? 'app_ios' : 'app', privileged: false,
+          userId: user.id, locale: lang })
+    }
   }
   const j = await res.json().catch(() => ({})) as Row
-  return json({ ...extra, ...j, purpose, order_id: o.id, order_number: d.order_number, amount: d.amount, reused_order: d.reused === true }, res.status)
+  return json({ ...extra, ...j, ...tail, via: 'order' }, res.status)
+}
+
+/** `order_status {order_id}` — stav objednávky předplatného po návratu z platby (klient ho nikdy neodvozuje z adresy).
+ *  `state`: pending | applied | revived | not_revived | unknown | cancelled; u `not_revived` i `error:'sub_not_revived'`. */
+export async function orderStatus(ctx: Ctx): Promise<Response> {
+  const id = String(ctx.body.order_id || '')
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ success: false, error: 'invalid_input' }, 400)
+  const { data: o } = await ctx.sb.from('shop_orders').select('id, order_number, customer_id, subscription_id, subscription_purpose, payment_status, status, total').eq('id', id).maybeSingle()
+  if (!o || o.customer_id !== ctx.user.id || !o.subscription_id) return json({ success: false, error: 'not_found' }, 404)
+  const base = { order_id: o.id, order_number: o.order_number, purpose: o.subscription_purpose, amount: Number(o.total), payment_status: o.payment_status }
+  if (o.payment_status !== 'paid') return json({ success: true, ...base, state: o.status === 'cancelled' ? 'cancelled' : 'pending' })
+  const out = await subOrderOutcome(ctx.sb, id)
+  const state = out?.state || 'unknown'
+  if (state === 'not_revived') return json({ success: false, error: 'sub_not_revived', code: 'sub_not_revived', reason: out?.code ?? null, ...base, state, refund: true }, 409)
+  return json({ success: true, ...base, state, revived: state === 'revived' })
 }

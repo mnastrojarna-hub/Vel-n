@@ -33,10 +33,11 @@ const fail = (code: string, status = errorStatus(code)) => refuse(status, code, 
 /** `pay_method:'crypto'` u toku, který krypto neumí (rezervace jde přes crypto-payment). */
 export const cryptoNotSupported = () => fail('crypto_flow_unsupported', 400)
 
-/** Kanál platby z těla: web = checkout z webu; appka posílá crypto_source 'app' | 'app_ios'. */
+/** Kanál platby z těla: web = checkout z webu; appka posílá `crypto_source` nebo (R2-11) `source` ∈ 'app' | 'app_ios'. */
 export function cryptoSource(raw: Record<string, unknown>, webCheckout: boolean): Source {
   if (webCheckout) return 'web'
-  return raw.crypto_source === 'app_ios' ? 'app_ios' : raw.crypto_source === 'web' ? 'web' : 'app'
+  if (raw.crypto_source === 'app_ios' || raw.crypto_source === 'web' || raw.crypto_source === 'app') return raw.crypto_source
+  return raw.source === 'app_ios' ? 'app_ios' : 'app'
 }
 
 export async function cryptoChangeFlow(sb: Sb, a: {

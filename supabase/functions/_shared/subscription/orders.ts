@@ -1,0 +1,88 @@
+// ===== _shared/subscription/orders.ts =====
+// Objednávky předplatného (převod / krypto / jednorázová karta) — úklid a vyhodnocení po zaplacení (P13 B5, C2, A7):
+//  • `cancelOpenSubOrders` — peníze přišly jinou cestou (karta přes Stripe, jiná objednávka) → otevřené objednávky
+//    téhož účelu se zruší (QR požadavek, krypto požadavek, Checkout session), aby zákazník neplatil dvakrát;
+//  • `afterSubOrderPaid` — háček v confirmShopPayment (karta, fio-sync, krypto): pozná objednávku předplatného,
+//    zjistí, zda SQL platbu přijalo / předplatné obnovilo / odmítlo (`sub_not_revived` → vratka), a hned spustí
+//    subscription-cron (e-maily a srovnání Stripe nečekají na hodinový tick).
+// Bez SQL předplatného (chybí sloupce) nic nedělá. Nikdy nevyhodí.
+import { isMissing, kickCron, type Row, type Sb, subLog } from './core.ts'
+import type { StripeLike } from './stripe.ts'
+
+/** Krypto platba už je na cestě (viděná v síti) — takovou objednávku nerušíme. */
+const CRYPTO_IN_FLIGHT = ['detected', 'review']
+
+export async function cancelOpenSubOrders(sb: Sb, stripe: StripeLike | null, subId: string, purposes: string[], why: string,
+  exceptOrderId?: string | null): Promise<number> {
+  let n = 0
+  try {
+    const { data, error } = await sb.from('shop_orders').select('id, stripe_session_id, subscription_purpose')
+      .eq('subscription_id', subId).eq('payment_status', 'pending').in('subscription_purpose', purposes)
+      .not('status', 'in', '(cancelled,refunded)')
+    if (error) return 0
+    for (const o of (data || []) as Row[]) {
+      const oid = String(o.id)
+      if (exceptOrderId && oid === exceptOrderId) continue
+      let inFlight = false
+      try {
+        const { data: c } = await sb.from('crypto_payment_requests').select('id, status').eq('order_id', oid).in('status', CRYPTO_IN_FLIGHT).limit(1)
+        inFlight = !!c?.length
+      } catch { /* tabulka chybí */ }
+      if (inFlight) { await subLog(sb, 'order_cancel_skipped_in_flight', 'warning', { subscription_id: subId, order_id: oid, why }); continue }
+      for (const [table, fn] of [['bank_payment_requests', 'cancel_bank_payment_request'], ['crypto_payment_requests', 'cancel_crypto_payment_request']]) {
+        try {
+          const { data: r } = await sb.from(table).select('id').eq('order_id', oid).eq('status', 'pending').limit(1)
+          if (r?.length) await sb.rpc(fn, { p_request_id: r[0].id, p_note: 'předplatné: ' + why })
+        } catch { /* tabulka chybí */ }
+      }
+      const ses = String(o.stripe_session_id || '')
+      if (stripe && ses.startsWith('cs_')) { try { await stripe.checkout.sessions.expire(ses) } catch { /* dokončená / prošlá */ } }
+      try {
+        await sb.from('shop_orders').update({ status: 'cancelled', cancelled_at: new Date().toISOString() }).eq('id', oid).eq('payment_status', 'pending')
+        n++
+      } catch { /* ignore */ }
+    }
+  } catch { /* ignore */ }
+  if (n) await subLog(sb, 'orders_cancelled', 'ok', { subscription_id: subId, purposes, why, count: n })
+  return n
+}
+
+export type SubOrderOutcome = { subscription_id: string; purpose: string; state: 'applied' | 'revived' | 'not_revived' | 'unknown'; code?: string | null }
+
+/** Co SQL udělalo se zaplacenou objednávkou předplatného (trigger _sub_order_paid_*). null = není to objednávka předplatného. */
+export async function subOrderOutcome(sb: Sb, orderId: string): Promise<SubOrderOutcome | null> {
+  let o: Row | null = null
+  try {
+    const { data, error } = await sb.from('shop_orders').select('id, subscription_id, subscription_purpose').eq('id', orderId).maybeSingle()
+    if (error) return null                       // sloupce chybí (SQL nenasazené) / chyba → dnešní chování
+    o = data as Row | null
+  } catch { return null }
+  if (!o?.subscription_id || !o.subscription_purpose) return null
+  const out: SubOrderOutcome = { subscription_id: String(o.subscription_id), purpose: String(o.subscription_purpose), state: 'applied' }
+  try {
+    const { data: ref } = await sb.from('subscription_refunds').select('id, reason, note, status').eq('order_id', orderId)
+      .not('status', 'eq', 'cancelled').limit(1)
+    if (ref?.length) return { ...out, state: 'not_revived', code: String((ref[0] as Row).note || (ref[0] as Row).reason || '') }
+  } catch (e) { if (!isMissing({ message: (e as Error).message })) out.state = 'unknown' }
+  try {
+    const { data: ev } = await sb.from('subscription_events').select('id, type').eq('subscription_id', out.subscription_id)
+      .in('type', ['revived', 'order_paid_failed']).eq('data->>order_id', orderId).limit(2)
+    const types = ((ev || []) as Row[]).map((e) => String(e.type))
+    if (types.includes('order_paid_failed')) out.state = 'unknown'
+    else if (types.includes('revived')) out.state = 'revived'
+  } catch { /* ignore */ }
+  return out
+}
+
+/** Háček po potvrzení platby objednávky (jen PRVNÍ potvrzení — duplicitní doručení sem nedojde). */
+export async function afterSubOrderPaid(sb: Sb, stripe: StripeLike | null, orderId: string): Promise<SubOrderOutcome | null> {
+  const out = await subOrderOutcome(sb, orderId)
+  if (!out) return null
+  // stejný účel zaplacený jednou → ostatní otevřené objednávky téhož účelu pryč (dvě záložky, QR + krypto)
+  const same = out.purpose === 'installments' || out.purpose === 'accelerated' ? ['installments', 'accelerated'] : [out.purpose]
+  await cancelOpenSubOrders(sb, stripe, out.subscription_id, same, 'zaplaceno objednávkou ' + orderId.slice(-8), orderId)
+  await subLog(sb, 'order_paid_' + out.state, out.state === 'applied' || out.state === 'revived' ? 'ok' : 'warning',
+    { order_id: orderId, subscription_id: out.subscription_id, purpose: out.purpose, code: out.code ?? null })
+  await kickCron()
+  return out
+}

@@ -10,6 +10,7 @@
 import { afterBookingPaid, BOOKING_SELECT } from '../../fio-sync/confirm-booking.ts'
 import type { Tx } from '../../fio-sync/util.ts'
 import { notifyCryptoReview, type OpsEnv } from './ops.ts'
+import { bookingPaidBySubscription } from '../subscription/paid-over.ts'
 import { confirmChange, confirmOrder } from './confirm-more.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -97,7 +98,8 @@ async function confirmBooking(c: ConfirmCtx, r: Row): Promise<Outcome> {
     }
     return { status: 'retry', note: 'confirm_payment: ' + msg }
   }
-  if ((cp as Row | null)?.was_already_paid) return { status: 'paid', note: 'souběh — už potvrzeno' }
+  // R1-1: souběh s předplatným (rezervaci mezitím potvrdilo za 0 Kč) → platba je navíc, do fronty obsluhy k vrácení
+  if ((cp as Row | null)?.was_already_paid) return await bookingPaidBySubscription(sb, bId) ? dup(what) : { status: 'paid', note: 'souběh — už potvrzeno' }
   await afterBookingPaid({ sb, caps: { state: true, requests: true }, env: c.env }, fakeTx(c, r), b as Row, '',
     { method: 'crypto', auditAction: 'booking_payment_confirmed_crypto' })
   return { status: 'paid', result: late ? { late_revived: true } : {}, note: late ? 'pozdní platba — rezervace obnovena' : null }

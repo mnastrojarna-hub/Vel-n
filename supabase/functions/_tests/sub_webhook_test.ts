@@ -107,7 +107,8 @@ Deno.test('sub webhook: neúspěšná splátka / obnovení a ignorované platby 
     db.rpcs.subscription_payment_failed = (a) => { kind = String(a.p_kind); return { data: { success: true }, error: null } }
     await handleSubscriptionEvent(db, stripe(), evt('invoice.payment_failed', inv({ id: 'in_4', billing_reason: 'subscription_cycle' })))
     eq(kind, 'renewal')
-    const r = await handleSubscriptionEvent(db, stripe(), evt('charge.refunded', { id: 'ch', invoice: 'in_4' }))
+    // platba faktury předplatného nejde do zpracování rezervací (P11b 4.4); vratka / reklamace má vlastní cestu (sub_round2_test)
+    const r = await handleSubscriptionEvent(db, stripe(), evt('payment_intent.succeeded', { id: 'pi', invoice: 'in_4' }))
     eq(await r?.json(), { received: true, ignored: 'subscription_invoice_payment' })
   } finally { restore() }
 })

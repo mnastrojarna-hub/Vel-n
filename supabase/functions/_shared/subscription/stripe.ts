@@ -45,10 +45,30 @@ export function belongsToInvoice(obj: Row | null | undefined): boolean {
 
 export type InvoiceKind = 'activate' | 'upgrade' | 'renewal' | 'installment' | 'duplicate' | 'ignore'
 
+/** Faktura Stripe předplatného založeného přechodem na měsíční platbu (P13 B3/E1) pro tento náš řádek. */
+export function isSwitchInvoice(row: Row, info: InvoiceInfo): boolean {
+  return info.md.mg_purpose === 'switch_monthly' && (!info.md.mg_sub_id || info.md.mg_sub_id === String(row.id))
+}
+
+/** Faktura označená jako zaplacená mimo Stripe (převod / krypto / hotově — P13 B5): kartu jsme nestrhli. */
+export function isOutOfBand(inv: Row): boolean {
+  if (inv.paid_out_of_band === true || ((inv.metadata || {}) as Row).mg_oob) return true
+  const pays = ((inv.payments as Row | undefined)?.data || []) as Row[]
+  return pays.length > 0 && pays.every((p) => ((p.payment || {}) as Row).type === 'out_of_band_payment')
+}
+
 /** Co znamená zaplacená faktura pro náš řádek předplatného. */
 export function classifyInvoice(row: Row, info: InvoiceInfo): InvoiceKind {
   if (info.paidCzk <= 0 && info.dueCzk <= 0) return 'ignore'
   const linked = row.stripe_subscription_id ? String(row.stripe_subscription_id) : null
+  if (isSwitchInvoice(row, info)) {
+    // přechod na měsíční platbu: první zaplacená faktura = 1. splátka NOVÉHO období (i když ji Stripe vystavil
+    // jako subscription_create bez zkušební doby); po přetočení období běžné splátky
+    if (row.status === 'pending') return 'ignore'
+    const target = Number(info.md.mg_switch_period || 0)
+    if (target && Number(row.period_no || 1) >= target) return Number(row.installments_paid || 0) >= 12 ? 'renewal' : 'installment'
+    return row.renewal_paid_at ? 'installment' : 'renewal'
+  }
   // druhé Stripe předplatné k témuž našemu řádku (dvě záložky / dvojí Checkout) → zrušit a vrátit (P11b 4.6)
   if (row.status !== 'pending' && linked && info.subId && linked !== info.subId) return 'duplicate'
   // první faktura (i opakované doručení po aktivaci — SQL vrátí `already`; po zániku pendingu SQL založí vratku)
@@ -95,42 +115,29 @@ export async function stopStripeSub(stripe: StripeLike, subId: string, reason: s
   }
 }
 
-/** Vypnuté obnovení / ukončený prodej: žádné stržení dalšího období (P11b 5.4, 8.3). */
+/** Vypnuté obnovení / ukončený prodej: žádné stržení dalšího období (P11b 5.4, 8.3). Značka `mg_stop` = konec
+ *  je náš (webhook `customer.subscription.deleted` pak nehlásí cizí zásah). */
 export async function scheduleEnd(stripe: StripeLike, subId: string, endsAt: string): Promise<void> {
   const sub = await stripe.subscriptions.retrieve(subId)
+  if (!sub || sub.status === 'canceled' || sub.status === 'incomplete_expired') return
   const endTs = pragueMidnightTs(addDays(endsAt, 1))
-  const periodEnd = Number(sub?.current_period_end || sub?.items?.data?.[0]?.current_period_end || 0)
-  if (periodEnd && periodEnd <= endTs) await stripe.subscriptions.update(subId, { cancel_at_period_end: true })
-  else await stripe.subscriptions.update(subId, { cancel_at: endTs, proration_behavior: 'none' })
+  const periodEnd = Number(sub?.current_period_end || sub?.items?.data?.[0]?.current_period_end || sub?.trial_end || 0)
+  const md = { metadata: { mg_stop: 'scheduled_end' } }
+  if (periodEnd && periodEnd <= endTs) await stripe.subscriptions.update(subId, { cancel_at_period_end: true, ...md })
+  else await stripe.subscriptions.update(subId, { cancel_at: endTs, proration_behavior: 'none', ...md })
 }
 
+/** Obnovení je zase možné (zapnuté obnovení, uhrazený dluh, znovu otevřený prodej — R1 nález 6). */
 export async function unscheduleEnd(stripe: StripeLike, subId: string): Promise<void> {
   const sub = await stripe.subscriptions.retrieve(subId)
-  if (sub?.cancel_at_period_end) await stripe.subscriptions.update(subId, { cancel_at_period_end: false })
-  else if (sub?.cancel_at) await stripe.subscriptions.update(subId, { cancel_at: '' })
+  if (!sub || sub.status === 'canceled' || sub.status === 'incomplete_expired') return
+  const md = { metadata: { mg_stop: '' } }
+  if (sub.cancel_at_period_end) await stripe.subscriptions.update(subId, { cancel_at_period_end: false, ...md })
+  else if (sub.cancel_at) await stripe.subscriptions.update(subId, { cancel_at: '', ...md })
+  else if (((sub.metadata || {}) as Row).mg_stop === 'scheduled_end') await stripe.subscriptions.update(subId, md)
 }
 
-/** Stržení prvního platby dalšího období 3 dny předem (P11b 5.2): otevřená faktura → zaplatit; jinak cena dalšího
- *  období bez dorovnání + nový začátek fakturačního cyklu „teď“ (Stripe hned vystaví a strhne fakturu). */
-export async function chargeRenewal(stripe: StripeLike, subId: string, nextPeriod: number,
-  price: { amount: number; interval: 'month' | 'year' }): Promise<'paying' | 'charged' | 'error'> {
-  try {
-    const open = await stripe.invoices.list({ subscription: subId, status: 'open', limit: 5 })
-    const inv = (open?.data || [])[0] as Row | undefined
-    if (inv) { try { await stripe.invoices.pay(String(inv.id)) } catch { /* výsledek přijde webhookem */ } return 'paying' }
-    const sub = await stripe.subscriptions.retrieve(subId)
-    const item = sub?.items?.data?.[0]
-    const product = idOf(item?.price?.product)
-    const cur = Number(item?.price?.unit_amount || 0), curInt = String(item?.price?.recurring?.interval || '')
-    const params: Row = { metadata: { mg_next: `renewal:${nextPeriod}` }, billing_cycle_anchor: 'now', proration_behavior: 'none' }
-    if (item && product && (cur !== Math.round(price.amount * 100) || curInt !== price.interval)) {
-      params.items = [{ id: item.id, price_data: { currency: 'czk', product, unit_amount: Math.round(price.amount * 100), recurring: { interval: price.interval } } }]
-    }
-    if (sub?.cancel_at_period_end) params.cancel_at_period_end = false
-    await stripe.subscriptions.update(subId, params, { idempotencyKey: `sub-renew-${subId}-${nextPeriod}-${new Date().toISOString().slice(0, 10)}` })
-    return 'charged'
-  } catch { return 'error' }
-}
+export { chargeRenewal } from './renewal.ts'
 
 /** Vratka karty po fakturách předplatného (od nejnovější). Vrací vrácenou částku. */
 export async function refundInvoices(stripe: StripeLike, invoiceIds: string[], amount: number, key: string): Promise<number> {

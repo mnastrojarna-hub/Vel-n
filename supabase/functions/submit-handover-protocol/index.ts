@@ -4,6 +4,7 @@
 // mode='kiosk'    : zákazník podepsal prstem na displeji pobočky — request nese jen anon
 //                   apikey, auth = device_id + device_token (RPC kiosk_device_branch) a
 //                   rezervace musí mít na téže pobočce VYDANÝ kód k motorce.
+// mode='kiosk_prefill' / kiosk u přistavení ze samoobsluhy: jen předvyplnění (prefill.ts, P13 C7) → {success, prefilled:true}.
 // mode='auto'     : ZRUŠENO 2026-09-25 (automatické vyplnění po 1 h) → 403.
 // Výpůjčka JEN výbavy (booking_kind='gear', 2026-10-23): identita kiosku = vydaný kód ŠATNY, pobočka
 // z bookings.branch_id, bez km/motorky, vlastní dokument a e-mail — gear-only.ts, html-gear.ts.
@@ -26,6 +27,7 @@
 // 4xx = trvalá chyba (kiosk už neopakuje), 5xx/síť = dočasná (kiosk opakuje z fronty).
 // Kiosk mapuje 404 jako dočasné („edge nenasazená“) → chybějící rezervace vrací 410.
 
+import { prefillPayload, wantsPrefill, writePrefill } from './prefill.ts'
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { authClassify } from '../_shared/auth.ts'
@@ -67,7 +69,8 @@ serve(async (req) => {
     const modeRaw = String(body.mode || 'customer')
     if (!bookingId) return fail('missing_booking_id', 400)
     if (modeRaw === 'auto') return fail('forbidden', 403, { reason: 'auto_mode_removed' })
-    const mode: 'customer' | 'kiosk' = modeRaw === 'kiosk' ? 'kiosk' : 'customer'
+    // `kiosk_prefill` (P13 C7) = kiosk; uloží se jen předvyplnění, když jde o přistavení ze samoobsluhy (prefill.ts)
+    const mode: 'customer' | 'kiosk' = modeRaw === 'kiosk' || modeRaw === 'kiosk_prefill' ? 'kiosk' : 'customer'
     const now = new Date()
 
     // ── Auth ───────────────────────────────────────────────────────────────
@@ -156,9 +159,11 @@ serve(async (req) => {
 
     // ── Podpis (limit = dekódované bajty PNG, stejně jako kiosk) ───────────
     const signature = typeof body.signature === 'string' ? body.signature.trim() : ''
-    if (!signature) return fail('missing_signature', 400)
+    const prefill = mode === 'kiosk' && await wantsPrefill(admin, booking, gear)
+    if (prefill && booking.handover_prefilled_at) return json({ success: true, already_filled: true, prefilled: true })
+    if (!signature && !prefill) return fail('missing_signature', 400)
     if (signatureBytes(signature) > (mode === 'kiosk' ? SIG_MAX_KIOSK : SIG_MAX_APP)) return fail('signature_too_large', 413)
-    if (!SIG_RE.test(signature)) return fail('invalid_signature', 400)
+    if (signature && !SIG_RE.test(signature)) return fail('invalid_signature', 400)
     const signer: Signer = mode === 'kiosk'
       ? { by: 'kiosk', deviceId, signedAt: parseSignedAt(body.signed_at, now) }
       : { by: 'app', signedAt: now }
@@ -274,6 +279,13 @@ serve(async (req) => {
           error_message: msg, request_data: { booking_id: bookingId, signed_by: signer.by, allow_remove: allowRemove, allow_add: allowAdd,
             accessories: accessories.map(({ field, checked, size }) => ({ field, checked, size })) } })
       } catch { /* jen log */ }
+    }
+
+    // ── Předvyplnění (přistavení ze samoobsluhy): jen bookings.handover_prefill, podpis proběhne ve Velínu ──
+    if (prefill) {
+      const w = await writePrefill(admin, bookingId, prefillPayload(form, pickupKm, signer.signedAt, deviceId), now.toISOString())
+      if ('error' in w) return fail('prefill_failed', 500, { detail: w.error })
+      return json(w.state === 'prefilled' ? { success: true, prefilled: true } : { success: true, already_filled: true })
     }
 
     // ── Dokument do bucketu PŘED claimem (viz hlavička) ────────────────────

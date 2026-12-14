@@ -1,5 +1,6 @@
 // ===== subscription-checkout/buy.ts — koupě předplatného =====
-import { json, type Row, rpc, subLog } from '../_shared/subscription/core.ts'
+import { json, type Row, rpc, safeReturn, subLog } from '../_shared/subscription/core.ts'
+import { createCheckoutSession } from '../process-payment/sub-order-card.ts'
 import { cleanupPending, rememberCheckout } from '../_shared/subscription/pending.ts'
 import { getOrCreateStripeCustomer, resolveReturnOrigin, resolveStripeLocale, stripe, withLangParam } from '../process-payment/stripe-customer.ts'
 import { orderCheckout } from './order.ts'
@@ -7,41 +8,21 @@ import type { Ctx } from './index.ts'
 
 const SOURCES = new Set(['web', 'app', 'app_ios'])
 
-/** Návratová adresa od klienta jen na naše domény (https) nebo do appky (schéma motogo24 / com.motogo24.*). */
-export function safeReturn(u: unknown, fallback: string): string {
-  if (typeof u !== 'string' || !u) return fallback
-  try {
-    const x = new URL(u)
-    const h = x.hostname.toLowerCase()
-    const ours = ['motogo24.cz', 'motogo24.com'].some((d) => h === d || h.endsWith('.' + d))
-    if ((x.protocol === 'https:' && ours) || /^(motogo24|com\.motogo24\.[a-z]+):$/.test(x.protocol)) return u
-  } catch { /* neplatná */ }
-  return fallback
-}
-
-/** Checkout session v režimu subscription; Adaptive Pricing vypnuté (cena jen v CZK, P11b 4.5). */
-export async function createSubSession(params: Row, key: string): Promise<{ id: string; url: string }> {
-  try {
-    // deno-lint-ignore no-explicit-any
-    const s = await stripe.checkout.sessions.create({ ...params, adaptive_pricing: { enabled: false } } as any, { idempotencyKey: key })
-    return { id: s.id, url: String(s.url) }
-  } catch (e) {
-    if (!/adaptive_pricing/i.test((e as Error).message)) throw e
-    // deno-lint-ignore no-explicit-any
-    const s = await stripe.checkout.sessions.create(params as any, { idempotencyKey: key + '-np' })
-    return { id: s.id, url: String(s.url) }
-  }
-}
+export { safeReturn }
+export const createSubSession = createCheckoutSession
 
 export async function buy(ctx: Ctx): Promise<Response> {
   const { sb, user, body, req, lang } = ctx
   const plan = String(body.plan || ''), billing = String(body.billing || '')
   const method = String(body.pay_method || 'card'), source = String(body.source || 'web')
   const consents = (body.consents || {}) as Row
-  if (!consents.contract || !consents.terms) return json({ success: false, error: 'consents_required' }, 400)
+  // klíče souhlasů (R2 12b): contract, terms, early_start, monthly_card; starší klienti posílali vop / recurring
+  const terms = consents.terms === true || consents.vop === true
+  const monthlyCard = consents.monthly_card === true || consents.recurring === true
+  if (consents.contract !== true || !terms) return json({ success: false, error: 'consents_required' }, 400)
   if (!SOURCES.has(source)) return json({ success: false, error: 'invalid_input' }, 400)
   const r = await rpc(sb, 'subscription_create_pending', { p_user: user.id, p_plan: plan, p_billing: billing, p_pay_channel: method,
-    p_source: source, p_language: lang, p_consents: { contract: true, terms: true, early_start: consents.early_start === true,
+    p_source: source, p_language: lang, p_consents: { contract: true, terms: true, early_start: consents.early_start === true, monthly_card: monthlyCard,
       at: new Date().toISOString(), ip: req.headers.get('x-forwarded-for') || null } })
   if (r.error) return json({ success: false, error: r.missing ? 'subscription_unavailable' : 'internal_error' }, r.missing ? 503 : 500)
   const d = r.data || {}
@@ -70,5 +51,5 @@ export async function buy(ctx: Ctx): Promise<Response> {
   }, `sub-checkout-${subId}`)
   await rememberCheckout(sb, subId, s.id)
   await subLog(sb, 'checkout_created', 'ok', { subscription_id: subId, session: s.id, source })
-  return json({ ...base, checkout_url: s.url, session_id: s.id })
+  return json({ ...base, checkout_url: s.url, url: s.url, session_id: s.id })
 }

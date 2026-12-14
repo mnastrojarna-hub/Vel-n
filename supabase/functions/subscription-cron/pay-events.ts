@@ -1,13 +1,14 @@
-// ===== subscription-cron/pay-events.ts — aktivace, platby, dluh, obnovení (P6 §1–2, P11b 4.6–4.8, 5.2–5.6) =====
+// ===== subscription-cron/pay-events.ts — aktivace, platby, dluh, obnovení (P6 §1–2, P11b 4.6–4.8, 5.2–5.6; P13) =====
 import { addDays, fmtCzk, fmtDate, type Row } from '../_shared/subscription/core.ts'
 import { adminNotice } from '../_shared/subscription/mail.ts'
-import { contractFor, receiptFor } from '../_shared/subscription/docs.ts'
-import { chargeRenewal, nextPeriodPrice, stopStripeSub } from '../_shared/subscription/stripe.ts'
+import { amendmentFor, contractFor, receiptFor } from '../_shared/subscription/docs.ts'
+import { chargeRenewal, nextPeriodPrice } from '../_shared/subscription/stripe.ts'
+import { stopAllStripeSubs } from '../_shared/subscription/stripe-sync.ts'
 import { htmlToPdf, wrapDocument } from '../generate-document/render.ts'
-import { bankOrder, dunningDates, type H, lineOf, type Res } from './ctx.ts'
+import { type Att, attemptOf, bankOrder, dunningDates, type H, lineOf, type Res, stripeSubs } from './ctx.ts'
+import { plans, switchRequest, syncAfterPayment } from './sync-events.ts'
 
 const renderPdf = (html: string, title: string) => htmlToPdf(wrapDocument(html, title, 'cs'))
-const attempts = (e: Row) => Number(((e.data || {}) as Row).attempts || 0)
 
 async function payment(h: H, kinds: string[]): Promise<Row | null> {
   try {
@@ -17,39 +18,67 @@ async function payment(h: H, kinds: string[]): Promise<Row | null> {
   } catch { return null }
 }
 
-async function receiptAtt(h: H, p: Row | null) {
+async function receiptAtt(h: H, p: Row | null): Promise<Att> {
   const r = p ? await receiptFor(h.sb, h.sub, p, h.profile, h.lang) : null
   return r?.path ? [{ filename: `Doklad-${r.number || h.sub.number}.pdf`, path: r.path }] : []
 }
 
-export async function activated(h: H, e: Row): Promise<Res> {
-  const contract = await contractFor(h.sb, h.sub, h.profile, renderPdf)
-  if (!contract && attempts(e) < 2) return { error: 'contract_missing' }     // šablona / PDF — zkusit znovu, pak bez smlouvy
-  const att = await receiptAtt(h, await payment(h, ['annual', 'installment']))
-  if (contract) att.unshift({ filename: `Smlouva-${h.sub.number}.pdf`, path: contract.path })
+/** Smlouva jako příloha. Potvrzení koupě NIKDY neodchází bez smlouvy (P13 A6) → null = zkusit znovu. */
+async function contractAtt(h: H): Promise<Att | null> {
+  const c = await contractFor(h.sb, h.sub, h.profile, renderPdf)
+  return c ? [{ filename: `Smlouva-${h.sub.number}.${c.path.endsWith('.pdf') ? 'pdf' : 'html'}`, path: c.path }] : null
+}
+
+function confirmVars(h: H): Record<string, string> {
   const monthly = h.sub.billing === 'monthly'
-  const vars: Record<string, string> = {
+  return {
     next_payment_line: monthly ? lineOf(h, '_next_monthly', { next_payment_date: fmtDate(addDays(String(h.sub.paid_until || h.sub.starts_at), 1), h.lang) })
       : lineOf(h, '_paid_full'),
     start_note: h.sub.usable_from && h.sub.usable_from !== h.sub.starts_at ? lineOf(h, '_start_later') : '',
   }
-  if (!contract) vars.start_note = (vars.start_note + ' ' + lineOf(h, '_contract_later')).trim()
-  const res = await h.mail('subscription_confirmed', vars, att)
+}
+
+export async function activated(h: H): Promise<Res> {
+  const contract = await contractAtt(h)
+  if (!contract) return { error: 'contract_failed' }
+  const att = [...contract, ...(await receiptAtt(h, await payment(h, ['annual', 'installment'])))]
+  const res = await h.mail('subscription_confirmed', confirmVars(h), att)
   if (res !== 'ok') return res
-  if (!contract) await adminNotice('Smlouva předplatného se nevygenerovala — doplňte šablonu / pošlete ručně', [['Předplatné', String(h.sub.number)]])
   await adminNotice('Nové předplatné', [['Číslo', String(h.sub.number)], ['Tarif', String(h.sub.plan_name)],
     ['Platba', `${String(h.sub.billing)} / ${String(h.sub.pay_channel)}`], ['Zákazník', String(h.profile?.full_name || '')]])
   return 'ok'
 }
 
+/** Opětovné odeslání z Velínu (P13 C3, E3): smlouva / potvrzení koupě / výzva k platbě. */
+export async function resend(h: H, what: string): Promise<Res> {
+  if (what === 'payment_request') {
+    if (h.sub.status === 'defaulted') return await accelerated(h, { data: {} })
+    const purpose = h.sub.overdue_since || h.sub.status === 'suspended' ? 'installments' : 'renewal'
+    const o = await bankOrder(h, purpose)
+    if ('error' in o) {
+      await adminNotice('Výzvu k platbě nelze poslat — není co platit převodem', [['Předplatné', String(h.sub.number)], ['Důvod', o.error]])
+      return 'ok'
+    }
+    return await h.mail('subscription_payment_request', { amount: fmtCzk(o.amount, h.lang), due_date: h.vars.ends_at, payment_block: o.block })
+  }
+  const contract = await contractAtt(h)
+  if (!contract) return { error: 'contract_failed' }
+  const att = what === 'contract' ? contract : [...contract, ...(await receiptAtt(h, await payment(h, ['annual', 'installment', 'renewal'])))]
+  return await h.mail('subscription_confirmed', confirmVars(h), att)
+}
+
 export async function installment(h: H): Promise<Res> {
   const p = await payment(h, ['installment'])
   if (!p) return 'ok'
+  const s = await syncAfterPayment(h, 'installment', p)
+  if (s !== 'ok') return s
   return await h.mail('subscription_payment_receipt', { seq: String(p.seq ?? ''), amount: fmtCzk(p.amount, h.lang) }, await receiptAtt(h, p))
 }
 
 export async function debtPaid(h: H, e: Row): Promise<Res> {
   const p = await payment(h, ['debt', 'accelerated'])
+  const s = await syncAfterPayment(h, 'debt', p)
+  if (s !== 'ok') return s
   const amount = Number(((e.data || {}) as Row).amount ?? p?.amount ?? 0)
   return await h.mail('subscription_resumed', { amount: fmtCzk(amount, h.lang) }, await receiptAtt(h, p))
 }
@@ -72,7 +101,7 @@ export async function suspended(h: H, e: Row, slug: string): Promise<Res> {
 }
 
 export async function accelerated(h: H, e: Row): Promise<Res> {
-  if (h.stripe && h.sub.stripe_subscription_id) await stopStripeSub(h.stripe, String(h.sub.stripe_subscription_id), 'accelerated')
+  if (h.stripe) { const r = await stopAllStripeSubs(h.stripe, h.sub, h.customer, 'accelerated'); if (r.failed) return { error: 'stripe_stop' } }
   const o = await bankOrder(h, 'accelerated')
   if ('error' in o) return o
   const due = addDays(String(new Date().toISOString()).slice(0, 10), Number(((h.cfg.dunning || {}) as Row).accelerated_due_days || 15))
@@ -80,32 +109,41 @@ export async function accelerated(h: H, e: Row): Promise<Res> {
     due_date: fmtDate(due, h.lang), payment_block: o.block })
 }
 
-async function plans(h: H): Promise<Record<string, number>> {
-  const out: Record<string, number> = {}
-  try {
-    const { data } = await h.sb.from('subscription_plans').select('code, monthly_price, name')
-    for (const p of (data || []) as Row[]) out[String(p.code)] = Number(p.monthly_price || 0)
-  } catch { /* ignore */ }
-  return out
+/** Kartou nejde strhnout (Stripe předplatné neexistuje): roční → výzva k platbě převodem; měsíční → výzva k zadání karty. */
+async function cardGone(h: H): Promise<Res> {
+  await adminNotice('Obnovení kartou nejde strhnout — Stripe předplatné neexistuje', [['Předplatné', String(h.sub.number)],
+    ['Co dál', 'Zákazník dostal výzvu (platba převodem / zadání karty); bez úhrady předplatné skončí s koncem období']])
+  if (String(h.sub.next_billing || h.sub.billing) === 'monthly') return await switchRequest({ ...h, sub: { ...h.sub, next_pay_channel: null } })
+  const o = await bankOrder(h, 'renewal')
+  if ('error' in o) return 'ok'
+  return await h.mail('subscription_payment_request', { amount: fmtCzk(o.amount, h.lang), due_date: h.vars.ends_at, payment_block: o.block })
 }
 
-export async function renewalCharge(h: H, e: Row): Promise<Res> {
-  const ch = String(h.sub.pay_channel)
-  if (ch === 'card') {
-    if (!h.stripe || !h.sub.stripe_subscription_id) {
-      await adminNotice('Obnovení kartou nejde stáhnout — chybí Stripe předplatné', [['Předplatné', String(h.sub.number)]])
-      return 'ok'
-    }
-    const price = nextPeriodPrice(h.sub, await plans(h), Number(h.cfg.annual_discount_pct || 0))
-    const r = await chargeRenewal(h.stripe, String(h.sub.stripe_subscription_id), Number(h.sub.period_no || 1) + 1, price)
-    return r === 'error' ? { error: 'stripe_renewal_charge' } : 'ok'
-  }
-  // převod / krypto: výzva jen jednou za období (událost chodí denně do zaplacení)
+async function askedThisPeriod(h: H, e: Row): Promise<boolean> {
   try {
     const { data } = await h.sb.from('subscription_events').select('id').eq('subscription_id', h.sub.id).eq('type', 'renewal_charge')
       .not('processed_at', 'is', null).like('dedupe_key', `renewal_charge:${String(h.sub.period_no)}:%`).limit(1)
-    if (data?.length) return 'ok'
-  } catch { /* pokračovat */ }
+    return !!data?.length && String(data[0].id) !== String(e.id)
+  } catch { return false }
+}
+
+export async function renewalCharge(h: H, e: Row): Promise<Res> {
+  if (h.sub.renewal_paid_at || h.sub.status !== 'active') return 'ok'      // mezitím zaplaceno jinak / už neběží
+  const ch = String(h.sub.pay_channel)
+  const switched = h.sub.next_pay_channel === 'card'
+  if (ch === 'card' || switched) {
+    if (!h.stripe) return 'ok'
+    const { main, pending } = await stripeSubs(h)
+    // karta zadaná pro měsíční platbu dalšího období strhne první splátku sama první den období (P13 B3)
+    if (pending.length) return 'ok'
+    if (!main || ch !== 'card') return (await askedThisPeriod(h, e)) ? 'ok' : await cardGone(h)
+    const price = nextPeriodPrice(h.sub, await plans(h), Number(h.cfg.annual_discount_pct || 0))
+    const r = await chargeRenewal(h.stripe, String(main.id), Number(h.sub.period_no || 1) + 1, price, attemptOf(h))
+    if (r === 'gone') return (await askedThisPeriod(h, e)) ? 'ok' : await cardGone(h)
+    return r === 'error' ? { error: 'stripe_renewal_charge' } : 'ok'
+  }
+  // převod / krypto: výzva jen jednou za období (událost chodí denně do zaplacení)
+  if (await askedThisPeriod(h, e)) return 'ok'
   if (ch === 'bank') {
     const o = await bankOrder(h, 'renewal')
     if ('error' in o) return /monthly_card_only|wrong_status|sales_closed|sub_payment_overdue/.test(o.error) ? 'ok' : o
@@ -116,13 +154,30 @@ export async function renewalCharge(h: H, e: Row): Promise<Res> {
 }
 
 export async function renewalPaid(h: H): Promise<Res> {
-  if (h.sub.pay_channel !== 'card') return 'ok'               // převod / krypto: doklad vystavilo potvrzení objednávky
-  await receiptAtt(h, await payment(h, ['renewal']))
+  const p = await payment(h, ['renewal'])
+  const s = await syncAfterPayment(h, 'renewal', p)
+  if (s !== 'ok') return s
+  if (p?.stripe_invoice_id) await receiptAtt(h, p)              // převod / krypto: doklad vystavilo potvrzení objednávky
   return 'ok'
+}
+
+/** Nové období začalo: e-mail + Stripe podle způsobu platby nového období (převod / krypto → žádné strhávání kartou). */
+export async function renewed(h: H): Promise<Res> {
+  if (h.stripe && h.sub.pay_channel !== 'card') {
+    const r = await stopAllStripeSubs(h.stripe, h.sub, h.customer, 'channel_changed')
+    if (r.failed) return { error: 'stripe_stop' }
+  }
+  return await h.mail('subscription_renewed')
 }
 
 export async function upgraded(h: H, e: Row): Promise<Res> {
   const p = await payment(h, ['upgrade'])
-  const att = h.sub.pay_channel === 'card' ? await receiptAtt(h, p) : []
+  const s = await syncAfterPayment(h, 'upgrade', p)
+  if (s !== 'ok') return s
+  const att = p?.stripe_invoice_id ? await receiptAtt(h, p) : []
+  // dodatek ke smlouvě (nový tarif, parametry, doplatek) — když se nevystaví, e-mail odejde bez něj
+  const d = (e.data || {}) as Row
+  const am = p ? await amendmentFor(h.sb, h.sub, h.profile, p, String(d.from_name || d.from || ''), renderPdf) : null
+  if (am) att.unshift({ filename: `Dodatek-${h.sub.number}.${am.path.endsWith('.pdf') ? 'pdf' : 'html'}`, path: am.path })
   return await h.mail('subscription_upgraded', { amount: fmtCzk(((e.data || {}) as Row).amount ?? p?.amount ?? 0, h.lang) }, att)
 }

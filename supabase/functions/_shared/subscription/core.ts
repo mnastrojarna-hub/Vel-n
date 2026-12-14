@@ -40,18 +40,34 @@ export const SUB_SELECT = 'id, number, user_id, plan_code, plan_name, billing, p
   'delivery_km_rate, delivery_base_fee, staffed_branches, usable_from, early_start_at, contract_at, order_id, stripe_subscription_id, ' +
   'language, source, contract_doc_id, cancel_reason'
 
-export async function loadSub(sb: Sb, id: string): Promise<Row | null> {
-  try {
-    const { data, error } = await sb.from('subscriptions').select(SUB_SELECT).eq('id', id).maybeSingle()
-    return error ? null : (data as Row | null)
-  } catch { return null }
+/** Sloupce z P13 (přechod na měsíční platbu). Chybí-li v DB (starší SQL), čte se bez nich. */
+const SUB_SELECT_P13 = SUB_SELECT + ', next_pay_channel'
+
+async function subBy(sb: Sb, col: string, val: string): Promise<Row | null> {
+  for (const cols of [SUB_SELECT_P13, SUB_SELECT]) {
+    try {
+      const { data, error } = await sb.from('subscriptions').select(cols).eq(col, val).maybeSingle()
+      if (!error) return (data as Row | null) ?? null
+      if (!isMissing(error)) return null
+    } catch { return null }
+  }
+  return null
 }
 
-export async function loadSubByStripe(sb: Sb, stripeSubId: string): Promise<Row | null> {
-  try {
-    const { data, error } = await sb.from('subscriptions').select(SUB_SELECT).eq('stripe_subscription_id', stripeSubId).maybeSingle()
-    return error ? null : (data as Row | null)
-  } catch { return null }
+export const loadSub = (sb: Sb, id: string): Promise<Row | null> => subBy(sb, 'id', id)
+export const loadSubByStripe = (sb: Sb, stripeSubId: string): Promise<Row | null> => subBy(sb, 'stripe_subscription_id', stripeSubId)
+
+/** Živé předplatné uživatele (běží / pozastavené / zesplatněné), nejnovější. */
+export async function liveSubOf(sb: Sb, userId: string): Promise<Row | null> {
+  for (const cols of [SUB_SELECT_P13, SUB_SELECT]) {
+    try {
+      const { data, error } = await sb.from('subscriptions').select(cols).eq('user_id', userId)
+        .in('status', ['active', 'suspended', 'defaulted']).order('created_at', { ascending: false }).limit(1)
+      if (!error) return ((data || [])[0] as Row | undefined) ?? null
+      if (!isMissing(error)) return null
+    } catch { return null }
+  }
+  return null
 }
 
 export async function subLog(sb: Sb, action: string, status: string, data: Row, err?: string | null): Promise<void> {
@@ -69,6 +85,9 @@ export async function rpc(sb: Sb, fn: string, args: Row): Promise<{ data: Row | 
     return { data: (data && typeof data === 'object' ? data : { value: data }) as Row, error: null, missing: false }
   } catch (e) { return { data: null, error: (e as Error).message, missing: false } }
 }
+
+/** Roční cena = 12 měsíců se slevou za roční platbu (stejně jako SQL _sub_annual_price). */
+export const annualOf = (monthly: number, discPct: number) => Math.round(monthly * 12 * (1 - (Number(discPct) || 0) / 100))
 
 export const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
 
@@ -115,6 +134,36 @@ export const svcHeaders = () => ({ 'Content-Type': 'application/json', Authoriza
 /** Web `/moje-predplatne` v doméně jazyka (cs → .cz, ostatní → .com). */
 export function manageUrl(lang: SubLang): string {
   return (lang === 'cs' ? 'https://www.motogo24.cz' : 'https://motogo24.com') + '/moje-predplatne' + (lang === 'cs' || lang === 'en' ? '' : `?lang=${lang}`)
+}
+
+/** Návratová adresa od klienta jen na naše domény (https) nebo do appky (schéma motogo24 / com.motogo24.*). */
+export function safeReturn(u: unknown, fallback: string): string {
+  if (typeof u !== 'string' || !u) return fallback
+  try {
+    const x = new URL(u)
+    const h = x.hostname.toLowerCase()
+    const ours = ['motogo24.cz', 'motogo24.com'].some((d) => h === d || h.endsWith('.' + d))
+    if ((x.protocol === 'https:' && ours) || /^(motogo24|com\.motogo24\.[a-z]+):$/.test(x.protocol)) return u
+  } catch { /* neplatná */ }
+  return fallback
+}
+
+/** Spustí subscription-cron hned (e-maily a kroky ve Stripe nečekají na hodinový tick). Nikdy nevyhodí,
+ *  čeká nejvýš `ms`; souběh s tickem řeší cron sám (zabírání událostí). */
+export async function kickCron(ms = 2500): Promise<void> {
+  if (!FN_URL() || !SVC_KEY()) return
+  const ac = new AbortController()
+  const t = setTimeout(() => ac.abort(), ms)
+  try {
+    await fetch(`${FN_URL()}/functions/v1/subscription-cron`, { method: 'POST', headers: svcHeaders(), body: '{}', signal: ac.signal })
+  } catch { /* zpracuje hodinový tick */ } finally { clearTimeout(t) }
+}
+
+/** Krátký stabilní otisk (FNV-1a) — klíče idempotence podle obsahu požadavku. */
+export function fnv(s: string): string {
+  let h = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 }
+  return h.toString(36)
 }
 
 export const CORS = {

@@ -101,6 +101,10 @@ class Query implements PromiseLike<Res> {
     if (this.orders.length) {
       rows = [...rows].sort((a, b) => {
         for (const [c, asc] of this.orders) {
+          if (typeof a[c] === 'number' && typeof b[c] === 'number') {   // čísla číselně (id 9 < 10), jinak jako text
+            if (a[c] !== b[c]) return ((a[c] as number) < (b[c] as number) ? -1 : 1) * (asc ? 1 : -1)
+            continue
+          }
           const x = String(a[c] ?? ''), y = String(b[c] ?? '')
           if (x !== y) return (x < y ? -1 : 1) * (asc ? 1 : -1)
         }

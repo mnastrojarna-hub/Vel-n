@@ -1,6 +1,7 @@
 // ===== process-payment/payment-flows.ts =====
 // Web checkout flows: booking checkout + shop (voucher) checkout
 
+import { isSubOrder, subOrderGate } from './sub-order-card.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import Stripe from 'https://esm.sh/stripe@14'
 import { stripe, SITE_URL, PRODUCT_NAMES, CORS, PaymentRequest, resolveReturnOrigin, resolveSiteLang, resolveStripeLocale, withLangParam } from './stripe-customer.ts'
@@ -513,6 +514,12 @@ async function handleWebProductCheckout(
   if (order.payment_status === 'paid') {
     return new Response(JSON.stringify({ success: false, error: 'Tato objednávka je již zaplacena.' }),
       { status: 409, headers: { ...CORS, 'Content-Type': 'application/json' } })
+  }
+
+  // Objednávka předplatného (R2-5, F3): karta s návratem na stránku předplatného a bez proformy e-shopu; neobnovitelné → odmítnout
+  if (isSubOrder(order as Record<string, unknown>)) {
+    const sr = await subOrderGate(supabaseAdmin, order as Record<string, unknown>, body as unknown as Record<string, unknown>, webBody)
+    if (sr) return sr
   }
 
   // D4 (oprava 2026-10-16): předchozí otevřenou session objednávky zrušit, čerstvě zaplacenou

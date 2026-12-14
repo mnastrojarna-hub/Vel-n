@@ -4,6 +4,7 @@
 // Body: { booking_id?, order_id?, amount?, reason? }
 // If amount is omitted, full refund is issued.
 
+import { loadSubBooking, manualCapCzk, subscriptionFloorCzk, subscriptionNothingPaid } from './sub-floor.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import Stripe from 'https://esm.sh/stripe@14'
 import { authClassify, forbidden } from '../_shared/auth.ts'
@@ -76,6 +77,7 @@ function reasonTextFor(reason: string | undefined | null): string {
     case 'edit': return 'Úprava rezervace'
     case 'duplicate': return 'Duplicitní platba'
     case 'paid_change_failed': return 'Vrácení doplatku – úpravu rezervace nešlo zapsat'
+    case 'subscription_late_payment': return 'Vrácení pozdní platby – výpůjčku z předplatného nešlo obnovit'
     default: return 'Vrácení platby zákazníkovi'
   }
 }
@@ -702,6 +704,9 @@ async function customerPriceFloorCzk(supabase: any, bookingId: string): Promise<
     // Výpůjčka výbavy (2026-10-23): mez z ceny výbavy × dny (gear.ts) — bez motorky dřív null = vždy obsluha.
     const gearBk = bk && !bk.moto_id ? await loadGearRefundRow(supabase, bookingId) : null
     if (gearBk) return await gearPriceFloorCzk(supabase, gearBk, bookingId)
+    // Výpůjčka z předplatného: nájem 0 Kč → mez = zaplacené dny navíc (sub-floor.ts)
+    const subFloor = subscriptionFloorCzk(await loadSubBooking(supabase, bookingId))
+    if (subFloor != null) return subFloor
     if (!bk?.moto_id || !bk?.start_date || !bk?.end_date) return null
     const s = String(bk.start_date).slice(0, 10), e = String(bk.end_date).slice(0, 10)
     const { data: sum, error } = await supabase.rpc('_moto_dayprice_sum', { p_moto_id: bk.moto_id, p_start: s, p_end: e })
@@ -929,7 +934,7 @@ async function manualBookingRefund(
     let owedDocs: number | null = null
     try { owedDocs = docsOwedCzk(await docSums(supabase, booking_id)) }
     catch (e) { await dlog('manual_refund_docs_unreadable', 'error', { error: (e as Error).message }) }
-    const cap = owedDocs ?? (totalPrice > 0 ? totalPrice : null)
+    const cap = manualCapCzk(owedDocs, totalPrice, !!(await loadSubBooking(supabase, booking_id)))
     if (cap != null && manAmount > cap + 0.005) {
       await dlog('manual_refund_capped_docs', 'info', { requested: manAmount, docs_owed: owedDocs, cap })
       if (Number(amount) > 0 && !customerCap) {
@@ -1324,6 +1329,12 @@ Deno.serve(async (req: Request) => {
       bookingTotalPrice = Number(data.total_price) || 0
       cancelTok = cancelToken((data as any).cancelled_at)
       cancelBk = data
+      // Výpůjčka potvrzená předplatným za 0 Kč, ke které nic nepřišlo → není co vracet (žádný dobropis z ceníku)
+      if (await subscriptionNothingPaid(supabase, booking_id, await loadSubBooking(supabase, booking_id))) {
+        await dlog('subscription_nothing_paid', 'info')
+        return new Response(JSON.stringify({ success: true, code: 'subscription_nothing_paid', amount: 0, refund_amount: 0, credit_note_id: null, no_refund: true }),
+          { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } })
+      }
       // Zákazník si total_price zapisuje sám (appka při úpravě) — nesmí být
       // nesmyslně nízká vůči ceníku (jinak by strop „zaplaceno − cena“ vrátil
       // skoro vše). Spodní mez: 80 % denních cen termínu (věrnostní sleva ≤ 20 %)

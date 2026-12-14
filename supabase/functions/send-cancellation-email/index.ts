@@ -7,6 +7,7 @@ import { buildGearVars, GEAR_DEFAULT_ATTACHMENTS, gearCancellationReason, gearSu
 import { gearFallbackLang, gearFallbackTemplate, gearFallbackVars, logGearTemplateFallback } from '../_shared/email-gear-fallback.ts'
 import { gearTexts } from '../_shared/email-gear-blocks.ts'
 import { refundTierPercent } from './refund-tier.ts'
+import { loadSubCancel, withSubCancelNote } from './subscription-note.ts'
 import { isTriggerDispatch, resolveTriggerDispatch } from './trigger-dispatch.ts'
 // Oprava i3 (2026-11-07): vratka storna rozdělená na kartu a převod — odstavec z živých dobropisů storna (refund-split.ts).
 import { loadRefundSplit, refundSplitNote, stornoCnSinceIso, type RefundSplit } from './refund-split.ts'
@@ -618,6 +619,9 @@ serve(async (req) => {
       ? ['web_booking_cancelled', 'booking_cancelled']
       : ['booking_cancelled']
 
+    // Předplatné (P11b 4.2, P13 A1): výpůjčka z předplatného bez platby → bez věty o vratce; jinak vysvětlení 100 % (subscription-note.ts)
+    const subCancel = booking_id && !gear ? await loadSubCancel(supabase, booking_id, Number(refund_amount) || 0) : null
+    const subZero = subCancel?.kind === 'zero'
     let templateHtml = ''
     let subject = ''
     let dbAttachmentsList: string[] = []
@@ -633,7 +637,7 @@ serve(async (req) => {
       if (tpl?.body_html) {
         // Velín = jen CZ. Non-cz → dynamický překlad přes API (cache + hash).
         const resolved = await resolveTemplateForLang(supabase, tpl as any, custLang)
-        templateHtml = renderTemplate((refundDeferred || refundSplit) ? stripRefundParagraph(resolved.body) : resolved.body, vars)
+        templateHtml = renderTemplate((refundDeferred || refundSplit || subZero) ? stripRefundParagraph(resolved.body) : resolved.body, vars)
         subject = renderTemplate(resolved.subject, subjVars(vars))
         if (Array.isArray(tpl.attachments)) {
           dbAttachmentsList = tpl.attachments as string[]
@@ -732,6 +736,7 @@ serve(async (req) => {
       templateHtml += `<p><strong>${note}</strong></p>`
     }
 
+    templateHtml = withSubCancelNote(templateHtml, subCancel, custLang, vars.booking_number)
     templateHtml = localizeBodyLinks(templateHtml, custLang)
     const html = wrapInBrandedLayout(templateHtml, custLang)
 

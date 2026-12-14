@@ -23,28 +23,48 @@ export async function markRefund(sb: Sb, refundId: string, status: 'sent' | 'fai
     p_dedupe: 'refund_sent:' + refundId, p_notify: true, p_booking: null })
 }
 
-/** Provede vratku řádku subscription_refunds (metoda card). `invoiceIds` = odkud vracet (jinak všechny zaplacené faktury). */
+/** PaymentIntent jednorázové platby kartou (Checkout objednávky předplatného) k řádku vratky. */
+async function orderPi(sb: Sb, refund: Row): Promise<string | null> {
+  if (!refund.order_id) return null
+  try {
+    const { data } = await sb.from('shop_orders').select('stripe_payment_intent_id').eq('id', refund.order_id).maybeSingle()
+    const pi = String(data?.stripe_payment_intent_id || '')
+    return pi.startsWith('pi_') ? pi : null
+  } catch { return null }
+}
+
+/** Provede vratku řádku subscription_refunds (metoda card). `invoiceIds` = odkud vracet (jinak platba objednávky,
+ *  ke které vratka patří, a pak všechny zaplacené faktury). Klíč idempotence = id vratky → opakování nevrátí dvakrát. */
 export async function refundCardRow(sb: Sb, stripe: StripeLike, refund: Row, invoiceIds?: string[]): Promise<'sent' | 'failed' | 'skip'> {
   if (String(refund.method) !== 'card' || !['pending', 'failed'].includes(String(refund.status))) return 'skip'
   const subId = String(refund.subscription_id)
   const amount = round2(Number(refund.amount || 0))
-  const ids = invoiceIds?.length ? invoiceIds : await paidInvoiceIds(sb, subId)
-  if (!ids.length || amount <= 0) {
+  let done = 0
+  const pi = invoiceIds?.length ? null : await orderPi(sb, refund)
+  if (pi && amount > 0) {
+    try {
+      await stripe.refunds.create({ payment_intent: pi, amount: Math.round(amount * 100), metadata: { type: 'subscription_refund', ref: `subref-${refund.id}` } },
+        { idempotencyKey: `subref-${refund.id}-${pi}` })
+      done = amount
+    } catch { /* zkusit faktury */ }
+  }
+  const ids = done + 0.01 >= amount ? [] : (invoiceIds?.length ? invoiceIds : await paidInvoiceIds(sb, subId))
+  if (done + 0.01 < amount && (!ids.length || amount <= 0)) {
     await markRefund(sb, String(refund.id), 'failed', subId, 'Karta: nenalezena platba k vrácení — vraťte ručně')
     return 'failed'
   }
-  const done = await refundInvoices(stripe, ids, amount, `subref-${refund.id}`)
+  if (done + 0.01 < amount) done = round2(done + await refundInvoices(stripe, ids, round2(amount - done), `subref-${refund.id}`))
   const ok = done + 0.01 >= amount
   await markRefund(sb, String(refund.id), ok ? 'sent' : 'failed', subId,
     ok ? `Stripe vratka ${done} Kč` : `Stripe vrátil jen ${done} z ${amount} Kč — zbytek vraťte ručně`)
-  await subLog(sb, 'card_refund', ok ? 'ok' : 'error', { refund_id: refund.id, amount, done, invoices: ids })
+  await subLog(sb, 'card_refund', ok ? 'ok' : 'error', { refund_id: refund.id, amount, done, invoices: ids, pi })
   return ok ? 'sent' : 'failed'
 }
 
 export async function loadRefund(sb: Sb, id: string | null | undefined): Promise<Row | null> {
   if (!id) return null
   try {
-    const { data } = await sb.from('subscription_refunds').select('id, subscription_id, amount, method, status, reason').eq('id', id).maybeSingle()
+    const { data } = await sb.from('subscription_refunds').select('id, subscription_id, amount, method, status, reason, order_id, note').eq('id', id).maybeSingle()
     return (data as Row | null) ?? null
   } catch { return null }
 }

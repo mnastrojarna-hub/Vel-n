@@ -24,6 +24,7 @@ import { bankChangeFlow, bankNotAllowed, cancelPendingBankChange } from './bank-
 // Krypto 2026-12-14 (K-2): `pay_method:'crypto'` — doplatek úpravy (crypto-change.ts) a e-shop z appky (crypto-shop.ts)
 import { cancelPendingCryptoChange, cryptoChangeFlow, cryptoNotSupported, cryptoSource } from './crypto-change.ts'
 import { cryptoAppShop, CRYPTO_PRIVILEGED } from './crypto-shop.ts'
+import { cancelPendingOrderRequests, isSubOrder, subNotRevived, subOrderRefusal } from './sub-order-card.ts'
 import { roundingLabel, editLineLabel } from './checkout-labels.ts'
 import { refundDuplicatePayment, type StripeDupLike } from '../_shared/duplicate-payment.ts'
 import { settleMatchingSessions, type StripeCheckoutLike } from './checkout-guard.ts'
@@ -166,6 +167,8 @@ Deno.serve(async (req: Request) => {
           return new Response(JSON.stringify({ success: false, error: rpcErr.message }),
             { status: 500, headers: { ...CORS, 'Content-Type': 'application/json' } })
         }
+        // P13 C2: zrušenou výpůjčku z předplatného nešlo oživit → nikdy „potvrzeno“
+        if ((confirmData as Record<string, unknown> | null)?.error === 'sub_not_revived') return subNotRevived(confirmData, bookingId)
         const wasAlreadyPaid = !!(confirmData as Record<string, unknown> | null)?.was_already_paid
         try {
           await supabaseAdmin.from('debug_log').insert({
@@ -370,10 +373,14 @@ Deno.serve(async (req: Request) => {
       if (ord.payment_status !== 'pending') return refuse(409, 'wrong_status', {}, CS.wrong_status_shop)
       const due = round2(Number(ord.total) || 0)
       if (due <= 0) return refuse(409, 'no_payment_needed')
+      // Objednávka předplatného, které už neběží a platbou ho nejde obnovit → `sub_not_revived` (F3)
+      if (isSubOrder(ord)) { const no = await subOrderRefusal(sbShop, ord, payCrypto ? 'crypto' : 'card'); if (no) return no }
       if (payCrypto) {
         return await cryptoAppShop(sbShop, { order: ord, asset: rawBody.asset, source: cryptoSource(rawBody, false),
           privileged: who.kind === 'service' || who.kind === 'admin', userId: who.userId ?? null, locale: body.locale })
       }
+      // R2-8b: karta v appce → čekající krypto / QR požadavek téže objednávky zrušit (jinak by šla zaplatit dvakrát)
+      await cancelPendingOrderRequests(sbShop, order_id!)
       const shopRounding = 'card_rounding' in ord
       // D2 (2026-10-16): objednávka do 1 Kč se neúčtuje, 1–15 Kč se platí 15 Kč
       // (cenu objednávky počítá server — create_shop_order — takže ji není třeba ověřovat).
@@ -1088,10 +1095,11 @@ Deno.serve(async (req: Request) => {
         return refuse(400, 'free_mismatch', { server_total: 0 }, CS.free_unverified)
       }
 
-      const { error: rpcError } = await supabase.rpc('confirm_payment', {
+      const { data: freeCp, error: rpcError } = await supabase.rpc('confirm_payment', {
         p_booking_id: booking_id,
         p_method: 'free'
       })
+      if (!rpcError && (freeCp as Record<string, unknown> | null)?.error === 'sub_not_revived') return subNotRevived(freeCp, booking_id)
 
       if (rpcError) {
         console.error('confirm_payment RPC failed for free booking:', rpcError.message)
