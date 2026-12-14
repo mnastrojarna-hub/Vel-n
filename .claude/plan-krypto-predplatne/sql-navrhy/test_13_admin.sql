@@ -49,7 +49,9 @@ BEGIN
   PERFORM pg_temp.ok('T281b platba, kterou nejde použít (další období už zaplacené) → důvod, nic se nezapíše (žádná objednávka, platba ani vratka)',
     NOT (v->>'success')::boolean AND NOT (v->>'saved')::boolean AND v->>'error' IS NOT NULL AND n2 = n
     AND NOT EXISTS (SELECT 1 FROM subscription_refunds WHERE subscription_id = s)
-    AND (SELECT count(*) FROM subscription_payments WHERE subscription_id = s) = 2, v::text);
+    AND (SELECT count(*) FROM subscription_payments WHERE subscription_id = s) = 2
+    AND (SELECT count(*) FROM subscription_events WHERE subscription_id = s AND type = 'admin_mark_paid_refused' AND NOT notify
+           AND data->>'error' = v->>'error') = 1, v::text);
 
   -- splátka kartového měsíčního předplatného hotově: doklady Stripe se zneplatní, nic se nestrhne podruhé
   s2 := pg_temp.mksub(u2, 'start', 'monthly', 'card', t - 40, 'sub_T282');

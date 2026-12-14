@@ -1,6 +1,6 @@
 # P12c — Předplatné: SQL kontrakt, kolo 2 (P13, nálezy R1 / R2, oddíl F) — doplněk k P12 / P12b
 
-Stav 2026-12-14: návrhy `sql-navrhy/p01–p17` (39 souborů), zkoušky 295 OK / 0 FAIL, pořadí a důkaz čisté aplikace
+Stav 2026-12-14: návrhy `sql-navrhy/p01–p17` (39 souborů), zkoušky 313 OK / 0 FAIL, pořadí a důkaz čisté aplikace
 v `sql-navrhy/PORADI_MIGRACI.md`. Kde se liší od P12 / P12b, platí tento soubor. Role: **Z** zákazník, **S** service role,
 **Adm** = Z + `_sub_admin_guard()`.
 
@@ -125,3 +125,32 @@ a řádky „Vrácení motorky…“ v `booking_extras` pryč); část B nese sj
 Součet cen A + B se nemění; výsledek / historie / událost nesou `return_delivery_moved`, `return_fee_moved`.
 Přistavení nové motorky se nezakládá samo. Běžná (nepředplatitelská) živá výměna `split_booking_moto_swap` nechává
 odvoz na části A — dnešní chování, kvůli paritě se nemění (otázka pro majitele).
+
+## 10. Doplněk po nezávislé kontrole (2026-12-14)
+- **Dny navíc odpuštěné obsluhou.** Nový sloupec `bookings.subscription_extra_waived` (integer, výchozí 0; zapisuje jen
+  server). `subscription_extra_days` = VŠECHNY dny nad limit tarifu (zaplacené + odpuštěné), `subscription_extra_waived`
+  = kolik z nich obsluha odpustila, `subscription_extra_paid` = skutečně zaplacená částka. Výjimka obsluhy
+  (`admin_subscription_change_booking` / `admin_create_subscription_booking` s `p_override`) dny nad limit zapíše jako
+  odpuštěné. Každá další změna (zákazník i obsluha bez výjimky): změna jen času nic nepřepočítává a pravidla termínu
+  znovu neposuzuje; prodloužení účtuje JEN nově přidané dny; zaplacené dny se neúčtují znovu ani po změně ceníku.
+  Zkrátí-li zákazník pod odpuštěné dny a znovu prodlouží, nově přidané dny už platí. Odpovědi navíc: suchý běh a zápis
+  `extra_waived`, `extra_payable_days`; `admin_create_subscription_booking` → `extra_days`, `extra_waived`;
+  `get_my_subscription.bookings[].extra_waived`. Při výměně motorky rozdělením jdou odpuštěné dny přednostně s částí B.
+- `subscription_conflict_to_commercial(p_booking_id)` → jen u výpůjčky se značkou kolize (`subscription_conflict`);
+  jinak `{success:false, error:'not_in_conflict'}` a nic se nemění. Opakování po úspěchu = `{success:true, already:true,
+  prefill}` (stejné předvyplnění, žádné druhé storno). Další chyby: `not_found`, `wrong_status`, `cancel_failed`.
+- `admin_subscription_update(p_id, p_fields, p_note)` — hodnoty se ověří před zápisem: `max_rental_days` 1–60,
+  `pause_days` 0–120, `max_future_bookings` 1–20 (jen celá čísla), `delivery_km_rate` ≥ 0, `delivery_base_fee` ≥ 0 nebo
+  null, `staffed_branches` / `auto_renew` ano-ne, `ends_at` / `usable_from` datum (`ends_at` ne před začátkem). Odmítnutí:
+  `{success:false, error:'invalid_input', field, reason:'not_a_number'|'not_an_integer'|'out_of_range'|'not_a_boolean'|
+  'not_a_date'}` a nezapíše se nic (ani platná pole téhož volání). Hodnota null = beze změny. Stejně `not_an_integer`
+  nově vrací i `admin_subscription_save_plan`.
+- `admin_open_refunds()` — řádek vratky předplatného: `kind:'subscription'`, `refund_id`, `subscription_id`, `order_id`,
+  `method`, `reason`, `status` (`pending` | `failed`), `note`, `bank_account`, `amount_czk` (celá vratka),
+  `crypto_refund_id`, `crypto_part_czk` (část krytá krypto vratkou — nezrušené řádky), `crypto_sent_czk` (z toho už
+  odesláno), `uncovered_czk` (zbytek hlášený krypto vratkou), **`remainder_czk`** (= `amount_czk − crypto_part_czk`,
+  zbývá vrátit převodem; bez krypto části celá částka), `since`, `due_at`, `overdue`, `booking_id:null`. Dokud je
+  kterýkoli řádek krypto vratky otevřený, je vidět jen řádek `manual_crypto` (nese `subscription_refund_id`,
+  `subscription_id`, `uncovered_czk`). Po doplacení zbytku převodem obsluha vratku uzavře `admin_subscription_refund_done`.
+- `admin_subscription_mark_paid` při odmítnutí (`saved:false`) nezapíše objednávku, platbu ani vratku; zůstane jen
+  auditní událost `admin_mark_paid_refused` `{what, amount, method, note, error, code, by}` (bez e-mailu).

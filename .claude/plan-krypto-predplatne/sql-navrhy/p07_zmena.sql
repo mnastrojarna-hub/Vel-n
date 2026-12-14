@@ -14,6 +14,9 @@ DECLARE
   v_chk jsonb; v_x_old int; v_x_new int := 0; v_paid_old numeric; v_new_paid numeric := 0; v_net numeric := 0;
   v_refund numeric := 0; v_pct int := 100; v_late boolean := false; v_hours int; v_list numeric; v_hist jsonb;
   v_url text; v_key text; v_pickup time; v_chain_next boolean; v_free boolean := false; v_gone boolean := false;
+  v_w_old int; v_w_new int := 0; v_pay_old int; v_pay_new int := 0; v_same boolean; s subscriptions;
+  c_date_rules CONSTANT text[] := ARRAY['sub_pause','sub_pause_between','sub_max_future','sub_too_long','sub_not_started',
+                                        'sub_outside_validity','sub_branch'];
 BEGIN
   SELECT * INTO b FROM bookings WHERE id = p_booking_id;
   IF NOT FOUND THEN RETURN jsonb_build_object('success', false, 'error', 'not_found'); END IF;
@@ -68,17 +71,24 @@ BEGIN
   IF v_cnt > 0 THEN RETURN jsonb_build_object('success', false, 'error', 'sub_moto_unavailable'); END IF;
 
   -- pravidla tarifu (obsluha s p_override je přeskočí); dny navíc = nejmenší počet, se kterým kontrola projde
+  -- dny navíc = zaplacené + odpuštěné obsluhou (subscription_extra_waived); platí se jen ty neodpuštěné
   v_x_old := COALESCE(b.subscription_extra_days, 0); v_paid_old := COALESCE(b.subscription_extra_paid, 0);
+  v_w_old := LEAST(GREATEST(COALESCE(b.subscription_extra_waived, 0), 0), v_x_old); v_pay_old := v_x_old - v_w_old;
+  v_same := v_fs = v_os AND v_fe = v_oe AND v_moto = b.moto_id;        -- mění se jen čas vyzvednutí
   IF COALESCE(p_override, false) AND v_moto IS DISTINCT FROM b.moto_id THEN     -- motorku ani ŘP obsluha nepřebije
     v_chk := public._sub_moto_block(b.user_id, v_moto);
     IF v_chk IS NOT NULL THEN RETURN jsonb_build_object('success', false, 'error', v_chk->>'code', 'params', v_chk->'params'); END IF;
   END IF;
   IF NOT COALESCE(p_override, false) THEN
-    v_chk := public._subscription_check(b.user_id, v_moto, v_fs, v_fe, b.id, 0, NULL);
+    v_chk := public._subscription_check(b.user_id, v_moto, v_fs, v_fe, b.id, CASE WHEN v_same THEN v_x_old ELSE 0 END, NULL);
     -- R1-21: rozjetou výpůjčku jde vždy zkrátit a za běžnou cenu prodloužit, i když předplatné mezitím skončilo
     v_gone := b.status = 'active' AND v_chk->>'code' IN ('sub_none','sub_pending','sub_payment_overdue','sub_ended');
     IF v_gone THEN
       v_chk := jsonb_build_object('ok', true, 'subscription_gone', true);
+    ELSIF v_same AND v_chk->>'code' = ANY (c_date_rules) THEN
+      -- termín ani motorka se nemění → pravidla termínu se znovu neposuzují (výpůjčka v této podobě už existuje,
+      -- např. po výjimce obsluhy); stav předplatného (dluh, konec) se posuzuje dál
+      v_chk := jsonb_build_object('ok', true, 'kept', true);
     ELSIF v_chk->>'code' = 'sub_too_long' THEN
       v_x_new := GREATEST(0, (v_chk->'params'->>'extra_days')::int);
       IF v_x_new > v_fe - v_fs + 1 THEN
@@ -93,7 +103,16 @@ BEGIN
     IF v_gone THEN     -- placené dny = dosavadní ± rozdíl délky (přidané dny za ceník, odebrané se odečtou)
       v_x_new := GREATEST(0, v_x_old + (v_fe - v_oe));
     END IF;
-    v_new_paid := CASE WHEN v_x_new > 0 THEN COALESCE(public._moto_dayprice_sum(v_moto, v_fe - v_x_new + 1, v_fe), 0) ELSE 0 END;
+    IF v_same THEN v_x_new := v_x_old; END IF;
+    v_w_new := LEAST(v_w_old, v_x_new); v_pay_new := v_x_new - v_w_new;
+    IF v_same OR (v_pay_new = v_pay_old AND v_fe = v_oe AND v_moto = b.moto_id) THEN
+      v_new_paid := v_paid_old;              -- tytéž placené dny → nic se neúčtuje podruhé (ani při změně ceníku)
+    ELSIF v_moto = b.moto_id AND v_fs = v_os AND v_fe > v_oe AND v_pay_new > v_pay_old THEN
+      -- prodloužení: platí se JEN nově přidané dny; zaplacené ani odpuštěné se neúčtují znovu
+      v_new_paid := v_paid_old + COALESCE(public._moto_dayprice_sum(v_moto, v_fe - (v_pay_new - v_pay_old) + 1, v_fe), 0);
+    ELSE
+      v_new_paid := CASE WHEN v_pay_new > 0 THEN COALESCE(public._moto_dayprice_sum(v_moto, v_fe - v_pay_new + 1, v_fe), 0) ELSE 0 END;
+    END IF;
     IF v_gone AND v_fe > v_oe THEN v_new_paid := v_paid_old + COALESCE(public._moto_dayprice_sum(v_moto, v_oe + 1, v_fe), 0); END IF;
     v_net := v_new_paid - v_paid_old;
     IF v_net < 0 AND v_x_new < v_x_old THEN   -- odebrané placené dny: storno jako u běžné rezervace
@@ -103,7 +122,12 @@ BEGIN
       v_net := round(v_net * v_pct / 100.0);
     END IF;
   ELSE
-    v_x_new := v_x_old; v_new_paid := v_paid_old;     -- obsluha: placené dny beze změny, bez platby
+    -- obsluha s výjimkou: bez platby; dny nad limit tarifu se zapíší jako odpuštěné, takže je pozdější změna
+    -- (obsluhy i zákazníka) nechce zaplatit znovu. Dosud zaplacené dny zůstávají zaplacené.
+    s := public._sub_live(b.user_id);
+    v_x_new := LEAST(CASE WHEN s.id IS NOT NULL THEN public._sub_extra_need(s, v_fs, v_fe, b.id, NULL) ELSE v_x_old END, v_fe - v_fs + 1);
+    v_pay_new := LEAST(v_pay_old, v_x_new); v_w_new := v_x_new - v_pay_new;
+    v_new_paid := v_paid_old;
   END IF;
   v_refund := CASE WHEN v_net < 0 THEN -v_net ELSE 0 END;
   v_list := public._moto_dayprice_sum(v_moto, v_fs, v_fe);
@@ -111,7 +135,8 @@ BEGIN
   IF p_dry_run OR (v_net > 0 AND p_paid IS NULL) THEN
     RETURN jsonb_build_object('success', true, 'payment_required', v_net > 0, 'payment_type', CASE WHEN v_net > 0 THEN 'subscription_extra' END,
       'net_diff', v_net, 'refund_amount', v_refund, 'new_total', COALESCE(b.total_price, 0) + v_net,
-      'extra_days', v_x_new, 'extra_price', v_new_paid, 'storno_pct', v_pct, 'list_price', v_list,
+      'extra_days', v_x_new, 'extra_waived', v_w_new, 'extra_payable_days', v_pay_new, 'extra_price', v_new_paid,
+      'storno_pct', v_pct, 'list_price', v_list,
       'conditional', v_chk->'conditional', 'conditional_until', v_chk->'conditional_until');
   END IF;
   IF v_net > 0 AND (p_payment_ref IS NULL OR p_paid < v_net - 0.5) THEN
@@ -125,7 +150,8 @@ BEGIN
   v_hist := jsonb_build_object('at', now(), 'from_start', b.start_date, 'from_end', b.end_date, 'to_start', v_fs, 'to_end', v_fe,
     'from_moto', b.moto_id, 'to_moto', v_moto, 'from_pickup_time', b.pickup_time::text, 'to_pickup_time', v_pickup::text,
     'net_diff', v_net, 'price_diff', v_net, 'refund_amount', v_refund, 'storno_pct', v_pct, 'subscription', true,
-    'extra_days_from', v_x_old, 'extra_days_to', v_x_new, 'payment_ref', p_payment_ref, 'payment_type',
+    'extra_days_from', v_x_old, 'extra_days_to', v_x_new, 'extra_waived_from', v_w_old, 'extra_waived_to', v_w_new,
+    'payment_ref', p_payment_ref, 'payment_type',
     CASE WHEN v_net > 0 THEN 'subscription_extra' END, 'override', COALESCE(p_override, false), 'note', p_note,
     'source', COALESCE(p_source, 'subscription'))
     || CASE WHEN v_free THEN jsonb_build_object('free_cancel', true) ELSE '{}'::jsonb END;
@@ -135,6 +161,7 @@ BEGIN
     start_date = v_fs, end_date = v_fe, moto_id = v_moto, pickup_time = v_pickup,
     total_price = COALESCE(total_price, 0) + v_net,
     subscription_extra_days = v_x_new, subscription_extra_paid = GREATEST(0, v_paid_old + v_net),
+    subscription_extra_waived = v_w_new,
     subscription_list_price = v_list,
     subscription_pause_counts = subscription_pause_counts OR v_late,
     modification_history = COALESCE(modification_history, '[]'::jsonb) || v_hist
@@ -157,7 +184,7 @@ BEGIN
     END;
   END IF;
   RETURN jsonb_build_object('success', true, 'payment_required', false, 'net_diff', v_net, 'refund_amount', v_refund,
-    'new_total', b.total_price, 'new_discount', COALESCE(b.discount_amount, 0), 'extra_days', v_x_new,
+    'new_total', b.total_price, 'new_discount', COALESCE(b.discount_amount, 0), 'extra_days', v_x_new, 'extra_waived', v_w_new,
     'list_price', v_list, 'pause_counts', b.subscription_pause_counts);
 END $$;
 

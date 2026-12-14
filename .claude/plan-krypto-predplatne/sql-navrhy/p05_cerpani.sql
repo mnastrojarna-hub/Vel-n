@@ -102,7 +102,7 @@ DECLARE
   v_uid uuid := auth.uid(); v_staff boolean := public._rpc_caller_is_staff(); b bookings; s subscriptions;
   v_chk jsonb; v_today date := public._sub_today(); v_s date; v_e date; v_dlv boolean; v_btype text; v_bid uuid;
   v_blat numeric; v_r jsonb; v_min int := COALESCE((public._sub_cfg()->>'payment_in_progress_minutes')::int, 10); v_status text;
-  v_over jsonb := '[]'::jsonb; v_vs text; v_nb int := 0; v_nc int := 0; v_hard jsonb;
+  v_over jsonb := '[]'::jsonb; v_vs text; v_nb int := 0; v_nc int := 0; v_hard jsonb; v_need int := 0;
 BEGIN
   SELECT * INTO b FROM bookings WHERE id = p_booking_id;
   IF NOT FOUND OR (NOT v_staff AND (v_uid IS NULL OR b.user_id IS DISTINCT FROM v_uid)) THEN
@@ -141,6 +141,8 @@ BEGIN
   END IF;
   s := public._sub_live(b.user_id);
   IF s.id IS NULL OR s.status <> 'active' THEN RETURN jsonb_build_object('success', false, 'error', 'sub_none'); END IF;
+  -- výjimka obsluhy: dny nad limit tarifu se zapíší jako odpuštěné → pozdější změna je po zákazníkovi nechce znovu
+  IF jsonb_array_length(v_over) > 0 THEN v_need := LEAST(public._sub_extra_need(s, v_s, v_e, b.id, NULL), v_e - v_s + 1); END IF;
   v_dlv := public._sub_side_delivery(b.pickup_method, b.pickup_address) OR public._sub_side_delivery(b.return_method, b.return_address);
   SELECT br.type, br.id, br.gps_lat INTO v_btype, v_bid, v_blat FROM motorcycles m JOIN branches br ON br.id = m.branch_id WHERE m.id = b.moto_id;
   IF v_dlv AND v_btype = 'samoobslužná' AND NOT public._sub_sd_enabled() THEN
@@ -177,7 +179,8 @@ BEGIN
                    WHEN b.start_date::date <= CURRENT_DATE THEN 'active' ELSE 'reserved' END;   -- parita confirm_payment
   UPDATE bookings SET
     subscription_id = s.id, subscription_list_price = public._moto_dayprice_sum(b.moto_id, v_s, v_e),
-    subscription_pause_counts = false, subscription_conflict = NULL, subscription_extra_days = 0, subscription_extra_paid = 0,
+    subscription_pause_counts = false, subscription_conflict = NULL, subscription_extra_days = v_need, subscription_extra_paid = 0,
+    subscription_extra_waived = v_need,
     delivery_km_rate = s.delivery_km_rate, delivery_base_fee = s.delivery_base_fee,
     delivery_origin_branch_id = CASE WHEN public._sub_sd_enabled() AND v_blat IS NOT NULL THEN v_bid END,
     delivery_fee = (v_r->>'delivery_fee')::numeric, extras_price = (v_r->>'extras_total')::numeric,
@@ -192,11 +195,12 @@ BEGIN
   WHERE id = b.id RETURNING * INTO b;
   PERFORM public._sub_rpc(false);
   PERFORM public._sub_event(s.id, 'booking_applied', jsonb_build_object('total', b.total_price, 'list_price', b.subscription_list_price,
-    'overridden', v_over, 'cleared_vs', v_vs, 'cancelled_bank_requests', v_nb, 'cancelled_crypto_requests', v_nc),
+    'overridden', v_over, 'extra_waived', v_need, 'cleared_vs', v_vs, 'cancelled_bank_requests', v_nb, 'cancelled_crypto_requests', v_nc),
     'booking_applied:' || b.id, false, b.id);
   RETURN jsonb_build_object('success', true, 'ok', true, 'total', b.total_price, 'list_price', b.subscription_list_price,
     'confirmed', b.payment_status = 'paid', 'status', b.status, 'subscription_id', s.id, 'plan_name', s.plan_name,
-    'conditional', v_chk->'conditional', 'conditional_until', v_chk->'conditional_until', 'overridden', v_over);
+    'conditional', v_chk->'conditional', 'conditional_until', v_chk->'conditional_until', 'overridden', v_over,
+    'extra_days', v_need, 'extra_waived', v_need);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.apply_subscription_to_booking(p_booking_id uuid)
@@ -210,7 +214,7 @@ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   PERFORM public._sub_rpc(true);
   UPDATE bookings SET subscription_id = NULL, subscription_list_price = NULL, subscription_pause_counts = false,
-         subscription_conflict = NULL, subscription_extra_days = 0, subscription_extra_paid = 0,
+         subscription_conflict = NULL, subscription_extra_days = 0, subscription_extra_paid = 0, subscription_extra_waived = 0,
          delivery_km_rate = NULL, delivery_base_fee = NULL, delivery_origin_branch_id = NULL
    WHERE id = p_booking_id AND status = 'pending' AND payment_status = 'unpaid'
      AND (subscription_id IS NOT NULL OR delivery_km_rate IS NOT NULL);
@@ -218,19 +222,31 @@ BEGIN
 END $$;
 
 -- „Pokračovat za běžnou cenu“ u kolize (P2 §2): výpůjčku zruší (bez pauzy, plná vratka placené dopravy)
--- a vrátí údaje pro předvyplnění běžné rezervace (stejná motorka a termín).
+-- a vrátí údaje pro předvyplnění běžné rezervace (stejná motorka a termín). Jen u výpůjčky, která kolizi opravdu má
+-- (`subscription_conflict`), jinak `not_in_conflict`; opakované volání po úspěchu = `already:true` se stejným předvyplněním.
 CREATE OR REPLACE FUNCTION public.subscription_conflict_to_commercial(p_booking_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_uid uuid := auth.uid(); b bookings;
+DECLARE v_uid uuid := auth.uid(); b bookings; v jsonb; v_already boolean := false;
 BEGIN
   SELECT * INTO b FROM bookings WHERE id = p_booking_id;
   IF NOT FOUND OR v_uid IS NULL OR b.user_id IS DISTINCT FROM v_uid OR b.subscription_id IS NULL THEN
     RETURN jsonb_build_object('success', false, 'error', 'not_found');
   END IF;
-  IF b.status NOT IN ('pending','reserved') THEN RETURN jsonb_build_object('success', false, 'error', 'wrong_status'); END IF;
   PERFORM public._sub_lock(b.user_id);
-  PERFORM public._sub_cancel_booking(b.id, 'to_commercial');
-  RETURN jsonb_build_object('success', true, 'prefill', jsonb_build_object('moto_id', b.moto_id,
+  SELECT * INTO b FROM bookings WHERE id = p_booking_id FOR UPDATE;
+  IF b.status = 'cancelled' AND b.cancellation_reason = 'subscription:to_commercial' THEN
+    v_already := true;                                     -- druhé klepnutí / opakovaný požadavek
+  ELSIF b.status NOT IN ('pending','reserved') THEN
+    RETURN jsonb_build_object('success', false, 'error', 'wrong_status');
+  ELSIF b.subscription_conflict IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'not_in_conflict');
+  ELSE
+    v := public._sub_cancel_booking(b.id, 'to_commercial');
+    IF NOT EXISTS (SELECT 1 FROM bookings WHERE id = b.id AND status = 'cancelled') THEN
+      RETURN jsonb_build_object('success', false, 'error', COALESCE(v->>'error', 'cancel_failed'));
+    END IF;
+  END IF;
+  RETURN jsonb_build_object('success', true, 'already', v_already, 'prefill', jsonb_build_object('moto_id', b.moto_id,
     'start_date', (b.start_date AT TIME ZONE 'Europe/Prague')::date, 'end_date', (b.end_date AT TIME ZONE 'Europe/Prague')::date,
     'pickup_time', b.pickup_time, 'pickup_method', b.pickup_method, 'pickup_address', b.pickup_address,
     'return_method', b.return_method, 'return_address', b.return_address));

@@ -6,7 +6,7 @@ Spuštění: `sh test_run.sh [připojení psql]` (místní PG16: snímek živéh
 granty, RLS i `_rpc_caller_is_staff` jako přes PostgREST. `net.http_post` je v transakci podvržený a volání edge se
 zapisují do `pg_temp.http_calls`.
 
-**Výsledek posledního běhu (čerstvá kopie reference, viz `PORADI_MIGRACI.md`): 295 OK / 0 FAIL.** Všech 39 návrhů se
+**Výsledek posledního běhu (čerstvá kopie reference, viz `PORADI_MIGRACI.md`): 313 OK / 0 FAIL.** Všech 39 návrhů se
 aplikuje 2× po sobě bez chyby. Kontroly krypta (`supabase/functions/_tests/sql/crypto_hardening_{1,2,3}.sql`) po
 aplikaci návrhů: 22 / 22 PASS.
 
@@ -20,8 +20,9 @@ aplikaci návrhů: 22 / 22 PASS.
 | `test_13_admin.sql` | T280–T292 (22) | C3, E3: ruční „zaplaceno“, výpůjčka založená obsluhou, opětovné odeslání; R1-9, R1-12, R2-13 |
 | `test_14_objednavky.sql` | T300–T310 (18) | A5, B5, F-web F2–F4: objednávky (převod / krypto / karta), obnova objednávkou; R1-3, R1-17, R2-3 |
 | `test_15_tick.sql` | T320–T334b (19) | C4, C6: hodinová úloha, fronta, kódy dveří podmíněných výpůjček; R1-4, 6, 7, 11, 16, 23 |
-| `test_16_ostatni.sql` | T350–T359e (20) | R1-1 / R2-10, R1-8, 10, 20, 21, 22, 24; C5 odvoz při výměně; R2-1 krypto vratka (i víc řádků / nekrytý zbytek); F-APP |
+| `test_16_ostatni.sql` | T350–T359h (23) | R1-1 / R2-10, R1-8, 10, 20, 21, 22, 24; C5 odvoz při výměně; R2-1 krypto vratka (i víc řádků / nekrytý zbytek); F-APP |
 | `test_17_edge.sql` | T370–T382b (25) | F-edge FE1–FE9: zaniklé Stripe předplatné, nová karta, vrácená / reklamovaná platba, lhůta po konci období, fronta |
+| `test_18_audit.sql` | T400–T430 (15) | nezávislá kontrola 2026-12-14: dny navíc odpuštěné obsluhou se nechtějí podruhé, „pokračovat za běžnou cenu“ jen u kolize, validace `admin_subscription_update`, úklid čekající rezervace po „použít předplatné“ |
 
 ## „Před opravou padá“ (kolo 2)
 Databáze s návrhy kola 1 (28 souborů z gitu) + nové soubory `test_10…test_16`: 21 bloků skončilo chybou (chybějící
@@ -29,6 +30,11 @@ Databáze s návrhy kola 1 (28 souborů z gitu) + nové soubory `test_10…test_
 `admin_create_subscription_booking`, `_sub_apply_to_booking(uuid, boolean)`, NOT NULL při úpravě tarifu, `test boom`),
 ze zkoušek, které doběhly, 1 OK (T350b — chování platilo už dřív) a 5 FAIL (T250–T253, T350). Po opravách 0 FAIL.
 `test_17` volá funkce, které před tímto kolem neexistovaly (`subscription_card_lost`, `subscription_payment_reversed`).
+
+Nálezy nezávislé kontroly (2026-12-14): návrhy ve stavu před opravou (commit `991acc02`) + dnešní zkoušky = 295 OK /
+8 FAIL — T400–T406 (blok spadl: sloupec odpuštěných dnů neexistoval, změna času chtěla platbu), T410, T411, T420–T421
+(syrová chyba přetypování), T359f–T359h (částky v přehledu vratek), T281b (stopa odmítnutého „zaplaceno“). Po opravě 0 FAIL.
+T430 je potvrzení chování (prochází před i po).
 
 ## Chyby nalezené zkouškami kola 2 a opravené v návrzích
 1. `admin_subscription_save_plan`: úprava existujícího tarifu jen s některými poli padala na NOT NULL (`INSERT … ON CONFLICT`)

@@ -26,7 +26,7 @@ Má přednost před P2/P2b/P9/P9b/P10 všude, kde se liší (zapracovává P11a 
 | `subscription_debts` | pohledávky | `installments` (konec pozastaveného), `accelerated` (zesplatnění); `status` open/paid/written_off |
 | `subscription_refunds` | vratky k provedení | `status` pending/sent/failed/cancelled; `method` card/bank/crypto; Velín je potvrzuje |
 | `subscription_testers` | tichý režim (vidí prodej i při vypnutých přepínačích) | NE v `app_settings` (ta je veřejná) |
-| `bookings` + | `subscription_id`, `subscription_list_price`, `subscription_pause_counts`, `subscription_conflict`, `subscription_extra_days`, `subscription_extra_paid`, `delivery_km_rate`, `delivery_base_fee`, `delivery_origin_branch_id`, `handover_prefill`, `handover_prefilled_at` | zapisuje JEN server s příznakem (pojistka `trg_zzy_subscription_guard`) |
+| `bookings` + | `subscription_id`, `subscription_list_price`, `subscription_pause_counts`, `subscription_conflict`, `subscription_extra_days`, `subscription_extra_paid`, `subscription_extra_waived`, `delivery_km_rate`, `delivery_base_fee`, `delivery_origin_branch_id`, `handover_prefill`, `handover_prefilled_at` | zapisuje JEN server s příznakem (pojistka `trg_zzy_subscription_guard`) |
 | `shop_orders` + | `subscription_id`, `subscription_purpose` annual/renewal/upgrade/accelerated/installments, `subscription_meta` | roční platba / obnovení / upgrade / dluh převodem nebo kryptem |
 
 Realtime: `subscriptions`, `subscription_events`, `subscription_refunds`. Číslo předplatného `PP-RRRR-NNNN`.

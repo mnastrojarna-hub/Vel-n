@@ -122,7 +122,7 @@ BEGIN
     'next_possible_date', v_next,
     'bookings', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', b.id, 'status', b.status, 'start_date', b.start_date,
         'end_date', b.end_date, 'moto_id', b.moto_id, 'conflict', b.subscription_conflict,
-        'extra_days', b.subscription_extra_days,
+        'extra_days', b.subscription_extra_days, 'extra_waived', b.subscription_extra_waived,
         'conditional', (b.end_date AT TIME ZONE 'Europe/Prague')::date > s.ends_at AND s.renewal_paid_at IS NULL)
         ORDER BY b.start_date) FROM bookings b
        WHERE b.subscription_id = s.id AND b.status IN ('pending','reserved','active')), '[]'::jsonb),

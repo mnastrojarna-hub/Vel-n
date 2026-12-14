@@ -11,15 +11,15 @@ napsal agent edge funkcí (jen vkládají šablony, `ON CONFLICT DO NOTHING`).
 
 | # | návrh | název migrace | bajtů | obsah |
 |---|---|---|---|---|
-| 1 | `p01_tabulky.sql` | `20261215a01_sub_p01_tabulky.sql` | 17038 | tabulky, sloupce, RLS, přepínače, práva service role |
+| 1 | `p01_tabulky.sql` | `20261215a01_sub_p01_tabulky.sql` | 17174 | tabulky, sloupce, RLS, přepínače, práva service role |
 | 2 | `p02_pomocne.sql` | `20261215a02_sub_p02_pomocne.sql` | 13322 | pomocné funkce (nastavení, zámek, události, doprava) |
 | 3 | `p02b_storno_kody.sql` | `20261215a03_sub_p02b_storno_kody.sql` | 7121 | storno zdarma + kódy dveří podmíněných výpůjček |
-| 4 | `p03_kontrola.sql` | `20261215a04_sub_p03_kontrola.sql` | 13011 | kontrola pravidel tarifu |
-| 5 | `p04_nabidka.sql` | `20261215a05_sub_p04_nabidka.sql` | 12378 | nabídka, moje předplatné |
-| 6 | `p05_cerpani.sql` | `20261215a06_sub_p05_cerpani.sql` | 19009 | čerpání (použití předplatného na rezervaci) |
-| 7 | `p06_pojistka.sql` | `20261215a07_sub_p06_pojistka.sql` | 11389 | pojistka sloupců rezervace, kontext dopravy |
-| 8 | `p07_zmena.sql` | `20261215a08_sub_p07_zmena.sql` | 14188 | změna výpůjčky |
-| 9 | `p08_vymena.sql` | `20261215a09_sub_p08_vymena.sql` | 14674 | výměna motorky |
+| 4 | `p03_kontrola.sql` | `20261215a04_sub_p03_kontrola.sql` | 14878 | kontrola pravidel tarifu |
+| 5 | `p04_nabidka.sql` | `20261215a05_sub_p04_nabidka.sql` | 12423 | nabídka, moje předplatné |
+| 6 | `p05_cerpani.sql` | `20261215a06_sub_p05_cerpani.sql` | 20275 | čerpání (použití předplatného na rezervaci) |
+| 7 | `p06_pojistka.sql` | `20261215a07_sub_p06_pojistka.sql` | 11521 | pojistka sloupců rezervace, kontext dopravy |
+| 8 | `p07_zmena.sql` | `20261215a08_sub_p07_zmena.sql` | 16478 | změna výpůjčky |
+| 9 | `p08_vymena.sql` | `20261215a09_sub_p08_vymena.sql` | 15005 | výměna motorky |
 | 10 | `p09a_obaly.sql` | `20261215a10_sub_p09a_obaly.sql` | 20089 | obaly živých RPC úprav |
 | 11 | `p09b_presun.sql` | `20261215a11_sub_p09b_presun.sql` | 14405 | přesun termínu (živé funkce) |
 | 12 | `p09c_vymena_stara.sql` | `20261215a12_sub_p09c_vymena_stara.sql` | 25052 | výměna motorky — živá funkce |
@@ -40,11 +40,11 @@ napsal agent edge funkcí (jen vkládají šablony, `ON CONFLICT DO NOTHING`).
 | 27 | `p11a_triggery.sql` | `20261215a27_sub_p11a_triggery.sql` | 6987 | triggery rezervací a objednávek |
 | 28 | `p11b_tick.sql` | `20261215a28_sub_p11b_tick.sql` | 20176 | hodinová úloha — kroky |
 | 29 | `p11c_fronta.sql` | `20261215a29_sub_p11c_fronta.sql` | 9653 | hodinová úloha — řízení, fronta, pg_cron |
-| 30 | `p12a_admin.sql` | `20261215a30_sub_p12a_admin.sql` | 19637 | Velín — správa |
-| 31 | `p12b_vratky_ucet.sql` | `20261215a31_sub_p12b_vratky_ucet.sql` | 15446 | přehled vratek, krypto vratky, smazání účtu |
-| 32 | `p12c_admin_platby.sql` | `20261215a32_sub_p12c_admin_platby.sql` | 16019 | Velín — platby, ruční rezervace, opětovné odeslání |
+| 30 | `p12a_admin.sql` | `20261215a30_sub_p12a_admin.sql` | 23032 | Velín — správa |
+| 31 | `p12b_vratky_ucet.sql` | `20261215a31_sub_p12b_vratky_ucet.sql` | 17280 | přehled vratek, krypto vratky, smazání účtu |
+| 32 | `p12c_admin_platby.sql` | `20261215a32_sub_p12c_admin_platby.sql` | 16446 | Velín — platby, ruční rezervace, opětovné odeslání |
 | 33 | `p13_vernost.sql` | `20261215a33_sub_p13_vernost.sql` | 11176 | věrnost bez výpůjček z předplatného |
-| 34 | `p14_vraceni_kf.sql` | `20261215a34_sub_p14_vraceni_kf.sql` | 16033 | konečná faktura, kód VRACENI |
+| 34 | `p14_vraceni_kf.sql` | `20261215a34_sub_p14_vraceni_kf.sql` | 16091 | konečná faktura, kód VRACENI |
 | 35 | `p15a_samoobsluha_aktivace.sql` | `20261215a35_sub_p15a_samoobsluha_aktivace.sql` | 8188 | samoobsluha — aktivace |
 | 36 | `p15b_samoobsluha_kiosk.sql` | `20261215a36_sub_p15b_samoobsluha_kiosk.sql` | 15192 | samoobsluha — kiosk |
 | 37 | `p16_email_templates.sql` | `20261215a37_sub_p16_email_templates.sql` | 13063 | e-mailové šablony |
@@ -65,9 +65,9 @@ Databáze `mg_clean` = čerstvá kopie referenční databáze (snímek živého 
 | před: tabulky `subscription*` / funkce předplatného / sloupce `bookings.subscription*` / e-maily / smluvní šablony | 0 / 0 / 0 / 0 / 0 |
 | 1. aplikace všech 39 souborů (každý `psql -1 -v ON_ERROR_STOP=1`) | bez chyby |
 | 2. aplikace týchž 39 souborů | bez chyby |
-| po: tabulky / funkce / sloupce / e-maily / smluvní šablony | 7 / 119 / 6 / 21 / 3 |
+| po: tabulky / funkce / sloupce / e-maily / smluvní šablony | 7 / 121 / 7 / 21 / 3 |
 | úlohy pg_cron | `subscription-tick` `17 * * * *`, `subscription-dispatch` `*/5 * * * *` (každá jednou) |
-| `sh test_run.sh` (zkoušky předplatného, jedna transakce + ROLLBACK) | **295 OK / 0 FAIL** |
+| `sh test_run.sh` (zkoušky předplatného, jedna transakce + ROLLBACK) | **313 OK / 0 FAIL** |
 | kontroly krypta `supabase/functions/_tests/sql/crypto_hardening_{1,2,3}.sql` PO předplatném | 8 + 7 + 7 = **22 / 22 PASS** (stejně jako před ním) |
 | funkce předplatného spustitelné bez přihlášení (anon) | jen `get_subscription_offer(text)`; žádná není spustitelná rolí PUBLIC |
 
@@ -90,7 +90,7 @@ databázi s návrhy: každý rozdíl je označený blok „PŘEDPLATNÉ“; mimo
 | `_late_pickup_discount` | +2 / 0 | u výpůjčky z předplatného se sleva nepřepočítává |
 | `_loyalty_raw_points` | +1 / 0 | výpůjčky z předplatného bez bodů |
 | `_protect_handover_columns` | +2 / 0 | zákazník nesmaže předvyplněný protokol |
-| `admin_open_refunds` | +12 / −1 | druh `subscription` + odkaz u krypto vratky |
+| `admin_open_refunds` | +21 / −1 | druh `subscription` (částky: celá vratka, část kryptem, zbytek převodem) + odkaz u krypto vratky |
 | `apply_booking_change_light`, `apply_booking_changes` | +11 / 0 | směrování výpůjčky z předplatného, zámek po předvyplnění |
 | `auto_activate_reserved_bookings` | +14 / 0 | noční aktivace předvyplněné a nepodepsané |
 | `cancel_booking_tracked` | +35 / −4 | storno 100 %, pauza, systémové storno |

@@ -39,7 +39,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_svc boolean := COALESCE(auth.role() = 'service_role', false); v_admin boolean := public.is_admin();
   b bookings; v_os date; v_oe date; v_a_end date; v_full boolean; v_cnt int; v_chk jsonb; v_r jsonb;
-  v_x int; v_xb int; v_paid numeric; v_paid_b numeric; v_new_paid numeric := 0; v_net numeric; v_refund numeric := 0;
+  v_x int; v_xb int; v_w int; v_wb int; v_pb int; v_paid numeric; v_paid_b numeric; v_new_paid numeric := 0; v_net numeric; v_refund numeric := 0;
   v_new_id uuid; v_time time; v_ref text := NULLIF(btrim(COALESCE(p_payment_ref, '')), ''); v_done jsonb;
   v_url text; v_key text; v_email text; v_name text; v_moto text;
   v_rd boolean; v_rs numeric := 0; v_rx numeric := 0;       -- C5: odvoz na konci (podíl v delivery_fee / řádky booking_extras webu)
@@ -93,13 +93,15 @@ BEGIN
   -- placené dny navíc jsou poslední dny jízdy → přejdou na B (nejvýš délka B)
   v_x := COALESCE(b.subscription_extra_days, 0); v_paid := COALESCE(b.subscription_extra_paid, 0);
   v_xb := LEAST(v_x, v_oe - p_swap_date + 1);
-  v_paid_b := CASE WHEN v_x > 0 THEN round(v_paid * v_xb / v_x) ELSE 0 END;
+  -- z toho odpuštěné obsluhou (neplatí se) jdou s B přednostně; platí se jen zbytek
+  v_w := LEAST(GREATEST(COALESCE(b.subscription_extra_waived, 0), 0), v_x); v_wb := LEAST(v_w, v_xb); v_pb := v_xb - v_wb;
+  v_paid_b := CASE WHEN v_x - v_w > 0 THEN round(v_paid * v_pb / (v_x - v_w)) ELSE 0 END;
   -- pravidla tarifu pro B (motorka, pobočka, ŘP); jízda = řetěz s A
   v_chk := public._subscription_check(b.user_id, p_new_moto_id, p_swap_date, v_oe, NULL, 0, b.id);   -- dny navíc A se započtou přes řetěz
   IF NOT COALESCE((v_chk->>'ok')::boolean, false) THEN
     RETURN jsonb_build_object('success', false, 'error', v_chk->>'code', 'params', v_chk->'params');
   END IF;
-  IF v_xb > 0 THEN v_new_paid := COALESCE(public._moto_dayprice_sum(p_new_moto_id, v_oe - v_xb + 1, v_oe), 0); END IF;
+  IF v_pb > 0 THEN v_new_paid := COALESCE(public._moto_dayprice_sum(p_new_moto_id, v_oe - v_pb + 1, v_oe), 0); END IF;
   v_net := v_new_paid - v_paid_b;
   v_refund := GREATEST(0, -v_net);
   -- C5: odvoz na konci výpůjčky přejde na B (poplatek se jen přesune — součet A + B se nemění)
@@ -127,7 +129,7 @@ BEGIN
     return_method = CASE WHEN v_rd THEN 'store' ELSE return_method END,
     return_address = CASE WHEN v_rd THEN NULL ELSE return_address END,
     return_lat = CASE WHEN v_rd THEN NULL ELSE return_lat END, return_lng = CASE WHEN v_rd THEN NULL ELSE return_lng END,
-    subscription_extra_days = v_x - v_xb, subscription_extra_paid = v_paid - v_paid_b,
+    subscription_extra_days = v_x - v_xb, subscription_extra_paid = v_paid - v_paid_b, subscription_extra_waived = v_w - v_wb,
     subscription_list_price = public._moto_dayprice_sum(b.moto_id, v_os, v_a_end),
     modification_history = COALESCE(modification_history, '[]'::jsonb) || (jsonb_build_object('at', now(), 'type', 'moto_swap_shorten',
       'sub_swap', true, 'to_end', v_a_end, 'new_moto_id', p_new_moto_id, 'net', v_net, 'source', 'moto_swap', 'subscription', true,
@@ -137,7 +139,7 @@ BEGIN
   INSERT INTO bookings (user_id, moto_id, start_date, end_date, pickup_time, return_time, status, payment_status, payment_method,
     total_price, delivery_fee, extras_price, return_method, return_address, return_lat, return_lng,
     late_pickup_discount_amount, booking_source, continues_booking_id, notes, language,
-    subscription_id, subscription_list_price, subscription_extra_days, subscription_extra_paid,
+    subscription_id, subscription_list_price, subscription_extra_days, subscription_extra_paid, subscription_extra_waived,
     delivery_km_rate, delivery_base_fee, delivery_origin_branch_id, confirmed_at, modification_history)
   VALUES (b.user_id, p_new_moto_id, p_swap_date, v_oe, COALESCE(v_time, b.pickup_time), b.return_time, 'reserved', 'paid', 'subscription',
     v_paid_b + v_net + v_rs + v_rx, v_rs, v_rx,
@@ -145,7 +147,7 @@ BEGIN
     CASE WHEN v_rd THEN b.return_lat END, CASE WHEN v_rd THEN b.return_lng END,
     0, COALESCE(b.booking_source, 'web'), b.id,
     'Výměna motorky (předplatné) — navazuje na rezervaci ' || upper(right(b.id::text, 8)), b.language,
-    b.subscription_id, public._moto_dayprice_sum(p_new_moto_id, p_swap_date, v_oe), v_xb, v_paid_b + v_net,
+    b.subscription_id, public._moto_dayprice_sum(p_new_moto_id, p_swap_date, v_oe), v_xb, v_paid_b + v_net, v_wb,
     b.delivery_km_rate, b.delivery_base_fee, b.delivery_origin_branch_id, now(),
     jsonb_build_array(jsonb_build_object('at', now(), 'type', 'sub_swap', 'from_booking', b.id,
       'return_delivery_moved', v_rd, 'return_fee_moved', v_rs + v_rx)))
