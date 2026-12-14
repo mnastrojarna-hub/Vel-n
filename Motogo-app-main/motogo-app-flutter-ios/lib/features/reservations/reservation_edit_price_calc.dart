@@ -53,6 +53,9 @@ class EditPriceCalc {
   /// věrnost se nepřepočítávají (P11a §3.1); rozdíl termínu / motorky určuje
   /// server suchým během (`subscription_change_booking`) → [subQuoteNet]
   /// (kladný = doplatek dnů navíc, záporný = vratka placených dnů).
+  /// Storno zdarma předplatitele (P13 A1, `get_booking_cancel_terms`):
+  /// 100 % pro zkrácení / posun neaktivní rezervace; null = dnešní pásma.
+  final int? stornoOverride;
   final bool subscription;
   final double subQuoteNet;
 
@@ -83,6 +86,7 @@ class EditPriceCalc {
     this.loyaltyPercent = 0,
     this.subscription = false,
     this.subQuoteNet = 0,
+    this.stornoOverride,
   });
 
   static const _extraPrices = {'spolujezdec': 690.0, 'boty_ridic': 290.0, 'boty_spolujezdec': 290.0};
@@ -177,7 +181,7 @@ class EditPriceCalc {
   /// Storno % pro vratkovou část — server (_apply_booking_changes_core) ho
   /// počítá z NOVÉHO STARTU (v_fs), ne z konce. Vč. stropu po posunu termínu.
   int get stornoPercent =>
-      StornoCalc.effectiveRefundPercent(newStart ?? booking.startDate, booking);
+      stornoOverride ?? StornoCalc.effectiveRefundPercent(newStart ?? booking.startDate, booking);
 
   /// Late sleva nového rozsahu podle ceníku STARÉ motorky (bez ceníku se drží
   /// uložená hodnota — stejná pojistka jako [newLatePickup]).

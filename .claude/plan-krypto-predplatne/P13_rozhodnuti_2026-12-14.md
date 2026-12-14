@@ -206,3 +206,31 @@ F6. Návratové adresy, které web posílá edge funkcím a na které po návrat
     `status='active'` bez `overdue_since` a bez `open_orders`).
 F7. `process-payment` (`subscription_extra`) při odmítnutí změny vrací `code:'change_not_applicable'` + skutečný
     kód v `reason` — web čte `reason || code || error`. Totéž očekává u ostatních edge odpovědí.
+
+(zatím prázdné)
+
+### F-APP — appka, kolo 2 (2026-12-14)
+Vše NEPOVINNÉ: chybí-li klíč, appka se chová jako bez něj (nic se nerozbije).
+F-APP1. `get_my_subscription.revived_at` (date / timestamptz, jinak NULL) — kdy pozdní platba předplatné obnovila
+    (C2). Appka 30 dnů ukazuje kartu „Předplatné je obnovené“ (od kdy, do kdy běží).
+F-APP2. `get_my_subscription.open_orders[]` — vedle `order_id`, `amount` i `payment_method` ('bank' | 'crypto' |
+    'card') a `purpose` ('new' | 'renewal' | 'accelerated' | 'installments' | 'upgrade'). Podle nich appka
+    rozpracovanou objednávku dokončí správnou cestou (krypto = obrazovka krypto platby, převod = web, úhrady i
+    kartou přes `pay`); bez nich nabídne volbu způsobu platby.
+F-APP3. `get_my_subscription.last{status, plan_name, ended_at}` při `has_subscription:false` — text „Tvé předplatné
+    {tarif} skončilo {datum}“ + vysvětlení pozdní platby (C2) u `status='ended'`.
+F-APP4. `get_subscription_offer.free_cancel` (bool) — výhoda „storno zdarma“ v nabídce; chybí = `true` (A1 platí
+    pro všechny placené tarify), `false` ji skryje.
+F-APP5. `subscription-checkout` `pay` s `pay_method:'card'` bez otevřeného dokladu Stripe (zesplatněný zbytek,
+    další rok, dluh nekaretního předplatného) → karetní checkout objednávky; appka čte adresu jako
+    `checkout_url || pay_url || url` (R2 nález 2). Starší odpověď `nothing_to_pay` / `no_card_subscription` u
+    dlužné částky appka ukáže jako „platební stránka teď nejde otevřít“ s kroky Zkusit znovu / web.
+F-APP6. `subscription-checkout` `buy.consents` = `{contract, terms, early_start, monthly_card?}` (R2 nález 12b;
+    `monthly_card:true` jen u měsíčních splátek).
+F-APP7. Datum narození před koupí: appka (jako web) zapisuje `profiles.date_of_birth` přihlášeného zákazníka
+    přímým UPDATE vlastního řádku; server dál vrací `dob_required` / `underage`.
+F-APP8. `process-payment` `type:'extension'`: u výpůjčky z předplatného appka posílá výměnu motorky s doplatkem
+    jako `change:{_sub_swap:{m,d,t}}` (R2 nález 6), změnu termínu `change:{_sub_change:{s,e,m,t}}`; vždy i `source`.
+F-APP9. Edge `crypto-payment {action:'cancel', request_id}` → `{success:true}` | `{success:false, error, status}`
+    — appka jím ruší čekající krypto požadavek (i objednávky předplatného před platbou kartou, R2 nález 8b);
+    `not_found` a stav `cancelled` / `expired` bere jako zrušeno.

@@ -92,7 +92,10 @@ class _OfferState extends ConsumerState<SubscriptionOfferScreen> {
           plan: p,
           billing: _billing,
           highlight: p.code == 'standard',
-          onPick: p.soldOut || mine.isActive || mine.isPending
+          // Čekající (nezaplacené) předplatné nákup neblokuje — nová
+          // objednávka ho na serveru nahradí (žádná slepá ulička).
+          freeCancel: offer.freeCancel,
+          onPick: p.soldOut || (mine.has && !mine.isPending)
               ? null
               : () => context.push(kSubCheckoutRoute, extra: SubCheckoutArgs(p.code, _billing)),
         ));
@@ -101,7 +104,13 @@ class _OfferState extends ConsumerState<SubscriptionOfferScreen> {
     children.addAll([
       _Fold(title: tr.tr('subHowTitle'), lines: [tr.tr('subHow1'), tr.tr('subHow2'), tr.tr('subHow3')]),
       _Fold(title: tr.tr('subPauseTitle'), lines: [tr.tr('subPauseText')]),
-      _Fold(title: tr.tr('subGoodTitle'), lines: [tr.tr('subGood1'), tr.tr('subGood2'), tr.tr('subGood3'), tr.tr('subGood4')]),
+      _Fold(title: tr.tr('subGoodTitle'), lines: [
+        tr.tr('subGood1'),
+        tr.tr('subGood2'),
+        tr.tr('subGood3'),
+        tr.tr('subGood4'),
+        if (offer?.freeCancel ?? true) tr.tr('subFreeCancelText'),
+      ]),
       _Fold(
         title: tr.tr('subFaqTitle'),
         lines: [for (var i = 1; i <= kSubFaqCount; i++) '${tr.tr('subFaqQ$i')}\n${tr.tr('subFaqA$i')}'],
@@ -116,7 +125,9 @@ class _PlanCard extends StatelessWidget {
   final String billing;
   final bool highlight;
   final VoidCallback? onPick;
-  const _PlanCard({required this.plan, required this.billing, required this.highlight, required this.onPick});
+  final bool freeCancel;
+  const _PlanCard(
+      {required this.plan, required this.billing, required this.highlight, required this.onPick, this.freeCancel = true});
 
   @override
   Widget build(BuildContext context) {
@@ -141,6 +152,7 @@ class _PlanCard extends StatelessWidget {
         SubRow(tr.tr('subParamBranches'), branches),
         SubRow(tr.tr('subParamDelivery'), tr.trArgs('subKmRate', {'rate': plan.deliveryKmRate})),
         SubRow(tr.tr('subParamGear'), tr.tr('subGearIncluded')),
+        if (freeCancel) SubRow(tr.tr('subParamCancel'), tr.tr('subCancelFree')),
         const SizedBox(height: 10),
         if (plan.soldOut)
           SubText.meta(tr.tr('subSoldOut'))

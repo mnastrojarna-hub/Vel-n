@@ -98,6 +98,8 @@ class SubOffer {
   final int periodMonths;
   final int withdrawalDays;
   final bool czOnly;
+  /// Výhoda „storno zdarma“ (P13 A1) — skrytá jen když server pošle false.
+  final bool freeCancel;
   final List<SubPlan> plans;
   const SubOffer({
     this.salesOpen = false,
@@ -105,6 +107,7 @@ class SubOffer {
     this.periodMonths = 12,
     this.withdrawalDays = 14,
     this.czOnly = true,
+    this.freeCancel = true,
     this.plans = const [],
   });
 
@@ -119,6 +122,7 @@ class SubOffer {
       periodMonths: _int(j['period_months'], 12),
       withdrawalDays: _int(j['withdrawal_days'], 14),
       czOnly: j['cz_only'] != false,
+      freeCancel: j['free_cancel'] != false,
       plans: [
         for (final p in (j['plans'] is List ? j['plans'] as List : const []))
           if (SubPlan.fromJson(p) case final SubPlan plan) plan,
@@ -184,6 +188,17 @@ class MySubscription {
   final List<Map<String, dynamic>> bookings;
   /// Rozpracované objednávky k úhradě (převod / krypto, `open_orders[]`).
   final List<Map<String, dynamic>> openOrders;
+  /// Storno / zkrácení neaktivní rezervace se 100% vratkou (P13 A1).
+  final bool freeCancel;
+  /// Roční platbu jde pro další období převést na měsíční kartou (P13 A4).
+  final bool canSwitchMonthly;
+  /// Kanál platby dalšího období (`card` po přechodu na měsíční platbu).
+  final String? nextPayChannel;
+  /// Poslední (už neběžící) předplatné — `last{plan_name, ended_at, …}`.
+  final String? lastPlanName;
+  final DateTime? lastEndedAt;
+  /// Kdy pozdní platba předplatné obnovila (`revived_at`, P13 C2); null = ne.
+  final DateTime? revivedAt;
 
   const MySubscription({
     this.has = false,
@@ -227,6 +242,12 @@ class MySubscription {
     this.nextPossible,
     this.bookings = const [],
     this.openOrders = const [],
+    this.freeCancel = false,
+    this.canSwitchMonthly = false,
+    this.nextPayChannel,
+    this.lastPlanName,
+    this.lastEndedAt,
+    this.revivedAt,
   });
 
   static const none = MySubscription();
@@ -235,7 +256,13 @@ class MySubscription {
     final j = _map(raw);
     if (j.isEmpty || j['success'] == false) return none;
     if (!_bool(j['has_subscription'])) {
-      return MySubscription(salesOpen: _bool(j['sales_open']), lastStatus: _str(_map(j['last'])['status']));
+      final last = _map(j['last']);
+      return MySubscription(
+        salesOpen: _bool(j['sales_open']),
+        lastStatus: _str(last['status']),
+        lastPlanName: _str(last['plan_name']),
+        lastEndedAt: _date(last['ended_at']),
+      );
     }
     final ren = _map(j['renewal']);
     final wd = _map(j['withdrawal']);
@@ -281,6 +308,10 @@ class MySubscription {
       nextPossible: _date(j['next_possible_date']),
       bookings: _maps(j['bookings']),
       openOrders: _maps(j['open_orders']),
+      freeCancel: _bool(j['free_cancel']),
+      canSwitchMonthly: _bool(j['can_switch_monthly']),
+      nextPayChannel: _str(j['next_pay_channel']),
+      revivedAt: _date(j['revived_at']),
     );
   }
 
@@ -292,6 +323,16 @@ class MySubscription {
   bool get isSuspended => has && (status == 'suspended' || status == 'defaulted');
   bool get isAnnual => billing == 'annual';
   bool get isCard => payChannel == 'card';
+
+  /// Další období už poběží na měsíční splátky kartou (po `switch_monthly`).
+  bool get switchedMonthly => nextBilling == 'monthly' && nextPayChannel == 'card' && isAnnual;
+
+  /// Předplatné nedávno obnovila pozdní platba (hláška 30 dnů od obnovení).
+  bool revivedRecently([DateTime? now]) =>
+      has && revivedAt != null && (now ?? DateTime.now()).difference(revivedAt!).inDays.abs() <= 30;
+
+  /// Je co platit hned (dluh po splatnosti / zesplatnění).
+  bool get hasDebt => debtOpen > 0 || overdueSince != null;
 
   /// Sleva na dopravu platí jen u AKTIVNÍHO předplatného (P11b §3.7).
   bool get deliveryDiscount => isActive && deliveryKmRate < 40;
@@ -366,6 +407,13 @@ class SubResult {
   DateTime? get nextPossible => _date(data['next_possible_date']);
   List<Map<String, dynamic>> listOf(String k) =>
       [for (final e in (data[k] is List ? data[k] as List : const [])) if (e is Map) Map<String, dynamic>.from(e)];
+}
+
+/// Je zákazníkovi k [now] aspoň 18 let? (koupě předplatného, jako web)
+bool subIsAdult(DateTime dob, [DateTime? now]) {
+  final n = now ?? DateTime.now();
+  final limit = DateTime(n.year - 18, n.month, n.day);
+  return !DateTime(dob.year, dob.month, dob.day).isAfter(limit);
 }
 
 /// Cena strany dopravy se slevou předplatitele (P9 §2; zrcadlí server

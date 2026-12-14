@@ -62,7 +62,7 @@ SubRefusalInfo subRefusal(
     'price': money != null && params['extra_price'] is num ? money(params['extra_price'] as num) : '',
     'plan': params['plan'] ?? '',
     'group': params['required'] ?? '',
-    'until': _d(DateTime.tryParse('${params['ends_at'] ?? ''}')),
+    'until': _d(DateTime.tryParse('${params['ends_at'] ?? params['until'] ?? ''}')),
     'minutes': params['minutes'] ?? 10,
   };
   final regular = where == SubWhere.create ? SubNext.regular : SubNext.newRegular;
@@ -82,7 +82,7 @@ SubRefusalInfo subRefusal(
       final extra = params['extra_days'] is num && (params['extra_days'] as num) > 0 && params['extra_price'] is num;
       next = where == SubWhere.edit
           ? [if (extra) SubNext.payExtra, SubNext.upgrade, SubNext.otherDates]
-          : [SubNext.shorten, SubNext.upgrade, regular];
+          : [if (extra) SubNext.payExtra, SubNext.shorten, SubNext.upgrade, regular];
     case 'sub_branch':
       key = c;
       next = [SubNext.upgrade, SubNext.otherMoto, regular];
@@ -128,13 +128,28 @@ SubRefusalInfo subRefusal(
     case 'sub_chain_locked':
     case 'no_change':
     case 'trailer_staffed_only':
-    case 'wrong_status':
     case 'invalid_range':
-    case 'sub_not_revived':
-    case 'sub_no_payment_needed':
     case 'paid_mismatch':
       key = c;
-      next = [SubNext.otherDates];
+      next = [SubNext.otherDates, SubNext.myReservations];
+    case 'wrong_status':
+      key = c;
+      next = [SubNext.otherDates, SubNext.myReservations, SubNext.manage];
+    case 'swap_date_out_of_range':
+      key = 'invalid_range';
+      next = [SubNext.otherDates, SubNext.myReservations];
+    case 'invalid_new_moto':
+    case 'moto_not_found':
+      key = 'sub_moto_unavailable';
+      next = [SubNext.otherMoto, SubNext.otherDates];
+    case 'sub_no_payment_needed':
+      key = c;
+      next = [SubNext.retry, SubNext.otherDates, SubNext.myReservations];
+    case 'sub_not_revived':
+      // Pozdní platba k předplatnému, které už obnovit nejde (P13 C2) —
+      // peníze se vrací; dál nové předplatné, nebo běžná cena.
+      key = c;
+      next = [SubNext.buy, regular];
     case 'forbidden':
     case 'not_found':
     case 'not_subscription':
@@ -143,15 +158,118 @@ SubRefusalInfo subRefusal(
     case 'sub_two_steps':
       key = c;
       next = [SubNext.datesFirst];
+    case 'unauthenticated':
+    case 'auth_required':
+      key = 'sub_session';
+      next = [SubNext.retry, SubNext.profile];
+    case 'already_subscribed':
+      key = c;
+      next = [SubNext.manage];
+    case 'plan_unavailable':
+    case 'sold_out':
+      key = 'plan_unavailable';
+      next = [SubNext.buy, SubNext.manage];
+    case 'monthly_card_only':
+      key = c;
+      next = [SubNext.retry, SubNext.manage];
+    case 'dob_required':
+      key = c;
+      next = [SubNext.profile];
+    case 'underage':
+    case 'blocked':
+    case 'not_applicable':
+      key = c;
+      next = [SubNext.newRegular];
+    case 'active_subscription':
+      // Smazání účtu s běžícím předplatným (R2 12c).
+      key = c;
+      next = [SubNext.manage];
+    case 'invalid_input':
+    case 'invalid_json':
+    case 'unknown_action':
+    case 'missing_identifier':
+      // Appka poslala něco, co server nezná (starší verze appky).
+      key = 'sub_invalid';
+      next = [SubNext.retry, SubNext.web];
+    case 'consents_required':
+    case 'bank_account_required':
+    case 'use_card':
+      key = c;
+      next = [SubNext.retry, SubNext.manage];
+    case 'nothing_to_pay':
+    case 'no_debt':
+    case 'renewal_already_paid':
+      key = 'nothing_to_pay';
+      next = [SubNext.manage];
+    case 'no_card_subscription':
+      key = c;
+      next = [SubNext.retry, SubNext.web];
+    case 'not_upgrade':
+    case 'already_started':
+    case 'withdrawal_expired':
+      key = c;
+      next = [SubNext.manage, SubNext.myReservations];
+    case 'not_annual':
+    case 'already_monthly':
+      key = 'sub_switch_done';
+      next = [SubNext.manage];
+    case 'stripe_customer_failed':
+    case 'no_stripe_customer':
+    case 'stripe_subscription_missing':
+    case 'stripe_unavailable':
+      key = 'sub_card_unavailable';
+      next = [SubNext.retry, SubNext.web];
+    case 'crypto_unavailable':
+    case 'crypto_not_allowed':
+    case 'crypto_flow_unsupported':
+    case 'asset_disabled':
+    case 'rate_stale':
+    case 'below_minimum':
+    case 'no_free_amount':
+    case 'no_free_address':
+      key = 'sub_crypto_unavailable';
+      next = [SubNext.retry, SubNext.web];
+    case 'sub_use_subscription_change':
+    case 'sub_change_not_allowed':
+      key = 'sub_use_subscription_change';
+      next = [SubNext.otherDates, SubNext.myReservations];
+    case 'stale_booking':
+      key = c;
+      next = [SubNext.retry, SubNext.myReservations];
+    case 'cancelled_by_staff':
+      key = c;
+      next = [regular, SubNext.myReservations];
     case 'network':
       key = 'network';
       next = [SubNext.retry];
     default:
+      // Neznámý / technický kód (chybí SQL nebo edge, `internal_error`,
+      // `subscription_unavailable`, `unknown_action`, `validation_unavailable`).
       key = 'unavailable';
       next = [SubNext.retry, SubNext.web];
   }
   return SubRefusalInfo(c, tr('subWhy_$key', args), tr('subHow_$key', args), next);
 }
+
+/// Kódy serveru, které hláška zná (testy: každý má PROČ, JAK a krok).
+const kSubKnownCodes = <String>{
+  'sub_pause', 'sub_pause_between', 'sub_max_future', 'sub_too_long', 'sub_branch', 'sub_moto_unavailable',
+  'sub_conflict', 'sub_payment_overdue', 'sub_card_failed', 'sub_not_started', 'sub_outside_validity', 'sub_none',
+  'sub_ended', 'sub_pending', 'sub_license', 'self_service_no_delivery', 'outside_cz', 'payment_in_progress',
+  'sales_closed', 'active_start_locked', 'active_moto_locked', 'active_pickup_time_locked', 'sub_chain_locked',
+  'no_change', 'trailer_staffed_only', 'wrong_status', 'invalid_range', 'sub_not_revived', 'sub_no_payment_needed',
+  'paid_mismatch', 'forbidden', 'not_found', 'not_subscription', 'sub_two_steps', 'network', 'unavailable',
+  'swap_date_out_of_range', 'invalid_new_moto', 'moto_not_found', 'unauthenticated', 'auth_required',
+  'already_subscribed', 'plan_unavailable', 'sold_out', 'monthly_card_only', 'dob_required', 'underage', 'blocked',
+  'not_applicable', 'consents_required', 'bank_account_required', 'use_card', 'nothing_to_pay', 'no_debt',
+  'renewal_already_paid', 'no_card_subscription', 'not_upgrade', 'already_started', 'withdrawal_expired',
+  'not_annual', 'already_monthly', 'stripe_customer_failed', 'no_stripe_customer', 'stripe_subscription_missing',
+  'stripe_unavailable', 'crypto_unavailable', 'crypto_not_allowed', 'crypto_flow_unsupported', 'asset_disabled',
+  'rate_stale', 'below_minimum', 'no_free_amount', 'no_free_address', 'sub_use_subscription_change',
+  'sub_change_not_allowed', 'stale_booking', 'cancelled_by_staff', 'internal_error', 'subscription_unavailable',
+  'unknown_action', 'validation_unavailable', 'invalid_input', 'invalid_json', 'order_not_found', 'failed',
+  'active_subscription', 'missing_identifier',
+};
 
 /// Kód z odpovědi RPC (chyba nebo neúspěšná kontrola).
 String? subCodeOf(SubResult r) => r.error ?? (r.flag('ok') ? null : r.str('code'));

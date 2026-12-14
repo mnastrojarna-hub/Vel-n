@@ -110,7 +110,7 @@ const Map<String, Map<String, String>> translationsExt71SubUkB = {
     'subWithdrawTitle': 'Відмовитися від договору?',
     'subWithdrawText': 'Сплачено {paid}. За {days} днів користування платиш {used}, повернемо {refund}.',
     'subWithdrawBookings': 'Майбутні оренди за передплатою буде скасовано: {n}.',
-    'subWithdrawCrypto': 'Адресу для повернення в криптовалюті вкажеш на сайті, в керуванні передплатою.',
+    'subWithdrawCrypto': 'Посилання для введення адреси повернення в криптовалюті надійде електронною поштою.',
     'subWithdrawAccount': 'Рахунок для повернення',
     'subWithdrawAccountMissing': 'Вкажи рахунок, на який повернемо гроші.',
     'subWithdrawGo': 'Відмовитися',

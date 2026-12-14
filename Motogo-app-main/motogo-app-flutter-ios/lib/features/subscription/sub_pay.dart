@@ -7,21 +7,17 @@ import '../../core/i18n/i18n_provider.dart';
 import '../../core/router.dart' show Routes;
 import '../../core/web_links.dart';
 import '../auth/widgets/toast_helper.dart';
-import '../payment/crypto/crypto_api.dart';
-import '../payment/crypto/crypto_asset_sheet.dart';
-import '../payment/crypto/crypto_models.dart';
-import '../payment/crypto/crypto_pay_vm.dart';
-import '../payment/crypto/crypto_provider.dart';
 import 'subscription_models.dart';
 import 'subscription_provider.dart';
 import 'subscription_refusal.dart';
 import 'subscription_refusal_view.dart';
 import 'subscription_routes.dart';
 
-// Platby předplatného z appky (P3 §2): karta = zabezpečená stránka Stripe
-// (adresu vrací edge `subscription-checkout` / `subscription-manage`, stejně
-// jako `setupNewCard`), krypto = stávající obrazovka platby kryptem
-// (objednávka předplatného jako objednávka e-shopu), převod jen na webu.
+// Platby předplatného z appky (P3 §2, P13 A5): karta = zabezpečená stránka
+// Stripe (adresu vrací edge `subscription-checkout`), krypto = stávající
+// obrazovka platby kryptem (`sub_pay_methods.dart`), převod jen na webu.
+// Nic nesmí uvíznout: každá akce má zámek proti dvojímu klepnutí, každé
+// zamítnutí důvod + další krok + Zpět (P10 §5).
 
 /// Otevře adresu mimo appku (Stripe / web). false = nešlo otevřít.
 Future<bool> subOpenUrl(String url) async {
@@ -41,97 +37,109 @@ String subWebUrl(BuildContext context, String path) {
   return q < 0 ? '$home$path' : '${home.substring(0, q)}$path${home.substring(q)}';
 }
 
-/// Zamítnutí akce předplatného: PROČ + JAK + další krok + Zpět (P10 §5).
-void subShowRefusal(BuildContext context, SubResult r, {VoidCallback? onRetry}) {
-  showSubRefusalSheet(
-    context,
-    (sheet) => SubRefusalCard.of(sheet,
-        code: r.error,
-        params: r.params,
-        nextPossible: r.nextPossible,
-        where: SubWhere.edit,
-        on: {
-          if (onRetry != null)
-            SubNext.retry: () {
-              Navigator.of(sheet).pop();
-              onRetry();
-            },
-          SubNext.web: () {
-            Navigator.of(sheet).pop();
-            subOpenUrl(subWebUrl(context, kSubWebManagePath));
-          },
-          SubNext.manage: () {
-            Navigator.of(sheet).pop();
-            context.push(kSubManageRoute);
-          },
-          SubNext.myReservations: () {
-            Navigator.of(sheet).pop();
-            context.go(Routes.reservations);
-          },
-        },
-        onBack: () => Navigator.of(sheet).pop()),
-  );
+/// Právě běží akce předplatného (volání serveru) — tlačítka správy počkají.
+final subBusyProvider = StateProvider<bool>((_) => false);
+
+bool _subBusy = false;
+
+void _setBusy(WidgetRef ref, bool v) {
+  try {
+    ref.read(subBusyProvider.notifier).state = v;
+  } catch (_) {/* obrazovka už neexistuje */}
 }
 
-/// Výsledek karetní akce: adresa Stripe → otevřít (po návratu se stav
-/// načte znovu), jinak hotovo (server zapsal sám).
-Future<void> subFinishCard(BuildContext context, WidgetRef ref, SubResult r, {VoidCallback? onRetry}) async {
+/// Jedno volání serveru naráz (dvojí klepnutí na „Zaplatit“, souběh dvou
+/// akcí). null = jiná akce ještě běží → druhé klepnutí se zahodí.
+Future<T?> subOnce<T extends Object>(WidgetRef ref, Future<T> Function() run) async {
+  if (_subBusy) return null;
+  _subBusy = true;
+  _setBusy(ref, true);
+  try {
+    return await run();
+  } finally {
+    _subBusy = false;
+    _setBusy(ref, false);
+  }
+}
+
+String _location(BuildContext context) {
+  try {
+    return GoRouterState.of(context).matchedLocation;
+  } catch (_) {
+    return '';
+  }
+}
+
+/// Zamítnutí akce předplatného: PROČ + JAK + další krok + Zpět (P10 §5).
+/// Každý krok, který hláška nabízí, tu má akci — žádná slepá ulička.
+void subShowRefusal(BuildContext context, SubResult r,
+    {VoidCallback? onRetry, SubWhere where = SubWhere.edit}) {
+  final here = _location(context);
+  void to(String route) {
+    if (here != route) context.push(route);
+  }
+
+  showSubRefusalSheet(context, (sheet) {
+    VoidCallback step(VoidCallback f) => () {
+          Navigator.of(sheet).pop();
+          f();
+        };
+    return SubRefusalCard.of(sheet,
+        code: subCodeOf(r) ?? r.error,
+        params: r.params,
+        nextPossible: r.nextPossible,
+        where: where,
+        on: {
+          if (onRetry != null) SubNext.retry: step(onRetry),
+          SubNext.web: step(() => subOpenUrl(subWebUrl(context, kSubWebManagePath))),
+          SubNext.manage: step(() => to(kSubManageRoute)),
+          SubNext.upgrade: step(() => to(kSubManageRoute)),
+          SubNext.startNow: step(() => to(kSubManageRoute)),
+          SubNext.buy: step(() => to(kSubOfferRoute)),
+          SubNext.profile: step(() => context.push(Routes.profile)),
+          SubNext.myReservations: step(() => context.go(Routes.reservations)),
+          SubNext.regular: step(() => context.go(Routes.search)),
+          SubNext.newRegular: step(() => context.go(Routes.search)),
+          SubNext.otherMoto: step(() => context.go(Routes.search)),
+        },
+        onBack: () => Navigator.of(sheet).pop());
+  });
+}
+
+/// Adresa platební stránky z odpovědi edge (`checkout_url` u koupě a
+/// přechodu na měsíční platbu, `pay_url` u úhrad a vyššího tarifu, `url`
+/// u portálu karty).
+String? subPayUrl(SubResult r) {
+  for (final k in const ['checkout_url', 'pay_url', 'url']) {
+    final u = r.str(k);
+    if (u != null && u.isNotEmpty) return u;
+  }
+  return null;
+}
+
+/// Výsledek karetní akce: adresa Stripe → otevřít (po návratu do appky se
+/// stav načte znovu; nedokončená platba nic nemění a jde zopakovat), jinak
+/// hotovo (server zapsal sám). true = akce proběhla / stránka se otevřela.
+Future<bool> subFinishCard(BuildContext context, WidgetRef ref, SubResult r,
+    {VoidCallback? onRetry, SubWhere where = SubWhere.edit}) async {
   final tr = t(context);
   if (!r.success) {
-    subShowRefusal(context, r, onRetry: onRetry);
-    return;
+    subShowRefusal(context, r, onRetry: onRetry, where: where);
+    return false;
   }
-  final url = r.str('url') ?? r.str('checkout_url') ?? r.str('pay_url');
-  if (url != null && url.isNotEmpty) {
-    final ok = await subOpenUrl(url);
-    if (!context.mounted) return;
+  final url = subPayUrl(r);
+  var ok = true;
+  if (url != null) {
+    ok = await subOpenUrl(url);
+    if (!context.mounted) return ok;
     showMotoGoToast(context,
         icon: ok ? '🔒' : '⚠️',
         title: tr.tr(ok ? 'subStripeOpened' : 'subStripeFail'),
-        message: ok ? tr.tr('subStripeOpenedNote') : '',
+        message: ok ? tr.tr('subStripeOpenedNote') : tr.tr('subHow_sub_card_unavailable'),
         duration: const Duration(seconds: 5));
   } else {
     showMotoGoToast(context, icon: '✅', title: tr.tr('subDone'));
   }
   ref.invalidate(mySubscriptionProvider);
-}
-
-/// Krypto: volba mince (nabídka kanálu `get_crypto_payment_options`).
-Future<CryptoAsset?> subPickAsset(BuildContext context, WidgetRef ref, num amount) async {
-  final o = await ref.read(cryptoOptionsProvider.future);
-  if (!context.mounted) return null;
-  if (!o.allows(amount)) {
-    subShowRefusal(context, const SubResult(success: false, error: 'unavailable'));
-    return null;
-  }
-  return pickCryptoAsset(context, o.assets);
-}
-
-/// Krypto: z odpovědi serveru (požadavek, nebo objednávka k úhradě) otevře
-/// obrazovku platby kryptem. Server po zaplacení zapíše vše sám.
-Future<void> subPayCrypto(BuildContext context, WidgetRef ref, SubResult r, CryptoAsset asset,
-    {required String title}) async {
-  if (!r.success) {
-    subShowRefusal(context, r);
-    return;
-  }
-  var req = CryptoRequest.fromJson(r.data['request'] ?? r.data['crypto']);
-  final orderId = r.str('order_id');
-  if (req == null && orderId != null) {
-    final c = await CryptoApi.createShop(
-        orderId: orderId, amount: r.numOf('amount'), asset: asset.code, locale: t(context).lang);
-    if (!context.mounted) return;
-    req = c.request;
-    if (req == null) {
-      subShowRefusal(context, SubResult(success: false, error: c.network ? 'network' : 'unavailable'));
-      return;
-    }
-  }
-  if (req == null) {
-    subShowRefusal(context, const SubResult(success: false, error: 'unavailable'));
-    return;
-  }
-  await context.push<CryptoPayResult>(Routes.cryptoPay,
-      extra: CryptoPayArgs(request: req, title: title, allowCard: false));
-  ref.invalidate(mySubscriptionProvider);
+  return ok;
 }

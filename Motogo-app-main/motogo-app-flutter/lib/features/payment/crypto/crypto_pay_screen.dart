@@ -123,12 +123,23 @@ class _CryptoPayScreenState extends State<CryptoPayScreen> with WidgetsBindingOb
     setState(() => _busy = true);
     // Čekající požadavek zrušit (adresa se dál sleduje — pozdní platba se
     // najde a vrátí). Rozjetý (peníze už dorazily) zrušit nejde → zůstat.
-    if (_req.state == CryptoState.pending) await CryptoApi.cancel(_req.id);
+    var cancelled = true;
+    if (_req.state == CryptoState.pending) {
+      cancelled = await CryptoApi.cancel(_req.id) || await CryptoApi.cancel(_req.id);
+    }
     if (!mounted) return;
     setState(() => _busy = false);
     await _refresh();
     if (!mounted || _done) return;
     if (_req.state == CryptoState.detected) return;
+    // Požadavek se nepodařilo zrušit a dál čeká → kartou až po zrušení
+    // (jinak hrozí dvojí platba, R2 8b). Zákazník to zkusí znovu, zaplatí
+    // kryptoměnou, nebo obrazovku zavře — nic neuvízne.
+    if (!cancelled && _req.state == CryptoState.pending) {
+      final tr = t(context);
+      showMotoGoToast(context, icon: '⚠️', title: tr.tr('cryptoCancelFailTitle'), message: tr.tr('cryptoCancelFail'));
+      return;
+    }
     _finish(CryptoPayExit.card);
   }
 

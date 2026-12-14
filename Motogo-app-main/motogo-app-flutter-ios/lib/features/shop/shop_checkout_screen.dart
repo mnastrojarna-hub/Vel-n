@@ -492,6 +492,7 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
                 .join(',')
             : null,
         language: ref.read(localeProvider).languageCode,
+        paymentMethod: crypto != null ? 'crypto' : 'card',
       );
       if (!mounted) return;
       final id = order.orderId;

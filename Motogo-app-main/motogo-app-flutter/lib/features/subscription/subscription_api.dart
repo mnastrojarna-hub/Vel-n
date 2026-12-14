@@ -8,23 +8,35 @@ import '../../core/supabase_client.dart';
 import '../payment/crypto/crypto_api.dart' show cryptoSource;
 import '../payment/net_error.dart' show isNetworkError;
 import 'subscription_models.dart';
+import 'subscription_terms.dart';
 
-/// Volání serveru pro MotoGo24 Předplatné (kontrakt `P12b_sql_api_rpc.md`).
-/// Dokud SQL / edge neexistují, každá chyba = „není k dispozici“ a appka se
-/// chová jako dnes (nic nového neukáže). Kanál `app` / `app_ios` řídí
-/// přepínače `subscription_app` / `subscription_app_ios` na serveru.
+/// Volání serveru pro MotoGo24 Předplatné (kontrakt `P12b_sql_api_rpc.md`
+/// + `P13_rozhodnuti_2026-12-14.md`). Dokud SQL / edge neexistují, každá
+/// chyba = „není k dispozici“ a appka se chová jako dnes (nic nového
+/// neukáže). Kanál `app` / `app_ios` řídí přepínače na serveru.
 class SubscriptionApi {
   SubscriptionApi._();
 
   static const _rpcTimeout = Duration(seconds: 15);
   static const _edgeTimeout = Duration(seconds: 30);
+  static const _fn = 'subscription-checkout';
+
+  /// Testy: náhrada sítě (edge `fn` + tělo / RPC `fn` + parametry).
+  @visibleForTesting
+  static Future<SubResult> Function(String fn, Map<String, dynamic> body)? edgeHook;
+  @visibleForTesting
+  static Future<Object?> Function(String fn, Map<String, dynamic>? params)? rpcHook;
+
+  static Future<Object?> _call(String fn, [Map<String, dynamic>? params]) {
+    final hook = rpcHook;
+    if (hook != null) return hook(fn, params);
+    return MotoGoSupabase.client.rpc(fn, params: params).timeout(_rpcTimeout);
+  }
 
   /// Nabídka tarifů. Chybí RPC / síť → [SubOffer.empty] (nic se neukáže).
   static Future<SubOffer> offer() async {
     try {
-      final r = await MotoGoSupabase.client
-          .rpc('get_subscription_offer', params: {'p_source': cryptoSource()}).timeout(_rpcTimeout);
-      return SubOffer.fromJson(r);
+      return SubOffer.fromJson(await _call('get_subscription_offer', {'p_source': cryptoSource()}));
     } catch (e) {
       debugPrint('[Sub] offer: $e');
       return SubOffer.empty;
@@ -33,11 +45,9 @@ class SubscriptionApi {
 
   /// Stav předplatného přihlášeného zákazníka. Chyba → bez předplatného.
   static Future<MySubscription> mine() async {
-    if (MotoGoSupabase.currentUser == null) return MySubscription.none;
+    if (rpcHook == null && MotoGoSupabase.currentUser == null) return MySubscription.none;
     try {
-      final r = await MotoGoSupabase.client
-          .rpc('get_my_subscription', params: {'p_source': cryptoSource()}).timeout(_rpcTimeout);
-      return MySubscription.fromJson(r);
+      return MySubscription.fromJson(await _call('get_my_subscription', {'p_source': cryptoSource()}));
     } catch (e) {
       debugPrint('[Sub] mine: $e');
       return MySubscription.none;
@@ -47,12 +57,12 @@ class SubscriptionApi {
   /// Kontrola pravidel tarifu pro termín (null = nevíme — síť / chybí RPC).
   static Future<SubCheck?> check(String motoId, DateTime start, DateTime end, {String? excludeBookingId}) async {
     try {
-      final r = await MotoGoSupabase.client.rpc('subscription_check_booking', params: {
+      final r = await _call('subscription_check_booking', {
         'p_moto_id': motoId,
         'p_start': subDay(start),
         'p_end': subDay(end),
         if (excludeBookingId != null) 'p_exclude_booking_id': excludeBookingId,
-      }).timeout(_rpcTimeout);
+      });
       return SubCheck.fromJson(r);
     } catch (e) {
       debugPrint('[Sub] check: $e');
@@ -60,10 +70,20 @@ class SubscriptionApi {
     }
   }
 
+  /// Podmínky storna / zkrácení rezervace (P13 B2). null = RPC chybí / síť
+  /// → appka počítá procento jako dnes (`StornoCalc`).
+  static Future<CancelTerms?> cancelTerms(String bookingId) async {
+    try {
+      return CancelTerms.fromJson(await _call('get_booking_cancel_terms', {'p_booking_id': bookingId}));
+    } catch (e) {
+      debugPrint('[Sub] cancelTerms: $e');
+      return null;
+    }
+  }
+
   static Future<SubResult> rpc(String fn, [Map<String, dynamic>? params]) async {
     try {
-      final r = await MotoGoSupabase.client.rpc(fn, params: params).timeout(_rpcTimeout);
-      return SubResult.fromJson(r);
+      return SubResult.fromJson(await _call(fn, params));
     } on TimeoutException {
       return SubResult.offline;
     } catch (e) {
@@ -109,15 +129,39 @@ class SubscriptionApi {
   static Future<SubResult> withdraw({String? bankAccount}) =>
       rpc('subscription_withdraw', {'p_bank_account': bankAccount});
 
-  /// Objednávka k úhradě kryptem (roční / obnovení / upgrade / dluh).
-  static Future<SubResult> createOrder(String id, String purpose, {String? plan}) => rpc(
-      'subscription_create_order', {'p_id': id, 'p_purpose': purpose, 'p_plan': plan, 'p_payment_method': 'crypto'});
-
   static Future<SubResult> conflictToCommercial(String bookingId) =>
       rpc('subscription_conflict_to_commercial', {'p_booking_id': bookingId});
 
-  /// Koupě: edge `subscription-checkout` (karta → URL Stripe; krypto →
-  /// požadavek / objednávka). Chybí funkce → `unavailable`.
+  /// Datum narození do profilu před koupí (předplatné je od 18 let; stejně
+  /// jako web zapisuje `profiles.date_of_birth` přihlášeného zákazníka).
+  static Future<SubResult> saveDob(DateTime dob) async {
+    final hook = rpcHook;
+    try {
+      if (hook != null) {
+        await hook('profiles.date_of_birth', {'date_of_birth': subDay(dob)});
+        return const SubResult(success: true);
+      }
+      final uid = MotoGoSupabase.currentUser?.id;
+      if (uid == null) return const SubResult(success: false, error: 'unauthenticated');
+      await MotoGoSupabase.client
+          .from('profiles')
+          .update({'date_of_birth': subDay(dob)})
+          .eq('id', uid)
+          .timeout(_rpcTimeout);
+      return const SubResult(success: true);
+    } on TimeoutException {
+      return SubResult.offline;
+    } catch (e) {
+      debugPrint('[Sub] dob: $e');
+      return isNetworkError(e) ? SubResult.offline : SubResult.missing;
+    }
+  }
+
+  static Map<String, dynamic> _base(String action, String locale) =>
+      {'action': action, 'locale': locale, 'source': cryptoSource()};
+
+  /// Koupě: edge `subscription-checkout` akce `buy` (karta → `checkout_url`
+  /// Stripe; krypto → objednávka + požadavek). Chybí funkce → `unavailable`.
   static Future<SubResult> checkout({
     required String plan,
     required String billing,
@@ -126,35 +170,67 @@ class SubscriptionApi {
     required String locale,
     required bool earlyStart,
   }) =>
-      edge('subscription-checkout', {
-        'action': 'buy',
+      edge(_fn, {
+        ..._base('buy', locale),
         'plan': plan,
         'billing': billing,
         'pay_method': payMethod,
         if (asset != null) 'asset': asset,
-        'locale': locale,
-        'source': cryptoSource(),
-        'consents': {'contract': true, 'terms': true, 'early_start': earlyStart, if (billing == 'monthly') 'recurring': true},
+        // Klíče souhlasů sjednocené s webem (R2 12b).
+        'consents': {'contract': true, 'terms': true, 'early_start': earlyStart, if (billing == 'monthly') 'monthly_card': true},
       });
 
-  /// Správa přes Stripe (edge `subscription-checkout`: portal, upgrade,
-  /// pay — dlužná splátka `pay_due` = purpose installments, zbývající cena
-  /// `pay_accelerated` = purpose accelerated).
-  static Future<SubResult> manage(String action, [Map<String, dynamic>? extra]) {
-    final body = <String, dynamic>{'action': action, 'source': cryptoSource(), ...?extra};
-    if (action == 'pay_due' || action == 'pay_accelerated') {
-      body
-        ..['action'] = 'pay'
-        ..['pay_method'] = 'card'
-        ..['purpose'] = action == 'pay_due' ? 'installments' : 'accelerated';
+  /// Jednorázová úhrada (P13 B5): [purpose] `installments` (dlužné splátky)
+  /// / `accelerated` (zbývající cena) / `renewal` (další rok); [method]
+  /// `card` → `pay_url` / `checkout_url`, `crypto` → objednávka + požadavek.
+  static Future<SubResult> pay(String purpose, {required String method, String? asset, required String locale}) =>
+      edge(_fn, {
+        ..._base('pay', locale),
+        'purpose': purpose,
+        'pay_method': method,
+        if (asset != null) 'asset': asset,
+      });
+
+  /// Vyšší tarif (platí hned): karta → `pay_url` (nebo strženo rovnou),
+  /// krypto → objednávka + požadavek.
+  static Future<SubResult> upgrade(String plan, {required String method, String? asset, required String locale}) =>
+      edge(_fn, {
+        ..._base('upgrade', locale),
+        'plan': plan,
+        'pay_method': method,
+        if (asset != null) 'asset': asset,
+      });
+
+  /// Stripe zákaznický portál (výměna karty) → `url`.
+  static Future<SubResult> portal({required String locale}) => edge(_fn, _base('portal', locale));
+
+  /// Přechod roční → měsíční platba kartou od dalšího období (P13 B3) →
+  /// `checkout_url` (zadání karty; první splátka první den dalšího období).
+  static Future<SubResult> switchMonthly({required String locale}) => edge(_fn, _base('switch_monthly', locale));
+
+  /// Odpověď edge funkce → [SubResult] (čistá funkce, testy). 404 / ne-JSON
+  /// = funkce chybí; 401 = vypršelé přihlášení (`unauthenticated`).
+  static SubResult edgeResult(int status, String body) {
+    if (status == 404) return SubResult.missing;
+    Object? data;
+    try {
+      data = jsonDecode(body);
+    } catch (_) {
+      return status == 401 ? const SubResult(success: false, error: 'unauthenticated') : SubResult.missing;
     }
-    return edge('subscription-checkout', body);
+    if (data is! Map) return SubResult.missing;
+    final m = Map<String, dynamic>.from(data);
+    if (status == 401) m['error'] = 'unauthenticated';
+    if (m['error'] == null && status >= 400) m['error'] = m['code'] ?? 'unavailable';
+    if (m['success'] == null && m['error'] == null) m['success'] = true;
+    return SubResult.fromJson(m);
   }
 
   static Future<SubResult> edge(String fn, Map<String, dynamic> body) async {
+    final hook = edgeHook;
+    if (hook != null) return hook(fn, body);
     try {
-      final token = MotoGoSupabase.currentSession?.accessToken;
-      final res = await http
+      Future<http.Response> send(String? token) => http
           .post(
             Uri.parse('${MotoGoSupabase.url}/functions/v1/$fn'),
             headers: {
@@ -165,23 +241,29 @@ class SubscriptionApi {
             body: jsonEncode(body),
           )
           .timeout(_edgeTimeout);
-      if (res.statusCode == 404) return SubResult.missing;
-      Object? data;
-      try {
-        data = jsonDecode(res.body);
-      } catch (_) {
-        return SubResult.missing;
+      // Vypršelé přihlášení: obnovit a zkusit jednou znovu (jako platby).
+      var token = MotoGoSupabase.currentSession?.accessToken;
+      if (MotoGoSupabase.currentSession?.isExpired ?? false) token = await _refresh() ?? token;
+      var res = await send(token);
+      if (res.statusCode == 401 && token != null) {
+        final again = await _refresh();
+        if (again != null) res = await send(again);
       }
-      if (data is! Map) return SubResult.missing;
-      final m = Map<String, dynamic>.from(data);
-      if (m['error'] == null && res.statusCode >= 400) m['error'] = m['code'] ?? 'unavailable';
-      if (m['success'] == null && m['error'] == null) m['success'] = true;
-      return SubResult.fromJson(m);
+      return edgeResult(res.statusCode, res.body);
     } on TimeoutException {
       return SubResult.offline;
     } catch (e) {
       debugPrint('[Sub] $fn: $e');
       return isNetworkError(e) ? SubResult.offline : SubResult.missing;
+    }
+  }
+
+  static Future<String?> _refresh() async {
+    try {
+      final r = await MotoGoSupabase.client.auth.refreshSession().timeout(const Duration(seconds: 20));
+      return r.session?.accessToken;
+    } catch (_) {
+      return null;
     }
   }
 }

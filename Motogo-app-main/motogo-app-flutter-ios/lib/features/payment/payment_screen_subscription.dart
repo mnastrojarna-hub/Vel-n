@@ -49,6 +49,10 @@ extension _PaymentSubscription on _PaymentScreenState {
       return true;
     }
     _subDone = true;
+    // „Doplatit dny navíc“ z formuláře → nabídne se hned po potvrzení.
+    final wish = subExtraWishFor(_subState, ref.read(bookingSubExtraProvider));
+    ref.read(subExtraAfterProvider.notifier).state = wish == null ? null : SubExtraAfter(id, wish);
+    ref.read(bookingSubExtraProvider.notifier).state = null;
     final total = r.numOf('total').toDouble();
     if (r.flag('confirmed') || r.str('payment_status') == 'paid') {
       // Server výpůjčku za 0 Kč rovnou potvrdil — žádná platba ani karta.

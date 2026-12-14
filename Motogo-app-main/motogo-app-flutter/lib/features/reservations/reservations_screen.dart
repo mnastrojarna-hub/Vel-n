@@ -13,6 +13,8 @@ import 'reservation_provider.dart';
 import 'booking_restore.dart' show restoreAndPay;
 import 'widgets/reservation_card.dart';
 import 'widgets/cancel_result_dialog.dart';
+import '../subscription/subscription_provider.dart' show watchCancelTerms;
+import '../subscription/subscription_terms.dart';
 
 /// Reservations list — mirrors s-res from templates-res.js + reservations-ui.js.
 /// Tabs: All, Active, Upcoming, Completed, Cancelled.
@@ -232,23 +234,31 @@ class _ReservationsScreenState extends ConsumerState<ReservationsScreen> {
 }
 
 /// Cancel booking dialog — mirrors storno logic from booking-edit-price.js.
-class _CancelDialog extends StatefulWidget {
+class _CancelDialog extends ConsumerStatefulWidget {
   final Reservation reservation;
   const _CancelDialog({required this.reservation});
 
   @override
-  State<_CancelDialog> createState() => _CancelDialogState();
+  ConsumerState<_CancelDialog> createState() => _CancelDialogState();
 }
 
-class _CancelDialogState extends State<_CancelDialog> {
+class _CancelDialogState extends ConsumerState<_CancelDialog> {
   bool _loading = false;
   String _reason = '';
   CancelResult? _result;
 
   @override
   Widget build(BuildContext context) {
-    final pct = StornoCalc.effectiveRefundPercent(widget.reservation.startDate, widget.reservation);
-    final refund = StornoCalc.effectiveRefundAmount(widget.reservation.totalPrice, widget.reservation.startDate, widget.reservation);
+    // Procento storna ze serveru (P13 B2 — předplatitel ruší neaktivní
+    // rezervaci se 100% vratkou); bez RPC dnešní výpočet.
+    final terms = watchCancelTerms(ref, widget.reservation.id, gearOnly: widget.reservation.isGearOnly);
+    final pct = CancelTerms.cancelPct(
+        terms, StornoCalc.effectiveRefundPercent(widget.reservation.startDate, widget.reservation));
+    final refund = CancelTerms.cancelAmount(
+        terms,
+        StornoCalc.effectiveRefundAmount(widget.reservation.totalPrice, widget.reservation.startDate, widget.reservation),
+        widget.reservation.totalPrice);
+    final freeCancel = terms?.freeCancel ?? false;
 
     // Po odeslání: výsledek (vratka) nebo chyba s nápravou — ve stejném dialogu.
     if (_result != null) {
@@ -285,7 +295,7 @@ class _CancelDialogState extends State<_CancelDialog> {
                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
                 ),
                 Text(
-                  t(context).tr('stornoRules'),
+                  t(context).tr(freeCancel ? 'subCancelFreeNote' : 'stornoRules'),
                   style: const TextStyle(fontSize: 10, color: MotoGoColors.g600),
                 ),
                 const SizedBox(height: 4),
