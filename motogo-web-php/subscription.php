@@ -103,6 +103,7 @@ function subAssets($scripts, $withSdk = false, $extra = []) {
         'sales' => subSalesOpen(),
         'offer' => $offer,
         'km40'  => SUB_REGULAR_KM_RATE,
+        'contact' => ['email' => defined('EMAIL_FULL') ? EMAIL_FULL : '', 'phone' => defined('PHONE') ? PHONE : ''],
         'T'     => subUiTexts(),
     ], $extra);
     $h = '<link rel="stylesheet" href="' . assetUrl('/css/subscription-ui.css') . '">';

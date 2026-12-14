@@ -26,16 +26,19 @@
     var p = m.payments || [];
     if (!p.length) return '';
     return '<details class="sub-card"><summary>' + esc(S.t('m_payments')) + '</summary><table class="sub-kv">' + p.map(function (x) {
+      /* stav jiný než „zaplaceno“ (failed / refunded / void / pending) se píše vždy, i když platba má datum */
+      var st = x.status || (x.paid_at ? 'paid' : 'pending'), dt = x.paid_at ? S.date(x.paid_at) : '';
+      if (S.T['ps_' + st] == null) st = x.paid_at ? 'paid' : 'pending';
       return '<tr><th scope="row">' + esc(S.t('pk_' + x.kind)) + (x.seq ? ' ' + esc(x.seq) : '') + '</th><td>' + esc(S.money(x.amount)) + ' · ' +
-        esc(x.paid_at ? S.date(x.paid_at) : S.t('ps_' + (x.status || 'pending'))) + '</td></tr>';
+        esc(st === 'paid' ? (dt || S.t('ps_paid')) : (dt ? dt + ' · ' : '') + S.t('ps_' + st)) + '</td></tr>';
     }).join('') + '</table><p><a href="/upravit-rezervaci">' + esc(S.t('m_docs')) + '</a></p></details>';
   }
   function ordersHtml(m) {
     var o = m.open_orders || [];
     if (!o.length) return '';
     return '<section class="sub-card sub-warn"><h2>' + esc(S.t('m_open_orders')) + '</h2>' + o.map(function (x) {
-      return '<p>' + esc(S.t('op_' + x.purpose)) + ' · ' + esc(x.order_number || '') + ' · <strong>' + esc(S.money(x.amount)) + '</strong> ' +
-        '<button type="button" class="btn btngreen-small" data-pay-order="' + esc(x.order_id) + '" data-amount="' + esc(x.amount) + '">' + esc(S.t('b_pay_now')) + '</button></p>';
+      return '<p>' + esc(S.T['op_' + x.purpose] != null ? S.t('op_' + x.purpose) : S.t('m_open_orders')) + ' · ' + esc(x.order_number || '') + ' · <strong>' + esc(S.money(x.amount)) + '</strong> ' +
+        (m.admin_suspended === true ? '' : '<button type="button" class="btn btngreen-small" data-pay-order="' + esc(x.order_id) + '" data-amount="' + esc(x.amount) + '">' + esc(S.t('b_pay_now')) + '</button>') + '</p>';
     }).join('') + '<div data-order-pay></div></section>';
   }
   function overview(m, offer) {
@@ -62,7 +65,8 @@
       row(S.t('m_rides'), usage.rides_period != null ? String(usage.rides_period) : '') +
       row(S.t('m_value'), usage.list_value_period ? S.money(usage.list_value_period) : '') +
       row(S.t('m_debt'), Number(m.debt_open) > 0 ? S.money(m.debt_open) : '') +
-      '</table>' + (m.overdue_since ? '<p class="sub-err">' + esc(S.t('e_sub_payment_overdue')) + ' <a href="#sub-debt">' + esc(S.t('b_pay_now')) + '</a></p>' : '') + contract +
+      '</table>' + (m.admin_suspended === true ? '<p class="sub-note sub-warnline" id="sub-admin-suspended" role="status">' + esc(S.t('m_admin_suspended', S.cfg.contact || {})) + '</p>'
+        : m.overdue_since ? '<p class="sub-err">' + esc(S.t('e_sub_payment_overdue')) + ' <a href="#sub-debt">' + esc(S.t('b_pay_now')) + '</a></p>' : '') + contract +
       '<p><a class="btn btngreen-small" href="/rezervace">' + esc(S.t('b_book')) + '</a></p></section>' +
       '<section class="sub-card"><h2>' + esc(S.t('m_bookings')) + '</h2>' + bookingsHtml(m) + '</section>' +
       ordersHtml(m) + (S.mgActionsHtml ? S.mgActionsHtml(m, offer) : '') + paymentsHtml(m);
