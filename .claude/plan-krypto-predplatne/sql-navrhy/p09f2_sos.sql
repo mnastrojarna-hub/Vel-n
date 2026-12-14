@@ -236,6 +236,7 @@ BEGIN
       PERFORM public._sub_rpc(false);
     END IF;
   EXCEPTION WHEN OTHERS THEN
+    PERFORM public._sub_rpc(false);   -- PŘEDPLATNÉ: příznak zápisu nesmí přežít chybu vložení (R1-24)
     RETURN jsonb_build_object(
       'error', 'Replacement booking INSERT failed: ' || SQLERRM,
       'step', 'insert_replacement',

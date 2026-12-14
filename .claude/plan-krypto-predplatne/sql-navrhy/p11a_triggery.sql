@@ -18,26 +18,23 @@ DROP TRIGGER IF EXISTS trg_a_sub_order_paid ON public.shop_orders;
 CREATE TRIGGER trg_a_sub_order_paid BEFORE UPDATE OF payment_status ON public.shop_orders
   FOR EACH ROW EXECUTE FUNCTION public._sub_order_paid_before();
 
--- AFTER: podle účelu aktivace / obnovení / upgrade / úhrada dluhu (pozdní platba → automatická vratka uvnitř funkcí)
+-- AFTER: podle účelu aktivace / obnovení / upgrade / úhrada dluhu — společná rutina _sub_order_apply (p10ab), stejná
+-- pro trigger, opakování v hodinové úloze i ruční „zaplaceno“ obsluhy. Chyba nikdy neshodí potvrzení platby objednávky;
+-- objednávka zůstane „zaplacená, nezapsaná“ a hodinová úloha ji zkusí znovu (+ upozornění obsluze order_paid_failed).
 CREATE OR REPLACE FUNCTION public._sub_order_paid_after()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE v jsonb; v_method text := COALESCE(NEW.payment_method, 'bank');
+DECLARE v jsonb;
 BEGIN
   IF NEW.subscription_id IS NULL OR NEW.payment_status <> 'paid' OR OLD.payment_status IS NOT DISTINCT FROM 'paid' THEN RETURN NEW; END IF;
   BEGIN
-    v := CASE NEW.subscription_purpose
-      WHEN 'annual' THEN public.subscription_activate(NEW.subscription_id, v_method, NEW.total, NULL, NEW.id, NULL, now())
-      WHEN 'renewal' THEN public.subscription_record_payment(NEW.subscription_id, 'renewal', NEW.total, v_method, NULL, NEW.id, now(), NULL)
-      WHEN 'upgrade' THEN public.subscription_apply_upgrade(NEW.subscription_id, NEW.subscription_meta->>'plan', NEW.total, v_method, NULL, NEW.id)
-      WHEN 'accelerated' THEN public.subscription_record_payment(NEW.subscription_id, 'accelerated', NEW.total, v_method, NULL, NEW.id, now(), NULL)
-      WHEN 'installments' THEN public.subscription_record_payment(NEW.subscription_id, 'debt', NEW.total, v_method, NULL, NEW.id, now(), NULL)
-    END;
+    v := public._sub_order_apply(NEW.id);
     INSERT INTO debug_log (source, action, status, request_data)
     VALUES ('_sub_order_paid_after', COALESCE(NEW.subscription_purpose, '?'),
             CASE WHEN COALESCE((v->>'success')::boolean, false) THEN 'ok' ELSE 'error' END,
             jsonb_build_object('order_id', NEW.id, 'result', v));
   EXCEPTION WHEN OTHERS THEN
     BEGIN
+      PERFORM set_config('motogo.sub_internal', '', true);
       INSERT INTO debug_log (source, action, status, error_message, request_data)
       VALUES ('_sub_order_paid_after', 'failed', 'error', SQLERRM, jsonb_build_object('order_id', NEW.id));
       PERFORM public._sub_event(NEW.subscription_id, 'order_paid_failed', jsonb_build_object('order_id', NEW.id, 'error', SQLERRM),
@@ -68,6 +65,8 @@ BEGIN
       v := public._subscription_check(r.user_id, r.moto_id, r.sd, r.ed, r.id, r.subscription_extra_days, NULL);
       v_code := CASE WHEN COALESCE((v->>'ok')::boolean, false) THEN NULL
                      WHEN v->>'code' IN ('sub_pause','sub_pause_between') THEN 'pause' ELSE NULL END;
+      -- R1-20: mazat / přepisovat jen značku pauzy; kolizi jiného druhu (např. po změně tarifu) tento trigger nenastavil
+      IF COALESCE(r.subscription_conflict, 'pause') <> 'pause' THEN CONTINUE; END IF;
       IF v_code IS DISTINCT FROM r.subscription_conflict THEN
         PERFORM public._sub_rpc(true);
         UPDATE bookings SET subscription_conflict = v_code WHERE id = r.id;
@@ -89,12 +88,15 @@ DROP TRIGGER IF EXISTS trg_sub_after_return ON public.bookings;
 CREATE TRIGGER trg_sub_after_return AFTER UPDATE OF status, returned_at, actual_return_date ON public.bookings
   FOR EACH ROW EXECUTE FUNCTION public._sub_after_return();
 
--- Smazání účtu s živým předplatným / dluhem odmítnout (P11b 5.8) — volá upravené delete_customer_account (p12b)
+-- Smazání účtu s běžícím předplatným / dluhem / nevyplacenou vratkou odmítnout (P11b 5.8) — volá upravené
+-- delete_customer_account (p12b). Nezaplacená rozpracovaná koupě (pending) smazání nebrání — zruší se (R1-10).
 CREATE OR REPLACE FUNCTION public._sub_blocks_account_delete(p_user uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  SELECT EXISTS (SELECT 1 FROM subscriptions WHERE user_id = p_user AND status IN ('pending','active','suspended','defaulted'))
+  SELECT EXISTS (SELECT 1 FROM subscriptions WHERE user_id = p_user AND status IN ('active','suspended','defaulted'))
       OR EXISTS (SELECT 1 FROM subscription_debts d JOIN subscriptions s ON s.id = d.subscription_id
                   WHERE s.user_id = p_user AND d.status = 'open')
+      OR EXISTS (SELECT 1 FROM subscription_refunds r JOIN subscriptions s ON s.id = r.subscription_id
+                  WHERE s.user_id = p_user AND r.status IN ('pending','failed'))       -- nevyplacená vratka
 $$;
 
 DO $$

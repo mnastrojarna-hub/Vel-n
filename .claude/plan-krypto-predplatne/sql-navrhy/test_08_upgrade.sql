@@ -19,12 +19,13 @@ BEGIN
     AND EXISTS (SELECT 1 FROM subscription_events WHERE subscription_id = s2 AND type = 'upgraded'), row(r.plan_code, r.ends_at)::text);
   PERFORM pg_temp.ok('T91b cena dalšího období po upgradu není stará cena nižšího tarifu',
     r.next_price_monthly IS NULL OR r.next_price_monthly = 7790, COALESCE(r.next_price_monthly::text, 'NULL'));
-  -- pozdní platba (pending už zrušené vypršením v test_06) → automatická vratka, předplatné se neoživí
+  -- pozdní platba (pending už zrušené vypršením v test_06), zákazník má jiné běžící → vratka, neobnoví se (P13 C2)
   SELECT id INTO p4 FROM subscriptions WHERE user_id = '44444444-4444-4444-4444-444444444444' AND status = 'cancelled';
   PERFORM pg_temp.as_(NULL, 'service_role');
   v := public.subscription_activate(p4, 'bank', 49570, NULL, NULL, NULL, now());
   PERFORM pg_temp.as_(NULL, NULL);
-  PERFORM pg_temp.ok('T92 platba po vypršení: not_pending + vratka čeká na obsluhu', v->>'error' = 'not_pending'
+  PERFORM pg_temp.ok('T92 platba po vypršení, zákazník má mezitím jiné běžící předplatné: sub_not_revived + vratka čeká na obsluhu',
+    v->>'error' = 'sub_not_revived' AND v->>'code' = 'other_subscription'
     AND (SELECT status FROM subscriptions WHERE id = p4) = 'cancelled'
     AND (SELECT amount FROM subscription_refunds WHERE id = (v->>'refund_id')::uuid) = 49570, v::text);
   PERFORM pg_temp.as_('44444444-4444-4444-4444-444444444444', 'authenticated');

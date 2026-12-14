@@ -23,6 +23,7 @@ DECLARE
   v_staff        boolean;  -- 2026-10-11
   v_sys          boolean := COALESCE(current_setting('motogo.sub_system_cancel', true), '') <> '';  -- PŘEDPLATNÉ
   v_pause        boolean := false;                                                                 -- PŘEDPLATNÉ
+  v_free         boolean := false;                                                                 -- PŘEDPLATNÉ (P13 A1)
 BEGIN
   v_uid := auth.uid();
   v_staff := public._rpc_caller_is_staff();  -- 2026-10-11
@@ -72,6 +73,10 @@ BEGIN
     v_pause := (v_booking.start_date AT TIME ZONE 'Europe/Prague')::date + COALESCE(v_booking.pickup_time, time '09:00')
                < (now() AT TIME ZONE 'Europe/Prague') + make_interval(hours => COALESCE((public._sub_cfg()->>'late_cancel_hours')::int, 48));
   END IF;
+  -- PŘEDPLATNÉ (P13 A1, C1): předplatitel stornuje neaktivní rezervaci motorky vždy se 100 % (pásma se nepoužijí)
+  IF NOT v_sys AND public._sub_free_cancel(v_booking) THEN
+    v_free := true; v_refund_pct := 100; v_refund_amt := ROUND(COALESCE(v_booking.total_price, 0));
+  END IF;
   IF v_booking.subscription_id IS NOT NULL THEN PERFORM public._sub_rpc(true); END IF;
 
   UPDATE bookings SET
@@ -86,6 +91,14 @@ BEGIN
 
   INSERT INTO booking_cancellations (booking_id, cancelled_by, reason, refund_amount, refund_percent)
   VALUES (p_booking_id, v_uid, p_reason, v_refund_amt, v_refund_pct);
+  IF v_free THEN   -- PŘEDPLATNÉ (P13 C1): audit „storno zdarma“
+    BEGIN
+      PERFORM public._sub_event(COALESCE(v_booking.subscription_id, (SELECT id FROM subscriptions
+          WHERE user_id = v_booking.user_id AND status = 'active' LIMIT 1)), 'free_cancel',
+        jsonb_build_object('free_cancel', true, 'refund_percent', v_refund_pct, 'refund_amount', v_refund_amt,
+          'by', CASE WHEN v_uid = v_booking.user_id THEN 'customer' ELSE 'admin' END), 'free_cancel:' || p_booking_id, false, p_booking_id);
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+  END IF;
 
   -- Pošle send-cancellation-email — ta sama zařídí Stripe refund + dobropis + mail
   SELECT value #>> '{}' INTO v_url FROM app_settings WHERE key = 'supabase_url';
@@ -122,7 +135,8 @@ BEGIN
     END IF;
   END IF;
 
-  RETURN jsonb_build_object('success', true, 'refund_percent', v_refund_pct, 'refund_amount', v_refund_amt);
+  RETURN jsonb_build_object('success', true, 'refund_percent', v_refund_pct, 'refund_amount', v_refund_amt)
+         || CASE WHEN v_free THEN jsonb_build_object('free_cancel', true) ELSE '{}'::jsonb END;   -- PŘEDPLATNÉ
 END;
 $function$
 ;

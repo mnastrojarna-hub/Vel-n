@@ -180,11 +180,13 @@ BEGIN
                (v_booking.end_date AT TIME ZONE 'Europe/Prague')::date, v_booking.id, COALESCE(v_booking.subscription_extra_days, 0), NULL);
     IF v_booking.cancelled_by_source = 'system' OR NOT COALESCE((v_sub->>'ok')::boolean, false)
        OR (v_sub->>'subscription_id')::uuid IS DISTINCT FROM v_booking.subscription_id THEN
-      UPDATE bookings SET payment_status = 'paid', payment_method = p_method WHERE id = p_booking_id;
+      -- zápis jen jednou (souběh dvou potvrzení téže platby čeká na zámek řádku a druhé už nic nevrací)
+      UPDATE bookings SET payment_status = 'paid', payment_method = p_method WHERE id = p_booking_id AND payment_status <> 'paid';
+      GET DIAGNOSTICS v_row_count = ROW_COUNT;
       BEGIN
         SELECT value #>> '{}' INTO v_url FROM app_settings WHERE key = 'supabase_url';
         SELECT value #>> '{}' INTO v_key FROM app_settings WHERE key = 'service_role_key';
-        IF COALESCE(v_url, '') <> '' AND COALESCE(v_key, '') <> '' AND COALESCE(v_booking.total_price, 0) > 0 THEN
+        IF v_row_count > 0 AND COALESCE(v_url, '') <> '' AND COALESCE(v_key, '') <> '' AND COALESCE(v_booking.total_price, 0) > 0 THEN
           PERFORM net.http_post(url := v_url || '/functions/v1/process-refund',
             headers := jsonb_build_object('Content-Type','application/json','Authorization','Bearer ' || v_key),
             body := jsonb_build_object('booking_id', p_booking_id, 'amount', v_booking.total_price, 'reason', 'subscription_late_payment', 'source', 'subscription'));
@@ -192,7 +194,7 @@ BEGIN
       EXCEPTION WHEN OTHERS THEN NULL;
       END;
       RETURN jsonb_build_object('success', false, 'error', 'sub_not_revived', 'code', COALESCE(v_sub->>'code', 'sub_ended'),
-        'refund_dispatched', true, 'new_status', 'cancelled');
+        'refund_dispatched', v_row_count > 0, 'new_status', 'cancelled');
     END IF;
   END IF;
 
