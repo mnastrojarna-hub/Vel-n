@@ -364,6 +364,12 @@ export default function BookingDetail() {
         setError('Rezervaci nelze obnovit — termín zapůjčení je v minulosti.')
         setConfirm(null); setSaving(false); return
       }
+      // Výpůjčka z předplatného (P11a 2.10): obnovení obchází pravidla tarifu → jen vědomě s důvodem (audit)
+      let subOverrideNote = null
+      if (booking.subscription_id) {
+        subOverrideNote = window.prompt('Výpůjčka z předplatného — obnovení ve Velínu NEkontroluje pravidla tarifu (pauza, počet, platnost). Zákazník si ji může obnovit sám (s kontrolou), nebo vytvořte novou. Pro vědomé přebití napište důvod:')
+        if (!subOverrideNote || !subOverrideNote.trim()) { setConfirm(null); setSaving(false); return }
+      }
       // Výpůjčka výbavy nemá motorku (moto_id NULL → dotaz níže by spadl na 22P02): místo kolize
       // motorky se ověří otevření pobočky (chyba) a volná výbava na skladu (varování, obsluha rozhodne).
       if (isGearBooking(booking)) {
@@ -408,7 +414,7 @@ export default function BookingDetail() {
         supabase.from('bookings').update(update).eq('id', id)
       , { booking_id: id })
       if (res?.error) { setError(res.error.message); setConfirm(null); setSaving(false); return }
-      await logAudit('booking_restored', { booking_id: id, restored_to: 'pending/unpaid' })
+      await logAudit('booking_restored', { booking_id: id, restored_to: 'pending/unpaid', ...(subOverrideNote ? { subscription_override: subOverrideNote.trim() } : {}) })
       setConfirm(null)
       await loadBooking()
     } catch (e) { setError(e.message) }
