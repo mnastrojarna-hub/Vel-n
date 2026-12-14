@@ -5,13 +5,15 @@ import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../auth/widgets/toast_helper.dart';
 import 'sub_pay.dart';
+import 'sub_pay_methods.dart';
 import 'subscription_api.dart';
 import 'subscription_models.dart';
 import 'subscription_provider.dart';
 
-// Akce správy předplatného (P3 §1.5): vše samoobslužně, každé zamítnutí
+// Akce správy předplatného (P3 §1.5, P13): vše samoobslužně, každé zamítnutí
 // s důvodem a dalším krokem (`subShowRefusal`). Částky a stavy VŽDY ze
-// serveru (náhledy `*_quote`), appka jen potvrzuje volbu zákazníka.
+// serveru (náhledy `*_quote`), appka jen potvrzuje volbu zákazníka. Každé
+// volání serveru jde přes `subOnce` (dvojí klepnutí nic nezdvojí).
 
 String _d(DateTime? d) => d == null ? '' : '${d.day}. ${d.month}. ${d.year}';
 
@@ -52,14 +54,14 @@ String _bookingsLine(BuildContext context, SubResult r) {
 Future<void> subStartNow(BuildContext context, WidgetRef ref) async {
   final tr = t(context);
   if (!await _confirm(context, tr.tr('subStartNowTitle'), tr.tr('subStartNowText'), tr.tr('subBtn_startNow'))) return;
-  final r = await SubscriptionApi.startNow();
-  if (!context.mounted) return;
-  r.success ? _done(context, ref) : subShowRefusal(context, r);
+  final r = await subOnce(ref, SubscriptionApi.startNow);
+  if (r == null || !context.mounted) return;
+  r.success ? _done(context, ref) : subShowRefusal(context, r, onRetry: () => subStartNow(context, ref));
 }
 
 Future<void> subSetAutoRenew(BuildContext context, WidgetRef ref, bool on, {bool confirm = false}) async {
-  final r = await SubscriptionApi.setAutoRenew(on, confirm: confirm);
-  if (!context.mounted) return;
+  final r = await subOnce(ref, () => SubscriptionApi.setAutoRenew(on, confirm: confirm));
+  if (r == null || !context.mounted) return;
   if (r.error == 'confirm_required' || r.flag('confirm_required')) {
     final tr = t(context);
     if (await _confirm(context, tr.tr('subRenewOffTitle'), _bookingsLine(context, r), tr.tr('subConfirmGo')) &&
@@ -68,12 +70,12 @@ Future<void> subSetAutoRenew(BuildContext context, WidgetRef ref, bool on, {bool
     }
     return;
   }
-  r.success ? _done(context, ref) : subShowRefusal(context, r);
+  r.success ? _done(context, ref) : subShowRefusal(context, r, onRetry: () => subSetAutoRenew(context, ref, on));
 }
 
 Future<void> subSetNextPlan(BuildContext context, WidgetRef ref, String plan, {bool confirm = false}) async {
-  final r = await SubscriptionApi.setNextPlan(plan, confirm: confirm);
-  if (!context.mounted) return;
+  final r = await subOnce(ref, () => SubscriptionApi.setNextPlan(plan, confirm: confirm));
+  if (r == null || !context.mounted) return;
   if (r.error == 'confirm_required' || r.flag('confirm_required')) {
     final tr = t(context);
     if (await _confirm(context, tr.tr('subNextPlanTitle'), _bookingsLine(context, r), tr.tr('subConfirmGo')) &&
@@ -82,61 +84,74 @@ Future<void> subSetNextPlan(BuildContext context, WidgetRef ref, String plan, {b
     }
     return;
   }
-  r.success ? _done(context, ref) : subShowRefusal(context, r);
+  r.success ? _done(context, ref) : subShowRefusal(context, r, onRetry: () => subSetNextPlan(context, ref, plan));
 }
 
-/// Přechod na vyšší tarif: náhled doplatku → karta (Stripe) / krypto.
+/// Přechod na vyšší tarif (platí hned — P13 A3): náhled doplatku →
+/// kartou (Stripe) nebo kryptoměnou, i když předplatné běží na kartě.
 Future<void> subUpgrade(BuildContext context, WidgetRef ref, MySubscription s, SubPlan plan) async {
   final tr = t(context);
-  final q = await SubscriptionApi.upgradeQuote(plan.code);
-  if (!context.mounted) return;
+  final name = plan.nameFor(tr.lang);
+  void retry() => subUpgrade(context, ref, s, plan);
+  final q = await subOnce(ref, () => SubscriptionApi.upgradeQuote(plan.code));
+  if (q == null || !context.mounted) return;
   if (!q.success) {
-    subShowRefusal(context, q);
+    subShowRefusal(context, q, onRetry: retry);
     return;
   }
   final amount = q.numOf('amount');
   final ok = await _confirm(
     context,
-    tr.trArgs('subUpgradeTitle', {'plan': plan.nameFor(tr.lang)}),
+    tr.trArgs('subUpgradeTitle', {'plan': name}),
     tr.trArgs('subUpgradeText', {'price': Money.czk(amount), 'days': q.numOf('days_left').toInt()}),
     tr.tr('subCheckoutPay'),
   );
   if (!ok || !context.mounted) return;
-  if (q.str('via') == 'order') {
-    final asset = await subPickAsset(context, ref, amount);
-    if (asset == null || !context.mounted) return;
-    final o = await SubscriptionApi.createOrder(s.id ?? '', 'upgrade', plan: plan.code);
-    if (!context.mounted) return;
-    await subPayCrypto(context, ref, o, asset, title: tr.trArgs('subUpgradeTitle', {'plan': plan.nameFor(tr.lang)}));
-    return;
+  final c = await subPickMethod(context, ref, amount);
+  if (c == null || !context.mounted) return;
+  final r = await subOnce(
+      ref, () => SubscriptionApi.upgrade(plan.code, method: c.method, asset: c.asset?.code, locale: tr.lang));
+  if (r == null || !context.mounted) return;
+  if (c.asset != null) {
+    await subPayCrypto(context, ref, r, c.asset!, title: tr.trArgs('subUpgradeTitle', {'plan': name}), onRetry: retry);
+  } else {
+    await subFinishCard(context, ref, r, onRetry: retry);
   }
-  final r = await SubscriptionApi.manage('upgrade', {'plan': plan.code});
-  if (context.mounted) await subFinishCard(context, ref, r);
 }
 
-/// Karetní akce přes edge `subscription-manage` (portál karty, dlužná
-/// splátka, zbývající cena, přechod na měsíční platbu).
-Future<void> subManageCard(BuildContext context, WidgetRef ref, String action) async {
-  final r = await SubscriptionApi.manage(action);
-  if (context.mounted) await subFinishCard(context, ref, r, onRetry: () => subManageCard(context, ref, action));
+/// Stripe portál: výměna karty předplatného.
+Future<void> subUpdateCard(BuildContext context, WidgetRef ref) async {
+  final lang = t(context).lang;
+  final r = await subOnce(ref, () => SubscriptionApi.portal(locale: lang));
+  if (r == null || !context.mounted) return;
+  await subFinishCard(context, ref, r, onRetry: () => subUpdateCard(context, ref));
 }
 
-/// Úhrada kryptem (obnovení roční platby / dluh / zbývající cena).
-Future<void> subPayOrder(BuildContext context, WidgetRef ref, MySubscription s, String purpose, num amount) async {
-  final asset = await subPickAsset(context, ref, amount);
-  if (asset == null || !context.mounted) return;
-  final o = await SubscriptionApi.createOrder(s.id ?? '', purpose);
-  if (!context.mounted) return;
-  await subPayCrypto(context, ref, o, asset, title: t(context).tr('subManageTitle'));
+/// Přechod roční → měsíční platba kartou od dalšího období (P13 A4 / B3):
+/// vysvětlení + souhlas se strháváním → zadání karty na stránce Stripe.
+/// První splátku server strhne první den dalšího období; do té doby nic.
+Future<void> subSwitchMonthly(BuildContext context, WidgetRef ref, MySubscription s) async {
+  final tr = t(context);
+  final price = s.nextPriceMonthly ?? s.monthlyPrice;
+  final ok = await _confirm(
+    context,
+    tr.tr('subSwitchTitle'),
+    tr.trArgs('subSwitchText', {'date': _d(s.endsAt), 'price': Money.czk(price)}),
+    tr.tr('subSwitchGo'),
+  );
+  if (!ok || !context.mounted) return;
+  final r = await subOnce(ref, () => SubscriptionApi.switchMonthly(locale: tr.lang));
+  if (r == null || !context.mounted) return;
+  await subFinishCard(context, ref, r, onRetry: () => subSwitchMonthly(context, ref, s));
 }
 
 /// Odstoupení od smlouvy (prvních 14 dnů): náhled → číslo účtu (převod) → potvrzení.
 Future<void> subWithdraw(BuildContext context, WidgetRef ref) async {
   final tr = t(context);
-  final q = await SubscriptionApi.withdrawQuote();
-  if (!context.mounted) return;
+  final q = await subOnce(ref, SubscriptionApi.withdrawQuote);
+  if (q == null || !context.mounted) return;
   if (!q.success) {
-    subShowRefusal(context, q);
+    subShowRefusal(context, q, onRetry: () => subWithdraw(context, ref));
     return;
   }
   final account = TextEditingController();
@@ -170,7 +185,7 @@ Future<void> subWithdraw(BuildContext context, WidgetRef ref) async {
     showMotoGoToast(context, icon: '⚠️', title: tr.tr('subWithdrawAccount'), message: tr.tr('subWithdrawAccountMissing'));
     return;
   }
-  final r = await SubscriptionApi.withdraw(bankAccount: needsAccount ? acc : null);
-  if (!context.mounted) return;
-  r.success ? _done(context, ref, 'subWithdrawDone') : subShowRefusal(context, r);
+  final r = await subOnce(ref, () => SubscriptionApi.withdraw(bankAccount: needsAccount ? acc : null));
+  if (r == null || !context.mounted) return;
+  r.success ? _done(context, ref, 'subWithdrawDone') : subShowRefusal(context, r, onRetry: () => subWithdraw(context, ref));
 }

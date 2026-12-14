@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../../core/router.dart' show MotoGoBackNav;
+import '../auth/auth_provider.dart' show profileProvider;
 import '../payment/crypto/crypto_provider.dart' show cryptoOffered;
 import 'sub_pay.dart';
+import 'sub_pay_methods.dart';
 import 'sub_ui.dart';
 import 'subscription_api.dart';
 import 'subscription_models.dart';
@@ -34,34 +36,79 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
   bool _recurring = false;
   bool _busy = false;
   bool _sent = false;
+  DateTime? _dob;
 
   bool get _monthly => _billing == 'monthly';
-  bool get _ready => _contract && (!_monthly || _recurring) && !_busy;
+
+  /// V profilu chybí datum narození (předplatné je od 18 let) → zadá se
+  /// tady, jako na webu. Profil se nenačetl = neptáme se (rozhodne server).
+  bool get _needDob {
+    final p = ref.watch(profileProvider).valueOrNull;
+    return p != null && p['date_of_birth'] == null;
+  }
+
+  bool get _ready => _contract && (!_monthly || _recurring) && (!_needDob || _dob != null) && !_busy;
+
+  Future<void> _pickDob() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _dob ?? DateTime(now.year - 30, now.month, now.day),
+      firstDate: DateTime(now.year - 100),
+      lastDate: now,
+    );
+    if (d != null && mounted) setState(() => _dob = d);
+  }
+
+  /// Uloží datum narození; false = dál se nejde (důvod + další krok ukázán).
+  Future<bool> _saveDob(SubPlan plan) async {
+    final dob = _dob;
+    if (dob == null) return true;
+    if (!subIsAdult(dob)) {
+      subShowRefusal(context, const SubResult(success: false, error: 'underage'));
+      return false;
+    }
+    final r = await SubscriptionApi.saveDob(dob);
+    if (!mounted) return false;
+    if (!r.success) {
+      subShowRefusal(context, r, onRetry: () => _pay(plan));
+      return false;
+    }
+    ref.invalidate(profileProvider);
+    return true;
+  }
 
   Future<void> _pay(SubPlan plan) async {
+    if (_busy) return; // dvojí klepnutí na „Objednat a zaplatit“
     final lang = t(context).lang;
     final title = t(context).trArgs('subCheckoutPayTitle', {'plan': plan.nameFor(lang)});
     setState(() => _busy = true);
+    void idle() {
+      if (mounted) setState(() => _busy = false);
+    }
+
+    if (ref.read(profileProvider).valueOrNull?['date_of_birth'] == null && !await _saveDob(plan)) return idle();
+    if (!mounted) return;
+
     if (_method == 'crypto' && !_monthly) {
       final asset = await subPickAsset(context, ref, plan.annualPrice);
-      if (asset == null || !mounted) {
-        setState(() => _busy = false);
-        return;
-      }
+      if (asset == null || !mounted) return idle();
       final r = await SubscriptionApi.checkout(
           plan: plan.code, billing: 'annual', payMethod: 'crypto', asset: asset.code, locale: lang, earlyStart: _early);
       if (!mounted) return;
-      setState(() => _busy = false);
-      await subPayCrypto(context, ref, r, asset, title: title);
+      idle();
+      await subPayCrypto(context, ref, r, asset, title: title, onRetry: () => _pay(plan));
       if (mounted && r.success) setState(() => _sent = true);
       return;
     }
     final r = await SubscriptionApi.checkout(
         plan: plan.code, billing: _billing, payMethod: 'card', locale: lang, earlyStart: _early);
     if (!mounted) return;
-    setState(() => _busy = false);
-    await subFinishCard(context, ref, r, onRetry: () => _pay(plan));
-    if (mounted && r.success) setState(() => _sent = true);
+    idle();
+    // Stránka Stripe se otevřela → čekáme na výsledek ze serveru; neotevřela
+    // se / server odmítl → zůstává objednávka s možností zkusit znovu.
+    final opened = await subFinishCard(context, ref, r, onRetry: () => _pay(plan));
+    if (mounted && opened) setState(() => _sent = true);
   }
 
   @override
@@ -84,22 +131,34 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
         : tr.trArgs('subPerYear', {'price': Money.czk(plan.annualPrice)});
     final crypto = !_monthly && cryptoOffered(ref, plan.annualPrice);
     if (_sent) {
+      // Stav VŽDY ze serveru (po návratu ze stránky Stripe se načte znovu):
+      // zaplaceno = aktivní; nedokončeno = nic se nestrhlo, jde zkusit znovu.
+      final mine = ref.watch(mySubscriptionProvider).valueOrNull;
+      final active = mine?.isActive ?? false;
       return SubScaffold(title: tr.tr('subCheckoutTitle'), onBack: back, children: [
         SubCard(
-          key: const ValueKey('sub-checkout-sent'),
+          key: ValueKey(active ? 'sub-checkout-active' : 'sub-checkout-sent'),
           highlight: true,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SubText.title(tr.tr('subCheckoutSentTitle')),
+            SubText.title(tr.tr(active ? 'subCheckoutActive' : 'subCheckoutSentTitle')),
             const SizedBox(height: 4),
-            SubText(tr.tr('subCheckoutSentText')),
+            SubText(tr.tr(active ? 'subCheckoutActiveText' : 'subCheckoutSentText')),
             const SizedBox(height: 12),
             SubPrimaryButton(
-              label: tr.tr('subCheckoutCheck'),
+              label: tr.tr(active ? 'subManageTitle' : 'subCheckoutCheck'),
               onTap: () {
                 ref.invalidate(mySubscriptionProvider);
                 context.pushReplacement(kSubManageRoute);
               },
             ),
+            if (!active) ...[
+              const SizedBox(height: 8),
+              SubSecondaryButton(
+                key: const ValueKey('sub-checkout-retry'),
+                label: tr.tr('subCheckoutRetry'),
+                onTap: () => setState(() => _sent = false),
+              ),
+            ],
           ]),
         ),
       ]);
@@ -172,6 +231,23 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
               SubSecondaryButton(
                 label: tr.tr('subPayBankWeb'),
                 onTap: () => subOpenUrl(subWebUrl(context, kSubWebOfferPath)),
+              ),
+            ]),
+          ),
+        if (_needDob)
+          SubCard(
+            key: const ValueKey('sub-dob'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SubText.title(tr.tr('subDobTitle')),
+              const SizedBox(height: 4),
+              SubText(tr.tr('subDobNote')),
+              const SizedBox(height: 8),
+              SubSecondaryButton(
+                key: const ValueKey('sub-dob-pick'),
+                label: _dob == null
+                    ? tr.tr('subDobPick')
+                    : '${_dob!.day}. ${_dob!.month}. ${_dob!.year}',
+                onTap: _pickDob,
               ),
             ]),
           ),

@@ -110,7 +110,7 @@ const Map<String, Map<String, String>> translationsExt71SubNlB = {
     'subWithdrawTitle': 'Contract herroepen?',
     'subWithdrawText': 'Betaald {paid}. Voor {days} dagen gebruik betaal je {used}, we betalen {refund} terug.',
     'subWithdrawBookings': 'Toekomstige abonnementshuren worden geannuleerd: {n}.',
-    'subWithdrawCrypto': 'Het adres voor de terugbetaling in crypto vul je in op de website, in abonnementsbeheer.',
+    'subWithdrawCrypto': 'De link om het adres voor de terugbetaling in crypto in te vullen krijg je per e-mail.',
     'subWithdrawAccount': 'Rekening voor de terugbetaling',
     'subWithdrawAccountMissing': 'Vul de rekening in waarop we terugbetalen.',
     'subWithdrawGo': 'Herroepen',

@@ -8,14 +8,14 @@ import '../../core/router.dart' show MotoGoBackNav, Routes;
 import 'sub_pay.dart';
 import 'sub_ui.dart';
 import 'subscription_manage_actions.dart';
+import 'subscription_manage_parts.dart';
 import 'subscription_models.dart';
 import 'subscription_provider.dart';
-import 'subscription_routes.dart';
 
-String _d(DateTime? d) => d == null ? '–' : '${d.day}. ${d.month}. ${d.year}';
-
-/// Spravovat předplatné (P3 §1.5 / §2): přehled, čerpání a všechny akce
-/// samoobslužně. Funguje i při vypnutém prodeji (P11b §5.9).
+/// Spravovat předplatné (P3 §1.5 / §2, P13): přehled, čerpání a všechny akce
+/// samoobslužně. Funguje i při vypnutém prodeji (P11b §5.9). Stav se čte
+/// VŽDY ze serveru (po návratu do appky znovu) — nedokončená platba, zabitá
+/// appka i platba z jiného zařízení se ukážou tak, jak je server vidí.
 class SubscriptionManageScreen extends ConsumerWidget {
   const SubscriptionManageScreen({super.key});
 
@@ -24,91 +24,77 @@ class SubscriptionManageScreen extends ConsumerWidget {
     final tr = t(context);
     final a = ref.watch(mySubscriptionProvider);
     final offer = ref.watch(subscriptionOfferProvider).valueOrNull ?? SubOffer.empty;
+    final busy = ref.watch(subBusyProvider);
     void back() => context.backOr(Routes.profile);
     Future<void> refresh() async {
       ref.invalidate(mySubscriptionProvider);
+      ref.invalidate(subscriptionOfferProvider);
       await ref.read(mySubscriptionProvider.future);
     }
 
     final s = a.valueOrNull;
     if (s == null) {
-      return SubScaffold(title: tr.tr('subManageTitle'), onBack: back, children: const [
-        Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
+      return SubScaffold(title: tr.tr('subManageTitle'), onBack: back, onRefresh: refresh, children: [
+        if (a.isLoading)
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+        else
+          SubCard(
+            key: const ValueKey('sub-manage-error'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SubText.title(tr.tr('subWhy_unavailable')),
+              const SizedBox(height: 4),
+              SubText(tr.tr('subHow_unavailable')),
+              const SizedBox(height: 12),
+              SubPrimaryButton(label: tr.tr('subBtn_retry'), onTap: refresh),
+            ]),
+          ),
       ]);
     }
     if (!s.has) {
       return SubScaffold(title: tr.tr('subManageTitle'), onBack: back, onRefresh: refresh, children: [
-        SubCard(
-          key: const ValueKey('sub-manage-none'),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SubText.title(tr.tr('subWhy_sub_ended')),
-            const SizedBox(height: 4),
-            SubText(offer.canBuy ? tr.tr('subManageNoneBuy') : tr.tr('subOfferClosedHow')),
-            if (offer.canBuy) ...[
-              const SizedBox(height: 12),
-              SubPrimaryButton(label: tr.tr('subBtn_buy'), onTap: () => context.push(kSubOfferRoute)),
-            ],
-          ]),
-        ),
+        SubManageNone(s: s, canBuy: offer.canBuy),
+        SubSecondaryButton(label: tr.tr('subBtn_myReservations'), onTap: () => context.go(Routes.reservations)),
       ]);
     }
-    final upgrades = [for (final p in offer.plans) if (p.monthlyPrice > s.monthlyPrice && !p.soldOut) p];
-    final debt = s.debtOpen > 0 || s.overdueSince != null;
-    final actions = <Widget>[
-      if (s.canStartNow) SubPrimaryButton(label: tr.tr('subBtn_startNow'), onTap: () => subStartNow(context, ref)),
-      if (debt && s.isCard)
-        SubPrimaryButton(label: tr.tr('subPayDue'), onTap: () => subManageCard(context, ref, 'pay_due')),
-      if (debt && !s.isCard)
-        SubPrimaryButton(
-            label: tr.tr('subPayDue'), onTap: () => subPayOrder(context, ref, s, 'installments', s.debtOpen)),
-      if (s.status == 'defaulted')
-        SubSecondaryButton(
-            label: tr.tr('subPayRest'),
-            onTap: () => s.isCard
-                ? subManageCard(context, ref, 'pay_accelerated')
-                : subPayOrder(context, ref, s, 'accelerated', s.debtOpen)),
-      if (s.canUpgrade)
-        for (final p in upgrades)
-          SubSecondaryButton(
-              label: tr.trArgs('subUpgradeTo', {'plan': p.nameFor(tr.lang)}),
-              onTap: () => subUpgrade(context, ref, s, p)),
-      if (s.isCard) SubSecondaryButton(label: tr.tr('subUpdateCard'), onTap: () => subManageCard(context, ref, 'portal')),
-      if (s.isAnnual && !s.isCard && s.isActive && s.renewalPaidAt == null) ...[
-        SubSecondaryButton(
-            label: tr.tr('subPayNextYear'), onTap: () => subPayOrder(context, ref, s, 'renewal', s.pricePeriod)),
-      ],
-      if (s.canWithdraw)
-        SubSecondaryButton(
-            key: const ValueKey('sub-withdraw'),
-            label: tr.trArgs('subWithdrawBtn', {'date': _d(s.withdrawalUntil)}),
-            onTap: () => subWithdraw(context, ref)),
-      SubSecondaryButton(
-          label: tr.tr('subBtn_web'), onTap: () => subOpenUrl(subWebUrl(context, kSubWebManagePath))),
-    ];
     return SubScaffold(
       title: tr.tr('subManageTitle'),
       onBack: back,
       onRefresh: refresh,
       children: [
+        if (busy) const LinearProgressIndicator(key: ValueKey('sub-manage-busy'), minHeight: 3),
         SubCard(
           key: const ValueKey('sub-manage-status'),
           highlight: s.isActive,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SubText.big(s.planName),
-            SubText.meta('${tr.tr('subStatus_${_statusKey(s.status)}')} · ${s.number ?? ''}'),
+            SubText.meta('${tr.tr('subStatus_${subStatusKey(s.status)}')} · ${s.number ?? ''}'),
             const SizedBox(height: 8),
-            SubRow(tr.tr('subPeriod'), '${_d(s.startsAt)} – ${_d(s.endsAt)}'),
-            SubRow(tr.tr('subPrice'),
-                s.isAnnual ? tr.trArgs('subPerYear', {'price': Money.czk(s.pricePeriod)}) : tr.trArgs('subPerMonth', {'price': Money.czk(s.monthlyPrice)})),
-            SubRow(tr.tr('subPaidUntil'), _d(s.paidUntil)),
-            if (s.nextInstallmentDate != null) SubRow(tr.tr('subNextInstallment'), _d(s.nextInstallmentDate)),
-            if (s.usableFrom != null) SubRow(tr.tr('subUsableFrom'), _d(s.usableFrom)),
-            if (s.nextPossible != null) SubRow(tr.tr('subNextPossible'), _d(s.nextPossible)),
-            if (debt) SubRow(tr.tr('subDebt'), Money.czk(s.debtOpen)),
+            SubRow(tr.tr('subPeriod'), '${subDate(s.startsAt)} – ${subDate(s.endsAt)}'),
+            SubRow(
+                tr.tr('subPrice'),
+                s.isAnnual
+                    ? tr.trArgs('subPerYear', {'price': Money.czk(s.pricePeriod)})
+                    : tr.trArgs('subPerMonth', {'price': Money.czk(s.monthlyPrice)})),
+            SubRow(tr.tr('subPaidUntil'), subDate(s.paidUntil)),
+            if (s.nextInstallmentDate != null) SubRow(tr.tr('subNextInstallment'), subDate(s.nextInstallmentDate)),
+            if (s.usableFrom != null) SubRow(tr.tr('subUsableFrom'), subDate(s.usableFrom)),
+            if (s.nextPossible != null) SubRow(tr.tr('subNextPossible'), subDate(s.nextPossible)),
+            if (s.hasDebt) SubRow(tr.tr('subDebt'), Money.czk(s.debtOpen)),
             SubRow(tr.tr('subRides'), '${s.ridesPeriod}'),
             SubRow(tr.tr('subListValue'), Money.czk(s.listValuePeriod)),
+            if (s.switchedMonthly) ...[
+              const SizedBox(height: 6),
+              SubText.meta(tr.tr('subSwitchedNote'), key: const ValueKey('sub-switched-note')),
+            ],
+            if (s.hasDebt) ...[
+              const SizedBox(height: 6),
+              SubText.meta(tr.tr('subDebtNote')),
+            ],
           ]),
         ),
+        if (s.revivedRecently()) SubManageRevived(s: s),
+        if (s.isPending) SubManagePending(s: s, offer: offer),
+        if (s.freeCancel && s.isActive) const SubFreeCancelCard(),
         if (s.isActive || s.isSuspended)
           SubCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -116,10 +102,10 @@ class SubscriptionManageScreen extends ConsumerWidget {
                 key: const ValueKey('sub-autorenew'),
                 contentPadding: EdgeInsets.zero,
                 value: s.autoRenew,
-                onChanged: (v) => subSetAutoRenew(context, ref, v),
+                onChanged: busy ? null : (v) => subSetAutoRenew(context, ref, v),
                 title: SubText.title(tr.tr('subAutoRenew')),
                 subtitle: SubText.meta(s.willRenew && s.renewalChargeDate != null
-                    ? tr.trArgs('subRenewOn', {'date': _d(s.renewalChargeDate), 'price': Money.czk(s.pricePeriod)})
+                    ? tr.trArgs('subRenewOn', {'date': subDate(s.renewalChargeDate), 'price': Money.czk(s.pricePeriod)})
                     : tr.tr('subRenewOff')),
               ),
               if (s.canChangeNextPlan && offer.plans.isNotEmpty) ...[
@@ -134,12 +120,19 @@ class SubscriptionManageScreen extends ConsumerWidget {
               ],
             ]),
           ),
-        for (final w in actions) w,
+        // Během volání serveru tlačítka počkají (dvojí klepnutí nic nezdvojí).
+        IgnorePointer(
+          ignoring: busy,
+          child: Opacity(
+            opacity: busy ? 0.5 : 1,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final w in subManageButtons(context, ref, s, offer))
+                Padding(padding: const EdgeInsets.only(bottom: 12), child: w),
+            ]),
+          ),
+        ),
         SubSecondaryButton(label: tr.tr('subBtn_myReservations'), onTap: () => context.go(Routes.reservations)),
       ],
     );
   }
-
-  static String _statusKey(String s) =>
-      const {'active', 'pending', 'suspended', 'defaulted', 'ended', 'cancelled', 'withdrawn'}.contains(s) ? s : 'other';
 }

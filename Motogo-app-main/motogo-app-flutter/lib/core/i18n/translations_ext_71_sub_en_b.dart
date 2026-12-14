@@ -110,7 +110,7 @@ const Map<String, Map<String, String>> translationsExt71SubEnB = {
     'subWithdrawTitle': 'Withdraw from the contract?',
     'subWithdrawText': 'Paid {paid}. For {days} days of use you pay {used}, we refund {refund}.',
     'subWithdrawBookings': 'Upcoming subscription rentals will be cancelled: {n}.',
-    'subWithdrawCrypto': 'Enter the address for the crypto refund on the website in subscription management.',
+    'subWithdrawCrypto': 'A link to enter the address for the crypto refund will come by e-mail.',
     'subWithdrawAccount': 'Bank account for the refund',
     'subWithdrawAccountMissing': 'Enter the bank account for the refund.',
     'subWithdrawGo': 'Withdraw',

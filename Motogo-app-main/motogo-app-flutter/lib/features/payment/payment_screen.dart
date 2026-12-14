@@ -399,15 +399,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     // Výměna motorky: kompaktní `_swap` metadata → webhook provede COMMIT
     // server-side, i když je appka po platbě zabita (pojistka k `_swap_commit`).
     final swapCommit = src['_swap_commit'];
-    if (swapCommit is Map) {
-      return {
-        '_swap': {
-          'm': swapCommit['p_new_moto_id'],
-          'd': swapCommit['p_swap_date'],
-          't': swapCommit['p_swap_time'],
-        },
-      };
-    }
+    if (swapCommit is Map) return swapChangePayload(swapCommit);
     const keep = {
       'start_date', 'end_date', 'moto_id', 'pickup_method', 'pickup_address',
       'return_method', 'return_address', 'pickup_time', 'return_time',

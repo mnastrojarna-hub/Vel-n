@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/supabase_client.dart';
 import 'subscription_api.dart';
 import 'subscription_models.dart';
+import 'subscription_terms.dart';
 
 /// Po návratu do appky načíst znovu (platba na stránce Stripe, přepínač ve
 /// Velíně) — stejně jako `cryptoOptionsProvider`.
@@ -60,3 +61,13 @@ final subscriptionCheckProvider = FutureProvider.autoDispose.family<SubCheck?, S
 
 String subCheckKey(String motoId, DateTime start, DateTime end, [String? exclude]) =>
     '$motoId|${subDay(start)}|${subDay(end)}${exclude == null ? '' : '|$exclude'}';
+
+/// Podmínky storna / zkrácení rezervace ze serveru (P13 B2:
+/// `get_booking_cancel_terms`). null = RPC chybí / síť → dnešní výpočet.
+final bookingCancelTermsProvider = FutureProvider.autoDispose
+    .family<CancelTerms?, String>((ref, bookingId) => SubscriptionApi.cancelTerms(bookingId));
+
+/// Podmínky storna pro náhled v dialogu / úpravě ([gearOnly] = výpůjčka jen
+/// výbavy — storno zdarma se na ni nevztahuje, počítá se jako dnes).
+CancelTerms? watchCancelTerms(WidgetRef ref, String bookingId, {bool gearOnly = false}) =>
+    gearOnly ? null : ref.watch(bookingCancelTermsProvider(bookingId)).valueOrNull;

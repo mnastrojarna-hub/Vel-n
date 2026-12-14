@@ -21,6 +21,14 @@ extension _EditSub on _EditState {
     return subscriberDeliverySide(regular, s.deliveryKmRate!, base: s.deliveryBaseFee ?? 1000);
   }
 
+  /// Storno zdarma předplatitele (P13 A1): zkrácení / posun NEAKTIVNÍ
+  /// rezervace se 100% vratkou; null = dnešní pásma (i když RPC chybí).
+  int? get _freeStornoPct {
+    if (_isActive || _booking == null) return null;
+    final terms = ref.read(bookingCancelTermsProvider(widget.bookingId)).valueOrNull;
+    return terms != null && terms.freeCancel ? 100 : null;
+  }
+
   bool get _subPickupTimeChanged =>
       !_isActive && _pickupTouched && _hm(_pickupTime) != _hm(_booking!.pickupTime ?? '09:00');
 
@@ -205,12 +213,13 @@ extension _EditSub on _EditState {
   }
 
   /// Uložení změny termínu / motorky / času výpůjčky z předplatného.
+  /// Termín + místo naráz (P13 D): server je ukládá zvlášť (`sub_two_steps`),
+  /// appka proto oba kroky udělá sama — nejdřív termín (pravidla tarifu),
+  /// hned potom místo dnešní cestou. Jen když termín nic nestojí a nemění se
+  /// motorka; s doplatkem dnů navíc zůstávají dva kroky (nejdřív zaplatit).
   Future<void> _subSave(EditPriceCalc calc) async {
     final tr = t(context);
-    if (_subOtherChanged(calc)) {
-      _subSheet('sub_two_steps');
-      return;
-    }
+    final other = _subOtherChanged(calc);
     final q = _subQuote;
     if (!_subQuoteFresh || q == null) {
       showMotoGoToast(context, icon: '⏳', title: tr.tr('subBkChecking'), message: '');
@@ -220,11 +229,15 @@ extension _EditSub on _EditState {
       _subSheet(q.error, params: q.params, next: q.nextPossible);
       return;
     }
+    final b = _booking!;
+    final moto = _newMotoId != b.motoId ? _newMotoId : null;
+    if (other && (q.flag('payment_required') || moto != null)) {
+      _subSheet('sub_two_steps');
+      return;
+    }
     if (!await _baselineStillValid()) return;
     if (!mounted || await blockIfSurchargePending(context, widget.bookingId)) return;
     if (!mounted) return;
-    final b = _booking!;
-    final moto = _newMotoId != b.motoId ? _newMotoId : null;
     final pt = _subPickupTimeChanged ? _hm(_pickupTime) : null;
     if (q.flag('payment_required')) {
       // Dny navíc za běžnou cenu — částku určil server; zapíše ji server po platbě.
@@ -262,6 +275,38 @@ extension _EditSub on _EditState {
     ref.invalidate(bookingGateInfoProvider(widget.bookingId));
     ref.invalidate(mySubscriptionProvider);
     final refund = r.numOf('refund_amount');
+    if (other) {
+      // Krok 2: termín je zapsaný → nový výchozí stav rezervace (volby
+      // místa / výbavy zůstávají) a uložení místa dnešní cestou.
+      Reservation? fresh;
+      try {
+        fresh = await ref.read(reservationByIdProvider(widget.bookingId).future).timeout(const Duration(seconds: 15));
+      } catch (_) {
+        fresh = null;
+      }
+      if (!mounted) return;
+      showMotoGoToast(context,
+          icon: '✓',
+          title: tr.tr('subEdTermSaved'),
+          message: refund > 0 ? tr.trArgs('subEdRefundDone', {'amount': Money.czk(refund)}) : '');
+      if (fresh == null) {
+        // Nový stav se nepodařilo načíst — termín platí, místo uloží
+        // zákazník znovu po načtení (nic se neztratilo).
+        await _loadBooking();
+        return;
+      }
+      final f = fresh;
+      _set(() {
+        _booking = f;
+        _newStart = f.startDate;
+        _newEnd = f.endDate;
+        _pickupTouched = false;
+        _subQuote = null;
+        _subQuoteKey = null;
+      });
+      await _save();
+      return;
+    }
     _showConfirmation(
       title: tr.tr('changesSavedTitle'),
       message: [

@@ -110,7 +110,7 @@ const Map<String, Map<String, String>> translationsExt71SubFrB = {
     'subWithdrawTitle': 'Se rétracter du contrat ?',
     'subWithdrawText': 'Payé {paid}. Pour {days} jours d’utilisation tu paies {used}, nous remboursons {refund}.',
     'subWithdrawBookings': 'Les locations futures de l’abonnement seront annulées : {n}.',
-    'subWithdrawCrypto': 'L’adresse de remboursement en cryptomonnaie se saisit sur le site, dans la gestion de l’abonnement.',
+    'subWithdrawCrypto': 'Le lien pour saisir l’adresse du remboursement en cryptomonnaie t’arrivera par e-mail.',
     'subWithdrawAccount': 'Compte pour le remboursement',
     'subWithdrawAccountMissing': 'Indique le compte sur lequel nous rembourserons.',
     'subWithdrawGo': 'Se rétracter',

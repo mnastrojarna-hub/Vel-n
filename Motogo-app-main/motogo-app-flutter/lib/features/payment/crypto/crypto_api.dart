@@ -136,16 +136,59 @@ class CryptoApi {
     return r;
   }
 
-  /// Zákazník zvolil jinou platbu. Chyba se nehlásí (adresa se dál sleduje).
+  /// Testy: náhrada volání edge funkce (`fn` + tělo → odpověď).
+  @visibleForTesting
+  static Future<Map<String, dynamic>?> Function(String fn, Map<String, dynamic> body)? postHook;
+
+  /// Zákazník zvolil jinou platbu → požadavek zrušit přes edge
+  /// `crypto-payment {action:'cancel'}` (R2 8b: RPC napřímo u objednávky
+  /// e-shopu / předplatného vracelo `forbidden` a požadavek dál čekal).
+  /// true = zrušeno, nebo už není co rušit; false = dál čeká (síť / peníze
+  /// už dorazily) — adresa se sleduje dál, pozdní platba se najde a vrátí.
   static Future<bool> cancel(String requestId) async {
     try {
-      final r = await MotoGoSupabase.client.rpc('cancel_crypto_payment_request',
-          params: {'p_request_id': requestId}).timeout(const Duration(seconds: 10));
-      return r is Map && r['success'] == true;
+      final m = await _post('crypto-payment', {'action': 'cancel', 'request_id': requestId});
+      if (m == null) return false;
+      if (m['success'] == true) return true;
+      final st = '${m['status'] ?? ''}';
+      return m['error'] == 'not_found' || st == 'cancelled' || st == 'expired';
     } catch (e) {
       debugPrint('[Crypto] cancel: $e');
       return false;
     }
+  }
+
+  /// Jedno volání edge funkce s přihlášením zákazníka (obnoví vypršelé
+  /// přihlášení a zkusí jednou znovu). null = odpověď není JSON objekt.
+  static Future<Map<String, dynamic>?> _post(String fn, Map<String, dynamic> body, {void Function(int)? onStatus}) async {
+    final hook = postHook;
+    if (hook != null) return hook(fn, body);
+    Future<http.Response> send(String? token) => http
+        .post(
+          Uri.parse('${MotoGoSupabase.url}/functions/v1/$fn'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ${token ?? MotoGoSupabase.anonKey}',
+            'apikey': MotoGoSupabase.anonKey,
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(_timeout);
+    var session = MotoGoSupabase.currentSession;
+    if (session != null && session.isExpired) session = await _refresh() ?? session;
+    var res = await send(session?.accessToken);
+    if (res.statusCode == 401 && session != null) {
+      final again = await _refresh();
+      if (again != null) res = await send(again.accessToken);
+    }
+    onStatus?.call(res.statusCode);
+    Object? data;
+    try {
+      data = jsonDecode(res.body);
+    } catch (_) {
+      return null;
+    }
+    return data is Map ? Map<String, dynamic>.from(data) : null;
   }
 
   /// Vratka v kryptoměně k rezervaci (jen vlastník), nebo null.
@@ -162,41 +205,18 @@ class CryptoApi {
 
   static Future<CryptoCreateResult> _create(String fn, Map<String, dynamic> body) async {
     try {
-      Future<http.Response> send(String? token) => http
-          .post(
-            Uri.parse('${MotoGoSupabase.url}/functions/v1/$fn'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer ${token ?? MotoGoSupabase.anonKey}',
-              'apikey': MotoGoSupabase.anonKey,
-            },
-            body: jsonEncode(body),
-          )
-          .timeout(_timeout);
-      var session = MotoGoSupabase.currentSession;
-      if (session != null && session.isExpired) session = await _refresh() ?? session;
-      var res = await send(session?.accessToken);
-      if (res.statusCode == 401 && session != null) {
-        final again = await _refresh();
-        if (again != null) res = await send(again.accessToken);
-      }
-      Object? data;
-      try {
-        data = jsonDecode(res.body);
-      } catch (_) {
-        return const CryptoCreateResult(code: 'crypto_unavailable');
-      }
-      if (data is! Map) return const CryptoCreateResult(code: 'crypto_unavailable');
-      final map = Map<String, dynamic>.from(data);
+      var status = 200;
+      final map = await _post(fn, body, onStatus: (s) => status = s);
+      if (map == null) return const CryptoCreateResult(code: 'crypto_unavailable');
       final req = map['success'] == false ? null : CryptoRequest.fromJson(map);
       if (req != null) return CryptoCreateResult(request: req);
       final code = (map['code'] ?? map['error'])?.toString() ?? 'crypto_unavailable';
-      if (res.statusCode == 401) {
+      if (status == 401) {
         return CryptoCreateResult(code: code, refusal: PaymentResult.error('session expired', code: PaymentErrorCode.authExpired, httpStatus: 401));
       }
       // Funkce zatím neexistuje / nezná `pay_method: crypto` → nedostupné.
-      if (res.statusCode == 404 || kCryptoCodes.contains(code)) return CryptoCreateResult(code: code);
-      return CryptoCreateResult(code: code, refusal: PaymentResult.refusal(map, httpStatus: res.statusCode));
+      if (status == 404 || kCryptoCodes.contains(code)) return CryptoCreateResult(code: code);
+      return CryptoCreateResult(code: code, refusal: PaymentResult.refusal(map, httpStatus: status));
     } on TimeoutException {
       return const CryptoCreateResult(code: 'network', network: true);
     } catch (e) {

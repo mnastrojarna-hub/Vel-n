@@ -29,6 +29,41 @@ class SubBookingState {
   bool get waits => loading && !optedOut;
 }
 
+/// Přání „Doplatit dny navíc“ u NOVÉ rezervace přes limit tarifu (P10 §4,
+/// P13 D): rezervace vznikne na délku limitu (0 Kč z předplatného) a hned
+/// po potvrzení se otevře její úprava s koncem [wantedEnd] — dny navíc se
+/// doplatí stávající cestou (`subscription_change_booking` + platba kartou
+/// / kryptoměnou). Nedokončí-li zákazník doplatek, zůstává mu potvrzená
+/// rezervace na délku limitu (nic neuvízne).
+class SubExtraWish {
+  /// Klíč ZKRÁCENÉHO termínu (`subCheckKey`), ke kterému přání patří.
+  final String key;
+  final DateTime wantedEnd;
+  final int extraDays;
+  final num extraPrice;
+  const SubExtraWish({required this.key, required this.wantedEnd, required this.extraDays, required this.extraPrice});
+}
+
+final bookingSubExtraProvider = StateProvider<SubExtraWish?>((_) => null);
+
+/// Potvrzená výpůjčka, ke které zákazník chtěl doplatit dny navíc —
+/// děkovací stránka nabídne doplatek (úprava rezervace s koncem z přání).
+class SubExtraAfter {
+  final String bookingId;
+  final SubExtraWish wish;
+  const SubExtraAfter(this.bookingId, this.wish);
+
+  /// Úprava rezervace s předvoleným koncem (dny navíc spočítá a naúčtuje
+  /// server: `subscription_change_booking` + doplatek kartou / kryptoměnou).
+  String get editRoute => '/reservations/$bookingId/edit?end=${subDay(wish.wantedEnd)}';
+}
+
+final subExtraAfterProvider = StateProvider<SubExtraAfter?>((_) => null);
+
+/// Přání platné pro aktuální stav formuláře (jiný termín / běžná cena = nic).
+SubExtraWish? subExtraWishFor(SubBookingState? s, SubExtraWish? w) =>
+    s != null && w != null && s.applies && s.key == w.key ? w : null;
+
 /// Klíč termínu, u kterého zákazník výslovně zvolil běžnou cenu.
 final bookingSubOptOutProvider = StateProvider<String?>((_) => null);
 

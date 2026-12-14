@@ -38,7 +38,14 @@ class SubRefusalCard extends StatelessWidget {
     final tr = t(context);
     final info = subRefusal(code,
         tr: tr.trArgs, params: params, nextPossible: nextPossible, where: where, money: Money.czk);
-    return SubRefusalCard(key: key, info: info, on: on, onBack: onBack, args: args);
+    final xp = params['extra_price'];
+    return SubRefusalCard(key: key, info: info, on: on, onBack: onBack, args: {
+      // „Doplatit {xn} dní navíc za {xprice}“ (P10 §5) — z parametrů serveru.
+      'xn': params['extra_days'] ?? '',
+      'xprice': xp is num ? Money.czk(xp) : '',
+      'price': '',
+      ...args,
+    });
   }
 
   @override
@@ -119,8 +126,8 @@ class SubRefusalCard extends StatelessWidget {
 
 /// Zamítnutí v listu zespodu (platba, úprava rezervace) — bílý podklad
 /// v obou vzhledech; [card] dostane kontext listu (pro `Navigator.pop`).
-Future<void> showSubRefusalSheet(BuildContext context, Widget Function(BuildContext sheet) card) =>
-    showModalBottomSheet<void>(
+Future<T?> showSubRefusalSheet<T>(BuildContext context, Widget Function(BuildContext sheet) card) =>
+    showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

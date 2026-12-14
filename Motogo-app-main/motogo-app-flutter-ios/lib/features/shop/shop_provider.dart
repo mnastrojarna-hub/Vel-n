@@ -94,6 +94,9 @@ Future<ShopOrderResult> createShopOrder({
   Map<String, String>? address,
   String? promoCode,
   String language = 'cs',
+  /// Skutečný způsob platby (`card` | `crypto`). RPC parametr přijímá;
+  /// u krypta ho na objednávce potvrzuje i server při založení požadavku.
+  String paymentMethod = 'card',
 }) async {
   try {
     final res = await MotoGoSupabase.client.rpc('create_shop_order', params: {
@@ -122,7 +125,7 @@ Future<ShopOrderResult> createShopOrder({
       }).toList(),
       'p_shipping_method': shipping.name,
       'p_shipping_address': address,
-      'p_payment_method': 'card',
+      'p_payment_method': paymentMethod == 'crypto' ? 'crypto' : 'card',
       'p_promo_code': promoCode,
     }).timeout(const Duration(seconds: 20));
     if (res is Map && res['order_id'] != null) {

@@ -75,8 +75,12 @@ class SubBookingCard extends ConsumerWidget {
     if (chk.ok) {
       final title = tr.trArgs('subBkCovered', {'plan': plan});
       final until = chk.conditionalUntil;
+      final wish = subExtraWishFor(s, ref.watch(bookingSubExtraProvider));
       final note = [
         tr.tr('subBkCoveredNote'),
+        if (wish != null)
+          tr.trArgs('subBkExtraNote',
+              {'n': wish.extraDays, 'price': Money.czk(wish.extraPrice), 'date': _d(wish.wantedEnd)}),
         if (chk.conditional) tr.trArgs('subBkConditional', {'date': until == null ? '' : _d(until)}),
         if (chk.listPrice > 0) tr.trArgs('subBkListPrice', {'price': Money.czk(chk.listPrice)}),
       ].join(' ');
@@ -115,6 +119,7 @@ class SubBookingCard extends ConsumerWidget {
     final days = end.difference(start).inDays + 1;
     final next = chk.nextPossible;
     final short = subShortenedEnd(start, chk.params);
+    final xd = chk.params['extra_days'], xp = chk.params['extra_price'];
     return pad(SubRefusalCard.of(
       context,
       code: chk.code,
@@ -128,6 +133,17 @@ class SubBookingCard extends ConsumerWidget {
       on: {
         if (next != null) SubNext.bookFrom: () => _setDates(next, next.add(Duration(days: days - 1))),
         if (short != null) SubNext.shorten: () => _setDates(start, short),
+        // Dny navíc za běžnou cenu: rezervace na délku limitu + doplatek
+        // zbytku hned po potvrzení (viz [SubExtraWish]).
+        if (short != null && xd is num && xp is num && xd > 0)
+          SubNext.payExtra: () {
+            ref.read(bookingSubExtraProvider.notifier).state = SubExtraWish(
+                key: subCheckKey(s.key!.split('|').first, start, short),
+                wantedEnd: end,
+                extraDays: xd.toInt(),
+                extraPrice: xp);
+            _setDates(start, short);
+          },
         SubNext.regular: optOut,
         SubNext.myReservations: () => GoRouter.of(context).go('/reservations'),
         SubNext.upgrade: () => context.push(kSubManageRoute),
