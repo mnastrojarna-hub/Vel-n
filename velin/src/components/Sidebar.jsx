@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase'
 import { visibleSections } from '../lib/velinSections'
 import { subscribeRatingAlerts } from '../lib/ratingAlerts'
 import { subscribeBankBadge } from '../pages/accounting/bank/bankBadgeStore'
+import { subscribeCryptoBadge } from '../pages/accounting/crypto/cryptoBadgeStore'
+import { subscribeOpenRefunds, urgentBookingCount, anyOverdue } from '../pages/booking/refundBadgeStore'
 
 // Položky menu = VELIN_SECTIONS (lib/velinSections.js) filtrované podle oprávnění
 // účtu (admin_users.permissions.sections); superadmin vidí vše.
@@ -45,6 +47,13 @@ export default function Sidebar({ admin, onSignOut }) {
   const [bank, setBank] = useState({ count: 0, alert: false })
   const seesBank = NAV.some(s => s.badgeKey === 'bank')
   useEffect(() => (seesBank ? subscribeBankBadge(setBank) : undefined), [seesBank])
+  // Krypto platby k vyřešení (Finance → Krypto) se přičítají k odznaku Financí; bez SQL nic (cryptoBadgeStore.js).
+  const [crypto, setCrypto] = useState({ count: 0, alert: false })
+  useEffect(() => (seesBank ? subscribeCryptoBadge(setCrypto) : undefined), [seesBank])
+  // Nevyřízené vratky (admin_open_refunds) u položky Rezervace — červeně; bez SQL se nezobrazí (refundBadgeStore.js).
+  const [refunds, setRefunds] = useState({ count: 0, overdue: false })
+  const seesBookings = NAV.some(s => s.badgeKey === 'refunds')
+  useEffect(() => (seesBookings ? subscribeOpenRefunds(o => setRefunds({ count: o.available ? urgentBookingCount(o.rows) : 0, overdue: o.available && anyOverdue(o.rows) })) : undefined), [seesBookings])
 
   useEffect(() => {
     loadBadges()
@@ -76,8 +85,10 @@ export default function Sidebar({ admin, onSignOut }) {
     }
   }
 
-  const badgeValue = (key) => (key === 'messages' ? badges.messages + lowRatings : key === 'bank' ? bank.count : badges[key])
-  const badgeRed = (key) => key === 'sos' || key === 'gear' || key === 'kiosk' || (key === 'messages' && lowRatings > 0) || (key === 'bank' && bank.alert)
+  const badgeValue = (key) => (key === 'messages' ? badges.messages + lowRatings : key === 'bank' ? bank.count + crypto.count
+    : key === 'refunds' ? refunds.count : badges[key])
+  const badgeRed = (key) => key === 'sos' || key === 'gear' || key === 'kiosk' || key === 'refunds' || (key === 'messages' && lowRatings > 0)
+    || (key === 'bank' && (bank.alert || crypto.alert || crypto.count > 0))
 
   const isActive = (path) => {
     if (path === '/') return location.pathname === '/'

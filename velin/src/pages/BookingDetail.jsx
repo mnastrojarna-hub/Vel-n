@@ -29,6 +29,11 @@ import { generateBookingDoc, bookingDocLang } from '../lib/docLanguage'
 import { isGearBooking, GEAR_TITLE } from '../lib/bookingKind'
 import GearModifyModal from './booking/GearModifyModal'
 import { GearOnlyPill } from './booking/GearBookingParts'
+// Vratka kryptoměnou (crypto_refunds) — místo „VRÁTIT NA ÚČET“ u krypto platby; bez SQL nic (K4 §4)
+import CryptoRefundCard from './booking/CryptoRefundCard'
+import { useBookingCryptoRefunds, cryptoRefundOfCreditNote } from './booking/useBookingCryptoRefunds'
+import { refreshOpenRefunds } from './booking/refundBadgeStore'
+import { fmtCrypto } from './accounting/crypto/cryptoFormat'
 import { gearActivationDocsOk, gearRestoreCheck, bookingDocsStatus, bookingTabs, GEAR_RESTORE_CONFIRM } from './booking/gearBookingActions'
 
 export default function BookingDetail() {
@@ -56,6 +61,7 @@ export default function BookingDetail() {
   const [extendedBy, setExtendedBy] = useState([])
   // Indikátor „zákazník má nainstalovanou appku" (app_installations, aktivní do 30 dní)
   const [appInstall, setAppInstall] = useState(null)
+  const cryptoRefunds = useBookingCryptoRefunds(id, creditNotes)
 
   useEffect(() => {
     const uid = booking?.user_id
@@ -680,7 +686,11 @@ export default function BookingDetail() {
   // i4: i vedle vratky kartou (doplatek převodem u kartové rezervace) — manualRefundState.js
   const manualRefundCn = manualRefundOpen(booking, creditNotes)
   const manualRefundDue = manualRefundCn ? Math.abs(Number(manualRefundCn.total) || 0) : 0
-  const actionsWithRefund = manualRefundDue > 0
+  // Dobropis vyřizovaný krypto vratkou: místo „VRÁTIT NA ÚČET“ / „Vratka odeslána“ (převod) karta Vratka kryptoměnou.
+  const cryptoCnRefund = cryptoRefundOfCreditNote(manualRefundCn, cryptoRefunds.rows)
+  const bankRefundDue = cryptoCnRefund ? 0 : manualRefundDue
+  const openCryptoRefunds = cryptoRefunds.rows.filter(f => ['awaiting_address', 'ready'].includes(f.status))
+  const actionsWithRefund = bankRefundDue > 0
     ? [{ label: `Vratka odeslána (${manualRefundDue.toLocaleString('cs-CZ')} Kč)`, status: 'confirm_manual_refund', green: true, refund: true }, ...actionsWithPayment]
     : actionsWithPayment
   // „Potvrdit vrácení" u ZRUŠENÉ rezervace čekající na vrácení / částečně
@@ -746,7 +756,14 @@ export default function BookingDetail() {
             DOPLATEK — ČEKÁ · {surchargeDue.toLocaleString('cs-CZ')} Kč{booking.mod_surcharge_vs ? ` · VS ${booking.mod_surcharge_vs}` : ''}
           </span>
         )}
-        {manualRefundDue > 0 && (
+        {openCryptoRefunds.map(f => (
+          <span key={f.id} className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase"
+            style={{ padding: '3px 8px', background: '#dc2626', color: '#fff' }}
+            title="Platba kryptoměnou — vratku pošli ručně ze své peněženky ve stejné minci na adresu od zákazníka a potvrď ji v kartě Vratka kryptoměnou níže (s ID transakce)">
+            {f.due_at && Date.parse(f.due_at) < Date.now() ? '! ' : ''}VRÁTIT KRYPTEM · {fmtCrypto(f.amount_crypto, f.asset)}
+          </span>
+        ))}
+        {bankRefundDue > 0 && (
           <span className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase"
             style={{ padding: '3px 8px', background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5' }}
             title={`Rezervace bez Stripe platby — vratku z úpravy/storna pošli ručně PŘEVODEM na účet zákazníka (do 14 dnů) a potvrď tlačítkem Vratka odeslána. Dobropis ${manualRefundCn?.number || ''}`}>
@@ -785,6 +802,9 @@ export default function BookingDetail() {
         {error && <div style={{ color: '#dc2626' }}>ERROR: {error}</div>}
       </div>
       )}
+      {tab === 'Detail' && cryptoRefunds.rows.map(f => (
+        <CryptoRefundCard key={f.id} refund={f} onChanged={() => { loadBooking(); cryptoRefunds.reload(); refreshOpenRefunds() }} />
+      ))}
       {tab === 'Detail' && <BookingDamagePanel booking={booking} onSaved={loadBooking} />}
       {tab === 'Detail' && <DetailTab booking={booking} set={set} error={error} saving={saving} actions={actionsAll} onAction={handleAction} navigate={navigate} promoUsage={promoUsage} voucherUsed={voucherUsed} onModify={() => setShowModifyModal(true)} />}
       {showModifyModal && booking && (isGearBooking(booking)

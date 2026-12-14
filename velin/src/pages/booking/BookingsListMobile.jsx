@@ -6,6 +6,7 @@ import { bookingBranchId } from './BranchChips'
 import { bookingDaysInfo, DaysDelta, SourceTags, PaymentPill, StatusTags } from './bookingsListParts'
 import { GearItemCell } from './GearBookingParts'
 import { isGearBooking, bookingNeedsLicense } from '../../lib/bookingKind'
+import RefundDueTag from './RefundDueTag'
 
 const FS = 'text-[11px]'
 const lbl = { fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.03em', color: '#4a6357' }
@@ -68,7 +69,7 @@ export default function BookingsListMobile({ bookings, navigate, fmtDateRange, d
               </div>
 
               <div className="flex flex-wrap items-center gap-y-1.5 mt-2" style={{ columnGap: 6 }}>
-                <StatusTags b={b} fs={FS} /><PaymentPill b={b} />
+                <StatusTags b={b} fs={FS} /><PaymentPill b={b} /><RefundDueTag info={b._refund} />
               </div>
 
               <div className="text-sm mt-2" style={{ color: '#0f1a14' }}>

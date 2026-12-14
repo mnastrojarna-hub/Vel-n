@@ -8,6 +8,7 @@ import { classifyEntry, isTestInvoice, isVoidInvoice, summarizeInvoices, sumInvo
 import FinanceOverview from './FinanceOverview'
 import FinancePrehledTab from './FinancePrehledTab'
 import BankBadge from './accounting/bank/BankBadge'
+import CryptoBadge from './accounting/crypto/CryptoBadge'
 
 // Lazy-load accounting tabs to isolate crashes
 const InvoicesTab = lazy(() => import('./accounting/InvoicesTab'))
@@ -29,9 +30,11 @@ const ContractsTab = lazy(() => import('./accounting/ContractsTab'))
 const CreditNotesTab = lazy(() => import('./accounting/CreditNotesTab'))
 // Banka = pohyby na účtu u Fio, nespárované platby, čekající platby, platnost API tokenu (vlastní složka accounting/bank)
 const BankTab = lazy(() => import('./accounting/bank/BankTab'))
+// Krypto = platby kryptoměnou (požadavky, k vyřešení, vratky, peněženky) — accounting/crypto; bez SQL jen klidná hláška
+const CryptoTab = lazy(() => import('./accounting/crypto/CryptoTab'))
 
 // Objednávky přesunuty do Logistika zboží (/logistika → Objednávky)
-const FINANCE_TABS = ['Přehled', 'Faktury', 'Dobropisy', 'Dodací listy', 'Smlouvy', 'Účetnictví', 'Faktury přijaté', 'Platby', 'Banka', 'Pokladna', 'Sklad']
+const FINANCE_TABS = ['Přehled', 'Faktury', 'Dobropisy', 'Dodací listy', 'Smlouvy', 'Účetnictví', 'Faktury přijaté', 'Platby', 'Banka', 'Krypto', 'Pokladna', 'Sklad']
 
 const ACCOUNTING_SUBTABS = [
   { id: 'events', label: 'Finanční události' },
@@ -246,14 +249,14 @@ export default function Finance() {
   return (
     <ErrorBoundary>
     <div>
-      {/* Záložky se zalamují do více řádků (všechny dosažitelné) — 11 záložek (vč. Banky) se na jeden řádek
-          vejde až od ~1450 px obsahu stránky (užší okna přetékala do strany); jeden řádek proto až od 1700 px */}
-      <div className="flex flex-wrap min-[1700px]:flex-nowrap gap-2 mb-5">
+      {/* Záložky se zalamují do více řádků (všechny dosažitelné) — 12 záložek (vč. Banky a Krypta) se na jeden řádek
+          vejde až od ~1560 px obsahu stránky (užší okna přetékala do strany); jeden řádek proto až od 1850 px */}
+      <div className="flex flex-wrap min-[1850px]:flex-nowrap gap-2 mb-5">
         {FINANCE_TABS.map(t => (
           <button key={t} onClick={() => setActiveTab(t)}
             className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer whitespace-nowrap lg:whitespace-normal"
             style={{ padding: isMobile ? '10px 14px' : '8px 18px', background: activeTab === t ? '#74FB71' : '#f1faf7', color: activeTab === t ? '#1a2e22' : '#1a2e22', border: 'none', boxShadow: activeTab === t ? '0 4px 16px rgba(116,251,113,.35)' : 'none' }}>
-            {t}{t === 'Banka' && <BankBadge />}
+            {t}{t === 'Banka' && <BankBadge />}{t === 'Krypto' && <CryptoBadge />}
           </button>
         ))}
       </div>
@@ -266,6 +269,7 @@ export default function Finance() {
       {activeTab === 'Faktury přijaté' && <ErrorBoundary><ReceivedInvoicesTab /></ErrorBoundary>}
       {activeTab === 'Platby' && <ErrorBoundary><PaymentsTab /></ErrorBoundary>}
       {activeTab === 'Banka' && <ErrorBoundary><BankTab /></ErrorBoundary>}
+      {activeTab === 'Krypto' && <ErrorBoundary><CryptoTab /></ErrorBoundary>}
       {activeTab === 'Pokladna' && <ErrorBoundary><CashRegisterTab /></ErrorBoundary>}
       {activeTab === 'Sklad' && <ErrorBoundary><InventoryTab /></ErrorBoundary>}
 

@@ -30,6 +30,8 @@ import { orphanCoverHaleru, respondOrphanCancelRefund } from './cancel-orphans.t
 import { NO_RETRY, respondRetryCovered, retriedLogicalRefund, type RetriedRefund } from './retry-of.ts'
 import { refundedStatusMismatch } from './refunded-check.ts' // i6r1 (W3): 'refunded' ověřit proti vratkám storna
 import { paymentCurrencyOk } from '../_shared/currency.ts'
+// Krypto platby (K1 §6–7, SQL 20261214b4): ruční vratka ve stejné minci místo převodu; bez SQL nečinné (crypto-refund.ts)
+import { cryptoCreditNoteLine, cryptoOrderRefund, cryptoPaidSource, openCryptoRefund } from './crypto-refund.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -97,12 +99,14 @@ function renderCreditNoteHtml(opts: {
   customer: { full_name?: string; email?: string; phone?: string; street?: string; city?: string; zip?: string; ico?: string; dic?: string; company?: string | null; company_address?: string | null };
   originalInvoiceNumber?: string | null; stripeRefundId: string | null;
   cardBrand?: string | null; cardLast4?: string | null; manual?: boolean;
+  /** text způsobu vrácení u ruční vratky (krypto: cryptoCreditNoteLine); bez něj převod na účet */
+  manualLine?: string | null;
   /** vystavitel = vystavitel opravovaného dokladu (credit-note-issuer.ts); bez něj aktuální provozovatel */
   issuer?: Company | null;
 }): string {
   const c = opts.customer || {}
   const cardLine = opts.manual
-    ? 'Částka bude vrácena PŘEVODEM NA ÚČET do 14 dnů.'
+    ? (opts.manualLine || 'Částka bude vrácena PŘEVODEM NA ÚČET do 14 dnů.')
     : opts.cardLast4
       ? `Refund proběhl na kartu ${(opts.cardBrand || 'CARD').toUpperCase()} **** ${opts.cardLast4}.`
       : 'Refund proběhl na původní platební kartu.'
@@ -984,6 +988,8 @@ async function manualBookingRefund(
   }
 
   const reasonText = reasonTextFor(reason)
+  // Platba kryptoměnou (zaplacený crypto_payment_requests): dobropis s textem krypto vratky, místo Fio příkazu crypto_refunds.
+  const cryptoSrc = await cryptoPaidSource(supabase, { bookingId: booking_id })
   // Výpůjčka výbavy (2026-10-23): bez motorky → „výpůjčka výbavy“ (gear) / „motorky“ (gear.ts).
   const motoModel = (bkFull as any)?.motorcycles?.model || await noMotoRefundSubject(supabase, booking_id)
   let refundPercent = totalPrice > 0 ? Math.min(100, Math.round((manAmount / totalPrice) * 100)) : 100
@@ -1015,7 +1021,7 @@ async function manualBookingRefund(
       subtotal: -manAmount,
       tax_amount: 0,
       total: -manAmount,
-      notes: `Dobropis k rezervaci. ${refundPercent < 100 ? `Částečný refund ${refundPercent}%.` : 'Plný refund.'} ${reasonText}. MANUÁLNÍ VRATKA — bez Stripe platby, k vrácení převodem na účet do 14 dnů.`,
+      notes: `Dobropis k rezervaci. ${refundPercent < 100 ? `Částečný refund ${refundPercent}%.` : 'Plný refund.'} ${reasonText}. MANUÁLNÍ VRATKA — ${cryptoSrc ? cryptoCreditNoteLine(cryptoSrc.asset) : 'bez Stripe platby, k vrácení převodem na účet do 14 dnů.'}`,
       issue_date: issueDate,
       due_date: issueDate,
       status: 'issued',
@@ -1058,7 +1064,7 @@ async function manualBookingRefund(
       await supabase.from('accounting_entries').insert({
         type: 'expense',
         amount: -manAmount,
-        description: `Dobropis ${cnNumber} – ${reasonText} (manuální vratka na účet)`,
+        description: `Dobropis ${cnNumber} – ${reasonText} (${cryptoSrc ? 'vratka v kryptoměně' : 'manuální vratka na účet'})`,
         category: 'refund',
         date: issueDate,
         booking_id,
@@ -1072,7 +1078,7 @@ async function manualBookingRefund(
           bookingDates: `${fmtDate(String((bkFull as any)?.start_date || ''))} – ${fmtDate(String((bkFull as any)?.end_date || ''))}`,
           customer: cust3,
           originalInvoiceNumber: origInvs?.[0]?.number || null,
-          stripeRefundId: null, manual: true,
+          stripeRefundId: null, manual: true, manualLine: cryptoSrc ? cryptoCreditNoteLine(cryptoSrc.asset) : null,
           issuer: await creditNoteIssuer(supabase, { creditNoteId: cnId, originalInvoiceId: origInvs?.[0]?.id || null }),
         })
         const pdfBytes = await htmlToPdf(html)
@@ -1099,11 +1105,35 @@ async function manualBookingRefund(
       + '<p>Zbytek zkontrolujte a případně vraťte ručně ve Velíně.</p>',
     )
   }
+  // Krypto: vratka VŽDY ručně ve stejné minci (rozhodnutí majitele) — žádný Fio příkaz; zákazník dostane odkaz na adresu.
+  if (cryptoSrc && cnId) {
+    const cr = await openCryptoRefund(supabase, {
+      bookingId: booking_id, creditNoteId: cnId, amountCzk: manAmount,
+      email: (bkFull as any)?.profiles?.email || null, customerId: (bkFull as any)?.user_id || null,
+      targetLabel: `Rezervace #${bookingNum(booking_id)}`, dlog,
+    })
+    if (cr) {
+      await supabase.from('bookings').update({ payment_status: 'refund_pending' }).eq('id', booking_id)
+      return new Response(
+        JSON.stringify({
+          success: true, manual: true, crypto: true, code: 'manual_refund_pending',
+          amount: manAmount, credit_note_id: cnId, credit_note_pdf_path: cnPdfPath, partial,
+          crypto_refund_id: cr.id, asset: cr.asset, amount_crypto: cr.amount_crypto,
+        }),
+        { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } }
+      )
+    }
+    await opsMailOnce(supabase, booking_id, 'crypto_refund_open_failed_mail',
+      `⚠️ Krypto vratku #${bookingNum(booking_id)} se nepodařilo založit`,
+      `<p>Rezervace <strong>#${bookingNum(booking_id)}</strong> byla placena kryptoměnou; dobropis ${cnNumber || '—'} na <strong>${manAmount} Kč</strong> je vystavený, `
+      + 'ale vratku v kryptoměně se nepodařilo založit (nic dalšího k vrácení z přijatých mincí / chyba databáze). Vyřešte ji ručně (Finance → Krypto).</p>',
+      { amount: manAmount, credit_note_id: cnId })
+  }
   // AUTOMATICKÁ VRATKA PŘES FIO API (parita se Stripe): platba přijatá na Fio
   // účet se vrací platebním příkazem na protiúčet, ze kterého přišla. Když
   // příkaz odejde, rezervace jde rovnou do finálního stavu (refunded /
   // partial_refund — stejně jako Stripe refund) a ruční banner se nezobrazí.
-  const fio = await tryFioRefund(supabase, booking_id, cnId, cnNumber, manAmount, reasonText, dlog)
+  const fio = cryptoSrc ? { sent: false } as Awaited<ReturnType<typeof tryFioRefund>> : await tryFioRefund(supabase, booking_id, cnId, cnNumber, manAmount, reasonText, dlog)
   if (fio.sent) {
     // Zákaznická vratka = jen přeplatek → rezervace s nenulovou cenou zůstává zaplacená.
     const newStatus = refundPercent >= 100 && !(customerCap && totalPrice > 0) ? 'refunded' : 'partial_refund'
@@ -1570,6 +1600,13 @@ Deno.serve(async (req: Request) => {
       }
     } else if (order_id) {
       entityType = 'shop'
+      // Objednávka / poukaz zaplacený kryptoměnou (Velín „Založit krypto vratku“, K4 §4.6): krypto vratka bez dobropisu,
+      // PŘED čtením objednávky níže (to dnes čte neexistující total_amount → 404, STATE_6 2026-09-24). Jiné objednávky
+      // (i bez krypto SQL) → cryptoOrderRefund vrátí null a jede dnešní cesta beze změny.
+      if (!isCustomer) {
+        const cr = await cryptoOrderRefund(supabase, order_id, amount, dlog)
+        if (cr) return new Response(JSON.stringify(cr), { status: cr.success ? 200 : 409, headers: { ...CORS, 'Content-Type': 'application/json' } })
+      }
       const { data } = await supabase.from('shop_orders')
         .select('customer_id, stripe_payment_intent_id, stripe_session_id, total_amount, payment_status')
         .eq('id', order_id)

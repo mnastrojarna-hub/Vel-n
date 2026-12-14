@@ -1,0 +1,31 @@
+import { assetOf, fmtCrypto } from '../accounting/crypto/cryptoFormat'
+
+// Výrazný štítek „VRATKA · 1 250 Kč“ / „VRATKA · 0,00123 BTC“ v přehledu rezervací (K4 §3). Data = řádek
+// z admin_open_refunds (b._refund z refundBadgeStore.withRefundInfo); bez nich nic nevykreslí.
+const KIND_TEXT = {
+  manual_bank: 'vrátit převodem na účet',
+  manual_crypto: 'vrátit v kryptoměně',
+  card_pending: 'vratka na kartu — zpracovává Stripe',
+  undecided: 'zrušená zaplacená — rozhodněte „s vratkou / bez vratky“',
+  overpaid: 'přeplatek k vrácení',
+}
+
+export function refundAmountText(r) {
+  if (r.kind === 'manual_crypto' || (r.kind === 'overpaid' && r.asset)) return fmtCrypto(r.amount_crypto, r.asset)
+  return Number(r.amount_czk) > 0 ? `${Number(r.amount_czk).toLocaleString('cs-CZ')} Kč` : ''
+}
+export const refundKindText = (r) => KIND_TEXT[r.kind] || r.kind
+
+export default function RefundDueTag({ info, fs = 'text-sm' }) {
+  if (!info?.main) return null
+  const r = info.main
+  const soft = r.kind === 'card_pending' && !r.overdue
+  const amt = refundAmountText(r)
+  const title = info.all.map(x => `${refundKindText(x)}${refundAmountText(x) ? ` · ${refundAmountText(x)}` : ''}${x.overdue ? ' · PO LHŮTĚ' : ''}${x.asset ? ` (${assetOf(x.asset).net})` : ''}`).join('\n')
+  return (
+    <span className={`inline-block ml-1 rounded-btn ${fs} font-extrabold tracking-wide uppercase whitespace-nowrap`} title={title}
+      style={{ padding: '3px 8px', background: soft ? '#f3f4f6' : '#dc2626', color: soft ? '#475569' : '#fff', border: soft ? '1px solid #d1d5db' : 'none' }}>
+      {r.overdue && !soft ? '! ' : ''}VRATKA{amt ? ` · ${amt}` : ''}{info.all.length > 1 ? ` +${info.all.length - 1}` : ''}
+    </span>
+  )
+}
