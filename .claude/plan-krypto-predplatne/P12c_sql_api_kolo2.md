@@ -1,6 +1,6 @@
 # P12c — Předplatné: SQL kontrakt, kolo 2 (P13, nálezy R1 / R2, oddíl F) — doplněk k P12 / P12b
 
-Stav 2026-12-14: návrhy `sql-navrhy/p01–p17` (39 souborů), zkoušky 313 OK / 0 FAIL, pořadí a důkaz čisté aplikace
+Stav 2026-12-14: návrhy `sql-navrhy/p01–p17` (39 souborů), zkoušky 314 OK / 0 FAIL, pořadí a důkaz čisté aplikace
 v `sql-navrhy/PORADI_MIGRACI.md`. Kde se liší od P12 / P12b, platí tento soubor. Role: **Z** zákazník, **S** service role,
 **Adm** = Z + `_sub_admin_guard()`.
 
@@ -58,7 +58,9 @@ Běžící: `free_cancel`, `can_switch_monthly`, `next_pay_channel`, `revived_at
 amount, payment_method}`; beze změny `can_change_next_plan`, `next_possible_date`, `bookings`, `payments`, `usage`.
 Neběžící: `{has_subscription:false, sales_open, free_cancel:false, can_switch_monthly:false, needs_card:false,
 last{id, number, status, plan_code, plan_name, ended_at, cancel_reason, open_orders[], debt{purpose, amount}?,
-revive{purpose:'renewal', plan_code, amount}?, not_revived{refund_amount, code, refund_status, created_at}?}}`.
+revive{purpose:'renewal', plan_code, amount}?, not_revived{refund_amount, error, code, refund_status, created_at}?}}`.
+`not_revived.error` / `.code` se čtou z poznámky vratky `[inv:<id> ]<chyba>[:<kód>]` oříznuté u prvního „ · “ (text připsaný
+později — krypto vratka, Stripe, chyba vratky kartou — kód neznečistí).
 `last.debt` = dluh, jehož úhrada předplatné NEobnoví (jen uzavře dluh); `last.revive` se nabízí jen bez dluhu.
 `open_orders[].purpose` první koupě je `annual` (web / appka ho berou jako „koupě“).
 `get_subscription_offer.free_cancel` = `true`. `subscription_check_booking` u `sub_too_long` vrací

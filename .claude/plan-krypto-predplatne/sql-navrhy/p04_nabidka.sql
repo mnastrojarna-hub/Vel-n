@@ -61,9 +61,12 @@ BEGIN
       r := r || jsonb_build_object('revive', v_rev);
     END IF;
   END IF;
-  SELECT jsonb_build_object('refund_amount', f.amount, 'code', NULLIF(split_part(regexp_replace(f.note, '^inv:\S+ ', ''), ':', 2), ''),
-           'refund_status', f.status, 'created_at', f.created_at) INTO v_nr
+  -- poznámka vratky = „[inv:<id> ]<chyba>[:<kód>]“; co se k ní připíše později (krypto vratka, Stripe, chyba vratky
+  -- kartou), je až za „ · “ → před rozborem se poznámka u prvního „ · “ ořízne
+  SELECT jsonb_build_object('refund_amount', f.amount, 'error', NULLIF(split_part(n.base, ':', 1), ''),
+           'code', NULLIF(split_part(n.base, ':', 2), ''), 'refund_status', f.status, 'created_at', f.created_at) INTO v_nr
     FROM subscription_refunds f
+    CROSS JOIN LATERAL (SELECT btrim(regexp_replace(split_part(f.note, ' · ', 1), '^inv:\S+ ', '')) AS base) n
    WHERE f.subscription_id = x.id AND f.reason = 'late_payment' AND f.note LIKE '%sub_not_revived%'
      AND f.created_at > now() - interval '60 days' AND f.created_at > COALESCE(x.revived_at, '-infinity'::timestamptz)
    ORDER BY f.created_at DESC LIMIT 1;
