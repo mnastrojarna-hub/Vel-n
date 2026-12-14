@@ -3,8 +3,10 @@ import '../../core/date_days.dart';
 import '../../core/i18n/i18n_provider.dart' show AppTranslations, lastKnownAppLang;
 import '../../core/booking_rules.dart';
 import 'gear/gear_models.dart';
+import '../subscription/res_sub_info.dart';
 
 export 'gear/gear_models.dart' show GearLine;
+export '../subscription/res_sub_info.dart' show ResSubInfo;
 
 /// Zaplacená rezervace i po vratce z úpravy (`partial_refund`/`refund_pending`).
 const sosPaidStates = {'paid', 'partial_refund', 'refund_pending'};
@@ -125,6 +127,8 @@ class Reservation {
   final double? gearPerDay;
   /// `bookings.branch_id` — u gear pobočka výpůjčky (sklad, uzavírky, GPS).
   final String? branchId;
+  /// Předplatné (5.0.5): čerpání / sleva na dopravu — jen čtení, píše server.
+  final ResSubInfo? sub;
 
   const Reservation({
     required this.id,
@@ -204,6 +208,7 @@ class Reservation {
     this.gearLines = const [],
     this.gearPerDay,
     this.branchId,
+    this.sub,
   });
 
   factory Reservation.fromJson(Map<String, dynamic> json) {
@@ -303,8 +308,12 @@ class Reservation {
       gearLines: gear ? parseGearLines(json['gear_lines']) : const [],
       gearPerDay: (json['gear_per_day'] as num?)?.toDouble(),
       branchId: json['branch_id'] as String?,
+      sub: ResSubInfo.fromJson(json),
     );
   }
+
+  /// Výpůjčka hrazená předplatným (0 Kč za pronájem).
+  bool get isSubscription => sub?.covered ?? false;
 
   /// Tvar RPC `get_my_gear_bookings` / `get_web_gear_booking` (výpůjčka
   /// výbavy, viditelná i při vypnutém `gear_rental.app_visible`).

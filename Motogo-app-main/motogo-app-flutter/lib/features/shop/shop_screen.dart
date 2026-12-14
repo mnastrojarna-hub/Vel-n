@@ -13,6 +13,7 @@ import '../../core/widgets/state_views.dart';
 import '../../core/v2/widgets/mg_v1_pass.dart';
 import '../../core/v2/flag/v2_scope.dart';
 import 'v2/shop_view_v2.dart';
+import '../subscription/subscription_home_entry.dart';
 
 /// Shop product grid — mirrors s-merch from templates-shop.js.
 class ShopScreen extends ConsumerWidget {
@@ -99,6 +100,8 @@ class ShopScreen extends ConsumerWidget {
             )),
           ),
 
+          // MotoGo24 Předplatné (5.0.5) — nahoře, jen když je vstup povolený.
+          const SliverToBoxAdapter(child: SubHomeEntry()),
           // Voucher banner — prominent card
           SliverToBoxAdapter(
             child: Padding(

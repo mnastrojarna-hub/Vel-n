@@ -43,6 +43,16 @@ import '../../core/v2/flag/v2_scope.dart';
 import 'v2/res_edit_view_v2.dart';
 import 'gear/gear_edit_screen.dart';
 import 'v2/res_edit_address_v2.dart';
+import 'v2/res_edit_notes_v2.dart' show ResEditNoteV2;
+import '../payment/sub_change.dart';
+import '../subscription/subscription_api.dart';
+import '../subscription/subscription_models.dart' show SubResult, subDay, subscriberDeliverySide;
+import '../subscription/subscription_provider.dart' show mySubscriptionProvider;
+import '../subscription/subscription_refusal.dart';
+import '../subscription/subscription_refusal_view.dart';
+import '../subscription/subscription_routes.dart';
+
+part 'reservation_edit_sub.dart';
 
 /// Edit upcoming reservation — compact single-page layout.
 /// Calendar supports both extend and shorten in one view.
@@ -125,6 +135,15 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
   /// Záložka z adresy (`?tab=swap` — „Vybrat jinou motorku" po nezapsané výměně).
   String? _wantTab;
   bool _wantTabRead = false;
+
+  /// Předplatné: suchý běh `subscription_change_booking` pro aktuální výběr.
+  SubResult? _subQuote;
+  String? _subQuoteKey;
+  bool _subQuoting = false;
+
+  void _set(VoidCallback f) {
+    if (mounted) setState(f);
+  }
 
   @override
   void didChangeDependencies() {
@@ -387,8 +406,11 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
       motoPrices: _motoPrices,
       newMotoId: _newMotoId,
       newMotoPrices: newMotoPrices,
-      pickupDelivFee: _pickupDelivFee,
-      returnDelivFee: _returnDelivFee,
+      // Předplatitel: doprava se slevou podle sazby zamčené na rezervaci.
+      pickupDelivFee: _isSub ? _subFee(_pickupDelivFee) : _pickupDelivFee,
+      returnDelivFee: _isSub ? _subFee(_returnDelivFee) : _returnDelivFee,
+      subscription: _isSub,
+      subQuoteNet: _subNet,
       selectedExtras: _selectedExtras,
       origExtras: _origExtras,
       origExtrasPaidTotal: _origExtrasPaid,
@@ -807,6 +829,12 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
         icon: '⚠️',
         title: t(context).tr('missingGearSizesTitle'),
         message: '${t(context).tr('addOnDelivery')}: ${missingSizes.join(', ')}');
+      return;
+    }
+
+    // Předplatné: termín / motorka / čas vyzvednutí jen přes server (pravidla tarifu).
+    if (_subRentalChanged) {
+      await _subSave(calc);
       return;
     }
 
@@ -1334,6 +1362,7 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
       );
     }
     final calc = _calc;
+    final subSection = _subSection();
     // Samoobslužná pobočka bez přistavení / odvozu na adresu (rozhodnutí
     // majitele 2026-09-28, feature flag `self_service_delivery` — default
     // OFF): úpravou je nejde NOVĚ zvolit; volby zůstávají vidět zabalené
@@ -1603,6 +1632,7 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
           returnTime: !datesOrSwap && !hideReturnTime ? returnTimePicker : null,
           moto: !_isActive && !datesOrSwap ? motoSection : null,
           extras: !_isActive && !datesOrSwap ? extrasSection : null,
+          subscription: _tab != 'swap' ? subSection : null,
         ),
         stornoPct: _tab == 'shorten' && calc.diffDays < 0
             ? StornoCalc.effectiveRefundPercent(_newStart ?? _booking!.startDate, _booking!)
@@ -1783,6 +1813,8 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
             if (calc.diffDays < 0) _buildStornoWarning(context),
           ],
 
+          // === PŘEDPLATNÉ (pravidla tarifu / dny navíc) ===
+          if (_tab != 'swap' && subSection != null) subSection,
           // === CENOVÝ PŘEHLED ===
           if (calc.hasChanges && _tab != 'move' && _tab != 'swap')
             EditCard(child: Column(children: [

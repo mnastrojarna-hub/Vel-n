@@ -40,6 +40,7 @@ import '../../core/paid_change_apply.dart' show applyExtrasOnce, applyGearOnce, 
 import '../../core/offline_guard.dart' show OfflineGuard;
 import 'card_minimum.dart';
 import 'gear_add_change.dart';
+import 'sub_change.dart';
 import '../reservations/gear/gear_add_texts.dart' show gearAddRefusal;
 import 'net_error.dart';
 import 'paid_change_api.dart' show piIdFromClientSecret;
@@ -55,10 +56,18 @@ import 'crypto/crypto_method_row.dart';
 import 'crypto/crypto_models.dart';
 import 'crypto/crypto_pay_vm.dart';
 import 'crypto/crypto_provider.dart';
+import '../subscription/booking/sub_booking.dart';
+import '../subscription/subscription_api.dart';
+import '../subscription/subscription_models.dart' show SubResult;
+import '../subscription/subscription_provider.dart' show mySubscriptionProvider;
+import '../subscription/subscription_refusal.dart';
+import '../subscription/subscription_refusal_view.dart';
+import '../subscription/subscription_routes.dart';
 
 part 'payment_screen_problems.dart';
 part 'payment_screen_changes.dart';
 part 'payment_screen_crypto.dart';
+part 'payment_screen_subscription.dart';
 
 /// Proč se nepodařilo založit koncept rezervace (určuje hlášku a akci).
 enum _DraftKind { motoTaken, trailerTaken, network, auth, input, unknown }
@@ -119,6 +128,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   // Idempotentní pojistka — flow se smí dokončit (děkovací stránka) jen jednou,
   // i kdyby se sešel úspěch z Payment Sheetu a recovery po app-resume zároveň.
   bool _completed = false;
+  /// Předplatné u nové rezervace už uplatněno (výpůjčka / sleva na dopravu).
+  bool _subDone = false;
+  /// Zápis doplňků nové rezervace — předplatné se uplatní až po něm.
+  Future<void>? _extrasSave;
 
   PaymentContext? _ctx;
 
@@ -281,6 +294,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   /// Doplatek za „Přidat kus" k výpůjčce jen výbavy (`gear_add_change.dart`):
   /// kus, e-mail i doklad zapisuje / posílá VÝHRADNĚ server po platbě.
   bool get _isGearAdd => isGearAddChange(_ctx?.pendingEditChanges);
+
+  /// Změnu zapisuje VÝHRADNĚ server (přidaný kus výbavy, dny navíc / výměna
+  /// u výpůjčky z předplatného — `sub_change.dart`).
+  bool get _serverOnlyChange => _isGearAdd || isSubChange(_ctx?.pendingEditChanges);
   String get _stripeType => _ctx?.flowType.name ?? 'booking';
 
   /// Druh platby pro texty a akce chybových stavů.
@@ -376,6 +393,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     // `new_total` — žádné sloupce rezervace.
     final gearAdd = gearAddChangePayload(src);
     if (gearAdd != null) return gearAdd;
+    // Předplatné: dny navíc / výměna — jen `_sub_change`, zapisuje server.
+    final subChange = subChangePayload(src);
+    if (subChange != null) return subChange;
     // Výměna motorky: kompaktní `_swap` metadata → webhook provede COMMIT
     // server-side, i když je appka po platbě zabita (pojistka k `_swap_commit`).
     final swapCommit = src['_swap_commit'];
@@ -420,7 +440,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   double get _bookingDue {
     final server = _serverAmount;
     if (server != null) return server;
-    return _ctx != null ? _ctx!.amount : ref.read(priceBreakdownProvider).total;
+    return _ctx != null ? _ctx!.amount : ref.read(bookingDisplayBreakdownProvider).total;
   }
 
   /// Doprodej z e-shopu se k platbě nové rezervace přibalí, jen když rezervace
@@ -431,6 +451,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   /// neobjedná (D1; doprodej je zatím vypnutý, D7).
   bool get _upsellBundled =>
       _isNewBooking &&
+      !(_subState?.applies ?? false) &&
       ref.read(bookingUpsellProvider).isNotEmpty &&
       cardCharge(_bookingDue).kind == CardChargeKind.normal;
 
@@ -795,7 +816,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
       // Save extras to booking_extras table (fire-and-forget, like original).
       // Ceny ze SNAPSHOTU z začátku téhle metody (od [loyaltyFreeGearLevel]
       // je gear za 0 Kč) — stejný stav, z jakého vyšel `extras_price` výše.
-      _saveBookingExtras(bookingId, pricedExtras);
+      _extrasSave = _saveBookingExtras(bookingId, pricedExtras);
 
       // Multi-sleva: zapiš VŠECHNY slevy do booking_discounts (zdroj pravdy pro
       // rozpad na fakturách ZF/DP/KF + uplatnění voucherů/promo po platbě).
@@ -943,6 +964,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
 
   Future<void> _doPayment() async {
     if (_processing || _expired || _completed) return;
+    // Předplatné (5.0.5): uplatnit hned po vytvoření rezervace, platí se
+    // jen to, co určí server (doprava), nebo nic.
+    if (_isNewBooking && (_subWillApply || _subDeliveryPending)) {
+      if (await _subscriptionStep() || !mounted) return;
+      return _doPayment();
+    }
 
     // D1 (2026-10-16): do 1 Kč se neúčtuje (potvrdí se bez platby), 1–15 Kč
     // se platí 15 Kč (dorovnání zapíše server, na dokladu samostatný řádek).
@@ -1547,7 +1574,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   @override
   Widget build(BuildContext context) {
     final moto = ref.watch(bookingMotoProvider);
-    final breakdown = ref.watch(priceBreakdownProvider);
+    // Náhled s předplatným (z předplatného / doprava se slevou předplatitele).
+    final breakdown = ref.watch(bookingDisplayBreakdownProvider);
+    final displayExtras = ref.watch(bookingDisplayExtrasProvider);
     final defaultCard = ref.watch(defaultCardProvider);
     final upsellItems = ref.watch(bookingUpsellProvider);
     final amount = _amount;
@@ -1579,7 +1608,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
                 moto: moto,
                 draft: ref.watch(bookingDraftProvider),
                 breakdown: breakdown,
-                extras: ref.watch(effectiveExtrasProvider),
+                extras: displayExtras,
                 bundledUpsell: _upsellBundled ? upsellItems : const [],
                 amount: amount,
                 charge: charge,
@@ -1638,7 +1667,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
                     if (_isNewBooking)
                       PriceSummaryCard(
                         breakdown: breakdown,
-                        extras: ref.watch(effectiveExtrasProvider),
+                        extras: displayExtras,
                         upsellItems: _upsellBundled ? upsellItems : const [],
                       ),
                     // Cena ověřená serverem (po „Cena se změnila") — platí se ta.

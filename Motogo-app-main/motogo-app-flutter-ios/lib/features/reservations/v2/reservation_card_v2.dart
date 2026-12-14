@@ -97,7 +97,12 @@ class ReservationCardV2 extends ConsumerWidget {
             child: LayoutBuilder(builder: (context, c) {
               final date = _info(tr.date, resRangeShort(tr, r));
               final days = _info(tr.tr('resDuration'), resDays(tr, r.dayCount));
-              final total = _info(tr.tr('total'), Money.czk(r.totalPrice), price: true);
+              final total = _info(
+                  tr.tr('total'),
+                  r.isSubscription
+                      ? '${Money.czk(r.totalPrice)} · ${tr.tr('subResTag')}'
+                      : Money.czk(r.totalPrice),
+                  price: true);
               final unit = (c.maxWidth - 16) / 33;
               bool fits(String label, int flex) =>
                   resLineFits(context, label.toUpperCase(), _infoLabel, unit * flex, minScale: _infoMinScale);

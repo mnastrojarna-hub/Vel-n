@@ -30,6 +30,8 @@ class ResEditV2Sections {
   final Widget? returnTime;
   final Widget? moto;
   final Widget? extras;
+  /// Předplatné (5.0.5): náhled pravidel tarifu / zamítnutí s dalším krokem.
+  final Widget? subscription;
   const ResEditV2Sections({
     this.swap,
     this.calendar,
@@ -41,6 +43,7 @@ class ResEditV2Sections {
     this.returnTime,
     this.moto,
     this.extras,
+    this.subscription,
   });
 }
 
@@ -173,6 +176,7 @@ class ResEditV2View extends StatelessWidget {
         ResEditNoteV2('${tr.tr('stornoConditions')} ${tr.tr('stornoRules')}', warn: true),
         if (stornoPct != null) ResStornoWarningV2(pct: stornoPct!),
       ],
+      if (s.subscription != null) s.subscription!,
       if (showPrice) ResEditPriceV2(booking: booking, calc: calc),
       // Blocker on the same page as the CTA (old page).
       if (tab != 'swap' && missingSizes.isNotEmpty) ResMissingSizesV2(missing: missingSizes),
