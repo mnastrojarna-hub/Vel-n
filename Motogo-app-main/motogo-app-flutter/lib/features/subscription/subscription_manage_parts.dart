@@ -74,6 +74,39 @@ class SubManageRevived extends StatelessWidget {
   }
 }
 
+/// Měsíční předplatné bez připojené karty (P13 FK1): výrazné upozornění +
+/// „Zadat kartu znovu“. Předplatné běží dál do zaplaceného data.
+class SubNeedsCardCard extends ConsumerWidget {
+  final MySubscription s;
+  const SubNeedsCardCard({super.key, required this.s});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tr = t(context);
+    final until = s.paidUntil;
+    return SubCard(
+      key: const ValueKey('sub-needs-card'),
+      warn: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const SubWarnIcon(),
+          const SizedBox(width: 8),
+          Expanded(child: SubText.title(tr.tr('subNeedsCardTitle'))),
+        ]),
+        const SizedBox(height: 4),
+        SubText(until == null
+            ? tr.tr('subNeedsCardTextPlain')
+            : tr.trArgs('subNeedsCardText', {'date': subDate(until)})),
+        const SizedBox(height: 12),
+        SubPrimaryButton(
+            key: const ValueKey('sub-rebind-card'),
+            label: tr.tr('subRebindCard'),
+            onTap: () => subRebindCard(context, ref)),
+      ]),
+    );
+  }
+}
+
 /// Výhoda předplatitele: storno / zkrácení zdarma (P13 A1).
 class SubFreeCancelCard extends StatelessWidget {
   const SubFreeCancelCard({super.key});
@@ -173,8 +206,12 @@ List<Widget> subManageButtons(BuildContext context, WidgetRef ref, MySubscriptio
             key: ValueKey('sub-upgrade-${p.code}'),
             label: tr.trArgs('subUpgradeTo', {'plan': p.nameFor(tr.lang)}),
             onTap: () => subUpgrade(context, ref, s, p)),
-    if (s.isCard && !s.isPending)
-      SubSecondaryButton(label: tr.tr('subUpdateCard'), onTap: () => subUpdateCard(context, ref)),
+    // Bez připojené karty není co aktualizovat — nahoře je „Zadat kartu znovu“.
+    if (s.isCard && !s.isPending && !s.needsCard)
+      SubSecondaryButton(
+          key: const ValueKey('sub-update-card'),
+          label: tr.tr('subUpdateCard'),
+          onTap: () => subUpdateCard(context, ref)),
     if (renewalHere)
       SubSecondaryButton(
           key: const ValueKey('sub-pay-next-year'),

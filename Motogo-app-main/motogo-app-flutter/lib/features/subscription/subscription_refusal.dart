@@ -213,6 +213,16 @@ SubRefusalInfo subRefusal(
     case 'already_monthly':
       key = 'sub_switch_done';
       next = [SubNext.manage];
+    case 'card_active':
+    case 'not_monthly':
+    case 'rebind_wrong_status':
+      // „Zadat kartu znovu“ (P13 FK1): není co zadávat / stav to nedovolí.
+      key = c;
+      next = [SubNext.manage];
+    case 'rebind_later':
+      // Starší server akci nezná / teď neodpovídá → v klidu později.
+      key = c;
+      next = [SubNext.retry];
     case 'stripe_customer_failed':
     case 'no_stripe_customer':
     case 'stripe_subscription_missing':
@@ -268,7 +278,7 @@ const kSubKnownCodes = <String>{
   'rate_stale', 'below_minimum', 'no_free_amount', 'no_free_address', 'sub_use_subscription_change',
   'sub_change_not_allowed', 'stale_booking', 'cancelled_by_staff', 'internal_error', 'subscription_unavailable',
   'unknown_action', 'validation_unavailable', 'invalid_input', 'invalid_json', 'order_not_found', 'failed',
-  'active_subscription', 'missing_identifier',
+  'active_subscription', 'missing_identifier', 'card_active', 'not_monthly', 'rebind_wrong_status', 'rebind_later',
 };
 
 /// Kód z odpovědi RPC (chyba nebo neúspěšná kontrola).

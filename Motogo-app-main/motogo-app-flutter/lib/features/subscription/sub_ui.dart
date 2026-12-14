@@ -64,25 +64,27 @@ class SubScaffold extends StatelessWidget {
 class SubCard extends StatelessWidget {
   final Widget child;
   final bool highlight;
+  /// Upozornění (jantarový rámeček a podklad) — např. karta není připojená.
+  final bool warn;
   final VoidCallback? onTap;
-  const SubCard({super.key, required this.child, this.highlight = false, this.onTap});
+  const SubCard({super.key, required this.child, this.highlight = false, this.warn = false, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     if (MgV2.on(context)) {
       // Vlastní Material: dlaždice (rozbalení, přepínač) kreslí odezvu na kartě.
       final card = MgCard(onTap: onTap, child: Material(type: MaterialType.transparency, child: child));
-      if (!highlight) return card;
+      if (!highlight && !warn) return card;
       return DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: MgColors.neonLo, width: 2),
+          border: Border.all(color: warn ? MgColors.warnBorder : MgColors.neonLo, width: 2),
         ),
         child: card,
       );
     }
     return Material(
-      color: Colors.white,
+      color: warn ? MotoGoColors.amberBg : Colors.white,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -91,13 +93,24 @@ class SubCard extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: highlight ? MotoGoColors.green : MotoGoColors.g200, width: highlight ? 2 : 1),
+            border: Border.all(
+                color: warn ? MotoGoColors.amber : (highlight ? MotoGoColors.green : MotoGoColors.g200),
+                width: highlight || warn ? 2 : 1),
           ),
           child: child,
         ),
       ),
     );
   }
+}
+
+/// Ikona upozornění v kartě ([SubCard.warn]).
+class SubWarnIcon extends StatelessWidget {
+  const SubWarnIcon({super.key});
+
+  @override
+  Widget build(BuildContext context) => Icon(Icons.warning_amber_rounded,
+      size: 20, color: MgV2.on(context) ? MgColors.warn : MotoGoColors.amber);
 }
 
 /// Texty v kartě: nadpis / tělo / doplněk.
