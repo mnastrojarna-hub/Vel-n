@@ -37,6 +37,8 @@ import { verifyShopSession, type StripeSessionsLike } from './verify-shop-sessio
 import { bookingKindForEdit, loadIsGear, gearBookingLabel, gearChangeBlock, GEAR_DRY_TXT } from './gear-checkout.ts'
 // „Přidat kus“ k výpůjčce výbavy (2026-12-04): dry-run customer_add_gear_item; bez SQL dnešní odmítnutí (gear-add.ts).
 import { gearAddOf, gearAddDryRun, GEAR_ADD_TXT } from './gear-add.ts'
+// Předplatné (P-E, P11a 2.6): dny navíc přes subscription RPC, doprava předplatitele; bez SQL nečinné (sub-extra.ts).
+import { applySubscriberDelivery, subExtraDry, SUB_DRY_TXT } from './sub-extra.ts'
 import { paidMailType } from '../webhook-receiver/gear-docs.ts'
 // Měna plateb = vždy CZK, určuje ji server (oprava 2026-11-05, _shared/currency.ts).
 import { CZK, requestedCurrencyOk } from '../_shared/currency.ts'
@@ -277,7 +279,8 @@ Deno.serve(async (req: Request) => {
 
     const { incident_id, amount, method, type, mode, payment_method_id, change } = body
     const currency = CZK
-    const paymentType: PaymentType = type || 'booking'
+    // `subscription_extra` (P11a 3.4) = alias úpravy rezervace (dny navíc předplatného) — stejná cesta jako `extension`
+    const paymentType: PaymentType = (type as string) === 'subscription_extra' ? 'extension' : (type || 'booking')
     // BEZPEČNOST 2026-10-11: jen známé typy (appka booking/extension/sos/shop, web
     // booking/extension/shop). Neznámý typ dřív bez přihlášení založil PI a přepsal
     // libovolné rezervaci bookings.stripe_payment_intent_id. U 'shop' se booking_id
@@ -324,6 +327,7 @@ Deno.serve(async (req: Request) => {
         Deno.env.get('SUPABASE_URL') ?? '',
         Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
       )
+      await applySubscriberDelivery(tmpSupabase, booking_id)
       const { data: bk } = await tmpSupabase.from('bookings')
         .select('payment_status, status')
         .eq('id', booking_id)
@@ -647,6 +651,17 @@ Deno.serve(async (req: Request) => {
         if (d.state === 'ok') gearAddDue = d.due
         else dryErr = d.state === 'missing' ? gearChangeBlock(c) : d.code
       } else if (!dryErr && gearBk) dryErr = gearChangeBlock(c)
+      // Předplatné: rezervace z předplatného → dny navíc nacení subscription RPC; jiné změny termínu/motorky odmítnout.
+      let subDueAmt: number | null = null
+      if (!dryErr && cur && !gearBk) {
+        const sd = await subExtraDry(supabase, createClient(
+          Deno.env.get('SUPABASE_URL') ?? '',
+          Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+          { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } }
+        ), booking_id, c, cur)
+        if (sd.state === 'ok') subDueAmt = sd.due
+        else if (sd.state === 'err') dryErr = sd.code
+      }
 
       // D1/D6: opakované odeslání TÉHOŽ odpuštěného doplatku (ztracená odpověď) — změna už
       // je zapsaná (značka waive:attempt_id v historii) → stejná úspěšná odpověď, ne chyba.
@@ -697,6 +712,8 @@ Deno.serve(async (req: Request) => {
           const gear = c._gear as { sizes?: Record<string, unknown> } | undefined
           if (gearAddDue != null) {
             expected = gearAddDue // „Přidat kus“ — naceněno výše (customer_add_gear_item, dry-run)
+          } else if (subDueAmt != null) {
+            expected = subDueAmt // předplatné — dny navíc naceněné výše (subscription_change_booking / _swap_moto)
           } else if (sw && typeof sw === 'object' && sw.m && sw.d) {
             const swArgs = {
               p_booking_id: booking_id, p_new_moto_id: sw.m, p_swap_date: sw.d,
@@ -866,6 +883,7 @@ Deno.serve(async (req: Request) => {
         // Výpůjčka výbavy (2026-10-23): vlastní text (tykání) pod stabilním kódem change_not_applicable (+ reason).
         const gearTxt = gearBk ? ((gearAdd ? GEAR_ADD_TXT[dryErr] : undefined) || GEAR_DRY_TXT[dryErr]) : undefined
         if (gearTxt) return refuse(409, 'change_not_applicable', { reason: dryErr }, gearTxt)
+        if (SUB_DRY_TXT[dryErr]) return refuse(409, 'change_not_applicable', { reason: dryErr }, SUB_DRY_TXT[dryErr])
         // D5 (2026-10-16): žádný surový kód v textu — kódy výměny mají vlastní větu,
         // ostatní neznámé → change_not_applicable (+ reason = původní kód).
         if (dryMsgs[dryErr]) return refuse(409, dryErr, {}, dryMsgs[dryErr])
