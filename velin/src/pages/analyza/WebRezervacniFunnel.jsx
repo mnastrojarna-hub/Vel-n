@@ -172,7 +172,7 @@ export default function WebRezervacniFunnel() {
 
       const paid = PAID_BOOKING_STATUSES.includes(b.payment_status)
       // „zvolil platbu / na bráně" = Stripe checkout NEBO zvolená metoda (QR / karta)
-      const reachedGateway = !!(b.checkout_started_at || b.stripe_checkout_url || b.pay_channel === 'qr' || b.chosen_payment_method)
+      const reachedGateway = !!(b.checkout_started_at || b.stripe_checkout_url || b.pay_channel === 'qr' || b.pay_channel === 'crypto' || b.chosen_payment_method)
 
       let stage
       if (paid && docsDone) stage = 'paid_docs_done'

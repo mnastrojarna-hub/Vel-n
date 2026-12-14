@@ -4,6 +4,7 @@ import { useIsMobile } from '../../hooks/useIsMobile'
 import { shortBranchName, bookingBranchId } from './BranchChips'
 import { bookingDaysInfo, DaysDelta, SourceTags, PaymentPill, StatusTags } from './bookingsListParts'
 import BookingsListMobile from './BookingsListMobile'
+import RefundDueTag from './RefundDueTag'
 import { GearItemCell } from './GearBookingParts'
 import { isGearBooking, bookingNeedsLicense } from '../../lib/bookingKind'
 
@@ -71,7 +72,7 @@ export default function BookingsTable({ bookings, navigate, fmtDateRange, dpTota
               <TD>{fmtDateRange(b.end_date)}</TD>
               <TD>{info.days}<DaysDelta info={info} /></TD>
               <TD bold>{(dpTotals[b.id] || b.total_price) ? `${Number(dpTotals[b.id] || b.total_price).toLocaleString('cs-CZ')} Kč` : '—'}</TD>
-              <TD><PaymentPill b={b} /></TD>
+              <TD><PaymentPill b={b} /><RefundDueTag info={b._refund} /></TD>
               <TD><StatusTags b={b} /></TD>
               <TD>
                 {/* KROK 4 = čísla dokladů z profilu; SKEN = fotka/OCR. Bez ŘP u dětské
