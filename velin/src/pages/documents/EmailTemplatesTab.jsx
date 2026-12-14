@@ -10,6 +10,8 @@ import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import { GOOGLE_REVIEW_URL_DEFAULT, googleOnlyReviewLinks } from '../../lib/reviewLinks'
 // Výpůjčka výbavy (rezervace bez motorky): metadata + ukázkové proměnné gear šablon
 import { GEAR_CATEGORY, gearTemplateMeta, sampleVarsFor } from './gearEmailTemplates'
+// Předplatné (P6): metadata + ukázkové proměnné šablon subscription_*
+import { SUBSCRIPTION_CATEGORY, subscriptionTemplateMeta, subscriptionSampleVars } from './subscriptionEmailTemplates'
 import { loadCompanyInfo, currentIssuer, companyDocVars, formatIban, registerFooterLine } from '../../lib/company'
 
 const SAMPLE_VARS = {
@@ -188,6 +190,7 @@ const CATEGORIES = [
   { value: 'invoice', label: 'Faktura', color: '#b45309', bg: '#fef3c7' },
   { value: 'shop', label: 'E-shop', color: '#7c3aed', bg: '#ede9fe' },
   GEAR_CATEGORY,
+  SUBSCRIPTION_CATEGORY,
   { value: 'other', label: 'Ostatní', color: '#1a2e22', bg: '#f3f4f6' },
 ]
 const OTHER_CATEGORY = CATEGORIES.find(c => c.value === 'other')
@@ -228,7 +231,7 @@ function getChannel(slug) {
 }
 
 function getTemplateMeta(slug) {
-  return TEMPLATE_META[slug] || gearTemplateMeta(slug) || { category: 'other', categoryLabel: 'Ostatní', trigger: '—', attachments: '—', info: '' }
+  return TEMPLATE_META[slug] || gearTemplateMeta(slug) || subscriptionTemplateMeta(slug) || { category: 'other', categoryLabel: 'Ostatní', trigger: '—', attachments: '—', info: '' }
 }
 
 /** Zabalí body šablony do zjednodušeného (přesto autentického) MotoGo24 brand layoutu
@@ -555,7 +558,7 @@ function EditEmailTemplateModal({ template, onClose, onSaved, isNew = false }) {
   }, [])
 
   // Gear šablony (výpůjčka výbavy) dostanou v náhledu gear ukázkové hodnoty (odkazy /pujceni-obleceni, kódy jen brána + šatna…)
-  const sampleVars = sampleVarsFor(template.slug || slug, { ...SAMPLE_VARS, ...companySampleVars() })
+  const sampleVars = subscriptionSampleVars(template.slug || slug, sampleVarsFor(template.slug || slug, { ...SAMPLE_VARS, ...companySampleVars() }))
 
   function getPreviewHtml() {
     let html = bodyHtml

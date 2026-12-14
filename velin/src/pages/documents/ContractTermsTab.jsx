@@ -10,8 +10,9 @@ import CustomDocumentsSection from './CustomDocumentsSection'
 import { TR_LANGS, useSourceHashes, pickLangs, runDocTranslation, translateAllRows, bulkResultText } from './docTranslations'
 import TranslationStatusChips from './TranslationStatusChips'
 import { convertPdfToHtml } from '../../lib/pdfImport'
+import { useSubscriptionState } from '../subscriptions/subscriptionProbe'
 
-const CONTRACT_TYPES = [
+const BASE_CONTRACT_TYPES = [
   { type: 'vop', label: 'Obchodní podmínky (VOP)', icon: '📜', description: 'Všeobecné obchodní podmínky pro pronájem motocyklů' },
   { type: 'rental_contract', label: 'Nájemní smlouva', icon: '📋', description: 'Smlouva o pronájmu motocyklu s automatickým vyplněním údajů' },
   // Výpůjčka výbavy bez motorky (booking_kind='gear'): generate-document ji použije místo rental_contract (seed 20261023d)
@@ -19,6 +20,11 @@ const CONTRACT_TYPES = [
   { type: 'handover_protocol', label: 'Předávací protokol', icon: '📝', description: 'Protokol o předání motocyklu včetně výbavových položek' },
   { type: 'damage_protocol', label: 'Protokol o poškození', icon: '⚠️', description: 'Protokol o poškození motocyklu při vrácení (závady, fotodokumentace, odhad nákladů)' },
   { type: 'gdpr', label: 'GDPR — souhlas se zpracováním', icon: '🔒', description: 'Informace a souhlas zákazníka se zpracováním osobních údajů (GDPR)' },
+]
+// Předplatné (P5, P2b): smlouva o předplatném + dodatek při přechodu na vyšší tarif — karty jen po nasazení SQL předplatného
+const SUBSCRIPTION_CONTRACT_TYPES = [
+  { type: 'subscription_contract', label: 'Smlouva o předplatném', icon: '🎫', description: 'Smlouva o předplatném MotoGo24 (P5) — příloha potvrzení předplatného; parametry tarifu se doplní z kopie na předplatném. Lhůty v textu musí souhlasit s Předplatné → Tarify a nastavení.' },
+  { type: 'subscription_amendment', label: 'Dodatek ke smlouvě o předplatném', icon: '🧾', description: 'Dodatek při přechodu na vyšší tarif: nový tarif, parametry, doplatek, datum účinnosti.' },
 ]
 
 const TEMPLATE_VARS = {
@@ -68,9 +74,21 @@ const TEMPLATE_VARS = {
     'customer_name', 'customer_address', 'customer_email', 'today',
     'company_name', 'company_address', 'company_ico', 'company_dic',
   ],
+  subscription_contract: [
+    'subscription_number', 'customer_name', 'customer_birth_date', 'customer_address', 'customer_email', 'customer_phone',
+    'plan_name', 'max_rental_days', 'pause_days', 'max_future_bookings', 'price_monthly', 'price_period', 'annual_discount_pct',
+    'billing_label', 'branches_label', 'delivery_km_rate', 'contract_date', 'consent_at', 'contract_place',
+  ],
+  subscription_amendment: [
+    'subscription_number', 'customer_name', 'plan_name', 'max_rental_days', 'pause_days', 'max_future_bookings',
+    'price_monthly', 'delivery_km_rate', 'branches_label', 'contract_date',
+  ],
 }
 
 export default function ContractTermsTab() {
+  // + smlouva / dodatek předplatného, jen když je SQL předplatného nasazené
+  const subOn = useSubscriptionState().available
+  const CONTRACT_TYPES = subOn ? [...BASE_CONTRACT_TYPES, ...SUBSCRIPTION_CONTRACT_TYPES] : BASE_CONTRACT_TYPES
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -150,7 +168,7 @@ export default function ContractTermsTab() {
     load()
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [subOn])
 
   async function load() {
     setLoading(true); setError(null)
