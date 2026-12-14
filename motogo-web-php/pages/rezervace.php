@@ -4,6 +4,7 @@
 // (kalendář, ceník, mapa, OCR, Stripe platby)
 
 require_once __DIR__ . '/../landing.php';
+require_once __DIR__ . '/../crypto-pay.php'; // platba kryptoměnou (volba skrytá, dokud ji Velín nezapne)
 
 $bc = renderBreadcrumb([['label' => t('breadcrumb.home'), 'href' => '/'], t('breadcrumb.reservation')]);
 
@@ -207,6 +208,7 @@ MG._rez = { startDate: null, endDate: null, motos: [], motoId: "", allBookings: 
 <script src="' . assetUrl('/js/rezervace-dates.js') . '"></script>
 <script src="' . assetUrl('/js/rezervace-delivery-carry.js') . '"></script>
 <script src="' . assetUrl('/js/rezervace-dayprice.js') . '"></script>
+' . cryptoPayAssets(['/js/crypto-pay-rez.js']) . '
 <script>
 // Vynucení min_rental_days / max_rental_days z DB (per-motorka, nastavuje admin ve Velíně).
 // Default je 1 den. Hookne se na _rezPickDate (po vyběru rozsahu v kalendáři),

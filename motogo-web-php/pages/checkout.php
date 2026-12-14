@@ -6,6 +6,7 @@
 // rezervace (.rez-section + .rez-step-num + .rez-loc-grid).
 
 require_once __DIR__ . '/../bank-qr.php'; // platba QR kódem / převodem (volba; údaje ukáže /potvrzeni)
+require_once __DIR__ . '/../crypto-pay.php'; // platba kryptoměnou (skrytá, dokud ji Velín nezapne)
 
 $bc = renderBreadcrumb([
     ['label' => t('breadcrumb.home'), 'href' => '/'],
@@ -76,7 +77,7 @@ $summaryHtml = '<section class="rez-section">'
     . '</dl>'
     . '<label class="checkout-field"><span>' . tc('checkout.notes') . '</span>'
     . '<textarea class="rez-input checkout-notes" id="co-notes" name="notes" rows="2" placeholder="' . te('checkout.notesPlaceholder') . '"></textarea></label>'
-    . bankQrChooserHtml('co-pay', 'bankqr.qrNoteOrder', true)
+    . bankQrChooserHtml('co-pay', 'bankqr.qrNoteOrder', true) . cryptoPayOptionHtml('co-pay', 'cryptopay.noteOrder')
     . '<p class="checkout-error" data-checkout-error hidden></p>'
     . '<div class="rez-step2-actions">'
     .   '<a class="btn btngrey" href="' . BASE_URL . '/kosik">&larr; ' . tc('checkout.backToCart') . '</a>'
@@ -120,7 +121,7 @@ window.MOTOGO_CONFIG.LANG = ' . json_encode(function_exists('i18nDetectLanguage'
 </script>
 <script src="' . assetUrl('/js/supabase-sdk.js') . '"></script>
 <script src="' . assetUrl('/js/supabase-init.js') . '"></script>
-' . bankQrAssets() . '
+' . bankQrAssets() . cryptoPayAssets() . '
 <script src="' . assetUrl('/js/checkout.js') . '" defer></script>
 <script src="' . assetUrl('/js/card-rounding.js') . '" defer></script>';
 

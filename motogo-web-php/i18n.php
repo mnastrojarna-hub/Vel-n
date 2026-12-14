@@ -337,6 +337,8 @@ function i18nDictionary() {
         // Doplňkové klíče brány dokladů (lang/docs_gate.php = [ '<code>' => [klíč => text] ])
         $extra = $loadFile(__DIR__ . '/lang/docs_gate.php');
         if (isset($extra[$code]) && is_array($extra[$code])) $base = array_merge($base, $extra[$code]);
+        // Platba kryptoměnou (crypto-pay.php): lang/cryptopay/<code>.php = [ 'cryptopay.*' => text ]
+        $base = array_merge($base, $loadFile(__DIR__ . '/lang/cryptopay/' . $code . '.php'));
         $pages = $loadFile(__DIR__ . '/lang/pages_' . $code . '.php');
         if (!empty($pages)) {
             // pages_xx.php vrací buď [ 'pages' => [...] ] nebo rovnou strom — sjednotíme.

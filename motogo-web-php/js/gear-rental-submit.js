@@ -52,6 +52,9 @@
       if (o.error === 'bad_voucher') { o.error = 'bad_code'; o.code = (S.codes || [])[0] || ''; }
       if (o.success && o.booking_id) {
         G.draft(o.booking_id);
+        // kryptoměnou (js/gear-rental-crypto.js): platební údaje ukáže stránka výpůjčky
+        var cpa = G.cryptoPicked ? G.cryptoPicked() : '';
+        if (cpa && G.num(o.amount != null ? o.amount : o.total) > 0) { location.href = G.url('resume=' + encodeURIComponent(o.booking_id) + '&flow=crypto&asset=' + encodeURIComponent(cpa)); return; }
         // QR kódem / převodem (js/gear-rental-qr.js): platební údaje ukáže stránka výpůjčky
         if (G.qrPicked && G.qrPicked() && G.num(o.amount != null ? o.amount : o.total) > 0) { location.href = G.url('resume=' + encodeURIComponent(o.booking_id) + '&flow=qr'); return; }
         return G.pay(o.booking_id, o.amount != null ? o.amount : o.total).then(function (r) {

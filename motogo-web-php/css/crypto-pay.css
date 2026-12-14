@@ -1,0 +1,77 @@
+/* Platba kryptoměnou — panel, volba mince, dialog (js/crypto-pay*.js). Vzhled sjednocený s bank-qr.css;
+   volba způsobu platby používá třídy .rez-pay-method / .rez-pay-opt z main.css. */
+.cp{max-width:760px;margin:1.25rem auto;padding:1.5rem;border:1px solid #d4e8e0;border-radius:16px;background:#fff;color:#1a2e22;text-align:left}
+.cp-title{margin:0 0 .35rem;font-size:1.35rem;line-height:1.25;color:#0f3d2e}
+.cp-sub{margin:0 0 1rem;color:#4b5563}
+.cp-body{display:flex;gap:1.5rem;align-items:flex-start;flex-wrap:wrap}
+.cp-body[hidden]{display:none}
+.cp-qr{margin:0;flex:0 0 240px;text-align:center}
+.cp-qr svg{display:block;width:240px;height:240px;border:1px solid #e5e7eb;border-radius:12px;background:#fff}
+.cp-qr figcaption{margin-top:.5rem;font-size:.85rem;color:#6b7280}
+.cp-info{flex:1 1 300px;min-width:0}
+.cp-coin{display:flex;align-items:center;gap:.5rem;margin:0 0 .5rem;font-size:1.05rem}
+.cp-coin img{flex:0 0 auto}
+.cp-net{padding:.15rem .55rem;border-radius:999px;background:#fff8e1;border:1px solid #f3dc9a;font-size:.8rem;font-weight:700}
+.cp-tbl{width:100%;border-collapse:collapse;margin:0 0 .5rem}
+.cp-tbl td{padding:.5rem 0;border-bottom:1px solid #eef2f0;vertical-align:middle;font-size:.95rem}
+.cp-tbl td:first-child{color:#6b7280;padding-right:.75rem;white-space:nowrap}
+.cp-tbl td:last-child{font-weight:600;text-align:right;word-break:break-all}
+.cp-tbl td.big{font-size:1.3rem;color:#0f3d2e}
+.cp-tbl td.cp-addr span{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88rem}
+.cp-copy{margin-left:.4rem;padding:.2rem .55rem;border:1px solid #d4e8e0;border-radius:999px;background:#f0faf5;color:#0f3d2e;font-size:.75rem;font-weight:600;cursor:pointer}
+.cp-copy:hover{border-color:#74fb71}
+.cp-rate{margin:.1rem 0 .5rem;font-size:.88rem;color:#4b5563}
+.cp-deadline{margin:.25rem 0 .6rem;padding:.6rem .8rem;border-radius:10px;background:#fff8e1;border:1px solid #f3dc9a;font-weight:600;font-size:.92rem}
+.cp-deadline--over{background:#fdecec;border-color:#f3b4b4}
+.cp-wallet{display:inline-block;margin:.2rem 0 .4rem}
+.cp-warn{margin:.4rem 0 0;padding-left:1.1rem;font-size:.85rem;color:#4b5563;line-height:1.45}
+.cp-warn li{margin:.15rem 0}
+.cp-note{margin:.5rem 0 0;font-size:.85rem;color:#6b7280;line-height:1.45}
+.cp-status{display:flex;align-items:center;gap:.6rem;margin:1.1rem 0 0;padding:.75rem .9rem;border-radius:10px;background:#f0faf5;border:1px solid #d4e8e0;font-size:.95rem}
+.cp-status--ok{background:#e8fbe7;border-color:#74fb71;font-weight:700}
+.cp-status--bad{background:#fdecec;border-color:#f3b4b4;font-weight:600}
+.cp-status--warn{background:#fff8e1;border-color:#f3dc9a;font-weight:600}
+.cp-spin{flex:0 0 auto;width:16px;height:16px;border:2px solid #b8dccb;border-top-color:#0f3d2e;border-radius:50%;animation:cp-rot .9s linear infinite}
+@keyframes cp-rot{to{transform:rotate(360deg)}}
+.cp-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin-top:1rem}
+.cp-actions:empty{display:none}
+.cp-linkbtn{padding:.4rem 0;border:0;background:none;color:#4b5563;font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer}
+.cp-linkbtn:hover{color:#0f3d2e}
+.cp-top{max-width:1100px;margin:1rem auto 0;padding:0 16px}
+/* volba mince */
+.cp-opt[hidden],.cp-assets[hidden]{display:none}
+.cp-assets{margin:.25rem 0 .75rem}
+.cp-tiles-title{margin:.25rem 0 .4rem;font-size:.9rem;font-weight:700;color:#0f3d2e}
+.cp-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5rem}
+.cp-tile{position:relative;display:block;cursor:pointer}
+.cp-tile input{position:absolute;opacity:0;pointer-events:none}
+.cp-tile-body{display:flex;align-items:center;gap:.55rem;padding:.6rem .7rem;border:2px solid #d4e8e0;border-radius:12px;background:#fff}
+.cp-tile-body span{display:flex;flex-direction:column;line-height:1.2}
+.cp-tile-body small{font-size:.75rem;color:#6b7280}
+.cp-tile-body small.cp-net-strong{color:#8a5a00;font-weight:700}
+.cp-tile input:checked+.cp-tile-body,.cp-tile-btn:hover .cp-tile-body{border-color:#74fb71;background:#f0faf5}
+.cp-tile input:focus-visible+.cp-tile-body,.cp-tile-btn:focus-visible .cp-tile-body{outline:3px solid #74fb71;outline-offset:2px}
+.cp-tile-btn{padding:0;border:0;background:none;font:inherit;text-align:left;width:100%}
+/* dialog (úprava rezervace) */
+.cp-ov{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,31,24,.55)}
+.cp-dlg{width:100%;max-width:460px;max-height:calc(100vh - 32px);overflow:auto;padding:1.4rem;border-radius:16px;background:#fff;color:#1a2e22;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+.cp-dlg h2{margin:0 0 .25rem;font-size:1.25rem;color:#0f3d2e}
+.cp-dlg-amt{margin:0 0 1rem;font-size:1.5rem;font-weight:800;color:#0f3d2e}
+.cp-dlg-warn{margin:0 0 .9rem;padding:.6rem .8rem;border-radius:10px;background:#fff8e1;border:1px solid #f3dc9a;font-size:.9rem}
+.cp-dlg-opt{width:100%;text-align:left;font:inherit;margin-bottom:.6rem}
+.cp-dlg-sec{display:flex;flex-direction:column;margin:.4rem 0 .5rem}
+.cp-dlg-sec small{color:#6b7280;font-size:.82rem}
+.cp-dlg-tiles{margin-bottom:.8rem}
+/* stránka /vratka-krypto */
+.cp-ref{max-width:640px;margin:0 auto 2rem}
+.cp-ref label{display:block;margin:.8rem 0 .3rem;font-weight:600}
+.cp-ref input[type=text]{width:100%;box-sizing:border-box;padding:.65rem .75rem;border:1px solid #cfd8d3;border-radius:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.95rem}
+.cp-ref .cp-check{display:flex;gap:.5rem;align-items:flex-start;font-weight:400}
+.cp-ref .cp-err{color:#b42318;font-weight:600}
+@media (max-width:600px){
+  .cp{padding:1.1rem;margin:1rem auto}
+  .cp-body{flex-direction:column;align-items:stretch;gap:1rem}
+  .cp-qr{flex:none;margin:0 auto}
+  .cp-tbl td:first-child{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){.cp-spin{animation:none}}
