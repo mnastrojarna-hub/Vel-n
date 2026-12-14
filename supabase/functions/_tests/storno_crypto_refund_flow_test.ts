@@ -1,4 +1,4 @@
-// ===== _tests/crypto_refund_flow_test.ts =====
+// ===== _tests/storno_crypto_refund_flow_test.ts =====
 // Krypto platby K4 (2026-12-14): process-refund u rezervace / objednávky zaplacené kryptem —
 //  C1 storno rezervace zaplacené kryptem → dobropis s textem krypto vratky (K1 §6), crypto_refund_open, mail
 //     crypto_refund_address s odkazem /vratka-krypto?t=…, ŽÁDNÝ Fio příkaz, payment_status refund_pending,
@@ -16,7 +16,8 @@ if (MAPPED) await boot()
 const tplMails: Array<{ to: string; slug: string; vars: Record<string, string> }> = []
 const g = globalThis as any
 const origFetch = g.fetch
-g.fetch = (input: any, init?: any) => {
+// jen v podprocesu storno harnessu (MAPPED) — v běžném běhu všech testů nesmí přepsat globální fetch ostatním testům
+if (MAPPED) g.fetch = (input: any, init?: any) => {
   const url = typeof input === 'string' ? input : input.url
   if (url.endsWith('/functions/v1/send-email')) {
     try { const b = JSON.parse(String(init?.body || '{}')); if (b.template_slug) tplMails.push({ to: String(b.to), slug: b.template_slug, vars: b.template_vars || {} }) } catch { /* ignore */ }

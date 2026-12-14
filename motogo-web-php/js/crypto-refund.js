@@ -12,9 +12,10 @@
   function notFound() { box.innerHTML = err(R.refNotFound + ' ' + C.T.contact); }
 
   function what(x) {
-    var n = x.booking_number || x.booking_ref || '';
+    var n = x.booking_number || x.booking_ref || (x.target !== 'order' ? x.number_masked : '') || '';
     if (n) return tpl(R.refBooking, { n: String(n).toUpperCase() });
-    if (x.order_number) return tpl(R.refOrder, { n: x.order_number });
+    var o = x.order_number || (x.target === 'order' ? x.number_masked : '');
+    if (o) return tpl(R.refOrder, { n: o });
     return R.refPayment;
   }
 
@@ -28,7 +29,7 @@
       box.innerHTML = head + '<p class="cp-status cp-status--ok">' + esc(R.refSent) + '</p>';
       return;
     }
-    var cur = x.address || (x.address_set ? '•••' : '');
+    var cur = x.address || x.address_masked || (x.address_set ? '•••' : '');
     box.innerHTML = head + '<p>' + esc(tpl(R.refHow, { net: net })) + '</p>' +
       (cur ? '<p class="cp-status">' + esc(tpl(R.refCurrent, { a: cur })) + '</p>' : '') +
       '<form data-cp-form novalidate>' +
@@ -56,7 +57,7 @@
           return;
         }
         if (c === 'mismatch' || c === 'address_mismatch') msg.innerHTML = err(R.refMismatch);
-        else if (c === 'bad_address' || c === 'invalid_address' || c === 'wrong_network') msg.innerHTML = err(tpl(R.refBad, { net: net }));
+        else if (c === 'bad_address' || c === 'invalid_address' || c === 'wrong_network' || c === 'bad_format' || c === 'bad_checksum' || c === 'empty') msg.innerHTML = err(tpl(R.refBad, { net: net }));
         else if (c === 'wrong_status' || c === 'already_sent') { box.innerHTML = head + '<p class="cp-status cp-status--ok">' + esc(R.refSent) + '</p>'; }
         else if (c === 'not_found' || c === 'invalid_token') notFound();
         else msg.innerHTML = err(C.T.error + ' ' + C.T.contact);
