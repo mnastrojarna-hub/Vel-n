@@ -3,13 +3,17 @@
 //   UTXO (BTC/LTC/DGB): bech32 v0 (20/32 B) / bech32m v1+ s prefixem mince, nebo base58check P2PKH / P2SH
 //                       s verzním bajtem mince (záměna mince = chyba),
 //   Tron: base58check, 21 B, první bajt 0x41 (34 znaků, začíná „T“),
-//   Ethereum: 0x + 40 hex; smíšená velikost písmen → kontrolní součet EIP-55.
+//   Ethereum: 0x + 40 hex; smíšená velikost písmen → kontrolní součet EIP-55; adresa jen malými / velkými písmeny
+//             kontrolní součet NEMÁ → projde s upozorněním `warning: 'no_checksum'` (překlep nejde poznat).
+// LTC / DGB: stará verze P2SH 0x05 („3…“) se NEpřijímá — na pohled je to adresa Bitcoinu; platí „M…“ / „S…“ / bech32.
+// sameAddress = porovnání adresy od zdroje dat s naší (bech32 a 0x bez ohledu na velikost písmen).
 import { bech32, bech32m } from 'https://esm.sh/@scure/base@1.1.7'
 import { keccak_256 } from 'https://esm.sh/@noble/hashes@1.4.0/sha3'
 import { ASSETS, type AssetCode, isAsset } from './assets.ts'
 import { b58check } from './derive.ts'
 
-export type AddrCheck = { ok: true; address: string } | { ok: false; error: 'empty' | 'bad_format' | 'wrong_network' | 'bad_checksum' | 'unknown_asset' }
+export type AddrCheck = { ok: true; address: string; warning?: 'no_checksum' }
+  | { ok: false; error: 'empty' | 'bad_format' | 'wrong_network' | 'bad_checksum' | 'unknown_asset' }
 
 const enc = new TextEncoder()
 
@@ -66,7 +70,7 @@ function checkEvm(s: string): AddrCheck {
   const body = s.slice(2)
   const mixed = body !== body.toLowerCase() && body !== body.toUpperCase()
   if (mixed && eip55(s) !== s) return { ok: false, error: 'bad_checksum' }
-  return { ok: true, address: mixed ? s : eip55(s) }
+  return mixed ? { ok: true, address: s } : { ok: true, address: eip55(s), warning: 'no_checksum' }
 }
 
 /** Ověří adresu pro danou minci; vrací normalizovanou adresu (bech32 malými písmeny, Ethereum s EIP-55). */
@@ -86,3 +90,12 @@ export const maskAddress = (a: string | null | undefined) => {
   const s = String(a || '')
   return s.length > 14 ? s.slice(0, 6) + '…' + s.slice(-5) : s
 }
+
+/** Kanonický tvar pro POROVNÁNÍ adres (ne pro zobrazení): 0x a bech32 malými písmeny, base58 beze změny. */
+export function addrKey(a: string | null | undefined): string {
+  const s = String(a || '').trim()
+  if (/^0x[0-9a-fA-F]{40}$/.test(s)) return s.toLowerCase()
+  if (/^(bc|ltc|dgb)1[0-9a-z]+$/i.test(s) && (s === s.toLowerCase() || s === s.toUpperCase())) return s.toLowerCase()
+  return s
+}
+export const sameAddress = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && addrKey(a) === addrKey(b)

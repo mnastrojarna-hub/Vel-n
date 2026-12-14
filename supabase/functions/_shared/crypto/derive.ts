@@ -1,5 +1,5 @@
 // ===== _shared/crypto/derive.ts =====
-// Odvození přijímacích adres z VEŘEJNÉHO klíče účtu (xpub/ypub/zpub/Ltub/Mtub; K1 §2 režim A):
+// Odvození přijímacích adres z VEŘEJNÉHO klíče účtu (xpub/zpub/Ltub; K1 §2 režim A; ypub/Mtub = nepodporovaný typ):
 // adresa i = veřejný klíč m/0/i (externí řetězec, bez tvrzení) → HASH160 → bech32 P2WPKH (witness v0)
 // nebo base58check P2PKH. Soukromé klíče systém nikdy nevidí; z veřejného klíče peníze odeslat nelze.
 // Klíč ani adresy se NIKDY nelogují. Vektory BIP-84 ověřuje _tests/crypto_derive_test.ts.
@@ -13,9 +13,11 @@ export const b58check = createBase58check(sha256)
 
 /** Verzní bajty rozšířených veřejných klíčů (mainnet), které přijímáme. */
 const VERSIONS: Record<string, number> = {
-  xpub: 0x0488b21e, ypub: 0x049d7cb2, zpub: 0x04b24746, // Bitcoin (a peněženky, které je používají pro LTC/DGB)
-  Ltub: 0x019da462, Mtub: 0x01b26ef6, // Litecoin
+  xpub: 0x0488b21e, zpub: 0x04b24746, // Bitcoin (a peněženky, které je používají pro LTC/DGB)
+  Ltub: 0x019da462, // Litecoin
 }
+/** ypub / Mtub = účet s adresami „3…“ / „M…“ (BIP-49, P2SH-P2WPKH) — ty systém odvodit neumí → srozumitelná chyba. */
+const UNSUPPORTED = [0x049d7cb2, 0x01b26ef6]
 const XPUB = 0x0488b21e
 
 export type AddrType = 'p2wpkh' | 'p2pkh'
@@ -27,6 +29,7 @@ export function normalizeXpub(input: string): { xpub: string; prefix: string } {
   try { raw = b58check.decode(s) } catch { throw new Error('bad_xpub') }
   if (raw.length !== 78) throw new Error('bad_xpub')
   const ver = ((raw[0] << 24) >>> 0) + (raw[1] << 16) + (raw[2] << 8) + raw[3]
+  if (UNSUPPORTED.includes(ver)) throw new Error('xpub_type_unsupported')
   const prefix = Object.keys(VERSIONS).find((k) => VERSIONS[k] === ver)
   if (!prefix) throw new Error('bad_xpub')
   // veřejný klíč musí být komprimovaný bod (02/03) — soukromý klíč (00…) odmítnout

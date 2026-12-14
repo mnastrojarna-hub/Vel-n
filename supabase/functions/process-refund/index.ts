@@ -31,7 +31,7 @@ import { NO_RETRY, respondRetryCovered, retriedLogicalRefund, type RetriedRefund
 import { refundedStatusMismatch } from './refunded-check.ts' // i6r1 (W3): 'refunded' ověřit proti vratkám storna
 import { paymentCurrencyOk } from '../_shared/currency.ts'
 // Krypto platby (K1 §6–7, SQL 20261214b4): ruční vratka ve stejné minci místo převodu; bez SQL nečinné (crypto-refund.ts)
-import { cryptoCreditNoteLine, cryptoOrderRefund, cryptoPaidSource, openCryptoRefund } from './crypto-refund.ts'
+import { cryptoCapacityCzk, cryptoCreditNoteLine, cryptoOrderRefund, cryptoRefundSource, openCryptoRefund } from './crypto-refund.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -847,7 +847,9 @@ async function nonStripeOwedHaleru(supabase: any, bookingId: string, stripeBalan
       return 0
     }
     const bank = await bankPaidCzk(supabase, bookingId)
-    if (!bank.rows) {
+    // H6: část zaplacená KRYPTEM (doplatek / část ceny u kartové rezervace) — co z ní ještě jde vrátit; bez krypto SQL 0
+    const cryptoH = Math.round((await cryptoCapacityCzk(supabase, { bookingId })) * 100)
+    if (!bank.rows && cryptoH <= 0) {
       await dlog(bank.modSurchargePaidAt ? 'full_refund_non_stripe_no_bank_evidence' : 'full_refund_docs_gap_unexplained', 'warning', {
         docs_owed_haleru: docH, stripe_balance_haleru: stripeBalanceH, stripe_without_cn_haleru: noCnH, gap_haleru: gapH, mod_surcharge_paid_at: bank.modSurchargePaidAt })
       if (bank.modSurchargePaidAt) {
@@ -855,10 +857,10 @@ async function nonStripeOwedHaleru(supabase: any, bookingId: string, stripeBalan
       }
       return 0
     }
-    const bankH = Math.max(0, Math.round((bank.czk - docs.manualCnCzk) * 100))
+    const bankH = Math.max(0, Math.round(((bank.rows ? bank.czk : 0) - docs.manualCnCzk) * 100)) + Math.max(0, cryptoH)
     const part = Math.min(gapH, bankH)
     await dlog('full_refund_non_stripe_part', 'info', { docs_owed_haleru: docH, stripe_balance_haleru: stripeBalanceH, stripe_without_cn_haleru: noCnH,
-      gap_haleru: gapH, bank_paid_czk: bank.czk, manual_cn_czk: docs.manualCnCzk, non_stripe_haleru: part, mod_surcharge_paid_at: bank.modSurchargePaidAt })
+      gap_haleru: gapH, bank_paid_czk: bank.czk, crypto_refundable_haleru: cryptoH, manual_cn_czk: docs.manualCnCzk, non_stripe_haleru: part, mod_surcharge_paid_at: bank.modSurchargePaidAt })
     if (gapH - part > 100) {
       await staffMail('full_refund_non_stripe_capped_bank_mail', gapH - part,
         `Doložené platby převodem (${bank.czk} Kč − ruční dobropisy ${docs.manualCnCzk} Kč) kryjí jen ${part / 100} Kč — ty se vrací automaticky.`)
@@ -989,7 +991,7 @@ async function manualBookingRefund(
 
   const reasonText = reasonTextFor(reason)
   // Platba kryptoměnou (zaplacený crypto_payment_requests): dobropis s textem krypto vratky, místo Fio příkazu crypto_refunds.
-  const cryptoSrc = await cryptoPaidSource(supabase, { bookingId: booking_id })
+  const cryptoSrc = await cryptoRefundSource(supabase, { bookingId: booking_id }, manAmount)
   // Výpůjčka výbavy (2026-10-23): bez motorky → „výpůjčka výbavy“ (gear) / „motorky“ (gear.ts).
   const motoModel = (bkFull as any)?.motorcycles?.model || await noMotoRefundSubject(supabase, booking_id)
   let refundPercent = totalPrice > 0 ? Math.min(100, Math.round((manAmount / totalPrice) * 100)) : 100
@@ -1021,7 +1023,7 @@ async function manualBookingRefund(
       subtotal: -manAmount,
       tax_amount: 0,
       total: -manAmount,
-      notes: `Dobropis k rezervaci. ${refundPercent < 100 ? `Částečný refund ${refundPercent}%.` : 'Plný refund.'} ${reasonText}. MANUÁLNÍ VRATKA — ${cryptoSrc ? cryptoCreditNoteLine(cryptoSrc.asset) : 'bez Stripe platby, k vrácení převodem na účet do 14 dnů.'}`,
+      notes: `Dobropis k rezervaci. ${refundPercent < 100 ? `Částečný refund ${refundPercent}%.` : 'Plný refund.'} ${reasonText}. MANUÁLNÍ VRATKA — ${cryptoSrc ? cryptoCreditNoteLine(cryptoSrc) : 'bez Stripe platby, k vrácení převodem na účet do 14 dnů.'}`,
       issue_date: issueDate,
       due_date: issueDate,
       status: 'issued',
@@ -1078,7 +1080,7 @@ async function manualBookingRefund(
           bookingDates: `${fmtDate(String((bkFull as any)?.start_date || ''))} – ${fmtDate(String((bkFull as any)?.end_date || ''))}`,
           customer: cust3,
           originalInvoiceNumber: origInvs?.[0]?.number || null,
-          stripeRefundId: null, manual: true, manualLine: cryptoSrc ? cryptoCreditNoteLine(cryptoSrc.asset) : null,
+          stripeRefundId: null, manual: true, manualLine: cryptoSrc ? cryptoCreditNoteLine(cryptoSrc) : null,
           issuer: await creditNoteIssuer(supabase, { creditNoteId: cnId, originalInvoiceId: origInvs?.[0]?.id || null }),
         })
         const pdfBytes = await htmlToPdf(html)
@@ -1114,11 +1116,28 @@ async function manualBookingRefund(
     })
     if (cr) {
       await supabase.from('bookings').update({ payment_status: 'refund_pending' }).eq('id', booking_id)
+      // H6: kryptem jde vrátit jen část (zbytek byl zaplacen jinak / kryptem přišlo méně) → zbytek cestou platby převodem:
+      // Fio příkaz jen do doložených příchozích plateb, jinak ruční vratka (Velín ji ukáže se zbývající částkou).
+      const rest = cr.uncovered_czk > 1 ? cr.uncovered_czk : 0
+      let restFio: Awaited<ReturnType<typeof tryFioRefund>> = { sent: false }
+      if (rest > 0) {
+        const bankIn = await bankPaidCzk(supabase, booking_id).catch(() => null)
+        if (bankIn?.rows && bankIn.czk + 1 >= rest) restFio = await tryFioRefund(supabase, booking_id, cnId, cnNumber, rest, reasonText, dlog)
+        await dlog('crypto_refund_capped', 'warning', { amount: manAmount, crypto_czk: cr.covered_czk, uncovered_czk: rest, fio_sent: restFio.sent, credit_note_id: cnId })
+        if (!restFio.sent) {
+          await opsMailOnce(supabase, booking_id, 'crypto_refund_capped_mail',
+            `⚠️ Vratka #${bookingNum(booking_id)}: ${rest} Kč nejde vrátit kryptoměnou — vraťte ručně`,
+            `<p>Rezervace <strong>#${bookingNum(booking_id)}</strong>: dobropis ${cnNumber || '—'} je na <strong>${manAmount} Kč</strong>, kryptoměnou ale přišlo (a zbývá k vrácení) jen <strong>${cr.covered_czk} Kč</strong>. `
+            + `Ta část se vrací v kryptoměně (zákazník dostal odkaz na zadání adresy). Zbylých <strong>${rest} Kč</strong> vraťte ručně převodem — ve Velíně zůstává mezi otevřenými vratkami.</p>`,
+            { amount: manAmount, crypto_czk: cr.covered_czk, uncovered_czk: rest, credit_note_id: cnId })
+        }
+      }
       return new Response(
         JSON.stringify({
           success: true, manual: true, crypto: true, code: 'manual_refund_pending',
           amount: manAmount, credit_note_id: cnId, credit_note_pdf_path: cnPdfPath, partial,
           crypto_refund_id: cr.id, asset: cr.asset, amount_crypto: cr.amount_crypto,
+          ...(rest > 0 ? { capped: true, uncovered_czk: rest, crypto_amount_czk: cr.covered_czk, fio_sent: restFio.sent, fio_instruction_id: restFio.instructionId || null } : {}),
         }),
         { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } }
       )

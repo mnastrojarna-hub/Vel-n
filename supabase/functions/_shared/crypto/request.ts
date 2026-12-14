@@ -134,10 +134,26 @@ export async function createCryptoRequest(sb: Sb, a: CreateArgs): Promise<Create
   return { ok: true, reused: data.reused === true, details: requestDetails(data), row: data }
 }
 
+/** H2: strop zakládání podle IP a e-mailu (SQL crypto_request_guard, 20261214d3) — volat PŘED založením objednávky /
+ *  požadavku u nepřihlášeného i přihlášeného zákazníka (admin / server ne). Bez SQL (RPC chybí) nebo při chybě
+ *  propouští: strop na minci a na cíl hlídá create_crypto_payment_request sám. */
+export async function requestGuard(sb: Sb, a: { asset: unknown; ip?: string | null; email?: string | null; target?: string | null }):
+  Promise<{ ok: true } | { ok: false; code: 'too_many_requests'; scope: string }> {
+  try {
+    const { data, error } = await sb.rpc('crypto_request_guard', { p_asset: String(a.asset || ''), p_ip: a.ip ?? null,
+      p_email: a.email ?? null, p_target: a.target ?? null })
+    if (error || !data) return { ok: true }
+    const d = data as Row
+    if (d.allowed === false) return { ok: false, code: 'too_many_requests', scope: String(d.scope || '') }
+  } catch { /* propustit */ }
+  return { ok: true }
+}
+
 /** HTTP stav pro chybový kód z RPC / kontrol (stabilní API pro web a appku). */
 export function errorStatus(code: string): number {
   if (code === 'not_found') return 404
-  if (code === 'already_paid' || code === 'wrong_status' || code === 'missing_change') return 409
+  if (code === 'already_paid' || code === 'wrong_status' || code === 'missing_change' || code === 'request_conflict') return 409
+  if (code === 'too_many_requests') return 429
   if (code === 'crypto_not_allowed' || code === 'forbidden') return 403
   if (code === 'asset_disabled' || code === 'below_minimum' || code === 'invalid_amount' || code === 'bad_target') return 400
   return 503 // crypto_unavailable, rate_stale, no_free_address, no_free_amount

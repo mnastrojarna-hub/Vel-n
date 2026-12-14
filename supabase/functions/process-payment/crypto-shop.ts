@@ -9,7 +9,7 @@
 // Bez SQL → 503 crypto_unavailable PŘED založením objednávky (nic nevznikne). Žádné dorovnání na minimum karty.
 import { isAsset } from '../_shared/crypto/assets.ts'
 import { sendCryptoRequestMail } from '../_shared/crypto/mail.ts'
-import { assetReady, createCryptoRequest, cryptoAvailable, errorStatus, type Source } from '../_shared/crypto/request.ts'
+import { assetReady, createCryptoRequest, cryptoAvailable, errorStatus, requestGuard, type Source } from '../_shared/crypto/request.ts'
 import { cryptoLang } from '../_shared/crypto/texts.ts'
 import { resolveReturnOrigin, resolveSiteLang, withLangParam } from './stripe-customer.ts'
 import { respond } from './refusals.ts'
@@ -26,6 +26,8 @@ const TXT: Record<string, string> = {
   below_minimum: 'Částka je pod minimem pro platbu kryptoměnou – zvolte prosím platbu kartou.',
   already_paid: 'Tato objednávka je již zaplacena.',
   wrong_status: 'Objednávku v tomto stavu už nelze zaplatit.',
+  too_many_requests: 'Příliš mnoho pokusů o platbu kryptoměnou – zkuste to prosím později, nebo zaplaťte kartou.',
+  request_conflict: 'Platba se právě zakládá – zkuste to prosím za chvíli znovu.',
 }
 const KEPT = ' Objednávka se nezměnila.'
 const NONE = ' Objednávka nevznikla.'
@@ -68,19 +70,23 @@ async function requestForOrder(sb: Sb, a: OrderReq): Promise<Response> {
   return respond(200, body)
 }
 
-/** Předběžná kontrola (SQL, přepínač, mince, kurz) — PŘED založením objednávky. */
-async function precheck(sb: Sb, source: Source, privileged: boolean, asset: unknown, suffix: string): Promise<Response | null> {
+/** Předběžná kontrola (SQL, přepínač, mince, kurz, strop zakládání podle e-mailu — H2) — PŘED založením objednávky. */
+async function precheck(sb: Sb, source: Source, privileged: boolean, asset: unknown, suffix: string, email?: string | null): Promise<Response | null> {
   const av = await cryptoAvailable(sb, source, privileged)
   if (!av.ok) return cryptoFail(av.code, av.status, suffix)
   if (!isAsset(asset)) return cryptoFail('asset_disabled', 400, suffix)
   const ar = await assetReady(sb, asset)
   if (!ar.ok) return cryptoFail(ar.code, errorStatus(ar.code), suffix)
+  if (!privileged) {
+    const g = await requestGuard(sb, { asset, email: email || null, target: 'shop' })
+    if (!g.ok) return cryptoFail(g.code, 429, suffix)
+  }
   return null
 }
 
 export async function cryptoVoucherCheckout(sb: Sb, v: Omit<VoucherOrderInput, 'paymentMethod'> & { origin: string | null | undefined
   asset: unknown; privileged: boolean }): Promise<Response> {
-  const pre = await precheck(sb, 'web', v.privileged, v.asset, NONE)
+  const pre = await precheck(sb, 'web', v.privileged, v.asset, NONE, v.customerEmail)
   if (pre) return pre
   const ins = await insertVoucherOrder(sb, { ...v, paymentMethod: 'crypto' })
   if (ins.error) return respond(500, { error: 'Order creation failed', details: ins.error })
@@ -97,7 +103,7 @@ export async function cryptoVoucherCheckout(sb: Sb, v: Omit<VoucherOrderInput, '
 
 export async function cryptoProductCheckout(sb: Sb, a: { orderId: string; total: number; locale?: string | null; origin: string | null | undefined
   customerEmail: string; customerName: string; asset: unknown; privileged: boolean }): Promise<Response> {
-  const pre = await precheck(sb, 'web', a.privileged, a.asset, KEPT)
+  const pre = await precheck(sb, 'web', a.privileged, a.asset, KEPT, a.customerEmail)
   if (pre) return pre
   return await requestForOrder(sb, { orderId: a.orderId, amountCzk: a.total, locale: a.locale, origin: a.origin, web: true, asset: String(a.asset),
     source: 'web', customerEmail: a.customerEmail, customerName: a.customerName, component: 'product_checkout' })
@@ -106,7 +112,7 @@ export async function cryptoProductCheckout(sb: Sb, a: { orderId: string; total:
 /** Appka: objednávka ověřená v index.ts (vlastník, čekající, částka = total). */
 export async function cryptoAppShop(sb: Sb, a: { order: Record<string, unknown>; asset: unknown; source: Source; privileged: boolean
   userId?: string | null; locale?: string | null }): Promise<Response> {
-  const pre = await precheck(sb, a.source, a.privileged, a.asset, KEPT)
+  const pre = await precheck(sb, a.source, a.privileged, a.asset, KEPT, String(a.order.customer_email || '') || (a.userId ? 'user:' + a.userId : null))
   if (pre) return pre
   const o = a.order
   return await requestForOrder(sb, { orderId: String(o.id), amountCzk: Math.round((Number(o.total) || 0) * 100) / 100,

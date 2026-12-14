@@ -10,7 +10,7 @@
 // se nedá vrátit automaticky).
 import { isAsset } from '../_shared/crypto/assets.ts'
 import { sendCryptoRequestMail } from '../_shared/crypto/mail.ts'
-import { createCryptoRequest, cryptoAvailable, errorStatus, type Source } from '../_shared/crypto/request.ts'
+import { createCryptoRequest, cryptoAvailable, errorStatus, requestGuard, type Source } from '../_shared/crypto/request.ts'
 import { cryptoLang } from '../_shared/crypto/texts.ts'
 import { bankChangeKind } from './bank-change.ts'
 import { refuse, respond } from './refusals.ts'
@@ -27,6 +27,8 @@ const TXT: Record<string, string> = {
   wrong_status: 'Rezervaci v tomto stavu už nelze upravit (stornovaná nebo ukončená). Nic jsme nezměnili.',
   crypto_flow_unsupported: 'Kryptoměnou tady zaplatit nejde. Nic jsme nezměnili.',
   validation_unavailable: 'Doplatek teď nejde ověřit – zkus to prosím za chvíli. Nic jsme nezměnili.',
+  too_many_requests: 'Příliš mnoho pokusů o platbu kryptoměnou – zkus to prosím později, nebo zaplať kartou. Nic jsme nezměnili.',
+  request_conflict: 'Platba se právě zakládá – zkus to prosím za chvíli znovu. Nic jsme nezměnili.',
 }
 const fail = (code: string, status = errorStatus(code)) => refuse(status, code, {}, TXT[code] ?? TXT.crypto_unavailable)
 
@@ -36,7 +38,8 @@ export const cryptoNotSupported = () => fail('crypto_flow_unsupported', 400)
 /** Kanál platby z těla: web = checkout z webu; appka posílá crypto_source 'app' | 'app_ios'. */
 export function cryptoSource(raw: Record<string, unknown>, webCheckout: boolean): Source {
   if (webCheckout) return 'web'
-  return raw.crypto_source === 'app_ios' ? 'app_ios' : raw.crypto_source === 'web' ? 'web' : 'app'
+  // mimo checkout webu nikdy 'web' — tělo požadavku nesmí obejít vypnutý přepínač appky (L22)
+  return raw.crypto_source === 'app_ios' ? 'app_ios' : 'app'
 }
 
 export async function cryptoChangeFlow(sb: Sb, a: {
@@ -58,6 +61,11 @@ export async function cryptoChangeFlow(sb: Sb, a: {
     email = p?.email || ''; name = p?.full_name || ''; bLang = data?.language ?? null
   } catch { /* bez e-mailu — údaje má zákazník na stránce */ }
   const lang = cryptoLang(a.locale, bLang)
+  if (!a.privileged) {
+    // H2: trvalý strop zakládání (e-mail zákazníka / účet) — dřív než se sáhne na adresu peněženky
+    const g = await requestGuard(sb, { asset: a.asset, email: email || (a.userId ? 'user:' + a.userId : null), target: 'chg:' + a.bookingId })
+    if (!g.ok) return fail(g.code, 429)
+  }
   const res = await createCryptoRequest(sb, {
     kind: 'booking_change', asset: a.asset, amountCzk: a.due, bookingId: a.bookingId, chg: JSON.stringify(a.change), srv: a.srv,
     changeKind: bankChangeKind(a.change), lang, source: a.source === 'web' ? 'web' : 'app', createdBy: a.userId,

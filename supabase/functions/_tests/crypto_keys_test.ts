@@ -1,8 +1,9 @@
 // ===== _tests/crypto_keys_test.ts =====
 // Krypto K-2: odvození adres z veřejného klíče (vektory BIP-84) a kontrola adres všech 6 mincí (síť, kontrolní součet).
+// Zpevnění 2026-12-14: H8 (porovnání adres), M15 (0x05 jen BTC, varování bez kontrolního součtu), L22 (ypub / Mtub).
 // Spuštění: deno test -A --no-check supabase/functions/_tests/crypto_keys_test.ts (potřebuje esm.sh)
-import { deriveAddress, deriveRange, normalizeXpub } from '../_shared/crypto/derive.ts'
-import { maskAddress, validateAddress } from '../_shared/crypto/address-validate.ts'
+import { b58check, deriveAddress, deriveRange, normalizeXpub } from '../_shared/crypto/derive.ts'
+import { maskAddress, sameAddress, validateAddress } from '../_shared/crypto/address-validate.ts'
 
 const eq = (a: unknown, b: unknown, m = '') => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m} expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`) }
 
@@ -50,9 +51,40 @@ Deno.test('address: platné adresy všech mincí', () => {
     ['dgb', 'DNiZwUS1j3bwusgPLrk6CPjzKUoZuYsVYq'],
     ['usdt_trc20', 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t'],
     ['usdt_erc20', '0xdAC17F958D2ee523a2206206994597C13D831ec7'],
-    ['usdc_erc20', '  0xdac17f958d2ee523a2206206994597c13d831ec7 ', '0xdAC17F958D2ee523a2206206994597C13D831ec7'],
   ]
   for (const [a, s, norm] of okCases) eq(validateAddress(a, s), { ok: true, address: norm ?? s }, `${a} ${s}`)
+  // M15: adresa 0x… jen malými písmeny nemá kontrolní součet → přijme se (v zápisu EIP-55) s varováním
+  eq(validateAddress('usdc_erc20', '  0xdac17f958d2ee523a2206206994597c13d831ec7 '),
+    { ok: true, address: '0xdAC17F958D2ee523a2206206994597C13D831ec7', warning: 'no_checksum' })
+})
+
+Deno.test('address: BTC adresa „3…“ se pro Litecoin / DigiByte nepřijme (M15); porovnání adres bez ohledu na zápis (H8)', () => {
+  // verze 0x05 je platná P2SH i na LTC / DGB, ale od bitcoinové adresy ji nejde odlišit → vratka by mohla odejít do jiné sítě
+  eq(validateAddress('ltc', '3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy'), { ok: false, error: 'wrong_network' })
+  eq(validateAddress('dgb', '3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy'), { ok: false, error: 'wrong_network' })
+  // vlastní P2SH verze sítí (LTC 0x32 „M…“, DGB 0x3f „S…“) projdou
+  const h = new Uint8Array(20).fill(7)
+  eq(validateAddress('ltc', b58check.encode(Uint8Array.from([0x32, ...h]))).ok, true, 'LTC M…')
+  eq(validateAddress('dgb', b58check.encode(Uint8Array.from([0x3f, ...h]))).ok, true, 'DGB S…')
+  eq(validateAddress('btc', b58check.encode(Uint8Array.from([0x32, ...h]))), { ok: false, error: 'wrong_network' }, 'LTC M… pro BTC')
+  eq(sameAddress('0xdAC17F958D2ee523a2206206994597C13D831ec7', '0xdac17f958d2ee523a2206206994597c13d831ec7'), true, 'EVM bez ohledu na velikost')
+  eq(sameAddress('BC1QCR8TE4KR609GCAWUTMRZA0J4XV80JY8Z306FYU', 'bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu'), true, 'bech32 bez ohledu na velikost')
+  eq(sameAddress('1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2', '1bvbmseystwetqtfn5au4m4gfg7xjanvn2'), false, 'base58 rozlišuje velikost')
+  eq(sameAddress(null, ''), false)
+})
+
+Deno.test('derive: ypub / Mtub se odmítne srozumitelným kódem (L22)', () => {
+  // tentýž klíč s verzními bajty ypub (0x049d7cb2) a Mtub (0x01b26ef6)
+  const raw = b58check.decode(ZPUB)
+  for (const ver of [[0x04, 0x9d, 0x7c, 0xb2], [0x01, 0xb2, 0x6e, 0xf6]]) {
+    const k = b58check.encode(Uint8Array.from([...ver, ...raw.slice(4)]))
+    let msg = ''
+    try { normalizeXpub(k) } catch (e) { msg = (e as Error).message }
+    eq(msg, 'xpub_type_unsupported', k.slice(0, 4))
+    let msg2 = ''
+    try { deriveRange('btc', k, 'p2wpkh', 0, 1) } catch (e) { msg2 = (e as Error).message }
+    eq(msg2, 'xpub_type_unsupported', 'deriveRange ' + k.slice(0, 4))
+  }
 })
 
 Deno.test('address: záměna mince / sítě, překlep, prázdné', () => {

@@ -23,6 +23,8 @@ export type Outcome = {
   note?: string | null
   /** provozní e-mail (jen review / failed) */
   ops?: { title: string; text: string }
+  /** L17: zákazník zaplatil víc, než cíl nakonec stál (cena mezitím klesla) → přeplatek k vrácení */
+  followup?: 'overpaid'
 }
 
 /** Po kolika hodinách od zachycení přestat zkoušet (přechodná chyba) a předat obsluze. */
@@ -30,10 +32,19 @@ export const RETRY_LIMIT_H = 6
 const now = (c: ConfirmCtx) => (c.now ? c.now() : Date.now())
 export const short = (v: unknown) => String(v || '').slice(-8).toUpperCase()
 
-/** Odkaz na platbu na rezervaci / v historii: „KRYPTO BTC 1a2b3c4d5e6f“. */
+/** Odkaz na platbu na rezervaci / v historii: „KRYPTO BTC 1a2b3c4d5e6f“ — z ID POŽADAVKU (ne z transakce: ta se
+ *  u nahrazené / vícenásobné platby mění a opakované zpracování by pak vypadalo jako duplicitní platba). */
 export function refOf(r: Row): string {
-  const tx = Array.isArray(r.txids) && r.txids.length ? String((r.txids as string[])[0]) : String(r.id || '')
-  return ('KRYPTO ' + String(r.asset || '').toUpperCase() + ' ' + tx.slice(0, 12)).trim()
+  return ('KRYPTO ' + String(r.asset || '').toUpperCase() + ' ' + String(r.id || '').replace(/-/g, '').slice(0, 12)).trim()
+}
+
+/** L17: zaplaceno víc, než cíl stojí (cena po vytvoření platby klesla) — nad 50 Kč a 2 % → přeplatek pro obsluhu. */
+export const OVERPAID_MIN_CZK = 50
+export const OVERPAID_MIN_PCT = 2
+export function overpaid(paid: number, need: number): Pick<Outcome, 'followup' | 'result'> {
+  const over = Math.round((paid - need) * 100) / 100
+  if (!(over > OVERPAID_MIN_CZK) || !(over > need * OVERPAID_MIN_PCT / 100)) return {}
+  return { followup: 'overpaid', result: { overpaid_czk: over, target_czk: need } }
 }
 
 export const pragueDate = (ms: number) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' })
@@ -83,6 +94,12 @@ async function confirmBooking(c: ConfirmCtx, r: Row): Promise<Outcome> {
   const paid = Number(r.amount_czk) || 0
   const accepted = (r.result as Row | null)?.accept_underpaid === true
   if (paid + 1 < price && !accepted) return changed(what, paid, price)
+  // M12: zrušená rezervace, jejíž termín už začal, se sama NEobnovuje (zákazník nemusel přijet) — rozhodne obsluha
+  if (late && !accepted && Date.parse(String(b.start_date || '')) <= now(c)) {
+    return { status: 'review', reason: 'late_started', note: 'pozdní platba — termín už začal',
+      ops: { title: 'pozdní platba — termín rezervace už začal', text: `Platba přišla po automatickém zrušení rezervace <strong>#${short(bId)}</strong> a její termín už začal. Rezervace se sama neobnovila — domluvte se se zákazníkem a platbu přijměte, nebo vraťte.` } }
+  }
+  const over = overpaid(paid, price)
 
   await sb.from('bookings').update({ payment_reference: ref }).eq('id', bId)
   const { data: cp, error: cpErr } = await sb.rpc('confirm_payment', { p_booking_id: bId, p_method: 'crypto' })
@@ -100,7 +117,8 @@ async function confirmBooking(c: ConfirmCtx, r: Row): Promise<Outcome> {
   if ((cp as Row | null)?.was_already_paid) return { status: 'paid', note: 'souběh — už potvrzeno' }
   await afterBookingPaid({ sb, caps: { state: true, requests: true }, env: c.env }, fakeTx(c, r), b as Row, '',
     { method: 'crypto', auditAction: 'booking_payment_confirmed_crypto' })
-  return { status: 'paid', result: late ? { late_revived: true } : {}, note: late ? 'pozdní platba — rezervace obnovena' : null }
+  return { status: 'paid', followup: over.followup, result: { ...(over.result || {}), ...(late ? { late_revived: true } : {}) },
+    note: late ? 'pozdní platba — rezervace obnovena' : null }
 }
 
 async function confirmSurcharge(c: ConfirmCtx, r: Row): Promise<Outcome> {
@@ -123,7 +141,7 @@ async function confirmSurcharge(c: ConfirmCtx, r: Row): Promise<Outcome> {
   if ((cs as Row | null)?.success === false) {
     return (cs as Row).error === 'no_surcharge_pending' ? dup(what) : { status: 'retry', note: 'confirm_booking_surcharge: ' + String((cs as Row).error) }
   }
-  return { status: 'paid' }
+  return { status: 'paid', ...overpaid(paid, due) }
 }
 
 async function dispatch(c: ConfirmCtx, r: Row): Promise<Outcome> {
@@ -144,8 +162,10 @@ export async function processReady(c: ConfirmCtx, r: Row): Promise<Outcome> {
   try { out = await dispatch(c, r) } catch (e) { out = { status: 'retry', note: (e as Error).message } }
   const id = String(r.id)
   if (out.status === 'retry') {
-    const since = Date.parse(String(r.detected_at || r.created_at || ''))
-    if (!(Number.isFinite(since) && now(c) - since > RETRY_LIMIT_H * 3600_000)) {
+    // „Zpracovat znovu“ z Velínu (result.retry_since) dává novou lhůtu — jinak by starý požadavek spadl hned zpět
+    const since = Math.max(Date.parse(String(r.detected_at || r.created_at || '')) || 0,
+      Date.parse(String((r.result as Row | null)?.retry_since || '')) || 0)
+    if (!(since > 0 && now(c) - since > RETRY_LIMIT_H * 3600_000)) {
       await debug(c.sb, 'confirm_retry', 'warning', { request_id: id, kind: r.kind }, out.note)
       return out
     }
@@ -153,8 +173,10 @@ export async function processReady(c: ConfirmCtx, r: Row): Promise<Outcome> {
       ops: { title: 'platbu se nedaří potvrdit', text: `Platba je v síti potvrzená, ale potvrzení cíle opakovaně selhává (${String(out.note || '').slice(0, 200)}). Zkontrolujte cíl a potvrďte ručně (Zpracovat znovu), nebo platbu vraťte.` } }
   }
   const { data: fin, error } = await c.sb.rpc('crypto_finish_request', {
-    p_id: id, p_status: out.status, p_reason: out.reason ?? null, p_followup: null,
-    p_result: { ...(out.result || {}), state: out.status, ...(out.note ? { note: out.note } : {}) },
+    p_id: id, p_status: out.status, p_reason: out.reason ?? null, p_followup: out.status === 'paid' ? (out.followup ?? null) : null,
+    // ops_mail: e-mail obsluze posíláme sami níže → SQL si požadavek označí a crypto_claim_notifications ho nepošle znovu
+    p_result: { ...(out.result || {}), state: out.status, ...(out.note ? { note: out.note } : {}),
+      ...(out.status !== 'paid' && out.ops ? { ops_mail: true } : {}) },
   })
   if (error || (fin as Row | null)?.success === false) {
     await debug(c.sb, 'finish_failed', 'error', { request_id: id, status: out.status }, error?.message || String((fin as Row | null)?.error || ''))

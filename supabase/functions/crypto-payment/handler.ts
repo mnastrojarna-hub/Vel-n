@@ -33,7 +33,7 @@ export async function handle(req: Request): Promise<Response> {
     if (action === 'options') return await options(req, caller, body)
     if (action === 'create') {
       if (!privileged(caller) && !allow('cr:' + ip, 12, 60_000)) return fail('rate_limited', 429)
-      return await handleCreate(sb, caller, body, { url, key })
+      return await handleCreate(sb, caller, body, { url, key }, ip)
     }
     if (action === 'request') {
       if (!privileged(caller) && !allow('rq:' + ip, 120, 60_000)) return fail('rate_limited', 429)

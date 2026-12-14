@@ -22,7 +22,8 @@ export interface AssetDef {
   chainDecimals: number
   /** bech32 prefix (jen UTXO) */
   hrp?: string
-  /** verzní bajty base58 adres (jen UTXO): P2PKH a P2SH (u LTC i starý P2SH 0x05) */
+  /** verzní bajty base58 adres (jen UTXO): P2PKH a P2SH. Starý P2SH 0x05 („3…“) u LTC / DGB záměrně NEpřijímáme —
+   *  je k nerozeznání od adresy Bitcoinu (zákazník by vložil adresu jiné sítě a vratka by se ztratila). */
   p2pkh?: number
   p2sh?: number[]
   /** schéma odkazu pro peněženku (jen UTXO; tokeny jen adresa) */
@@ -50,13 +51,13 @@ export const ASSETS: Record<AssetCode, AssetDef> = {
   },
   ltc: {
     code: 'ltc', name: 'Litecoin', symbol: 'LTC', network: 'Litecoin', chain: 'utxo', decimals: 5, chainDecimals: 8,
-    hrp: 'ltc', p2pkh: 0x30, p2sh: [0x32, 0x05], uriScheme: 'litecoin',
+    hrp: 'ltc', p2pkh: 0x30, p2sh: [0x32], uriScheme: 'litecoin',
     esplora: ['https://litecoinspace.org/api'],
     explorerTx: 'https://litecoinspace.org/tx/', coingeckoId: 'litecoin', coinpaprikaId: 'ltc-litecoin',
   },
   dgb: {
     code: 'dgb', name: 'DigiByte', symbol: 'DGB', network: 'DigiByte', chain: 'utxo', decimals: 2, chainDecimals: 8,
-    hrp: 'dgb', p2pkh: 0x1e, p2sh: [0x3f, 0x05], uriScheme: 'digibyte',
+    hrp: 'dgb', p2pkh: 0x1e, p2sh: [0x3f], uriScheme: 'digibyte',
     esplora: ['https://digiexplorer.info/api'],
     explorerTx: 'https://digiexplorer.info/tx/', coingeckoId: 'digibyte', coinpaprikaId: 'dgb-digibyte',
   },

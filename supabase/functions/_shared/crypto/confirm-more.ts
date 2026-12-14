@@ -9,7 +9,7 @@ import { applyPaidExtension } from '../extension-apply.ts'
 import type { ApplyResult } from '../extension-apply-types.ts'
 import { changeKindOf, handlePaidChangeFailure } from '../paid-change-failure.ts'
 import { markPaidAfterChange } from '../paid-change-guard.ts'
-import { changed, closed, type ConfirmCtx, dup, otherPaid, type Outcome, refOf, type Row, short } from './confirm.ts'
+import { changed, closed, type ConfirmCtx, dup, otherPaid, type Outcome, overpaid, refOf, type Row, short } from './confirm.ts'
 
 export async function confirmOrder(c: ConfirmCtx, r: Row): Promise<Outcome> {
   const { sb } = c
@@ -38,7 +38,7 @@ export async function confirmOrder(c: ConfirmCtx, r: Row): Promise<Outcome> {
     await sb.from('admin_audit_log').insert({ admin_id: null, action: 'shop_order_payment_confirmed_crypto', entity_type: 'shop_order', entity_id: oId,
       new_data: { request_id: r.id, asset: r.asset, amount_czk: r.amount_czk, received_crypto: r.received_crypto, ref: refOf(r), method: 'crypto' } })
   } catch { /* ignore */ }
-  return { status: 'paid' }
+  return { status: 'paid', ...overpaid(paid, total) }
 }
 
 export async function confirmChange(c: ConfirmCtx, r: Row): Promise<Outcome> {
