@@ -24,7 +24,10 @@ import { cancelBookingFromVelin, paidForRefund } from './booking/bookingMessageH
 import BookingsToolbarPhone from './booking/BookingsToolbarPhone'
 import { autoCancelStale, autoActivateReserved, autoFixPendingPaid, autoGenerateKF } from './booking/bookingsAutoFix'
 import { branchOrFilter } from '../lib/bookingBranch'
-import { applyKindFilter, KIND_OPTIONS } from '../lib/bookingKind'
+import { applyKindFilter } from '../lib/bookingKind'
+// Výpůjčky z předplatného: štítek + filtr „Jen předplatné“ (bez SQL nic)
+import { attachSubscriptionLabels, applySubFilter, useKindOptions } from './subscriptions/subscriptionBookings'
+import { probeSubscriptions } from './subscriptions/subscriptionProbe'
 // Nevyřízené vratky všech způsobů platby (RPC admin_open_refunds; bez SQL přehled beze změny) — K4 §3
 import { useOpenRefunds, withRefundInfo, refreshOpenRefunds } from './booking/refundBadgeStore'
 
@@ -93,6 +96,7 @@ export default function Bookings() {
 
   // „Čeká vratka“: filtr podle ID rezervací z admin_open_refunds (jen když RPC existuje; jinak se filtr ignoruje)
   const openRefunds = useOpenRefunds()
+  const kindOptions = useKindOptions()
   const refundIds = useMemo(() => [...new Set(openRefunds.rows.map(r => r.booking_id).filter(Boolean))], [openRefunds])
   const refundKey = filters.refundDue && openRefunds.available ? 'ids:' + refundIds.join(',') : ''
   const rows = useMemo(() => withRefundInfo(bookings, openRefunds), [bookings, openRefunds])
@@ -161,6 +165,7 @@ export default function Bookings() {
         if (bmErr) throw bmErr
         branchMotoIds = (bm || []).map(m => m.id)
       }
+      if (filters.kind === 'sub') await probeSubscriptions()
       const result = await debugAction('bookings.load', 'Bookings', () => {
         let query = supabase
           .from('bookings')
@@ -182,7 +187,7 @@ export default function Bookings() {
         // Skrýt testovací rezervace (is_test) — NULL/false = reálná, projde vždy
         if (filters.hideTest) query = query.not('is_test', 'is', true)
         if (searchOr) query = query.or(searchOr)
-        query = applyKindFilter(query, filters.kind)
+        query = applySubFilter(applyKindFilter(query, filters.kind), filters.kind)
         // Pobočka rezervace = bookings.branch_id (kde zákazník převzal), u NULL záloha přes motorky pobočky;
         // filtrováno na serveru (dřív až po stránkování → stránka mohla být prázdná). Další .or() = AND se searchOr.
         if (branchMotoIds) query = query.or(branchOrFilter(filters.branch, branchMotoIds))
@@ -219,6 +224,8 @@ export default function Bookings() {
           return true
         })
       }
+      await attachSubscriptionLabels(data)
+      if (seq !== loadSeqRef.current) return
       setBookings(data)
       setTotal(result?.count || 0)
       const bookingIds = data.map(b => b.id).filter(Boolean)
@@ -295,7 +302,7 @@ export default function Bookings() {
       <CheckboxFilterGroup label="Platba" values={filters.paymentStatuses}
         onChange={v => { setPage(1); setFilters(f => ({ ...f, paymentStatuses: v })) }}
         options={PAYMENT_STATUS_FILTER_OPTIONS} />
-      <FilterSelect value={filters.kind || ''} onChange={v => setF('kind', v)} options={KIND_OPTIONS} />
+      <FilterSelect value={filters.kind || ''} onChange={v => setF('kind', v)} options={kindOptions} />
       <FilterSelect value={filters.sortBy} onChange={v => setF('sortBy', v)}
         options={[{ value: 'start_date', label: 'Datum začátku' }, { value: 'end_date', label: 'Datum konce' }, { value: 'total_price', label: 'Částka' }, { value: 'created_at', label: 'Vytvořeno' }]} />
       <FilterSelect value={filters.sortDir} onChange={v => setF('sortDir', v)}

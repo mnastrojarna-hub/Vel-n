@@ -5,6 +5,7 @@ import StatusBadge, { getDisplayStatus } from '../../components/ui/StatusBadge'
 import AppInstallBadge from '../../components/AppInstallBadge'
 import { paymentStatusInfo } from './bookingConstants'
 import { rentalDays } from '../../lib/rentalDays'
+import { SubscriptionTag } from '../subscriptions/subscriptionBookings'
 
 /** Počet dní + změna termínu oproti původní rezervaci (štítek +Nd / −Nd). */
 export function bookingDaysInfo(b) {
@@ -56,6 +57,7 @@ export function StatusTags({ b, fs = 'text-[9px]' }) {
       {/* Navazující rezervace (stejný zákazník + motorka, termín den po dni) = prezentuje se jako prodloužení, ne nová */}
       {b.extends_booking_id && <span className={tag} title={`Navazuje na rezervaci #${b.extends_booking_id.slice(-8).toUpperCase()} — úprava/prodloužení, ne nová rezervace`} style={{ background: '#e0e7ff', color: '#4338ca' }}>PRODLOUŽENÍ</span>}
       {b.is_test && <span className={tag} title="Testovací rezervace (obsazenost kalendáře) — pro zákazníky viditelná jako obsazeno" style={{ background: '#f3e8ff', color: '#7c3aed' }}>TEST</span>}
+      <SubscriptionTag b={b} className={tag} />
       {b.sos_replacement && <span className={tag} style={{ background: '#dcfce7', color: '#1a8a18' }}>SOS</span>}
       {b.ended_by_sos && <span className={tag} style={{ background: '#fee2e2', color: '#b91c1c' }}>SOS</span>}
       {b.complaint_status && <span className={tag} style={{ background: '#fef3c7', color: '#92400e' }}>RKL</span>}

@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import Card from '../../components/ui/Card'
 import { CRYPTO_FLAGS } from './featureFlagsCrypto'
+import { SUBSCRIPTION_FLAGS } from './featureFlagsSubscription'
 
 // Známé feature flags — co reálně řídí + co znamená zapnuto/vypnuto.
 // Klíč = `feature_flags.key` v DB. Pokud flag v DB tento metadata nemá,
@@ -57,6 +58,7 @@ const KNOWN_FLAGS = {
     off: 'Normální provoz bez diagnostiky. Doporučený stav pro běžné používání.',
   },
   ...CRYPTO_FLAGS,
+  ...SUBSCRIPTION_FLAGS,
 }
 
 // Web (PHP) drží flagy i hotové stránky v cache (až 30 min) — po přepnutí ji

@@ -31,6 +31,10 @@ import GearModifyModal from './booking/GearModifyModal'
 import { GearOnlyPill } from './booking/GearBookingParts'
 // Vratka kryptoměnou (crypto_refunds) — místo „VRÁTIT NA ÚČET“ u krypto platby; bez SQL nic (K4 §4)
 import CryptoRefundCard from './booking/CryptoRefundCard'
+// Výpůjčka z předplatného: karta + úprava přes admin_subscription_change_booking (bez SQL nic)
+import BookingSubscriptionCard from './subscriptions/BookingSubscriptionCard'
+import SubBookingChangeModal from './subscriptions/SubBookingChangeModal'
+import { SubscriptionTag } from './subscriptions/subscriptionBookings'
 import { useBookingCryptoRefunds, cryptoRefundOfCreditNote } from './booking/useBookingCryptoRefunds'
 import { refreshOpenRefunds } from './booking/refundBadgeStore'
 import { fmtCrypto } from './accounting/crypto/cryptoFormat'
@@ -53,6 +57,7 @@ export default function BookingDetail() {
   const [cancelReason, setCancelReason] = useState('')
   const [cancelReasonCustom, setCancelReasonCustom] = useState('')
   const [showModifyModal, setShowModifyModal] = useState(false)
+  const [plainModify, setPlainModify] = useState(false)   // výpůjčka z předplatného: běžná úprava (místo / doprava / výbava)
   const [promoUsage, setPromoUsage] = useState([])
   const [voucherUsed, setVoucherUsed] = useState(null)
   const [hasCreditNote, setHasCreditNote] = useState(false)
@@ -777,6 +782,7 @@ export default function BookingDetail() {
             QR/PŘEVOD — ČEKÁ{booking.payment_vs ? ` · VS ${booking.payment_vs}` : ''}
           </span>
         )}
+        <SubscriptionTag b={booking} className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase px-2 py-0.5" />
         {hasCreditNote && (
           <span className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase"
             style={{ padding: '3px 8px', background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5' }}>
@@ -807,9 +813,12 @@ export default function BookingDetail() {
       ))}
       {tab === 'Detail' && <BookingDamagePanel booking={booking} onSaved={loadBooking} />}
       {tab === 'Detail' && <DetailTab booking={booking} set={set} error={error} saving={saving} actions={actionsAll} onAction={handleAction} navigate={navigate} promoUsage={promoUsage} voucherUsed={voucherUsed} onModify={() => setShowModifyModal(true)} />}
+      {tab === 'Detail' && <BookingSubscriptionCard booking={booking} />}
       {showModifyModal && booking && (isGearBooking(booking)
         ? <GearModifyModal booking={booking} onClose={() => setShowModifyModal(false)} onSaved={() => { setShowModifyModal(false); loadBooking() }} />
-        : <BookingModifyModal booking={booking} onClose={() => setShowModifyModal(false)} onSaved={() => { setShowModifyModal(false); loadBooking() }} />)}
+        : booking.subscription_id && !plainModify
+          ? <SubBookingChangeModal booking={booking} onClose={() => setShowModifyModal(false)} onSaved={() => { setShowModifyModal(false); loadBooking() }} onPlain={() => setPlainModify(true)} />
+          : <BookingModifyModal booking={booking} onClose={() => { setShowModifyModal(false); setPlainModify(false) }} onSaved={() => { setShowModifyModal(false); setPlainModify(false); loadBooking() }} />)}
       {tab === 'Mapa a poloha' && <BookingLiveMap bookingId={id} booking={booking} />}
       {tab === 'Kalendář motorky' && booking.motorcycles?.id && <BookingsCalendar motoId={booking.motorcycles.id} />}
       {tab === 'Dokumenty' && <BookingDocumentsTab bookingId={id} userId={booking?.user_id} />}
