@@ -6,6 +6,7 @@ import { subscribeRatingAlerts } from '../lib/ratingAlerts'
 import { subscribeBankBadge } from '../pages/accounting/bank/bankBadgeStore'
 import { subscribeCryptoBadge } from '../pages/accounting/crypto/cryptoBadgeStore'
 import { subscribeOpenRefunds, urgentBookingCount, anyOverdue } from '../pages/booking/refundBadgeStore'
+import { useSubscriptionState } from '../pages/subscriptions/subscriptionProbe'
 
 // Položky menu = VELIN_SECTIONS (lib/velinSections.js) filtrované podle oprávnění
 // účtu (admin_users.permissions.sections); superadmin vidí vše.
@@ -41,7 +42,9 @@ export default function Sidebar({ admin, onSignOut }) {
   useEffect(() => subscribeRatingAlerts(setLowRatings), [])
   const location = useLocation()
   const navigate = useNavigate()
-  const NAV = visibleSections(admin)
+  // Sekce s needsSql (Předplatné) se ukáže až po nasazení databázové části (subscriptionProbe.js)
+  const subSql = useSubscriptionState().available
+  const NAV = visibleSections(admin).filter(s => s.needsSql !== 'subscriptions' || subSql)
   // Bankovní pohyby k vyřešení (Finance → Banka) — jen pro účty, které Finance vidí; dokud databázová
   // část neexistuje, odznak se nezobrazí a neptá se (pages/accounting/bank/bankBadgeStore.js).
   const [bank, setBank] = useState({ count: 0, alert: false })

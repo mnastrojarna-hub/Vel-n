@@ -178,6 +178,7 @@ const PAYMENT_METHOD_LABELS = {
   cash: { label: 'Hotově', icon: '💵', tone: '#1a8a18' },
   crypto: { label: 'Kryptoměna', icon: '🪙', tone: '#d97706' },
   voucher: { label: 'Dárkový poukaz', icon: '🎁', tone: '#7c3aed' },
+  subscription: { label: 'Hrazeno předplatným', icon: '🎫', tone: '#7c3aed' },   // výpůjčka z předplatného (0 Kč)
 }
 
 // Způsoby platby nabízené při ručním potvrzení platby ve Velínu (QR, převod, hotově…).
