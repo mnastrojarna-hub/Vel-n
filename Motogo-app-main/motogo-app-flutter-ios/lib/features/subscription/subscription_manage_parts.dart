@@ -14,45 +14,14 @@ import 'subscription_offer_screen.dart' show SubCheckoutArgs;
 import 'subscription_routes.dart';
 
 // Části obrazovky „Spravovat předplatné“ (oba vzhledy — karty a tlačítka
-// jsou ze stavebnice `sub_ui.dart`): stav bez předplatného, čekající
-// platba, obnovené předplatné, výhoda storna zdarma a tlačítka akcí.
+// jsou ze stavebnice `sub_ui.dart`): čekající platba, obnovené předplatné,
+// karta není připojená, výhoda storna zdarma a tlačítka akcí. Stav bez
+// předplatného a „pozastaveno obsluhou“ jsou v `subscription_manage_none`.
 
 String subDate(DateTime? d) => d == null ? '–' : '${d.day}. ${d.month}. ${d.year}';
 
 String subStatusKey(String s) =>
     const {'active', 'pending', 'suspended', 'defaulted', 'ended', 'cancelled', 'withdrawn'}.contains(s) ? s : 'other';
-
-/// Bez běžícího předplatného: poslední skončené + cesta dál (P13 A2:
-/// pozdní platba se nevrací — předplatné se obnoví).
-class SubManageNone extends StatelessWidget {
-  final MySubscription s;
-  final bool canBuy;
-  const SubManageNone({super.key, required this.s, required this.canBuy});
-
-  @override
-  Widget build(BuildContext context) {
-    final tr = t(context);
-    final plan = s.lastPlanName;
-    return SubCard(
-      key: const ValueKey('sub-manage-none'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SubText.title(plan != null && s.lastEndedAt != null
-            ? tr.trArgs('subLastEnded', {'plan': plan, 'date': subDate(s.lastEndedAt)})
-            : tr.tr('subWhy_sub_ended')),
-        if (s.lastStatus == 'ended') ...[
-          const SizedBox(height: 4),
-          SubText(tr.tr('subLastLate'), key: const ValueKey('sub-last-late')),
-        ],
-        const SizedBox(height: 4),
-        SubText(canBuy ? tr.tr('subManageNoneBuy') : tr.tr('subOfferClosedHow')),
-        if (canBuy) ...[
-          const SizedBox(height: 12),
-          SubPrimaryButton(label: tr.tr('subBtn_buy'), onTap: () => context.push(kSubOfferRoute)),
-        ],
-      ]),
-    );
-  }
-}
 
 /// Pozdní platba předplatné obnovila (P13 A2 / C2).
 class SubManageRevived extends StatelessWidget {
@@ -178,12 +147,17 @@ List<Widget> subManageButtons(BuildContext context, WidgetRef ref, MySubscriptio
       s.willRenew &&
       !s.hasDebt &&
       (s.nextBilling ?? s.billing) == 'annual';
-  final renewalHere = renewal && (!s.isCard || cryptoOffered(ref, s.pricePeriod));
+  final renewalHere = renewal && !s.adminSuspended && (!s.isCard || cryptoOffered(ref, s.pricePeriod));
+  // Pozastaveno obsluhou: platba předplatné nerozběhne → místo platebních
+  // tlačítek je nahoře kontakt na obsluhu (`SubAdminSuspendedCard`).
+  final pay = !s.adminSuspended;
   return [
     if (s.canStartNow) SubPrimaryButton(label: tr.tr('subBtn_startNow'), onTap: () => subStartNow(context, ref)),
     // Zesplatněný zbytek (R2 2): jedna úhrada cestou objednávky — kartou,
     // kryptoměnou i převodem na webu. Jinak dlužná splátka.
-    if (s.status == 'defaulted')
+    if (!pay)
+      ...const <Widget>[]
+    else if (s.status == 'defaulted')
       SubPrimaryButton(
           key: const ValueKey('sub-pay-rest'),
           label: tr.tr('subPayRest'),
@@ -194,7 +168,7 @@ List<Widget> subManageButtons(BuildContext context, WidgetRef ref, MySubscriptio
           label: tr.tr('subPayDue'),
           onTap: () => subPayOneOff(context, ref, purpose: 'installments', amount: debtAmount)),
     // Rozpracované objednávky běžícího předplatného (další rok, vyšší tarif…).
-    if (!s.isPending)
+    if (!s.isPending && pay)
       for (final o in s.openOrders)
         SubSecondaryButton(
             key: ValueKey('sub-open-order-${o['order_id']}'),

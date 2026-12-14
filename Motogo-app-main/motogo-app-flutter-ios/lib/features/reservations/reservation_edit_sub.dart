@@ -191,7 +191,7 @@ extension _EditSub on _EditState {
     }
     final lines = <String>[
       if (q.flag('payment_required'))
-        tr.trArgs('subEdExtraDays', {'n': q.numOf('extra_days').toInt(), 'price': Money.czk(q.numOf('net_diff'))})
+        tr.trArgs('subEdExtraDays', {'n': q.payableExtraDays, 'price': Money.czk(q.numOf('net_diff'))})
       else if (q.numOf('refund_amount') > 0)
         tr.trArgs('subEdRefund', {'amount': Money.czk(q.numOf('refund_amount')), 'pct': q.numOf('storno_pct').toInt()})
       else
@@ -253,7 +253,7 @@ extension _EditSub on _EditState {
           pickupTime: pt,
           oldTotal: b.totalPrice,
           newTotal: q.numOf('new_total'),
-          extraDays: q.numOf('extra_days').toInt(),
+          extraDays: q.payableExtraDays,
         ),
       );
       context.push(Routes.payment);
