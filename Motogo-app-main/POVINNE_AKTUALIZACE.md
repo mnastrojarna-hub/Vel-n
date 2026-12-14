@@ -91,6 +91,17 @@ Cíl: žádný uživatel nesmí zůstat na staré verzi. Mechanismus má 3 vrstv
   v obou obchodech a po nasazení edge `crypto-payment`.
 - Build: Android + iOS přes Codemagic (Xcode zůstává 26.6, `codemagic.yaml`
   beze změny); iOS před odesláním Applu vyzkoušet z TestFlightu na iPhonu.
+- **Předplatné MotoGo24 (P-5) ve stejném vydání:** nabídka, koupě (karta;
+  roční i kryptem, převod přes web), „Spravovat předplatné“, rezervace
+  z předplatného (0 Kč, výbava v ceně), úpravy / výměna motorky / doplatek
+  dnů navíc (`subscription_change_booking`) a sleva dopravy předplatitele.
+  **`min_app_version` se NEZVEDÁ:** starší verze předplatné neukazují
+  a výpůjčky z předplatného jim hlídá server (pojistka sloupců, přesměrování
+  starých RPC úprav). Vstupy (Domů, E-shop, Profil) se ukážou jen
+  předplatiteli nebo při otevřeném prodeji (`get_subscription_offer` →
+  `sales_open` + volný tarif); chybějící RPC / chyba = skryto. Prodej
+  v appce otevřít AŽ po vydání 5.0.5 v obou obchodech a po nasazení SQL
+  předplatného a edge `subscription-checkout` / `subscription-manage`.
 
 ## Známé podmínky funkčnosti
 

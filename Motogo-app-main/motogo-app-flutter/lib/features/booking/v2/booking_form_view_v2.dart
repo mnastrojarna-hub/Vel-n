@@ -85,6 +85,12 @@ class BookingFormV2View extends StatefulWidget {
   final VoidCallback onProceed;
   final VoidCallback onCompleteProfile;
 
+  /// Předplatné (5.0.5): karta „Hrazeno předplatným“ / zamítnutí nad cenou,
+  /// skrytí slevových kódů u výpůjčky z předplatného a důvod zamčeného CTA.
+  final Widget? subscriptionCard;
+  final bool hidePromo;
+  final String? subBlocker;
+
   const BookingFormV2View({
     super.key,
     required this.moto,
@@ -126,6 +132,9 @@ class BookingFormV2View extends StatefulWidget {
     required this.onKids,
     required this.onProceed,
     required this.onCompleteProfile,
+    this.subscriptionCard,
+    this.hidePromo = false,
+    this.subBlocker,
   });
 
   @override
@@ -213,6 +222,7 @@ class _BookingFormV2ViewState extends State<BookingFormV2View> {
     }
     if (w.profileErr != null) return tr.tr('v2BkBlockProfile');
     if (w.missingSizes.isNotEmpty) return tr.tr('v2BkBlockSizes');
+    if (w.subBlocker != null) return w.subBlocker;
     if (!(d.consentVop && d.consentGdpr && (!w.isKids || d.consentKids))) return tr.tr('v2BkBlockConsent');
     return null;
   }
@@ -323,10 +333,12 @@ class _BookingFormV2ViewState extends State<BookingFormV2View> {
           motoId: w.moto.id,
         ),
       ),
+      if (w.subscriptionCard != null) w.subscriptionCard!,
       BookingFormPriceSection(draft: d, bd: w.bd, dayCount: w.dayCount, pricedExtras: w.pricedExtras),
       // Promo + note as two pills while nothing is entered (board);
       // an applied code, own vouchers or an open note show their card.
-      BookingFormPromoSection(
+      // Výpůjčka z předplatného je bez slev a kódů (P3 §2).
+      if (!w.hidePromo) BookingFormPromoSection(
         draft: d,
         onUpd: w.onUpd,
         express: true,
@@ -334,6 +346,15 @@ class _BookingFormV2ViewState extends State<BookingFormV2View> {
             ? null
             : BookingChipButtonV2(icon: MgIcons.doc, label: tr.tr('v2UxCbNoteChip'), onTap: w.onToggleNote),
       ),
+      // Bez slevových kódů zůstává poznámka dostupná stejným tlačítkem.
+      if (w.hidePromo && !(w.noteOpen || w.noteCtrl.text.trim().isNotEmpty))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: BookingChipButtonV2(icon: MgIcons.doc, label: tr.tr('v2UxCbNoteChip'), onTap: w.onToggleNote),
+          ),
+        ),
       if (w.noteOpen || w.noteCtrl.text.trim().isNotEmpty)
         BookingNoteCardV2(
           controller: w.noteCtrl,

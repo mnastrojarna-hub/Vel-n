@@ -21,7 +21,7 @@ extension _PaymentChanges on _PaymentScreenState {
     final cc = _cardFor(_amount);
     Map<String, dynamic>? cols;
     // „Přidat kus" zapisuje jen server — žádné sloupce pro klientský zápis.
-    if (swap is! Map && !_isGearAdd) {
+    if (swap is! Map && !_serverOnlyChange) {
       cols = {for (final e in pending.entries) if (!e.key.startsWith('_')) e.key: e.value};
       // Cenu s dorovnáním drží server (card_rounding) — klient ji nepřepisuje.
       if (cc.rounding != 0) cols.remove('total_price');
@@ -174,7 +174,7 @@ extension _PaymentChanges on _PaymentScreenState {
 
   /// Změna je zapsaná → výsledek „hotovo" (+ „K vyzvednutí").
   Future<void> _showChangeDone(AppTranslations tr, String? bid, {String? newMotoId}) async {
-    if (bid != null && !_isSwap && !_waivedApplied && !_isGearAdd) {
+    if (bid != null && !_isSwap && !_waivedApplied && !_serverOnlyChange) {
       // Úprava (ne výměna — tu rozesílá RPC sama; přidaný kus výbavy i jeho
       // e-mail s dokladem řeší server): e-mail + doklady.
       EmailService.sendBookingModified(bid);

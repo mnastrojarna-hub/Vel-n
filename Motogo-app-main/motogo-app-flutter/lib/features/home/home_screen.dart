@@ -17,6 +17,7 @@ import 'widgets/home_gear_row.dart';
 import 'widgets/home_header.dart';
 import 'widgets/home_reservations_section.dart';
 import '../../core/widgets/state_views.dart';
+import '../subscription/subscription_home_entry.dart';
 
 /// Home screen — 1:1 replica of Capacitor MotoGo24 home page.
 /// Shows header, search bar, active reservations, filters, and motorcycle listing.
@@ -98,6 +99,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
               // ===== PŮJČIT SAMOTNOU VÝBAVU (jen při zapnuté službě a otevřené pobočce) =====
               const SliverToBoxAdapter(child: HomeGearRow()),
+              // ===== PŘEDPLATNÉ (5.0.5; jen předplatitel / otevřený prodej) =====
+              const SliverToBoxAdapter(child: SubHomeEntry()),
 
               // ===== FILTR MOTOREK (sdílený s Rezervovat; tady i s kalendářem) =====
               const SliverToBoxAdapter(

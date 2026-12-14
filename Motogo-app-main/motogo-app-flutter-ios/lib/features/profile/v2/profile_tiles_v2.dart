@@ -14,6 +14,8 @@ import '../../../core/v2/tokens/mg_type.dart';
 import '../../../core/v2/widgets/mg_word_fit.dart';
 import '../../../core/fresh_marks.dart';
 import '../../messages/messages_provider.dart' show adminUnreadCountProvider;
+import '../../subscription/subscription_home_entry.dart' show subEntryLabel, subEntryRoute;
+import '../../subscription/subscription_provider.dart' show subscriptionEntryProvider;
 import 'profile_fit.dart';
 
 /// "Můj účet" tiles 2 × 3 (V21 §1.2): Zprávy (+ red count), Moje doklady
@@ -38,6 +40,8 @@ class ProfileTilesV2 extends ConsumerWidget {
     final unread = ref.watch(adminUnreadCountProvider);
     final fresh = ref.watch(freshMarksProvider);
     final eshop = ref.watch(eshopVisibleProvider).valueOrNull ?? false;
+    // Předplatné (5.0.5): jen předplatitel, nebo při otevřeném prodeji.
+    final sub = ref.watch(subscriptionEntryProvider);
 
     final specs = branches
         ? <_TileSpec>[
@@ -100,6 +104,15 @@ class ProfileTilesV2 extends ConsumerWidget {
               badge: 0,
               onTap: onPaymentMethods,
             ),
+            if (sub)
+              (
+                icon: MgIcons.crown,
+                label: subEntryLabel(tr, ref),
+                sub: null,
+                tone: _Tone.meta,
+                badge: 0,
+                onTap: () => context.push(subEntryRoute(ref)),
+              ),
           ];
 
     return Padding(

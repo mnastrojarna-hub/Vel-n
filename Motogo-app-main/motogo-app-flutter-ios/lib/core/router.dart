@@ -70,6 +70,10 @@ import '../features/routes/my_experiences_provider.dart' show RouteBuilderArgs;
 import '../features/routes/my_experiences_screen.dart';
 import '../features/routes/ride_detail_screen.dart';
 import '../features/gear_rental/gear_contract.dart' show kGearRentalRoute;
+import '../features/subscription/subscription_checkout_screen.dart';
+import '../features/subscription/subscription_manage_screen.dart';
+import '../features/subscription/subscription_offer_screen.dart';
+import '../features/subscription/subscription_routes.dart';
 import '../features/gear_rental/gear_order_screen.dart';
 
 /// All route paths — mirrors router.js screen IDs.
@@ -193,6 +197,7 @@ const _authRequired = {
   Routes.reservations,
   Routes.booking,
   kGearRentalRoute,
+  kSubOfferRoute, // i /predplatne/koupit a /predplatne/sprava (prefix)
   Routes.payment,
   Routes.success,
   Routes.profile,
@@ -434,6 +439,24 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: kGearRentalRoute,
             pageBuilder: (context, state) =>
                 routerSwipeBackPage(state.pageKey, const GearOrderScreen(), context),
+          ),
+          // MotoGo24 Předplatné (5.0.5): nabídka, koupě, správa.
+          GoRoute(
+            path: kSubOfferRoute,
+            pageBuilder: (context, state) =>
+                routerSwipeBackPage(state.pageKey, const SubscriptionOfferScreen(), context),
+          ),
+          GoRoute(
+            path: kSubCheckoutRoute,
+            pageBuilder: (context, state) => routerSwipeBackPage(
+                state.pageKey,
+                SubscriptionCheckoutScreen(args: state.extra is SubCheckoutArgs ? state.extra as SubCheckoutArgs : null),
+                context),
+          ),
+          GoRoute(
+            path: kSubManageRoute,
+            pageBuilder: (context, state) =>
+                routerSwipeBackPage(state.pageKey, const SubscriptionManageScreen(), context),
           ),
           GoRoute(
             path: Routes.payment,

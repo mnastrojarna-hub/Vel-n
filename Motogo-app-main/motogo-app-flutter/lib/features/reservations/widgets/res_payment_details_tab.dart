@@ -118,6 +118,16 @@ class ResPaymentDetailsTab extends ConsumerWidget {
               valueColor: res.paymentStatus == 'paid' ? MotoGoColors.greenDarker : null,
             ),
             ResDetailRow(label: tr('totalAmount'), value: Money.czk(res.totalPrice), bold: true),
+            if (res.isSubscription)
+              ResDetailRow(
+                label: tr('subResCoveredLabel'),
+                value: t(context).trArgs('subResListValue', {'price': Money.czk(res.sub!.listPrice ?? 0)}),
+              ),
+            if ((res.sub?.extraDays ?? 0) > 0)
+              ResDetailRow(
+                label: tr('subResExtraDays'),
+                value: '${res.sub!.extraDays} · ${Money.czk(res.sub!.extraPaid)}',
+              ),
             // Dorovnání na minimální platbu kartou (+) / neúčtovaný zbytek do 1 Kč (−),
             // je součástí celkové ceny a na dokladu má vlastní řádek (D1).
             if (d != null && d.n('card_rounding') != 0)

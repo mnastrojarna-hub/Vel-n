@@ -159,7 +159,9 @@ class ReservationCard extends StatelessWidget {
                 children: [
                   _InfoCol(label: t(context).date, value: reservation.dateRange),
                   _InfoCol(label: t(context).tr('resDuration'), value: '${reservation.dayCount} ${_dayWord(context, reservation.dayCount)}'),
-                  _InfoCol(label: t(context).tr('total'), value: '${Money.czk(reservation.totalPrice)}'),
+                  _InfoCol(label: t(context).tr('total'), value: reservation.isSubscription
+                      ? '${Money.czk(reservation.totalPrice)} · ${t(context).tr('subResTag')}'
+                      : '${Money.czk(reservation.totalPrice)}'),
                 ],
               ),
             ),

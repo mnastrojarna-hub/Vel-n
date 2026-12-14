@@ -49,6 +49,13 @@ class EditPriceCalc {
   /// serverem: _apply_booking_changes_core / split_booking_moto_swap).
   final int loyaltyPercent;
 
+  /// Výpůjčka z PŘEDPLATNÉHO (5.0.5): pronájem i výbava 0 Kč, late sleva ani
+  /// věrnost se nepřepočítávají (P11a §3.1); rozdíl termínu / motorky určuje
+  /// server suchým během (`subscription_change_booking`) → [subQuoteNet]
+  /// (kladný = doplatek dnů navíc, záporný = vratka placených dnů).
+  final bool subscription;
+  final double subQuoteNet;
+
   const EditPriceCalc({
     required this.booking,
     required this.newStart,
@@ -74,13 +81,15 @@ class EditPriceCalc {
     this.discountType,
     this.loyaltyLevel = 0,
     this.loyaltyPercent = 0,
+    this.subscription = false,
+    this.subQuoteNet = 0,
   });
 
   static const _extraPrices = {'spolujezdec': 690.0, 'boty_ridic': 290.0, 'boty_spolujezdec': 290.0};
 
   /// Od 3. ranku je veškerá placená výbava (vč. obuvi a výbavy spolujezdce)
   /// zdarma — všechny položky v [_extraPrices] jsou gear.
-  bool get _gearFree => loyaltyLevel >= loyaltyFreeGearLevel;
+  bool get _gearFree => subscription || loyaltyLevel >= loyaltyFreeGearLevel;
 
   double _priceFor(String id) => _gearFree ? 0.0 : (_extraPrices[id] ?? 0);
 
@@ -161,6 +170,7 @@ class EditPriceCalc {
   /// finální Doplatek/Vrácení počítá [rentalDiff]/[effectivePriceDiff].
   double get dateChangeAmount {
     if (newStart == null || newEnd == null) return 0;
+    if (subscription) return subQuoteNet; // jen dny navíc za běžnou cenu
     return _rentalGrossNew - _rentalGrossOld;
   }
 
@@ -180,7 +190,7 @@ class EditPriceCalc {
   /// Rozdíl TERMÍNU podle ceníku STARÉ motorky (vč. late slevy) před stornem —
   /// zrcadlí server: (nová hrubá − nová late) − (stará hrubá − stará late).
   double get datesDiffRaw {
-    if (newStart == null || newEnd == null) return 0;
+    if (newStart == null || newEnd == null || subscription) return 0;
     return (_rentalGrossNewOnOld - _lateNewOnOld) - (_rentalGrossOld - oldLatePickup);
   }
 
@@ -203,7 +213,7 @@ class EditPriceCalc {
   }
 
   /// Rozdíl pronájmu celkem = termín (po stornu) + výměna motorky (100 %).
-  double get rentalDiff => datesDiff + motoDiff;
+  double get rentalDiff => subscription ? subQuoteNet : datesDiff + motoDiff;
 
   static String? _normAddr(String? a) {
     final s = (a ?? '').trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
@@ -365,6 +375,7 @@ class EditPriceCalc {
   /// hodnota (jinak by výpadek načtení ceníku vytvořil fantomový doplatek
   /// +oldLatePickup a tichý reset sloupce na 0).
   double get newLatePickup {
+    if (subscription) return oldLatePickup; // P11a §3.1: nepřepočítává se
     if (newStart == null || newEnd == null) return 0;
     final p = _effPrices;
     if (p == null) return oldLatePickup;
@@ -391,8 +402,9 @@ class EditPriceCalc {
 
   /// Late sleva, která se ULOŽÍ (`late_pickup_discount_amount`, historie
   /// `to_late_pickup`) = skutečně přiznaná: max(0, nová − neproplacená).
-  double get storedLatePickup =>
-      math.max(0.0, newLatePickup - _lateUnrefunded);
+  double get storedLatePickup => subscription
+      ? oldLatePickup
+      : math.max(0.0, newLatePickup - _lateUnrefunded);
 
   double get priceDiff {
     if (newStart == null || newEnd == null) return 0;
@@ -423,6 +435,7 @@ class EditPriceCalc {
   /// Nová výše slevy v Kč po úpravě — ukládá se do bookings.discount_amount.
   double get newDiscountAmount {
     if (_oldDiscount <= 0) return 0;
+    if (subscription) return _oldDiscount;
     // DOPLATEK (gross >= 0): plná cena, sleva zachována (option B).
     if (priceDiff >= 0) return _oldDiscount;
     // VRATKA: uniformní poměrná sazba — procento i voucher se krátí stejně.
@@ -443,12 +456,18 @@ class EditPriceCalc {
 
   /// Věrnostní sleva na doplatek v Kč — přičítá se k bookings.loyalty_discount_amount.
   double get loyaltySurchargeDiscount {
-    if (loyaltyPercent <= 0) return 0;
+    if (loyaltyPercent <= 0 || subscription) return 0;
     return (_loyaltyEligibleDiff * loyaltyPercent / 100).roundToDouble();
   }
 
   /// Nová celková cena (netto, po slevě) — ukládá se do bookings.total_price.
   double get newTotal {
+    if (subscription) {
+      // Předplatné: mění se jen doprava (pojistka: Δcena = Δdoprava) a dny
+      // navíc ze suchého běhu serveru; sleva se nepřepočítává.
+      final s = booking.totalPrice + deliveryFeeDelta + subQuoteNet;
+      return s > 0 ? s.roundToDouble() : 0;
+    }
     final t = newGross - newDiscountAmount - loyaltySurchargeDiscount;
     return t > 0 ? t.roundToDouble() : 0;
   }

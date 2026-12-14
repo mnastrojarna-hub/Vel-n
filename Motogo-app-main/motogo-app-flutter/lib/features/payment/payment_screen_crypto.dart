@@ -9,7 +9,11 @@ extension _PaymentCrypto on _PaymentScreenState {
   /// Krypto se nabízí: placená částka (ne 0 / prominuté), ne SOS, ne
   /// s přibaleným doprodejem e-shopu (ten jde jen kartou).
   bool _cryptoAllowed(CardCharge charge) =>
-      !charge.noCharge && _ctx?.flowType != PaymentFlowType.sos && !_upsellBundled;
+      !charge.noCharge &&
+      _ctx?.flowType != PaymentFlowType.sos &&
+      !_upsellBundled &&
+      // Výpůjčka z předplatného (doprava) jde jen kartou.
+      !(_subState?.applies ?? false);
 
   Future<void> _startCryptoPayment(CryptoAsset asset) async {
     if (_processing || _expired || _completed) return;
@@ -25,6 +29,12 @@ extension _PaymentCrypto on _PaymentScreenState {
         return;
       }
       if (!mounted) return;
+      // Sleva na dopravu předplatitele dřív, než server spočítá krypto částku.
+      if (_subDeliveryPending) {
+        await (_extrasSave ?? Future<void>.value());
+        await _subscriptionDelivery(_pendingBookingId!);
+        if (!mounted) return;
+      }
     }
     final bid = _pendingBookingId;
     final oid = _pendingOrderId;

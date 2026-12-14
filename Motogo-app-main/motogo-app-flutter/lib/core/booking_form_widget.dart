@@ -27,6 +27,8 @@ import 'v2/flag/v2_scope.dart';
 import '../features/booking/v2/booking_form_view_v2.dart';
 import '../features/booking/v2/booking_sync_v2.dart';
 import '../features/catalog/v2/bike_screen_list_v2.dart' show catalogShowListStart;
+import '../features/subscription/booking/sub_booking.dart';
+import '../features/subscription/booking/sub_booking_card.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // INLINE BOOKING FORM — everything in ONE file, per-section try-catch
@@ -411,8 +413,12 @@ class _BDWState extends ConsumerState<BookingDebugWrapper> {
     if (draft.startDate != null && draft.endDate != null && bd.total > 0) {
       EngagementService.trackCalc();
     }
+    // Předplatné (5.0.5): náhled ceny „z předplatného“ / doprava se slevou
+    // předplatitele; vkládá se dál běžná cena (server ji přepočte).
+    final sub = ref.watch(bookingSubStateProvider);
+    final bdShow = ref.watch(bookingDisplayBreakdownProvider);
     // Doplňky s cenami dle ranku — od [loyaltyFreeGearLevel] je gear zdarma.
-    final pricedExtras = ref.watch(effectiveExtrasProvider);
+    final pricedExtras = ref.watch(bookingDisplayExtrasProvider);
     final err = ref.watch(bookingValidationErrorProvider);
     // Povinné údaje profilu (adresa; ŘP u motorek s ŘP) — bez nich appka
     // rezervaci NEPUSTÍ; foto dokladů lze doplnit dodatečně (2026-08-22).
@@ -549,7 +555,11 @@ class _BDWState extends ConsumerState<BookingDebugWrapper> {
           err == null &&
           profileErr == null &&
           consentsOk &&
-          datesKnown;
+          datesKnown &&
+          // Tarif termín odmítl / ještě se ověřuje → nejdřív další krok
+          // z karty předplatného (žádná běžná cena bez výslovné volby).
+          !(sub?.blocks ?? false) &&
+          !(sub?.waits ?? false);
       return canProceed;
     }
 
@@ -564,7 +574,7 @@ class _BDWState extends ConsumerState<BookingDebugWrapper> {
       return BookingFormV2View(
         moto: moto,
         draft: draft,
-        bd: bd,
+        bd: bdShow,
         pricedExtras: pricedExtras,
         err: err,
         profileErr: profileErr,
@@ -609,6 +619,20 @@ class _BDWState extends ConsumerState<BookingDebugWrapper> {
         // Stejný cíl jako staré tlačítko „Doplnit profil“; `?edit=personal`
         // jen zapne v2 navigaci k chybějícím údajům (R3-02, profile_booking_fix_v2).
         onCompleteProfile: () => GoRouter.of(context).push('/profile?edit=personal'),
+        subscriptionCard: SubBookingCard(
+          draft: draft,
+          onUpd: _upd,
+          onOpenCalendar: _openCalendar,
+          onBack: () => bookingFormBack(context, draft),
+        ),
+        hidePromo: sub?.applies ?? false,
+        subBlocker: sub == null
+            ? null
+            : sub.waits
+                ? t(context).tr('subBkChecking')
+                : sub.blocks
+                    ? t(context).tr('subBkBlocked')
+                    : null,
       );
     }
 
@@ -622,7 +646,7 @@ class _BDWState extends ConsumerState<BookingDebugWrapper> {
               child: Column(children: [
                 BookingFormHeader(draft: draft, moto: moto),
                 BookingFormMotoCard(moto: moto),
-                _buildDateSection(context, draft, bd, hasDates, dc, f),
+                _buildDateSection(context, draft, bdShow, hasDates, dc, f),
                 BookingFormTimeSection(
                   draft: draft,
                   onTimeChanged: setPickupTime,
@@ -648,12 +672,20 @@ class _BDWState extends ConsumerState<BookingDebugWrapper> {
                   selfService: selfService,
                   motoId: moto.id,
                 ),
+                SubBookingCard(
+                  draft: draft,
+                  onUpd: _upd,
+                  onOpenCalendar: _openCalendar,
+                  onBack: () => bookingFormBack(context, draft),
+                ),
                 BookingFormPriceSection(
                     draft: draft,
-                    bd: bd,
+                    bd: bdShow,
                     dayCount: dc,
                     pricedExtras: pricedExtras),
-                BookingFormPromoSection(draft: draft, onUpd: _upd),
+                // Výpůjčka z předplatného je bez slev a kódů (P3 §2).
+                if (!(sub?.applies ?? false))
+                  BookingFormPromoSection(draft: draft, onUpd: _upd),
                 _buildNoteSection(context),
                 // SOUHLASY — VOP + GDPR jsou POVINNÉ vždy (parita s webem;
                 // 2026-08-22 — dřív tu checkboxy chyběly a payment_screen pak

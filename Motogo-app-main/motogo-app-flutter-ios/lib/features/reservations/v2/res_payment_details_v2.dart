@@ -58,6 +58,11 @@ class ResPaymentDetailsV2 extends StatelessWidget {
       _PayRow(tr('reservationNumber'), res.shortId),
       _PayRow(tr('paymentStatusLabel'), statusLabel, color: res.paymentStatus == 'paid' ? MgColors.link : null),
       _PayRow(tr('totalAmount'), Money.czk(res.totalPrice), bold: true),
+      if (res.isSubscription)
+        _PayRow(tr('subResCoveredLabel'),
+            t(context).trArgs('subResListValue', {'price': Money.czk(res.sub!.listPrice ?? 0)})),
+      if ((res.sub?.extraDays ?? 0) > 0)
+        _PayRow(tr('subResExtraDays'), '${res.sub!.extraDays} · ${Money.czk(res.sub!.extraPaid)}'),
       if (d != null && rounding != 0)
         _PayRow(tr(rounding > 0 ? 'pdMinCardLine' : 'pdWaiveLine'), '${rounding > 0 ? '+' : ''}${kcExact(rounding)}'),
       if (refunded > 0) _PayRow(tr('payRefunded'), Money.czk(refunded), color: MgColors.link),
