@@ -18,7 +18,7 @@ const done = (d: ReturnType<typeof db>, type: string) => d.rows('subscription_ev
 
 // typy, které SQL zapisuje jen jako záznam (bez `notify`) — dispatcher je vrací jako hotové větví `default`
 const RECORD_ONLY = new Set(['created', 'booking_applied', 'booking_changed', 'booking_swapped', 'admin_booking_created', 'admin_change',
-  'admin_debt_write_off', 'admin_mark_paid', 'admin_set_billing', 'admin_update'])
+  'admin_debt_write_off', 'admin_mark_paid', 'admin_mark_paid_refused', 'admin_set_billing', 'admin_update'])
 // typy skládané v SQL (`'payment_' || …`, `'admin_' || akce`, `'refund_' || stav`, `'resend_' || co`)
 const BUILT = ['payment_debt', 'payment_accelerated', 'admin_end', 'admin_cancel', 'refund_sent', 'resend_contract', 'resend_confirmation', 'resend_payment_request']
 
@@ -39,7 +39,7 @@ Deno.test('finální SQL: každý typ události z návrhů SQL má v dispatcheru
   net()
   try {
     const d = db()
-    for (const type of ['zcela_novy_typ', 'admin_mark_paid', 'payment_reversed', 'early_start', 'refund_crypto_linked']) {
+    for (const type of ['zcela_novy_typ', 'admin_mark_paid', 'admin_mark_paid_refused', 'payment_reversed', 'early_start', 'refund_crypto_linked']) {
       eq(await dispatch(await makeCtx(d, null, d.rows('subscriptions')[0], {}, { id: 1, type, data: {} }, null), { id: 1, type, data: {} }), 'ok')
     }
     eq([cust().length, staff().length], [0, 0])
