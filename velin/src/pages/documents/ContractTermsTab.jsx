@@ -26,6 +26,7 @@ const BASE_CONTRACT_TYPES = [
 const SUBSCRIPTION_CONTRACT_TYPES = [
   { type: 'subscription_contract', label: 'Smlouva o předplatném', icon: '🎫', description: 'Smlouva o předplatném MotoGo24 (P5) — příloha potvrzení předplatného; parametry tarifu se doplní z kopie na předplatném. Lhůty v textu musí souhlasit s Předplatné → Tarify a nastavení.' },
   { type: 'subscription_amendment', label: 'Dodatek ke smlouvě o předplatném', icon: '🧾', description: 'Dodatek při přechodu na vyšší tarif: nový tarif, parametry, doplatek, datum účinnosti.' },
+  { type: 'rental_contract_subscription_note', label: 'Nájemní smlouva — úprava u výpůjčky z předplatného', icon: '📋', description: 'Rámeček, který se u výpůjčky z předplatného vloží do nájemní smlouvy a předávacího protokolu: nájem hrazený předplatným (0 Kč), dny navíc, přistavení, celkem k úhradě.' },
 ]
 
 const TEMPLATE_VARS = {
@@ -83,6 +84,9 @@ const TEMPLATE_VARS = {
   subscription_amendment: [
     'subscription_number', 'customer_name', 'plan_name', 'max_rental_days', 'pause_days', 'max_future_bookings',
     'price_monthly', 'delivery_km_rate', 'branches_label', 'contract_date',
+  ],
+  rental_contract_subscription_note: [
+    'sub_plan_name', 'sub_number', 'sub_covered_days', 'sub_extra_days', 'sub_extra_price', 'delivery_fee', 'extras_price', 'total_price',
   ],
 }
 

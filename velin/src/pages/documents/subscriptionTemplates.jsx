@@ -9,7 +9,7 @@ export const SUB_VARIANT_TYPES = [
   { type: 'subscription_contract_annual', label: 'Smlouva o předplatném — roční platba', icon: '🎫', description: 'Znění smlouvy pro předplatné placené jednorázově na rok. Má PŘEDNOST před společnou smlouvou o předplatném.' },
   { type: 'subscription_contract_monthly', label: 'Smlouva o předplatném — měsíční splátky', icon: '🎫', description: 'Znění smlouvy pro předplatné placené v měsíčních splátkách. Má PŘEDNOST před společnou smlouvou o předplatném.' },
 ]
-export const isSubTemplate = (type) => String(type || '').startsWith('subscription_')
+export const isSubTemplate = (type) => String(type || '').startsWith('subscription_') || type === 'rental_contract_subscription_note'
 
 // proměnná → [co znamená, vzorová hodnota pro náhled]
 export const SUB_VAR_INFO = {
@@ -32,6 +32,15 @@ export const SUB_VAR_INFO = {
   contract_date: ['Datum uzavření smlouvy', '14. 12. 2026'],
   consent_at: ['Datum udělení souhlasu zákazníka (smlouva, podmínky)', '14. 12. 2026'],
   contract_place: ['Místo uzavření smlouvy', 'Mezné'],
+  // rámeček v nájemní smlouvě / předávacím protokolu u výpůjčky z předplatného
+  sub_plan_name: ['Název tarifu předplatného', 'STANDARD'],
+  sub_number: ['Číslo předplatného', 'PP-2026-0042'],
+  sub_covered_days: ['Počet dní výpůjčky krytých tarifem', '4'],
+  sub_extra_days: ['Počet dní nad rámec tarifu', '1'],
+  sub_extra_price: ['Cena za dny navíc (jen číslo, „Kč“ je v textu)', '2 490'],
+  delivery_fee: ['Cena přistavení a odvozu (jen číslo)', '600'],
+  extras_price: ['Další placené služby (jen číslo)', '0'],
+  total_price: ['Celkem k úhradě za výpůjčku (jen číslo)', '3 090'],
 }
 
 const used = (html) => [...new Set((String(html || '').match(/\{\{\s*(\w+)\s*\}\}/g) || []).map(m => m.replace(/[{}\s]/g, '')))]
