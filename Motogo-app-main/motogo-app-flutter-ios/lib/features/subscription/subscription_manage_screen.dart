@@ -76,8 +76,6 @@ class SubscriptionManageScreen extends ConsumerWidget {
       if (s.isAnnual && !s.isCard && s.isActive && s.renewalPaidAt == null) ...[
         SubSecondaryButton(
             label: tr.tr('subPayNextYear'), onTap: () => subPayOrder(context, ref, s, 'renewal', s.pricePeriod)),
-        SubSecondaryButton(
-            label: tr.tr('subSwitchMonthly'), onTap: () => subManageCard(context, ref, 'switch_to_monthly')),
       ],
       if (s.canWithdraw)
         SubSecondaryButton(

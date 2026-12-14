@@ -127,6 +127,7 @@ class SubscriptionApi {
     required bool earlyStart,
   }) =>
       edge('subscription-checkout', {
+        'action': 'buy',
         'plan': plan,
         'billing': billing,
         'pay_method': payMethod,
@@ -136,10 +137,19 @@ class SubscriptionApi {
         'consents': {'contract': true, 'terms': true, 'early_start': earlyStart, if (billing == 'monthly') 'recurring': true},
       });
 
-  /// Správa přes Stripe (edge `subscription-manage`: portal, upgrade,
-  /// pay_due, pay_accelerated, switch_to_monthly …).
-  static Future<SubResult> manage(String action, [Map<String, dynamic>? extra]) =>
-      edge('subscription-manage', {'action': action, 'source': cryptoSource(), ...?extra});
+  /// Správa přes Stripe (edge `subscription-checkout`: portal, upgrade,
+  /// pay — dlužná splátka `pay_due` = purpose installments, zbývající cena
+  /// `pay_accelerated` = purpose accelerated).
+  static Future<SubResult> manage(String action, [Map<String, dynamic>? extra]) {
+    final body = <String, dynamic>{'action': action, 'source': cryptoSource(), ...?extra};
+    if (action == 'pay_due' || action == 'pay_accelerated') {
+      body
+        ..['action'] = 'pay'
+        ..['pay_method'] = 'card'
+        ..['purpose'] = action == 'pay_due' ? 'installments' : 'accelerated';
+    }
+    return edge('subscription-checkout', body);
+  }
 
   static Future<SubResult> edge(String fn, Map<String, dynamic> body) async {
     try {

@@ -81,7 +81,7 @@ Future<void> subFinishCard(BuildContext context, WidgetRef ref, SubResult r, {Vo
     subShowRefusal(context, r, onRetry: onRetry);
     return;
   }
-  final url = r.str('url') ?? r.str('checkout_url');
+  final url = r.str('url') ?? r.str('checkout_url') ?? r.str('pay_url');
   if (url != null && url.isNotEmpty) {
     final ok = await subOpenUrl(url);
     if (!context.mounted) return;
