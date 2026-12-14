@@ -29,7 +29,7 @@ export function PaymentsTable({ rows }) {
             <TD>{PAY_STATUS[p.status] || p.status}</TD>
             <TD>{fmtDate(p.due_date)}</TD>
             <TD>{fmtDT(p.paid_at)}</TD>
-            <TD>{CHANNEL[p.method] || p.method || '—'}{p.order_id ? ' · objednávka' : ''}</TD>
+            <TD>{CHANNEL[p.method] || (p.method === 'cash' ? 'Hotově' : p.method) || '—'}{p.order_id ? ' · objednávka' : ''}</TD>
           </tr>
         ))}
         {rows.length === 0 && empty(7, 'Zatím žádná platba')}
