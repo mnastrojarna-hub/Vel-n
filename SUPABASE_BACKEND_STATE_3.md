@@ -1,6 +1,25 @@
 # SUPABASE BACKEND STATE — MotoGo24 (Část 3: RPC funkce)
 > **Soubory:** 1/6 (Tabulky) | 2/6 (Sloupce) | **3/6 (RPC funkce)** | 4/6 (Triggery) | 5/6 (RLS, Realtime, Edge, Storage, Secrets) | 6/6 (Changelog)
 
+### Platby kryptoměnou (2026-12-14, `20261214a_crypto_core`, `b1_crypto_customer`, `b2_crypto_sync`, `b3_crypto_admin`, `b4_crypto_refunds`, `c_crypto_hooks`; schváleno majitelem 2026-12-14, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16 s kopií živého schématu: 2× aplikováno, práva anon/cizí zákazník, souběh adres i částek)
+
+| Funkce | Popis |
+|--------|-------|
+| `get_crypto_payment_options(p_source)` | anon / authenticated. `{enabled, assets[], quote_minutes_*, min_czk}`; `enabled` = přepínač zdroje (`web`/`app`/`app_ios` = oba přepínače appky) A zapnutá mince s čerstvým kurzem. Tichý režim: admin vidí nabídku i při vypnutém přepínači. Nevrací adresy ani klíče. |
+| `create_crypto_payment_request(p_kind, p_asset, p_amount_czk, p_booking_id, p_order_id, p_hold_minutes, p_chg, p_srv, p_change_kind, p_language, p_source, p_created_by)` | Jen service_role (edge `crypto-payment`). Chyby `invalid_amount/below_minimum/asset_disabled/rate_stale/not_found/already_paid/wrong_status/missing_change/bad_target/no_free_address/no_free_amount`. Táž mince+částka → vrátí čekající (`reused`); požadavek s příchozími penězi se nenahrazuje. Přidělení adresy / jedinečné částky pod `pg_advisory_xact_lock` na minci. |
+| `get_crypto_payment_request(p_request_id, p_booking_id, p_order_id)` | anon / authenticated / service. UUID požadavku / objednávky = oprávnění; přes rezervaci jen vlastník / admin (`login_required`). |
+| `cancel_crypto_payment_request(p_request_id, p_note)` | Vlastník rezervace / admin / server; jen `pending`. |
+| `crypto_sync_begin/end`, `crypto_upsert_rates`, `crypto_fill_addresses`, `crypto_record_transfer`, `_crypto_recalc_request`, `crypto_finish_request`, `crypto_expire_requests`, `crypto_sync_tick` | Jen service_role. Zámek běhu; `crypto_sync_end` vrací `alert/recovered/rates_alert` (e-mail obsluze posílá edge, nejvýš 1×/24 h); `crypto_record_transfer` páruje adresou nebo přesnou částkou (otevřené mají přednost), `ready` = potvrzení ≥ minimum a nedoplatek ≤ tolerance; potvrzený nedoplatek po lhůtě → `review/underpaid`, dvě placené mince téhož cíle → `review/double_payment`; `crypto_finish_request` sám označí přeplatek (`followup='overpaid'`). `crypto_sync_tick` = cron `crypto-sync`, edge volá jen při zapnuté minci nebo sledované platbě. |
+| `admin_crypto_overview()`, `admin_crypto_pair_transaction`, `admin_crypto_ignore_transaction`, `admin_crypto_resolve_request(p_request_id, p_action accept/refund/dismiss/followup_done, p_note)` | Admin + `admin_audit_log`. Potvrzení cíle po ručním spárování dělá edge `crypto-sync` (akce `process`). |
+| `admin_crypto_wallet_save/verify/enable`, `admin_crypto_settings_save` | Jen superadmin + audit (bez klíče/adresy). Změna peněženky zruší ověření a minci vypne; změna klíče smaže zásobu adres (ne při otevřených požadavcích). Nastavení jen povolené klíče a rozsahy. |
+| `crypto_refund_open(p_booking_id, p_order_id, p_credit_note_id, p_amount_czk)`, `crypto_refund_set_address(p_token, p_address, p_by)` | Jen service_role. Vratka k dobropisu (idempotentní dle dobropisu), kurz původní platby, strop přijato − vráceno. |
+| `admin_crypto_refund_set_address`, `admin_crypto_refund_sent(p_refund_id, p_txid, p_note)` | Admin + audit. „Odesláno“ nastaví `bookings.payment_status` `refund_pending → partial_refund/refunded` stejně jako `manualRefundSentLive` ve Velínu (jen když nezbývá jiná otevřená krypto vratka). |
+| `admin_open_refunds()` | Admin. Jednotný seznam nevyřízených vratek: `manual_bank` (= dnešní „VRÁTIT NA ÚČET“, bez dobropisů s krypto vratkou / odeslaným příkazem Fio), `manual_crypto`, `card_pending` (po 10 dnech `overdue`), `undecided` (zrušená zaplacená bez rozhodnutí „bez vratky“), `overpaid` (banka i krypto). |
+| `get_booking_crypto_refund(p_booking_id)` | authenticated, jen vlastník rezervace; pro appku (token jen ve stavu `awaiting_address`). |
+| `set_booking_crypto_payment(p_booking_id)` | Jen service_role. `pay_channel`/`chosen_payment_method`='crypto', potlačí e-mail „nedokončená rezervace“; `payment_method` nemění. |
+| `auto_cancel_expired_pending()` | **UPDATE:** neruší rezervaci s otevřeným krypto požadavkem `kind='booking'` a `hold_until > now()`; storno e-mail dostane i web rezervace s `pay_channel='crypto'` (jako QR). Jinak beze změny. |
+| `_crypto_decimals(asset)`, `_crypto_setting(key, default)` | Pomocné (místa částky: BTC 6, LTC 5, ostatní 2). |
+
 ---
 
 ## 4. RPC FUNKCE (callable z frontendu)

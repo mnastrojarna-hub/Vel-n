@@ -80,7 +80,7 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - Pět nezávislých kontrol proti kódu (vytvoření, úpravy, peníze a zprávy, samoobsluha s dopravou, život předplatného) → `P11a`/`P11b`. Rozhodnutí majitele 2026-12-14 (P11b §8): vozík u předplatného zdarma; kód VRACENI 200 Kč jen za první 3 jízdy každého zákazníka, předplatné nikdy (fáze P‑V, platí pro všechny); vypnutí prodeje = žádná nová koupě ani prodloužení, stávající doběhnou nebo zruší.
 
 ## Stav (odškrtávej)
-- [ ] K-1 SQL návrh odeslán majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
+- [x] K-1 SQL návrh odeslán majiteli · [x] schválen (2026-12-14) · [x] v `supabase/migrations/` (`20261214a–c`, 6 souborů) + STATE
 - [ ] K-2 edge jádro · [ ] testy Deno zelené
 - [ ] K-3 Velín přepínače + peněženky + Finance → Krypto
 - [ ] K-4 vratky krypto + odznak vratek pro všechny platby

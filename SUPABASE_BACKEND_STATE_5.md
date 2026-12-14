@@ -5,6 +5,14 @@
 
 ## 6. RLS POLITIKY (kompletní)
 
+### Platby kryptoměnou (2026-12-14, `20261214a–c`)
+- **RLS:** všech 7 tabulek `crypto_*` — jediná politika admin SELECT (`is_admin()`); `anon` nic, `authenticated` jen SELECT; zápis jen RPC / service_role.
+- **Grants:** zákaznické `get_crypto_payment_options`, `get_crypto_payment_request` → anon, authenticated, service_role; `cancel_crypto_payment_request`, `get_booking_crypto_refund`, `admin_crypto_*`, `admin_open_refunds` → authenticated, service_role (kontrola admin/superadmin uvnitř); `create_crypto_payment_request`, `crypto_sync_*`, `crypto_record_transfer`, `crypto_finish_request`, `crypto_refund_open`, `crypto_refund_set_address`, `set_booking_crypto_payment`, `_crypto_*` → jen service_role.
+- **Realtime:** `crypto_payment_requests`, `crypto_transactions`, `crypto_refunds`.
+- **Cron `crypto-sync`:** `* * * * *` → `crypto_sync_tick()` (vypršení v SQL; edge `crypto-sync` se volá jen při zapnuté minci / sledované platbě).
+- **E-mailové šablony:** `crypto_payment`, `crypto_refund_address`, `crypto_refund_sent` (`ON CONFLICT DO NOTHING`).
+- **Edge:** `crypto-payment`, `crypto-sync` zatím NEEXISTUJÍ (fáze K‑2) — do té doby nic nevolá zakládání ani synchronizaci.
+
 ### „Přidat kus“ k výpůjčce výbavy (2026-12-04, `20261204a–c`)
 
 **Grants:** `get_gear_add_options`, `customer_add_gear_item` → `authenticated`, `service_role` (REVOKE PUBLIC, anon); `apply_paid_gear_add`, `_gear_add_calc`, `_gear_add_write` → jen `service_role`.

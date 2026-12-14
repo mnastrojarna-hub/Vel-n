@@ -5,6 +5,11 @@
 
 ## 3. KLÍČOVÉ SLOUPCE (reálný stav DB)
 
+### Platby kryptoměnou — sloupce (2026-12-14, `20261214a_crypto_core.sql`)
+- Tabulky `crypto_*` popsané ve STATE_1 (Platby). Na existujících tabulkách se žádný sloupec nemění; `bookings.pay_channel` / `chosen_payment_method` nově i hodnota `'crypto'` (bez CHECK), `payment_method='crypto'` nastavuje až `confirm_payment`.
+- `feature_flags`: `crypto_payments_web`, `crypto_payments_app`, `crypto_payments_app_ios` (výchozí `false`; iPhone potřebuje oba přepínače appky).
+- `app_settings.crypto_payments` (veřejně čitelné — jen netajné): `quote_minutes_booking` 180, `quote_minutes_other` 1440, `underpay_tolerance_pct` 1, `refund_days` 30, `min_czk` 50, `rate_max_age_minutes` 15, `overpay_note_pct` 2, `overpay_note_czk` 50.
+
 ### bookings — „Přidat kus“ k výpůjčce výbavy (2026-12-04, `20261204a_gear_add_calc.sql`, `20261204b_gear_add_write.sql`, `20261204c_gear_add_rpc.sql`, schváleno majitelem 2026-12-03, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16 s kopií živého schématu + novějšími migracemi: 2× aplikováno, 2. běh beze změny, 78 kontrol)
 
 - **2026-12-04 („Přidat kus“):** nový typ záznamu `{type:'gear_add', source:'web'|'stripe_webhook'|'bank_transfer', at, key, size, from, to, gear_changes:{<key>:{from:null,to:<velikost>}}, from_per_day, to_per_day, from_total, to_total, charged_days, surcharge, price_diff, forms_set, card_rounding?, paid?, payment_ref?, chg_hash?}` (`_gear_add_write`). `price_diff` = skutečná změna `total_price` (doplatek + dorovnání karty); `surcharge` = doplatek bez dorovnání; `payment_ref` (`pi_…` / `FIO <id>` / `waive:…`) = idempotence platby.
