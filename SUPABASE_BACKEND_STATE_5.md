@@ -11,7 +11,8 @@
 - **Realtime:** `crypto_payment_requests`, `crypto_transactions`, `crypto_refunds`.
 - **Cron `crypto-sync`:** `* * * * *` → `crypto_sync_tick()` (vypršení v SQL; edge `crypto-sync` se volá jen při zapnuté minci / sledované platbě).
 - **E-mailové šablony:** `crypto_payment`, `crypto_refund_address`, `crypto_refund_sent` (`ON CONFLICT DO NOTHING`).
-- **Edge:** `crypto-payment`, `crypto-sync` zatím NEEXISTUJÍ (fáze K‑2) — do té doby nic nevolá zakládání ani synchronizaci.
+- **Edge (bez SQL / s vypnutými přepínači nečinné):** `crypto-payment` (`verify_jwt=false`; akce `options`, `create` — rezervace / doplatek `mode:'surcharge'`, `request`, `cancel`, `refund_get`, `refund_set`; vrací platební údaje vč. `qr` matice a `pay_uri`), `crypto-sync` (`verify_jwt=false`; cron `sync`, Velín admin JWT: `process`, `overview`, `derive_preview`, `wallet_fill`, `pair`, `resolve`, `refund_open`, `refund_address`, `refund_sent`, `refund_mail`), sdílené `_shared/crypto/*` (odvození adres z xpub, poskytovatelé Esplora / EVM `eth_getLogs` / TronGrid, kurzy, potvrzovací rutiny = stejné jako karta / převod). `process-payment`: `pay_method:'crypto'` pro e-shop / poukaz (web, appka) a doplatek úpravy (`crypto-shop.ts`, `crypto-change.ts`), ostatní toky `crypto_flow_unsupported`. `process-refund`: vratka krypto platby → dobropis s krypto textem + `crypto_refund_open` + e-mail `crypto_refund_address` (odkaz `/vratka-krypto?t=`), nikdy Fio příkaz (`crypto-refund.ts`). `generate-invoice`: blok „Uhrazeno kryptoměnou“; `send-cancellation-email`: krypto poznámka u ruční vratky. `fio-sync/confirm-booking.ts`: `afterBookingPaid` exportována s volitelným 5. parametrem (výchozí chování beze změny).
+- **Secrets (volitelné):** `ETH_RPC_URL`, `TRONGRID_API_KEY` (bez nich veřejné uzly).
 
 ### „Přidat kus“ k výpůjčce výbavy (2026-12-04, `20261204a–c`)
 

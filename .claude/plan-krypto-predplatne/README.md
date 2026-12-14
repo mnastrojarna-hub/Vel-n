@@ -81,11 +81,11 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 
 ## Stav (odškrtávej)
 - [x] K-1 SQL návrh odeslán majiteli · [x] schválen (2026-12-14) · [x] v `supabase/migrations/` (`20261214a–c`, 6 souborů) + STATE
-- [ ] K-2 edge jádro · [ ] testy Deno zelené
-- [ ] K-3 Velín přepínače + peněženky + Finance → Krypto
-- [ ] K-4 vratky krypto + odznak vratek pro všechny platby
-- [ ] K-5 web (php74_scan 0, zip majiteli)
-- [ ] K-6 appka 5.0.5+123 (oba stromy, diff 20, testy)
+- [x] K-2 edge jádro · [x] testy Deno zelené (275/0)
+- [x] K-3 Velín přepínače + peněženky + Finance → Krypto
+- [x] K-4 vratky krypto + odznak vratek pro všechny platby
+- [x] K-5 web (php74_scan 0; zip na konci)
+- [x] K-6 appka 5.0.5+123 (oba stromy, diff 20, testy)
 - [ ] K-7 ostrý test, zapnutí
 - [ ] P-0 příprava a ověření · [ ] P-1 SQL návrh majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
 - [ ] P-2 edge + Stripe (majitel nastavil Stripe) · [ ] P-3 Velín · [ ] P-4 web (zip majiteli) · [ ] P-5 appka 5.0.5
