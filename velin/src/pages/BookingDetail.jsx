@@ -35,7 +35,7 @@ import CryptoRefundCard from './booking/CryptoRefundCard'
 import BookingSubscriptionCard from './subscriptions/BookingSubscriptionCard'
 import SubBookingChangeModal from './subscriptions/SubBookingChangeModal'
 import { SubscriptionTag } from './subscriptions/subscriptionBookings'
-import { useBookingCryptoRefunds, cryptoRefundOfCreditNote } from './booking/useBookingCryptoRefunds'
+import { useBookingCryptoRefunds, cryptoRefundOfCreditNote, bankRemainderOfCreditNote } from './booking/useBookingCryptoRefunds'
 import { refreshOpenRefunds } from './booking/refundBadgeStore'
 import { fmtCrypto } from './accounting/crypto/cryptoFormat'
 import { gearActivationDocsOk, gearRestoreCheck, bookingDocsStatus, bookingTabs, GEAR_RESTORE_CONFIRM } from './booking/gearBookingActions'
@@ -429,7 +429,8 @@ export default function BookingDetail() {
     setSaving(true); setError(null)
     try {
       const cn = creditNotes.find(c => !c.stripe_refund_id)
-      const amount = cn ? Math.abs(Number(cn.total) || 0) : null
+      // část dobropisu vracená kryptoměnou se převodem neposílá (bez krypto vratek = celý dobropis jako dosud)
+      const amount = cn ? bankRemainderOfCreditNote(cn, cryptoRefunds.rows) : null
       // Částečná vratka (živé dobropisy — karta i převod — < celková cena) → 'partial_refund', plná → 'refunded' (i4).
       // i5r2: živá rezervace vždy 'partial_refund'; zrušená porovnává se zaplacenými doklady (DP), bez nich s cenou.
       // i6r1 (W3): dobropisy, DP i stav znovu z DB a zápis jen nad přečteným stavem (ne seznam z načtení stránky).
@@ -699,10 +700,11 @@ export default function BookingDetail() {
   const manualRefundDue = manualRefundCn ? Math.abs(Number(manualRefundCn.total) || 0) : 0
   // Dobropis vyřizovaný krypto vratkou: místo „VRÁTIT NA ÚČET“ / „Vratka odeslána“ (převod) karta Vratka kryptoměnou.
   const cryptoCnRefund = cryptoRefundOfCreditNote(manualRefundCn, cryptoRefunds.rows)
-  const bankRefundDue = cryptoCnRefund ? 0 : manualRefundDue
+  // Kryptem jde vrátit jen to, co kryptem přišlo — zbytek dobropisu (nad krypto vratky) se dál vrací převodem na účet.
+  const bankRefundDue = cryptoCnRefund ? bankRemainderOfCreditNote(manualRefundCn, cryptoRefunds.rows) : manualRefundDue
   const openCryptoRefunds = cryptoRefunds.rows.filter(f => ['awaiting_address', 'ready'].includes(f.status))
   const actionsWithRefund = bankRefundDue > 0
-    ? [{ label: `Vratka odeslána (${manualRefundDue.toLocaleString('cs-CZ')} Kč)`, status: 'confirm_manual_refund', green: true, refund: true }, ...actionsWithPayment]
+    ? [{ label: `Vratka odeslána (${bankRefundDue.toLocaleString('cs-CZ')} Kč)`, status: 'confirm_manual_refund', green: true, refund: true }, ...actionsWithPayment]
     : actionsWithPayment
   // „Potvrdit vrácení" u ZRUŠENÉ rezervace čekající na vrácení / částečně
   // vrácené (vedle „Obnovit") — otevře modal s volbou výše vratky v % / Kč
@@ -778,7 +780,7 @@ export default function BookingDetail() {
           <span className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase"
             style={{ padding: '3px 8px', background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5' }}
             title={`Rezervace bez Stripe platby — vratku z úpravy/storna pošli ručně PŘEVODEM na účet zákazníka (do 14 dnů) a potvrď tlačítkem Vratka odeslána. Dobropis ${manualRefundCn?.number || ''}`}>
-            VRÁTIT NA ÚČET · {manualRefundDue.toLocaleString('cs-CZ')} Kč
+            VRÁTIT NA ÚČET · {bankRefundDue.toLocaleString('cs-CZ')} Kč
           </span>
         )}
         {booking.pay_channel === 'qr' && booking.payment_status !== 'paid' && (

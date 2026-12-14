@@ -47,10 +47,19 @@ export const REASON = {
   change_failed: 'Zaplacenou úpravu už nešlo provést — rezervace je beze změny, vraťte doplatek.',
   target_closed: 'Rezervace nebo objednávka je zrušená / ukončená — vraťte platbu, nebo rozhodněte ručně.',
   second_source: 'Platba nad 20 000 Kč — druhý zdroj dat ji nepotvrdil, zkontrolujte ji v prohlížeči sítě.',
+  source_mismatch: 'Platba nad 20 000 Kč — druhý nezávislý zdroj dat ukazuje něco jiného. Zkontrolujte ji v prohlížeči sítě a ve své peněžence; pak ji přijměte, nebo vraťte.',
+  source_unavailable: 'Platbu nad 20 000 Kč nejde ověřit druhým zdrojem (je přes hodinu nedostupný). Ověřte ji ve své peněžence a přijměte ji, nebo počkejte a dejte „Zpracovat znovu“.',
+  late_rate: 'Pozdní platba — přišla víc než hodinu po lhůtě a dnešním kurzem má nižší hodnotu, než kolik stojí cíl. Přijměte ji, nebo vraťte.',
+  late_rate_unknown: 'Pozdní platba — přišla víc než hodinu po lhůtě a dnešní kurz mince není k dispozici, takže ji nešlo ocenit. Zkuste „Zpracovat znovu“, nebo ji přijměte / vraťte.',
+  late_started: 'Pozdní platba — termín rezervace už začal, sama se neobnovila. Domluvte se se zákazníkem a platbu přijměte, nebo vraťte.',
+  amount_changed: 'Cena se od založení platby změnila — zkontrolujte rozdíl (viz poznámka) a platbu přijměte, nebo vraťte.',
+  confirm_failed: 'Platba přišla, ale potvrzení rezervace / objednávky selhalo — zkuste „Zpracovat znovu“; když to nepomůže, platbu vraťte.',
+  bad_target: 'Platbu nejde přiřadit (neznámý druh požadavku) — vraťte ji, nebo se ozvěte vývoji.',
   refunded: 'Založena vratka celé platby.',
   manual: 'Platba se sama nedokončila — předáno obsluze k rozhodnutí.',
 }
-export const reasonText = (r) => (r ? REASON[r] || r : '')
+/** Neznámý důvod (novější server) → obecná věta s kódem, ať obsluha ví, že má rozhodnout. */
+export const reasonText = (r) => (r ? REASON[r] || `Platbu nešlo potvrdit automaticky (důvod: ${r}) — přijměte ji, zpracujte znovu, nebo vraťte.` : '')
 
 export const REFUND_STATUS = {
   awaiting_address: { label: 'Čeká na adresu od zákazníka', ...AMBER },
@@ -103,47 +112,8 @@ export function addressShapeOk(asset, address) {
   const re = ADDR_RE[asset]
   return !!a && (re ? re.test(a) : /^[A-Za-z0-9]{25,100}$/.test(a))
 }
-export const txidShapeOk = (t) => /^(0x)?[A-Za-z0-9]{20,100}$/.test(String(t || '').trim())
+/** ID transakce: 64 šestnáctkových znaků (Ethereum s 0x) — stejné pravidlo jako server. */
+export const txidShapeOk = (t) => /^(0x)?[0-9a-fA-F]{64}$/.test(String(t || '').trim())
 
-export const ERRORS = {
-  forbidden: 'Na tuto akci nemáte oprávnění.',
-  not_found: 'Záznam už neexistuje — obnovte stránku.',
-  wrong_status: 'Stav se mezitím změnil — obnovte stránku.',
-  asset_mismatch: 'Převod je v jiné minci než požadavek.',
-  target_not_found: 'Požadavek nebyl nalezen.',
-  refund_exists: 'Vratka k této platbě už existuje.',
-  not_allowed: 'Tuto akci v aktuálním stavu nelze provést.',
-  bad_mode: 'Tento režim mince nepodporuje.',
-  bad_xpub: 'Veřejný klíč nemá správný tvar (xpub / ypub / zpub / Ltub / Mtub).',
-  bad_address: 'Adresa nemá správný tvar.',
-  bad_params: 'Neplatný typ adresy nebo počet potvrzení (1–200).',
-  open_requests: 'Mince má otevřené platby — klíč / adresu jde změnit, až doběhnou.',
-  not_ready: 'Nejdřív se musí odvodit adresy z klíče.',
-  not_verified: 'Minci jde zapnout až po potvrzení adres v peněžence.',
-  bad_key: 'Neznámé nastavení.',
-  out_of_range: 'Hodnota je mimo povolený rozsah.',
-  bad_txid: 'ID transakce nemá správný tvar.',
-  no_money: 'Na platbu zatím nepřišly žádné peníze — není co přijmout.',
-  other_request_has_money: 'K témuž cíli čeká jiná platba, na kterou už přišly peníze — nejdřív rozhodněte o ní.',
-  request_conflict: 'K témuž cíli už běží jiná platba — obnovte stránku a rozhodněte nejdřív o ní.',
-  rate_stale: 'Pro minci převodu není čerstvý kurz (starší než hodina) — zkuste „Synchronizovat teď“ a pak znovu.',
-  confirm_required: 'Přepočet na jinou minci je potřeba výslovně potvrdit.',
-  nothing_to_credit: 'Převod je po přepočtu příliš malý — není co připsat.',
-  cooldown: 'Peněženka byla nedávno změněná — minci jde zapnout nejdřív 24 hodin po změně.',
-  xpub_type_unsupported: 'Tento typ klíče (ypub / Mtub — adresy „3…“ / „M…“) systém neumí. Vyexportujte z peněženky klíč účtu SegWit (zpub) nebo Legacy (xpub).',
-  too_many_requests: 'Příliš mnoho pokusů o platbu — zkuste to později.',
-  network: 'Spojení se serverem selhalo — zkuste to znovu.',
-  rpc_failed: 'Server akci neprovedl — obnovte stránku a zkuste to znovu.',
-  internal_error: 'Na serveru nastala chyba — zkuste to za chvíli znovu.',
-  admin_only: 'Tuto akci může provést jen přihlášená obsluha.',
-  superadmin_only: 'Tuto akci může provést jen hlavní správce.',
-  bad_input: 'Neplatné zadání — zkontrolujte údaje.',
-  invalid_input: 'Neplatné zadání — zkontrolujte údaje.',
-  crypto_unavailable: 'Platby kryptoměnou nejsou na serveru dostupné.',
-  bad_network: 'Adresa nepatří do sítě této mince.',
-  note_required: 'Poznámka je povinná.',
-  missing: 'Tato akce bude dostupná po nasazení serverové části.',
-  old_edge: 'Tato akce bude dostupná po nasazení serverové části.',
-  http_500: 'Na serveru nastala chyba — zkuste to za chvíli znovu.',
-}
-export const errorText = (code) => ERRORS[code] || `Akce se nezdařila (${code || 'chyba'}).`
+// Chybové kódy serveru → věty pro obsluhu (co se stalo a co dál) jsou v cryptoErrors.js.
+export { ERRORS, errorText } from './cryptoErrors'

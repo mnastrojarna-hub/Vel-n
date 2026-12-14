@@ -3,14 +3,15 @@ import Modal from '../../../components/ui/Modal'
 import Button from '../../../components/ui/Button'
 import { supabase } from '../../../lib/supabase'
 import { currentIssuer, loadCompanyInfo } from '../../../lib/company'
-import { enableWallet, fillAddresses, loadFirstAddresses, loadStaticAddress, saveWallet, verifyWallet } from './cryptoApi'
+import { enableWallet, fillAddresses, loadFirstAddresses, loadStaticAddress, saveWallet, verifyWallet } from './cryptoWalletApi'
 import { assetOf, errorText, fmtDateTime } from './cryptoFormat'
 import { enableAfterOf } from './cryptoHardening'
 import { Spinner, inputCls, inputStyle } from './cryptoUi'
 
 const Label = ({ children }) => <label className="block text-xs font-extrabold uppercase tracking-wide mb-1 mt-3" style={{ color: '#1a2e22' }}>{children}</label>
 
-/** Ochrana proti podvržení adresy: majitel dostane e-mail o každé změně peněženky (bez klíče / adresy). */
+/** Ochrana proti podvržení adresy: majitel dostane e-mail o každé změně peněženky (bez klíče / adresy).
+ *  Jen pro starší server — novější ho posílá sám přímo z databáze (odpověď uložení nese key_changed). */
 async function mailOwner(asset) {
   try {
     await loadCompanyInfo()
@@ -36,6 +37,8 @@ export default function CryptoWalletModal({ wallet: w, onClose, notify }) {
   const [verified, setVerified] = useState(false)
   // čekací doba po změně už dříve nastavené peněženky (novější server; jinak null)
   const [waitSrc, setWaitSrc] = useState(w.enable_after || null)
+  // adresa 0x… bez kontroly velikosti písmen: server ji uložil, ale překlep v ní nejde poznat
+  const [noChecksum, setNoChecksum] = useState(false)
   const wait = enableAfterOf({ enable_after: waitSrc })
 
   const loadPreview = useCallback(async (curMode) => {
@@ -52,6 +55,7 @@ export default function CryptoWalletModal({ wallet: w, onClose, notify }) {
   useEffect(() => { if (step === 'verify') loadPreview(mode) }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function save() {
+    if (busy) return
     const k = key.trim()
     if (!k) { setErr(mode === 'xpub' ? 'Vložte veřejný klíč účtu.' : 'Vložte adresu peněženky.'); return }
     const mc = minConf === '' ? null : Number(minConf)
@@ -59,14 +63,16 @@ export default function CryptoWalletModal({ wallet: w, onClose, notify }) {
     setBusy(true); setErr(null)
     const r = await saveWallet({ asset: w.asset, mode, xpub: mode === 'xpub' ? k : null, address: mode === 'static' ? k : null, addrType, minConf: mc })
     setBusy(false)
-    if (!r.ok) { setErr(errorText(r.code)); return }
+    if (!r.ok) { setErr(r.lost ? 'Spojení se serverem selhalo. Uložení možná proběhlo — zavřete okno, zkontrolujte peněženku v seznamu (zkrácený klíč / adresu) a případně ji uložte znovu.' : errorText(r.code)); return }
     setKey('')
+    setNoChecksum(r.data?.warning === 'no_checksum')
     // novější server posílá e-mail o změně sám (pozná se podle key_changed v odpovědi) — Velín ho pak neposílá podruhé
     if (!(r.data && typeof r.data === 'object' && 'key_changed' in r.data)) mailOwner(w.asset)
     else setWaitSrc(r.data.enable_after || null)
     setStep('verify')
   }
   async function verify() {
+    if (busy) return
     setBusy(true); setErr(null)
     const r = await verifyWallet(w.asset)
     setBusy(false)
@@ -74,7 +80,8 @@ export default function CryptoWalletModal({ wallet: w, onClose, notify }) {
     setVerified(true)
   }
   async function enable() {
-    setBusy(true)
+    if (busy) return
+    setBusy(true); setErr(null)
     const r = await enableWallet(w.asset, true)
     setBusy(false)
     if (!r.ok && r.code === 'cooldown' && r.data?.enable_after) { setWaitSrc(r.data.enable_after); setErr(`Peněženka byla nedávno změněná — minci půjde zapnout nejdřív ${fmtDateTime(r.data.enable_after)}.`); return }
@@ -94,7 +101,7 @@ export default function CryptoWalletModal({ wallet: w, onClose, notify }) {
               ))}
             </>
           )}
-          <Label>{mode === 'xpub' ? 'Veřejný klíč účtu (xpub / ypub / zpub / Ltub / Mtub)' : 'Adresa peněženky'}</Label>
+          <Label>{mode === 'xpub' ? 'Veřejný klíč účtu (xpub / zpub / Ltub…)' : 'Adresa peněženky'}</Label>
           <textarea value={key} onChange={e => setKey(e.target.value)} rows={mode === 'xpub' ? 3 : 2} autoComplete="off" spellCheck={false} className={`${inputCls} font-mono`} style={inputStyle}
             placeholder={w.has_key ? `Uloženo: ${w.key_masked} — pro změnu i úpravu nastavení vložte znovu` : ''} />
           {mode === 'xpub' && (
@@ -122,6 +129,12 @@ export default function CryptoWalletModal({ wallet: w, onClose, notify }) {
             {mode === 'xpub' ? 'Otevřete svou peněženku a zkontrolujte, že těchto prvních 5 přijímacích adres v ní vidíte (ve stejném pořadí). Jinak by platby šly na adresy, které vaše peněženka nezná.'
               : 'Zkontrolujte, že tato adresa je přesně adresa vaší peněženky v síti ' + a.net + '.'}
           </p>
+          {noChecksum && (
+            <div className="p-2 my-2 rounded-btn" data-wallet-warning="no_checksum" style={{ background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: 13, lineHeight: 1.5 }}>
+              <b>Pozor — u této adresy nejde poznat překlep.</b> Byla vložená jen malými (nebo jen velkými) písmeny, takže neobsahuje kontrolu správnosti.
+              Porovnejte ji s adresou ve své peněžence <b>znak po znaku</b>; platby poslané na špatnou adresu nejdou vrátit.
+            </div>
+          )}
           {!preview ? <Spinner /> : (
             <ol className="my-3" style={{ fontSize: 13 }}>
               {preview.map(p => <li key={p.idx} className="font-mono py-0.5" style={{ overflowWrap: 'anywhere' }}>{mode === 'xpub' ? `${p.idx}: ` : ''}{p.address}</li>)}
@@ -137,7 +150,7 @@ export default function CryptoWalletModal({ wallet: w, onClose, notify }) {
           {verified && wait && <p style={{ color: '#b45309', fontWeight: 700, fontSize: 13 }} data-wallet-cooldown={w.asset}>✓ Ověřeno. Protože se peněženka změnila, půjde minci zapnout nejdřív {fmtDateTime(wait)} (24 hodin po změně; o změně odešel e-mail na adresu firmy). Zapnete ji pak v seznamu peněženek.</p>}
           {err && <div className="mt-2" style={{ color: '#dc2626', fontSize: 13, fontWeight: 700 }}>{err}</div>}
           <div className="flex flex-wrap justify-end gap-2 mt-4">
-            <Button onClick={() => { setStep('form'); setSeen(false); setVerified(false) }} disabled={busy}>Změnit klíč / adresu</Button>
+            <Button onClick={() => { setStep('form'); setSeen(false); setVerified(false); setNoChecksum(false) }} disabled={busy}>Změnit klíč / adresu</Button>
             <Button onClick={onClose} disabled={busy}>Zavřít</Button>
             {!verified ? <Button green onClick={verify} disabled={busy || !seen}>{busy ? 'Ověřuji…' : 'Potvrdit ověření'}</Button>
               : <Button green onClick={enable} disabled={busy || !!wait}>Zapnout minci</Button>}

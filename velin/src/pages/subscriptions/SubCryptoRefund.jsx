@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { loadRefundById } from '../accounting/crypto/cryptoApi'
-import { fmtCrypto, refundStatusOf, shortTx, txUrl } from '../accounting/crypto/cryptoFormat'
+import { loadRefundById, refundLinkState } from '../accounting/crypto/cryptoRefundApi'
+import { fmtCrypto, fmtCzk, fmtDateTime, refundStatusOf, shortTx, txUrl } from '../accounting/crypto/cryptoFormat'
 import { CopyBtn, ExtLink, Pill } from '../accounting/crypto/cryptoUi'
 import { cryptoLink } from '../../lib/financeLinks'
 
@@ -32,6 +32,9 @@ export default function SubCryptoRefund({ refund: r }) {
     )
   }
   const waiting = cr && cr.status === 'awaiting_address'
+  // zpevnění serveru: platnost odkazu pro zadání adresy a část, kterou kryptem nejde vrátit (bez nich beze změny)
+  const linkState = cr && ['awaiting_address', 'ready'].includes(cr.status) ? refundLinkState(cr) : null
+  const uncovered = cr && cr.status !== 'cancelled' ? Number(cr.uncovered_czk) || 0 : 0
   return (
     <div className="text-xs space-y-0.5" data-sub-crypto-refund={cr ? cr.status : 'linked'} style={{ color: '#1a2e22', overflowWrap: 'anywhere' }}>
       {cr && (
@@ -41,6 +44,8 @@ export default function SubCryptoRefund({ refund: r }) {
         </div>
       )}
       {waiting && <div className="font-bold" style={{ color: '#b45309' }}>Čeká na adresu zákazníka (dostal e-mail s odkazem).</div>}
+      {linkState && linkState.expired && <div className="font-bold" data-sub-crypto-link="expired" style={{ color: '#dc2626' }}>Odkaz pro zadání adresy vypršel {fmtDateTime(linkState.at)} — prodlužte ho, nebo adresu zadejte sami ve Finance → Krypto → Vratky.</div>}
+      {uncovered > 0 && <div className="font-bold" data-sub-crypto-uncovered style={{ color: '#b45309' }}>Kryptoměnou nejde vrátit vše: zbývá {fmtCzk(uncovered)} — pošlete je převodem na účet.</div>}
       {cr && cr.address && !waiting && <div className="font-mono">{cr.address}</div>}
       {cr && cr.status === 'sent' && cr.sent_txid && <div>transakce <ExtLink href={txUrl(cr.asset, cr.sent_txid)}><span className="font-mono">{shortTx(cr.sent_txid)}</span> ↗</ExtLink></div>}
       <Link to={cryptoLink('refunds')} style={link}>{open(r) ? 'Vyřídit ve Finance → Krypto → Vratky ↗' : 'Finance → Krypto → Vratky ↗'}</Link>
