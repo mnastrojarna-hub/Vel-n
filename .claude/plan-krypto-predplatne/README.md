@@ -87,8 +87,8 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - [x] K-5 web (php74_scan 0; zip na konci)
 - [x] K-6 appka 5.0.5+123 (oba stromy, diff 20, testy)
 - [ ] K-7 ostrý test, zapnutí
-- [ ] P-0 příprava a ověření · [ ] P-1 SQL návrh majiteli · [ ] schválen · [ ] v `supabase/migrations/` + STATE
-- [ ] P-2 edge + Stripe (majitel nastavil Stripe) · [ ] P-3 Velín · [ ] P-4 web (zip majiteli) · [ ] P-5 appka 5.0.5
+- [x] P-0 příprava a ověření · [x] P-1 SQL návrh majiteli (`sql-navrhy/p01–p16`, lokální testy) · [ ] schválen · [ ] v `supabase/migrations/` + STATE
+- [x] P-2 edge + Stripe (Deno 299/0; [ ] majitel nastavil Stripe) · [x] P-3 Velín · [x] P-4 web (zip majiteli) · [x] P-5 appka 5.0.5
 - [ ] P-D doprava část A · [ ] část B (návrh majiteli, zkouška na pobočce, vypínač)
 - [ ] P-S vše samoobslužně (P10) · [ ] P-E dny navíc za běžnou cenu (povinné)
 - [ ] P-V kód VRACENI jen za první 3 jízdy (P11b §8.2)
