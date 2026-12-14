@@ -5,7 +5,7 @@ import { visibleSections } from '../lib/velinSections'
 import { subscribeRatingAlerts } from '../lib/ratingAlerts'
 import { subscribeBankBadge } from '../pages/accounting/bank/bankBadgeStore'
 import { subscribeCryptoBadge } from '../pages/accounting/crypto/cryptoBadgeStore'
-import { subscribeOpenRefunds, urgentBookingCount, anyOverdue } from '../pages/booking/refundBadgeStore'
+import { subscribeOpenRefunds, urgentBookingCount, anyOverdue, urgentSubscriptionRefundCount } from '../pages/booking/refundBadgeStore'
 import { useSubscriptionState } from '../pages/subscriptions/subscriptionProbe'
 
 // Položky menu = VELIN_SECTIONS (lib/velinSections.js) filtrované podle oprávnění
@@ -54,9 +54,12 @@ export default function Sidebar({ admin, onSignOut }) {
   const [crypto, setCrypto] = useState({ count: 0, alert: false })
   useEffect(() => (seesBank ? subscribeCryptoBadge(setCrypto) : undefined), [seesBank])
   // Nevyřízené vratky (admin_open_refunds) u položky Rezervace — červeně; bez SQL se nezobrazí (refundBadgeStore.js).
-  const [refunds, setRefunds] = useState({ count: 0, overdue: false })
+  // Vratky předplatného (řádky bez rezervace) mají vlastní odznak u položky Předplatné.
+  const [refunds, setRefunds] = useState({ count: 0, overdue: false, sub: 0 })
   const seesBookings = NAV.some(s => s.badgeKey === 'refunds')
-  useEffect(() => (seesBookings ? subscribeOpenRefunds(o => setRefunds({ count: o.available ? urgentBookingCount(o.rows) : 0, overdue: o.available && anyOverdue(o.rows) })) : undefined), [seesBookings])
+  const seesSubs = NAV.some(s => s.badgeKey === 'subRefunds')
+  useEffect(() => (seesBookings || seesSubs ? subscribeOpenRefunds(o => setRefunds({ count: o.available && seesBookings ? urgentBookingCount(o.rows) : 0, overdue: o.available && anyOverdue(o.rows),
+    sub: o.available && seesSubs ? urgentSubscriptionRefundCount(o.rows) : 0 })) : undefined), [seesBookings, seesSubs])
 
   useEffect(() => {
     loadBadges()
@@ -89,8 +92,8 @@ export default function Sidebar({ admin, onSignOut }) {
   }
 
   const badgeValue = (key) => (key === 'messages' ? badges.messages + lowRatings : key === 'bank' ? bank.count + crypto.count
-    : key === 'refunds' ? refunds.count : badges[key])
-  const badgeRed = (key) => key === 'sos' || key === 'gear' || key === 'kiosk' || key === 'refunds' || (key === 'messages' && lowRatings > 0)
+    : key === 'refunds' ? refunds.count : key === 'subRefunds' ? refunds.sub : badges[key])
+  const badgeRed = (key) => key === 'sos' || key === 'gear' || key === 'kiosk' || key === 'refunds' || key === 'subRefunds' || (key === 'messages' && lowRatings > 0)
     || (key === 'bank' && (bank.alert || crypto.alert || crypto.count > 0))
 
   const isActive = (path) => {

@@ -4,6 +4,8 @@
 // které admina pouštějí) — nikdy přímo do tabulek.
 // Dokud databázová část neexistuje (chybí tabulka / RPC), vrací volání { ok:false, missing:true } a sekce je
 // skrytá (subscriptionProbe.js) — Velín je v každém commitu bezpečně nasaditelný.
+// Druhá vlna (P13 C3 / B2): RPC, která v databázi ještě nejsou, se po první odpovědi „chybí“ do konce sezení
+// nevolají (rpcMissing) — tlačítko zmizí / použije se dosavadní cesta, nic nespadne.
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import { isMissing } from '../accounting/bank/bankApi'
@@ -23,7 +25,14 @@ function fromPostgrest({ data, error, status, count }) {
 async function safe(fn) {
   try { return fromPostgrest(await fn()) } catch (e) { return { ok: false, lost: true, code: e?.message || 'network' } }
 }
-const act = (label, name, args) => safe(() => debugAction('subscription.' + label, 'Předplatné', () => supabase.rpc(name, args), args))
+// RPC, o kterých už víme, že v databázi nejsou (PGRST202) — jedno zjištění za sezení
+const missingRpc = new Set()
+export const rpcMissing = (name) => missingRpc.has(name)
+function noteMissing(name, r) { if (r && r.missing) missingRpc.add(name); return r }
+const act = async (label, name, args) => {
+  if (missingRpc.has(name)) return { ok: false, missing: true, code: 'missing' }
+  return noteMissing(name, await safe(() => debugAction('subscription.' + label, 'Předplatné', () => supabase.rpc(name, args), args)))
+}
 
 const PROFILE = 'profiles(id, full_name, email, phone)'
 
@@ -103,3 +112,25 @@ export const changeBooking = (a) => act(a.dryRun ? 'change_booking_quote' : 'cha
 })
 /** Nová rezervace ve Velínu „Čerpat z předplatného“: rezervace pending/unpaid → server ji převede na 0 Kč. */
 export const applyToBooking = (bookingId) => act('apply_to_booking', 'apply_subscription_to_booking', { p_booking_id: bookingId })
+
+// ── Druhá vlna (P13 C3, B2) — každé volání umí odpověď „RPC chybí“ ({ missing:true }) ─────────────────────────
+/** Roční ↔ měsíční platba dalšího období → { next_billing, needs_card } (needs_card = zákazník dostal e-mail s odkazem na kartu). */
+export const setBilling = (id, billing, note) => act('set_billing', 'admin_subscription_set_billing', { p_id: id, p_billing: billing, p_note: note })
+/** Označit jako zaplacené: what = 'debt:<uuid>' | 'renewal' | 'installment' | 'purchase'; method = cash | bank | card | crypto. */
+export const markPaid = (id, what, amount, method, note) => act('mark_paid', 'admin_subscription_mark_paid', {
+  p_id: id, p_what: what, p_amount: Number(amount), p_method: method, p_note: note,
+})
+/** Poslat znovu: what = 'contract' | 'confirmation' | 'payment_request' (server jen zapíše událost, e-mail odešle subscription-cron). */
+export const resend = (id, what) => act('resend_' + what, 'admin_subscription_resend', { p_id: id, p_what: what })
+/** Nová rezervace z předplatného bez mezistavu „čekající nezaplacená“ → { booking_id, overridden[] }. */
+export const createSubBooking = (a) => act('create_booking', 'admin_create_subscription_booking', {
+  p_user: a.user, p_moto: a.moto, p_start: a.start, p_end: a.end, p_fields: a.fields || {},
+  p_override: !!a.override, p_note: a.note || null,
+})
+export const CREATE_BOOKING_RPC = 'admin_create_subscription_booking'
+/** Storno podmínky rezervace (P13 B2) → { refund_pct, free_cancel, reason, refund_amount }; chybí-li RPC → { missing:true }. */
+export async function cancelTerms(bookingId) {
+  const name = 'get_booking_cancel_terms'
+  if (missingRpc.has(name)) return { ok: false, missing: true, code: 'missing' }
+  return noteMissing(name, await safe(() => supabase.rpc(name, { p_booking_id: bookingId })))
+}

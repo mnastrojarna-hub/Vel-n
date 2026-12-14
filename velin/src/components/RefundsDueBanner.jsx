@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useOpenRefunds, isUrgent } from '../pages/booking/refundBadgeStore'
 import { refundAmountText, refundKindText } from '../pages/booking/RefundDueTag'
+import { cryptoLink } from '../lib/financeLinks'
 
 const MAX_ROWS = 8
 const days = (d) => Math.max(0, Math.floor((Date.now() - Date.parse(d)) / 86400000))
@@ -38,7 +39,7 @@ export default function RefundsDueBanner({ onOpen }) {
         {sorted.slice(0, MAX_ROWS).map((r, i) => (
           <div key={`${r.kind}:${r.booking_id || r.order_id}:${i}`} className="flex items-center gap-x-2 gap-y-0.5 flex-wrap lg:rounded-btn max-lg:rounded-xl"
             style={{ background: '#fff', padding: '6px 10px', fontSize: 13, color: '#1a2e22' }}>
-            <button onClick={() => onOpen(r.booking_id ? `/rezervace/${r.booking_id}` : r.kind === 'subscription' ? `/predplatne?tab=Vratky&id=${r.subscription_id}` : '/finance')} className="font-extrabold underline cursor-pointer border-none p-0 max-lg:py-1.5"
+            <button onClick={() => onOpen(r.booking_id ? `/rezervace/${r.booking_id}` : r.kind === 'subscription' ? `/predplatne?tab=Vratky&id=${r.subscription_id}` : (r.kind === 'manual_crypto' || r.method === 'crypto') ? cryptoLink('refunds') : '/finance')} className="font-extrabold underline cursor-pointer border-none p-0 max-lg:py-1.5"
               style={{ background: 'none', color: '#b91c1c' }}>
               {r.booking_id ? (names[r.booking_id] || `Rezervace #${String(r.booking_id).slice(-8).toUpperCase()}`) : r.kind === 'subscription' ? 'Předplatné' : `Objednávka #${String(r.order_id).slice(-8).toUpperCase()}`}
             </button>

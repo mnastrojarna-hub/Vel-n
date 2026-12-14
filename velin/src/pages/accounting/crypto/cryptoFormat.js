@@ -33,6 +33,10 @@ export const reqStatusOf = (s) => REQ_STATUS[s] || { label: s || '—', ...GREY 
 export const REQ_FILTERS = [['open', 'Čekající'], ['paid', 'Zaplacené'], ['todo', 'K vyřešení'], ['closed', 'Vypršelé / zrušené'], ['all', 'Vše']]
 export const REQ_FILTER_STATUSES = { open: ['pending', 'detected'], paid: ['paid'], todo: ['review', 'failed'], closed: ['expired', 'cancelled'], all: null }
 
+// Stav převodu (crypto_transactions.status)
+export const TX_STATUS = { new: 'nový', matched: 'spárováno', unmatched: 'nespárováno', ignored: 'ignorováno', dropped: 'zmizel ze sítě (nahrazen / nepotvrzen)' }
+export const txStatusText = (s) => TX_STATUS[s] || s || '—'
+
 export const KIND = { booking: 'Rezervace', surcharge: 'Doplatek', shop_order: 'E-shop / poukaz', booking_change: 'Úprava rezervace' }
 
 export const REASON = {
@@ -44,6 +48,7 @@ export const REASON = {
   target_closed: 'Rezervace nebo objednávka je zrušená / ukončená — vraťte platbu, nebo rozhodněte ručně.',
   second_source: 'Platba nad 20 000 Kč — druhý zdroj dat ji nepotvrdil, zkontrolujte ji v prohlížeči sítě.',
   refunded: 'Založena vratka celé platby.',
+  manual: 'Platba se sama nedokončila — předáno obsluze k rozhodnutí.',
 }
 export const reasonText = (r) => (r ? REASON[r] || r : '')
 
@@ -118,6 +123,27 @@ export const ERRORS = {
   bad_key: 'Neznámé nastavení.',
   out_of_range: 'Hodnota je mimo povolený rozsah.',
   bad_txid: 'ID transakce nemá správný tvar.',
+  no_money: 'Na platbu zatím nepřišly žádné peníze — není co přijmout.',
+  other_request_has_money: 'K témuž cíli čeká jiná platba, na kterou už přišly peníze — nejdřív rozhodněte o ní.',
+  request_conflict: 'K témuž cíli už běží jiná platba — obnovte stránku a rozhodněte nejdřív o ní.',
+  rate_stale: 'Pro minci převodu není čerstvý kurz (starší než hodina) — zkuste „Synchronizovat teď“ a pak znovu.',
+  confirm_required: 'Přepočet na jinou minci je potřeba výslovně potvrdit.',
+  nothing_to_credit: 'Převod je po přepočtu příliš malý — není co připsat.',
+  cooldown: 'Peněženka byla nedávno změněná — minci jde zapnout nejdřív 24 hodin po změně.',
+  xpub_type_unsupported: 'Tento typ klíče (ypub / Mtub — adresy „3…“ / „M…“) systém neumí. Vyexportujte z peněženky klíč účtu SegWit (zpub) nebo Legacy (xpub).',
+  too_many_requests: 'Příliš mnoho pokusů o platbu — zkuste to později.',
   network: 'Spojení se serverem selhalo — zkuste to znovu.',
+  rpc_failed: 'Server akci neprovedl — obnovte stránku a zkuste to znovu.',
+  internal_error: 'Na serveru nastala chyba — zkuste to za chvíli znovu.',
+  admin_only: 'Tuto akci může provést jen přihlášená obsluha.',
+  superadmin_only: 'Tuto akci může provést jen hlavní správce.',
+  bad_input: 'Neplatné zadání — zkontrolujte údaje.',
+  invalid_input: 'Neplatné zadání — zkontrolujte údaje.',
+  crypto_unavailable: 'Platby kryptoměnou nejsou na serveru dostupné.',
+  bad_network: 'Adresa nepatří do sítě této mince.',
+  note_required: 'Poznámka je povinná.',
+  missing: 'Tato akce bude dostupná po nasazení serverové části.',
+  old_edge: 'Tato akce bude dostupná po nasazení serverové části.',
+  http_500: 'Na serveru nastala chyba — zkuste to za chvíli znovu.',
 }
 export const errorText = (code) => ERRORS[code] || `Akce se nezdařila (${code || 'chyba'}).`

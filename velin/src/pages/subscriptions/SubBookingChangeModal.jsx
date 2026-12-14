@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { Notice, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
 import { changeBooking } from './subscriptionApi'
 import { errText, fmtKc, fmtDate } from './subscriptionFormat'
+import { useCancelTerms, cancelTermsLabel } from './CancelTerms'
 
 // Úprava výpůjčky z předplatného obsluhou (P11a 3.8, admin_subscription_change_booking): termín, motorka, čas vyzvednutí.
 // Nejdřív náhled (suchý běh) se stejnými kontrolami jako u zákazníka; pravidla tarifu (ne dostupnost motorky) lze vědomě
@@ -21,6 +22,8 @@ export default function SubBookingChangeModal({ booking, onClose, onSaved, onPla
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const set = (k, v) => { setF(x => ({ ...x, [k]: v })); setQuote(null) }
+  // procento vratky u zkrácení: ze serveru (předplatitel — storno 100 %); bez RPC to, co vrátí náhled
+  const terms = useCancelTerms(booking.id)
 
   useEffect(() => { supabase.from('motorcycles').select('id, model, spz').eq('status', 'active').order('model').then(({ data }) => setMotos(data || [])) }, [])
 
@@ -32,18 +35,29 @@ export default function SubBookingChangeModal({ booking, onClose, onSaved, onPla
   })
 
   async function run(dryRun) {
+    if (busy) return
     if (override && !note.trim()) { setError('Při přebití pravidel tarifu je poznámka povinná.'); return }
     setBusy(true); setError(null)
     const r = await changeBooking(args(dryRun))
     setBusy(false)
     if (!r.ok) { setQuote(null); setError(errText(r)); return }
-    if (dryRun) setQuote(r.data); else onSaved()
+    const d = r.data || {}
+    if (dryRun) { setQuote(d); return }
+    // Server odpoví „úspěch“ i tehdy, když změnu NEULOŽIL, protože vyžaduje platbu (dny navíc, dražší motorka) —
+    // to není uložená změna: ukázat částku a nechat okno otevřené (R2 nález 13).
+    if (d.payment_required === true || d.applied === false || d.saved === false) {
+      const due = [d.pay_amount, d.amount_due, d.net_diff, d.net, d.extra_price].map(Number).find(n => Number.isFinite(n) && n > 0)
+      setQuote(d)
+      setError(`Změna NENÍ uložená — vyžaduje doplatek${due ? ` ${fmtKc(due)}` : ''}. Zákazník ho zaplatí v úpravě rezervace (web / appka), teprve platbou se změna provede; obsluha ji bez platby uložit nemůže.`)
+      return
+    }
+    onSaved()
   }
 
   return (
-    <Modal open title="Upravit výpůjčku z předplatného" onClose={onClose} wide>
+    <Modal open title="Upravit výpůjčku z předplatného" onClose={busy ? () => {} : onClose} wide>
       <div className="space-y-4">
-        <Notice>Termín, motorka a čas vyzvednutí se mění přes kontrolu pravidel tarifu (pauza, délka, pobočky, platnost). Dny navíc nad limit tarifu zákazník doplácí běžnou cenou; zkrácení placených dnů se vrací podle storno podmínek.</Notice>
+        <Notice>Termín, motorka a čas vyzvednutí se mění přes kontrolu pravidel tarifu (pauza, délka, pobočky, platnost). Dny navíc nad limit tarifu zákazník doplácí běžnou cenou; zkrácení placených dnů se vrací {terms?.free ? 'celé (předplatitel — storno 100 %, dokud výpůjčka není aktivní)' : 'podle storno podmínek'}.</Notice>
         {error && <Notice tone="bad">{error}</Notice>}
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
           <div><L>Od</L><input type="date" value={f.start} onChange={e => set('start', e.target.value)} className={inputCls} style={inputStyle} /></div>
@@ -63,8 +77,8 @@ export default function SubBookingChangeModal({ booking, onClose, onSaved, onPla
             <div><strong>Náhled:</strong> nová cena rezervace {fmtKc(quote.new_total)}{quote.list_price != null ? ` (běžná cena ${fmtKc(quote.list_price)})` : ''}</div>
             {Number(quote.extra_days) > 0 && <div>Dny navíc nad limit tarifu: {quote.extra_days} · {fmtKc(quote.extra_price)}</div>}
             {Number(quote.net_diff) !== 0 && quote.net_diff != null && <div>Rozdíl: {fmtKc(quote.net_diff)}</div>}
-            {Number(quote.refund_amount) > 0 && <div>Vratka zákazníkovi: {fmtKc(quote.refund_amount)}{quote.storno_pct != null ? ` (storno ${quote.storno_pct} %)` : ''}</div>}
-            {quote.payment_required && <div className="font-bold" style={{ color: '#b45309' }}>Změna vyžaduje doplatek — zákazník ho zaplatí v úpravě rezervace (web / appka); obsluha změnu s doplatkem neuloží bez platby.</div>}
+            {Number(quote.refund_amount) > 0 && <div>Vratka zákazníkovi: {fmtKc(quote.refund_amount)}{terms ? ` (${cancelTermsLabel(terms)})` : quote.free_cancel ? ' (předplatitel — storno 100 %)' : quote.storno_pct != null ? ` (storno ${quote.storno_pct} %)` : ''}</div>}
+            {quote.payment_required && <div className="font-bold" style={{ color: '#b45309' }}>Změna vyžaduje doplatek{Number(quote.net_diff ?? quote.net) > 0 ? ` ${fmtKc(quote.net_diff ?? quote.net)}` : ''} — zákazník ho zaplatí v úpravě rezervace (web / appka); obsluha změnu s doplatkem neuloží bez platby.</div>}
             {quote.conditional && <div style={{ color: '#b45309' }}>Podmíněná výpůjčka — platí jen při zaplaceném obnovení předplatného.</div>}
           </div>
         )}

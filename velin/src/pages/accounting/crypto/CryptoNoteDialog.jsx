@@ -13,9 +13,12 @@ export default function CryptoNoteDialog({ title, text, confirmLabel = 'Potvrdit
   const [err, setErr] = useState(null)
 
   async function go() {
+    if (busy) return
     if (required && !note.trim()) { setErr('Doplňte poznámku (proč).'); return }
     setBusy(true); setErr(null)
-    const r = await onConfirm(note.trim())
+    // výjimka v obsluze akce nesmí nechat dialog zamčený (busy) bez cesty ven
+    let r = null
+    try { r = await onConfirm(note.trim()) } catch (e) { r = { ok: false, text: `Akce se nezdařila (${e?.message || 'chyba'}). Zkuste to znovu.` } }
     setBusy(false)
     if (r && r.ok === false) setErr(r.text || 'Akce se nezdařila.')
   }

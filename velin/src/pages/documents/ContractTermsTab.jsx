@@ -11,6 +11,7 @@ import { TR_LANGS, useSourceHashes, pickLangs, runDocTranslation, translateAllRo
 import TranslationStatusChips from './TranslationStatusChips'
 import { convertPdfToHtml } from '../../lib/pdfImport'
 import { useSubscriptionState } from '../subscriptions/subscriptionProbe'
+import { SUB_VARIANT_TYPES, isSubTemplate, fillSampleVars, SampleToggle, TemplateVarsHelp } from './subscriptionTemplates'
 
 const BASE_CONTRACT_TYPES = [
   { type: 'vop', label: 'Obchodní podmínky (VOP)', icon: '📜', description: 'Všeobecné obchodní podmínky pro pronájem motocyklů' },
@@ -85,11 +86,16 @@ const TEMPLATE_VARS = {
   ],
 }
 
+// znění podle platby (…_annual / …_monthly) má stejné proměnné jako společná smlouva o předplatném
+for (const v of SUB_VARIANT_TYPES) TEMPLATE_VARS[v.type] = TEMPLATE_VARS.subscription_contract
+
 export default function ContractTermsTab() {
   // + smlouva / dodatek předplatného, jen když je SQL předplatného nasazené
   const subOn = useSubscriptionState().available
-  const CONTRACT_TYPES = subOn ? [...BASE_CONTRACT_TYPES, ...SUBSCRIPTION_CONTRACT_TYPES] : BASE_CONTRACT_TYPES
   const [templates, setTemplates] = useState([])
+  // znění smlouvy podle platby: karta jen když šablona v databázi existuje (server jí dává přednost před společnou)
+  const variants = subOn ? SUB_VARIANT_TYPES.filter(v => templates.some(t => t.type === v.type)) : []
+  const CONTRACT_TYPES = subOn ? [...BASE_CONTRACT_TYPES, ...SUBSCRIPTION_CONTRACT_TYPES, ...variants] : BASE_CONTRACT_TYPES
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(null)
@@ -175,7 +181,7 @@ export default function ContractTermsTab() {
     const { data, error: err } = await supabase
       .from('document_templates')
       .select('*')
-      .in('type', CONTRACT_TYPES.map(c => c.type))
+      .in('type', (subOn ? [...BASE_CONTRACT_TYPES, ...SUBSCRIPTION_CONTRACT_TYPES, ...SUB_VARIANT_TYPES] : BASE_CONTRACT_TYPES).map(c => c.type))
       .order('type')
     if (err) setError(err.message)
     else setTemplates(data || [])
@@ -285,6 +291,11 @@ export default function ContractTermsTab() {
                   </Button>
                 </div>
               </div>
+              {ct.type === 'subscription_contract' && variants.length > 0 && (
+                <div className="mt-3 p-2 rounded-lg" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', fontSize: 13, color: '#1e40af' }}>
+                  Pro {variants.map(v => (v.type.endsWith('_annual') ? 'roční platbu' : 'měsíční splátky')).join(' a ')} existuje vlastní znění (karty níže) — to má při vystavení smlouvy přednost. Tato společná smlouva se použije jen tam, kde vlastní znění chybí.
+                </div>
+              )}
               {!tpl && (
                 <div className="mt-3 p-2 rounded-lg text-center" style={{ background: '#fef3c7', fontSize: 13, color: '#b45309' }}>
                   Šablona ještě nebyla vytvořena. Klikněte &quot;Vytvořit&quot; pro vložení textu.
@@ -323,6 +334,8 @@ function EditContractModal({ template, onClose, onSaved }) {
   const [showPreview, setShowPreview] = useState(false)
   const isNew = !template.id
   const vars = TEMPLATE_VARS[template.type] || []
+  const isSub = isSubTemplate(template.type)
+  const [sample, setSample] = useState(true)
 
   async function safeAudit(action, details) {
     try {
@@ -332,6 +345,7 @@ function EditContractModal({ template, onClose, onSaved }) {
   }
 
   async function handleSave() {
+    if (saving) return
     setSaving(true); setErr(null)
     try {
       const { data: { user } } = await supabase.auth.getUser()
@@ -395,7 +409,7 @@ function EditContractModal({ template, onClose, onSaved }) {
   }
 
   return (
-    <Modal open title={isNew ? `Vytvořit: ${name || template.type}` : `Upravit: ${name}`} onClose={onClose} wide>
+    <Modal open title={isNew ? `Vytvořit: ${name || template.type}` : `Upravit: ${name}`} onClose={saving ? () => {} : onClose} wide>
       <div className="space-y-3">
         {template._fromPdf && (
           <div className="p-3 rounded-card" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', fontSize: 12, color: '#1e40af' }}>
@@ -423,6 +437,8 @@ function EditContractModal({ template, onClose, onSaved }) {
           />
         </div>
 
+        {isSub && <TemplateVarsHelp vars={vars} content={content} />}
+
         <div className="flex items-center gap-2 text-sm" style={{ color: '#1a2e22' }}>
           <span>Délka: {content.length} znaků</span>
           {vars.length > 0 && (
@@ -446,9 +462,10 @@ function EditContractModal({ template, onClose, onSaved }) {
 
       {showPreview && (
         <Modal open title="Náhled dokumentu" onClose={() => setShowPreview(false)} wide>
+          {isSub && <SampleToggle on={sample} onChange={setSample} />}
           <div className="border rounded-lg overflow-hidden" style={{ background: '#fff' }}>
             <iframe
-              srcDoc={buildPreviewHtml(content)}
+              srcDoc={buildPreviewHtml(isSub && sample ? fillSampleVars(content, vars) : content)}
               style={{ width: '100%', height: '70vh', border: 'none', background: '#fff', display: 'block' }}
               title="Náhled"
             />
@@ -463,9 +480,12 @@ function EditContractModal({ template, onClose, onSaved }) {
 }
 
 function PreviewModal({ template, onClose }) {
-  const previewHtml = buildPreviewHtml(template.content_html)
+  const isSub = isSubTemplate(template.type)
+  const [sample, setSample] = useState(true)
+  const previewHtml = buildPreviewHtml(isSub && sample ? fillSampleVars(template.content_html, TEMPLATE_VARS[template.type]) : template.content_html)
   return (
     <Modal open title={`Náhled: ${template.name}`} onClose={onClose} wide>
+      {isSub && <SampleToggle on={sample} onChange={setSample} />}
       <div className="border rounded-lg overflow-hidden" style={{ background: '#fff' }}>
         <iframe
           srcDoc={previewHtml}

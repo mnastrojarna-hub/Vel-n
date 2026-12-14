@@ -3,6 +3,7 @@ import Button from '../../components/ui/Button'
 import Modal from '../../components/ui/Modal'
 import { CANCEL_REASONS } from './bookingConstants'
 import RefundAmountPicker, { refundAmountValid } from './RefundAmountPicker'
+import { useCancelTerms, CancelTermsNote } from '../subscriptions/CancelTerms'
 
 const inputStyle = { padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }
 
@@ -13,13 +14,15 @@ const inputStyle = { padding: '8px 12px', background: '#f1faf7', border: '1px so
 // ručně editovatelná % i částka v Kč, obousměrně provázané, musí být > 0).
 // Pak důvod. onCancel dostane { amount } — storno se provede přesně dle zadané
 // částky (plná / částečná vratka, 0 = bez vratky a dobropisu).
-export default function BookingCancelModal({ open, onClose, cancelReason, setCancelReason, cancelReasonCustom, setCancelReasonCustom, onCancel, saving, error, paid, totalPrice }) {
+export default function BookingCancelModal({ open, onClose, cancelReason, setCancelReason, cancelReasonCustom, setCancelReasonCustom, onCancel, saving, error, paid, totalPrice, bookingId = null }) {
   const total = Math.max(0, Math.round(Number(totalPrice) || 0))
   // refundMode: null = zatím nevybráno (nutná vědomá volba), 'refund' = s vratkou
   // a dobropisem, 'none' = bez vratky i dobropisu.
   const [refundMode, setRefundMode] = useState(null)
   const [refund, setRefund] = useState({ pct: '100', amount: '0' })
   useEffect(() => { if (open) { setRefundMode(null); setRefund({ pct: '100', amount: String(total) }) } }, [open, total])
+  // Nárok zákazníka podle serveru (předplatitel — storno 100 % / storno pásma); bez RPC null = beze změny
+  const terms = useCancelTerms(bookingId, open && !!paid)
   if (!open) return null
 
   const amountNum = Math.round(Number(refund.amount))
@@ -40,6 +43,8 @@ export default function BookingCancelModal({ open, onClose, cancelReason, setCan
       {paid && (
         <>
           <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>1. Vrácení platby (zaplaceno {total.toLocaleString('cs-CZ')} Kč)</label>
+          <CancelTermsNote terms={terms} className="mb-2"
+            onUse={(pct) => { setRefundMode('refund'); setRefund({ pct: String(pct), amount: String(Math.round(total * pct / 100)) }) }} />
           <div className="flex gap-2 mb-3 max-sm:flex-col">
             <button type="button" onClick={() => { setRefundMode('refund'); setRefund({ pct: '100', amount: String(total) }) }}
               className="rounded-btn text-sm font-extrabold cursor-pointer" style={modeBtnStyle(refundMode === 'refund', '#74FB71')}>

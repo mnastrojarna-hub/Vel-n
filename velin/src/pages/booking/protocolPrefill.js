@@ -24,19 +24,40 @@ export function isSdReturn(b, branchType) {
   return isDeliverySide(b.return_method, b.return_address)
 }
 
+const asObj = (v) => {
+  if (v && typeof v === 'object' && !Array.isArray(v)) return v
+  if (typeof v === 'string' && v.trim().startsWith('{')) { try { const o = JSON.parse(v); return o && typeof o === 'object' ? o : null } catch { return null } }
+  return null
+}
+const asBool = (v) => (typeof v === 'boolean' ? v : v === 'true' || v === 1 ? true : v === 'false' || v === 0 ? false : null)
+
+/** Kdo předvyplnil (P13 C7 `by`): text, nebo objekt { name | full_name | email | device_id | kiosk }. */
+function prefillBy(by, raw) {
+  if (typeof by === 'string') return by.trim() === 'kiosk' ? '' : by.trim()
+  const o = asObj(by) || {}
+  return String(o.name || o.full_name || o.email || o.device_id || o.kiosk || raw.device_id || '').trim()
+}
+
 /**
  * Předvyplnění z kiosku pro elektronický protokol ve Velínu — null, když není (nebo už je podepsáno).
- * Tolerantní k tvaru: { form:{checks, damage, notes, mileage, accessories}, mileage?, signed_at?, device_id? } i plochý formulář.
+ * Smluvní tvar (P13 C7, zapisuje edge submit-handover-protocol, mode `kiosk_prefill`):
+ *   { form: { checks, damage, notes, mileage, accessories }, mileage, signed_at, by }
+ * Stav km: platí `mileage` na vrchní úrovni (číslo z jednotky), jinak `form.mileage`. Čtení zůstává tolerantní
+ * i ke starším zápisům (plochý formulář, `km`, `device_id`, JSON uložený jako text).
  */
 export function kioskPrefill(b) {
   if (!b?.handover_prefilled_at || b.handover_protocol_filled_at) return null
-  const raw = b.handover_prefill && typeof b.handover_prefill === 'object' ? b.handover_prefill : {}
-  const form = raw.form && typeof raw.form === 'object' ? raw.form : raw
-  const km = raw.mileage ?? raw.km ?? form.mileage
+  const raw = asObj(b.handover_prefill) || {}
+  const form = asObj(raw.form) || raw
+  const km = raw.mileage ?? form.mileage ?? raw.km
+  const checks = {}
+  for (const [k, v] of Object.entries(asObj(form.checks) || {})) { const x = asBool(v); if (x !== null) checks[k] = x }
+  const dmg = asObj(form.damage)
   return {
     at: raw.signed_at || b.handover_prefilled_at,
-    checks: form.checks && typeof form.checks === 'object' ? form.checks : {},
-    damage: form.damage && typeof form.damage === 'object' ? { checked: !!form.damage.checked, desc: String(form.damage.desc || '') } : null,
+    by: prefillBy(raw.by, raw),
+    checks,
+    damage: dmg ? { checked: asBool(dmg.checked) === true, desc: String(dmg.desc || '') } : null,
     notes: typeof form.notes === 'string' ? form.notes : '',
     mileage: km != null && String(km).trim() ? String(km).replace(/[^\d]/g, '') : '',
     accessories: Array.isArray(form.accessories) ? form.accessories : null,
@@ -47,5 +68,5 @@ export function kioskPrefill(b) {
 export function applyAccessoryPrefill(items, pfAcc) {
   if (!Array.isArray(pfAcc) || !pfAcc.length) return items
   const byField = Object.fromEntries(pfAcc.filter(a => a && a.field).map(a => [a.field, a]))
-  return items.map(i => (i.field && byField[i.field] && typeof byField[i.field].checked === 'boolean' ? { ...i, checked: byField[i.field].checked } : i))
+  return items.map(i => { const x = i.field && byField[i.field] ? asBool(byField[i.field].checked) : null; return x === null ? i : { ...i, checked: x } })
 }

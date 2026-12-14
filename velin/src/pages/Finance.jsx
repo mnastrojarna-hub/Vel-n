@@ -1,4 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { FINANCE_TAB_PARAM } from '../lib/financeLinks'
 import { supabase } from '../lib/supabase'
 import { debugAction } from '../lib/debugLog'
 import { useDebugMode } from '../hooks/useDebugMode'
@@ -48,7 +50,21 @@ const ACCOUNTING_SUBTABS = [
 export default function Finance() {
   const debugMode = useDebugMode()
   const isMobile = useIsMobile()
-  const [activeTab, setActiveTab] = useState('Přehled')
+  // Záložka jde otevřít odkazem /finance?tab=Krypto (lib/financeLinks.js) — odkazy „viz Finance → Krypto / Banka“
+  // z ostatních stránek; klik na záložku adresu přepíše (replace), takže ji lze i zkopírovat. Neznámá hodnota = Přehled.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = searchParams.get(FINANCE_TAB_PARAM)
+  const [activeTab, setActiveTabState] = useState(() => (FINANCE_TABS.includes(tabParam) ? tabParam : 'Přehled'))
+  useEffect(() => { if (tabParam && FINANCE_TABS.includes(tabParam)) setActiveTabState(tabParam) }, [tabParam])
+  const setActiveTab = (t) => {
+    setActiveTabState(t)
+    setSearchParams(prev => {
+      const n = new URLSearchParams(prev)
+      if (t === 'Přehled') n.delete(FINANCE_TAB_PARAM); else n.set(FINANCE_TAB_PARAM, t)
+      if (t !== 'Krypto') n.delete('view')
+      return n
+    }, { replace: true })
+  }
   const [accountingSubTab, setAccountingSubTab] = useState('events')
   const [summary, setSummary] = useState({ revenue: 0, expense: 0, unpaid: 0, unpaidCount: 0 })
   const [transactions, setTransactions] = useState([])

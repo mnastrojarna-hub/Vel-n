@@ -29,7 +29,7 @@ export default function CryptoRefunds({ tick, notify, onChanged }) {
         ))}
         <span style={{ fontSize: 12, color: '#4a6357' }}>Vratky posíláte ručně ze své peněženky — ve stejné minci a síti, jakou zákazník platil; poplatek sítě platí MotoGo.</span>
       </div>
-      {state === 'loading' ? <Spinner /> : state === 'error' ? <Notice tone="bad">Vratky se nepodařilo načíst.</Notice>
+      {state === 'loading' ? <Spinner /> : state === 'error' ? <Notice tone="bad">Vratky se nepodařilo načíst. <button onClick={() => { setState('loading'); load() }} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice>
         : rows.length === 0 ? <Notice>{open ? 'Žádná krypto vratka nečeká na vyřízení.' : 'Zatím žádné krypto vratky.'}</Notice>
           : rows.map(f => <CryptoRefundCard key={f.id} refund={f} showTarget notify={notify} onChanged={() => { load(); onChanged() }} />)}
     </div>

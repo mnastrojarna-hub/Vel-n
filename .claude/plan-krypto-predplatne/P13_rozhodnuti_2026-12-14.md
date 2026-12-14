@@ -100,4 +100,49 @@ E6. Kdo potřebuje další funkci / klíč mimo tento dokument, DOPÍŠE ho do o
     a uvede to v závěrečné zprávě.
 
 ## F. Dodatečně doplněná rozhraní
-(zatím prázdné)
+
+### F-Velín (2. vlna, 2026-12-14) — co Velín posílá a čte nad rámec oddílu C
+Nic z toho není nová funkce; jsou to upřesnění tvarů, které oddíl C nechává otevřené. Velín je čte tolerantně
+(chybějící pole = nic se nezobrazí), SQL / edge by je měly dodržet.
+
+F1. `admin_create_subscription_booking` — `p_fields` posílá Velín jako `{ "pickup_time": "HH:MM" | null,
+    "notes": text | null }` (totéž, co dosud vkládal do `bookings`; nic dalšího nová rezervace ve Velínu nezadává).
+    `p_start` / `p_end` = `YYYY-MM-DD` (pražský den). `overridden[]` = pole KÓDŮ přebitých pravidel (stejné kódy jako
+    odmítnutí: `sub_pause`, `sub_pause_between`, `sub_too_long`, `sub_branch`, `sub_future_limit`, `sub_not_started`,
+    `sub_outside_validity`, `sub_sold_out`…); Velín snese i objekty `{code, params}`. Bez `p_override` vrací funkce
+    odmítnutí běžným tvarem `{success:false, error:<kód>, params:{…}, next_possible_date?}` — podle kódu Velín nabídne
+    vědomé přebití (dostupnost motorky, doklady a blokaci zákazníka přebít nenabízí). `p_override=true` bez poznámky →
+    `note_required`.
+F2. `admin_subscription_mark_paid` — Velín posílá `p_what` = `purchase` (předplatné čeká na první platbu),
+    `installment` (měsíční splátka po splatnosti), `renewal` (další období; i ZPĚTNÁ úhrada u předplatného ve stavu
+    `ended` — C2, „pozdní platba předplatné obnoví“), `debt:<uuid>` (otevřená pohledávka). `p_amount` = přijatá částka
+    v Kč (číslo), `p_note` povinná. Z odpovědi čte: `success`, `revived` (bool — předplatné se obnovilo), `already`
+    (bool — bylo už zaplaceno, nic se nezměnilo), `refund_id` (uuid — platba nešla použít a založila se vratka);
+    odmítnutí `sub_not_revived`, `nothing_to_pay`, `no_debt`, `wrong_status`, `invalid_input`, `amount_mismatch`,
+    `note_required`.
+F3. `admin_subscription_set_billing` — `p_billing` ∈ `monthly` | `annual`, `p_note` povinná. Odmítnutí, pro která má
+    Velín text: `already_monthly`, `already_annual`, `not_annual`, `wrong_status`, `note_required`.
+F4. `get_booking_cancel_terms(p_booking_id uuid)` — Velín ji volá pod přihlášeným adminem u storna (detail rezervace
+    i přehled), u „vratka po stornu“, u zkrácení v úpravě rezervace a u úpravy výpůjčky z předplatného; funkce tedy
+    musí pustit i admina (ne jen vlastníka rezervace). Čte `refund_pct`, `free_cancel`, `reason`, `refund_amount`
+    (může být `null`). Výši vratky dál volí obsluha (výchozí 100 % jako dosud) — údaj je nápověda s tlačítkem „Použít“.
+F5. `handover_prefill` (C7) — `by` čte Velín jako text (jméno / označení jednotky) nebo objekt
+    `{ name | full_name | email | device_id | kiosk }`; samotné `"kiosk"` nezobrazuje. Stav km: `mileage` na vrchní
+    úrovni má přednost před `form.mileage`. `form.checks` = `{ klíč: true|false }` se stejnými klíči, jaké má
+    elektronický protokol ve Velínu; `form.accessories[]` = `{ field, checked }` (párování přes `field`, např.
+    `helmet_size`).
+F6. `subscription_refunds.crypto_refund_id` (R2 nález 1) — Velín podle něj načte řádek `crypto_refunds` (RLS: admin)
+    a ukáže stav / adresu / odkaz do Finance → Krypto → Vratky; `NULL` u otevřené krypto vratky = „čeká na adresu
+    zákazníka“. Očekává se, že potvrzení odeslání ve Finance → Krypto (`refund_sent`) uzavře i řádek
+    `subscription_refunds` (jinak ho obsluha uzavře ručně tlačítkem „Odesláno“ s povinnou poznámkou).
+F7. `admin_open_refunds()` — řádky předplatného (`kind='subscription'`, `booking_id NULL`, `subscription_id`,
+    `refund_id`, `overdue`) počítá zvonek a odznak položky Předplatné; realtime nad `subscription_refunds` (tabulka
+    by měla být v publikaci `supabase_realtime`, jinak se počet obnoví do 2 minut).
+F8. Edge `crypto-sync` — Velín volá akce `refund_address {refund_id, address}`, `refund_sent {refund_id, txid, note}`
+    (odpověď s `mailed`) a `refund_mail {refund_id}` (odpověď `{success, mailed}`); na odpověď „neznámá akce“ přejde
+    u prvních dvou na přímé RPC `admin_crypto_refund_set_address` / `admin_crypto_refund_sent`.
+F9. Adresy Velínu: `/finance?tab=<název záložky>` (např. `Krypto`, `Banka`) a `&view=requests|review|refunds|wallets`
+    u záložky Krypto; `/predplatne?tab=Vratky[&id=<uuid>]`. E-maily obsluze mohou tyto odkazy používat.
+F10. Texty webu ve Velínu (CMS → Texty webu → Předplatné / Platba kryptoměnou): řádek `cms_variables` s klíčem
+    `web.layout.<klíč textu>` (`sub.page.*`, `sub.ui.*`, `cryptopay.*`), `category='web'`, prostý text. Web je čte
+    stávajícím `_i18nCmsOverlay()` — beze změny webu a bez SQL.

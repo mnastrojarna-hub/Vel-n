@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useSubscriptionState } from './subscriptions/subscriptionProbe'
 import { listSubscriptions } from './subscriptions/subscriptionApi'
 import { Notice, Spinner } from './accounting/crypto/cryptoUi'
+import { errText } from './subscriptions/subscriptionFormat'
 import SubOverview from './subscriptions/SubOverview'
 import SubList from './subscriptions/SubList'
 import SubDetail from './subscriptions/SubDetail'
@@ -21,6 +22,9 @@ export default function Subscriptions() {
   const sub = useSubscriptionState()
   const [params, setParams] = useSearchParams()
   const [tab, setTab] = useState(() => (TABS.includes(params.get('tab')) ? params.get('tab') : 'Přehled'))
+  // odkaz zvenku (zvonek, Dashboard) na jinou záložku, když už je stránka otevřená
+  const tabParam = params.get('tab')
+  useEffect(() => { if (TABS.includes(tabParam)) setTab(tabParam) }, [tabParam])
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -43,7 +47,11 @@ export default function Subscriptions() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'subscription_events' }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'subscription_refunds' }, bump)
       .subscribe()
-    return () => { clearTimeout(t); supabase.removeChannel(ch) }
+    // pojistka: realtime kanál může tiše vypadnout (uspání karty, síť) — při návratu na kartu a po 2 minutách obnovit
+    const onVis = () => { if (!document.hidden) bump() }
+    document.addEventListener('visibilitychange', onVis)
+    const poll = setInterval(() => { if (!document.hidden) bump() }, 120000)
+    return () => { clearTimeout(t); clearInterval(poll); document.removeEventListener('visibilitychange', onVis); supabase.removeChannel(ch) }
   }, [sub.available])
 
   const open = (id) => { const p = new URLSearchParams(params); if (id) p.set('id', id); else p.delete('id'); setParams(p, { replace: true }) }
@@ -63,7 +71,7 @@ export default function Subscriptions() {
             style={{ padding: '8px 18px', background: tab === t ? '#74FB71' : '#f1faf7', color: '#1a2e22', border: 'none', boxShadow: tab === t ? '0 4px 16px rgba(116,251,113,.35)' : 'none' }}>{t}</button>
         ))}
       </div>
-      {error && error !== 'missing' && <div className="mb-3"><Notice tone="bad">Načtení selhalo: {error}</Notice></div>}
+      {error && error !== 'missing' && <div className="mb-3"><Notice tone="bad">Načtení seznamu se nezdařilo — {errText({ code: error })} <button onClick={refresh} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice></div>}
       {loading ? <Spinner /> : (
         <>
           {tab === 'Přehled' && <SubOverview rows={rows} onOpen={open} onTab={go} tick={tick} />}

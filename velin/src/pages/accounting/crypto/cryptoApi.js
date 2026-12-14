@@ -20,12 +20,12 @@ function fromPostgrest({ data, error, status, count }) {
   }
   return { ok: true, data, count }
 }
-async function safe(fn) {
+export async function safe(fn) {
   try { return fromPostgrest(await fn()) } catch { return { ok: false, lost: true, code: 'network' } }
 }
-const rpc = (name, args) => safe(() => supabase.rpc(name, args))
+export const rpc = (name, args) => safe(() => supabase.rpc(name, args))
 // Akce obsluhy jdou přes debugAction. Argumenty s klíčem / adresou peněženky se do logu NEPOSÍLAJÍ (jen „asset“).
-const rpcAction = (label, name, args, logArgs = args) => safe(() => debugAction('crypto.' + label, 'Krypto', () => supabase.rpc(name, args), logArgs))
+export const rpcAction = (label, name, args, logArgs = args) => safe(() => debugAction('crypto.' + label, 'Krypto', () => supabase.rpc(name, args), logArgs))
 
 /** Edge crypto-sync. `need` = klíč, který úspěšná odpověď musí mít (jinak starší nasazení akci nezná). */
 export async function cryptoEdge(body, need = null, log = true) {
@@ -60,7 +60,7 @@ export async function loadOverview() {
 }
 
 // ── Požadavky na platbu ──
-const REQ_COLS = 'id, kind, booking_id, order_id, change_kind, asset, match_mode, address, amount_czk, rate_czk, amount_crypto, min_confirmations, status, reason, followup, followup_done_at, received_crypto, confirmations, txids, note, created_at, expires_at, detected_at, paid_at, source'
+export const REQ_COLS = 'id, kind, booking_id, order_id, change_kind, asset, match_mode, address, amount_czk, rate_czk, amount_crypto, min_confirmations, status, reason, followup, followup_done_at, received_crypto, confirmations, txids, note, created_at, expires_at, detected_at, paid_at, source'
 export async function loadRequests({ filter = 'open', search = '', page = 1, perPage = 25 } = {}) {
   const r = await safe(() => {
     let q = supabase.from('crypto_payment_requests').select(REQ_COLS, { count: 'exact' })
@@ -83,6 +83,12 @@ export async function loadRequest(id) {
 }
 export async function loadRequestTransactions(id) {
   const r = await safe(() => supabase.from('crypto_transactions').select('*').eq('request_id', id).order('first_seen_at', { ascending: false }))
+  return r.ok ? { ok: true, rows: r.data || [] } : r
+}
+/** Krypto platby jedné rezervace (řádek „Způsob platby“ v detailu rezervace) — zaplacené / zachycené, nejnovější první. */
+export async function loadBookingPayments(bookingId) {
+  const r = await safe(() => supabase.from('crypto_payment_requests').select(REQ_COLS).eq('booking_id', bookingId)
+    .in('status', ['paid', 'detected', 'review']).order('created_at', { ascending: false }).limit(10))
   return r.ok ? { ok: true, rows: r.data || [] } : r
 }
 /** Cíl požadavku (rezervace / objednávka) jen pro zobrazení. */
@@ -147,8 +153,34 @@ export async function loadRefunds({ open = true, bookingId = null, orderId = nul
   })
   return r.ok ? { ok: true, rows: r.data || [] } : r
 }
-export const setRefundAddress = (id, address) => rpcAction('refund_address', 'admin_crypto_refund_set_address', { p_refund_id: id, p_address: address }, { refund_id: id })
-export const markRefundSent = (id, txid, note) => rpcAction('refund_sent', 'admin_crypto_refund_sent', { p_refund_id: id, p_txid: txid, p_note: note || null })
+/** Jedna krypto vratka podle id (propojení z vratky předplatného — subscription_refunds.crypto_refund_id). */
+export async function loadRefundById(id) {
+  const r = await safe(() => supabase.from('crypto_refunds').select(REFUND_COLS).eq('id', id).maybeSingle())
+  return r.ok ? { ok: true, row: r.data || null } : r
+}
+// Akce nad vratkou jdou PŘEDNOSTNĚ přes edge crypto-sync (kontrola adresy podle sítě, e-mail zákazníkovi, audit pod
+// účtem obsluhy); přímé RPC zůstává jen jako cesta pro nasazení, kde edge akci ještě nezná (odpověď „neznámá akce“).
+// Při chybě spojení se na RPC NEPŘEPÍNÁ (akce mohla proběhnout) — obsluha uvidí chybu a zkusí to znovu.
+const EDGE_ACTIONS = { refundAddress: 'refund_address', refundSent: 'refund_sent' }
+const edgeUnknown = new Set()
+async function edgeFirst(name, body, fallback) {
+  const action = EDGE_ACTIONS[name]
+  if (action && !edgeUnknown.has(action)) {
+    const r = await cryptoEdge({ action, ...body })
+    if (!r.missing) return { ...r, viaEdge: true }
+    edgeUnknown.add(action)
+  }
+  return fallback()
+}
+export const setRefundAddress = (id, address) => edgeFirst('refundAddress', { refund_id: id, address },
+  () => rpcAction('refund_address', 'admin_crypto_refund_set_address', { p_refund_id: id, p_address: address }, { refund_id: id }))
+/** Žádost o adresu pro vratku e-mailem zákazníkovi (znovu / po založení vratky obsluhou) — edge; { missing } = starší nasazení. */
+export const mailRefundAddressRequest = (refundId) => (edgeUnknown.has('refund_mail') ? Promise.resolve({ ok: false, missing: true, code: 'missing' })
+  : cryptoEdge({ action: 'refund_mail', refund_id: refundId }).then(r => { if (r.missing) edgeUnknown.add('refund_mail'); return r }))
+export const refundMailMissing = () => edgeUnknown.has('refund_mail')
+/** viaEdge = e-mail zákazníkovi už poslal server (data.mailed); jinak ho posílá Velín (cryptoRefundMail.js). */
+export const markRefundSent = (id, txid, note) => edgeFirst('refundSent', { refund_id: id, txid, note: note || null },
+  () => rpcAction('refund_sent', 'admin_crypto_refund_sent', { p_refund_id: id, p_txid: txid, p_note: note || null }))
 
 // ── Peněženky a nastavení (jen superadmin; RPC to hlídá samo) ──
 export async function loadWallets() {

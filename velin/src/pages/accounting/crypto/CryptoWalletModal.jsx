@@ -4,7 +4,8 @@ import Button from '../../../components/ui/Button'
 import { supabase } from '../../../lib/supabase'
 import { currentIssuer, loadCompanyInfo } from '../../../lib/company'
 import { enableWallet, fillAddresses, loadFirstAddresses, loadStaticAddress, saveWallet, verifyWallet } from './cryptoApi'
-import { assetOf, errorText } from './cryptoFormat'
+import { assetOf, errorText, fmtDateTime } from './cryptoFormat'
+import { enableAfterOf } from './cryptoHardening'
 import { Spinner, inputCls, inputStyle } from './cryptoUi'
 
 const Label = ({ children }) => <label className="block text-xs font-extrabold uppercase tracking-wide mb-1 mt-3" style={{ color: '#1a2e22' }}>{children}</label>
@@ -33,6 +34,9 @@ export default function CryptoWalletModal({ wallet: w, onClose, notify }) {
   const [preview, setPreview] = useState(null)
   const [seen, setSeen] = useState(false)
   const [verified, setVerified] = useState(false)
+  // čekací doba po změně už dříve nastavené peněženky (novější server; jinak null)
+  const [waitSrc, setWaitSrc] = useState(w.enable_after || null)
+  const wait = enableAfterOf({ enable_after: waitSrc })
 
   const loadPreview = useCallback(async (curMode) => {
     setPreview(null); setErr(null)
@@ -57,7 +61,9 @@ export default function CryptoWalletModal({ wallet: w, onClose, notify }) {
     setBusy(false)
     if (!r.ok) { setErr(errorText(r.code)); return }
     setKey('')
-    mailOwner(w.asset)
+    // novější server posílá e-mail o změně sám (pozná se podle key_changed v odpovědi) — Velín ho pak neposílá podruhé
+    if (!(r.data && typeof r.data === 'object' && 'key_changed' in r.data)) mailOwner(w.asset)
+    else setWaitSrc(r.data.enable_after || null)
     setStep('verify')
   }
   async function verify() {
@@ -71,6 +77,7 @@ export default function CryptoWalletModal({ wallet: w, onClose, notify }) {
     setBusy(true)
     const r = await enableWallet(w.asset, true)
     setBusy(false)
+    if (!r.ok && r.code === 'cooldown' && r.data?.enable_after) { setWaitSrc(r.data.enable_after); setErr(`Peněženka byla nedávno změněná — minci půjde zapnout nejdřív ${fmtDateTime(r.data.enable_after)}.`); return }
     if (!r.ok) { setErr(errorText(r.code)); return }
     notify('ok', `${a.name}: platba zapnuta.`); onClose()
   }
@@ -126,13 +133,14 @@ export default function CryptoWalletModal({ wallet: w, onClose, notify }) {
               {mode === 'xpub' ? 'Tyto adresy vidím ve své peněžence' : 'Adresa je správná'}
             </label>
           )}
-          {verified && <p style={{ color: '#1a8a18', fontWeight: 700, fontSize: 13 }}>✓ Ověřeno. Minci teď můžete zapnout (zákazníci ji uvidí, až bude zapnutý i přepínač platby kryptoměnou).</p>}
+          {verified && !wait && <p style={{ color: '#1a8a18', fontWeight: 700, fontSize: 13 }}>✓ Ověřeno. Minci teď můžete zapnout (zákazníci ji uvidí, až bude zapnutý i přepínač platby kryptoměnou).</p>}
+          {verified && wait && <p style={{ color: '#b45309', fontWeight: 700, fontSize: 13 }} data-wallet-cooldown={w.asset}>✓ Ověřeno. Protože se peněženka změnila, půjde minci zapnout nejdřív {fmtDateTime(wait)} (24 hodin po změně; o změně odešel e-mail na adresu firmy). Zapnete ji pak v seznamu peněženek.</p>}
           {err && <div className="mt-2" style={{ color: '#dc2626', fontSize: 13, fontWeight: 700 }}>{err}</div>}
           <div className="flex flex-wrap justify-end gap-2 mt-4">
             <Button onClick={() => { setStep('form'); setSeen(false); setVerified(false) }} disabled={busy}>Změnit klíč / adresu</Button>
             <Button onClick={onClose} disabled={busy}>Zavřít</Button>
             {!verified ? <Button green onClick={verify} disabled={busy || !seen}>{busy ? 'Ověřuji…' : 'Potvrdit ověření'}</Button>
-              : <Button green onClick={enable} disabled={busy}>Zapnout minci</Button>}
+              : <Button green onClick={enable} disabled={busy || !!wait}>Zapnout minci</Button>}
           </div>
         </div>
       )}

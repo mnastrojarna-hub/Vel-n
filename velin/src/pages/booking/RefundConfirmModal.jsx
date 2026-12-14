@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import Button from '../../components/ui/Button'
 import Modal from '../../components/ui/Modal'
 import RefundAmountPicker, { refundAmountValid } from './RefundAmountPicker'
+import { useCancelTerms, CancelTermsNote } from '../subscriptions/CancelTerms'
 
 const boxStyle = { padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }
 
@@ -13,7 +14,7 @@ const boxStyle = { padding: '8px 12px', background: '#f1faf7', border: '1px soli
 // P2 (majitel 2026-11-08): částka = CELKOVÁ vratka storna (max. zaplaceno),
 // odejde jen rozdíl proti už vrácenému (BookingDetail.confirmCancelledRefund).
 // onConfirm dostane { amount }.
-export default function RefundConfirmModal({ open, onClose, totalPrice, defaultAmount, saving, error, onConfirm }) {
+export default function RefundConfirmModal({ open, onClose, totalPrice, defaultAmount, saving, error, onConfirm, bookingId = null }) {
   const total = Math.max(0, Math.round(Number(totalPrice) || 0))
   const [refund, setRefund] = useState({ pct: '100', amount: '0' })
   useEffect(() => {
@@ -21,6 +22,7 @@ export default function RefundConfirmModal({ open, onClose, totalPrice, defaultA
     const def = Math.min(total, Math.max(0, Math.round(Number(defaultAmount) || 0))) || total
     setRefund({ pct: total > 0 ? String(Math.round(def / total * 100)) : '0', amount: String(def) })
   }, [open, total, defaultAmount])
+  const terms = useCancelTerms(bookingId, open)
   if (!open) return null
 
   const amountNum = Math.round(Number(refund.amount))
@@ -34,6 +36,7 @@ export default function RefundConfirmModal({ open, onClose, totalPrice, defaultA
       </p>
       <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Výše vratky (zaplaceno {total.toLocaleString('cs-CZ')} Kč)</label>
       <div className="rounded-btn mb-3" style={boxStyle}>
+        <CancelTermsNote terms={terms} className="mb-2" onUse={(pct) => setRefund({ pct: String(pct), amount: String(Math.round(total * pct / 100)) })} />
         <RefundAmountPicker total={total} pct={refund.pct} amount={refund.amount} onChange={setRefund} />
         {!amountValid && (
           <p className="text-sm mt-2" style={{ color: '#dc2626' }}>Částka musí být mezi 0 a {total.toLocaleString('cs-CZ')} Kč.</p>

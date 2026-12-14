@@ -14,6 +14,37 @@ const FIELDS = [
   ['delivery_base_fee', 'Základ dopravy Kč (prázdné = běžný)', 'number'], ['sort_order', 'Pořadí', 'number'],
 ]
 const NULLABLE = ['max_active_count', 'delivery_base_fee']
+// Stejná omezení jako v databázi (subscription_plans CHECK) — ověřují se PŘED uložením, ať obsluha nikdy neuvidí
+// syrovou chybu databáze (R2 nález 13). [min, max, celé číslo]
+const RULES = {
+  monthly_price: [0.01, 1000000, false], max_rental_days: [1, 60, true], pause_days: [0, 120, true], max_future_bookings: [1, 20, true],
+  max_active_count: [0, 100000, true], delivery_km_rate: [0, 100000, false], delivery_base_fee: [0, 1000000, false], sort_order: [-100000, 100000, true],
+}
+const LABEL = Object.fromEntries(FIELDS.map(([k, l]) => [k, l.replace(/ \(.*$/, '')]))
+
+/** Ověření formuláře tarifu → { fields } nebo { error } (česká věta s názvem pole). */
+export function validatePlan(f) {
+  const fields = { staffed_branches: !!f.staffed_branches, is_active: !!f.is_active }
+  for (const [k, , type] of FIELDS) {
+    const v = String(f[k] ?? '').trim()
+    if (v === '') {
+      if (NULLABLE.includes(k)) { fields[k] = null; continue }
+      return { error: `Vyplňte pole „${LABEL[k]}“ — je povinné.` }
+    }
+    if (type !== 'number') { if (v.length > 60) return { error: `Pole „${LABEL[k]}“ je příliš dlouhé (nejvýš 60 znaků).` }; fields[k] = v; continue }
+    const n = Number(v.replace(',', '.'))
+    const [min, max, int] = RULES[k]
+    if (!Number.isFinite(n)) return { error: `Pole „${LABEL[k]}“ musí být číslo.` }
+    if (int && !Number.isInteger(n)) return { error: `Pole „${LABEL[k]}“ musí být celé číslo.` }
+    if (n < min || n > max) return { error: k === 'monthly_price' ? 'Cena za měsíc musí být větší než 0.' : `Pole „${LABEL[k]}“ musí být v rozmezí ${min}–${max}.` }
+    fields[k] = n
+  }
+  let tr
+  try { tr = JSON.parse(f.translations || '{}') } catch { return { error: 'Překlady nejsou platný JSON.' } }
+  if (!tr || typeof tr !== 'object' || Array.isArray(tr)) return { error: 'Překlady musí být objekt JSON ({ … }).' }
+  fields.translations = tr
+  return { fields }
+}
 
 function PlanCard({ plan, isNew, onSaved, annualPct }) {
   const toForm = (p) => ({
@@ -26,16 +57,12 @@ function PlanCard({ plan, isNew, onSaved, annualPct }) {
   const set = (k, v) => setF(x => ({ ...x, [k]: v }))
 
   async function save() {
+    if (busy) return
     const code = f.code.trim().toLowerCase()
     if (!/^[a-z0-9_]{2,30}$/.test(code)) { setMsg({ bad: true, t: 'Kód: 2–30 znaků a–z, 0–9, _.' }); return }
-    const fields = { staffed_branches: f.staffed_branches, is_active: f.is_active }
-    for (const [k, , type] of FIELDS) {
-      const v = f[k].trim()
-      if (v === '') { if (NULLABLE.includes(k)) fields[k] = null; else if (isNew) { setMsg({ bad: true, t: 'Vyplňte všechna povinná pole.' }); return } continue }
-      fields[k] = type === 'number' ? Number(v) : v
-      if (type === 'number' && isNaN(fields[k])) { setMsg({ bad: true, t: 'Neplatné číslo.' }); return }
-    }
-    try { fields.translations = JSON.parse(f.translations || '{}') } catch { setMsg({ bad: true, t: 'Překlady nejsou platný JSON.' }); return }
+    const v = validatePlan(f)
+    if (v.error) { setMsg({ bad: true, t: v.error }); return }
+    const fields = v.fields
     setBusy(true); setMsg(null)
     const r = await savePlan(code, fields)
     setBusy(false)
@@ -78,14 +105,16 @@ export default function SubPlans({ annualPct }) {
   const [plans, setPlans] = useState(null)
   const [error, setError] = useState(null)
   const [adding, setAdding] = useState(false)
-  const load = useCallback(async () => { const r = await listPlans(); if (r.ok) setPlans(r.data || []); else setError(r.code) }, [])
+  const load = useCallback(async () => { const r = await listPlans(); if (r.ok) { setPlans(r.data || []); setError(null) } else setError(errText(r)) }, [])
   useEffect(() => { load() }, [load])
-  if (error) return <Notice tone="bad">Načtení tarifů selhalo: {error}</Notice>
-  if (!plans) return <Spinner />
+  // chyba obnovy po uložení nesmí schovat karty (a rozepsané hodnoty) — jen upozornění s „Zkusit znovu“
+  const errBox = error && <Notice tone="bad">Načtení tarifů se nezdařilo — {error} <button onClick={load} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice>
+  if (!plans) return errBox || <Spinner />
   return (
     <div className="space-y-4">
+      {errBox}
       <Notice>Změna tarifu platí jen pro <strong>nová a obnovená</strong> předplatná — stávající mají svou kopii parametrů (upravíte ji v detailu předplatitele). Ceny bez DPH.</Notice>
-      {plans.map(p => <PlanCard key={p.code + (p.updated_at || '')} plan={p} onSaved={load} annualPct={annualPct} />)}
+      {plans.map(p => <PlanCard key={p.code} plan={p} onSaved={load} annualPct={annualPct} />)}
       {adding ? <PlanCard plan={{ is_active: false, max_future_bookings: 3 }} isNew annualPct={annualPct} onSaved={() => { setAdding(false); load() }} />
         : <Button small onClick={() => setAdding(true)}>+ Přidat tarif</Button>}
     </div>

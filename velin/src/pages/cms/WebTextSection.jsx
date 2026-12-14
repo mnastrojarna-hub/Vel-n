@@ -4,6 +4,7 @@ import { autoTranslate } from '../../lib/autoTranslate'
 import { buildWebUrl } from './WebTextsTab'
 import RichTextEditor from '../../components/ui/RichTextEditor'
 import VideoField from './VideoField'
+import PlainTextField, { missingPlaceholders } from './PlainTextField'
 
 export default function WebTextSection({ section, values, onSaved, pageUrl, webBaseUrl, adminToken, forceOpen }) {
   const [open, setOpen] = useState(!!forceOpen)
@@ -13,6 +14,8 @@ export default function WebTextSection({ section, values, onSaved, pageUrl, webB
     if (forceOpen) setOpen(true)
   }, [forceOpen])
   const filled = section.fields.filter(f => values[f.key]).length
+  // texty bez předvyplnění do databáze (fallback = text z jazykových souborů webu): počet upravených, ne „chybějících“
+  const optional = section.fields.every(f => f.fallback != null && !f.default)
 
   // Zvýrazni první klíč v sekci, ať admin po kliknutí vidí kam se kouká.
   const sectionFocusKey = section.fields[0]?.key
@@ -39,11 +42,12 @@ export default function WebTextSection({ section, values, onSaved, pageUrl, webB
           className="text-xs font-bold rounded-btn shrink-0"
           style={{
             padding: '2px 8px',
-            background: filled === section.fields.length ? '#dcfce7' : '#fef3c7',
-            color: filled === section.fields.length ? '#16a34a' : '#b45309',
+            background: optional ? '#f1f5f9' : filled === section.fields.length ? '#dcfce7' : '#fef3c7',
+            color: optional ? '#475569' : filled === section.fields.length ? '#16a34a' : '#b45309',
           }}
+          title={optional ? 'Počet textů upravených ve Velínu / všech textů sekce' : undefined}
         >
-          {filled}/{section.fields.length}
+          {optional ? `upraveno ${filled}/${section.fields.length}` : `${filled}/${section.fields.length}`}
         </span>
         {sectionUrl && (
           <a
@@ -82,7 +86,9 @@ export default function WebTextSection({ section, values, onSaved, pageUrl, webB
 }
 
 function FieldRow({ field, value, onSaved, fieldUrl, hasToken, adminToken, webBaseUrl }) {
-  const currentVal = value ?? field.default ?? ''
+  // fallback = text z jazykových souborů webu (pole bez předvyplnění do databáze — webTextsSubscription.js)
+  const currentVal = value ?? (field.default || field.fallback || '')
+  const plain = field.type === 'plain'
   const [val, setVal] = useState(currentVal)
   const [saving, setSaving] = useState(false)
   const [translating, setTranslating] = useState(false)
@@ -93,6 +99,27 @@ function FieldRow({ field, value, onSaved, fieldUrl, hasToken, adminToken, webBa
   const [savedVal, setSavedVal] = useState(null) // poslední úspěšně uložená hodnota (pro retry překladu)
   const [saveError, setSaveError] = useState(null) // string s chybou, pokud uložení selhalo (jinak null)
   const changed = val !== currentVal
+  const [restoring, setRestoring] = useState(false)
+  const lostVars = plain ? missingPlaceholders(field.fallback, val) : []
+
+  // Smazání úpravy: řádek z databáze pryč → web se vrátí k textu (a ručním překladům) z jazykových souborů.
+  async function restoreDefault() {
+    if (restoring || saving) return
+    setRestoring(true); setSaveError(null); setTranslateResult(null)
+    const { error } = await supabase.from('cms_variables').delete().eq('key', field.key)
+    setRestoring(false)
+    if (error) { setSaveError(error.message || 'úpravu se nepodařilo smazat'); return }
+    setVal(field.default || field.fallback || '')
+    onSaved?.(field.key, undefined)
+    purgeWebCache()
+  }
+  // Fire-and-forget invalidace cache na webu (supabase.php webtexts + page_cache).
+  function purgeWebCache() {
+    if (!adminToken || !webBaseUrl) return
+    try {
+      fetch(webBaseUrl.replace(/\/$/, '') + '/api/cms-cache-purge', { method: 'POST', headers: { 'X-CMS-Admin-Token': adminToken }, keepalive: true }).catch(() => {})
+    } catch (_) { /* ignore */ }
+  }
 
   // Spustí auto-překlad přes edge fn translate-content a zobrazí výsledek.
   async function runTranslate(id, text) {
@@ -110,6 +137,8 @@ function FieldRow({ field, value, onSaved, fieldUrl, hasToken, adminToken, webBa
   }
 
   async function save() {
+    if (saving || restoring) return
+    if (plain && !val.trim()) { setSaveError('text nesmí být prázdný — pro návrat k původnímu použijte „Vrátit výchozí“'); return }
     setSaving(true)
     setTranslateResult(null)
     setSaveError(null)
@@ -150,18 +179,8 @@ function FieldRow({ field, value, onSaved, fieldUrl, hasToken, adminToken, webBa
     onSaved?.(field.key, val)
     setRowId(id)
     setSavedVal(val)
-    // Fire-and-forget invalidace cache na webu (supabase.php webtexts + page_cache).
-    // Bez tohohle by anonymní návštěvník čekal až 30 min (webtexts TTL) než
-    // by viděl uloženou změnu. Nečekáme na response — selhání je netragické.
-    if (adminToken && webBaseUrl) {
-      try {
-        fetch(webBaseUrl.replace(/\/$/, '') + '/api/cms-cache-purge', {
-          method: 'POST',
-          headers: { 'X-CMS-Admin-Token': adminToken },
-          keepalive: true,
-        }).catch(() => {})
-      } catch (_) { /* ignore */ }
-    }
+    // Bez invalidace by anonymní návštěvník čekal až 30 min (webtexts TTL), než by viděl uloženou změnu.
+    purgeWebCache()
     // Auto-překlad pro web (na pozadí, jen pro non-empty); URL videa se nepřekládá
     if (id && field.type !== 'video') await runTranslate(id, val)
   }
@@ -205,7 +224,9 @@ function FieldRow({ field, value, onSaved, fieldUrl, hasToken, adminToken, webBa
           outline: changed ? '2px solid #f59e0b' : 'none',
           outlineOffset: 2,
         }}>
-          {field.type === 'video' ? (
+          {plain ? (
+            <PlainTextField value={val} onChange={v => { setVal(v); if (saveError) setSaveError(null) }} />
+          ) : field.type === 'video' ? (
             <VideoField
               value={val}
               onChange={v => { setVal(v); if (saveError) setSaveError(null) }}
@@ -229,6 +250,17 @@ function FieldRow({ field, value, onSaved, fieldUrl, hasToken, adminToken, webBa
               style={{ padding: '8px 14px', background: '#74FB71', color: '#1a2e22', border: 'none' }}
             >
               {saving ? '...' : 'Uložit'}
+            </button>
+          )}
+          {lostVars.length > 0 && (
+            <span className="text-xs font-bold" style={{ color: '#b45309' }}>⚠ V textu chybí {lostVars.join(', ')} — web tam dosazuje hodnotu (cenu, datum…).</span>
+          )}
+          {plain && hasValue && !changed && (
+            <button onClick={restoreDefault} disabled={restoring}
+              title="Smaže úpravu z databáze — web znovu použije text a ruční překlady z jazykových souborů"
+              className="rounded-btn text-xs font-extrabold cursor-pointer max-lg:min-h-[36px]"
+              style={{ padding: '4px 10px', background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' }}>
+              {restoring ? '…' : 'Vrátit výchozí'}
             </button>
           )}
           {!changed && saved && !translating && translateResult === null && (

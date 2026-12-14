@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import Button from '../../../components/ui/Button'
-import { ignoreTransaction, loadReview, processRequest, resolveRequest } from './cryptoApi'
+import { ignoreTransaction, loadReview, processRequest, resolveRequest, mailRefundAddressRequest } from './cryptoApi'
+import { hardeningAvailable, resolveNew, reviewActionKnown } from './cryptoHardening'
 import { KIND, errorText, fmtCrypto, fmtCzk, fmtDateTime, reasonText, reqStatusOf, shortTx, txUrl } from './cryptoFormat'
 import { ExtLink, Notice, Pill, Spinner, TargetLink } from './cryptoUi'
 import CryptoNoteDialog from './CryptoNoteDialog'
@@ -15,6 +16,9 @@ export default function CryptoReview({ tick, notify, onChanged }) {
   const [dlg, setDlg] = useState(null)
   const [pairTx, setPairTx] = useState(null)
   const seq = useRef(0)
+  // nová rozhodnutí (přijmout z jiného důvodu, zpracovat znovu) jen když je server umí
+  const [hard, setHard] = useState(false)
+  useEffect(() => { let on = true; hardeningAvailable().then(v => { if (on) setHard(v) }); return () => { on = false } }, [])
 
   const load = useCallback(async () => {
     const my = ++seq.current
@@ -31,15 +35,31 @@ export default function CryptoReview({ tick, notify, onChanged }) {
       accept: { title: 'Přijmout nižší částku', text: `Platba se uzná jako plná (přijato ${fmtCrypto(q.received_crypto, q.asset)} z ${fmtCrypto(q.amount_crypto, q.asset)}) a cíl se potvrdí.`, label: 'Přijmout' },
       refund: { title: 'Založit vratku celé platby', text: `Vrátí se vše přijaté (${fmtCrypto(q.received_crypto, q.asset)}) ve stejné minci. Zákazník zadá adresu; vratka se objeví v záložce Vratky.`, label: 'Založit vratku', required: true, danger: true },
       dismiss: { title: 'Zavřít bez peněz', text: 'Na požadavek nepřišly žádné peníze — zavře se.', label: 'Zavřít', required: true },
+      accept_any: { title: 'Přijmout platbu', text: `Platba se uzná tak, jak přišla (přijato ${fmtCrypto(q.received_crypto, q.asset)} z ${fmtCrypto(q.amount_crypto, q.asset)}), a cíl se potvrdí. Použijte jen když jste důvod zkontrolovali — jinak platbu vraťte.`, label: 'Přijmout', required: true },
+      retry: { title: 'Zpracovat znovu', text: 'Platba se vrátí do zpracování a potvrzení cíle se zkusí znovu stejnými pravidly jako poprvé (nic se nepřijímá navíc).', label: 'Zpracovat znovu' },
       followup_done: { title: 'Přeplatek vyřízen', text: 'Potvrďte, že jste o přeplatku rozhodli (vrátili ho ručně, nebo ho zákazník nechce vrátit).', label: 'Vyřízeno', required: true },
     }[action]
     setDlg({ ...cfg, run: async (note) => {
-      const r = await resolveRequest(q.id, action, note)
+      const isNew = action === 'accept_any' || action === 'retry'
+      const r = isNew ? await resolveNew(q.id, action === 'retry' ? 'retry' : 'accept', note, ['review', 'failed'], action) : await resolveRequest(q.id, action, note)
+      if (!r.ok && r.missing && isNew) { setDlg(null); notify('warn', 'Tuto akci server zatím neumí — bude dostupná po nasazení úprav krypto plateb. Zatím můžete platbu vrátit („Založit vratku“).'); load(); return { ok: true } }
       if (!r.ok) return { ok: false, text: errorText(r.code) }
-      if (action === 'accept') {
+      if (isNew) {
+        const p = await processRequest(q.id)
+        done(p.ok ? (action === 'retry' ? 'Platba znovu zpracována — výsledek vidíte v seznamu.' : 'Platba přijata a potvrzena.')
+          : 'Uloženo — potvrzení cíle provede automatická synchronizace.')
+      } else if (action === 'accept') {
         const p = await processRequest(q.id)
         done(p.ok ? 'Nižší částka přijata a platba potvrzena.' : 'Nižší částka přijata — potvrzení cíle provede automatická synchronizace.')
-      } else done(action === 'refund' ? 'Vratka založena — najdete ji v záložce Vratky.' : 'Uloženo.')
+      } else if (action === 'refund') {
+        // zákazník musí dostat e-mail s odkazem pro zadání adresy — bez něj by vratka čekala donekonečna
+        // novější server posílá e-mail sám (mail_queued) — Velín ho pak neposílá podruhé
+        const queued = r.data?.mail_queued === true
+        const m = !queued && r.data?.refund_id ? await mailRefundAddressRequest(r.data.refund_id) : null
+        done(queued ? 'Vratka založena — zákazníkovi odchází e-mail s odkazem pro zadání adresy. Najdete ji v záložce Vratky.'
+          : m && m.ok && m.data?.mailed ? 'Vratka založena — zákazník dostal e-mail s odkazem pro zadání adresy. Najdete ji v záložce Vratky.'
+          : 'Vratka založena — najdete ji v záložce Vratky. E-mail s žádostí o adresu se zákazníkovi NEODESLAL: adresu si od něj vyžádejte a zadejte ji u vratky („Zadat adresu“).')
+      } else done('Uloženo.')
       return { ok: true }
     } })
   }
@@ -64,6 +84,8 @@ export default function CryptoReview({ tick, notify, onChanged }) {
             {(q.txids || []).map(t => <div key={t}><ExtLink href={txUrl(q.asset, t)}><span className="font-mono">{shortTx(t)}</span> ↗</ExtLink></div>)}
             <div className="flex flex-wrap gap-2 mt-2">
               {q.status === 'review' && q.reason === 'underpaid' && <Button small green onClick={() => act(q, 'accept')}>Přijmout nižší částku</Button>}
+              {['review', 'failed'].includes(q.status) && recv > 0 && !(q.status === 'review' && q.reason === 'underpaid') && hard && reviewActionKnown('accept_any') && <Button small green onClick={() => act(q, 'accept_any')}>Přijmout platbu</Button>}
+              {['review', 'failed'].includes(q.status) && recv > 0 && hard && reviewActionKnown('retry') && <Button small onClick={() => act(q, 'retry')}>Zpracovat znovu</Button>}
               {['review', 'failed'].includes(q.status) && recv > 0 && <Button small onClick={() => act(q, 'refund')}>Založit vratku</Button>}
               {q.status === 'review' && recv === 0 && <Button small onClick={() => act(q, 'dismiss')}>Zavřít bez peněz</Button>}
               {over && <Button small onClick={() => act(q, 'followup_done')}>Přeplatek vyřízen</Button>}

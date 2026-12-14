@@ -6,6 +6,7 @@ import BookingCalendar from './BookingCalendar'
 import BookingMotoSelector from './BookingMotoSelector'
 import BookingMapPicker from './BookingMapPicker'
 import BookingPriceCalc from './BookingPriceCalc'
+import { useCancelTerms } from '../subscriptions/CancelTerms'
 import BookingDeliverySection from './BookingDeliverySection'
 import { isoDate, toDate, fmtDate, fmtCZK, fmtTimeHM, countDays, calcDayBreakdown } from './bookingModifyHelpers'
 import { findFeeExtra, feeAmount } from './DetailTabSections'
@@ -185,6 +186,8 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
     const br = branches.find(b => b.id === selectedMoto?.branch_id)
     return br?.type === SELF_SERVICE_TYPE
   })()
+  // P13 A1/B2: procento vratky při zkrácení podle serveru (předplatitel — storno 100 %); bez RPC null = beze změny
+  const cancelTerms = useCancelTerms(booking?.id, !!open)
   const datesChanged = isoDate(startDate) !== isoDate(origStart) || isoDate(endDate) !== isoDate(origEnd)
   const deliveryChanged = pickupMethod !== origDelivery.pickup || returnMethod !== origDelivery.ret || pickupAddress !== (booking.pickup_address || '') || returnAddress !== (booking.return_address || '') || newDeliveryFee !== origDelivery.fee
   const pickupTimeChanged = effPickupTime !== origPickupTime
@@ -528,7 +531,7 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
         <BookingDeliverySection pickupMethod={pickupMethod} setPickupMethod={setPickupMethod} pickupAddress={pickupAddress} setPickupAddress={setPickupAddress} returnMethod={returnMethod} setReturnMethod={setReturnMethod} returnAddress={returnAddress} setReturnAddress={setReturnAddress} deliveryFee={deliveryFee} setDeliveryFee={setDeliveryFee} setShowMapPicker={setShowMapPicker} />
 
         {/* PRICE CALCULATION */}
-        <BookingPriceCalc newBreakdown={newBreakdown} selectedMoto={selectedMoto} booking={booking} origCalcPrice={origCalcPrice} origPaidPrice={origPaidPrice} origDays={origDays} newCalcPrice={newCalcPrice} newDeliveryFee={newDeliveryFee} extrasCarry={extrasCarry} newTotalPrice={newTotalPrice} priceDiff={priceDiff} days={days} chargeCustomer={chargeCustomer} setChargeCustomer={setChargeCustomer} loyaltyDisc={loyaltyDisc} loyaltyPercent={loyalty.percent} lateDiscount={newLate} />
+        <BookingPriceCalc newBreakdown={newBreakdown} selectedMoto={selectedMoto} booking={booking} origCalcPrice={origCalcPrice} origPaidPrice={origPaidPrice} origDays={origDays} newCalcPrice={newCalcPrice} newDeliveryFee={newDeliveryFee} extrasCarry={extrasCarry} newTotalPrice={newTotalPrice} priceDiff={priceDiff} days={days} chargeCustomer={chargeCustomer} setChargeCustomer={setChargeCustomer} loyaltyDisc={loyaltyDisc} loyaltyPercent={loyalty.percent} lateDiscount={newLate} cancelTerms={origPaid ? cancelTerms : null} />
 
         {/* VLASTNÍ VÝBAVA — rozhoduje o kódu šatny (samoobsluha); velikosti se mění jen v el. protokolu */}
         <div className="mb-5">

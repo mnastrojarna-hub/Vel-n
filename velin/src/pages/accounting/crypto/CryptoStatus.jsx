@@ -65,10 +65,13 @@ export default function CryptoStatus({ overview, now, onChanged }) {
         {assets.filter(a => a.enabled || Number(a.open_requests) > 0).length === 0 && <Sub>Žádné otevřené platby.</Sub>}
         {assets.filter(a => a.enabled || Number(a.open_requests) > 0).map(a => {
           const open = Number(a.open_requests) || 0
-          const gap = a.mode === 'xpub' && open >= 15
+          // novější server posílá skutečný rozestup adres (nejvyšší vydaná − nejvyšší zaplacená); jinak odhad z počtu čekajících
+          const hasGap = a.mode === 'xpub' && a.gap != null
+          const gap = hasGap ? a.gap_warning === true : a.mode === 'xpub' && open >= 15
           return (
             <Sub key={a.asset} tone={gap ? 'warn' : 'mute'}>
               <b>{assetOf(a.asset).name}</b>: {open} čeká{a.mode === 'xpub' ? ` · volných adres ${a.free_addresses ?? '—'}` : ''}
+              {hasGap ? ` · rozestup adres ${a.gap} z 20` : ''}
               {gap ? ' — pozor: peněženka nemusí ukazovat platby za 20 nepoužitými adresami' : ''}
             </Sub>
           )

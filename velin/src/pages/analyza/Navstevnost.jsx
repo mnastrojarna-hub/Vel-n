@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchAllResult } from '../../lib/branchFleet'
 import { isRealizedBooking } from '../../lib/revenueUtils'
+import { withSubCols, isSubBooking } from '../../lib/subBookings'
 import { useTableSort, sortRows } from '../../components/sortableTable'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend, CartesianGrid } from 'recharts'
@@ -102,17 +103,19 @@ export default function Navstevnost() {
   async function loadBiz() {
     try {
       const { from, to } = range()
-      const { data, error: e } = await fetchAllResult(() => supabase
+      const { data, error: e } = await withSubCols(x => fetchAllResult(() => supabase
         .from('bookings')
-        .select('total_price, payment_status, status, booking_source, created_at, is_test')
-        .gte('created_at', from).lte('created_at', to).order('id'))
+        .select('total_price, payment_status, status, booking_source, created_at, is_test' + x)
+        .gte('created_at', from).lte('created_at', to).order('id')))
       if (e) { setBiz(null); return }
-      const acc = { web: { count: 0, paid: 0, revenue: 0 }, app: { count: 0, paid: 0, revenue: 0 } }
+      // výpůjčky z předplatného (0 Kč) se mezi „zaplacené“ ani do tržeb nepočítají — mají vlastní počet (sub)
+      const acc = { web: { count: 0, paid: 0, revenue: 0, sub: 0 }, app: { count: 0, paid: 0, revenue: 0, sub: 0 } }
       for (const b of (data || [])) {
         if (b.is_test === true) continue
         const src = b.booking_source === 'web' ? 'web' : 'app'
         acc[src].count++
-        if (isRealizedBooking(b)) {
+        if (isRealizedBooking(b) && isSubBooking(b)) acc[src].sub++
+        else if (isRealizedBooking(b)) {
           acc[src].paid++
           acc[src].revenue += Number(b.total_price || 0)
         }
@@ -334,10 +337,10 @@ export default function Navstevnost() {
             cookieless, nelze spojit konkrétního návštěvníka s rezervací) — počítá zaplacené web rezervace vůči unikátním návštěvníkům.
           </p>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <KpiTile label="Rezervací (web)" value={biz.web.count.toLocaleString('cs-CZ')} hint={`z toho ${biz.web.paid} zaplacených`} color="#74FB71" />
+            <KpiTile label="Rezervací (web)" value={biz.web.count.toLocaleString('cs-CZ')} hint={`z toho ${biz.web.paid} zaplacených${biz.web.sub ? ` + ${biz.web.sub} z předplatného` : ''}`} color="#74FB71" />
             <KpiTile label="Tržby web" value={Math.round(biz.web.revenue).toLocaleString('cs-CZ') + ' Kč'} hint="zaplacené web rezervace" color="#166534" />
             <KpiTile label="Konverze web" value={(visitors > 0 ? (biz.web.paid / visitors * 100).toFixed(2) : '0') + ' %'} hint="zaplacené web / návštěvníci" color="#4285f4" />
-            <KpiTile label="Rezervací (app)" value={biz.app.count.toLocaleString('cs-CZ')} hint={`z toho ${biz.app.paid} zaplacených`} color="#f97316" />
+            <KpiTile label="Rezervací (app)" value={biz.app.count.toLocaleString('cs-CZ')} hint={`z toho ${biz.app.paid} zaplacených${biz.app.sub ? ` + ${biz.app.sub} z předplatného` : ''}`} color="#f97316" />
             <KpiTile label="Tržby app" value={Math.round(biz.app.revenue).toLocaleString('cs-CZ') + ' Kč'} hint="zaplacené app rezervace" color="#d4a017" />
           </div>
         </div>

@@ -15,6 +15,7 @@ import { PAGE_POBOCKY, PAGE_POBOCKA_MEZNA, PAGE_POBOCKA_NEMCICE } from './webTex
 import { PAGE_UPRAVIT_REZERVACE } from './webTextsUpravit'
 import { PAGE_KOSIK, PAGE_OBJEDNAVKA, PAGE_POTVRZENI } from './webTextsCheckout'
 import { PAGE_LAYOUT } from './webTextsFaq'
+import { PAGE_PREDPLATNE, PAGE_PREDPLATNE_UI, PAGE_CRYPTOPAY } from './webTextsSubscription'
 // Pozn.: PAGE_FAQ byl odstraněn — FAQ má teď vlastní DB-driven UI
 // (FaqSection.jsx → tabulka `faq_items`).
 
@@ -40,6 +41,9 @@ export const WEB_PAGES = [
   PAGE_KOSIK,
   PAGE_OBJEDNAVKA,
   PAGE_POTVRZENI,
+  PAGE_PREDPLATNE,
+  PAGE_PREDPLATNE_UI,
+  PAGE_CRYPTOPAY,
   PAGE_BLOG,
   PAGE_ESHOP,
   PAGE_ESHOP_DETAIL,

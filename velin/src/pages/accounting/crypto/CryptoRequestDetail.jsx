@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react'
 import Modal from '../../../components/ui/Modal'
 import { loadRequest, loadRequestTransactions, loadTarget } from './cryptoApi'
-import { KIND, addrUrl, assetOf, fmtCrypto, fmtCzk, fmtDateTime, fmtRate, reasonText, reqStatusOf, shortTx, txUrl } from './cryptoFormat'
+import { KIND, addrUrl, assetOf, errorText, fmtCrypto, fmtCzk, fmtDateTime, fmtRate, reasonText, reqStatusOf, shortTx, txStatusText, txUrl } from './cryptoFormat'
+import { hardeningAvailable, resolveNew, reviewActionKnown } from './cryptoHardening'
+import CryptoNoteDialog from './CryptoNoteDialog'
+import Button from '../../../components/ui/Button'
 import { CopyBtn, ExtLink, Pill, Spinner, TargetLink } from './cryptoUi'
 
 function Row({ label, children }) {
@@ -19,6 +22,10 @@ export default function CryptoRequestDetail({ id, onClose }) {
   const [txs, setTxs] = useState([])
   const [target, setTarget] = useState(null)
   const [err, setErr] = useState(null)
+  const [hard, setHard] = useState(false)
+  const [ask, setAsk] = useState(false)
+  const [msg, setMsg] = useState(null)
+  const [rev, setRev] = useState(0)
 
   useEffect(() => {
     let on = true
@@ -33,11 +40,24 @@ export default function CryptoRequestDetail({ id, onClose }) {
       setTarget(tg)
     })()
     return () => { on = false }
-  }, [id])
+  }, [id, rev])
+  useEffect(() => { let on = true; hardeningAvailable().then(v => { if (on) setHard(v) }); return () => { on = false } }, [])
+
+  // „Zachyceno“ déle než hodinu a pořád nepotvrzeno → obsluha si platbu může vzít k rozhodnutí (jen když to server umí).
+  const stuck = q && q.status === 'detected' && q.detected_at && Date.now() - Date.parse(q.detected_at) > 3600000
+  async function toReview(note) {
+    const r = await resolveNew(q.id, 'to_review', note, ['detected'])
+    if (!r.ok && !r.missing) return { ok: false, text: errorText(r.code) }
+    setAsk(false)
+    setMsg(r.ok ? 'Platba předána k rozhodnutí — najdete ji v záložce K vyřešení.' : 'Tuto akci server zatím neumí — bude dostupná po nasazení úprav krypto plateb.')
+    setRev(v => v + 1)
+    return { ok: true }
+  }
 
   const a = q ? assetOf(q.asset) : null
   const who = target?.row ? (target.row.customer_name || target.row.profiles?.full_name || target.row.profiles?.email || target.row.customer_email || '') : ''
   return (
+    <>
     <Modal open onClose={onClose} title="Platba kryptoměnou" wide stickyHeader>
       {err ? <p style={{ color: '#dc2626' }}>{err}</p> : !q ? <Spinner /> : (
         <div>
@@ -52,16 +72,23 @@ export default function CryptoRequestDetail({ id, onClose }) {
           {q.paid_at && <Row label="Zaplaceno">{fmtDateTime(q.paid_at)}</Row>}
           {q.followup === 'overpaid' && <Row label="Přeplatek">{q.followup_done_at ? `vyřízeno ${fmtDateTime(q.followup_done_at)}` : 'k rozhodnutí obsluhy (Finance → Krypto → K vyřešení)'}</Row>}
           {q.note && <Row label="Poznámky">{q.note}</Row>}
+          {stuck && hard && reviewActionKnown('to_review') && (
+            <div className="mt-3"><Button small onClick={() => setAsk(true)}>Předat k rozhodnutí obsluhy</Button>
+              <span className="ml-2" style={{ fontSize: 12, color: '#4a6357' }}>Platba je zachycená déle než hodinu a síť ji stále nepotvrdila.</span></div>
+          )}
+          {msg && <div className="mt-2" style={{ fontSize: 13, fontWeight: 700, color: '#1a2e22' }}>{msg}</div>}
           <div className="mt-4 mb-2 text-xs font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Převody ({txs.length})</div>
           {txs.length === 0 ? <p style={{ fontSize: 13, color: '#4a6357' }}>Zatím žádný převod.</p> : txs.map(t => (
             <div key={t.id} className="p-2 mb-1.5 rounded-btn" style={{ background: '#f8fbfa', border: '1px solid #e3efe9', fontSize: 13 }}>
               <b>{fmtCrypto(t.amount, t.asset)}</b> · potvrzení {t.confirmations} · {fmtDateTime(t.block_time || t.first_seen_at)} · <ExtLink href={txUrl(t.asset, t.txid)}><span className="font-mono">{shortTx(t.txid)}</span> ↗</ExtLink>
-              {t.status !== 'matched' && <span style={{ color: '#b45309', fontWeight: 700 }}> · {t.status}</span>}
+              {t.status !== 'matched' && <span style={{ color: '#b45309', fontWeight: 700 }}> · {txStatusText(t.status)}</span>}
               {t.note && <div style={{ color: '#4a6357' }}>{t.note}</div>}
             </div>
           ))}
         </div>
       )}
     </Modal>
+    {ask && <CryptoNoteDialog title="Předat k rozhodnutí obsluhy" text="Platba se přesune do záložky K vyřešení, kde ji můžete přijmout, zpracovat znovu nebo vrátit." confirmLabel="Předat" required onConfirm={toReview} onClose={() => setAsk(false)} />}
+    </>
   )
 }
