@@ -174,9 +174,12 @@ Deno.test('R2-1: odstoupení placené kryptem → skutečná krypto vratka nad o
     eq([opened[0].p_order_id, opened[0].p_amount_czk, d.rows('subscription_refunds')[0].crypto_refund_id], ['o1', 16450, 'cr1'])
     const link = sent.find((m) => m.template_slug === 'crypto_refund_address') as Row
     eq(String((link.template_vars as Row).refund_url).includes('/vratka-krypto?t=tok123'), true)
-    // pozdní platba kryptem, kterou nejde přijmout (late_refund) → stejná cesta; už založená vratka se nezakládá znovu
-    const e2 = { id: 9, subscription_id: 's1', type: 'late_refund', data: { refund_id: 'r1', amount: 16450 } }
+    // pozdní platba kryptem, kterou nejde přijmout (late_payment_refund) → stejná cesta; opakování nezaloží druhou vratku
+    d.rows('subscription_refunds').push({ id: 'r2', subscription_id: 's1', amount: 16450, method: 'crypto', status: 'pending', reason: 'late_payment', note: 'sub_ended', order_id: 'o1' })
+    const e2 = { id: 9, subscription_id: 's1', type: 'late_payment_refund', data: { refund_id: 'r2', amount: 16450 }, created_at: '2027-01-01T00:00:00Z' }
+    eq(await dispatch(await makeCtx(d, null, d.rows('subscriptions')[0], {}, e2, null), e2), 'ok')
+    eq([opened.length, d.rows('subscription_refunds')[1].crypto_refund_id, sent.some((m) => String(m.subject || '').includes('nešlo použít'))], [2, 'cr1', true])
     await dispatch(await makeCtx(d, null, d.rows('subscriptions')[0], {}, e2, null), e2)
-    eq(opened.length, 1, 'crypto_refund_id už je → podruhé se nezakládá')
+    eq(opened.length, 2, 'crypto_refund_id už je → podruhé se nezakládá')
   } finally { restore() }
 })

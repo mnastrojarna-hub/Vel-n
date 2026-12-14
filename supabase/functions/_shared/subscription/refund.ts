@@ -64,7 +64,11 @@ export async function refundCardRow(sb: Sb, stripe: StripeLike, refund: Row, inv
 export async function loadRefund(sb: Sb, id: string | null | undefined): Promise<Row | null> {
   if (!id) return null
   try {
-    const { data } = await sb.from('subscription_refunds').select('id, subscription_id, amount, method, status, reason, order_id, note').eq('id', id).maybeSingle()
+    const cols = 'id, subscription_id, amount, method, status, reason, order_id, note'
+    // crypto_refund_id (R2 nález 1) = krypto vratka už založená → podruhé se nezakládá; starší SQL sloupec nemá
+    const full = await sb.from('subscription_refunds').select(cols + ', crypto_refund_id').eq('id', id).maybeSingle()
+    if (!full.error) return (full.data as Row | null) ?? null
+    const { data } = await sb.from('subscription_refunds').select(cols).eq('id', id).maybeSingle()
     return (data as Row | null) ?? null
   } catch { return null }
 }

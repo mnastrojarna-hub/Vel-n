@@ -234,3 +234,77 @@ F-APP8. `process-payment` `type:'extension'`: u výpůjčky z předplatného app
 F-APP9. Edge `crypto-payment {action:'cancel', request_id}` → `{success:true}` | `{success:false, error, status}`
     — appka jím ruší čekající krypto požadavek (i objednávky předplatného před platbou kartou, R2 nález 8b);
     `not_found` a stav `cancelled` / `expired` bere jako zrušeno.
+
+### F-edge (doplnil agent edge funkcí, kolo 2, 2026-12-14)
+Co edge volá / čte nad rámec oddílů C a E. Chybí-li funkce / sloupec / událost, edge se chová jako dosud
+(detekce chybějící funkce = nic se nezapíše, obsluha dostane upozornění tam, kde jde o peníze).
+
+FE1. `subscription_card_lost(p_id uuid, p_stripe_subscription text, p_reason text) → {success}` — Stripe
+    předplatné zaniklo MIMO MotoGo24 (zrušení ve Stripe, vyčerpané pokusy; naše zastavení nese `mg_stop` a sem
+    nejde). SQL má: vynulovat vazbu karty (`stripe_subscription_id`, `next_pay_channel`), zapsat událost
+    `card_lost` (e-mail zákazníkovi „zadejte kartu znovu“ zatím nemá šablonu — obsluha dostává upozornění z edge),
+    nezaplacené splátky dál hlídá tick. Volá `webhook-receiver` u `customer.subscription.deleted`.
+FE2. `subscription_payment_reversed(p_id uuid, p_stripe_invoice_id text, p_kind text, p_amount numeric,
+    p_ref text) → {success, …}` — `p_kind` = `refund` (vratka provedená ve Stripe mimo systém) | `dispute`
+    (chargeback); `p_ref` = id vratky / reklamace ve Stripe (idempotence). Očekávání: platbu označit jako vrácenou,
+    založit pohledávku / pozastavit předplatné. Volá `webhook-receiver` u `charge.refunded` (jen vratka bez naší
+    značky `metadata.type='subscription_refund'`) a `charge.dispute.created`.
+FE3. `subscription_bind_card` — musí být idempotentní (volá se z `checkout.session.completed` I z prvního dokladu
+    nového Stripe předplatného, v libovolném pořadí); opakování smí vrátit `{success:true}` nebo `{already:true}`.
+    Totéž volání slouží akci `rebind_card` (měsíční předplatné, kterému zaniklo Stripe předplatné → nová vazba).
+    Jiná odpověď = odmítnutí: edge nové Stripe předplatné zastaví a případnou strženou částku vrátí.
+FE4. Události `subscription_events`, které `subscription-cron` zpracuje navíc: `revived`
+    `{amount, new_period: bool, difference?, order_id?}` (e-mail `subscription_revived` + upozornění obsluze; SQL
+    při `revived` NEPOSÍLÁ zároveň `payment_*` s `notify`, jinak přijdou dva e-maily), `switch_monthly_request`
+    (alias `billing_set` s `data.needs_card:true`) → e-mail `subscription_switch_monthly`, `renewal_unstop`
+    (aliasy `renewal_resume`, `unschedule`) → zrušení naplánovaného konce Stripe předplatného, `resend_contract`
+    / `resend_confirmation` / `resend_payment_request` (E3), `late_payment_refund` `{refund_id}`,
+    `order_paid_failed` `{order_id, error}` (jen obsluha), `staff_alert` `{subject, key}` s `dedupe 'alert:<klíč>'`
+    (zapisuje edge přes `_sub_event` kvůli jednomu upozornění na věc; `notify` musí být `false`).
+FE5. Vyhrazené klíče v `subscription_events.data` (zapisuje `subscription-cron`, SQL je nesmí přepisovat ani
+    mazat): `claimed_at`, `claimed_by` (zábor události během; starší 10 min propadá), `next_try_at` (odklad /
+    odstup po chybě), `mailed[]` (slugy už odeslaných e-mailů události), `attempts`, `last_error` (ty dva píše
+    `subscription_events_mark(p_ids, p_error)`; po 5 pokusech edge událost uzavře a upozorní obsluhu).
+FE6. `get_my_subscription.can_switch_monthly` — přítomnost klíče bere edge jako znamení, že SQL P13 je nasazené;
+    bez něj `switch_monthly` odpoví 503 `subscription_unavailable`.
+FE7. `subscription_create_order(p_id, p_purpose, p_plan, p_payment_method)` — edge posílá i `'card'` (jednorázová
+    platba objednávky kartou; odmítne-li SQL `invalid_input`, založí objednávku jako `'bank'` a způsob platby přepíše
+    při otevření Checkoutu); převod / krypto musí jít i u předplatného placeného kartou (B5); předplatné, které už
+    neběží, s účelem `renewal` / `installments` / `accelerated` = obnova pozdní platbou (F-web F2) — nejde-li,
+    `{success:false, error:'sub_not_revived', code:<důvod>}`. Znovupoužitá objednávka: `reused:true`.
+FE8. Tick nesmí ukončit předplatné s `next_pay_channel='card'` dřív než 3 dny po `ends_at` (Stripe strhává první
+    splátku nového období až první den po konci; při přetočení se `stripe_subscription_id` stává id nového Stripe
+    předplatného — to staré má `mg_stop:'scheduled_end'`).
+FE9. `subscription_refunds.crypto_refund_id` zapisuje edge (service role) po založení krypto vratky
+    (`crypto_refund_open(p_booking_id, p_order_id, p_credit_note_id, p_amount_czk)` nad objednávkou zaplacenou
+    kryptem) — u odstoupení i u platby, kterou nešlo přijmout; řádek s vyplněným id se podruhé nezakládá.
+FE10. Šablony dokumentů (`sql-navrhy/p17_smlouvy.sql`): `subscription_contract` (bloky `data-only="monthly"` /
+    `data-only="annual"`; edge zkouší i `subscription_contract_<billing>`), `subscription_amendment`,
+    `rental_contract_subscription_note` (rámeček „hrazeno předplatným“ v nájemní smlouvě a předávacím protokolu;
+    proměnné `sub_plan_name, sub_number, sub_covered_days, sub_extra_days, sub_extra_price, delivery_fee,
+    extras_price, total_price`; šablona nájemní smlouvy ho může umístit proměnnou `{{subscription_note}}`, jinak
+    jde za první nadpis). Chybí-li šablona, edge použije vestavěnou kopii téhož textu. E-maily
+    (`sql-navrhy/p16b_email_templates_2.sql`): `subscription_revived`, `subscription_switch_monthly`.
+FE11. `confirm_payment` → `{success:false, error:'sub_not_revived', code, refund_dispatched}` u zrušené výpůjčky
+    z předplatného: edge uloží PaymentIntent a vratku celé částky vyžádá znovu přes `process-refund`
+    (`reason:'subscription_late_payment'`, `source:'subscription'`); `process-refund` stejnou částku do 15 min
+    nezdvojí. Klient dostane 409 `{success:false, error:'sub_not_revived', code:'sub_not_revived', reason:<code>,
+    booking_id, refund_dispatched}`.
+FE12. `process-refund` u rezervace potvrzené předplatným za 0 Kč, ke které nic nepřišlo: 200 `{success:true,
+    code:'subscription_nothing_paid', amount:0, refund_amount:0, credit_note_id:null, no_refund:true}` (žádný
+    dobropis ani vratka). Storno e-mail čte `bookings.modification_history[].free_cancel:true` (A1).
+FE13. `submit-handover-protocol` `mode:'kiosk_prefill'` (i `mode:'kiosk'`, když `_is_self_service_delivery(
+    p_booking_id)` vrátí `true`): zapíše jen `bookings.handover_prefill` `{form:{checks, damage, notes, mileage,
+    accessories, moto_equipment?}, mileage, signed_at, by:'kiosk', device_id}` + `handover_prefilled_at`; odpověď
+    `{success:true, prefilled:true}` nebo `{success:true, already_filled:true, prefilled:true}`. Podpis se
+    v tom případě nevyžaduje.
+FE14. Akce `subscription-checkout` navíc k oddílu B: `rebind_card` (měsíční předplatné bez živého Stripe
+    předplatného → Checkout pro novou kartu; odmítnutí `sub_none`, `wrong_status`, `not_monthly`, `card_active`)
+    a `order_status {order_id}` → `{success, order_id, order_number, purpose, amount, payment_status,
+    state:'pending'|'applied'|'revived'|'not_revived'|'unknown'|'cancelled', revived}`; `not_revived` = 409
+    `{success:false, error:'sub_not_revived', code:'sub_not_revived', reason, state, refund:true}`. Každé odmítnutí
+    `subscription-checkout` nese kód v `error` i `code`.
+FE15. Stripe metadata, podle kterých edge rozhoduje (nikdo jiný je nesmí přepisovat): předplatné `mg_sub_id`,
+    `mg_number`, `mg_purpose` (`switch_monthly` | `rebind_card`), `mg_switch_period`, `mg_prev_sub`, `mg_stop`,
+    `mg_next`, `mg_renewed`; doklad `mg_upgrade` (doplatek vyššího tarifu), `mg_oob` (srovnáno platbou mimo
+    Stripe), `mg_amount`; vratka `type:'subscription_refund'`.
