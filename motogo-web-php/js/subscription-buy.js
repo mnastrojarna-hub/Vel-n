@@ -88,7 +88,7 @@
     pre.then(function (ok) {
       if (!ok) { S.busy(btn, false); return fail(S.t('e_generic')); }
       return S.edge('subscription-checkout', {
-        plan: st.plan, billing: st.billing, pay_method: pick.method, asset: pick.asset || undefined, source: 'web', locale: S.cfg.lang || 'cs',
+        action: 'buy', plan: st.plan, billing: st.billing, pay_method: pick.method, asset: pick.asset || undefined, source: 'web', locale: S.cfg.lang || 'cs',
         consents: { contract: true, vop: true, terms: true, early_start: !!q('c_early').checked, monthly_card: !an },
         origin: w.location.origin, success_url: w.location.origin + '/moje-predplatne?vitejte=1', cancel_url: w.location.href
       }).then(function (x) {

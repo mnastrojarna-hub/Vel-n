@@ -30,7 +30,7 @@
   /* Odpověď edge / process-payment → přesměrování; true = vyřízeno. */
   S.payDone = function (x, pick) {
     if (!x) return false;
-    var url = x.checkout_url || x.url || x.portal_url;
+    var url = x.checkout_url || x.pay_url || x.url || x.portal_url;
     if (url) return go(url);
     if (x.pay_method === 'bank' && x.confirm_url) {
       try { sessionStorage.setItem('mg_bq_order_' + x.order_id, x.order_number || ''); } catch (e) {}

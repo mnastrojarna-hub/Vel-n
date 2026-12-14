@@ -116,12 +116,13 @@
     }
     function pay(btn) {
       var v = lastV, x = lastX, amt = Number(x.net_diff != null ? x.net_diff : x.net) || 0;
-      var change = { p_new_start: v.start, p_new_end: v.end, p_new_moto_id: v.moto !== b.moto_id ? v.moto : null,
-        new_total: x.new_total, payment_type: 'subscription_extra' };
-      if (x.mode) { change.swap = true; change.p_swap_date = v.swap || min; }
+      /* kontrakt process-payment (sub-extra.ts): jen _sub_change {s,e,m} nebo _sub_swap {m,d} — částku určí server */
+      var change = (active && v.moto && v.moto !== b.moto_id)
+        ? { _sub_swap: { m: v.moto, d: v.swap || min } }
+        : { _sub_change: { s: v.start !== st ? v.start : null, e: v.end !== en ? v.end : null, m: v.moto !== b.moto_id ? v.moto : null } };
       S.busy(btn, true, S.t('working'));
       S.edge('process-payment', {
-        type: 'extension', mode: 'checkout', booking_id: b.id, amount: amt, payment_type: 'subscription_extra', change: change,
+        type: 'subscription_extra', mode: 'checkout', booking_id: b.id, amount: amt, change: change,
         success_url: location.origin + '/upravit-rezervaci?paid_booking=' + b.id,
         cancel_url: location.origin + '/upravit-rezervaci?edit_booking=' + b.id + '&edit_tab=extend'
       }).then(function (j) {

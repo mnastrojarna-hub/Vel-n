@@ -42,7 +42,6 @@
       else info = S.t('a_renew_off', { date: S.date(m.ends_at) });
       var b = btn('renew', S.t(m.auto_renew ? 'b_renew_off' : 'b_renew_on'), m.auto_renew ? 'btndark' : 'btngreen-small');
       if (rn.will_renew && m.pay_channel !== 'card' && !rn.paid_at) b += ' ' + btn('payyear', S.t('b_pay_year'));
-      if (m.billing === 'annual' && m.pay_channel !== 'card' && rn.sales_active) b += ' ' + btn('monthly', S.t('b_to_monthly'), 'btndark');
       h += card('sub-renew', S.t('a_renew_title'), S.t('m_auto_renew') + ': ' + S.t(m.auto_renew ? 'yes' : 'no') + '. ' + info, b);
     }
     if (m.pay_channel === 'card' && ['active', 'suspended', 'defaulted'].indexOf(m.status) >= 0) {
@@ -60,7 +59,7 @@
 
   function edgeAct(action, extra, b) {
     S.busy(b, true, S.t('working'));
-    return S.edge('subscription-manage', Object.assign({ action: action, source: 'web', locale: S.cfg.lang || 'cs', origin: w.location.origin,
+    return S.edge('subscription-checkout', Object.assign({ action: action, source: 'web', locale: S.cfg.lang || 'cs', origin: w.location.origin,
       return_url: w.location.origin + '/moje-predplatne', success_url: w.location.origin + '/moje-predplatne?vitejte=1', cancel_url: w.location.href }, extra || {}))
       .then(function (x) {
         if (S.payDone(x, null)) return;
@@ -108,12 +107,11 @@
       if (a === 'renew') return confirmRpc('subscription_set_auto_renew', { p_on: !m.auto_renew, p_confirm: false }, S.t('a_renew_title'), b);
       if (a === 'nextplan') return confirmRpc('subscription_set_next_plan', { p_plan: f('np'), p_billing: f('nb'), p_confirm: false }, S.t('a_next_title'), b);
       if (a === 'portal') return edgeAct('portal', {}, b);
-      if (a === 'paydue') return edgeAct('pay_due', {}, b);
-      if (a === 'monthly') return edgeAct('switch_to_monthly', {}, b);
+      if (a === 'paydue') return edgeAct('pay', { pay_method: 'card', purpose: 'installments' }, b);
       if (a === 'payyear') return payPanel(sec, S.t('b_continue_pay'), function (pick, g) { S.orderAndPay(m.id, 'renewal', null, pick, g); });
       if (a === 'payacc') {
         return payPanel(sec, S.t('b_continue_pay'), function (pick, g) {
-          if (pick.method === 'card' && m.pay_channel === 'card') return edgeAct('pay_accelerated', {}, g);
+          if (pick.method === 'card' && m.pay_channel === 'card') return edgeAct('pay', { pay_method: 'card', purpose: 'accelerated' }, g);
           S.orderAndPay(m.id, 'accelerated', null, pick, g);
         });
       }
