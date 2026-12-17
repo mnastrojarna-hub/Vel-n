@@ -51,7 +51,9 @@
       '<p class="sub-note">' + esc(S.t('c_early_note', { first: wd + 1 })) + '</p>' +
       (an ? '' : '<label class="sub-check"><input type="checkbox" name="c_card"> <span>' + esc(S.t('c_card', { price: S.money(p.monthly_price), months: o.period_months || 12 })) + '</span></label>') +
       '<h3>' + esc(S.t('pay_title')) + '</h3>' + (an ? '<div data-paywrap></div>' : '<p class="sub-note">' + esc(S.t('pay_monthly_card')) + '</p>') +
-      '<p class="sub-err" data-err hidden></p><p class="sub-total">' + esc(S.t('buy_total', { price: S.money(an ? p.annual_price : p.monthly_price) })) + '</p>' +
+      '<p class="sub-err" data-err hidden></p>' +
+      /* slevový kód / poukaz (js/subscription-discount.js) — pole jen když ho server umí; částky pak počítá server */
+      (S.dc ? S.dc.html(o) : '<p class="sub-total">' + esc(S.t('buy_total', { price: S.money(an ? p.annual_price : p.monthly_price) })) + '</p>') +
       '<button type="button" class="btn btngreen" data-submit>' + esc(S.t('buy_submit')) + '</button></section>';
   }
   function render() {
@@ -69,7 +71,10 @@
       });
     });
     root.querySelector('[data-submit]').addEventListener('click', submit);
+    if (S.dc) S.dc.mount(root, { plan: plan, billing: function () { return st.billing; }, method: function () { return st.billing === 'annual' ? S.payPicked().method : 'card'; } });
   }
+  /* jiný způsob platby (karta má nejnižší částku 15 Kč, převod ne) → sleva se přepočítá */
+  root.addEventListener('change', function (ev) { if (S.dc && ev.target.closest && ev.target.closest('[data-sub-pay]')) S.dc.requote(); });
   function fail(text) {
     var e = root.querySelector('[data-err]');
     if (e) { e.textContent = text; e.hidden = false; try { e.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (x) {} }
@@ -82,6 +87,8 @@
     if (idr.error) return fail(idr.error);
     if (!q('c_contract').checked) return fail(S.t('buy_err_contract'));
     if (!an && !(q('c_card') && q('c_card').checked)) return fail(S.t('buy_err_card'));
+    if (S.dc && !S.dc.ready()) return fail(S.t('dc_wait'));
+    var codes = S.dc ? S.dc.list() : [];
     var patch = idr.patch;
     if (st.needDob) {
       var v = q('dob') && q('dob').value;
@@ -101,14 +108,18 @@
       if (patch.date_of_birth) st.needDob = false;
       return S.edge('subscription-checkout', {
         action: 'buy', plan: st.plan, billing: st.billing, pay_method: pick.method, asset: pick.asset || undefined, source: 'web', locale: S.cfg.lang || 'cs',
+        codes: codes.length ? codes : undefined,
         consents: { contract: true, terms: true, early_start: !!q('c_early').checked, monthly_card: !an },
         origin: w.location.origin, success_url: w.location.origin + '/moje-predplatne?vitejte=1', cancel_url: w.location.href
       }).then(function (x) {
+        /* sleva pokryla celou roční cenu → předplatné běží hned, nic se neplatí */
+        if (x && x.success && x.free) { w.location.href = '/moje-predplatne?vitejte=1'; return; }
         if (S.payDone(x, pick, btn)) return;
         if (x && x.success && (x.subscription_id || x.paid)) { w.location.href = '/moje-predplatne?vitejte=1'; return; }
         S.busy(btn, false);
         var c = S.code(x);
         if (c === 'auth_required') return S.refusalDialog(x, 'manage');
+        if (S.dc && S.dc.refuse(x)) return;
         if (pick.method === 'crypto' && w.MGCryptoPay && w.MGCryptoPay.isUnavailable(x)) { w.MGCryptoPay.pickCard('sub-pay', d); return fail(w.MGCryptoPay.errText(x)); }
         if (c === 'method_unavailable' && w.MGBankQR) w.MGBankQR.pickCard('sub-pay', d);
         fail(S.T['e_' + c] != null ? S.msg(x) : S.payErr(x));
@@ -150,7 +161,14 @@
         return;
       }
       render();
-      if (mine && mine.status === 'pending') root.insertAdjacentHTML('afterbegin', '<p class="sub-note">' + esc(S.t('buy_pending_note')) + '</p>');
+      if (mine && mine.status === 'pending') {
+        root.insertAdjacentHTML('afterbegin', '<p class="sub-note" data-pending-note>' + esc(S.t('buy_pending_note')) + ' ' + (S.cancelPendingHtml ? S.cancelPendingHtml(mine) : '') + '</p>');
+        /* zrušená nezaplacená objednávka → zákazník zůstává u výběru tarifu na této stránce */
+        if (S.cancelPendingBind) S.cancelPendingBind(root, mine, function () {
+          var n = root.querySelector('[data-pending-note]');
+          if (n) { n.className = 'sub-ok'; n.setAttribute('role', 'status'); n.textContent = S.t('cp_done'); try { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }
+        });
+      }
     });
   });
 })(window, document);
