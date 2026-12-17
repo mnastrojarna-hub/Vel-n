@@ -2,8 +2,10 @@
 // `P12b_sql_api_rpc.md`. Čisté třídy bez Flutteru (testy). Rozbor je
 // tolerantní: chybějící pole = výchozí hodnota, nikdy výjimka.
 
+import 'sub_discount_models.dart';
 import 'subscription_last.dart';
 
+export 'sub_discount_models.dart';
 export 'subscription_last.dart';
 
 num? _num(Object? v) => v is num ? v : (v is String ? num.tryParse(v) : null);
@@ -121,6 +123,10 @@ class SubOffer {
   final int overdueGraceDays;
   final int switchGraceDays;
 
+  /// Koupě přijímá slevový kód / dárkový poukaz (`discount_codes`, 20261218e);
+  /// bez něj se pole pro kód neukáže (starší server).
+  final bool discountCodes;
+
   /// Klíče, které server v nabídce skutečně poslal ([has]).
   final Set<String> keys;
   const SubOffer({
@@ -137,6 +143,7 @@ class SubOffer {
     this.renewalChargeDaysBefore = 3,
     this.overdueGraceDays = 3,
     this.switchGraceDays = 3,
+    this.discountCodes = false,
     this.keys = const {},
   });
 
@@ -167,6 +174,7 @@ class SubOffer {
       renewalChargeDaysBefore: _int(j['renewal_charge_days_before'], 3),
       overdueGraceDays: _int(j['overdue_grace_days'], 3),
       switchGraceDays: _int(j['switch_grace_days'], 3),
+      discountCodes: j['discount_codes'] == true,
       keys: j.keys.toSet(),
       plans: [
         for (final p in (j['plans'] is List ? j['plans'] as List : const []))
@@ -252,6 +260,12 @@ class MySubscription {
   /// Nezaplacenou objednávku jde zrušit (server ji nabízí
   /// `can_cancel_pending`; bez něj se tlačítko neukáže).
   final bool canCancelPending;
+  /// Sleva z kódu / poukazu z koupě (`discount`); null = bez slevy / starší server.
+  final SubMyDiscount? discount;
+  /// Skutečná částka příští splátky (`next_installment_amount`, po slevě).
+  final num? nextInstallmentAmount;
+  /// Kolik se platí při dokončení nezaplacené objednávky (`first_due`).
+  final num? firstDue;
   /// Poslední neběžící předplatné a co s ním jde udělat (`last{…}`).
   final SubLast? last;
 
@@ -306,6 +320,9 @@ class MySubscription {
     this.needsCard = false,
     this.adminSuspended = false,
     this.canCancelPending = false,
+    this.discount,
+    this.nextInstallmentAmount,
+    this.firstDue,
     this.last,
   });
 
@@ -377,6 +394,9 @@ class MySubscription {
       needsCard: j['needs_card'] == true,
       adminSuspended: j['admin_suspended'] == true,
       canCancelPending: j['can_cancel_pending'] == true,
+      discount: SubMyDiscount.fromJson(j['discount']),
+      nextInstallmentAmount: _num(j['next_installment_amount']),
+      firstDue: _num(j['first_due']),
     );
   }
 

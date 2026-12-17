@@ -9,6 +9,8 @@ import '../auth/auth_provider.dart' show profileProvider;
 import '../../core/v2/icons/mg_icon.dart';
 import '../../core/v2/tokens/mg_colors.dart';
 import '../payment/crypto/crypto_provider.dart' show cryptoOffered;
+import 'sub_discount_ctrl.dart';
+import 'sub_discount_section.dart';
 import 'sub_identity.dart';
 import 'sub_pay.dart';
 import 'sub_pay_methods.dart';
@@ -33,7 +35,7 @@ class SubscriptionCheckoutScreen extends ConsumerStatefulWidget {
   ConsumerState<SubscriptionCheckoutScreen> createState() => _CheckoutState();
 }
 
-class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
+class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> with SubDiscountCtrl {
   late String _billing = widget.args?.billing ?? 'monthly';
   String _method = 'card';
   bool _contract = false;
@@ -44,6 +46,13 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
   DateTime? _dob;
 
   bool get _monthly => _billing == 'monthly';
+
+  @override
+  String get dcPlan => widget.args?.plan ?? '';
+  @override
+  String get dcBilling => _billing;
+  @override
+  String get dcChannel => !_monthly && _method == 'crypto' ? 'crypto' : 'card';
 
   @override
   void initState() {
@@ -66,7 +75,7 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
   }
 
   bool get _ready =>
-      _contract && (!_monthly || _recurring) && (!_needDob || _dob != null) && _identityOk && !_busy;
+      _contract && (!_monthly || _recurring) && (!_needDob || _dob != null) && _identityOk && !_busy && dcReady;
 
   Future<void> _pickDob() async {
     final now = DateTime.now();
@@ -109,21 +118,28 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
     if (ref.read(profileProvider).valueOrNull?['date_of_birth'] == null && !await _saveDob(plan)) return idle();
     if (!mounted) return;
 
-    if (_method == 'crypto' && !_monthly) {
-      final asset = await subPickAsset(context, ref, plan.annualPrice);
+    // Kódy jen když je zákazník zadal (spec §3); částka po slevě ze serveru.
+    final codes = dcCodes;
+    final due = dcLive?.firstAmount;
+    if (_method == 'crypto' && !_monthly && (due == null || due > 0)) {
+      final asset = await subPickAsset(context, ref, due ?? plan.annualPrice);
       if (asset == null || !mounted) return idle();
       final r = await SubscriptionApi.checkout(
-          plan: plan.code, billing: 'annual', payMethod: 'crypto', asset: asset.code, locale: lang, earlyStart: _early);
+          plan: plan.code, billing: 'annual', payMethod: 'crypto', asset: asset.code, locale: lang, earlyStart: _early, codes: codes);
       if (!mounted) return;
       idle();
+      if (dcBuyRefused(r)) return;
       await subPayCrypto(context, ref, r, asset, title: title, onRetry: () => _pay(plan));
       if (mounted && r.success) setState(() => _sent = true);
       return;
     }
+    // Sleva pokryje celou roční cenu → server předplatné rovnou zapne
+    // (`free:true`, bez platby); kartu nabízí i místo krypta.
     final r = await SubscriptionApi.checkout(
-        plan: plan.code, billing: _billing, payMethod: 'card', locale: lang, earlyStart: _early);
+        plan: plan.code, billing: _billing, payMethod: 'card', locale: lang, earlyStart: _early, codes: codes);
     if (!mounted) return;
     idle();
+    if (dcBuyRefused(r)) return;
     // Stránka Stripe se otevřela → čekáme na výsledek ze serveru; neotevřela
     // se / server odmítl → zůstává objednávka s možností zkusit znovu.
     final opened = await subFinishCard(context, ref, r, onRetry: () => _pay(plan));
@@ -189,7 +205,7 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
       dock: SubPrimaryButton(
         key: const ValueKey('sub-checkout-pay'),
         label: tr.tr('subCheckoutPay'),
-        price: Money.czk(_monthly ? plan.monthlyPrice : plan.annualPrice),
+        price: Money.czk(dcLive?.firstAmount ?? (_monthly ? plan.monthlyPrice : plan.annualPrice)),
         onDark: true,
         busy: _busy,
         onTap: _ready ? () => _pay(plan) : null,
@@ -220,10 +236,13 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
                 'annual': tr.trArgs('subAnnual', {'pct': offer.annualDiscountPct}),
               },
               value: _billing,
-              onChanged: (v) => setState(() {
-                _billing = v;
-                if (v == 'monthly') _method = 'card';
-              }),
+              onChanged: (v) {
+                setState(() {
+                  _billing = v;
+                  if (v == 'monthly') _method = 'card';
+                });
+                dcRequote();
+              },
             ),
             const SizedBox(height: 10),
             SubParamLine(icon: MgIcons.calendarCheck, label: tr.tr('subParamMaxDays'), value: subDaysLabel(tr, plan.maxRentalDays)),
@@ -232,6 +251,17 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
             SubParamLine(icon: MgIcons.truck, label: tr.tr('subParamDelivery'), value: subDeliveryLabel(tr, plan)),
           ]),
         ),
+        if (offer.discountCodes)
+          SubCodeCard(
+            codes: dcCodes,
+            quote: dcLive,
+            busy: dcBusy,
+            error: dcError,
+            months: offer.periodMonths,
+            onApply: dcApply,
+            onRemove: dcRemove,
+            onRetry: dcRequote,
+          ),
         SubCard(
           key: const ValueKey('sub-precontract'),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -261,7 +291,10 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
               SubChoice<String>(
                 options: {'card': tr.tr('subPayCard'), if (crypto) 'crypto': tr.tr('cryptoPayRow')},
                 value: crypto ? _method : 'card',
-                onChanged: (v) => setState(() => _method = v),
+                onChanged: (v) {
+                  setState(() => _method = v);
+                  dcRequote();
+                },
               ),
               const SizedBox(height: 8),
               SubSecondaryButton(

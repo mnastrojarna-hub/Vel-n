@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../../core/router.dart' show MotoGoBackNav, Routes;
+import 'sub_discount_section.dart';
 import 'sub_info_blocks.dart';
 import 'sub_pay.dart';
 import 'sub_pending.dart';
@@ -87,7 +88,14 @@ class SubscriptionManageScreen extends ConsumerWidget {
                     ? tr.trArgs('subPerYear', {'price': Money.czk(s.pricePeriod)})
                     : tr.trArgs('subPerMonth', {'price': Money.czk(s.monthlyPrice)})),
             if (!s.isPending || s.paidUntil != null) SubRow(tr.tr('subPaidUntil'), subDate(s.paidUntil)),
-            if (s.nextInstallmentDate != null) SubRow(tr.tr('subNextInstallment'), subDate(s.nextInstallmentDate)),
+            // Skutečná příští splátka (po slevě z kódu) — `next_installment_amount`.
+            if (s.nextInstallmentDate != null)
+              SubRow(
+                  tr.tr('subNextInstallment'),
+                  s.nextInstallmentAmount == null
+                      ? subDate(s.nextInstallmentDate)
+                      : '${subDate(s.nextInstallmentDate)} · ${Money.czk(s.nextInstallmentAmount!)}'),
+            if (s.discount case final SubMyDiscount d when d.label.isNotEmpty) SubMyDiscountLines(d),
             if (s.usableFrom != null) SubRow(tr.tr('subUsableFrom'), subDate(s.usableFrom)),
             if (s.nextPossible != null) SubRow(tr.tr('subNextPossible'), subDate(s.nextPossible)),
             if (s.hasDebt) SubRow(tr.tr('subDebt'), Money.czk(s.debtOpen)),

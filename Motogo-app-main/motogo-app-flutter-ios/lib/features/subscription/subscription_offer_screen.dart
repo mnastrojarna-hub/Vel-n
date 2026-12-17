@@ -7,6 +7,7 @@ import '../../core/i18n/i18n_provider.dart';
 import '../../core/router.dart' show MotoGoBackNav, Routes;
 import '../../core/v2/icons/mg_icon.dart';
 import 'sub_info_blocks.dart';
+import 'sub_pending.dart' show SubCancelPendingButton;
 import 'sub_plan_card.dart';
 import 'sub_premium.dart';
 import 'sub_terms_text.dart';
@@ -100,6 +101,11 @@ class _OfferState extends ConsumerState<SubscriptionOfferScreen> {
             SubText.title(tr.trArgs('subOfferMine', {'plan': mine.planName})),
             const SizedBox(height: 10),
             SubSecondaryButton(label: tr.tr('subManageTitle'), onTap: () => context.push(kSubManageRoute)),
+            // Rozpracovaná objednávka jde zrušit i odtud (spec §5).
+            if (mine.isPending && mine.canCancelPending) ...[
+              const SizedBox(height: 8),
+              SubCancelPendingButton(s: mine),
+            ],
           ]),
         ),
     ];

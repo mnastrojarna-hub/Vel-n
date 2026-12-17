@@ -59,7 +59,10 @@ void main() {
     MgMotion.resetSession();
     SharedPreferences.setMockInitialValues({});
   });
-  tearDown(() => SubscriptionApi.rpcHook = null);
+  tearDown(() {
+    SubscriptionApi.rpcHook = null;
+    SubscriptionApi.edgeHook = null;
+  });
 
   group('věty „umí / pozor“ z nabídky', () {
     test('čísla jdou ze serveru (Velín), ne z textu', () {
@@ -134,7 +137,7 @@ void main() {
     expect(_k('sub-compare'), findsOneWidget);
   });
 
-  testWidgets('čekající objednávka: zrušit jen při can_cancel_pending → RPC a stav znovu', (t) async {
+  testWidgets('čekající objednávka: zrušit jen při can_cancel_pending → edge cancel_pending a stav znovu', (t) async {
     final offer = SubOffer.fromJson(_full);
     MySubscription pending(bool can) => MySubscription.fromJson({
           'has_subscription': true,
@@ -151,16 +154,17 @@ void main() {
     await t.pumpWidget(const SizedBox());
 
     final calls = <String>[];
-    SubscriptionApi.rpcHook = (fn, p) async {
-      calls.add('$fn ${p?['p_id']}');
-      return {'success': true};
+    SubscriptionApi.edgeHook = (fn, body) async {
+      calls.add('$fn ${body['action']} ${body['subscription_id']}');
+      return const SubResult(success: true, data: {'success': true, 'cancelled': true});
     };
     await pumpV2(t, SubManagePending(s: pending(true), offer: offer), reducedMotion: true);
     await t.tap(_k('sub-pending-cancel'));
     await t.pumpAndSettle();
     await t.tap(_k('sub-pending-cancel-ok'));
     await t.pump(const Duration(milliseconds: 100));
-    expect(calls, ['$kSubCancelPendingRpc sub-1']);
+    expect(calls, ['subscription-checkout cancel_pending sub-1']);
+    expect(find.textContaining('Objednávka je zrušená'), findsOneWidget);
     await t.pump(const Duration(seconds: 4));
   });
 
