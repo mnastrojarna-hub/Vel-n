@@ -34,15 +34,27 @@ Pro další session / jiný model. Čti spolu s `README.md` (checklist), `P13_ro
   iOS jen na kopii mimo repo. Známých 7 pádů v `test/v2/ux/` je starších než tato práce.
 - Zdroj pravdy pro odmítnutí: `odmitnuti_kody.json`, texty `predplatne_texty_kodu.json`.
 
-## Rozpracováno v okamžiku zápisu (ověř v `git log`, zda už je na větvi)
-- Web a appka: použití nových klíčů z `b7*` (rozpad ceny, závazné přistavení, fakta v hláškách, název tarifu).
-- Edge: (1) vratka po výměně, když zrušená část nemá záznam o stornu; (2) průchozí test vratky s výměnou;
-  (3) 11 starších neprocházejících flow testů storna; (4) krypto `pending_crypto` už při založení + text „Kurz držíme“;
-  (5) adresa obsluhy z údajů firmy; (6) e-maily a doklady s důvodem „zdarma v rámci předplatného“;
-  (7) OVĚŘIT: po `b6` e-mail „upraveno“ vystaví doklad o platbě za doplatek při výměně — smí jen za skutečně
-  zaplacený doplatek a nikdy dvakrát.
+## Stav po posledním kole (vše na větvi, nic nerozpracováno)
+- Web, appka, Velín i edge používají klíče z `b7*` (rozpad ceny, závazné přistavení, fakta v hláškách, název tarifu),
+  vždy s návratem k dřívějšímu chování, když je server nepošle.
+- Pokrytí hlášek: Velín 141/141 (`npm run check:sub-errors`), web 140 kódů × 8 jazyků (`sub_codes_check.php`),
+  appka 71 serverových kódů × 8 jazyků (`test/subscription/subscription_code_coverage_test.dart`),
+  edge registr `_shared/reasons/` 251 kódů (`_tests/reasons_coverage_test.ts`).
+- Edge: strop vratek po výměně (`process-refund/chain.ts`), průchozí test řetězu, opraveno 11 flow testů storna
+  (8 skutečných chyb ve funkcích vratek / webhooku), doklad za doplatek při výměně jen se zaplacenou platbou
+  (`generate-invoice/edit-swap.ts`), krypto `hold_until`, adresa obsluhy z údajů firmy.
+- Poslední výsledky: Deno 374 / 0; flow sada 152 / 0 (hlásil agent); appka `test/subscription` 165, plná sada 7916 a 7 známých
+  pádů; migrace `20261215*` (48 souborů) dvakrát čistě; `test_run.sh` 356 / 0 (hlásil agent).
+- Balíček webu: 151 souborů proti `origin/main` (bez `scripts/sub_codes_check.php`), nic ke smazání.
 
 ## Vědomě neuděláno / otevřené
+- `split_booking_moto_swap` (běžná výměna) nemá pro zákazníka platební hradlo: ostré volání s doplatkem > 0 projde bez platby
+  (spoléhá na klienta); předplatitelská varianta `payment_ref` vyžaduje. Návrh: pro ne-admina vracet `payment_required`.
+- U nezaplacené výměny e-mail dál ukáže částku doplatku (bez dokladu) — znění neověřeno.
+- `staff_message` z edge se vrací i zákaznickým klientům (jen provozní rady, žádná tajemství); klienti nová pole
+  `message` / `staff_message` zatím nezobrazují (mají vlastní texty).
+- `delivery_refusal` přijde až s existující rezervací — formulář nové rezervace ho předem nezná.
+- Web: `wrong_status` a `amount_too_low` mají obecnější větu. Appka: `storno_reason: no_refund` se nepoužívá.
 - Pojistka `_cap_refund_to_paid` není řetězová (nešlo prokázat bezpečnost; strop hlídá edge `process-refund/chain.ts`).
 - SOS náhrada: zrušení odvozu a opětovné přidání účtuje celý poplatek; zrušením propadá poplatek z původní rezervace;
   opakované SOS obsluhou vytvoří náhradu náhrady.
