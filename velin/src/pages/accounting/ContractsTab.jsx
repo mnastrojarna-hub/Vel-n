@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
 import { exportToCsv, bulkUpdate, bulkDelete } from '../../lib/bulkActions'
 import { supabase } from '../../lib/supabase'
+import DocScopeSelect from '../../components/ui/DocScopeSelect'
+import { useDocScope, dateScopeOr, applyScope } from '../../lib/docScope'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
@@ -55,13 +57,15 @@ export default function ContractsTab() {
   const [resultMsg, setResultMsg] = useState(null)
   const [selectedIds, setSelectedIds] = useState(new Set())
 
-  useEffect(() => { load() }, [page, filterGroup, search])
+  const [scope, setScope, scopeInfo] = useDocScope()
+  useEffect(() => { if (scopeInfo !== undefined) load() }, [page, filterGroup, search, scope, scopeInfo])
 
   async function load() {
     setLoading(true); setError(null)
     try {
       // Stats
-      const { data: all } = await supabase.from('contracts').select('id, status, contract_type, valid_until')
+      const cScope = dateScopeOr(scope, scopeInfo, 'valid_from')
+      const { data: all } = await applyScope(supabase.from('contracts').select('id, status, contract_type, valid_until'), cScope)
       const now = new Date()
       const in30 = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
       const active = (all || []).filter(c => c.status === 'active').length
@@ -83,9 +87,7 @@ export default function ContractsTab() {
       if (filterGroup === 'employee') query = query.in('contract_type', employeeTypes)
       if (filterGroup === 'pending') query = query.eq('status', 'pending')
 
-      if (search) {
-        query = query.or(`title.ilike.%${search}%,counterparty.ilike.%${search}%,contract_number.ilike.%${search}%,notes.ilike.%${search}%`)
-      }
+      query = applyScope(query, cScope, search ? `title.ilike.%${search}%,counterparty.ilike.%${search}%,contract_number.ilike.%${search}%,notes.ilike.%${search}%` : null)
 
       const { data, count, error: err } = await query
       if (err) throw err
@@ -152,6 +154,7 @@ export default function ContractsTab() {
             {f.label}
           </button>
         ))}
+        <DocScopeSelect value={scope} info={scopeInfo} onChange={v => { setPage(1); setScope(v) }} />
         <input type="text" value={search} onChange={e => { setPage(1); setSearch(e.target.value) }}
           placeholder="Hledat název, protistranu…"
           className="rounded-btn text-sm outline-none"

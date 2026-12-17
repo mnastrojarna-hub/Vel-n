@@ -6,6 +6,8 @@ import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import Badge from '../../components/ui/Badge'
 import SearchInput from '../../components/ui/SearchInput'
+import DocScopeSelect from '../../components/ui/DocScopeSelect'
+import { useDocScope, invoiceScopeOr, applyScope, invoiceInScope } from '../../lib/docScope'
 import Pagination from '../../components/ui/Pagination'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
@@ -74,8 +76,9 @@ export default function InvoicesTab() {
   const [showCreate, setShowCreate] = useState(false)
   const [cancelConfirm, setCancelConfirm] = useState(null)
 
-  useEffect(() => { loadInvoices() }, [page, filters])
-  useEffect(() => { loadSummary() }, [])
+  const [scope, setScope, scopeInfo] = useDocScope()
+  useEffect(() => { if (scopeInfo !== undefined) loadInvoices() }, [page, filters, scope, scopeInfo])
+  useEffect(() => { if (scopeInfo !== undefined) loadSummary() }, [scope, scopeInfo])
 
   async function loadInvoices() {
     setLoading(true); setError(null)
@@ -95,7 +98,7 @@ export default function InvoicesTab() {
           query = query.in('type', expandedTypes)
         }
         if (filters.statuses?.length > 0) query = query.in('status', filters.statuses)
-        if (orFilter) query = query.or(orFilter)
+        query = applyScope(query, invoiceScopeOr(scope, scopeInfo), orFilter)
         return query.range((page - 1) * PER_PAGE, page * PER_PAGE - 1)
       }
 
@@ -112,10 +115,10 @@ export default function InvoicesTab() {
       const { data } = await debugAction('invoices.summary', 'DocInvoicesTab', () =>
         supabase
           .from('invoices')
-          .select('status, total, type, booking_id, order_id, bookings:booking_id(is_test), profiles:customer_id(is_test_account)')
+          .select('status, total, type, issue_date, issuer_snapshot, booking_id, order_id, bookings:booking_id(is_test), profiles:customer_id(is_test_account)')
       )
       if (!data) return
-      setSummary(summarizeInvoices(data))
+      setSummary(summarizeInvoices(data.filter(r => invoiceInScope(r, scope, scopeInfo))))
     } catch (e) { debugError('DocInvoicesTab', 'loadSummary', e) }
   }
 
@@ -184,6 +187,7 @@ export default function InvoicesTab() {
         <CheckboxFilterGroup label="Stav" values={filters.statuses || []}
           onChange={v => { setPage(1); setFilters(f => ({ ...f, statuses: v })) }}
           options={STATUS_OPTIONS} />
+        <DocScopeSelect value={scope} info={scopeInfo} onChange={v => { setPage(1); setScope(v) }} />
         <select value={filters.sort} onChange={e => { setPage(1); setFilters(f => ({ ...f, sort: e.target.value })) }}
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer outline-none"
           style={{ padding: '8px 14px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22' }}>

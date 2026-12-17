@@ -10,6 +10,8 @@ import Button from '../../components/ui/Button'
 import StatusBadge from '../../components/ui/StatusBadge'
 import Modal from '../../components/ui/Modal'
 import SearchInput from '../../components/ui/SearchInput'
+import DocScopeSelect from '../../components/ui/DocScopeSelect'
+import { useDocScope, invoiceScopeOr, applyScope } from '../../lib/docScope'
 import Pagination from '../../components/ui/Pagination'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
 import { exportToCsv, bulkUpdate, bulkDelete } from '../../lib/bulkActions'
@@ -64,7 +66,9 @@ export default function InvoicesTab() {
   const [detailInv, setDetailInv] = useState(null)
   const [selectedIds, setSelectedIds] = useState(new Set())
 
-  useEffect(() => { load() }, [page, filters])
+  const [scope, setScope, scopeInfo] = useDocScope()
+
+  useEffect(() => { if (scopeInfo !== undefined) load() }, [page, filters, scope, scopeInfo])
 
   async function load() {
     setLoading(true)
@@ -81,7 +85,7 @@ export default function InvoicesTab() {
       // Hledá číslo dokladu, VS, jméno/e-mail ze snapshotu i zákazníka dle profilu
       // (jméno, e-mail, telefon) — or() filtr přijde jako string, viz lib/invoiceSearch.
       const orFilter = await invoiceSearchOrFilter(filters.search)
-      if (orFilter) query = query.or(orFilter)
+      query = applyScope(query, invoiceScopeOr(scope, scopeInfo), orFilter)
       query = query.order(filters.sort.startsWith('amount') ? 'total' : 'issue_date', { ascending: filters.sort.endsWith('_asc'), nullsFirst: false }).range((page - 1) * PER_PAGE, page * PER_PAGE - 1)
       const { data, count, error: err } = await debugAction('invoices.list', 'AccInvoicesTab', () => query)
       if (err) throw err
@@ -179,6 +183,7 @@ export default function InvoicesTab() {
         <CheckboxFilterGroup label="Typ" values={filters.types || []}
           onChange={v => { setPage(1); setFilters(f => ({ ...f, types: v })) }}
           options={TYPE_OPTIONS} />
+        <DocScopeSelect value={scope} info={scopeInfo} onChange={v => { setPage(1); setScope(v) }} />
         <select value={filters.sort} onChange={e => { setPage(1); setFilters(f => ({ ...f, sort: e.target.value })) }}
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer outline-none"
           style={{ padding: '8px 14px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22' }}>

@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
 import { exportToCsv, bulkDelete } from '../../lib/bulkActions'
 import { supabase } from '../../lib/supabase'
+import DocScopeSelect from '../../components/ui/DocScopeSelect'
+import { useDocScope, invoiceScopeOr, dateScopeOr, applyScope } from '../../lib/docScope'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
@@ -35,21 +37,23 @@ export default function DeliveryNotesTab() {
   const [matchSearch, setMatchSearch] = useState('')
   const [selectedIds, setSelectedIds] = useState(new Set())
 
-  useEffect(() => { load() }, [page, filter, search])
+  const [scope, setScope, scopeInfo] = useDocScope()
+  useEffect(() => { if (scopeInfo !== undefined) load() }, [page, filter, search, scope, scopeInfo])
 
   async function load() {
     setLoading(true); setError(null)
     try {
       // Load stats
-      const { data: allDl } = await supabase.from('delivery_notes').select('id, matched_invoice_id')
+      const dlScope = dateScopeOr(scope, scopeInfo, 'delivery_date')
+      const { data: allDl } = await applyScope(supabase.from('delivery_notes').select('id, matched_invoice_id'), dlScope)
       const matched = (allDl || []).filter(d => d.matched_invoice_id).length
       const unmatched = (allDl || []).filter(d => !d.matched_invoice_id).length
 
       // Count received invoices without DL
-      const { data: invoicesNoDl } = await supabase.from('invoices')
+      const { data: invoicesNoDl } = await applyScope(supabase.from('invoices')
         .select('id')
         .eq('type', 'received')
-        .is('matched_delivery_note_id', null)
+        .is('matched_delivery_note_id', null), invoiceScopeOr(scope, scopeInfo))
       const missingDl = (invoicesNoDl || []).length
 
       setStats({ total: (allDl || []).length, matched, unmatched, missingDl })
@@ -62,7 +66,7 @@ export default function DeliveryNotesTab() {
 
       if (filter === 'matched') query = query.not('matched_invoice_id', 'is', null)
       if (filter === 'unmatched') query = query.is('matched_invoice_id', null)
-      if (search) query = query.or(`supplier_name.ilike.%${search}%,dl_number.ilike.%${search}%,notes.ilike.%${search}%`)
+      query = applyScope(query, dlScope, search ? `supplier_name.ilike.%${search}%,dl_number.ilike.%${search}%,notes.ilike.%${search}%` : null)
 
       const { data, count, error: err } = await query
       if (err) throw err
@@ -75,7 +79,7 @@ export default function DeliveryNotesTab() {
           .is('matched_delivery_note_id', null)
           .order('issue_date', { ascending: false })
           .range((page - 1) * PER_PAGE, page * PER_PAGE - 1)
-        if (search) invQuery = invQuery.or(`number.ilike.%${search}%,notes.ilike.%${search}%`)
+        invQuery = applyScope(invQuery, invoiceScopeOr(scope, scopeInfo), search ? `number.ilike.%${search}%,notes.ilike.%${search}%` : null)
         const { data: invData, count: invCount, error: invErr } = await invQuery
         if (invErr) throw invErr
         // Map invoices to DL-like structure for display
@@ -222,6 +226,7 @@ export default function DeliveryNotesTab() {
             {f.label}
           </button>
         ))}
+        <DocScopeSelect value={scope} info={scopeInfo} onChange={v => { setPage(1); setScope(v) }} />
         <input type="text" value={search} onChange={e => { setPage(1); setSearch(e.target.value) }}
           placeholder="Hledat dodavatel, číslo…"
           className="rounded-btn text-sm outline-none"

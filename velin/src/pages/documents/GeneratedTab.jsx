@@ -7,6 +7,8 @@ import Button from '../../components/ui/Button'
 import Badge from '../../components/ui/Badge'
 import Modal from '../../components/ui/Modal'
 import SearchInput from '../../components/ui/SearchInput'
+import DocScopeSelect from '../../components/ui/DocScopeSelect'
+import { useDocScope, dateScopeOr, applyScope } from '../../lib/docScope'
 import Pagination from '../../components/ui/Pagination'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
 import { bulkDelete, exportToCsv } from '../../lib/bulkActions'
@@ -79,18 +81,19 @@ export default function GeneratedTab() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(filters)) } catch { /* ignore */ }
   }, [filters])
 
-  useEffect(() => { load() }, [page, filters])
+  const [scope, setScope, scopeInfo] = useDocScope()
+  useEffect(() => { if (scopeInfo !== undefined) load() }, [page, filters, scope, scopeInfo])
 
   async function load() {
     setLoading(true); setError(null)
     try {
       debugLog('GeneratedTab', 'load', { page, filters })
       // booking_kind (štítek „Jen výbava“) — bez migrace 20261023a se dotaz zopakuje bez něj (bookingKindQuery)
-      const build = (withKind) => supabase
+      const build = (withKind) => applyScope(supabase
         .from('generated_documents')
         .select(`*, profiles(full_name), bookings(id, start_date${kindCol(withKind)}, motorcycles:moto_id(model))`, { count: 'exact' })
         .order('created_at', { ascending: filters.sort === 'date_asc' })
-        .range((page - 1) * PER_PAGE, page * PER_PAGE - 1)
+        .range((page - 1) * PER_PAGE, page * PER_PAGE - 1), dateScopeOr(scope, scopeInfo, null))
       const { data, count, error: err } = await debugAction('generated_documents.list', 'GeneratedTab', () => withBookingKind(build))
       if (err) throw err
       let items = data || []
@@ -219,6 +222,7 @@ export default function GeneratedTab() {
     <div>
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <SearchInput value={filters.search} onChange={v => { setPage(1); setFilters(f => ({ ...f, search: v })) }} placeholder="Hledat dokument, zákazníka…" />
+        <DocScopeSelect value={scope} info={scopeInfo} onChange={v => { setPage(1); setScope(v) }} />
         <select value={filters.sort} onChange={e => { setPage(1); setFilters(f => ({ ...f, sort: e.target.value })) }}
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer outline-none"
           style={{ padding: '8px 14px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22' }}>

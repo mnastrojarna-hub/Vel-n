@@ -10,6 +10,8 @@ import Button from '../../components/ui/Button'
 import Badge from '../../components/ui/Badge'
 import Modal from '../../components/ui/Modal'
 import SearchInput from '../../components/ui/SearchInput'
+import DocScopeSelect from '../../components/ui/DocScopeSelect'
+import { useDocScope, invoiceScopeOr, applyScope } from '../../lib/docScope'
 import Pagination from '../../components/ui/Pagination'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
 import { exportToCsv, bulkDelete } from '../../lib/bulkActions'
@@ -31,7 +33,8 @@ export default function CreditNotesTab() {
   const [stats, setStats] = useState({ totalRefunded: 0, count: 0, thisMonth: 0, thisMonthCount: 0 })
   const [selectedIds, setSelectedIds] = useState(new Set())
 
-  useEffect(() => { load() }, [page, search, sort])
+  const [scope, setScope, scopeInfo] = useDocScope()
+  useEffect(() => { if (scopeInfo !== undefined) load() }, [page, search, sort, scope, scopeInfo])
 
   async function load() {
     setLoading(true)
@@ -44,7 +47,7 @@ export default function CreditNotesTab() {
         .from('invoices')
         .select('*, profiles:customer_id(full_name, email), bookings:booking_id(start_date, end_date, motorcycles!moto_id(model, spz))', { count: 'exact' })
         .eq('type', 'credit_note')
-      if (search) query = query.or(`number.ilike.%${search}%`)
+      query = applyScope(query, invoiceScopeOr(scope, scopeInfo), search ? `number.ilike.%${search}%` : null)
       const sortField = sort.startsWith('amount') ? 'total' : 'issue_date'
       const ascending = sort.endsWith('_asc')
       query = query.order(sortField, { ascending, nullsFirst: false }).range((page - 1) * PER_PAGE, page * PER_PAGE - 1)
@@ -64,10 +67,10 @@ export default function CreditNotesTab() {
       setRefundEntries(entries || [])
 
       // Stats
-      const { data: allCN } = await supabase
+      const { data: allCN } = await applyScope(supabase
         .from('invoices')
         .select('total, issue_date')
-        .eq('type', 'credit_note')
+        .eq('type', 'credit_note'), invoiceScopeOr(scope, scopeInfo))
       const all = allCN || []
       const totalRefunded = all.reduce((s, cn) => s + Math.abs(cn.total || 0), 0)
       const now = new Date()
@@ -142,6 +145,7 @@ export default function CreditNotesTab() {
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <SearchInput value={search} onChange={v => { setPage(1); setSearch(v) }} placeholder="Hledat číslo dobropisu…" />
+        <DocScopeSelect value={scope} info={scopeInfo} onChange={v => { setPage(1); setScope(v) }} />
         <select value={sort} onChange={e => { setPage(1); setSort(e.target.value) }}
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer outline-none"
           style={{ padding: '8px 14px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22' }}>
