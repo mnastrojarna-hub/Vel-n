@@ -15,6 +15,7 @@ import BookingsBulkActionsModal from './booking/BookingsBulkActionsModal'
 import GlobalCalendar from './booking/GlobalCalendar'
 import PickupsReturns from './booking/PickupsReturns'
 import BookingsTable from './booking/BookingsTable'
+import { attachSwapChains } from './booking/swapChain'
 import BookingsExtendedFilters from './booking/BookingsExtendedFilters'
 import BookingCancelModal from './booking/BookingCancelModal'
 import BranchChips from './booking/BranchChips'
@@ -225,6 +226,7 @@ export default function Bookings() {
         })
       }
       await attachSubscriptionLabels(data)
+      await attachSwapChains(data)   // výměna motorky = jeden pronájem (štítek „VÝMĚNA 1/2“)
       if (seq !== loadSeqRef.current) return
       setBookings(data)
       setTotal(result?.count || 0)

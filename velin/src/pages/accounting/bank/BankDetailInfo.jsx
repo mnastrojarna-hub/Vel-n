@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DetailRow } from '../../financeHelpers'
 import { fmtMoney, fmtDate, fmtDateTime, shortId, FOLLOWUP } from './bankFormat'
+import { categoryLabel } from './bankOther'
 
 export const REQUEST_STATUS = {
   pending: 'Čeká na platbu', paid: 'Zaplaceno', failed: 'Zaplaceno — úpravu nešlo provést (vrátit doplatek)',
@@ -15,6 +16,8 @@ const AUDIT = {
   fio_transaction_followup_acked: 'Přeplatek označen jako vrácený',
   fio_followup_done: 'Přeplatek označen jako vrácený',
   fio_followup_acked: 'Přeplatek označen jako vrácený',
+  fio_transaction_other_set: 'Zařazeno jako jiná platba / výdaj',
+  fio_transaction_other_cleared: 'Zařazení zrušeno',
 }
 const TARGET_WORD = { booking: 'rezervace', surcharge: 'doplatek rezervace', order: 'objednávka', request: 'požadavek na platbu' }
 
@@ -80,7 +83,7 @@ export function MovementTarget({ tx, targets, orderNumbers = {} }) {
 
 /** Rozhodnutí automatu, poznámky obsluhy a historie zásahů (admin_audit_log). */
 export function MovementHistory({ tx, history, resolver }) {
-  const any = tx.note || tx.resolution_note || tx.resolved_at || tx.followup || history.length > 0
+  const any = tx.note || tx.other_category || tx.resolution_note || tx.resolved_at || tx.followup || history.length > 0
   if (!any) return null
   return (
     <div data-bank="history">
@@ -88,6 +91,7 @@ export function MovementHistory({ tx, history, resolver }) {
       <div style={{ fontSize: 13, color: '#1a2e22', lineHeight: 1.7, overflowWrap: 'anywhere' }}>
         {tx.note && <div><b>Automat:</b> {tx.note}</div>}
         {tx.followup && <div><b>Úkol:</b> {FOLLOWUP[tx.followup] || tx.followup}{tx.followup_done_at ? ` — vyřízeno ${fmtDateTime(tx.followup_done_at)}` : ' — čeká na vyřízení'}</div>}
+        {tx.other_category && <div data-bank="other-info"><b>Zařazeno:</b> {categoryLabel(tx.other_category)}{tx.other_note ? ` — ${tx.other_note}` : ''}{tx.other_set_at ? ` (${fmtDateTime(tx.other_set_at)})` : ''}</div>}
         {tx.resolution_note && <div><b>Poznámka obsluhy:</b> {tx.resolution_note}</div>}
         {tx.resolved_at && <div style={{ color: '#4a6357' }}>Poslední zásah obsluhy: {fmtDateTime(tx.resolved_at)}{resolver ? ` · ${resolver}` : ''}</div>}
       </div>
@@ -95,7 +99,7 @@ export function MovementHistory({ tx, history, resolver }) {
         <ul className="mt-2" style={{ fontSize: 12, color: '#1a2e22', lineHeight: 1.7, overflowWrap: 'anywhere' }}>
           {history.map(h => {
             const d = h.new_data || {}
-            const extra = [d.target_type ? TARGET_WORD[d.target_type] || d.target_type : null, d.accept_amount ? 'přijata nižší částka' : null, d.note || null].filter(Boolean).join(' · ')
+            const extra = [d.target_type ? TARGET_WORD[d.target_type] || d.target_type : null, d.accept_amount ? 'přijata nižší částka' : null, d.other_category ? categoryLabel(d.other_category) : null, d.note || null].filter(Boolean).join(' · ')
             return <li key={h.id}><span className="font-mono">{fmtDateTime(h.created_at)}</span> · {h.admin_name} · <b>{AUDIT[h.action] || h.action}</b>{extra ? ` — ${extra}` : ''}</li>
           })}
         </ul>

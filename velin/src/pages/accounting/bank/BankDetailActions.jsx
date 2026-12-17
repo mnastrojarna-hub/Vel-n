@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Button from '../../../components/ui/Button'
 import { ignoreMovement, reopenMovement, processMovement, ackFollowup } from './bankApi'
 import { TODO_STATUSES, errorText, followupOpen, fmtMoney, shortId, statusOf } from './bankFormat'
+import { canCategorise, clearOtherPayment, isIncoming } from './bankOther'
 
 /** Cíl, ke kterému už server pohyb přiřadil (nižší částka, úprava po lhůtě…) — pro opakované spárování. */
 export function knownTarget(tx, targets = {}, orderNumbers = {}) {
@@ -26,8 +27,9 @@ export function knownTarget(tx, targets = {}, orderNumbers = {}) {
 }
 
 // Akce obsluhy nad pohybem: ignorovat (povinná poznámka), vrátit k vyřešení, přijmout nižší částku,
-// provést úpravu po lhůtě, odškrtnout vrácený přeplatek. Vše přes auditované RPC / akce fio-sync.
-export default function BankDetailActions({ tx, targets, orderNumbers, onPair, onDone }) {
+// provést úpravu po lhůtě, odškrtnout vrácený přeplatek, zařadit jako jinou platbu / výdaj (otherAvailable =
+// server to umí). Vše přes auditované RPC / akce fio-sync.
+export default function BankDetailActions({ tx, targets, orderNumbers, onPair, onDone, otherAvailable = false, onOther }) {
   const [mode, setMode] = useState(null) // null | ignore | ack
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(null)
@@ -35,6 +37,8 @@ export default function BankDetailActions({ tx, targets, orderNumbers, onPair, o
 
   const todo = TODO_STATUSES.includes(tx.status)
   const known = knownTarget(tx, targets, orderNumbers)
+  const categorised = otherAvailable && !!tx.other_category
+  const canOther = otherAvailable && canCategorise(tx)
   const fail = (r) => setError(r.missing ? 'Akce bude dostupná po nasazení databázové části.' : r.lost ? 'Akce se nezdařila — zkontrolujte připojení a zkuste to znovu.' : errorText(r.code))
   const open = (m) => { setMode(m); setNote(''); setError(null) }
 
@@ -53,6 +57,13 @@ export default function BankDetailActions({ tx, targets, orderNumbers, onPair, o
     if (!r.ok) { fail(r); return }
     onDone({ close: true, text: 'Přeplatek je označený jako vrácený.' })
   }
+  async function doClear() {
+    setBusy('clear'); setError(null)
+    const r = await clearOtherPayment(tx.fio_id)
+    setBusy(null)
+    if (!r.ok) { fail(r); return }
+    onDone({ close: false, text: isIncoming(tx) ? 'Zařazení je zrušené — pohyb je zpět v seznamu „K vyřešení“.' : 'Zařazení výdaje je zrušené.' })
+  }
   async function doReopen() {
     setBusy('reopen'); setError(null)
     const r = await reopenMovement(tx.fio_id)
@@ -64,7 +75,7 @@ export default function BankDetailActions({ tx, targets, orderNumbers, onPair, o
       : 'Pohyb je vrácený ke zpracování — automat ho zkusí znovu spárovat při nejbližší synchronizaci (do minuty).' })
   }
 
-  if (!todo && tx.status !== 'ignored' && !followupOpen(tx)) return null
+  if (!todo && tx.status !== 'ignored' && !followupOpen(tx) && !canOther) return null
   const ta = { padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', borderRadius: 10, outline: 'none', fontSize: 14, color: '#1a2e22', width: '100%', minHeight: 70 }
   const amber = { background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }
 
@@ -79,13 +90,20 @@ export default function BankDetailActions({ tx, targets, orderNumbers, onPair, o
             <Button small style={amber} onClick={() => onPair(known, false)} className="max-lg:min-h-[36px]">Přesto provést úpravu…</Button>
           )}
           {followupOpen(tx) && <Button small green onClick={() => open('ack')} className="max-lg:min-h-[36px]">Přeplatek vrácen…</Button>}
+          {canOther && !categorised && (
+            <Button small onClick={onOther} className="max-lg:min-h-[36px]">{isIncoming(tx) ? 'Jiná platba (není za rezervaci)…' : 'Zařadit výdaj…'}</Button>
+          )}
+          {categorised && canOther && <Button small onClick={onOther} className="max-lg:min-h-[36px]">Změnit zařazení…</Button>}
+          {categorised && (
+            <Button small onClick={doClear} disabled={busy === 'clear'} className="max-lg:min-h-[36px]">{busy === 'clear' ? 'Ruším…' : 'Zrušit zařazení'}</Button>
+          )}
           {todo && <Button small onClick={() => open('ignore')} className="max-lg:min-h-[36px]">Ignorovat…</Button>}
           {todo && (
             <Button small onClick={doReopen} disabled={busy === 'reopen'} className="max-lg:min-h-[36px]">
               {busy === 'reopen' ? 'Zpracovávám…' : 'Zkusit spárovat znovu'}
             </Button>
           )}
-          {tx.status === 'ignored' && (
+          {tx.status === 'ignored' && !categorised && (
             <Button small green onClick={doReopen} disabled={busy === 'reopen'} className="max-lg:min-h-[36px]">
               {busy === 'reopen' ? 'Vracím…' : 'Vrátit k vyřešení'}
             </Button>

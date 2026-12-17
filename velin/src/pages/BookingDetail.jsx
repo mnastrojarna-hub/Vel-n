@@ -37,6 +37,7 @@ import SubBookingChangeModal from './subscriptions/SubBookingChangeModal'
 import { SubscriptionTag } from './subscriptions/subscriptionBookings'
 import { useBookingCryptoRefunds, cryptoRefundOfCreditNote, bankRemainderOfCreditNote } from './booking/useBookingCryptoRefunds'
 import { refreshOpenRefunds } from './booking/refundBadgeStore'
+import { SwapChainLine } from './booking/SwapChainInfo'
 import { fmtCrypto } from './accounting/crypto/cryptoFormat'
 import { gearActivationDocsOk, gearRestoreCheck, bookingDocsStatus, bookingTabs, GEAR_RESTORE_CONFIRM } from './booking/gearBookingActions'
 
@@ -799,6 +800,7 @@ export default function BookingDetail() {
         )}
         <span className="text-sm" style={{ color: '#1a2e22' }}>Vytvořena: {booking.created_at ? new Date(booking.created_at).toLocaleString('cs-CZ') : '—'}</span>
       </div>
+      <SwapChainLine booking={booking} />
       <div className="flex gap-2 mb-5 flex-wrap">
         {bookingTabs(TABS, booking).map(t => (
           <button key={t} onClick={() => setTab(t)} className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
