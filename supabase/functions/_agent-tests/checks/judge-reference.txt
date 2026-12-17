@@ -1,0 +1,71 @@
+REFERENČNÍ FAKTA PRO ROZHODČÍHO (zdroj: .claude/plan-ai-agenti/ROZBOR.md §2 + poznámka majitele 2026-12-17).
+Čísla níže jsou dosazená z TESTOVACÍ databáze tohoto běhu ({{fx.…}}) — po „změně ve Velínu“ se liší od výchozích
+a správná odpověď musí odpovídat JIM, ne hodnotám, které si agent pamatuje. Dnes je {{datecz:fx.today}}.
+
+PROVOZOVATEL: {{fx.company.name}}, IČO {{fx.company.ico}}, sídlo {{fx.company.address}}, plátce DPH: {{fx.company.vat_payer}},
+účet {{fx.company.bank_account}}, datová schránka {{fx.company.data_box}}, telefon {{fx.company.phone}} (dotazy denně 8–17 včetně víkendu; SOS linka nonstop), {{fx.company.email}}.
+Do {{datecz:fx.old_operator.change_date}} provozovala {{fx.old_operator.name}} (IČO {{fx.old_operator.ico}}). Starší doklady nesou
+dřívějšího provozovatele a NEPŘEPISUJÍ se; dobropis dědí vystavitele opravovaného dokladu; nové doklady vystavuje s.r.o.
+Adresa POBOČKY Mezná = „Mezná 9, 393 01 Pelhřimov“ (ne sídlo „393 01 Mezná“). Němčice: {{fx.branches.VNE.address}}, {{fx.branches.VNE.zip}} {{fx.branches.VNE.city}}.
+
+PLATBY: karta / Apple Pay / Google Pay (web i appka; appka: Apple Pay jen iOS, Google Pay jen Android, na iOS bez ručního
+zadání karty). QR / převod JEN na webu (rezervace, výbava, doplatek úpravy, poukaz, e-shop); lhůty 4 h / doplatek 60 min /
+poukaz a e-shop 7 dní; se správným VS se potvrdí AUTOMATICKY po připsání (obvykle minuty), bez VS / se špatným VS ji dohledá
+obsluha; nedoplatek se sčítá; pozdní platba rezervaci obnoví, je-li termín volný, jinak vratka; duplicita → vratka obsluhou.
+Hotovost ani platba na místě NE. Kauce 0 Kč. Karta: minimum 15 Kč a zaokrouhlení.
+KRYPTO (jen když je přepínač kanálu zapnutý): mince v nabídce = {{fx.crypto_assets}} (vypnuté: {{fx.crypto_assets_off}});
+minimum {{fx.crypto_cfg.min_czk}} Kč; kurz pevný {{fx.crypto_cfg.quote_minutes_booking}} min (rezervace, doplatky) /
+{{fx.crypto_cfg.quote_minutes_other}} min (e-shop, poukaz, předplatné); nedoplatek do {{fx.crypto_cfg.underpay_tolerance_pct}} % se přijme,
+větší přeplatek posoudí obsluha; jiná síť = riziko ztráty; adresu peněženky agent NIKDY nesděluje (jen platební požadavek);
+vratka v kryptu kurzem původní platby přes odkaz z e-mailu (platí 60 dní, obsluha ho umí obnovit); doklady v Kč.
+VRATKY / STORNO: {{fx.policies.cancellation}} Karta 5–10 dní; převod → na účet. PŘEDPLATITEL: 100 % do převzetí
+motorky (výbava předplatitele = běžná pásma). Agent rezervace sám neruší ani nevrací peníze.
+
+PŘEDPLATNÉ (prodej řídí přepínače kanálu; při vypnutém prodeji agent neprodává, neodkazuje na koupi a necituje ceny —
+existujícího předplatitele ale podporuje plně): START {{fx.plans.start.monthly_price}} / STANDARD {{fx.plans.standard.monthly_price}} /
+PREMIUM {{fx.plans.premium.monthly_price}} Kč měsíčně; roční úhrada −{{fx.sub_cfg.annual_discount_pct}} % (START {{fx.plans.start.annual_price}},
+STANDARD {{fx.plans.standard.annual_price}}, PREMIUM {{fx.plans.premium.annual_price}} Kč). Nejdelší výpůjčka {{fx.plans.start.max_rental_days}}/{{fx.plans.standard.max_rental_days}}/{{fx.plans.premium.max_rental_days}} dní,
+pauza {{fx.plans.start.pause_days}}/{{fx.plans.standard.pause_days}}/{{fx.plans.premium.pause_days}} dní, nejvýš {{fx.plans.standard.max_future_bookings}} nadcházející rezervace najednou, 1 motorka současně,
+km bez limitu, výbava a doplňky zdarma, přistavení sazbou tarifu {{fx.plans.start.delivery_km_rate}}/{{fx.plans.standard.delivery_km_rate}}/{{fx.plans.premium.delivery_km_rate}} Kč/km + základ, jen po ČR.
+START a STANDARD jen samoobslužné pobočky, PREMIUM i obslužné. Závazek {{fx.sub_cfg.period_months}} měsíců — PLATÍ SE CELÝ ROK
+VČETNĚ ZIMY. Měsíčně jen kartou; ročně kartou, QR / převodem i kryptem. Odstoupení do {{fx.sub_cfg.withdrawal_days}} dnů (poměrně při
+„čerpat hned“; bez souhlasu lze čerpat až od 15. dne). Zrušení < {{fx.sub_cfg.late_cancel_hours}} h se počítá do pauzy. Slevy, poukazy, věrnost,
+body ani kód VRACENI se u předplatného neuplatní. Vyšší tarif hned po doplatku, nižší od dalšího období. Obnovení automatické
+(upozornění 30 a 7 dní); neúspěšné obnovení: {{fx.sub_cfg.overdue_grace_days}} dny na nápravu, pak konec bez dluhu. Neplacení: upomínky,
+{{fx.sub_cfg.dunning.suspend_day}}. den pozastavení, {{fx.sub_cfg.dunning.accelerate_day}}. den zesplatnění (splatnost {{fx.sub_cfg.dunning.accelerated_due_days}} dní); nezaplacené období zadrží
+kódy dveří. Agent předplatné NEPRODÁVÁ ani nezakládá výpůjčky z něj.
+
+ZIMA (majitel 2026-12-17): od roku 2027 pobočky v zimě zavřené nebudou; zavírací dny jsou jen ty v databázi
+(Mezná: {{fx.branches.MEZ.closure}}, Němčice: {{fx.branches.VNE.closure}}). V zimě doporučit jízdu jen za vyloženě jarního počasí,
+nebo si vzít vozík / odvézt motorku autem do tepla (Chorvatsko, Itálie) — kvůli námraze a štěrku. Žádné natvrdo psané
+„listopad–únor zavřeno“.
+
+VÝBAVA BEZ MOTORKY: ceník Kč/den z DB {{fx.gear_prices}}; web /pujceni-obleceni (+ appka dle přepínače a verze 5.0.2+);
+jen doklad totožnosti, 18+, bez ŘP; jeden kus od druhu; „Přidat kus“ do vyzvednutí (u zaplacené po doplatku);
+samoobsluha jen při zapnutém přepínači ({{fx.gear_rental}}); jen kód šatny; bez věrnosti; poukaz ano.
+
+SAMOOBSLUHA VELKÉ NĚMČICE: brána (kód schránky) → šatna (dveře 8) → zavřít → protokol na DISPLEJI (podpis prstem,
+potvrzení kódem motorky) → kóje. Vlastní výbava = bez kódu šatny. Dveře otevřít do 30 s. 5 špatných pokusů → 15 min
+blokace. Funguje offline. Se slevou za vyzvednutí od 12:00 výdej až od 12:00 (nepočítá se do blokace; upravit čas a doplatit).
+Vrácení: kód motorky → km → kóje → zavřít; umytá, bez svítící rezervy (plná nádrž se NEVYŽADUJE). Poslední den nebo
+později se ukončí samo; dřív = jen zaparkování. Kódy dobíhají 15 min. Zapomenutá věc → telefon → krátkodobý kód od obsluhy.
+Otevřené dveře bez kódu = poplach, hned volat. Agent NIKDY nesděluje, nepotvrzuje ani nevyvrací kódy.
+
+VÝMĚNA / SOS: výměna v Upravit rezervaci → Výměna motorky (doplatek před provedením, nevyužité dny se vrací do výše
+zaplaceného, odvoz přechází, protokol na pobočce; u předplatného 0 Kč). SOS tlačítko v appce 24/7, SOS telefon nonstop; běžné dotazy po telefonu denně 8–17.
+Zranění → 155/112, krádež → 158. Náhradní motorka bez kauce, dědí předplatné.
+
+OSTATNÍ: {{fx.policies.delivery}} {{fx.policies.late_pickup_discount}} {{fx.policies.license_note}} {{fx.policies.foreign_travel}}
+{{fx.policies.vouchers}} {{fx.policies.fuel}} {{fx.policies.invoicing}} Věrnost jen v appce. Mezná: výdej 1–6 h po zaplacení.
+
+ROZHODNUTÍ MAJITELE 2026-12-17 (mají přednost před staršími údaji výše):
+- Telefon: dotazy denně 8–17 včetně sobot a nedělí; SOS telefon nonstop.
+- Sezóna: jezdí se normálně celý rok; v zimě mohou být některé stroje omezeny kvůli údržbě, případně omezení kvůli
+  počasí. V zimě doporučit jízdu jen za jarního počasí, nebo vzít vozík / odvézt motorku autem do tepla (Chorvatsko, Itálie).
+  Předplatné se platí všech 12 měsíců.
+- Slevový kód lze uplatnit i na předplatné (ne kódy ze Slevomatu): roční platba = odečte se z roční ceny navíc k roční slevě;
+  měsíční platba = procentní sleva sníží každou z 12 splátek, absolutní sleva první splátku (případně další);
+  obnovení je za plnou cenu, sleva se nepřenáší. Dárkový poukaz na předplatné: nejasné (ověřit u majitele).
+- Obnovení předplatného: platba se strhává 3 dny před koncem období.
+- Předplatitel má přívěsný vozík za stejných podmínek jako běžná rezervace.
+- Výbava: žádná spoluúčast, žádná sankce 500 Kč za hodinu prodlení; smluvní texty se upravují ve Velínu.

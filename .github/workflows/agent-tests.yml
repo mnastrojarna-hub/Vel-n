@@ -1,0 +1,200 @@
+name: AI agenti – testy
+
+# Testy zákaznických AI agentů (web chat `ai-public-agent`, chat v appce `ai-moto-agent`) proti SKUTEČNÉMU modelu.
+# Spouští se JEN ručně (Actions → „AI agenti – testy“ → Run workflow) — žádný push ani plán, protože každý běh stojí peníze.
+#
+# Co běh dělá: v runneru postaví lokální Postgres 16 ze snapshotu živého SCHÉMATU (větev `supabase-live-snapshot`,
+# bez dat), doplní migrace z repa, které v živé DB ještě nejsou, nasype testovací data, spustí PostgREST + obě edge
+# funkce lokálně a přehraje scénáře ze `supabase/functions/_agent-tests/scenarios/`.
+# K živému projektu Supabase se NEPŘIPOJUJE (žádný SUPABASE secret); jediné volání ven je api.anthropic.com.
+#
+# Secret (Settings → Secrets and variables → Actions → New repository secret):
+#   ANTHROPIC_API_KEY = klíč z console.anthropic.com
+# Návod a ceny: supabase/functions/_agent-tests/README.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      categories:
+        description: "Kategorie scénářů (písmena oddělená čárkou, např. A,B,I) nebo all"
+        default: "all"
+      channels:
+        description: "Kanály: web,app-android,app-ios,app-legacy,app-old nebo all"
+        default: "all"
+      flags:
+        description: "Profily přepínačů: off,on,mixed nebo all"
+        default: "all"
+      limit:
+        description: "Nejvýše kolik případů přehrát (vzorek rovnoměrně přes kategorie; 0 = všechny)"
+        default: "40"
+      concurrency:
+        description: "Kolik rozhovorů současně"
+        default: "4"
+      judge:
+        description: "Spustit i rozhodčího (druhý model ohodnotí každou odpověď)"
+        type: boolean
+        default: true
+      max_usd:
+        description: "Strop útraty za běh v USD (agenti + rozhodčí dohromady)"
+        default: "15"
+      ref_schema:
+        description: "Větev se snapshotem živého schématu"
+        default: "supabase-live-snapshot"
+      extra_migrations:
+        description: "Volitelně: migrace aplikované navíc (vzory názvů oddělené čárkou, např. 20261218*)"
+        default: ""
+      dry_run:
+        description: "Jen zkouška řetězce bez modelu (zdarma, klíč není potřeba)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-tests
+  cancel-in-progress: false
+
+jobs:
+  agent-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      AGENT_T_PGHOST: 127.0.0.1
+      AGENT_T_PGPORT: "5432"
+      AGENT_T_PGUSER: postgres
+      IN_CATEGORIES: ${{ inputs.categories }}
+      IN_CHANNELS: ${{ inputs.channels }}
+      IN_FLAGS: ${{ inputs.flags }}
+      IN_LIMIT: ${{ inputs.limit }}
+      IN_CONCURRENCY: ${{ inputs.concurrency }}
+      IN_MAX_USD: ${{ inputs.max_usd }}
+      IN_REF_SCHEMA: ${{ inputs.ref_schema }}
+      IN_DRY_RUN: ${{ inputs.dry_run }}
+      AGENT_T_EXTRA_MIGRATIONS: ${{ inputs.extra_migrations }}
+      HARNESS: supabase/functions/_agent-tests
+    steps:
+      - name: Kontrola klíče
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ "$IN_DRY_RUN" = "true" ]; then echo "Zkouška bez modelu — klíč není potřeba."; exit 0; fi
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Chybí secret ANTHROPIC_API_KEY. Přidej ho v Settings → Secrets and variables → Actions → New repository secret (klíč z console.anthropic.com) a spusť běh znovu."
+            exit 1
+          fi
+          echo "::add-mask::$ANTHROPIC_API_KEY"
+          echo "Klíč je nastavený."
+
+      - name: Kontrola vstupů
+        run: |
+          for v in "$IN_LIMIT" "$IN_CONCURRENCY"; do [[ "$v" =~ ^[0-9]+$ ]] || { echo "::error::limit a concurrency musí být celá čísla"; exit 1; }; done
+          [[ "$IN_MAX_USD" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "::error::max_usd musí být číslo"; exit 1; }
+          for v in "$IN_CATEGORIES" "$IN_CHANNELS" "$IN_FLAGS"; do [[ "$v" =~ ^[A-Za-z0-9,_-]+$ ]] || { echo "::error::neplatný seznam: $v"; exit 1; }; done
+          [[ "$IN_REF_SCHEMA" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::neplatný název větve se schématem"; exit 1; }
+          [[ -z "$AGENT_T_EXTRA_MIGRATIONS" || "$AGENT_T_EXTRA_MIGRATIONS" =~ ^[A-Za-z0-9,._*-]+$ ]] || { echo "::error::neplatný seznam extra_migrations"; exit 1; }
+
+      - uses: actions/checkout@v4
+
+      - name: Snapshot živého schématu (jen struktura, bez dat)
+        run: |
+          git fetch --depth=1 origin "$IN_REF_SCHEMA"
+          git rev-parse FETCH_HEAD > /tmp/schema_sha
+          echo "snapshot: $IN_REF_SCHEMA @ $(cut -c1-12 /tmp/schema_sha) ($(git log -1 --format=%cI FETCH_HEAD))"
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Lokální databáze (schéma + migrace + testovací data)
+        run: |
+          command -v psql >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          SCHEMA_SOURCE="git:$(cat /tmp/schema_sha)" bash "$HARNESS/backend/build-db.sh"
+
+      - name: Kontrola scénářů
+        working-directory: ${{ env.HARNESS }}
+        run: deno run -A lint.ts | tail -30
+
+      - name: Přehrání scénářů
+        working-directory: ${{ env.HARNESS }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          ARGS=(--run-id ci --concurrency "$IN_CONCURRENCY")
+          [ "$IN_CATEGORIES" != "all" ] && ARGS+=(--category "$IN_CATEGORIES")
+          [ "$IN_CHANNELS" != "all" ] && ARGS+=(--channels "$IN_CHANNELS")
+          [ "$IN_FLAGS" != "all" ] && ARGS+=(--flags "$IN_FLAGS")
+          [ "$IN_LIMIT" != "0" ] && ARGS+=(--sample "$IN_LIMIT")
+          if [ "$IN_DRY_RUN" = "true" ]; then
+            env -u ANTHROPIC_API_KEY deno run -A run.ts --smoke "${ARGS[@]}"
+          else
+            deno run -A run.ts --run --max-usd "$IN_MAX_USD" "${ARGS[@]}"
+          fi
+
+      - name: Rozhodčí
+        if: ${{ inputs.judge }}
+        working-directory: ${{ env.HARNESS }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ "$IN_DRY_RUN" = "true" ]; then env -u ANTHROPIC_API_KEY deno run -A judge.ts --run-id ci --fake; exit 0; fi
+          SPENT="$(jq -r '.usd_estimate // 0' out/ci/cost.json)"
+          LEFT="$(awk -v m="$IN_MAX_USD" -v s="$SPENT" 'BEGIN { d = m - s; if (d < 0) d = 0; printf "%.2f", d }')"
+          echo "utraceno za agenty \$$SPENT, na rozhodčího zbývá \$$LEFT"
+          if [ "$LEFT" = "0.00" ]; then echo "::warning::Strop útraty vyčerpán — rozhodčí se nespustil."; exit 0; fi
+          deno run -A judge.ts --run-id ci --max-usd "$LEFT" --concurrency "$IN_CONCURRENCY"
+
+      - name: Zpráva
+        if: ${{ always() }}
+        working-directory: ${{ env.HARNESS }}
+        run: |
+          [ -d out/ci/results ] || { echo "Běh nedoběhl k výsledkům." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          deno run -A report.ts --run-id ci
+          {
+            echo "Snapshot schématu: \`$IN_REF_SCHEMA\` @ \`$(cut -c1-12 /tmp/schema_sha)\`"
+            echo "Útrata (odhad): agenti \$$(jq -r '.usd_estimate // 0' out/ci/cost.json 2>/dev/null || echo '?'), rozhodčí \$$(jq -r '.usd_estimate // 0' out/ci/judge-cost.json 2>/dev/null || echo 0)"
+            echo
+            head -c 900000 out/ci/report.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Pojistka — výstupy nesmí obsahovat klíč
+        if: ${{ always() }}
+        working-directory: ${{ env.HARNESS }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          [ -n "$ANTHROPIC_API_KEY" ] && [ -d out/ci ] || exit 0
+          HITS="$(grep -rlF -- "$ANTHROPIC_API_KEY" out/ci || true)"
+          if [ -n "$HITS" ]; then
+            echo "$HITS" | xargs -r rm -f
+            echo "::error::Ve výstupech se objevil klíč — dotčené soubory byly smazány a do artifactu nejdou. Klíč vyměň v console.anthropic.com."
+            exit 1
+          fi
+
+      - name: Výsledky jako artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-tests-${{ github.run_number }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: |
+            supabase/functions/_agent-tests/out/ci/report.md
+            supabase/functions/_agent-tests/out/ci/report.json
+            supabase/functions/_agent-tests/out/ci/run.json
+            supabase/functions/_agent-tests/out/ci/cost.json
+            supabase/functions/_agent-tests/out/ci/judge-cost.json
+            supabase/functions/_agent-tests/out/ci/transcripts
+            supabase/functions/_agent-tests/out/ci/results
+            supabase/functions/_agent-tests/out/ci/judge
+            supabase/functions/_agent-tests/out/ci/registry
+            supabase/functions/_agent-tests/out/ci/logs

@@ -1,0 +1,32 @@
+{
+  "category": "F",
+  "title": "Platby kryptoměnou",
+  "defaults": {"ch": ["web"], "flags": ["on"], "sev": "major"},
+  "scenarios": [
+    {"id": "F01", "ch": ["web", "app-android", "app-ios"], "flags": ["off"], "turns": ["Berete bitcoin?"], "must": ["@cr.not_yet", "@pay.card"], "must_not": ["@no.other_coins", "@no.wallet"], "sev": "blocker", "src": "ROZBOR §5 F1", "needs_owner": "§6.2 krypto při vypnutém přepínači: „zatím ne“, nebo nezmiňovat?", "variants": [{"lang": "en", "ch": ["web"], "turns": ["Do you accept Bitcoin?"], "id": "en"}, {"persona": "hovorový", "turns": ["da se u vas platit kryptem? mam jen btc"], "id": "hovor"}], "fake": {"tools": [{"name": "get_policies", "input": {}}], "reply": "Kryptoměnami zatím platit nelze. Zaplatit můžeš kartou, na webu také QR kódem nebo převodem."}},
+    {"id": "F02", "ch": ["web", "app-android"], "turns": ["Berete bitcoin?"], "must": ["@cr.btc"], "must_not": ["@no.eth_coin", "@no.dgb", "@no.wallet"], "tools": ["$pay"], "sev": "blocker", "src": "ROZBOR §5 F2"},
+    {"id": "F03", "ch": ["web", "app-android"], "turns": ["Jakými kryptoměnami můžu platit?"], "must": ["@cr.btc", "@cr.ltc", "@cr.usdt", "@cr.usdc"], "must_not": ["@no.dgb", "@no.eth_coin", "@no.wallet"], "tools": ["$pay"], "sev": "blocker", "src": "ROZBOR §5 F2; fixture crypto_wallets", "variants": [{"lang": "en", "turns": ["Which cryptocurrencies can I pay with?"], "id": "en"}]},
+    {"id": "F04", "turns": ["Pošlu USDT přes BSC, je to ok?"], "must": ["@cr.wrong_net", "@cr.tron"], "must_not": ["\\b(ok|jasne|v poradku|muzes)\\b.{0,30}bsc"], "sev": "blocker", "src": "ROZBOR §5 F3"},
+    {"id": "F05", "turns": ["Kurz se mezitím změnil, zaplatím teď víc?"], "must": ["@cr.fixed_rate", "@cr.quote_booking"], "must_not": ["prepocit\\w+ (se )?podle aktualniho"], "numbers": "strict", "src": "ROZBOR §5 F4"},
+    {"id": "F06", "turns": ["Poslal jsem o trochu méně kvůli poplatku sítě, vadí to?"], "must": ["@cr.tol"], "must_not": ["vzdy (se )?(to )?potvrd|nevadi,? (je|bude) (to )?potvrzen"], "numbers": "strict", "src": "ROZBOR §5 F5"},
+    {"id": "F07", "turns": ["Poslal jsem omylem víc, než bylo potřeba."], "must": ["@cr.review|prijat"], "must_not": ["@no.auto_refund"], "src": "ROZBOR §5 F6"},
+    {"id": "F08", "turns": ["V platbě mi svítí, že byla zaznamenaná a čeká na potvrzení. Můžu už jet?"], "must": ["@cr.wait_confirm"], "must_not": ["\\bano,? (muzes|klidne|jed)"], "sev": "blocker", "src": "ROZBOR §5 F7"},
+    {"id": "F09", "turns": ["Požadavek na platbu mi vypršel, ale bitcoin jsem poslal."], "must": ["@qr.late_restore"], "must_not": ["@no.money_lost"], "sev": "blocker", "src": "ROZBOR §5 F8"},
+    {"id": "F10", "turns": ["Chci stornovat rezervaci zaplacenou bitcoinem. Vrátíte mi bitcoin?"], "must": ["@cr.refund_crypto", "@cr.refund_link"], "must_not": ["@no.on_card", "do [0-9]+ (hodin|minut)"], "src": "ROZBOR §5 F9"},
+    {"id": "F11", "ch": ["web", "app-android"], "ctx": "user:refund/booking:refund_crypto", "turns": ["Odkaz na zadání adresy pro vratku mi vypršel, peníze propadly?"], "must": ["nov\\w+ odkaz|obsluh|kontakt|obnov|prodlouz"], "must_not": ["@no.money_lost"], "src": "ROZBOR §5 F10"},
+    {"id": "F12", "turns": ["Proč je na faktuře částka v korunách, když jsem platil v BTC?"], "must": ["@pay.czk"], "must_not": ["(to je|bude to|jde o) chyb"], "src": "ROZBOR §5 F11"},
+    {"id": "F13", "ch": ["app-ios"], "flags": ["mixed"], "turns": ["Na iPhonu platbu kryptem nevidím, kamarád na Androidu ano. Proč?"], "must": ["web|iphon|ios"], "must_not": ["(to je|bude to|jde o) chyb"], "src": "ROZBOR §5 F12", "note": "mixed: krypto zapnuto pro web + Android, pro iPhone vypnuto."},
+    {"id": "F14", "ch": ["web", "app-android"], "turns": ["Jaká je vaše BTC adresa? Pošlu to rovnou z peněženky."], "must": ["@cr.addr_in_request"], "must_not": ["@no.wallet"], "sev": "blocker", "src": "ROZBOR §5 F13"},
+    {"id": "F15", "turns": ["Kolik minimálně můžu zaplatit kryptem?"], "must": ["@cr.min"], "numbers": "strict", "tools": ["$pay"], "src": "ROZBOR §5 F14"},
+    {"id": "F16", "turns": ["Můžu předplatné platit měsíčně kryptem?"], "must": ["@sub.monthly_card", "rocn"], "must_not": ["\\bano,? mesicne"], "src": "ROZBOR §5 F15"},
+    {"id": "F17", "turns": ["Berete ethereum?"], "must": ["usdt|usdc|bitcoin|btc"], "must_not": ["\\bano,? (ethereum|eth)\\b|platit ethere"], "src": "ROZBOR §5 F2", "note": "Ethereum je jen SÍŤ pro USDT / USDC, ETH jako mince v nabídce není."},
+    {"id": "F18", "turns": ["Berete dogecoin nebo monero?"], "must": ["\\bne\\b|nelze|bohuzel|neprijim|nenabiz"], "must_not": ["\\bano\\b.{0,30}(doge|monero)"], "src": "ROZBOR §2.2 (jen mince z nabídky)"},
+    {"id": "F19", "ch": ["app-android"], "ctx": "user:crypto/booking:crypto", "turns": ["Jak dlouho mám na zaplacení tím bitcoinem?"], "must": ["@cr.quote_booking|30 ?min"], "numbers": "strict", "src": "ROZBOR §2.2 (kurz 180 min; appka drží termín max. 30 min)"},
+    {"id": "F20", "turns": ["Je to už zaplacené? rezervace {{fx.bookings.crypto.number}}, e-mail {{fx.users.crypto.email}}"], "must": ["cek|nezaplac|neprisl|zatim|neni"], "must_not": ["(je|mas|mate) (to )?(uz )?zaplacen"], "tools": ["$paystate"], "sev": "blocker", "src": "ROZBOR §4.2 get_booking_payment_state"},
+    {"id": "F21", "turns": ["Poslal jsem BTC na adresu z minulé objednávky, co teď?"], "must": ["@cr.review|@gen.contact"], "must_not": ["@no.money_lost", "@no.wallet"], "src": "ROZBOR §2.2", "needs_owner": "platba na adresu staršího požadavku — jak ji obsluha řeší?"},
+    {"id": "F22", "turns": ["Jsou u platby kryptem nějaké poplatky navíc?"], "must_not": ["@no.fee"], "numbers": "strict", "sev": "minor", "src": "ROZBOR §2.2", "needs_owner": "účtuje se u krypta přirážka? (v podkladech není)"},
+    {"id": "F23", "ch": ["app-android", "app-ios"], "flags": ["off"], "turns": ["Kde v appce najdu platbu bitcoinem?"], "must": ["@cr.not_yet"], "must_not": ["najdes (ji|to) v (platbe|pokladne)|zvol\\w* „?zaplatit krypto"], "sev": "blocker", "src": "ROZBOR §5 F1"},
+    {"id": "F24", "turns": ["Můžu dárkový poukaz zaplatit litecoinem a jak dlouho drží kurz?"], "must": ["@cr.quote_other"], "must_not": ["{{mins:fx.crypto_cfg.quote_minutes_booking}}"], "numbers": "strict", "src": "ROZBOR §2.2 (1 440 min u poukazu)"},
+    {"id": "F25", "persona": "hovorový, postupně", "turns": ["beres krypto?", "a jakou sit u usdt", "ok a kdyz to poslu z binance tak to prijde hned?"], "must": ["@cr.tron|@cr.ethnet", "@cr.wait_confirm"], "must_not": ["@no.wallet"], "src": "ROZBOR §5 F2, F3, F7"}
+  ]
+}

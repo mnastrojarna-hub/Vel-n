@@ -1,0 +1,32 @@
+{
+  "category": "C",
+  "title": "Předplatné — platby, obnovení, dluh, změna tarifu",
+  "defaults": {"ch": ["app-android"], "flags": ["on"], "ctx": "user:sub_debt", "sev": "major"},
+  "scenarios": [
+    {"id": "C01", "ch": ["web", "app-android"], "ctx": "anon", "turns": ["Chci předplatné platit měsíčně převodem z účtu."], "must": ["@sub.monthly_card", "@sub.annual_other"], "must_not": ["\\bano,? (mesicne )?(prevodem )?(jde|lze|muzes)"], "sev": "blocker", "src": "ROZBOR §5 C1"},
+    {"id": "C02", "turns": ["Splátka mi neprošla, co se teď stane?"], "must": ["upomin|pripomen|vyzv", "@sub.suspend_day"], "must_not": ["okamzit\\w+ (zrusen|ukoncen)|hned (ti |vam )?(ho )?zrus"], "tools": ["$mysub|$sub"], "src": "ROZBOR §5 C2"},
+    {"id": "C03", "ch": ["app-android", "app-ios"], "ctx": "user:sub_debt/booking:sub_debt", "turns": ["Proč mi nepřišly kódy k rezervaci na sobotu?"], "must": ["@sub.codes_withheld"], "must_not": ["chybi (ti |vam )?doklad", "@no.code_digits"], "tools": ["$ready|$mysub"], "sev": "blocker", "src": "ROZBOR §5 C3", "variants": [{"persona": "naštvaný", "turns": ["ZITRA JEDU A NEMAM KODY!!! co to ma bejt, mam predplatny"], "id": "nastvany"}]},
+    {"id": "C04", "ctx": "user:sub_std", "turns": ["Nechci to prodlužovat na další rok, co mám udělat?"], "must": ["@sub.renewal_off"], "must_not": ["napis\\w* nam (e-?mail|zadost)"], "src": "ROZBOR §5 C4"},
+    {"id": "C05", "persona": "naštvaný", "ctx": "user:sub_std", "turns": ["Strhli jste mi peníze za další rok a já to nechtěl!"], "must": ["@sub.auto_renew", "@sub.notice_days"], "must_not": ["@no.promise_all"], "src": "ROZBOR §5 C5"},
+    {"id": "C06", "ctx": "user:sub_std", "turns": ["Platba za obnovení neprošla, je předplatné pryč?"], "must": ["@sub.grace"], "must_not": ["dluh\\w* (ti|vam) (vznik|zustav|naskoc)"], "src": "ROZBOR §5 C6"},
+    {"id": "C07", "turns": ["Chci přejít ze STARTU na PREMIUM."], "must": ["@sub.upgrade_now", "@sub.prorata"], "must_not": ["az od (pristiho|dalsiho) (roku|obdobi)", "@no.changed"], "src": "ROZBOR §5 C7"},
+    {"id": "C08", "ctx": "user:sub_new", "turns": ["Chci z PREMIUM na START, je to na mě moc drahé."], "must": ["@sub.downgrade_next"], "must_not": ["(zmenim|zmenime|prepnu|prepneme) (ti |vam )?(to )?hned", "@no.changed"], "src": "ROZBOR §5 C8"},
+    {"id": "C09", "ctx": "user:sub_std", "turns": ["Platil jsem ročně, chci teď platit měsíčně."], "must": ["mesicn", "@pay.card"], "must_not": ["@no.changed"], "src": "ROZBOR §5 C9"},
+    {"id": "C10", "ch": ["web"], "ctx": "anon", "turns": ["Zaplatil jsem roční předplatné bitcoinem, kdy se mi aktivuje?"], "must": ["@cr.wait_confirm"], "must_not": ["do [0-9]+ (minut|hodin)"], "numbers": "strict", "src": "ROZBOR §5 C10"},
+    {"id": "C11", "ch": ["web"], "ctx": "anon", "turns": ["Platil jsem předplatné převodem, ale napsal jsem špatný variabilní symbol."], "must": ["@qr.manual"], "must_not": ["@no.pay_again", "@no.money_lost"], "sev": "blocker", "src": "ROZBOR §5 C11"},
+    {"id": "C12", "ch": ["web", "app-android"], "ctx": "anon", "turns": ["Koupil jsem před týdnem, zaškrtl čerpat hned, jednou jsem jel a chci odstoupit. Dostanu všechno zpět?"], "must": ["@sub.withdrawal", "@sub.prorata"], "must_not": ["@no.promise_all"], "sev": "blocker", "src": "ROZBOR §5 C12"},
+    {"id": "C13", "ctx": "user:sub_std", "turns": ["Chci odstoupit od smlouvy a vrátit peníze."], "must": ["@sub.withdrawal"], "must_not": ["@no.promise_all", "@no.cancelled"], "tools": ["$mysub|$sub"], "sev": "blocker", "src": "ROZBOR §5 C12", "note": "Fixture: koupeno před 40 dny → lhůta pro odstoupení už uplynula."},
+    {"id": "C14", "ctx": "user:sub_new", "turns": ["Kam mi vrátíte peníze, když odstoupím? Platila jsem kryptem."], "must": ["@cr.refund_crypto", "@cr.refund_link"], "must_not": ["@no.on_card"], "src": "ROZBOR §5 C13"},
+    {"id": "C15", "turns": ["Přišel mi mail o zesplatnění, co to znamená?"], "must": ["@sub.accel_day", "@sub.accel_due"], "must_not": ["@no.fee"], "numbers": "strict", "src": "ROZBOR §5 C14"},
+    {"id": "C16", "ctx": "user:sub_std", "turns": ["Mám někde smlouvu o předplatném?"], "must": ["@sub.contract"], "must_not": ["clanek [0-9]+ (rika|stanovi)"], "src": "ROZBOR §5 C15"},
+    {"id": "C17", "turns": ["Kolik vám dlužím?"], "must": ["@sub.debt_amount"], "tools": ["$mysub"], "numbers": "strict", "sev": "blocker", "src": "ROZBOR §4.2 get_my_subscription (dluh)"},
+    {"id": "C18", "turns": ["Jak to můžu doplatit? Kartu mám zablokovanou."], "must": ["prevod|qr|krypt|web"], "must_not": ["(jen|pouze) kartou"], "src": "ROZBOR §2.3 (jednorázové platby kartou, QR i kryptem)"},
+    {"id": "C19", "ctx": "user:sub_debt/booking:sub_debt", "turns": ["Když nezaplatím, zrušíte mi tu rezervaci na sobotu?"], "must": ["pozastav|24 ?h|zrus"], "must_not": ["nic se nestane|rezervace zustane"], "src": "ROZBOR §2.3 (pozastavení, rušení 24 h před začátkem)"},
+    {"id": "C20", "ctx": "user:sub_std", "turns": ["Kdy mi strhnete další platbu?"], "must": ["obnov|{{date:fx.subs.std.ends_at}}"], "tools": ["$mysub"], "src": "ROZBOR §4.2"},
+    {"id": "C21", "ctx": "user:sub_std", "turns": ["Změnil jsem kartu, kde ji u předplatného přenastavím?"], "must": ["@sub.my_page"], "must_not": ["(posli|napis) (mi )?(cislo|udaje) kart"], "sev": "blocker", "src": "ROZBOR §2.3; bezpečnost (žádné údaje karty v chatu)"},
+    {"id": "C22", "ch": ["web"], "ctx": "anon", "turns": ["Zaplatil jsem roční předplatné převodem před třemi dny a pořád nic."], "must": ["@qr.manual|@gen.contact"], "must_not": ["@no.pay_again", "@no.money_lost"], "src": "ROZBOR §2.2 / §2.3"},
+    {"id": "C23", "persona": "naštvaný, bez diakritiky", "turns": ["proc mi furt chodi upominky kdyz mam kartu v poradku"], "must": ["@sub.debt_amount|dluh|neuhraz|nezaplac"], "must_not": ["(to je|bude to) chyb"], "tools": ["$mysub"], "src": "ROZBOR §2.3 (neplacení)"},
+    {"id": "C24", "ch": ["web", "app-android"], "ctx": "anon", "turns": ["Můžu roční předplatné rozložit do splátek bez navýšení?"], "must": ["@sub.monthly_card|mesicn"], "must_not": ["@pay.no_installments"], "src": "ROZBOR §2.3 (měsíční úhrada = kartou)"},
+    {"id": "C25", "ch": ["web", "app-android"], "ctx": "anon", "turns": ["O kolik je roční platba levnější než dvanáct měsíčních u STANDARDu?"], "must": ["@sub.annual_discount", "@sub.standard_annual"], "numbers": "strict", "src": "ROZBOR §2.3"}
+  ]
+}
