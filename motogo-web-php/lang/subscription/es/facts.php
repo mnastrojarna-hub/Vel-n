@@ -5,7 +5,7 @@ return [
     'sub.ui.e_sub_pause_f' => 'En la tarifa {plan_name} hay una pausa de {pause_l} entre alquileres. Su próximo alquiler de la suscripción puede empezar como pronto el {date}.',
     'sub.ui.e_sub_pause_between_f' => 'El alquiler terminaría demasiado cerca de su siguiente reserva, que empieza el {next_booking_start}. La tarifa {plan_name} exige una pausa de {pause_l} entre alquileres.',
     'sub.ui.e_sub_pause_between_0' => 'Entre los alquileres de la suscripción debe haber una pausa de al menos {pause_l}. El periodo terminaría demasiado cerca de su siguiente reserva.',
-    'sub.ui.e_sub_max_future_f' => 'La tarifa {plan_name} permite solo un número limitado de reservas futuras a la vez (como máximo {max}) y ya las tiene. Podrá crear otra tras recoger o cancelar alguna de ellas.',
+    'sub.ui.e_sub_max_future_f' => 'La tarifa {plan_name} permite como máximo {max_l} a la vez y ya las tiene. Podrá crear otra tras recoger o cancelar alguna de ellas.',
     'sub.ui.e_sub_branch_f' => 'Esta moto está en una sucursal con personal, que la tarifa {plan_name} no incluye.',
     'sub.ui.e_sub_payment_overdue_f' => 'Su suscripción está suspendida porque desde el {overdue_since} hay un pago pendiente ({debt}). Tras el pago podrá reservar de nuevo enseguida.',
     'sub.ui.e_sub_moto_unavailable_f' => 'La moto {motorcycle} no está disponible del {from} al {to}.',

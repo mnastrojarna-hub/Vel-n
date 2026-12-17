@@ -7,6 +7,7 @@
 // Texty: lang/subscription/<jazyk>/*.php (klíče sub.page.* a sub.ui.*). PHP 7.4+.
 
 const SUB_REGULAR_KM_RATE = 40; // běžná sazba přistavení (jen pro text „běžně 40 Kč“; počítá vždy server)
+require_once __DIR__ . '/subscription-params.php'; // věty a čísla skládaná z nabídky (Velín → web)
 
 function subT($key, $params = []) {
     $v = function_exists('tSafe') ? tSafe('sub.' . $key) : t('sub.' . $key);
@@ -27,7 +28,7 @@ function subC($key, $params = []) {
 function subH($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function subMoney($czk) { return function_exists('money') ? money($czk) : number_format((float)$czk, 0, ',', "\u{00A0}") . "\u{00A0}Kč"; }
 
-// Malá souborová mezipaměť (10 min) — výsledek nabídky se mění zřídka; admin Velínu čte vždy čerstvě.
+// Malá souborová mezipaměť (2 min) — změna tarifu ve Velínu se na webu ukáže nejpozději za 2 minuty; správce webu čte vždy čerstvě.
 function _subCache($key, $val = null) {
     $dir = null;
     foreach ([__DIR__ . '/.cache', sys_get_temp_dir() . '/motogo_cache'] as $c) {
@@ -36,7 +37,7 @@ function _subCache($key, $val = null) {
     if (!$dir || (function_exists('mgCmsAdminValid') && mgCmsAdminValid())) return null;
     $f = $dir . '/sub_' . md5($key) . '.json';
     if ($val !== null) { @file_put_contents($f, json_encode($val), LOCK_EX); return $val; }
-    if (!is_file($f) || filemtime($f) < time() - 600) return null;
+    if (!is_file($f) || filemtime($f) < time() - 120) return null;
     $d = json_decode((string)@file_get_contents($f), true);
     return is_array($d) ? $d : null;
 }
@@ -71,6 +72,14 @@ function subSalesOpen() {
     if (!subWebFlag()) return false;
     $o = subOffer();
     return $o !== null && !empty($o['sales_open']) && !empty($o['plans']);
+}
+
+/** Název tarifu v jazyce stránky (plan.translations.<jazyk>.name z Velínu), jinak název tarifu. */
+function subPlanName($plan) {
+    $lang = function_exists('i18nDetectLanguage') ? i18nDetectLanguage() : 'cs';
+    $tr = is_array($plan['translations'] ?? null) ? $plan['translations'] : [];
+    $n = $tr[$lang]['name'] ?? null;
+    return is_string($n) && trim($n) !== '' ? $n : (string)($plan['name'] ?? '');
 }
 
 /** Jazykový popis tarifu (překlad z plan.translations, jinak soubor jazyka, jinak nic). */

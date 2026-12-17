@@ -21,6 +21,7 @@ foreach ($offer['plans'] as $p) {
     if ($min === null || (float)$p['monthly_price'] < $min) $min = (float)$p['monthly_price'];
 }
 $bc = renderBreadcrumb([['label' => t('breadcrumb.home'), 'href' => '/'], subT('page.breadcrumb')]);
+$op = subOfferParams($offer); // čísla a věty z nabídky (Velín)
 $faqSchema = '';
 $faq = subFaq($offer, $faqSchema);
 $sec = function ($id, $title, $body, $cls = '') {
@@ -40,25 +41,24 @@ if (!$sales) {
         . '<p><a class="btn btngreen-small" href="' . BASE_URL . '/moje-predplatne">' . subC('page.closed_manage') . '</a></p></div>';
 }
 $steps = '<ol class="sub-steps">';
-for ($i = 1; $i <= 3; $i++) $steps .= '<li><span>' . $i . '</span><h3>' . subC('page.how' . $i . '_t') . '</h3><p>' . subC('page.how' . $i . '_x') . '</p></li>';
+for ($i = 1; $i <= 3; $i++) $steps .= '<li><span>' . $i . '</span><h3>' . subC('page.how' . $i . '_t', $op) . '</h3><p>' . subC('page.how' . $i . '_x', $op) . '</p></li>';
 $steps .= '</ol>';
 
 $toggle = '<div class="sub-toggle" role="radiogroup" aria-label="' . subE('page.plans_title') . '">'
     . '<label><input type="radio" name="sub-billing" value="monthly" checked> ' . subC('page.toggle_monthly') . '</label>'
     . '<label><input type="radio" name="sub-billing" value="annual"> ' . subC('page.toggle_annual', ['pct' => $pct]) . '</label></div>';
 $plans = $toggle . '<div class="sub-plans" data-sales="' . ($sales ? '1' : '0') . '">' . subPlanCards($offer, $sales) . '</div>'
-    . '<p class="sub-all">' . subC('page.all_plans') . '</p><p class="sub-all sub-all--cancel">' . subC('page.all_cancel') . '</p><p class="sub-annual-note" data-b="annual" hidden>' . subC('page.annual_note') . '</p>';
+    . '<p class="sub-all">' . subC('page.all_plans', $op) . '</p><p class="sub-all sub-all--cancel">' . subC('page.all_cancel') . '</p><p class="sub-annual-note" data-b="annual" hidden>' . subC('page.annual_note') . '</p>';
 
 $which = '<div class="sub-which">';
 foreach ($offer['plans'] as $p) {
-    $w = subPlanText($p, 'which');
-    if ($w !== '') $which .= '<p><strong>' . subH($p['name']) . '</strong> — ' . subH($w) . '</p>';
+    $w = subFill(subPlanText($p, 'which'), subPlanParams($p));
+    if ($w !== '') $which .= '<p><strong>' . subH(subPlanName($p)) . '</strong> — ' . subH($w) . '</p>';
 }
 $which .= '</div>';
 
 $good = '<ul class="sub-good">';
-$gp = ['months' => $months, 'withdraw' => (int)($offer['withdrawal_days'] ?? 14), 'first' => (int)($offer['withdrawal_days'] ?? 14) + 1,
-    'self' => subBranchList($offer, false), 'staffed' => subBranchList($offer, true)];
+$gp = array_merge($op, ['self' => subBranchList($offer, false), 'staffed' => subBranchList($offer, true)]);
 for ($i = 1; $i <= 9; $i++) $good .= '<li>' . subC('page.good' . $i, $gp) . '</li>';
 $good .= '</ul>';
 
@@ -84,7 +84,7 @@ $content = '<main id="content" class="sub-page"><div class="container">' . $bc .
     . '<script src="' . assetUrl('/js/subscription-page.js') . '" defer></script>';
 
 renderPage(subT('page.seo_title'), $content, '/predplatne', [
-    'description' => subT('page.seo_desc'),
+    'description' => subT('page.seo_desc', $op),
     'schema' => $faqSchema,
     'robots' => $sales ? null : 'noindex,follow',
     'styles' => ['/css/subscription-ui.css', '/css/predplatne.css'],

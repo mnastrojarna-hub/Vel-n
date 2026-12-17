@@ -16,7 +16,7 @@
       st.offer.plans.map(function (p) {
         var dis = p.sold_out ? ' disabled' : '';
         return '<label class="sub-opt"><input type="radio" name="sub-plan" value="' + esc(p.code) + '"' + (p.code === st.plan ? ' checked' : '') + dis + '>' +
-          '<span><strong>' + esc(p.name) + '</strong><small>' + esc(S.money(p.monthly_price)) + ' ' + esc(S.t('per_month')) +
+          '<span><strong>' + esc(S.planName(p)) + '</strong><small>' + esc(S.money(p.monthly_price)) + ' ' + esc(S.t('per_month')) +
           (p.sold_out ? ' · ' + esc(S.t('sold_out')) : '') + '</small></span></label>';
       }).join('') + '</div><div class="sub-choice">' +
       ['monthly', 'annual'].map(function (b) {
@@ -27,7 +27,7 @@
   function infoHtml() {
     var p = plan(), o = st.offer, m = o.period_months || 12, wd = o.withdrawal_days || 14, an = st.billing === 'annual';
     var li = [
-      S.t('pc_plan', { plan: p.name, days: S.days(p.max_rental_days), pause: S.days(p.pause_days), future: p.max_future_bookings,
+      S.t('pc_plan', { plan: S.planName(p), days: S.days(p.max_rental_days), pause: S.days(p.pause_days), future: p.max_future_bookings, future_l: S.upcoming(p.max_future_bookings),
         branches: S.t(p.staffed_branches ? 'br_all' : 'br_self'), km: S.money(p.delivery_km_rate) }),
       an ? S.t('pc_price_annual', { price: S.money(p.annual_price), months: m, pct: o.annual_discount_pct, saving: S.money(p.annual_saving) })
         : S.t('pc_price_monthly', { price: S.money(p.monthly_price), months: m, total: S.money(p.monthly_total) }),

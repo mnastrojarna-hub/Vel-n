@@ -14,7 +14,7 @@ return [
     'sub.ui.buy_already' => 'У вас уже є підписка {plan}.',
     'sub.ui.buy_pending_note' => 'У вас є незавершене замовлення підписки. Нове замовлення його замінить.',
     'sub.ui.pc_title' => 'Підсумок перед укладенням договору',
-    'sub.ui.pc_plan' => 'Тариф {plan}: прокат до {days}, пауза між прокатами {pause}, щонайбільше {future} майбутні бронювання, {branches}, доставка за {km}/км.',
+    'sub.ui.pc_plan' => 'Тариф {plan}: прокат щонайбільше на {days}, пауза між прокатами {pause}, щонайбільше {future_l} одночасно, {branches}, доставка за {km}/км.',
     'sub.ui.pc_price_annual' => 'Ціна {price} за {months} місяців наперед (знижка {pct} %, економія {saving}).',
     'sub.ui.pc_price_monthly' => 'Ціна {price} на місяць, {months} внесків (разом {total}), що списуються з картки.',
     'sub.ui.pc_period' => 'Підписка діє {months} місяців, до {end}.',

@@ -25,7 +25,24 @@
     try { return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(CFG.lang || 'cs', { day: 'numeric', month: 'numeric', year: 'numeric' }); }
     catch (e) { return +p[2] + '. ' + +p[1] + '. ' + p[0]; }
   };
-  S.days = function (n) { n = Number(n) || 0; return S.t(n === 1 ? 'd1' : (n >= 2 && n <= 4 ? 'd2' : 'd5'), { n: n }); };
+  /* tvar množného čísla 1 / 2 / 5 podle jazyka (stejná pravidla jako subPluralCat v PHP) */
+  S.plural = function (n) {
+    n = Math.abs(Math.round(Number(n) || 0));
+    var l = CFG.lang || 'cs', m10 = n % 10, m100 = n % 100, few = m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14);
+    if (l === 'cs') return n === 1 ? 1 : (n >= 2 && n <= 4 ? 2 : 5);
+    if (l === 'pl') return n === 1 ? 1 : (few ? 2 : 5);
+    if (l === 'uk') return m10 === 1 && m100 !== 11 ? 1 : (few ? 2 : 5);
+    if (l === 'fr') return n <= 1 ? 1 : 5;
+    return n === 1 ? 1 : 5;
+  };
+  S.days = function (n) { n = Number(n) || 0; return S.t('d' + S.plural(n), { n: n }); };
+  /* „3 nadcházející rezervace“ (klíče fu1 / fu2 / fu5) */
+  S.upcoming = function (n) { n = Number(n) || 0; return S.t('fu' + S.plural(n), { n: n }); };
+  /* název tarifu v jazyce stránky (translations.<jazyk>.name z Velínu), jinak název tarifu */
+  S.planName = function (p) {
+    var tr = p && p.translations && p.translations[CFG.lang || 'cs'], n = tr && typeof tr.name === 'string' ? tr.name.trim() : '';
+    return n || (p && p.name) || '';
+  };
   S.iso = function (v) {
     if (!v) return '';
     if (typeof v === 'string') return v.slice(0, 10);
@@ -151,6 +168,7 @@
     if (p.pause_days != null) p.pause_l = S.days(p.pause_days);
     if (p.extra_days != null) p.extra_l = S.days(p.extra_days);
     if (p.days != null) p.days_l = S.days(p.days);
+    if (p.max != null) p.max_l = S.upcoming(p.max);
     if (!p.plan_name && p.plan) p.plan_name = p.plan;
     if (Number(p.debt_open) > 0) p.debt = S.money(p.debt_open);
     return p;

@@ -15,7 +15,7 @@
   }
   function btn(act, label, cls) { return '<button type="button" class="btn ' + (cls || 'btngreen-small') + '" data-a="' + act + '">' + esc(label) + '</button>'; }
   function planOpts(list, sel) {
-    return list.map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === sel ? ' selected' : '') + '>' + esc(p.name) + ' · ' + esc(S.money(p.monthly_price)) + ' ' + esc(S.t('per_month')) + '</option>'; }).join('');
+    return list.map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === sel ? ' selected' : '') + '>' + esc(S.planName(p)) + ' · ' + esc(S.money(p.monthly_price)) + ' ' + esc(S.t('per_month')) + '</option>'; }).join('');
   }
   function nextPrice(m, offer) {
     var pm = Number(m.next_price_monthly || m.monthly_price) || 0, months = (offer && offer.period_months) || 12, pct = Number(offer && offer.annual_discount_pct) || 0;

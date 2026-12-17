@@ -14,7 +14,7 @@ return [
     'sub.ui.buy_already' => 'Sie haben bereits das Abo {plan}.',
     'sub.ui.buy_pending_note' => 'Sie haben eine offene Abo-Bestellung. Eine neue Bestellung ersetzt sie.',
     'sub.ui.pc_title' => 'Zusammenfassung vor Vertragsabschluss',
-    'sub.ui.pc_plan' => 'Tarif {plan}: Miete bis zu {days}, Pause zwischen Mieten {pause}, höchstens {future} künftige Buchungen, {branches}, Zustellung für {km}/km.',
+    'sub.ui.pc_plan' => 'Tarif {plan}: Miete bis zu {days}, Pause zwischen Mieten {pause}, bis zu {future_l} gleichzeitig, {branches}, Zustellung für {km}/km.',
     'sub.ui.pc_price_annual' => 'Preis {price} für {months} Monate im Voraus ({pct} % Rabatt, Sie sparen {saving}).',
     'sub.ui.pc_price_monthly' => 'Preis {price} pro Monat, {months} Raten (insgesamt {total}), per Karte abgebucht.',
     'sub.ui.pc_period' => 'Das Abo gilt {months} Monate, bis {end}.',

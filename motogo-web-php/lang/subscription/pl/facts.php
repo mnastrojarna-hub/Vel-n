@@ -5,7 +5,7 @@ return [
     'sub.ui.e_sub_pause_f' => 'W taryfie {plan_name} między wypożyczeniami obowiązuje przerwa {pause_l}. Kolejne wypożyczenie z abonamentu może zacząć się najwcześniej {date}.',
     'sub.ui.e_sub_pause_between_f' => 'Wypożyczenie skończyłoby się zbyt blisko Twojej kolejnej rezerwacji, która zaczyna się {next_booking_start}. Taryfa {plan_name} wymaga przerwy {pause_l} między wypożyczeniami.',
     'sub.ui.e_sub_pause_between_0' => 'Między wypożyczeniami z abonamentu musi być przerwa co najmniej {pause_l}. Termin skończyłby się zbyt blisko Twojej kolejnej rezerwacji.',
-    'sub.ui.e_sub_max_future_f' => 'Taryfa {plan_name} pozwala mieć jednocześnie tylko ograniczoną liczbę przyszłych rezerwacji (najwyżej {max}) i już je masz. Kolejną utworzysz po odbiorze lub anulowaniu jednej z nich.',
+    'sub.ui.e_sub_max_future_f' => 'Taryfa {plan_name} pozwala mieć jednocześnie maksymalnie {max_l} i tyle już masz. Kolejną utworzysz po odbiorze lub anulowaniu jednej z nich.',
     'sub.ui.e_sub_branch_f' => 'Ten motocykl jest w oddziale z obsługą, którego taryfa {plan_name} nie obejmuje.',
     'sub.ui.e_sub_payment_overdue_f' => 'Abonament jest wstrzymany, ponieważ od {overdue_since} mamy nieopłaconą płatność ({debt}). Po zapłacie od razu znów możesz rezerwować.',
     'sub.ui.e_sub_moto_unavailable_f' => 'Motocykl {motorcycle} nie jest wolny w terminie {from} – {to}.',

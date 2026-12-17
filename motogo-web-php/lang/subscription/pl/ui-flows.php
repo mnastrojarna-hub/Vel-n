@@ -14,7 +14,7 @@ return [
     'sub.ui.buy_already' => 'Masz już subskrypcję {plan}.',
     'sub.ui.buy_pending_note' => 'Masz niedokończone zamówienie subskrypcji. Nowe zamówienie je zastąpi.',
     'sub.ui.pc_title' => 'Podsumowanie przed zawarciem umowy',
-    'sub.ui.pc_plan' => 'Plan {plan}: wypożyczenie do {days}, przerwa między wypożyczeniami {pause}, najwyżej {future} przyszłe rezerwacje, {branches}, dostawa za {km}/km.',
+    'sub.ui.pc_plan' => 'Plan {plan}: wypożyczenie maksymalnie na {days}, przerwa między wypożyczeniami {pause}, maksymalnie {future_l} jednocześnie, {branches}, dostawa za {km}/km.',
     'sub.ui.pc_price_annual' => 'Cena {price} za {months} miesięcy z góry (rabat {pct} %, oszczędzasz {saving}).',
     'sub.ui.pc_price_monthly' => 'Cena {price} miesięcznie, {months} rat (razem {total}), pobieranych z karty.',
     'sub.ui.pc_period' => 'Subskrypcja obowiązuje {months} miesięcy, do {end}.',

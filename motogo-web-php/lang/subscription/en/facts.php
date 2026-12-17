@@ -5,7 +5,7 @@ return [
     'sub.ui.e_sub_pause_f' => 'The {plan_name} plan has a break of {pause_l} between rentals. Your next subscription rental can start on {date} at the earliest.',
     'sub.ui.e_sub_pause_between_f' => 'The rental would end too close to your next booking, which starts on {next_booking_start}. The {plan_name} plan requires a break of {pause_l} between rentals.',
     'sub.ui.e_sub_pause_between_0' => 'There must be a break of at least {pause_l} between subscription rentals. The period would end too close to your next booking.',
-    'sub.ui.e_sub_max_future_f' => 'The {plan_name} plan allows only a limited number of upcoming bookings at once (at most {max}) and you already have them. You can create another after picking up or cancelling one of them.',
+    'sub.ui.e_sub_max_future_f' => 'The {plan_name} plan allows at most {max_l} at once and you already have that many. You can create another after picking up or cancelling one of them.',
     'sub.ui.e_sub_branch_f' => 'This motorcycle is at a staffed branch, which the {plan_name} plan does not include.',
     'sub.ui.e_sub_payment_overdue_f' => 'Your subscription is suspended because a payment has been outstanding since {overdue_since} ({debt}). Once it is paid, you can book again right away.',
     'sub.ui.e_sub_moto_unavailable_f' => 'The {motorcycle} is not available from {from} to {to}.',

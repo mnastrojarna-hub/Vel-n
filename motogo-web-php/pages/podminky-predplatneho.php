@@ -26,7 +26,7 @@ $annual = ($_GET['platba'] ?? '') === 'annual';
 $blank = '<em>' . subE('page.contract_blank') . '</em>';
 $num = function ($v) { return number_format((float)$v, 0, ',', "\u{00A0}"); };
 $vars = [
-    'plan_name' => subH($plan['name']),
+    'plan_name' => subH($plan['name']), // smlouva nese oficiální název tarifu
     'max_rental_days' => (int)$plan['max_rental_days'],
     'pause_days' => (int)$plan['pause_days'],
     'max_future_bookings' => (int)$plan['max_future_bookings'],
@@ -45,7 +45,7 @@ $html = preg_replace_callback('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', function ($m) use
 
 $bc = renderBreadcrumb([['label' => t('breadcrumb.home'), 'href' => '/'], ['label' => subT('page.breadcrumb'), 'href' => '/predplatne'], subT('page.contract_title')]);
 $content = '<main id="content" class="sub-contract"><div class="container">' . $bc . '<div class="ccontent">'
-    . '<p class="sub-note">' . subE('page.contract_note', ['plan' => $plan['name']]) . '</p>'
+    . '<p class="sub-note">' . subE('page.contract_note', ['plan' => subPlanName($plan)]) . '</p>'
     . '<p class="sub-note sub-ok">' . subE('page.contract_cancel') . '</p>' // P13 A1 — stejná věta jako na /predplatne
     . '<article class="sub-contract-body">' . $html . '</article></div></div></main>';
 
