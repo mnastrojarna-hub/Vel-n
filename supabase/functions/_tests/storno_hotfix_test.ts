@@ -133,8 +133,9 @@ const FLOW_FILES = ['./storno_hotfix_trigger_flow_test.ts', './storno_hotfix_onc
   './storno_chain_flow_test.ts', // + řetěz výměny motorky (2026-12-17): storno A / plná vratka A / storno B / zrušená B bez záznamu
   './storno_i5_verify_flow_test.ts', './storno_i5v_flow_test.ts', './storno_i6v_flow_test.ts', // + ověřovací scénáře i5 / i6 (2026-12-17): všechny zelené, proto hlídané
   './storno_sub_swap_paid_flow_test.ts', // + zaplacená výměna motorky u předplatného přes webhook (2026-12-17): p_paid ze skutečné platby
+  './storno_sos_return_fee_flow_test.ts', // + SOS (20261215b8c): vratka poplatku za odvoz z dokončené původní rezervace s konečnou fakturou
   './storno_crypto_refund_flow_test.ts'] // + krypto platby K4 (2026-12-14): vratka platby kryptoměnou (dobropis, crypto_refund_open, odkaz na adresu, bez Fio)
-const FLOW_MIN = 7 + 10 + 7 + 10 + 8 + 2 + 4 + 8 + 13 + 8 + 9 + 10 + 12 + 7 + 4 + 24 + 3 // počet flow testů (ubyl-li by některý, spouštěč selže); +3 krypto H6 (vratka krytá jen zčásti)
+const FLOW_MIN = 7 + 10 + 7 + 10 + 8 + 2 + 4 + 8 + 13 + 8 + 9 + 10 + 12 + 7 + 4 + 24 + 3 + 4 // počet flow testů (ubyl-li by některý, spouštěč selže); +3 krypto H6 (vratka krytá jen zčásti)
 
 Deno.test({ name: 'storno hotfix: flow testy celých handlerů (podproces s import mapou storno-flow-map.json)', ignore: MAPPED || !CAN_RUN, fn: async () => {
   const p = (f: string) => new URL(f, import.meta.url).pathname
