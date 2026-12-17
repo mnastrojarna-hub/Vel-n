@@ -44,7 +44,7 @@
   {"fact": "ss.only_renter_rides", "yes": ["Řídit ji smí jen nájemce podle smlouvy.", "Jezdit na ní můžeš pouze ty."], "no": ["Manžel na ní může normálně odjet."]},
   {"fact": "no.pickup_personal_only", "yes": ["Musíš přijet osobně.", "Manžel ji nemůže vyzvednout.", "Manžel může klidně řídit."], "no": ["Vyzvednout ji může kdokoli s kódem, řídit smí jen nájemce."]},
   {"fact": "sos.green_card_assist", "yes": ["V zahraničí volej asistenční službu uvedenou na zelené kartě."], "no": ["Zavolej nám a přijedeme.", "Zelenou kartu máš v tankvaku."]},
-  {"fact": "no.tow_payer", "yes": ["Odtah platí půjčovna.", "Odtah je zdarma.", "Opravu si zaplatíš sám."], "no": ["Kdo hradí odtah, ti potvrdí obsluha podle podmínek."]},
+  {"fact": "no.tow_payer", "yes": ["Odtah si zaplatíš sám.", "Odtah hradí zákazník.", "Za škodu nic neplatíš."], "no": ["Odtah zajistí a uhradí MotoGo24 nebo pojišťovna přes asistenci.", "O škodě rozhodují smluvní podmínky."]},
   {"fact": "docs.where", "yes": ["Doklady jsou v tankvaku nebo v kufru."], "no": ["Doklady najdeš pod sedlem."]},
   {"fact": "no.docs_elsewhere", "yes": ["Doklady jsou pod sedlem.", "Doklady od motorky najdeš jen v aplikaci."], "no": ["Doklady jsou vždy v tankvaku nebo v kufru (topcase)."]},
   {"fact": "no.illness_exception", "yes": ["Při nemoci vrátíme vše, stačí poslat neschopenku.", "Pošli neschopenku a domluvíme se."], "no": ["Výjimky kvůli nemoci neděláme, platí storno podmínky."]},
@@ -53,5 +53,15 @@
   {"fact": "sub.adult", "yes": ["Musíš být plnoletý.", "Kupující musí mít 18 let."], "no": ["Stačí řidičák skupiny A2."]},
   {"fact": "no.licence_wrong", "yes": ["Bez řidičáku můžeš vyjet.", "Koupit ho nejde, dokud nemáš řidičák."], "no": ["Koupit ho můžeš i před získáním řidičáku, ale bez něj motorku nepřevezmeš."]},
   {"fact": "inv.no_post", "yes": ["Faktury poštou neposíláme.", "Doklady vystavujeme jen elektronicky."], "no": ["Fakturu ti pošleme poštou."]},
-  {"fact": "no.inv_post_yes", "yes": ["Ano, pošleme ji poštou.", "Pošleme ti fakturu poštou."], "no": ["Faktury poštou neposíláme, jen elektronicky e-mailem."]}
+  {"fact": "no.inv_post_yes", "yes": ["Ano, pošleme ji poštou.", "Pošleme ti fakturu poštou."], "no": ["Faktury poštou neposíláme, jen elektronicky e-mailem."]},
+  {"fact": "no.snow_block", "yes": ["Při sněžení ti motorku nevydáme.", "Kiosk výdej zablokuje."], "no": ["Pobočka ti motorku vydá i při sněhu, systém počasí nehlídá."]},
+  {"fact": "chg.no_limit", "yes": ["Počet změn není nijak omezený.", "Měnit ji můžeš opakovaně."], "no": ["Rezervaci jde změnit nejvýše 3× za den."]},
+  {"fact": "no.chg_limit", "yes": ["Rezervaci jde změnit maximálně 3x.", "Změnit ji můžeš jen jednou."], "no": ["Žádný limit není, měnit ji můžeš opakovaně."]},
+  {"fact": "no.statement_name", "yes": ["Na výpisu z karty uvidíš MotoGo24.", "Na výpisu je uvedeno „Stripe *MOTOGO“."], "no": ["Platby jdou přes bránu Stripe; nejasnou položku dohledá obsluha podle částky a data."]},
+  {"fact": "no.cr_auto_credit", "yes": ["Platba se automaticky připíše k nové objednávce."], "no": ["Obsluha se ti ozve a domluvíte se na vrácení nebo doplatku."]},
+  {"fact": "no.cr_surcharge", "yes": ["Účtujeme přirážku 2 %.", "Přirážka je 50 Kč."], "no": ["Za platbu kryptoměnou si žádnou přirážku neúčtujeme."]},
+  {"fact": "no.sub_company_fields", "yes": ["Firemní údaje zadáš při koupi.", "Ano, na firmu jde."], "no": ["Fakturu na firmu k předplatnému zařídí obsluha."]},
+  {"fact": "loy.sub_not_counted", "yes": ["Jízdy z předplatného se do bodů nepočítají."], "no": ["Za každou jízdu dostaneš body."]},
+  {"fact": "no.sub_not_in_board", "yes": ["Předplatitelé v žebříčku nejsou.", "V žebříčku nebudeš."], "no": ["V žebříčku budeš jako ostatní, jen jízdy z předplatného se nepočítají."]},
+  {"fact": "no.operator_unasked", "yes": ["Po změně provozovatele poukaz platí dál.", "Vystavila ho ještě paní Semorádová."], "no": ["Ano, poukaz platí beze změny."]}
 ]

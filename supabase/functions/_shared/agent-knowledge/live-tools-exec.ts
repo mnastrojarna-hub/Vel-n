@@ -14,10 +14,12 @@ import { execBookingLiveTool } from './live-tools-booking.ts'
 import { siteUrl } from './site-url.ts'
 import { EMAILS_TOPIC_CS } from './topic-emails.ts'
 import { operatorTopicCs } from './topic-operator.ts'
-import { BANK_DEADLINES, paymentsTopicCs } from './topic-payments.ts'
+import { paymentsTopicCs } from './topic-payments.ts'
+import { bankTransferFor } from './payment-facts.ts'
 import { selfServiceTopicCs } from './topic-self-service.ts'
 import { SUB_MAX_FUTURE_TERM, SUB_SALES_CLOSED_CS, subscriptionTopicCs } from './topic-subscription.ts'
 import { subPurchaseCodes } from './topic-subscription-codes.ts'
+import { SUB_COMPANY_OFF_NOTE, SUB_COMPANY_ON_NOTE, subCompanyInvoice } from './topic-subscription-company.ts'
 import { cryptoOffCs } from './off-wording.ts'
 import { swapSosTopicCs, WINTER_ADVICE_CS } from './topic-swap-sos.ts'
 export { WINTER_ADVICE_CS }
@@ -90,6 +92,9 @@ async function subscriptionInfo(ctx: LiveCtx): Promise<unknown> {
   out.purchase_discount_codes = codes.supported
     ? { supported: true, gift_vouchers: codes.vouchers, note: 'Všechny slevové kódy kromě Slevomatu; jen první období. Mechanika: get_knowledge("subscription"). Částku po slevě nepočítej — ukáže ji koupě.' }
     : { supported: false, note: 'U koupě předplatného teď slevový kód ani dárkový poukaz uplatnit nejde.' }
+  // Faktura na firmu při koupi: stejně — jen když ji server ohlásí (adaptér topic-subscription-company.ts).
+  const comp = subCompanyInvoice(offer)
+  out.company_invoice = { supported: comp, note: comp ? SUB_COMPANY_ON_NOTE : SUB_COMPANY_OFF_NOTE }
   const dun = cfg && typeof cfg.dunning === 'object' && cfg.dunning ? cfg.dunning as Row : null
   if (dun) out.dunning = { reminder_days: dun.reminder_days, suspend_day: dun.suspend_day, final_notice_day: dun.final_notice_day,
     accelerate_day: dun.accelerate_day, accelerated_due_days: dun.accelerated_due_days, cancel_booking_hours_before: dun.cancel_booking_hours_before,
@@ -140,15 +145,19 @@ async function paymentOptions(ctx: LiveCtx): Promise<unknown> {
   else if (ch.platform === 'ios') methods.push({ method: 'apple_pay', available: true })
   else if (ch.platform === 'android') methods.push({ method: 'google_pay', available: true })
   else methods.push({ method: 'apple_pay_google_pay', available: true, note: 'Apple Pay na iPhonu, Google Pay na Androidu.' })
-  methods.push(ch.kind === 'web'
-    ? { method: 'bank_transfer_qr', available: true, deadlines: { booking_hours: BANK_DEADLINES.bookingHours, booking_change_minutes: BANK_DEADLINES.changeMinutes, shop_order_days: BANK_DEADLINES.shopDays },
-        note: 'QR kód / bankovní převod: potvrzení automaticky po připsání platby se správným variabilním symbolem (obvykle minuty od připsání). Platební údaje vždy z e-mailu / kroku platby.' }
-    : { method: 'bank_transfer_qr', available: false, note: 'V aplikaci ne — převodem jde zaplatit tutéž rezervaci na webu (krok platby).' })
+  // dostupnost převodu a lhůty: jediný zdroj payment-facts.ts (server je zatím nevrací)
+  const bank = bankTransferFor(ch)
+  const deadlines = { booking_hours: bank.bookingHours, booking_change_minutes: bank.changeMinutes, shop_order_days: bank.shopDays }
+  methods.push(bank.available
+    ? { method: 'bank_transfer_qr', available: true, deadlines,
+        note: 'QR kód / bankovní převod: potvrzení automaticky po připsání platby se správným variabilním symbolem (obvykle minuty od připsání). Platební údaje vždy z e-mailu / kroku platby. Lhůtu konkrétní platby říkej z nástroje nad rezervací (expires_at).' }
+    : { method: 'bank_transfer_qr', available: false, available_on_web: true, deadlines_on_web: deadlines,
+        note: 'Tento kanál převod teď nenabízí — převodem jde zaplatit tutéž rezervaci na webu (krok platby). Neslibuj, odkdy to půjde tady.' })
   const c: Row = crypto.enabled
     ? { enabled: true, assets: ((crypto.data as Row).assets as Row[]).map((x) => ({ asset: x.asset, min_confirmations: x.min_confirmations })),
         min_czk: (crypto.data as Row).min_czk, quote_minutes_booking: (crypto.data as Row).quote_minutes_booking, quote_minutes_other: (crypto.data as Row).quote_minutes_other,
         note: 'Jmenuj jen tyto mince / sítě. Kurz platí po dobu nabídky (quote_minutes_*: rezervace a doplatky × e-shop, poukaz, předplatné). Adresu peněženky nikdy nepiš.' }
-    : { enabled: false, note: `Kryptoměnou teď v tomto kanálu platit NEJDE — ${cryptoOffCs(ch.kind === 'web')}` }
+    : { enabled: false, note: `Kryptoměnou teď v tomto kanálu platit NEJDE — ${cryptoOffCs(bank.available)}` }
   return { channel: ch.source, methods, crypto: c, cash_or_pay_on_site: false, details: 'Mechanika plateb a vratek: get_knowledge("payments").' }
 }
 
@@ -185,7 +194,7 @@ export async function getKnowledge(ctx: LiveCtx, topicRaw: unknown): Promise<unk
   const text = async (): Promise<string> => {
     switch (topic) {
       case 'payments': return paymentsTopicCs(ctx.ch, (await loadCryptoOptions(ctx)).enabled)
-      case 'subscription': { const o = await loadSubscriptionOffer(ctx); return subscriptionTopicCs(ctx.ch, offerOpen(o), subPurchaseCodes(o)) }
+      case 'subscription': { const o = await loadSubscriptionOffer(ctx); return subscriptionTopicCs(ctx.ch, offerOpen(o), subPurchaseCodes(o), subCompanyInvoice(o)) }
       case 'operator': { let c = null; try { c = await loadCompany(ctx.sb) } catch { /* bez údajů */ } return operatorTopicCs(c) }
       case 'swap_sos': return swapSosTopicCs(ctx.ch, (await loadCryptoOptions(ctx)).enabled)
       case 'self_service': {
