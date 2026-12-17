@@ -8,7 +8,7 @@ Pro další session / jiný model. Čti spolu s `README.md` (checklist), `P13_ro
 - SQL v `supabase/migrations/`: krypto `20261214a–c`, `d1–d7`; předplatné `20261215a01–a39`;
   `b1` upozornění na propadlý odkaz krypto vratky; `b2` odvoz při výměně přechází na novou část;
   `b3` banka „Jiné platby“; `b4` SOS náhrada nese odvoz; `b6` e-mail po výměně (přesun ≠ vratka) + SOS doúčtování
-  jen rozdílu; `b7a–b7d` vysvětlení (rozpad ceny, fakta v odmítnutích, texty faktur). Číslo `b5` není použité.
+  jen rozdílu; `b7a–b7d` vysvětlení (rozpad ceny, fakta v odmítnutích, texty faktur); `b8a–b8c` viz níže. Číslo `b5` není použité.
 - STATE soubory 1–6 jsou doplněné ke všem výše.
 
 ## Pravidla, která nejdou z kódu vyčíst
@@ -34,34 +34,28 @@ Pro další session / jiný model. Čti spolu s `README.md` (checklist), `P13_ro
   iOS jen na kopii mimo repo. Známých 7 pádů v `test/v2/ux/` je starších než tato práce.
 - Zdroj pravdy pro odmítnutí: `odmitnuti_kody.json`, texty `predplatne_texty_kodu.json`.
 
-## Stav po posledním kole (vše na větvi, nic nerozpracováno)
-- Web, appka, Velín i edge používají klíče z `b7*` (rozpad ceny, závazné přistavení, fakta v hláškách, název tarifu),
-  vždy s návratem k dřívějšímu chování, když je server nepošle.
-- Pokrytí hlášek: Velín 141/141 (`npm run check:sub-errors`), web 140 kódů × 8 jazyků (`sub_codes_check.php`),
-  appka 71 serverových kódů × 8 jazyků (`test/subscription/subscription_code_coverage_test.dart`),
-  edge registr `_shared/reasons/` 251 kódů (`_tests/reasons_coverage_test.ts`).
-- Edge: strop vratek po výměně (`process-refund/chain.ts`), průchozí test řetězu, opraveno 11 flow testů storna
-  (8 skutečných chyb ve funkcích vratek / webhooku), doklad za doplatek při výměně jen se zaplacenou platbou
-  (`generate-invoice/edit-swap.ts`), krypto `hold_until`, adresa obsluhy z údajů firmy.
-- Poslední výsledky: Deno 374 / 0; flow sada 152 / 0 (hlásil agent); appka `test/subscription` 165, plná sada 7916 a 7 známých
-  pádů; migrace `20261215*` (48 souborů) dvakrát čistě; `test_run.sh` 356 / 0 (hlásil agent).
-- Balíček webu: 151 souborů proti `origin/main` (bez `scripts/sub_codes_check.php`), nic ke smazání.
+## Stav po závěrečném kole (vše na větvi, nic nerozpracováno)
+- SQL navíc: `b8a` (`subscription_delivery_check` — odmítnutí přistavení před založením rezervace),
+  `b8b` (platební hradlo běžné výměny `payment_required` pro ne-admina, doklad na skutečně stržené zaokrouhlení),
+  `b8c` (SOS náhrada: vratka poplatku za odvoz jednou, doúčtování jen rozdílu, opakované SOS téhož incidentu idempotentní).
+  `b8b`/`b8c` předefinovávají `split_booking_moto_swap`, `trg_send_booking_modified_email`, `_apply_booking_changes_core`,
+  `_booking_extras_delivery`, `sos_swap_bookings` — další změna vychází z nich.
+- Edge: `staff_message` jen obsluze; e-mail u nezaplaceného doplatku výměny; zaplacená výměna u předplatného se
+  použije i u platby společně s objednávkou e-shopu (`extension-apply-sub.ts`), vratka jen při nepokrytí;
+  ověřeno, že vratka poplatku SOS na dokončené původní rezervaci vystaví právě jeden dobropis.
+- Velín: `lib/staffError.js` — žádný holý kód chyby (38 souborů); SOS bez náhrady hlásí obsluze i pravdivě zákazníkovi.
+- Pokrytí hlášek: Velín 141/141 + obecné obrazovky 0 bez věty; web 141 kódů × 8 jazyků; appka 71 × 8; edge 252.
+- Poslední výsledky: Deno 383 / 0; flow sada 159 / 0 (agent); `test_run.sh` 376 / 0 (agent); 51 migrací `20261215*`
+  dvakrát čistě; appka `test/subscription` 173, oba stromy `diff -rq` = 20.
 
 ## Vědomě neuděláno / otevřené
-- `split_booking_moto_swap` (běžná výměna) nemá pro zákazníka platební hradlo: ostré volání s doplatkem > 0 projde bez platby
-  (spoléhá na klienta); předplatitelská varianta `payment_ref` vyžaduje. Návrh: pro ne-admina vracet `payment_required`.
-- U nezaplacené výměny e-mail dál ukáže částku doplatku (bez dokladu) — znění neověřeno.
-- `staff_message` z edge se vrací i zákaznickým klientům (jen provozní rady, žádná tajemství); klienti nová pole
-  `message` / `staff_message` zatím nezobrazují (mají vlastní texty).
-- `delivery_refusal` přijde až s existující rezervací — formulář nové rezervace ho předem nezná.
-- Web: `wrong_status` a `amount_too_low` mají obecnější větu. Appka: `storno_reason: no_refund` se nepoužívá.
 - Pojistka `_cap_refund_to_paid` není řetězová (nešlo prokázat bezpečnost; strop hlídá edge `process-refund/chain.ts`).
-- SOS náhrada: zrušení odvozu a opětovné přidání účtuje celý poplatek; zrušením propadá poplatek z původní rezervace;
-  opakované SOS obsluhou vytvoří náhradu náhrady.
-- Zaokrouhlení minimální platby při rozdělení nemá doklad.
-- Krypto: LTC/DGB/USDT-TRC20 mají jediný zdroj dat.
-- Texty CMS nejsou naseté v DB; šablona smlouvy po druzích úhrady není nasetá (použije se obecná).
-- Velín: v modálu nové rezervace nejsou vstupy pro přistavení; kódy z RPC vypsané doslova mimo obrazovky předplatného.
+- Web posílá kontrolu přistavení bez souřadnic → `outside_cz` se ukáže až v dalším kroku (jako dřív).
+- Starší výměny (před b8) nemají doklad na zaokrouhlení; nic se zpětně nepřepisuje.
+- SOS bez náhrady: zákazníkovi jde „náhradu zařizuje obsluha — ozveme se“ → obsluha se musí ozvat.
+- Velín: v modálu nové rezervace nejsou vstupy pro přistavení (nežádáno); kódy edge funkcí na obecných obrazovkách
+  nejsou vyjmenované (neznámý → srozumitelná obecná věta).
+- Krypto: LTC/DGB/USDT-TRC20 mají jediný zdroj dat. Texty CMS nejsou naseté v DB.
 - Screenshoty App Store: prázdný stavový řádek, cvičná data, jen česky.
 
 ## Co musí udělat majitel (po dokončení)
