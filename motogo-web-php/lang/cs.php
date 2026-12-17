@@ -1085,6 +1085,7 @@ return [
     'editRez.swap.noOptions' => 'Momentálně není k dispozici žádná jiná motorka.',
     'editRez.swap.err.unavailable' => 'Vybraná motorka není v tomto termínu dostupná. Vyberte prosím jinou.',
     'editRez.swap.err.dateRange' => 'Datum výměny musí být uvnitř termínu rezervace.',
+    'editRez.swap.err.paymentRequired' => 'Výměna motorky je s doplatkem, který je potřeba zaplatit předem. Zatím se nic nezměnilo a nic jsme nestrhli. Potvrďte prosím výměnu znovu — přejdete k platbě.',
 
     // Extend
     'editRez.extend.title' => 'Prodloužit rezervaci',

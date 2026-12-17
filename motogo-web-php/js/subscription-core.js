@@ -51,7 +51,7 @@
     return fetch(url, opt).then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
   }
   /* Čtení (get_*, *_quote, *_check_*) se při výpadku spojení jednou zopakuje samo; zápisy nikdy (nic se nezdvojí). */
-  var READ = /^(get_|subscription_check_|subscription_upgrade_quote$|subscription_withdraw_quote$)/;
+  var READ = /^(get_|subscription_check_|subscription_delivery_|subscription_upgrade_quote$|subscription_withdraw_quote$)/;
   S.rpc = function (fn, args) {
     var tries = READ.test(fn) ? 2 : 1;
     function once(tok) {
@@ -76,7 +76,7 @@
   [['auth_required', 'unauthenticated not_authenticated'], ['unavailable', 'subscription_unavailable unknown_action'],
     ['server', 'internal_error invalid_json stripe_customer_failed validation_unavailable payment_uncertain free_confirm_failed'],
     ['payment_in_progress', 'duplicate_request'], ['not_found', 'order_not_found booking_not_found'],
-    ['stale', 'stale_booking amount_mismatch price_outdated change_not_applicable free_mismatch invalid_amount rounding_unavailable invalid_input invalid_type invalid_currency missing_order_id missing_booking_id paid_mismatch amount_too_low upgrade_amount_mismatch already_annual'],
+    ['stale', 'stale_booking amount_mismatch price_outdated change_not_applicable free_mismatch invalid_amount rounding_unavailable invalid_input invalid_type invalid_currency missing_order_id missing_booking_id paid_mismatch upgrade_amount_mismatch already_annual'],
     ['already_paid', 'no_payment_needed duplicate'], ['wrong_status', 'not_active'],
     ['no_card', 'no_card_subscription stripe_subscription_missing no_stripe_customer'],
     ['method_unavailable', 'bank_unavailable bank_not_allowed crypto_unavailable'],
@@ -167,6 +167,10 @@
   S.msg = function (x) {
     var c = S.code(x), k = 'e_' + c, r = c === 'sub_not_revived' ? S.nrReason(x) : '', p = S.params(x);
     /* věta s fakty ze serveru (tarif, limit, datum, částka) → dnešní věta → věta bez údaje, který server neposlal */
+    /* stav rezervace lidsky: zrušená / skončená / nezaplacená / vrácená platba / potvrzená / probíhá */
+    if (c === 'wrong_status' && p.payment_status && !p.reason) {
+      p.reason = ['cancelled', 'completed'].indexOf(p.status) >= 0 ? p.status : (['unpaid', 'refunded'].indexOf(p.payment_status) >= 0 ? p.payment_status : p.status);
+    }
     var s = S.pick([k + '_' + (typeof p.reason === 'string' ? p.reason : '-'), k + '_f', k, k + '_0'], p);
     if (!s && T[k] != null) s = S.t(k, p).replace(/\s*\{[a-z_0-9]+\}/gi, '');
     /* neznámý / nový kód: nikdy holý kód ani prázdno — co se nestalo a co dál (znovu, kontakt) */
@@ -188,7 +192,7 @@
     not_monthly: ['reload'], rebind_wrong_status: ['reload'], rebind_unavailable: ['retry'],
     early_start_blocked: ['manage'], customer_overlap: ['change'], active_subscription: ['manage'], card_active: ['reload'],
     needs_card: ['rebind_card'], auto_renew_off: ['renew'], delivery_payment_required: ['mybookings'], upgrade_not_charged: ['retry'],
-    email_exists: ['login'], email_mismatch: ['login'], not_paid: ['mybookings'], renewal_already_paid: ['reload'], price_changed: ['reload'], not_in_conflict: ['reload'],
+    amount_too_low: ['reload'], payment_required: ['topay'], email_exists: ['login'], email_mismatch: ['login'], not_paid: ['mybookings'], renewal_already_paid: ['reload'], price_changed: ['reload'], not_in_conflict: ['reload'],
     length_mismatch: ['change'], not_a_shortening: ['change'], past_date: ['change'], term_started: ['change'], invalid_location: ['change'], location_requires_route: ['change']
   };
   var LINK = { mybookings: '/upravit-rezervaci', upgrade: '/moje-predplatne#sub-upgrade', pay: '/moje-predplatne#sub-debt', renew: '/moje-predplatne#sub-renew',
@@ -227,7 +231,7 @@
       }
       if (handlers && handlers[a]) return handlers[a](x, b);
       /* výchozí chování tlačítek, která nepotřebují znalost stránky */
-      if (a === 'login' || a === 'reload') { if (handlers && handlers._close) handlers._close(); S.relogin(a === 'login'); }
+      if (a === 'login' || a === 'reload' || a === 'topay') { if (handlers && handlers._close) handlers._close(); S.relogin(a === 'login'); }
     });
   };
   /* Vypršelé přihlášení / zastaralá stránka: obnovit — stránky předplatného i úprava rezervace po načtení
