@@ -119,3 +119,20 @@ export async function completeCancelRemainder(stripe: PoolStripe, sb: Sb, a: {
   }
   return fresh
 }
+
+/** R3-3 (2026-12-17): je logická vratka `mainId` (hlavní + zbytky z jiných plateb) celá MRTVÁ (selhala / zrušena)?
+ *  true jen když to Stripe potvrdí (hlavní vratka není succeeded / pending a žádný její zbytek nežije); nečitelné → false
+ *  (dosavadní chování recovery). Recovery pak k vratce, ze které nic neodešlo, nevystaví dobropis. */
+export async function recoveryRefundDead(stripe: BookingIntentsStripe & { refunds: { retrieve?: (id: string) => Promise<unknown> } }, sb: Sb, a: {
+  bookingId: string; storedPiId: string | null; storedRefunds: StripeRefundLike[] | null; mainId: string; known: StripeRefundLike | null
+}): Promise<boolean> {
+  const alive = (x: { status?: string | null } | null | undefined) => x?.status === 'succeeded' || x?.status === 'pending'
+  try {
+    let main = a.known || (a.storedRefunds || []).find((x) => x.id === a.mainId) || null
+    if (!main && stripe.refunds.retrieve) main = (await stripe.refunds.retrieve(a.mainId)) as StripeRefundLike
+    if (!main || !main.status || alive(main)) return false
+    const pool = await cancellationRefundPool(stripe, sb, { bookingId: a.bookingId, storedPiId: a.storedPiId, storedRefunds: a.storedRefunds })
+    if (!pool.complete) return false
+    return !pool.refunds.some((x) => x.id !== a.mainId && alive(x) && x.metadata?.mg_main_refund === a.mainId)
+  } catch { return false }
+}

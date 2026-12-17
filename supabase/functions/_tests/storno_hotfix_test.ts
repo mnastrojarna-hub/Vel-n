@@ -130,8 +130,9 @@ const FLOW_FILES = ['./storno_hotfix_trigger_flow_test.ts', './storno_hotfix_onc
   './storno_i5_flow_test.ts', // + oprava i5 (2026-11-07): dobropis selhané vratky se sám zmenší, osiřelý zbytek storna, stará událost „failed“, nová platba zrušené vrácené rezervace, Fio doplatek ke zrušené, Adaptive Pricing vratky
   './storno_i5r2_flow_test.ts', // + oprava i5r2 (2026-11-07): „nahrazená“ vratka jen opakováním, „Vratka odeslána“ u živé, recovery dle nejnovější vratky, přehraná selhaná vratka bez výpisu, kontrola stavu při potvrzení platby
   './storno_i6r1_flow_test.ts', // + oprava i6r1 (2026-11-07): opakování selhané vratky označené mg_retry_of + bez dvojího zbytku, Velín čte dobropisy / stav z DB, ověřený „Vráceno“, chyba přenosu confirm_payment, jeden mail ke zrušené platbě
+  './storno_chain_flow_test.ts', // + řetěz výměny motorky (2026-12-17): storno A / plná vratka A / storno B / zrušená B bez záznamu
   './storno_crypto_refund_flow_test.ts'] // + krypto platby K4 (2026-12-14): vratka platby kryptoměnou (dobropis, crypto_refund_open, odkaz na adresu, bez Fio)
-const FLOW_MIN = 7 + 10 + 7 + 10 + 8 + 2 + 4 + 8 + 13 + 8 + 9 + 10 + 12 + 7 // počet flow testů (ubyl-li by některý, spouštěč selže); +3 krypto H6 (vratka krytá jen zčásti)
+const FLOW_MIN = 7 + 10 + 7 + 10 + 8 + 2 + 4 + 8 + 13 + 8 + 9 + 10 + 12 + 7 + 4 // počet flow testů (ubyl-li by některý, spouštěč selže); +3 krypto H6 (vratka krytá jen zčásti)
 
 Deno.test({ name: 'storno hotfix: flow testy celých handlerů (podproces s import mapou storno-flow-map.json)', ignore: MAPPED || !CAN_RUN, fn: async () => {
   const p = (f: string) => new URL(f, import.meta.url).pathname

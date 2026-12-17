@@ -20,7 +20,7 @@ import type { Company } from '../_shared/company.ts'
 import { acquireCancelLock, cancelBusy, hasLiveManualCreditNote, cancelToken, cancelTargetHaleru, cancellationRefundedHaleru, duplicateAdminRefunds, logicalRefundHaleru, openCancelMains, priorCancellationRefunds, releaseCancelLock, respondExistingCancelRefund, type CancelLock, type StripeRefundLike } from './cancel-once.ts'
 // Sloučení hotfixu s vratkou z více plateb (dev f1–f3, 2026-11-05): kontrola nad vratkami VŠECH plateb
 // rezervace + dovrácení zbytku téhož storna po pádu (cancel-once-pool.ts).
-import { cancellationRefundPool, closeStaleCancelMains, completeCancelRemainder, type PoolStripe } from './cancel-once-pool.ts'
+import { cancellationRefundPool, closeStaleCancelMains, completeCancelRemainder, recoveryRefundDead, type PoolStripe } from './cancel-once-pool.ts'
 // Oprava i3 (2026-11-07): dlužná částka dle dokladů jako DB trigger _cap_refund_to_paid, převodem placená část (doc-owed.ts).
 import { bankPaidCzk, docSums, docsOwedCzk, shopPartHaleru, stripeRefundsWithoutCnHaleru } from './doc-owed.ts'
 // Oprava i4 (2026-11-07): idempotency klíč vratky po SELHANÉ vratce nový (Stripe by přehrál selhanou) — retry-key.ts
@@ -32,7 +32,7 @@ import { NO_RETRY, respondRetryCovered, retriedLogicalRefund, type RetriedRefund
 import { refundedStatusMismatch } from './refunded-check.ts' // i6r1 (W3): 'refunded' ověřit proti vratkám storna
 import { paymentCurrencyOk } from '../_shared/currency.ts'
 import { customerManualCapCzk } from './manual-cap.ts'
-import { chainAdjHaleru, staffChainCapHaleru, type ChainAdj } from './chain.ts' // strop vratky přes řetěz výměny motorky
+import { chainAdjHaleru, chainHeldText, staffChainCapHaleru, type ChainAdj, type ChainHeld } from './chain.ts' // strop vratky přes řetěz výměny motorky
 // Krypto platby (K1 §6–7, SQL 20261214b4): ruční vratka ve stejné minci místo převodu; bez SQL nečinné (crypto-refund.ts)
 import { cryptoCapacityCzk, cryptoCreditNoteLine, cryptoOrderRefund, cryptoRefundSource, openCryptoRefund } from './crypto-refund.ts'
 
@@ -1422,7 +1422,7 @@ Deno.serve(async (req: Request) => {
         // Zbytek z jiné platby (mg_part remainder) patří k hlavní vratce (mg_main_refund); vratky mimo cenu (pozdní
         // platba, duplicita, nezapsaná změna) dobropis nemají.
         const bodyRefundId = typeof (body as Record<string, unknown>).refund_id === 'string' ? String((body as Record<string, unknown>).refund_id) : null
-        let recKey: string | null = null
+        let recKey: string | null = null, recDead = false
         try {
           if (!recRefunds && data.stripe_payment_intent_id && !isManualPayment(data)) {
             recRefunds = (await stripe.refunds.list({ payment_intent: data.stripe_payment_intent_id, limit: 100 })).data as unknown as StripeRefundLike[]
@@ -1437,12 +1437,23 @@ Deno.serve(async (req: Request) => {
             // obsluha) a vratky mimo cenu (pozdní platba, duplicita, nezapsaná změna) → dosavadní chování níže
             if (md.mg_source !== 'process-refund') recKey = null
             else recKey = md.mg_part === 'remainder' ? (md.mg_main_refund || null) : recId
+            // R3-3 (2026-12-17, verify R4): vratka mezitím SELHALA (zdržený charge.refunded nese starý snímek) a z logické
+            // vratky nic neodešlo → dobropis k ní nevystavovat (peníze neodešly; selhání řeší refund-updated.ts).
+            if (recKey) recDead = await recoveryRefundDead(stripe as unknown as OtherIntentsStripe, supabase, { bookingId: booking_id,
+              storedPiId: data.stripe_payment_intent_id || null, storedRefunds: recRefunds, mainId: recKey, known: recKey === recId ? r : null })
           }
         } catch (e) { await dlog('recovery_refund_resolve_failed', 'warning', { refund_id: bodyRefundId, error: (e as Error).message }) }
-        let result = recKey
+        // totéž pro uloženou vratku rezervace, ke které by se jinak dobropis dohrál (attach smyčka storno mailu bez refund_id)
+        if (!recKey && !recDead && data.stripe_refund_id && !isManualPayment(data)) {
+          recDead = await recoveryRefundDead(stripe as unknown as OtherIntentsStripe, supabase, { bookingId: booking_id,
+            storedPiId: data.stripe_payment_intent_id || null, storedRefunds: recRefunds, mainId: data.stripe_refund_id, known: null })
+        }
+        if (recDead) await dlog('recovery_refund_not_live', 'warning', { webhook_refund_id: bodyRefundId, recovery_refund_id: recKey })
+        let result = recDead ? { creditNoteId: null, pdfPath: null, refundId: recKey }
+          : recKey
           ? await ensureCreditNotePdf(supabase, booking_id, data, { refundId: recKey })
           : await ensureCreditNotePdf(supabase, booking_id, data)
-        if (!result.creditNoteId && (recKey || data.stripe_refund_id)) {
+        if (!recDead && !result.creditNoteId && (recKey || data.stripe_refund_id)) {
           result = await createCreditNoteForExistingRefund(supabase, booking_id, recKey ? { ...data, stripe_refund_id: recKey } : data)
         }
         // Uložená vratka → novější (CAS na starou hodnotu), ať další recovery / stav vycházejí z poslední vratky.
@@ -1883,7 +1894,7 @@ Deno.serve(async (req: Request) => {
     }
     // Řetěz výměny motorky (chain.ts, 2026-12-17): platby celé rezervace jsou na první části — obsluha z nich smí
     // vrátit nejvýš to, co nedrží ostatní části (cena nezrušených, storno poplatek zrušených). Mimo řetěz beze změny.
-    let chainAdj: { chain: boolean; adjHaleru: number; parts: string[] } = { chain: false, adjHaleru: 0, parts: [] }
+    let chainAdj: { chain: boolean; adjHaleru: number; parts: string[]; held?: ChainHeld[] } = { chain: false, adjHaleru: 0, parts: [] }
     if (booking_id) {
       const ch = await bookingChainAdj(supabase, booking_id)
       if ('error' in ch) {
@@ -1901,15 +1912,18 @@ Deno.serve(async (req: Request) => {
       if (reqH > capH) {
         await dlog('staff_refund_chain_cap', 'info', { requested_haleru: reqH, cap_haleru: capH, balance_haleru: balH, chain_adj_haleru: chainAdj.adjHaleru, parts: chainAdj.parts })
         const num = bookingNum(booking_id)
+        const heldTxt = chainHeldText(chainAdj.held || [])
+        const heldP = heldTxt ? `<p>Kdo peníze drží: ${heldTxt}.</p>` : ''
         await opsMailOnce(supabase, booking_id, 'staff_refund_chain_cap_mail',
           `⚠️ Vratka #${num} oříznuta na ${capH / 100} Kč — zbytek plateb patří navazující části (výměna motorky)`,
           `<p>Rezervace <strong>#${num}</strong> (${booking_id}, ${reasonTextFor(reason)}): požadováno <strong>${reqH / 100} Kč</strong>. Rezervace je po výměně motorky rozdělená na části a `
           + `všechny platby jsou vedené u této části; na platbách kartou zbývá ${balH / 100} Kč, z toho ${(balH - capH) / 100} Kč kryje cenu navazujících částí. `
-          + `Vráceno bude nejvýš <strong>${capH / 100} Kč</strong>.</p><p>Má-li zákazník dostat víc, stornujte / upravte i navazující část rezervace.</p>`,
+          + `Vráceno bude nejvýš <strong>${capH / 100} Kč</strong>.</p>${heldP}<p>Má-li zákazník dostat víc, stornujte / upravte i navazující část rezervace.</p>`,
           { requested_haleru: reqH, cap_haleru: capH })
         if (capH <= 0) {
           return new Response(JSON.stringify({ success: false, code: 'chain_reserved',
-            error: 'Zbývající platby kryjí navazující část rezervace (výměna motorky) — z této části už není co vrátit.' }),
+            error: 'Zbývající platby kryjí navazující část rezervace (výměna motorky) — z této části už není co vrátit.'
+              + (heldTxt ? ` Kdo peníze drží: ${heldTxt}.` : ''), chain_held: chainAdj.held || [] }),
             { status: 409, headers: { ...CORS, 'Content-Type': 'application/json' } })
         }
         reqAmount = capH / 100
@@ -1929,6 +1943,17 @@ Deno.serve(async (req: Request) => {
       const balH = balRawH == null ? null : staffChainCapHaleru(balRawH, chainAdj)
       await dlog('full_refund_balance', 'info', { balance_haleru: balH, stored_refundable_haleru: refundableHaleru, payment_intent_id: stripePaymentIntentId,
         ...(chainAdj.chain ? { chain_adj_haleru: chainAdj.adjHaleru, raw_balance_haleru: balRawH, parts: chainAdj.parts } : {}) })
+      // „plná vratka“ oříznutá řetězem → obsluze říct kolik a kdo zbytek drží (dřív jen nižší částka bez vysvětlení)
+      if (balH != null && balRawH != null && balH < balRawH) {
+        const num = bookingNum(booking_id), heldTxt = chainHeldText(chainAdj.held || [])
+        await opsMailOnce(supabase, booking_id, 'staff_refund_chain_cap_mail',
+          `⚠️ Vratka #${num} oříznuta na ${balH / 100} Kč — zbytek plateb patří navazující části (výměna motorky)`,
+          `<p>Rezervace <strong>#${num}</strong> (${booking_id}, ${reasonTextFor(reason)}): požadována plná vratka. Rezervace je po výměně motorky rozdělená na části a `
+          + `všechny platby jsou vedené u této části; na platbách kartou zbývá ${balRawH / 100} Kč, z toho ${(balRawH - balH) / 100} Kč kryje navazující části. `
+          + `Vráceno bude nejvýš <strong>${balH / 100} Kč</strong>.</p>${heldTxt ? `<p>Kdo peníze drží: ${heldTxt}.</p>` : ''}`
+          + '<p>Má-li zákazník dostat víc, stornujte / upravte i navazující část rezervace.</p>',
+          { requested_haleru: balRawH, cap_haleru: balH })
+      }
       if (balH == null || balRawH == null) {
         // Nečitelné ostatní platby (limit Stripe search / výpadek): dřív „dosavadní chování“ = vrátit jen zbytek uložené
         // platby (doplatek 115 Kč z 3 115) a zapsat 'refunded' → storno se už nikdy nedovrátilo. Teď selhat NAPEVNO:

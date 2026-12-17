@@ -101,7 +101,9 @@ export function requestDetails(r: Row) {
     asset: a.code, asset_name: a.name, symbol: a.symbol, network: a.network, token: a.chain !== 'utxo', decimals: a.decimals,
     address: r.address ?? null, amount_crypto: amount, amount_czk: Number(r.amount_czk) || 0, rate_czk: Number(r.rate_czk) || 0,
     expires_at: r.expires_at ?? null, min_confirmations: Number(r.min_confirmations) || 0, confirmations: Number(r.confirmations) || 0,
-    received_crypto: amountStr(a.code, r.received_crypto ?? 0), booking_id: r.booking_id ?? null, order_id: r.order_id ?? null,
+    received_crypto: amountStr(a.code, r.received_crypto ?? 0),
+    // viděno v síti, zatím nepotvrzeno (H1) — vždy přítomné, i v odpovědi na založení (tam 0)
+    pending_crypto: amountStr(a.code, r.pending_crypto ?? 0), booking_id: r.booking_id ?? null, order_id: r.order_id ?? null,
     change_kind: r.change_kind ?? null, created_at: r.created_at ?? null, paid_at: r.paid_at ?? null,
     pay_uri: q.pay_uri, qr: q.qr,
   }
