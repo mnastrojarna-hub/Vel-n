@@ -10,7 +10,7 @@ const ERR = {
   not_found: 'Záznam se nenašel — mezitím byl nejspíš smazán nebo změněn. Obnovte stránku.', wrong_status: 'V tomto stavu akci nelze provést — obnovte stránku a zkontrolujte aktuální stav.', unauthenticated: 'Přihlášení vypršelo — přihlaste se znovu.',
   no_card_subscription: NO_CARD, stripe_subscription_missing: NO_CARD,
   no_stripe_customer: 'Zákazník zatím nemá u platební brány uloženou kartu — zadá ji sám (web / appka).',
-  payment_required: 'Změna vyžaduje doplatek — není uložená; zákazník ho zaplatí v úpravě rezervace (web / appka).',
+  payment_required: 'Změna (i výměna motorky) vyžaduje nejdřív zaplacený doplatek — není uložená; zákazník ho zaplatí v úpravě rezervace (web / appka), teprve pak se provede.',
   internal_error: 'Na serveru nastala chyba — zkuste to za chvíli znovu.', server_error: 'Na serveru nastala chyba — zkuste to za chvíli znovu.',
   subscription_unavailable: 'Předplatné není na serveru dostupné.', invalid_input: 'Neplatné údaje — zkontrolujte vyplněná pole.', missing_inputs: 'Chybí povinné údaje — doplňte je a zkuste to znovu.',
   plan_unavailable: 'Tarif není k dispozici.', plan_gone: 'Tarif už není v nabídce.', not_upgrade: 'Vybraný tarif není vyšší než současný.',
@@ -112,6 +112,32 @@ export function ruleLabel(x) {
   return errText({ code: String(x) })
 }
 
+const SUB_STATUS = { pending: 'čeká na první platbu', active: 'aktivní', suspended: 'pozastavené pro neplacení', defaulted: 'zesplatněné pro neplacení', ended: 'skončilo', cancelled: 'zrušené' }
+/** Důvod konce (`subscriptions.cancel_reason`, událost `ended.reason`); volný text obsluhy se vrací tak, jak je. */
+const END_REASON = {
+  account_deleted: 'smazaný účet zákazníka', auto_renew_off: 'zákazník vypnul obnovení', pending_expired: 'nezaplaceno včas',
+  replaced: 'nahrazeno novým předplatným', suspended_by_staff: 'skončilo pozastavené obsluhou', withdrawal: 'odstoupení od smlouvy',
+  defaulted: 'zesplatněno — neuhrazeno', payment_overdue: 'neuhrazená platba', renewal_failed: 'obnovení se nepodařilo zaplatit',
+  not_renewed: 'neobnoveno', admin: 'ukončila obsluha', admin_end: 'ukončila obsluha', admin_cancel: 'zrušila obsluha',
+  card_lost: 'karta odpojena', renewal_paid: 'obnovení zaplaceno',
+}
+export function endReasonLabel(v) {
+  const s = String(v || '').trim()
+  if (!s) return ''
+  return END_REASON[s] || (/^[a-z0-9_]+$/.test(s) ? 'jiný důvod' : s)
+}
+/** Krátká řádka pro obsluhu: co bylo s posledním předplatným zákazníka (`params.last` u `sub_none`, _sub_last_info). */
+export function lastSubText(last) {
+  if (!last || typeof last !== 'object') return ''
+  const parts = [`Poslední předplatné${last.number ? ` ${last.number}` : ''}${last.plan_name ? ` (tarif ${last.plan_name})` : ''}: ${SUB_STATUS[last.status] || 'v jiném stavu'}${last.ended_at ? ` ${fmtDate(last.ended_at)}` : ''}${endReasonLabel(last.cancel_reason) ? ` — ${endReasonLabel(last.cancel_reason)}` : ''}`]
+  if (last.debt && Number(last.debt.amount) > 0) parts.push(`má otevřený dluh ${fmtKc(last.debt.amount)}${last.debt.purpose === 'accelerated' ? ' (zesplatněný zbytek období)' : ' (dlužné splátky)'} — obnovit půjde až po úhradě`)
+  const orders = Array.isArray(last.open_orders) ? last.open_orders : []
+  if (orders.length) parts.push(`čeká na zaplacení výzva ${orders.map(o => `${o.order_number || ''} ${fmtKc(o.amount)}`.trim()).join(', ')}`)
+  if (last.revive && last.revive.amount != null) parts.push(`lze obnovit zaplacením ${fmtKc(last.revive.amount)}`)
+  if (last.not_revived) parts.push(`pozdní platba ${fmtKc(last.not_revived.refund_amount)} předplatné neobnovila (${REVIVE_BLOCK[last.not_revived.code] || 'předplatné je ukončené'}) a vrací se zákazníkovi`)
+  return parts.join('; ') + '.'
+}
+
 /** Server nic nezapsal (`saved:false` — vše se vrátilo zpět)? */
 export const notSaved = (r) => r?.data?.saved === false
 
@@ -151,6 +177,7 @@ export function errText(r) {
   else if (code === 'withdrawal_expired' && p.until) t += ` (do ${fmtDate(p.until)}).`
   else if (code === 'active_bookings' && d.count) t += ` (${d.count})`
   if (!/[.)!?]$/.test(t)) t += '.'
+  if ((code === 'sub_none' || code === 'sub_ended' || code === 'sub_not_active') && p.last) { const l = lastSubText(p.last); if (l) t += ` ${l}` }
   const next = d.next_possible_date
   if (next) t += ` Nejbližší možný termín: ${fmtDate(next)}.`
   return t

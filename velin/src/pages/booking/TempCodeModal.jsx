@@ -4,6 +4,7 @@ import Button from '../../components/ui/Button'
 import Modal from '../../components/ui/Modal'
 import { doorLabel } from '../BranchRpiUi'
 import { isMissingRelation, fmtPragueWhen } from './kioskReturnHelpers'
+import { staffErr } from '../../lib/staffError'
 
 const MINUTES = [15, 30, 60, 120]
 const boxStyle = { padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }
@@ -50,7 +51,7 @@ export default function TempCodeModal({ open, onClose, booking, doors, defaultDo
         p_door_id: doorId, p_minutes: minutes, p_booking_id: booking?.id || null, p_note: note.trim() || null,
       })
       if (error) setErr(isMissingRelation(error) ? 'Funkce ještě není v databázi nasazená (čeká na migraci).' : error.message)
-      else if (!data?.ok) setErr(ISSUE_ERRORS[data?.error] || `Kód se nepodařilo vydat (${data?.error || 'neznámá chyba'}).`)
+      else if (!data?.ok) setErr(staffErr(data, 'Kód se nepodařilo vydat — zkuste to znovu.', ISSUE_ERRORS))
       else { setIssued(data); onIssued?.() }
     } catch (e) { setErr(e?.message || String(e)) }
     setBusy(false)

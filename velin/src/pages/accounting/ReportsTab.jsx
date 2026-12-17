@@ -11,6 +11,7 @@ import Badge from '../../components/ui/Badge'
 import Modal from '../../components/ui/Modal'
 import { sanitizeHtml } from '../../lib/sanitize'
 import { ROWS_WHITE, TOUCH_BTNS, CARD_PHONE } from './FinanceBStack'
+import { staffErr } from '../../lib/staffError'
 
 const REPORT_LABELS = {
   vat_return: 'Přiznání k DPH',
@@ -60,7 +61,7 @@ export default function ReportsTab() {
         body: { action: 'pullAll', year },
       })
       if (fnErr) throw fnErr
-      if (data?.error) throw new Error(data.error)
+      if (data?.error) throw new Error(staffErr(data))
       await load()
     } catch (e) {
       setError('Pull selhal: ' + e.message)

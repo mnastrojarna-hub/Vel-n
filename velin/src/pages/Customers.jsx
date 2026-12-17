@@ -16,6 +16,7 @@ import AppInstallBadge, { loadAppInstalls } from '../components/AppInstallBadge'
 import { useIsMobile } from '../hooks/useIsMobile'
 import CustomerListMobile from './customer/CustomerListMobile'
 import { effBranch } from '../lib/bookingBranch'
+import { staffErr } from '../lib/staffError'
 
 const PER_PAGE = 25
 
@@ -394,7 +395,7 @@ function AddCustomerModal({ onClose, onSaved }) {
       , form)
       if (result?.error) throw result.error
       if (result?.data && result.data.success === false) {
-        throw new Error(RPC_ERRORS[result.data.error] || result.data.error)
+        throw new Error(staffErr(result.data, '', RPC_ERRORS))
       }
       onSaved()
     } catch (e) {

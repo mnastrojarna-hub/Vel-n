@@ -13,6 +13,7 @@ import { useDebugMode } from '../../hooks/useDebugMode'
 import AddReceivedModal from './AddReceivedModal'
 import { STATUS_MAP, STATUS_OPTIONS, FLEXI_STATUS_MAP, CATEGORY_LABELS, PER_PAGE, LS_KEY, AIDetail, CheckboxFilterGroup } from './receivedInvoicesConstants'
 import { TAB_ROW } from './FinanceAStack'
+import { staffErr } from '../../lib/staffError'
 
 const defaultFilters = { search: '', statuses: [], sort: 'date_desc' }
 
@@ -139,7 +140,7 @@ export default function ReceivedInvoicesTab() {
       if (data?.ok) {
         setResultMsg(`Faktura odeslána do Flexi (ID: ${data.flexi_id})`)
       } else {
-        setResultMsg(`Chyba Flexi: ${data?.error || 'neznámá chyba'}`)
+        setResultMsg(`Chyba Flexi: ${staffErr(data, 'neznámá chyba')}`)
       }
       await load()
     } catch (e) {

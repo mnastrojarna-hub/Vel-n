@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { isRpiDevice } from './BranchRpiUi'
+import { staffErr } from '../lib/staffError'
 
 // ─── Hromadná aktualizace řídicích jednotek — datová vrstva + čisté helpery ──
 // Tabulky: kiosk_releases, kiosk_rollouts, kiosk_rollout_devices, kiosk_devices, kiosk_fleet_settings.
@@ -43,7 +44,7 @@ export function intInRange(v, min, max, fallback) {
 }
 
 export function rpcErrorText(code) {
-  return RPC_ERRORS_CZ[code] || `Chyba: ${code || 'neznámá'}`
+  return staffErr(code, '', RPC_ERRORS_CZ)
 }
 
 // Chyba rolloutu (kiosk_rollouts.error) → česky

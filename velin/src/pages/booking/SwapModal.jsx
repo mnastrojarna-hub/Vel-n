@@ -4,6 +4,7 @@ import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { logAudit } from './bookingMessageHelpers'
 import ElectronicProtocolModal from './ElectronicProtocolModal'
+import { staffErr } from '../../lib/staffError'
 
 // Výměna motorky bez přerušení (handoff / switch) — Model A.
 // Zákazník má dvě NAVAZUJÍCÍ rezervace (A do X, B od X+1) na různé motorky.
@@ -41,7 +42,7 @@ export default function SwapModal({ open, prev, next, onClose, onDone }) {
       // při RLS tiše selhat / rozbít pořadí). Vše v jedné transakci RPC.
       const { data, error: e2 } = await supabase.rpc('swap_handoff_bookings', { p_prev: prev.id, p_next: next.id })
       if (e2) throw new Error(e2.message)
-      if (data && data.success === false) throw new Error(data.error || 'swap_failed')
+      if (data && data.success === false) throw new Error(staffErr(data.error ? data : 'swap_failed'))
       // RPC vrací výsledné stavy — ověř, že se switch reálně provedl (stará→completed,
       // nová→active). Když ne, nahlas přesný stav místo tichého „hotovo".
       if (data && (data.prev_completed === false || data.next_active === false)) {

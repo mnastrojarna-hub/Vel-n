@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import Modal from '../components/ui/Modal'
 import Button from '../components/ui/Button'
 import { ASSIGNABLE_SECTIONS, allowedSectionIds } from '../lib/velinSections'
+import { staffErr } from '../lib/staffError'
 
 export const ROLE_LABELS = {
   superadmin: 'Superadmin (vše + správa uživatelů)',
@@ -20,11 +21,11 @@ export async function callAdminUsers(body) {
     let detail = ''
     let code = ''
     try { const j = await error.context?.json?.(); detail = j?.error || j?.reason || ''; code = j?.code || '' } catch { /* noop */ }
-    const err = new Error(detail || error.message || 'Server je nedostupný')
+    const err = new Error(staffErr(detail || error.message, 'Server je nedostupný'))
     err.code = code
     throw err
   }
-  if (data?.error) { const err = new Error(data.error); err.code = data.code || ''; throw err }
+  if (data?.error) { const err = new Error(staffErr(data)); err.code = data.code || ''; throw err }
   return data
 }
 

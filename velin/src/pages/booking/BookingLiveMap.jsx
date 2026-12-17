@@ -5,6 +5,7 @@ import { trackQuality, fmtGap } from '../../lib/rideTrack'
 import { rideRecState, rideCoreStats, rideAutoCloseHint, rentalHoldsRide, fmtSince } from '../../lib/rideStats'
 import { RideStatTiles, RideAwaitBox, confirmRideEnd } from '../TrasyJizdaStav'
 import { useMediaQuery } from '../../hooks/useIsMobile'
+import { staffErr } from '../../lib/staffError'
 
 // Detail rezervace → „Mapa a poloha": kde zákazník právě je a kudy dosud jel.
 //
@@ -70,7 +71,7 @@ export default function BookingLiveMap({ bookingId, booking }) {
       if (res && res.ok === false) throw new Error(
         res.error === 'forbidden'
           ? 'Na živou polohu nemáte oprávnění.'
-          : `Načtení polohy selhalo: ${res.error}`)
+          : `Načtení polohy selhalo: ${staffErr(res)}`)
       setData(res)
       setErr(null)
     } catch (e) {
@@ -103,7 +104,7 @@ export default function BookingLiveMap({ bookingId, booking }) {
       const { data: res, error } = await supabase
         .rpc('admin_finish_user_ride', { p_ride_id: data.ride_id })
       if (error) throw error
-      if (res?.success === false) throw new Error(res.error)
+      if (res?.success === false) throw new Error(staffErr(res))
       // Jízda pod 1 km se uzavřením SMAŽE — operátor to musí vidět, jinak
       // klikne, dostane zelenou a záznam beze slova zmizí.
       if (res?.discarded) {

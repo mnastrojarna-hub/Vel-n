@@ -2,6 +2,7 @@
 // do jazyka zákazníka). Selhání mailu vratku neruší — Velín jen ukáže upozornění.
 import { supabase } from '../../../lib/supabase'
 import { assetOf, rawCrypto, shortId, txUrl } from './cryptoFormat'
+import { staffErr } from '../../../lib/staffError'
 
 async function customerOf(refund) {
   try {
@@ -33,7 +34,7 @@ export async function sendRefundSentMail(refund, txid) {
   }
   try {
     const res = await supabase.functions.invoke('send-email', { body })
-    if (res?.error || (res?.data && res.data.success === false)) return { sent: false, error: res?.error?.message || res?.data?.error || 'Odeslání selhalo' }
+    if (res?.error || (res?.data && res.data.success === false)) return { sent: false, error: staffErr(res?.error?.message || res?.data, 'Odeslání selhalo') }
     return { sent: true }
   } catch (e) { return { sent: false, error: e.message || String(e) } }
 }

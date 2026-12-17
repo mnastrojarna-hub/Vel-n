@@ -6,6 +6,7 @@
 import { supabase } from './supabase'
 import { SELF_SERVICE_TYPE } from '../pages/BranchHelpers'
 import { fetchActiveBookings } from '../components/fleet/bookingGuard'
+import { staffErr } from './staffError'
 
 export const isSelfType = t => t === SELF_SERVICE_TYPE
 export const unitLabel = u => (u === 'mh' ? 'MH' : 'km')
@@ -51,7 +52,7 @@ export function moveErrorText(res) {
     case 'km_jump':
       return `Zadaný stav je o víc než ${res.unit === 'mh' ? '500 MH' : '20 000 km'} vyšší než poslední evidovaný (${fmtKm(res.last || 0, res.unit)}) — není to překlep?`
     case 'rpc_missing': return 'Databáze zatím nezná přesun se stavem tachometru (migrace 20260929g) — přesun zkuste po nasazení.'
-    default: return res?.error || 'Přesun motorky se nezdařil.'
+    default: return staffErr(res, 'Přesun motorky se nezdařil.')
   }
 }
 

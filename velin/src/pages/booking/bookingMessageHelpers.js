@@ -2,6 +2,7 @@ import { supabase } from '../../lib/supabase'
 import { isGearBooking } from '../../lib/bookingKind'
 import { gearStatusMessage } from './gearMessages'
 import { loadChainRefundCap } from './swapRefundCap'
+import { staffErr } from '../../lib/staffError'
 
 export const MSG_TEMPLATES = {
   reserved: (b) => `Vaše rezervace motorky ${b.motorcycles?.model || ''} (${new Date(b.start_date).toLocaleDateString('cs-CZ')} – ${new Date(b.end_date).toLocaleDateString('cs-CZ')}) byla potvrzena. Smlouvu a fakturu najdete v sekci Dokumenty.`,
@@ -23,7 +24,8 @@ export async function edgeErrorDetail(error) {
   try {
     if (error?.context && typeof error.context.json === 'function') {
       const j = await error.context.json()
-      if (j?.error || j?.code) return [j.error, j.code && j.error !== j.code ? `(${j.code})` : null].filter(Boolean).join(' ')
+      // věta pro obsluhu; kód v závorce zůstává jen u chain_reserved (volající ho podle něj nahrazují vlastním textem)
+      if (j?.error || j?.code) return [staffErr(j), j.code === 'chain_reserved' ? '(chain_reserved)' : null].filter(Boolean).join(' ')
     }
   } catch { /* tělo odpovědi nejde přečíst — fallback níže */ }
   return error?.message || String(error)

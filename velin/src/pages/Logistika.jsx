@@ -9,6 +9,7 @@ import { useIsMobile } from '../hooks/useIsMobile'
 import { StockReceiveLineMobile, StockCalendarPickInfo } from './stock/StockLogistikaMobile'
 import GearSettingToggle from '../components/gear/GearSettingToggle'
 import { STOCK_TOGGLE } from '../components/gear/gearToggleConfigs'
+import { staffErr } from '../lib/staffError'
 
 // Bezpečné volání RPC: supabase builder NEMÁ .catch() (jen .then) → přímé `.rpc(...).catch()` hází
 // TypeError. Tady chytneme síťovou výjimku a vrátíme null (volající si ošetří).
@@ -308,7 +309,7 @@ function WorklistTab({ branches }) {
       if (!data?.success) {
         if (data?.error === 'no_inventory_item') alert(`Položka „${data.sku}" není v centrálním skladu — nejdřív ji založ ve Sklad.`)
         else if (data?.error === 'no_supplier') alert('U skladové položky chybí dodavatel — doplň ho ve Sklad a zkus znovu.')
-        else alert('Objednávku nelze vytvořit: ' + (data?.error || 'neznámá chyba'))
+        else alert('Objednávku nelze vytvořit: ' + staffErr(data, 'neznámá chyba'))
         return
       }
       alert(`Vytvořena objednávka ${data.order_number} (draft). Odeslání dodavateli dokončíš v záložce Objednávky.`)
@@ -408,7 +409,7 @@ function TransferModal({ it, branchName, onClose, onDone }) {
       p_type: it.accessory_type, p_size: it.size, p_qty: n, p_shortage_id: it.id,
     })
     setBusy(false)
-    if (error || !data?.success) { alert('Přesun selhal: ' + (error?.message || data?.error || '')); return }
+    if (error || !data?.success) { alert('Přesun selhal: ' + staffErr(error?.message || data)); return }
     onDone()
   }
 
@@ -489,7 +490,7 @@ function PresunyTab({ branches }) {
       } else {
         if (!fromBranch || !toBranch || fromBranch === toBranch) { setMsg({ err: true, t: 'Vyber různou zdrojovou a cílovou pobočku.' }); return }
         const { data, error } = await supabase.rpc('transfer_branch_gear', { p_from_branch: fromBranch, p_to_branch: toBranch, p_type: type, p_size: size, p_qty: n })
-        if (error || !data?.success) { setMsg({ err: true, t: 'Přesun selhal: ' + (error?.message || data?.error || '') }); return }
+        if (error || !data?.success) { setMsg({ err: true, t: 'Přesun selhal: ' + staffErr(error?.message || data) }); return }
         setMsg({ t: `Přesunuto ${n} ks ${bname(fromBranch)} → ${bname(toBranch)}.` })
       }
     } finally { setBusy(false) }
@@ -623,7 +624,7 @@ function NaskladneniTab() {
       // EXTRACT — jen vyčíst (přeložit, ČNB, SKU). NIC se zatím nezapisuje do financí ani skladu.
       const { data, error } = await supabase.functions.invoke('receive-invoice', { body: { mode: 'extract', image_base64: b64, file_name: file.name || 'foto.jpg', source: 'velin' } })
       if (error) { alert('OCR selhalo: ' + error.message); return }
-      if (!data?.success) { alert('Doklad se nepodařilo přečíst: ' + (data?.error || 'neznámá chyba')); return }
+      if (!data?.success) { alert('Doklad se nepodařilo přečíst: ' + staffErr(data, 'neznámá chyba')); return }
       const items = Array.isArray(data.line_items) ? data.line_items : []
       const ex = data.extracted || {}
       setOcrDoc(data.doc || null)
@@ -747,7 +748,7 @@ function NaskladneniTab() {
         : `Naskladnění z ${docType === 'dl' ? 'DL ' + (d?.dl_number || '') : 'FA ' + (d?.number || '')}`.trim()
       const { data, error } = await supabase.rpc('receive_stock_from_document', { p_lines: payload, p_note: note })
       if (error) { alert('Chyba: ' + error.message); return }
-      if (!data?.success) { alert('Naskladnění selhalo: ' + (data?.error || '')); return }
+      if (!data?.success) { alert('Naskladnění selhalo: ' + staffErr(data)); return }
       // 4) Učení číselníku z (zkorigovaných) položek → příště zařadí samo
       await learnFromLines()
       const dlMsg = rec?.needs_dl ? ' ⚠ Chybí dodací list — faktura zatím bez DL.' : ''

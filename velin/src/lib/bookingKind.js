@@ -7,6 +7,7 @@
 import { identityMissing } from './docVerification'
 import { rentalDays } from './rentalDays'
 import { effBranch } from './bookingBranch'
+import { staffErr } from './staffError'
 
 export const GEAR_KIND = 'gear'
 export const GEAR_KEYS = ['helmet', 'jacket', 'pants', 'gloves', 'boots']
@@ -215,7 +216,7 @@ export function gearWarningText(w, short = null) {
 /** Text chyby gear RPC ({error, key?, size?, items?}). */
 export function gearErrorText(res) {
   const code = typeof res === 'string' ? res : res?.error
-  let txt = GEAR_ERRORS[code] || code || 'Neznámá chyba'
+  let txt = GEAR_ERRORS[code] || (code ? staffErr(code) : 'Neznámá chyba')
   if (code === 'failed' && res?.message) txt += `: ${res.message}`
   if (code === 'out_of_stock' && Array.isArray(res?.items) && res.items.length) {
     txt += ' ' + res.items.map(i => `${GEAR_LABELS[i.key] || i.key} ${i.size}: volno ${i.free ?? 0}`).join(', ')

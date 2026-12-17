@@ -13,6 +13,7 @@ import { GEAR_CATEGORY, gearTemplateMeta, sampleVarsFor } from './gearEmailTempl
 // Předplatné (P6): metadata + ukázkové proměnné šablon subscription_*
 import { SUBSCRIPTION_CATEGORY, subscriptionTemplateMeta, subscriptionSampleVars, templateDisplayName } from './subscriptionEmailTemplates'
 import { loadCompanyInfo, currentIssuer, companyDocVars, formatIban, registerFooterLine } from '../../lib/company'
+import { staffErr } from '../../lib/staffError'
 
 const SAMPLE_VARS = {
   // Booking email vars
@@ -636,7 +637,7 @@ function EditEmailTemplateModal({ template, onClose, onSaved, isNew = false }) {
       , { template_slug: template.slug, to })
       if (result?.error) throw result.error
       const payload = result?.data || result
-      if (payload && payload.success === false) throw new Error(payload.error || 'send-email vrátila success=false')
+      if (payload && payload.success === false) throw new Error(staffErr(payload, 'Zkušební e-mail se nepodařilo odeslat — zkuste to znovu.'))
       setTestOk(`Test odeslán na ${to}.`)
     } catch (e) {
       setErr(`Test e-mail se nepodařilo odeslat: ${e.message || 'Edge Function nemusí být nasazena.'}`)

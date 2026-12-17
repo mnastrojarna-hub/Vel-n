@@ -19,6 +19,7 @@ import AppInstallBadge, { loadAppInstalls } from '../components/AppInstallBadge'
 import { profileChanges } from '../lib/customerProfileSave'
 import CustomerSubscriptionCard from './subscriptions/CustomerSubscriptionCard'   // karta Předplatné (bez SQL nic)
 import { subscriptionBlocksDelete, ACCOUNT_DELETE_BLOCKED } from './subscriptions/subscriptionApi'
+import { staffErr } from '../lib/staffError'
 
 const TABS = ['Profil', 'Skóre', 'Rezervace', 'Dokumenty', 'Hodnocení', 'SOS', 'Reklamace']
 
@@ -167,7 +168,7 @@ export default function CustomerDetail() {
       const msg = e === 'not_authorized'
         ? 'Nemáte oprávnění smazat tento účet.'
         : e === 'active_subscription' ? ACCOUNT_DELETE_BLOCKED
-          : `Smazání selhalo: ${e}`
+          : `Smazání selhalo: ${staffErr(result.data)}`
       setError(msg)
       setConfirmDelete(false)
       return

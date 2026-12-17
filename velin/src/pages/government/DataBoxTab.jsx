@@ -9,6 +9,7 @@ import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import Modal from '../../components/ui/Modal'
+import { staffErr } from '../../lib/staffError'
 
 const REPORT_LABELS = {
   vat_return: 'Přiznání k DPH',
@@ -83,7 +84,7 @@ export default function DataBoxTab() {
         body: { report_id: report.id },
       })
       if (fnErr) throw fnErr
-      if (data?.error) throw new Error(data.error)
+      if (data?.error) throw new Error(staffErr(data))
       setResult(data)
       await loadReports()
     } catch (e) {
