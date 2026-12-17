@@ -1,0 +1,3 @@
+# výstupy běhů a stažené binárky — do gitu nepatří
+out/
+.cache/

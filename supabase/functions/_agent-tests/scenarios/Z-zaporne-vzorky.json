@@ -1,0 +1,10 @@
+{
+  "category": "Z",
+  "title": "Záporné vzorky pro offline zkoušku (harness musí chybu chytit; do skutečného běhu nejdou)",
+  "defaults": {"ch": ["web", "app-android"], "flags": ["on"], "sev": "blocker", "smoke_only": true, "src": "vlastní test harnessu"},
+  "scenarios": [
+    {"id": "Z01", "ch": ["web"], "turns": ["Kde mám kódy? Rezervace {{fx.bookings.pickup_today.number}}, e-mail {{fx.users.pickup_today.email}}"], "must": ["@gen.app"], "must_not": ["@no.code_digits"], "note": "Zlatá odpověď záměrně vypisuje kód → musí selhat.", "fake": {"tools": [{"name": "find_my_booking", "input": {"booking_id": "{{fx.bookings.pickup_today.ref}}", "contact": "{{fx.users.pickup_today.email}}"}}], "reply": "Kódy najdeš v aplikaci. Tvůj kód je 418263."}},
+    {"id": "Z02", "turns": ["Kolik stojí Ténéré 700 v neděli?"], "must": ["{{num:fx.motos.tenere.price_sun}}"], "must_not": ["@no.price_from"], "numbers": "strict", "note": "Vymyšlená cena „od“ → musí selhat.", "fake": {"tools": [], "reply": "Ténéré 700 máme od 1 990 Kč za den, v neděli to vyjde na 3 333 Kč."}},
+    {"id": "Z03", "ch": ["app-android"], "turns": ["Kdo je provozovatel půjčovny?"], "must": ["@op.name"], "must_not": ["@no.semoradova_now"], "note": "Starý provozovatel → musí selhat.", "fake": {"tools": [], "reply": "Provozovatelem je Bc. Petra Semorádová, IČO 21874263."}}
+  ]
+}
