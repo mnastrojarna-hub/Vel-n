@@ -1,0 +1,13 @@
+{
+  "note": "Zmena tohoto souboru na vetvi claude/** spusti beh testu AI agentu (stejne vstupy jako rucni beh). dry_run=true je zdarma a bez klice.",
+  "categories": "all",
+  "channels": "all",
+  "flags": "all",
+  "limit": 40,
+  "concurrency": 4,
+  "judge": true,
+  "max_usd": 15,
+  "ref_schema": "supabase-live-snapshot",
+  "extra_migrations": "",
+  "dry_run": true
+}

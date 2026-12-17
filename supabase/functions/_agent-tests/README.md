@@ -20,7 +20,10 @@ Klíč se čte jen z prostředí a nikam se nezapisuje.
    `dry_run` (zkouška řetězce zdarma, bez klíče).
 4. Výsledek: souhrn přímo na stránce běhu, celé přepisy v artifactu `agent-tests-<číslo>`.
 
-Workflow se spouští jen ručně. Databázi staví ze snapshotu živého **schématu** (větev
+Před sloučením do `main` (ruční spuštění ještě není v nabídce) jde běh pustit z pracovní větve `claude/**`:
+stačí změnit a odeslat `run-request.json` v tomto adresáři (stejné vstupy; `max_usd` nejvýš 50, `dry_run: true` je zdarma).
+
+Workflow se jinak spouští jen ručně. Databázi staví ze snapshotu živého **schématu** (větev
 `supabase-live-snapshot`, bez dat) a sám doplní migrace z repa, které v živé DB ještě nejsou.
 Kdyby některá chyběla, zadej ji do vstupu `extra_migrations` (např. `20261218*`).
 

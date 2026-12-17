@@ -1,7 +1,10 @@
 name: AI agenti – testy
 
 # Testy zákaznických AI agentů (web chat `ai-public-agent`, chat v appce `ai-moto-agent`) proti SKUTEČNÉMU modelu.
-# Spouští se JEN ručně (Actions → „AI agenti – testy“ → Run workflow) — žádný push ani plán, protože každý běh stojí peníze.
+# Spouští se ručně (Actions → „AI agenti – testy“ → Run workflow), nebo z pracovní větve `claude/**` změnou souboru
+# `supabase/functions/_agent-tests/run-request.json` (stejné vstupy jako ruční běh; slouží k testu PŘED sloučením do main,
+# kdy ruční spuštění ještě není v nabídce). Žádný plán ani běh při běžném pushi — každý běh stojí peníze; strop `max_usd`
+# je u běhu ze souboru nejvýš 50 USD.
 #
 # Co běh dělá: v runneru postaví lokální Postgres 16 ze snapshotu živého SCHÉMATU (větev `supabase-live-snapshot`,
 # bez dat), doplní migrace z repa, které v živé DB ještě nejsou, nasype testovací data, spustí PostgREST + obě edge
@@ -13,6 +16,9 @@ name: AI agenti – testy
 # Návod a ceny: supabase/functions/_agent-tests/README.md
 
 on:
+  push:
+    branches: ['claude/**']
+    paths: ['supabase/functions/_agent-tests/run-request.json']
   workflow_dispatch:
     inputs:
       categories:
@@ -56,7 +62,58 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  params:
+    # Vstupy běhu: z ručního spuštění, nebo ze souboru run-request.json (běh z pracovní větve).
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      categories: ${{ steps.p.outputs.categories }}
+      channels: ${{ steps.p.outputs.channels }}
+      flags: ${{ steps.p.outputs.flags }}
+      limit: ${{ steps.p.outputs.limit }}
+      concurrency: ${{ steps.p.outputs.concurrency }}
+      judge: ${{ steps.p.outputs.judge }}
+      max_usd: ${{ steps.p.outputs.max_usd }}
+      ref_schema: ${{ steps.p.outputs.ref_schema }}
+      extra_migrations: ${{ steps.p.outputs.extra_migrations }}
+      dry_run: ${{ steps.p.outputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+        if: ${{ github.event_name == 'push' }}
+      - id: p
+        env:
+          EVENT: ${{ github.event_name }}
+          D_CATEGORIES: ${{ inputs.categories }}
+          D_CHANNELS: ${{ inputs.channels }}
+          D_FLAGS: ${{ inputs.flags }}
+          D_LIMIT: ${{ inputs.limit }}
+          D_CONCURRENCY: ${{ inputs.concurrency }}
+          D_JUDGE: ${{ inputs.judge }}
+          D_MAX_USD: ${{ inputs.max_usd }}
+          D_REF_SCHEMA: ${{ inputs.ref_schema }}
+          D_EXTRA: ${{ inputs.extra_migrations }}
+          D_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            F=supabase/functions/_agent-tests/run-request.json
+            [ -f "$F" ] || { echo "::error::chybí $F"; exit 1; }
+            g() { jq -r --arg k "$1" --arg d "$2" '(.[$k] // $d) | tostring' "$F"; }
+            D_CATEGORIES="$(g categories all)"; D_CHANNELS="$(g channels all)"; D_FLAGS="$(g flags all)"
+            D_LIMIT="$(g limit 40)"; D_CONCURRENCY="$(g concurrency 4)"; D_JUDGE="$(g judge true)"
+            D_MAX_USD="$(g max_usd 15)"; D_REF_SCHEMA="$(g ref_schema supabase-live-snapshot)"
+            D_EXTRA="$(g extra_migrations '')"; D_DRY_RUN="$(g dry_run false)"
+            [[ "$D_MAX_USD" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "::error::max_usd musí být číslo"; exit 1; }
+            awk -v m="$D_MAX_USD" 'BEGIN { exit !(m <= 50) }' || { echo "::error::max_usd u běhu ze souboru smí být nejvýš 50"; exit 1; }
+          fi
+          {
+            echo "categories=$D_CATEGORIES"; echo "channels=$D_CHANNELS"; echo "flags=$D_FLAGS"
+            echo "limit=$D_LIMIT"; echo "concurrency=$D_CONCURRENCY"; echo "judge=$D_JUDGE"
+            echo "max_usd=$D_MAX_USD"; echo "ref_schema=$D_REF_SCHEMA"; echo "extra_migrations=$D_EXTRA"
+            echo "dry_run=$D_DRY_RUN"
+          } | tr -d '\r' >> "$GITHUB_OUTPUT"
+
   agent-tests:
+    needs: params
     runs-on: ubuntu-latest
     timeout-minutes: 120
     services:
@@ -72,15 +129,15 @@ jobs:
       AGENT_T_PGHOST: 127.0.0.1
       AGENT_T_PGPORT: "5432"
       AGENT_T_PGUSER: postgres
-      IN_CATEGORIES: ${{ inputs.categories }}
-      IN_CHANNELS: ${{ inputs.channels }}
-      IN_FLAGS: ${{ inputs.flags }}
-      IN_LIMIT: ${{ inputs.limit }}
-      IN_CONCURRENCY: ${{ inputs.concurrency }}
-      IN_MAX_USD: ${{ inputs.max_usd }}
-      IN_REF_SCHEMA: ${{ inputs.ref_schema }}
-      IN_DRY_RUN: ${{ inputs.dry_run }}
-      AGENT_T_EXTRA_MIGRATIONS: ${{ inputs.extra_migrations }}
+      IN_CATEGORIES: ${{ needs.params.outputs.categories }}
+      IN_CHANNELS: ${{ needs.params.outputs.channels }}
+      IN_FLAGS: ${{ needs.params.outputs.flags }}
+      IN_LIMIT: ${{ needs.params.outputs.limit }}
+      IN_CONCURRENCY: ${{ needs.params.outputs.concurrency }}
+      IN_MAX_USD: ${{ needs.params.outputs.max_usd }}
+      IN_REF_SCHEMA: ${{ needs.params.outputs.ref_schema }}
+      IN_DRY_RUN: ${{ needs.params.outputs.dry_run }}
+      AGENT_T_EXTRA_MIGRATIONS: ${{ needs.params.outputs.extra_migrations }}
       HARNESS: supabase/functions/_agent-tests
     steps:
       - name: Kontrola klíče
@@ -141,7 +198,7 @@ jobs:
           fi
 
       - name: Rozhodčí
-        if: ${{ inputs.judge }}
+        if: ${{ needs.params.outputs.judge == 'true' }}
         working-directory: ${{ env.HARNESS }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
