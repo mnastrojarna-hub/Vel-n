@@ -103,9 +103,9 @@ SELECT pg_temp.t('T3 cron-po-okne', status::text = 'cancelled' AND cancellation_
 UPDATE bookings SET created_at = now() - interval '6 hours', qr_requested_at = now() - interval '181 minutes', pay_hold_until = NULL WHERE id = :Q;
 SELECT public.auto_cancel_expired_pending();
 SELECT pg_temp.t('T3 cron-web-3h', status::text = 'cancelled' AND cancellation_reason LIKE '%do 3 hodin', cancellation_reason) FROM bookings WHERE id = :Q;
--- bank_payment_requests: s nastavením vždy 180 min, i kdyby edge poslala 10080
+-- bank_payment_requests: s nastavením a bez zadané lhůty (NULL) → jednotných 180 min
 SELECT pg_temp.t('T3 pozadavek-180', (r->>'hold_minutes') = '180' AND abs(extract(epoch FROM (r->>'expires_at')::timestamptz - (now() + interval '180 minutes'))) < 5, r::text)
-  FROM (SELECT public.create_bank_payment_request('booking_change', 500, 'c051e82d-33af-afd3-b653-e727a9194229'::uuid, NULL, 10080, '{"x":1}') r) x;
+  FROM (SELECT public.create_bank_payment_request('booking_change', 500, 'c051e82d-33af-afd3-b653-e727a9194229'::uuid, NULL, NULL, '{"x":1}') r) x;
 ROLLBACK;
 
 -- T4 bank_payment_requests bez nastavení: parametr jako dosud, bez parametru dnešní lhůta druhu
@@ -181,4 +181,14 @@ SELECT pg_temp.t('T7 zaplacena-nejde-menit', public.set_shop_order_codes('222222
 SELECT pg_temp.t('T7 firma-objednavka', (public.set_shop_order_company('33333333-3333-4333-8333-333333333333', 'Firma s.r.o.', '12345678', 'CZ12345678')->>'success') = 'true'
   AND (SELECT customer_ico FROM shop_orders WHERE id = '33333333-3333-4333-8333-333333333333') IS NULL);
 SELECT pg_temp.t('T7 firma-zapsana', customer_company = 'Firma s.r.o.' AND customer_ico = '12345678') FROM shop_orders WHERE id = '33333333-3333-4333-8333-333333333333';
+ROLLBACK;
+
+-- T8 krypto (20261219h): bez jednotné lhůty hodnoty krypta, s ní jednotná lhůta
+BEGIN;
+DELETE FROM app_settings WHERE key = 'payment_hold';
+SELECT pg_temp.t('T8 krypto-bez-nastaveni', public._crypto_setting('quote_minutes_other', 1440) = COALESCE((SELECT (value->>'quote_minutes_other')::numeric FROM app_settings WHERE key = 'crypto_payments'), 1440));
+INSERT INTO app_settings (key, value, updated_at) VALUES ('payment_hold', '{"hold_minutes": 180}', now());
+SELECT pg_temp.t('T8 krypto-jednotne', public._crypto_setting('quote_minutes_other', 1440) = 180 AND public._crypto_setting('quote_minutes_booking', 999) = 180);
+SELECT pg_temp.t('T8 krypto-ostatni-klice', public._crypto_setting('underpay_tolerance_pct', 7) = COALESCE((SELECT (value->>'underpay_tolerance_pct')::numeric FROM app_settings WHERE key = 'crypto_payments'), 7));
+SELECT pg_temp.t('T8 krypto-prava', NOT has_function_privilege('anon', 'public._crypto_setting(text,numeric)', 'EXECUTE') AND NOT has_function_privilege('anon', 'public.create_crypto_payment_request(text,text,numeric,uuid,uuid,integer,text,text,text,text,text,uuid)', 'EXECUTE'));
 ROLLBACK;

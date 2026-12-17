@@ -69,3 +69,13 @@ Deno.test('věta o lhůtě požadavku: dnešní lhůta (nebo neznámá) = dnešn
     || deadlineText('booking_change', 'cs', '2026-12-09T00:30:00+00:00', 180, Date.parse('2026-12-08T21:30:00Z')).includes('9. 12. 2026 01:30'), 'přes půlnoc')
   eq(deadlineText('shop_order', 'cs', null, 180), '')
 })
+
+Deno.test('krypto: appka s vyžádaným oknem drží termín do konce okna, bez okna 30 min (20261219h)', async () => {
+  const { holdEndMs } = await import('../crypto-payment/hold.ts')
+  const now = Date.parse('2026-12-20T10:00:00Z')
+  const min = (ms: number) => Math.round((ms - now) / 60_000)
+  eq(min(holdEndMs(now, 180, null, true)), 30)
+  eq(min(holdEndMs(now, 180, null, true, now + 170 * 60_000)), 170)
+  eq(min(holdEndMs(now, 180, null, true, now + 600 * 60_000)), 180)
+  eq(min(holdEndMs(now, 180, null, false, now + 5 * 60_000)), 180)
+})
