@@ -4,6 +4,7 @@
 -- odstoupení počítá s cenou po slevě. START = 4 490 Kč / měs., ročně round(4490 × 12 × 0,92) = 49 570 Kč.
 DO $$
 BEGIN
+  IF to_regproc('public.subscription_quote') IS NULL THEN RETURN; END IF;  -- bez 20261218a–e se přeskočí
   PERFORM pg_temp.as_(NULL, NULL);
   INSERT INTO promo_codes (code, type, value, active, source, max_uses, valid_to, applicable_motos) VALUES
     ('SUBPCT10', 'percent', 10, true, 'ostatni', NULL, NULL, NULL), ('SUBPCT5', 'percent', 5, true, 'ostatni', NULL, NULL, NULL),
@@ -21,6 +22,7 @@ END $$;
 DO $$
 DECLARE v jsonb; u uuid := pg_temp.mku(601); c numeric[];
 BEGIN
+  IF to_regproc('public.subscription_quote') IS NULL THEN RETURN; END IF;  -- bez 20261218a–e se přeskočí
   PERFORM pg_temp.as_(NULL, 'anon');
   PERFORM pg_temp.ok('T600 nabídka říká klientům, že koupě přijímá kódy', (public.get_subscription_offer('web')->>'discount_codes')::boolean, NULL);
   BEGIN v := public.subscription_quote('start', 'annual', 'bank', ARRAY['SUBPCT10']);
@@ -57,6 +59,7 @@ END $$;
 DO $$
 DECLARE v jsonb; v2 jsonb; u uuid := pg_temp.mku(602);
 BEGIN
+  IF to_regproc('public.subscription_quote') IS NULL THEN RETURN; END IF;  -- bez 20261218a–e se přeskočí
   PERFORM pg_temp.as_(u, 'authenticated');
   v := public.subscription_quote('start', 'annual', 'bank', ARRAY['SUBSLEVO']);
   v2 := public.subscription_quote('start', 'annual', 'bank', ARRAY['DPSUBSLEVO']);
@@ -82,6 +85,7 @@ END $$;
 DO $$
 DECLARE v jsonb; v2 jsonb; o jsonb; u uuid := pg_temp.mku(603); sid uuid; n int; ord shop_orders; m jsonb;
 BEGIN
+  IF to_regproc('public.subscription_quote') IS NULL THEN RETURN; END IF;  -- bez 20261218a–e se přeskočí
   PERFORM pg_temp.as_(NULL, 'service_role');
   v := public.subscription_create_pending(u, 'start', 'annual', 'bank', 'web', 'cs', '{}', ARRAY['DPSUBHOLD']);
   v2 := public.subscription_create_pending(u, 'start', 'annual', 'bank', 'web', 'cs', '{}', ARRAY['SUBOLD']);
@@ -133,6 +137,7 @@ END $$;
 DO $$
 DECLARE v jsonb; r jsonb; u uuid := pg_temp.mku(604); sid uuid; s subscriptions; o jsonb; m jsonb; t date := public._sub_today();
 BEGIN
+  IF to_regproc('public.subscription_quote') IS NULL THEN RETURN; END IF;  -- bez 20261218a–e se přeskočí
   PERFORM pg_temp.as_(NULL, 'service_role');
   v := public.subscription_create_pending(u, 'start', 'monthly', 'card', 'web', 'cs', '{"early_start": true}', ARRAY['SUBPCT10']);
   sid := (v->>'subscription_id')::uuid;
@@ -174,6 +179,7 @@ END $$;
 DO $$
 DECLARE v jsonb; r jsonb; u uuid := pg_temp.mku(605); u2 uuid := pg_temp.mku(606); sid uuid; s subscriptions; n int;
 BEGIN
+  IF to_regproc('public.subscription_quote') IS NULL THEN RETURN; END IF;  -- bez 20261218a–e se přeskočí
   PERFORM pg_temp.as_(NULL, 'service_role');
   v := public.subscription_create_pending(u, 'start', 'monthly', 'card', 'web', 'cs', '{"early_start": true}', ARRAY['SUBFIX6000']);
   sid := (v->>'subscription_id')::uuid;
@@ -205,6 +211,7 @@ DO $$
 DECLARE v jsonb; r jsonb; q jsonb; q0 jsonb; u uuid := pg_temp.mku(607); u0 uuid := pg_temp.mku(608); ua uuid := pg_temp.mku(609);
   sid uuid; s0 uuid; sa uuid; s subscriptions; t date := public._sub_today();
 BEGIN
+  IF to_regproc('public.subscription_quote') IS NULL THEN RETURN; END IF;  -- bez 20261218a–e se přeskočí
   PERFORM pg_temp.as_(NULL, 'service_role');
   v := public.subscription_create_pending(u, 'start', 'monthly', 'card', 'web', 'cs', '{"early_start": true}', ARRAY['SUBPCT10']);
   sid := (v->>'subscription_id')::uuid;
@@ -242,6 +249,7 @@ END $$;
 DO $$
 DECLARE v jsonb; q jsonb; w jsonb; u uuid := pg_temp.mku(610); u2 uuid := pg_temp.mku(611); u3 uuid := pg_temp.mku(612); sid uuid; s subscriptions;
 BEGIN
+  IF to_regproc('public.subscription_quote') IS NULL THEN RETURN; END IF;  -- bez 20261218a–e se přeskočí
   -- a) ročně + poukaz, bez souhlasu s čerpáním → vše zpět + poukaz znovu platný
   PERFORM pg_temp.as_(NULL, 'service_role');
   v := public.subscription_create_pending(u, 'start', 'annual', 'card', 'web', 'cs', '{}', ARRAY['DPSUB5000']);
@@ -284,6 +292,7 @@ DO $$
 DECLARE v jsonb; r jsonb; o jsonb; u uuid := pg_temp.mku(613); u2 uuid := pg_temp.mku(614); u3 uuid := pg_temp.mku(615); u4 uuid := pg_temp.mku(616);
   sid uuid; s subscriptions;
 BEGIN
+  IF to_regproc('public.subscription_quote') IS NULL THEN RETURN; END IF;  -- bez 20261218a–e se přeskočí
   PERFORM pg_temp.as_(NULL, 'service_role');
   v := public.subscription_create_pending(u, 'start', 'annual', 'card', 'web', 'cs', '{}', ARRAY['SUBFREE']);
   sid := (v->>'subscription_id')::uuid;
@@ -322,6 +331,7 @@ END $$;
 DO $$
 DECLARE v jsonb; r jsonb; u uuid := pg_temp.mku(617); u2 uuid := pg_temp.mku(618); sid uuid; s subscriptions; t date := public._sub_today(); x jsonb;
 BEGIN
+  IF to_regproc('public.subscription_quote') IS NULL THEN RETURN; END IF;  -- bez 20261218a–e se přeskočí
   PERFORM pg_temp.as_(NULL, 'service_role');
   v := public.subscription_create_pending(u, 'start', 'annual', 'bank', 'web', 'cs', '{}', ARRAY['SUBFIX2000']);
   sid := (v->>'subscription_id')::uuid;

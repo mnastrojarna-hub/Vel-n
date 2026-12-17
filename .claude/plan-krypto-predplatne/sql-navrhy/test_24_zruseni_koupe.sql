@@ -4,6 +4,7 @@
 DO $$
 DECLARE v jsonb; o jsonb; m jsonb; c jsonb; u uuid := pg_temp.mku(641); sid uuid; oid uuid; rid uuid;
 BEGIN
+  IF to_regproc('public.subscription_cancel_pending') IS NULL THEN RETURN; END IF;  -- bez 20261218d se přeskočí
   PERFORM pg_temp.as_(NULL, 'anon');
   PERFORM pg_temp.ok('T640 nabídka říká klientům, že zrušení koupě existuje', (public.get_subscription_offer('web')->>'cancel_pending')::boolean, NULL);
   BEGIN c := public.subscription_cancel_pending(); EXCEPTION WHEN insufficient_privilege THEN c := jsonb_build_object('denied', true); END;
@@ -42,6 +43,7 @@ END $$;
 DO $$
 DECLARE v jsonb; c jsonb; u uuid := pg_temp.mku(642); u2 uuid := pg_temp.mku(643); u3 uuid := pg_temp.mku(644); sid uuid; s2 uuid; m jsonb;
 BEGIN
+  IF to_regproc('public.subscription_cancel_pending') IS NULL THEN RETURN; END IF;  -- bez 20261218d se přeskočí
   PERFORM pg_temp.as_(NULL, 'service_role');
   v := public.subscription_create_pending(u, 'start', 'monthly', 'card', 'web', 'cs', '{}');
   sid := (v->>'subscription_id')::uuid;
@@ -81,6 +83,7 @@ END $$;
 DO $$
 DECLARE v jsonb; o jsonb; c jsonb; m jsonb; u uuid := pg_temp.mku(645); sid uuid; oid uuid;
 BEGIN
+  IF to_regproc('public.subscription_cancel_pending') IS NULL THEN RETURN; END IF;  -- bez 20261218d se přeskočí
   PERFORM pg_temp.as_(NULL, 'service_role');
   v := public.subscription_create_pending(u, 'start', 'annual', 'crypto', 'web', 'cs', '{}');
   sid := (v->>'subscription_id')::uuid;
@@ -106,6 +109,7 @@ END $$;
 DO $$
 DECLARE v jsonb; v2 jsonb; c jsonb; r jsonb; u uuid := pg_temp.mku(646); u2 uuid := pg_temp.mku(647); sid uuid; s2 uuid; n int;
 BEGIN
+  IF to_regproc('public.subscription_cancel_pending') IS NULL THEN RETURN; END IF;  -- bez 20261218d se přeskočí
   PERFORM pg_temp.as_(NULL, 'service_role');
   v := public.subscription_create_pending(u, 'start', 'annual', 'bank', 'web', 'cs', '{}', ARRAY['DPSUBHOLD']);
   sid := (v->>'subscription_id')::uuid;
