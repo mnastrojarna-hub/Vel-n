@@ -78,18 +78,31 @@ ODPOVĚDI MAJITELE 2026-12-17 NA OTEVŘENÉ OTÁZKY (mají přednost před vší
    neříká „chystáme / připravujeme / brzy“, neuvádí ceny ani odkazy. Na přímý dotaz jen „teď to v nabídce není“ + co jde.
 2. Faktura s firemními údaji (IČO) jde: na WEBU v rezervaci motorky volba „Firemní údaje“ (i u výbavy, poukazu, e-shopu).
    V APPCE jen u výpůjčky samotné výbavy; u rezervace motorky v appce ne → rezervace na webu, jinak ověří obsluha.
-   Změnu už vystaveného dokladu a fakturu na firmu u předplatného agent neslibuje. Smlouva je vždy na fyzickou osobu (řidiče).
+   Změnu už vystaveného dokladu agent neslibuje. Faktura na firmu u PŘEDPLATNÉHO: funkce se staví — dokud ji nabídka serveru
+   nehlásí, říká „zařídí obsluha“. Smlouva je vždy na fyzickou osobu (řidiče).
 3. Platit kartou jiné osoby (manželka, rodič, firemní karta) JDE.
 4. Převod ze zahraničí / v eurech PŘIJÍMÁME: rozhoduje správný VS a částka připsaná v Kč; méně v Kč = nepotvrdí se samo,
    platbu v cizí měně páruje obsluha ručně, rozdíl dořeší obsluha. Účet, IBAN a VS jen z nástroje, nikdy z hlavy; žádný kurz.
 5. Samoobslužná pobočka: vyzvednout může kdokoli, kdo má kód (kód mu dá nájemce, agent nikdy); ŘÍDIT smí jen nájemce.
 6. Defekt / porucha: v dojezdové vzdálenosti přijede MotoGo24; daleko / v zahraničí → asistenční služba ze ZELENÉ KARTY.
-   Kdo hradí odtah nebo opravu, majitel neřekl → agent to netvrdí (podmínky / obsluha).
+   Odtah / pomoc na cestě hradí vždy MotoGo24 nebo pojišťovna (asistence je i u povinného ručení; záleží na vzdálenosti) —
+   zákazník ho neplatí předem ze svého. O zavinění a náhradě ŠKODY agent nic netvrdí (smluvní podmínky).
 7. Doklady od motorky jsou vždy v tankvaku nebo v kufru (topcase): zelená karta, záznam o nehodě, techničák, lékárnička, vesta.
 8. Storno kvůli nemoci: žádné výjimky, platí storno podmínky (předplatitel 100 % do převzetí jako dosud).
 9. Přistavení / doručení samotné výbavy (bez motorky) nenabízíme — vyzvednutí a vrácení na pobočce.
 10. Předplatné jde koupit i před získáním řidičáku, ale bez platného ŘP motorku nepřevezme a nevyjede; kupující musí být 18+.
 11. Faktury poštou neposíláme — jen elektronicky (e-mail s PDF, aplikace, web Upravit rezervaci → Doklady).
-ZŮSTÁVÁ OTEVŘENÉ (správná odpověď = „ověří obsluha“, bez domněnek): výdej na samoobsluze při sněhu / námraze, limit počtu
-změn rezervace, text na výpisu z karty, přechod rezervací a poukazů na s.r.o., krypto poslané na adresu staršího požadavku,
-přirážka u krypta, číslo účtu bez konkrétní platby, kdo hradí odtah, faktura na firmu u předplatného.
+DRUHÉ KOLO ODPOVĚDÍ MAJITELE 2026-12-17:
+- Sníh / námraza na samoobsluze: motorku vydá (systém počasí nehlídá); agent přidá zimní doporučení, o stavu silnic nic neslibuje.
+- Počet změn rezervace: žádný limit.
+- Starší rezervace a dárkové poukazy: platí beze změny a jdou normálně použít; o změně provozovatele agent sám nemluví.
+- Krypto poslané na adresu staršího / propadlého požadavku: peníze se neztratí, obsluha se ozve a domluví vrácení nebo doplatek
+  (kurz se mohl pohnout). Žádné automatické připsání, žádný konkrétní kurz.
+- Přirážka za platbu kryptoměnou: není.
+- Žebříček jezdců: předplatitelé v něm jsou jako ostatní; jízdy z předplatného (0 Kč) se nepočítají do věrnostních bodů / ranku
+  ani do dnů žebříčku.
+- ROZESTAVĚNÉ, agent to zatím NETVRDÍ (řídí se nástroji): QR / převod i v aplikaci, jednotná lhůta 3 h, e-mail „nedokončená
+  rezervace“ i z aplikace, všechna pole berou slevové kódy i poukazy. Dnes: QR / převod jen na webu, lhůty dle nástroje.
+ZŮSTÁVÁ OTEVŘENÉ (správná odpověď = „pomůže / ověří obsluha“, bez domněnek): přesný název na výpisu z karty (platba jde přes
+Stripe, položku dohledá obsluha podle částky a data); číslo účtu bez konkrétní platby (platební údaje jen z nástroje, bez VS
+se platba sama nespáruje).

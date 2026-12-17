@@ -61,7 +61,7 @@ export function liveToolDefs(kind: 'web' | 'app'): Array<{ name: string; descrip
     },
     {
       name: 'get_payment_options',
-      description: 'ZPŮSOBY PLATBY dostupné PRÁVĚ TEĎ v tomto kanálu: karta, Apple Pay / Google Pay, QR / převod (jen web) a kryptoměna (zda je zapnutá, které mince a sítě, minimum, platnost kurzu). Volej před odpovědí „čím jde platit“ / „jde platit kryptem / převodem“. Mince jmenuj jen z výsledku.',
+      description: 'ZPŮSOBY PLATBY dostupné PRÁVĚ TEĎ v tomto kanálu: karta, Apple Pay / Google Pay, QR / převod (zda ho tento kanál nabízí a s jakými lhůtami) a kryptoměna (zda je zapnutá, které mince a sítě, minimum, platnost kurzu). Volej před odpovědí „čím jde platit“ / „jde platit kryptem / převodem“ / „do kdy musím zaplatit“. Dostupnost ani lhůtu neříkej z hlavy. Mince jmenuj jen z výsledku.',
       input_schema: { type: 'object', properties: {} },
     },
     {

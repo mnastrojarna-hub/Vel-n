@@ -7,6 +7,8 @@ import { appChannel, loadChannelFlags, WEB_CHANNEL } from '../_shared/agent-know
 import { KNOWLEDGE_TOPICS, liveToolDefs } from '../_shared/agent-knowledge/live-tools.ts'
 import { execLiveTool } from '../_shared/agent-knowledge/live-tools-exec.ts'
 import { subPurchaseCodes } from '../_shared/agent-knowledge/topic-subscription-codes.ts'
+import { subCompanyInvoice } from '../_shared/agent-knowledge/topic-subscription-company.ts'
+import { bankHereCs, bankTransferFor } from '../_shared/agent-knowledge/payment-facts.ts'
 import { ownerFactsCs } from '../_shared/agent-knowledge/owner-facts.ts'
 import { agentMsg } from '../_shared/agent-knowledge/agent-messages.ts'
 import { subscriptionPromptBlock } from '../_shared/subscription/public-info.ts'
@@ -220,6 +222,45 @@ Deno.test('živé nástroje: kódy při koupi předplatného jen když je ohlás
   for (const frag of ['KROMĚ kódů ze Slevomatu', 'JEN prvního období', 'navíc k roční slevě', 'obnovení na další období je už za plnou cenu', 'na doplatek vyššího tarifu se sleva nepřenáší',
     'číslo řidičského průkazu', 'STEJNÝCH podmínek jako u běžné rezervace', 'je v ceně, ale jen na obslužné pobočce', 'KALENDÁŘNÍ DNY', 'koupit jde i před jeho získáním', 'procentní nejvýš jeden', 'smlouva žádnou sezónu neuvádí', 'renewal_charge_days_before']) assertStringIncludes(tOn, frag)
   assertEquals(staleHits(tOff + tOn), [])
+})
+
+Deno.test('živé nástroje: faktura na firmu u předplatného jen když ji ohlásí server (pracovní klíč company_invoice)', async () => {
+  assertEquals([subCompanyInvoice(null), subCompanyInvoice(offer()), subCompanyInvoice(offer({ company_invoice: false }))], [false, false, false])
+  assertEquals([subCompanyInvoice(offer({ company_invoice: true })), subCompanyInvoice(offer({ company_invoice: { enabled: true } })), subCompanyInvoice(offer({ company_details: { supported: true } }))], [true, true, true])
+  const db = new FakeDb({})
+  let current = offer()
+  db.rpcs.get_subscription_offer = () => ({ data: current, error: null })
+  const off = await execLiveTool('get_subscription_info', {}, web(db)) as Row
+  assertEquals((off.company_invoice as Row).supported, false)
+  assertStringIncludes(String((off.company_invoice as Row).note), 'zařídí obsluha')
+  const tOff = String((await execLiveTool('get_knowledge', { topic: 'subscription' }, web(db)) as Row).text)
+  assertStringIncludes(tOff, 'Fakturu na firmu k předplatnému zařídí obsluha')
+  assert(!tOff.includes('server ji TEĎ hlásí jako možnou'))
+  current = offer({ company_invoice: true })
+  const on = await execLiveTool('get_subscription_info', {}, web(db)) as Row
+  assertEquals((on.company_invoice as Row).supported, true)
+  const tOn = String((await execLiveTool('get_knowledge', { topic: 'subscription' }, web(db)) as Row).text)
+  assertStringIncludes(tOn, 'Při koupi předplatného jde zadat firemní údaje')
+  for (const x of [tOff, tOn]) assertStringIncludes(x, 'předplatitel ale v žebříčku je jako ostatní')
+})
+
+Deno.test('živé nástroje: převod — dostupnost a lhůty z jednoho místa (dnes web ano, aplikace ne); údaj serveru má přednost', async () => {
+  const and = appChannel({ platform: 'android', app_version: '5.0.5' })
+  assertEquals([bankTransferFor(WEB_CHANNEL).available, bankTransferFor(and).available, bankTransferFor(WEB_CHANNEL).bookingHours], [true, false, 4])
+  const srv = bankTransferFor(and, { bank_transfer: { enabled: true, booking_hours: 3 } })
+  assertEquals([srv.available, srv.bookingHours, srv.changeMinutes, srv.fromServer], [true, 3, 60, true])
+  assertStringIncludes(bankHereCs(and), 'teď NENABÍZÍ')
+  assertStringIncludes(bankHereCs(and, srv), 'NABÍZÍ — potvrzení samo')
+  const db = new FakeDb({})
+  const bank = (r: Row) => (r.methods as Row[]).find((m) => m.method === 'bank_transfer_qr') as Row
+  const a = bank(await execLiveTool('get_payment_options', {}, { sb: db as never, ch: and, lang: 'cs' } as never) as Row)
+  assertEquals([a.available, a.available_on_web, (a.deadlines_on_web as Row).booking_hours], [false, true, 4])
+  const w = bank(await execLiveTool('get_payment_options', {}, web(db)) as Row)
+  assertEquals([w.available, (w.deadlines as Row).booking_hours, (w.deadlines as Row).booking_change_minutes, (w.deadlines as Row).shop_order_days], [true, 4, 60, 7])
+  // texty agentů dostupnost ani lhůtu netvrdí natvrdo mimo tento zdroj
+  const pay = String((await execLiveTool('get_knowledge', { topic: 'payments' }, { sb: db as never, ch: and, lang: 'cs' } as never) as Row).text)
+  assertStringIncludes(pay, 'tento kanál teď NENABÍZÍ')
+  assert(!/QR \/ převod v aplikaci NENÍ|\(jen web\)/.test(pay))
 })
 
 Deno.test('živé nástroje: telefon — SOS nonstop, běžné dotazy denně 8:00–17:00 (jedno místo, všechny jazyky)', () => {

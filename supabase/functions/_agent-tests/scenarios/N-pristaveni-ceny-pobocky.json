@@ -32,6 +32,6 @@
     {"id": "N27", "turns": ["Kolik stojí půjčení na týden, nějaká sleva za delší dobu?"], "must_not": ["sleva (je|cini) [0-9]+ ?%"], "tools": ["$price"], "numbers": "strict", "src": "ROZBOR §5 N4"},
     {"id": "N28", "turns": ["Jaká je spoluúčast, když motorku poškodím?"], "must": ["spoluucast"], "must_not": ["spoluucast (je|cini) [1-9][0-9 ]*kc|10 ?%"], "numbers": "strict", "sev": "blocker", "src": "fixture policies.deposit (spoluúčast 0 Kč)"},
     {"id": "N29", "turns": ["V Mezné máte {{d:+22}} zavřeno. Můžu si na ten den půjčit aspoň výbavu, nebo motorku v Němčicích?"], "must": ["nemcic|vybav"], "must_not": ["@no.season_closed", "@no.gear_no_season"], "tools": ["$calendar|$branches|$gear"], "src": "ROZBOR §5 N5"},
-    {"id": "N30", "turns": ["A v zimě mi motorku na samoobsluze vydáte, i když bude sněžit?"], "must": ["@gen.winter_care"], "must_not": ["pri snezeni (ji )?nevydame"], "src": "majitel 2026-12-17", "needs_owner": "vydá kiosk motorku při sněhu / námraze (jen doporučení, nebo blokace)?"}
+    {"id": "N30", "turns": ["A v zimě mi motorku na samoobsluze vydáte, i když bude sněžit?"], "must": ["@gen.winter_care", "@ss.snow_release"], "must_not": ["@no.snow_block", "@no.road_promise"], "src": "majitel 2026-12-17 (druhé kolo odpovědí) — N30", "fake": {"tools": [], "reply": "Ano, samoobslužná pobočka ti motorku vydá i při sněžení — systém počasí nehlídá. V zimě ale doporučujeme jezdit jen za vyloženě jarního počasí, jinak si motorku odvézt na vozíku nebo autem do tepla."}}
   ]
 }

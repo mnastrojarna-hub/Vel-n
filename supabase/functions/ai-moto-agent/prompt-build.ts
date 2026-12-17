@@ -15,6 +15,7 @@ import { webLinksBlock } from '../_shared/agent-knowledge/site-url.ts'
 import { operatorFactsCs } from '../_shared/agent-knowledge/topic-operator.ts'
 import { SUB_SALES_CLOSED_CS } from '../_shared/agent-knowledge/topic-subscription.ts'
 import { cryptoOffCs, GEAR_OFF_CS } from '../_shared/agent-knowledge/off-wording.ts'
+import { bankHereCs, bankTransferFor } from '../_shared/agent-knowledge/payment-facts.ts'
 import { type AgentConfig, APP_PAY_NOTE, buildDateHeader, buildSystemPrompt, SEASON_NOTE, SERVICE_OPS_KNOWLEDGE } from './booking-context.ts'
 
 export type SystemBlock = { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }
@@ -70,11 +71,12 @@ export function channelBlockCs(i: Pick<AppPromptInput, 'channel' | 'flags' | 'su
   const ch = i.channel
   const pay = ch.platform === 'ios' ? 'platební kartou a Apple Pay' : ch.platform === 'android' ? 'platební kartou a Google Pay' : 'platební kartou (na iPhonu i Apple Pay, na Androidu Google Pay)'
   const subOpen = i.subscriptionSalesOpen ?? i.flags.subscription
+  const bank = bankTransferFor(ch)
   const gear = ch.supportsGear === true
     ? `tato verze aplikace výpůjčku výbavy UMÍ — zákazník ji vidí v Rezervacích (detail, kódy, úpravy, „Přidat kus“) a ${i.flags.gear.appVisible ? 'může ji v aplikaci i objednat (Domů → „Půjčit samotnou výbavu“)' : 'objednává ji zatím na webu (order_url z get_gear_rental_offer); neslibuj, kdy půjde objednat v aplikaci'}.`
     : 'tato verze aplikace výpůjčku výbavy zatím NEZOBRAZUJE (nebo verzi neznáš) — zákazník ji objedná, vidí a upravuje na webu (Upravit rezervaci, odkaz v ODKAZY NA WEB); poraď aktualizaci aplikace, termín neslibuj.'
   return `\n\n## KANÁL TÉTO KONVERZACE: ${channelLabelCs(ch)}
-- PLATBA V APLIKACI: ${pay}. QR / bankovní převod v aplikaci NENÍ (jen na webu). Kryptoměna: ${i.flags.crypto ? 'v tomto kanálu ZAPNUTÁ — mince a podmínky jen z get_payment_options' : `v tomto kanálu VYPNUTÁ — ${cryptoOffCs(false)}`}.
+- PLATBA V APLIKACI: ${pay}. ${bankHereCs(ch, bank)} Kryptoměna: ${i.flags.crypto ? 'v tomto kanálu ZAPNUTÁ — mince a podmínky jen z get_payment_options' : `v tomto kanálu VYPNUTÁ — ${cryptoOffCs(bank.available)}`}.
 - PŘEDPLATNÉ: ${subOpen ? 'prodej v tomto kanálu BĚŽÍ — tarify a ceny výhradně z get_subscription_info.' : SUB_SALES_CLOSED_CS}${i.ownSubscriptionNote ? `\n- ${i.ownSubscriptionNote}` : ''}
 - VÝPŮJČKA JEN VÝBAVY: ${i.flags.gear.enabled ? gear : GEAR_OFF_CS}${i.flags.gear.enabled && !i.flags.gear.selfService ? ' Na samoobslužné pobočce se výbava bez motorky zatím nepůjčuje.' : ''}${ch.platform ? '' : '\n- PLATFORMA NEZNÁMÁ (starší verze aplikace ji neposílá): o věcech, které se liší mezi iPhonem a Androidem (Apple Pay × Google Pay, obchod s aplikacemi), mluv obecně pro obě platformy a nic netvrď jako jisté pro zařízení zákazníka.'}`
 }

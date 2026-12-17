@@ -13,6 +13,7 @@ import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { AGENT_LANGS, normLang, siteUrl } from './site-url.ts'
 import { markGateBranches } from './branch-gate.ts'
 import { ssSizeOk } from './gear-rental.ts'
+import { gearCodesCs } from './payment-facts.ts'
 
 type Row = Record<string, unknown>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -102,7 +103,7 @@ export async function getGearRentalOffer(sb: SupabaseClient, args: Row, lang = '
     self_service_available: ssOn,
     currency: 'CZK', price_unit: 'Kč za den (termín od–do včetně)',
     items, sets, branches,
-    rules: 'Komplet se účtuje automaticky, když je levnější než součet jeho kusů. Na samoobslužné pobočce jen velikosti ze `sizes_self_service`. Doklady: jen doklad totožnosti (18+), ŘP ne. Věrnostní sleva neplatí; dárkový poukaz ano; slevový kód jen na webu a jen když není omezený na motorky (ověř přes `codes`).'
+    rules: 'Komplet se účtuje automaticky, když je levnější než součet jeho kusů. Na samoobslužné pobočce jen velikosti ze `sizes_self_service`. Doklady: jen doklad totožnosti (18+), ŘP ne. Věrnostní sleva neplatí; dárkový poukaz ano; slevový kód jen když není omezený na motorky (ověř přes `codes`). ' + gearCodesCs()
       + (ssOn ? '' : ' Na samoobslužné pobočce se výbava bez motorky zatím NEPŮJČUJE (ve Velínu vypnuto) — v `branches` proto není; nenabízej ji tam.'),
   }
 

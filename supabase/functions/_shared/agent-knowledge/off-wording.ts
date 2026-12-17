@@ -10,8 +10,8 @@ export const OFF_NO_PROMISE_CS = 'Neříkej „chystáme“, „připravujeme“
 export const SUB_OFF_REPLY_CS = 'Předplatné teď v nabídce nemáme.'
 
 /** Pokyn ke kryptoměně při vypnutém přepínači kanálu. */
-export function cryptoOffCs(web: boolean): string {
-  return `sám ji NIKDY nezmiňuj. Na přímý dotaz řekni jen, že kryptoměnou teď platit nejde, a nabídni, čím platit jde: kartou${web ? ' nebo QR kódem / převodem' : ' (na webu i QR kódem / převodem)'}. ${OFF_NO_PROMISE_CS}`
+export function cryptoOffCs(bankHere: boolean): string {
+  return `sám ji NIKDY nezmiňuj. Na přímý dotaz řekni jen, že kryptoměnou teď platit nejde, a nabídni, čím platit jde: kartou${bankHere ? ' nebo QR kódem / převodem' : ' (na webu i QR kódem / převodem)'}. ${OFF_NO_PROMISE_CS}`
 }
 
 /** Pokyn k výpůjčce samotné výbavy, když je služba ve Velínu vypnutá. */

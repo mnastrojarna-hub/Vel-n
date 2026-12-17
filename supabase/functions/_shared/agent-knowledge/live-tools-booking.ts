@@ -6,7 +6,7 @@
 
 import { fmtIban, loadCompany } from '../company.ts'
 import type { BookingAccess, LiveCtx } from './live-tools.ts'
-import { BANK_DEADLINES } from './topic-payments.ts'
+import { BANK_DEADLINES } from './payment-facts.ts'
 
 type Row = Record<string, unknown>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

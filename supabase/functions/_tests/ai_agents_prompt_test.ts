@@ -128,3 +128,17 @@ Deno.test('ai agenti: odpovědi majitele 2026-12-17 jsou v promptu webu i aplika
   for (const f of facts) { assertStringIncludes(web, f); assertStringIncludes(app, f) }
   for (const t of [web, app]) assert(!/fakturujeme JEN na fyzickou|připravujeme ho/.test(t))
 })
+
+Deno.test('ai agenti: druhé kolo odpovědí majitele 2026-12-17 + platby z nástrojů (web i aplikace)', () => {
+  const web = previewWebAgent({}).systemText
+  const app = previewAppAgent({ request: { platform: 'android', app_version: '5.0.5' } }).systemText
+  const facts = ['systém počasí nehlídá', 'POČET ZMĚN REZERVACE: žádný limit není', 'NÁZEV NA VÝPISU Z KARTY: konkrétní název NETVRĎ', 'o změně provozovatele sám NEMLUV',
+    'peníze se neztratí — obsluha se zákazníkovi ozve', 'PŘIRÁŽKA ZA PLATBU KRYPTOMĚNOU: není', 'hradí ji vždy MotoGo24 nebo pojišťovna', 'předplatitelé v žebříčku JSOU jako ostatní']
+  for (const f of facts) { assertStringIncludes(web, f); assertStringIncludes(app, f) }
+  // rozestavěné sjednocení se netvrdí; dostupnost převodu a lhůta jdou z nástroje
+  assertStringIncludes(app, 'QR kód / bankovní převod tento kanál teď NENABÍZÍ')
+  for (const t of [web, app]) {
+    assert(!/QR \/ bankovní převod v aplikaci NENÍ|JEN NA WEBU \(rezervace motorky|po ~4 h|po cca 4 hodinách|lhůta 3 h|Kdo hradí odtah nebo opravu, NETVRĎ/.test(t))
+    assertStringIncludes(t, 'bank_transfer_qr.available')
+  }
+})
