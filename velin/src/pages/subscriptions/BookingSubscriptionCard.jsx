@@ -33,7 +33,7 @@ export default function BookingSubscriptionCard({ booking }) {
             {sub && <Pill s={statusOf(sub.status)} />}
             <span>Výpůjčka z předplatného — nájem a výbava {freeInSub(sub?.plan_name)}{Number(booking.total_price) > 0 ? `; zákazník doplácí ${fmtKc(booking.total_price)} (přistavení / dny navíc)` : ''}.</span>
           </div>
-          <SubPriceExplain booking={booking} sub={sub} />
+          <SubPriceExplain booking={{ ...booking, _sub: sub }} sub={sub} />
           {booking.subscription_pause_counts && (
             <div className="mt-1" style={{ color: '#b45309' }}>Pozdní změna / storno — pauza mezi výpůjčkami se počítá, i když se výpůjčka neuskutečnila.</div>
           )}

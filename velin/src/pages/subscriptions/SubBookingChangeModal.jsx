@@ -6,7 +6,7 @@ import { Notice, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
 import { changeBooking } from './subscriptionApi'
 import { errText, extraDaysText, fmtKc, fmtDate } from './subscriptionFormat'
 import { useCancelTerms, cancelTermsLabel } from './CancelTerms'
-import { subTotalNote } from './SubPriceExplain'
+import { subTotalNote, stornoWhy, useSubPlanName } from './SubPriceExplain'
 
 // Úprava výpůjčky z předplatného obsluhou (P11a 3.8, admin_subscription_change_booking): termín, motorka, čas vyzvednutí.
 // Nejdřív náhled (suchý běh) se stejnými kontrolami jako u zákazníka; pravidla tarifu (ne dostupnost motorky) lze vědomě
@@ -25,6 +25,8 @@ export default function SubBookingChangeModal({ booking, onClose, onSaved, onPla
   const set = (k, v) => { setF(x => ({ ...x, [k]: v })); setQuote(null) }
   // procento vratky u zkrácení: ze serveru (předplatitel — storno 100 %); bez RPC to, co vrátí náhled
   const terms = useCancelTerms(booking.id)
+  const bookingPlan = useSubPlanName(booking)
+  const plan = quote?.plan_name || bookingPlan
 
   useEffect(() => { supabase.from('motorcycles').select('id, model, spz').eq('status', 'active').order('model').then(({ data }) => setMotos(data || [])) }, [])
 
@@ -75,10 +77,11 @@ export default function SubBookingChangeModal({ booking, onClose, onSaved, onPla
         {override && <div><L>Poznámka (povinná)</L><input value={note} onChange={e => setNote(e.target.value)} className={inputCls} style={inputStyle} /></div>}
         {quote && (
           <div className="p-3 rounded-card text-sm space-y-0.5" style={{ background: '#f1faf7', color: '#1a2e22' }}>
-            <div><strong>Náhled:</strong> nová cena rezervace {fmtKc(quote.new_total)} — {subTotalNote(quote.new_total, booking._sub?.plan_name)}{quote.list_price != null ? ` (běžná cena ${fmtKc(quote.list_price)} jen pro informaci)` : ''}</div>
-            {Number(quote.extra_days) > 0 && <div data-sub-extra-days>Nad limit tarifu: {extraDaysText(quote.extra_days, quote.extra_waived)}{quote.extra_payable_days != null ? ` · k úhradě ${quote.extra_payable_days}` : ''} · {fmtKc(quote.extra_price)}</div>}
+            <div><strong>Náhled:</strong> nová cena rezervace {fmtKc(quote.new_total)} — {subTotalNote(quote.new_total, plan)}{quote.list_price != null ? ` (běžná cena ${fmtKc(quote.list_price)} jen pro informaci)` : ''}</div>
+            {Number(quote.extra_days) > 0 && <div data-sub-extra-days>Nad limit tarifu{plan ? ` ${plan}` : ''}{quote.limit_days ? ` (kryje nejvýš ${quote.limit_days} dní na výpůjčku)` : ''}: {extraDaysText(quote.extra_days, quote.extra_waived)}{quote.extra_payable_days != null ? ` · k úhradě ${quote.extra_payable_days}` : ''} · {fmtKc(quote.extra_price)}</div>}
             {Number(quote.net_diff) !== 0 && quote.net_diff != null && <div>Rozdíl: {fmtKc(quote.net_diff)}</div>}
-            {Number(quote.refund_amount) > 0 && <div>Vratka zákazníkovi: {fmtKc(quote.refund_amount)}{terms ? ` (${cancelTermsLabel(terms)})` : quote.free_cancel ? ' (předplatitel — storno 100 %)' : quote.storno_pct != null ? ` (storno ${quote.storno_pct} %)` : ''}</div>}
+            {Number(quote.refund_amount) > 0 && <div>Vratka zákazníkovi: {fmtKc(quote.refund_amount)}{stornoWhy(quote, plan) ? ` — ${stornoWhy(quote, plan)}` : terms ? ` (${cancelTermsLabel(terms)})` : quote.free_cancel ? ' (předplatitel — storno 100 %)' : quote.storno_pct != null ? ` (storno ${quote.storno_pct} %)` : ''}</div>}
+            {!(Number(quote.refund_amount) > 0) && quote.storno_reason === 'no_refund' && Number(quote.net_diff) < 0 && <div data-storno-why>Vratka: {stornoWhy(quote, plan)}.</div>}
             {quote.payment_required && <div className="font-bold" style={{ color: '#b45309' }}>Změna vyžaduje doplatek{Number(quote.net_diff ?? quote.net) > 0 ? ` ${fmtKc(quote.net_diff ?? quote.net)}` : ''} — zákazník ho zaplatí v úpravě rezervace (web / appka); obsluha změnu s doplatkem neuloží bez platby.</div>}
             {quote.conditional && <div style={{ color: '#b45309' }}>Podmíněná výpůjčka — platí jen při zaplaceném obnovení předplatného.</div>}
           </div>

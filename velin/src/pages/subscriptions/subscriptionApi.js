@@ -177,3 +177,10 @@ export async function cancelTerms(bookingId) {
   if (missingRpc.has(name)) return { ok: false, missing: true, code: 'missing' }
   return noteMissing(name, await safe(() => supabase.rpc(name, { p_booking_id: bookingId })))
 }
+/** Rozpis ceny výpůjčky z předplatného (b7a) → { plan_name, limit_days, lines[], total, summary_cs }; chybí-li RPC → { missing:true }. */
+export async function bookingBreakdown(bookingId) {
+  const name = 'get_subscription_booking_breakdown'
+  if (missingRpc.has(name)) return { ok: false, missing: true, code: 'missing' }
+  const r = noteMissing(name, await safe(() => supabase.rpc(name, { p_booking_id: bookingId })))
+  return r.ok && r.data && r.data.ok === false ? { ok: false, code: r.data.code || 'error', data: r.data } : r
+}

@@ -20,7 +20,7 @@ const ERR = {
   already_subscribed: 'Zákazník už má živé předplatné.', other_subscription: 'Zákazník má mezitím jiné živé předplatné.', sold_out: 'Tarif je vyprodaný (strop počtu).',
   no_debt: 'Není co doplatit.', nothing_to_pay: 'Není co platit — zákazník nemá otevřenou platbu ani dluh.', use_card: 'Tuto platbu jde provést jen kartou.',
   sub_payment_overdue: 'Předplatné má neuhrazenou platbu.', not_subscription: 'Rezervace není z předplatného.',
-  sub_none: 'Zákazník nemá aktivní předplatné.', sub_pending: 'Předplatné čeká na zaplacení.', sub_ended: 'Předplatné už není aktivní.',
+  sub_none: 'Zákazník nemá aktivní předplatné.', sub_pending: 'Předplatné čeká na zaplacení.', sub_ended: 'Předplatné už není aktivní.', sub_not_active: 'Předplatné teď není aktivní (čeká na platbu, je pozastavené nebo ukončené) — z předplatného čerpat nejde.',
   sub_not_started: 'Čerpání ještě nezačalo', sub_outside_validity: 'Termín přesahuje platnost předplatného',
   sub_moto_unavailable: 'Motorka není v termínu volná.', sub_license: 'Zákazník nemá potřebné řidičské oprávnění',
   license_insufficient: 'Zákazník nemá potřebné řidičské oprávnění.', sub_branch: 'Pobočka motorky není v tarifu.',
@@ -53,6 +53,21 @@ const ERR = {
   error: 'Akce se neprovedla a nic se nezměnilo — zkuste to znovu',
 }
 
+const NOT_APPLICABLE = { gear_only: 'jde o výpůjčku jen výbavy', sos_replacement: 'jde o náhradní motorku (SOS)', test_booking: 'jde o testovací rezervaci' }
+const BOOKING_STATUS = { pending: 'čeká na platbu', reserved: 'rezervovaná', active: 'probíhá', completed: 'dokončená', cancelled: 'zrušená' }
+const PAY_STATUS = { unpaid: 'nezaplacená', paid: 'zaplacená', refunded: 'vrácená', partial_refund: 'částečně vrácená' }
+/** Věty, které už Velín přeložil (lib/subErrorFetch.js) — errText je vrací beze změny. */
+const HUMANIZED = new Set()
+export const markHumanized = (text) => { HUMANIZED.add(text); return text }
+/** Doslovné hlášky serveru, které nejsou kódem (výjimky a anglické texty starších funkcí). */
+export const RAW_TEXT = {
+  'bad date': 'Neplatné datum — zadejte ho znovu.',
+  'Booking not found': 'Rezervace se nenašla — obnovte stránku.', 'Booking cannot be modified': 'Rezervaci v tomto stavu nejde upravit.',
+  'New end date must be after current end date': 'Nový konec musí být později než dosavadní konec výpůjčky.',
+  'Motorcycle not available': 'Motorka není v termínu volná — vyberte jiný termín nebo jinou motorku.',
+  'Incident not found': 'SOS incident se nenašel — obnovte stránku.', 'No booking found for user': 'Zákazník nemá rezervaci, ke které by šla náhradní motorka přiřadit.',
+}
+
 /** Neznámá chyba: co se nestalo a co dělat; původní zpráva serveru jen na konci pro dohledání. */
 const UNKNOWN = (code) => `Akce se neprovedla a nic se nezměnilo — server ji odmítl z důvodu, který Velín nezná. Zkuste to znovu; když to potrvá, předejte správci tuto zprávu: „${String(code).slice(0, 140)}“`
 /** Je `code` známý kód odmítnutí (má vlastní českou větu)? */
@@ -64,6 +79,8 @@ export const knownErr = (code) => Object.prototype.hasOwnProperty.call(ERR, Stri
 export function humanizeSubError(message) {
   const text = String(message || '')
   if (!text) return message
+  if (HUMANIZED.has(text)) return message
+  if (RAW_TEXT[text.trim()]) return RAW_TEXT[text.trim()]
   if (knownErr(text.trim())) return errText({ code: text.trim() })
   const m = text.match(/\b(subscription_[a-z_]+|sub_[a-z_]+|self_service_no_delivery)\b/)
   return m && knownErr(m[1]) ? errText({ code: m[1] }) : message
@@ -101,6 +118,8 @@ export const notSaved = (r) => r?.data?.saved === false
 /** Text chyby z odpovědi API ({code, data}) včetně parametrů pravidel. */
 export function errText(r) {
   let code = r?.missing ? 'missing' : r?.lost ? 'network' : (r?.code || r?.error || 'error')
+  if (HUMANIZED.has(code)) return code
+  if (RAW_TEXT[code]) return RAW_TEXT[code]
   if (/^no_fallback_/.test(String(code))) code = 'no_fallback_'
   const d = r?.data || {}
   const p = d.params || r?.params || {}
@@ -108,10 +127,22 @@ export function errText(r) {
   let t = ERR[code] || (/forbidden|permission denied|not allowed/i.test(code) ? ERR.forbidden
     : /violates|constraint|invalid input|null value|out of range|^2[23][0-9A-Z]{3}$/i.test(code) ? `Server hodnoty nepřijal — zkontrolujte zadané údaje (${String(code).slice(0, 140)})`
       : UNKNOWN(code))
-  if (code === 'sub_not_started' && p.date) t += ` — čerpat lze od ${fmtDate(p.date)}.`
-  else if (code === 'sub_outside_validity' && p.ends_at) t += ` (platí do ${fmtDate(p.ends_at)}).`
-  else if (code === 'sub_too_long' && p.max_days) t += ` (nejvýš ${p.max_days} dní${p.extra_days ? `, ${p.extra_days} dní navíc za ${fmtKc(p.extra_price)}` : ''}).`
-  else if ((code === 'sub_pause' || code === 'sub_pause_between') && p.date) t += ` — nejdřív ${fmtDate(p.date)} (pauza ${p.pause_days ?? '?'} dní).`
+  // fakta ze serveru (b7: plan_name, limit_days, pause_days, max_future, usable_from, valid_until, overdue_since, debt_open)
+  const tarif = p.plan_name || p.plan ? ` (tarif ${p.plan_name || p.plan})` : ''
+  const from = p.date || p.usable_from, until = p.ends_at || p.valid_until, maxDays = p.max_days ?? p.limit_days
+  if (code === 'sub_not_started') t += from ? `${tarif} — čerpat lze od ${fmtDate(from)}.` : tarif
+  else if (code === 'sub_outside_validity') t += until ? `${tarif} — předplatné platí do ${fmtDate(until)}; vyberte dřívější termín, nebo ať zákazník předplatné obnoví.` : tarif
+  else if (code === 'sub_too_long') t += maxDays ? ` — tarif${p.plan_name ? ` ${p.plan_name}` : ''} kryje nejvýš ${maxDays} dní na výpůjčku${p.days ? `, termín má ${p.days}` : ''}${p.extra_days ? `; ${p.extra_days} dní navíc lze doplatit běžnou cenou (${fmtKc(p.extra_price)})` : ''}.` : tarif
+  else if (code === 'sub_pause' || code === 'sub_pause_between') t += p.pause_days != null || p.date ? ` — tarif${p.plan_name ? ` ${p.plan_name}` : ''} vyžaduje mezi výpůjčkami pauzu ${p.pause_days ?? '?'} dní${p.date ? `, další může začít nejdřív ${fmtDate(p.date)}` : ''}.` : tarif
+  else if (code === 'sub_max_future') t += (p.max ?? p.max_future) != null ? ` Tarif${p.plan_name ? ` ${p.plan_name}` : ''} dovoluje nejvýš ${p.max ?? p.max_future} najednou — další půjde po vyzvednutí nebo zrušení některé z nich.` : ''
+  else if (code === 'sub_branch') t = tarif ? `Motorka je na obslužné pobočce, kterou tarif ${p.plan_name || p.plan} nezahrnuje — vyberte motorku ze samoobslužné pobočky, nebo ať zákazník přejde na vyšší tarif.` : t
+  else if (code === 'sub_payment_overdue') t = `Předplatné${p.plan_name ? ` (tarif ${p.plan_name})` : ''} má neuhrazenou platbu${p.overdue_since ? ` od ${fmtDate(p.overdue_since)}` : ''}${Number(p.debt_open) > 0 ? ` — dluh ${fmtKc(p.debt_open)}` : ''}. Rezervovat z předplatného půjde po úhradě${p.paid_until ? ` (zaplaceno do ${fmtDate(p.paid_until)})` : ''}.`
+  else if (code === 'sub_moto_unavailable' && (p.motorcycle || p.from)) t = `Motorka${p.motorcycle ? ` ${p.motorcycle}` : ''} není v termínu${p.from ? ` ${fmtDate(p.from)} – ${fmtDate(p.to)}` : ''} volná — vyberte jinou motorku nebo jiný termín.`
+  else if (code === 'active_start_locked' && p.start) t += ` Výpůjčka běží od ${fmtDate(p.start)} — změnit jde jen konec.`
+  else if (code === 'swap_date_out_of_range' && p.min) t += ` Povolený rozsah: ${fmtDate(p.min)} – ${fmtDate(p.max)}.`
+  else if (code === 'not_applicable' && NOT_APPLICABLE[p.reason]) t += ` Důvod: ${NOT_APPLICABLE[p.reason]}.`
+  else if (code === 'wrong_status' && (p.status || p.payment_status)) t += ` Rezervace je teď: ${[BOOKING_STATUS[p.status], PAY_STATUS[p.payment_status]].filter(Boolean).join(', ') || 'v jiném stavu'}${BOOKING_STATUS[p.required_status] ? ` — akce jde jen ve stavu „${BOOKING_STATUS[p.required_status]}“` : ''}.`
+  else if ((code === 'sub_ended' || code === 'sub_none' || code === 'sub_pending' || code === 'sub_not_active') && p.plan_name) t += ` (tarif ${p.plan_name}${until ? `, platnost do ${fmtDate(until)}` : ''})`
   else if (code === 'sub_license' && p.required) t += ` (${p.required}).`
   else if (code === 'sub_not_revived') t += ` — ${REVIVE_BLOCK[d.code] || 'předplatné je ukončené'}.`
   else if (code === 'booking_rejected') t += d.message ? ` — ${String(d.message).slice(0, 300)}` : ''

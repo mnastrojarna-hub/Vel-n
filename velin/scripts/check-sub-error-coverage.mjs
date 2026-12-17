@@ -17,12 +17,20 @@ const CODE = '[a-z][a-z0-9_]{2,}'
 // Hodnoty, které nejsou kódem odmítnutí (názvy klíčů, interní značky), a interní důvody „ignorováno“ z webhooků,
 // které se obsluze nikdy nevracejí (zapisují se jen do událostí / logu).
 const NOT_A_CODE = new Set(['code', 'by', 'params', 'error', 'reason', 'message', 'success', 'status'])
+// Výjimky, které funkce vyhazuje jen sama sobě (zachytí je vlastním EXCEPTION blokem a vrátí běžný kód).
+const INTERNAL_MSG = new Set(['SUBREJECT', 'SUBAPPLY'])
+// České hlášky bez diakritiky (obsluha je vidí tak, jak jsou).
+const CZECH_PLAIN = new Set(['Motorka nenalezena', 'Rezervace nenalezena'])
+// Kódy a důvody ŘÁDKŮ ROZPISU ceny (get_subscription_booking_breakdown) — nejsou odmítnutí; kódy řádků se kontrolují
+// zvlášť proti popiskům LINE v SubPriceExplain.jsx.
+const BREAKDOWN = new Set(['rent', 'gear', 'extra_days', 'extra_days_waived', 'delivery', 'rounding',
+  'subscription', 'paid', 'over_limit', 'waived_by_staff', 'tariff_rate', 'standard_rate', 'card_rounding'])
 const INTERNAL = new Set(['already_settled', 'not_running', 'not_linked', 'renewable_again', 'card_lost', 'account_deleted',
   'renewal_paid', 'renewal_settled', 'delivery_paid', 'subscription_late_payment', 'edit_shortening', 'gear_edit', 'moto_swap', 'shortening'])
 
 function sqlCodes(sql) {
   const out = new Set()
-  const add = (c) => { if (c && !NOT_A_CODE.has(c)) out.add(c) }
+  const add = (c) => { if (c && !NOT_A_CODE.has(c) && !BREAKDOWN.has(c)) out.add(c) }
   const body = sql.replace(/--[^\n]*/g, '')
   for (const m of body.matchAll(new RegExp(`'(?:error|code)'\\s*,\\s*'(${CODE})'`, 'g'))) add(m[1])
   // „předplatné se nepoužilo, protože…“ ({ applied:false, reason }) a důvody neplatného pole ({ field, reason })
@@ -59,7 +67,26 @@ const tsFiles = [...walk(join(fn, 'subscription-checkout'), p => p.endsWith('.ts
   ...walk(join(fn, '_shared', 'subscription'), p => p.endsWith('.ts') && !/texts-|contract-text/.test(p))]
 for (const f of tsFiles) for (const c of tsCodes(read(f))) note(c, 'edge')
 const plan = join(ROOT, '.claude', 'plan-krypto-predplatne')
-const lists = existsSync(plan) ? readdirSync(plan).filter(f => /(kody|kódy|codes)/i.test(f) && /\.(md|json|txt)$/.test(f)) : []
+// Úplný strojový seznam odmítnutí vygenerovaný z těl funkcí v databázi (odmitnuti_kody.json): pevné kódy musí mít
+// větu v mapách; dynamický výraz se rozloží na kódy v uvozovkách (zbytek jen předává kód jiné funkce — ten je v seznamu
+// sám); doslovná hláška, která není kódem, musí být česká věta (diakritika), nebo mít překlad v RAW_TEXT.
+const jsonList = join(plan, 'odmitnuti_kody.json')
+const literals = new Set()
+let jsonStats = null
+if (existsSync(jsonList)) {
+  const j = JSON.parse(read(jsonList))
+  jsonStats = { refusals: (j.refusals || []).length, functions: Object.keys(j.functions || {}).length, dynamic: 0, literal: 0 }
+  const slug = new RegExp(`^${CODE}$`)
+  for (const r of j.refusals || []) {
+    const c = String(r.code || '')
+    if (r.dynamic) {
+      jsonStats.dynamic++
+      for (const m of c.matchAll(new RegExp(`'(${CODE})'`, 'g'))) if (!NOT_A_CODE.has(m[1])) note(m[1], 'json')
+    } else if (slug.test(c)) { if (!NOT_A_CODE.has(c)) note(c, 'json') }
+    else if (!INTERNAL_MSG.has(c)) { jsonStats.literal++; literals.add(c) }
+  }
+}
+const lists = existsSync(plan) ? readdirSync(plan).filter(f => /(kody|kódy|codes)/i.test(f) && /\.(md|txt)$/.test(f)) : []
 for (const f of lists) for (const m of read(join(plan, f)).matchAll(new RegExp('`(' + CODE + ')`', 'g'))) if (!NOT_A_CODE.has(m[1])) note(m[1], 'seznam')
 
 // Texty Velína: klíče objektů ERR / ERR_BOOKING / REVIVE_BLOCK / FIELD_REASON (jen řádky map, ne zbytek kódu).
@@ -73,14 +100,30 @@ for (const f of ['subscriptionErrors.js', 'subscriptionErrorsBooking.js', 'subsc
   }
 }
 
+const errSrc = read(join(dir, 'subscriptionErrors.js'))
+const rawBlock = (errSrc.match(/export const RAW_TEXT\s*=\s*\{([\s\S]*?)\n\}/) || [])[1] || ''
+const rawKnown = new Set([...rawBlock.matchAll(/'([^']+)'\s*:/g)].map(m => m[1]))
+const badLiterals = [...literals].filter(t => !rawKnown.has(t) && !CZECH_PLAIN.has(t) && !/[áčďéěíňóřšťúůýž]/i.test(t)).sort()
+// řádky rozpisu: každý kód řádku ze seznamu serveru má ve Velínu záložní popisek (když by chyběl text_cs)
+const texts = join(plan, 'predplatne_texty_kodu.json')
+const lineCodes = existsSync(texts) ? Object.keys(JSON.parse(read(texts)).breakdown_line_codes || {}) : []
+const lineSrc = (read(join(dir, 'SubPriceExplain.jsx')).match(/const LINE\s*=\s*\{([^}]*)\}/) || [])[1] || ''
+const lineMissing = lineCodes.filter(c => !new RegExp(`\\b${c}\\s*:`).test(lineSrc))
 const all = Object.keys(sources).sort()
 const missing = all.filter(c => !known.has(c))
 const by = (w) => all.filter(c => sources[c].has(w)).length
-console.log(`Zdroje: ${sqlFiles.length} SQL souborů, ${tsFiles.length} souborů edge${lists.length ? `, seznam kódů: ${lists.join(', ')}` : ', seznam kódů v plánu zatím není'}`)
-console.log(`Kódy odmítnutí: ${all.length} (SQL ${by('sql')}, edge ${by('edge')}${lists.length ? `, seznam ${by('seznam')}` : ''}) · texty ve Velínu: ${known.size}`)
-console.log(`Pokryto: ${all.length - missing.length}/${all.length}`)
+console.log(`Zdroje: ${sqlFiles.length} SQL souborů, ${tsFiles.length} souborů edge${jsonStats ? ', seznam kódů: odmitnuti_kody.json' : ', seznam kódů v plánu zatím není'}${lists.length ? `, ${lists.join(', ')}` : ''}`)
+console.log(`Kódy odmítnutí: ${all.length} (SQL ${by('sql')}, edge ${by('edge')}${jsonStats ? `, seznam ${by('json')}` : ''}) · texty ve Velínu: ${known.size}`)
+if (jsonStats) console.log(`odmitnuti_kody.json: ${jsonStats.refusals} odmítnutí ve ${jsonStats.functions} funkcích → pevných kódů ${by('json')}, dynamických výrazů ${jsonStats.dynamic}, doslovných hlášek ${literals.size} (česká věta ${literals.size - badLiterals.length - [...literals].filter(t => rawKnown.has(t)).length}, přeloženo ve Velínu ${[...literals].filter(t => rawKnown.has(t)).length})`)
+console.log(`Pokryto: ${all.length - missing.length}/${all.length}${lineCodes.length ? ` · řádky rozpisu ceny: ${lineCodes.length - lineMissing.length}/${lineCodes.length}` : ''}`)
+if (missing.length) process.exitCode = 1
 if (process.argv.includes('--list')) for (const c of all) console.log(`  ${known.has(c) ? 'ok ' : 'CHYBÍ'} ${c}  [${[...sources[c]].join(', ')}]`)
-if (missing.length) {
+if (badLiterals.length) {
+  console.error(`Doslovná hláška serveru bez českého textu (doplňte do RAW_TEXT): ${badLiterals.length}`)
+  for (const t of badLiterals) console.error(`  „${t}“`)
+}
+if (lineMissing.length) console.error(`Řádek rozpisu bez popisku v SubPriceExplain.jsx (LINE): ${lineMissing.join(', ')}`)
+if (missing.length || badLiterals.length || lineMissing.length) {
   console.error(`CHYBÍ český text pro ${missing.length} kódů:`)
   for (const c of missing) console.error(`  ${c}  [${[...sources[c]].join(', ')}]`)
   process.exit(1)
