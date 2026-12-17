@@ -1223,6 +1223,7 @@ return [
     'editRez.swap.noOptions' => 'Obecnie nie ma dostępnego innego motocykla.',
     'editRez.swap.err.unavailable' => 'Wybrany motocykl nie jest dostępny w tym terminie. Wybierz inny.',
     'editRez.swap.err.dateRange' => 'Data zmiany musi mieścić się w okresie rezerwacji.',
+    'editRez.swap.err.paymentRequired' => 'Wymiana motocykla wiąże się z dopłatą, którą trzeba najpierw zapłacić. Na razie nic nie zostało zmienione ani pobrane. Potwierdź wymianę ponownie — przejdziesz do płatności.',
 
     'editRez.extend.title' => 'Przedłuż rezerwację',
     'editRez.extend.help' => 'Wybierz nową (późniejszą) datę zakończenia w kalendarzu. Zapłacisz tylko różnicę przez Stripe.',

@@ -72,12 +72,13 @@ class SubBookingCard extends ConsumerWidget {
               TextButton(onPressed: optIn, child: Text(tr.tr('subBkUseSub'))),
             ]));
     }
-    if (chk.ok && chk.deliveryRefusal != null) {
-      // b7: server předem říká, proč by přistavení neprošlo (jen když to
-      // pošle) — důvod + vyzvednutí na pobočce / běžná cena.
+    final dRef = chk.deliveryRefusal ?? s.delivery?.deliveryRefusal;
+    if (chk.ok && dRef != null) {
+      // b7 / b8: server předem říká, proč by přistavení neprošlo (jen když
+      // to pošle) — důvod + vyzvednutí na pobočce / běžná cena.
       return pad(SubRefusalCard.of(context,
-          code: chk.deliveryRefusal,
-          params: {'plan_name': plan},
+          code: dRef,
+          params: {...?s.delivery?.params, 'plan_name': plan},
           on: {
             SubNext.branchPickup: () => onUpd((d) => d.copyWith(pickupMethod: 'store', returnMethod: 'store')),
             SubNext.regular: optOut,

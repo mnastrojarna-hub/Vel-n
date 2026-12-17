@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import Modal from '../components/ui/Modal'
 import Button from '../components/ui/Button'
 import { subscriptionBlocksDelete } from './subscriptions/subscriptionApi'
+import { staffErr } from '../lib/staffError'
 
 export default function CustomersBulkActionsModal({ open, onClose, selectedCustomers, onUpdated }) {
   const [busy, setBusy] = useState(false)
@@ -123,7 +124,7 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
           failed.push(`${who}: ${e === 'active_bookings'
             ? `aktivní/čekající rezervace (${data.count ?? '?'})`
             : e === 'not_authorized' ? 'nemáte oprávnění'
-              : e === 'active_subscription' ? 'běžící předplatné, pohledávka nebo nevyplacená vratka — vyřešte v sekci Předplatné' : e}`)
+              : e === 'active_subscription' ? 'běžící předplatné, pohledávka nebo nevyplacená vratka — vyřešte v sekci Předplatné' : staffErr(data)}`)
         }
       }
       await logAudit('customer_bulk_deleted', { count, ids, failed_count: failed.length, failed })

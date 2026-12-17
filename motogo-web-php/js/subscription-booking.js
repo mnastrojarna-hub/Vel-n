@@ -16,13 +16,20 @@
   function delivOn() { var a = d.getElementById('rez-delivery'), b = d.getElementById('rez-return-other'); return !!((a && a.checked) || (b && b.checked)); }
   /* Závazná cena dopravy ze serveru (b7): u existující rezervace z kontroly (delivery.amount), jinak
      subscription_delivery_quote ze standardní ceny každé strany. Starší server → odhad jako dřív. */
-  var quote = { key: '', data: null };
+  var quote = { key: '', data: null, refusal: '' };
   function fees() { var r = MG._rez || {}; return { p: Number(r.deliveryFee) || 0, r: Number(r.returnFee) || 0 }; }
+  function qkey() { var f = fees(); return sel().moto + '|' + f.p + '|' + f.r; }
+  /* b8: subscription_delivery_check řekne už před založením rezervace, jestli doprava s předplatným projde
+     (delivery_refusal), a vrátí závaznou cenu; server bez b8 → subscription_delivery_quote (b7) → odhad. */
   function askQuote() {
-    var f = fees(), k = f.p + '|' + f.r;
+    var f = fees(), k = qkey(), m = sel().moto;
     if (!S.dlvQuote || !benefits() || !delivOn() || f.p + f.r <= 0 || quote.key === k) return;
-    quote = { key: k, data: null };
-    S.dlvQuote(f.p, f.r).then(function (q) { if (quote.key !== k || !q) return; quote.data = q; render(); price(); });
+    quote = { key: k, data: null, refusal: '' };
+    var put = function (q) { if (quote.key !== k || !q) return; quote.data = q.amount != null ? q : null; quote.refusal = typeof q.delivery_refusal === 'string' ? q.delivery_refusal : ''; render(); price(); };
+    (m && S.dlvCheck ? S.dlvCheck(m, f.p, f.r) : Promise.resolve(null)).then(function (c) {
+      if (c) return put(c);
+      return S.dlvQuote(f.p, f.r).then(put);
+    });
   }
   function deliv() {
     var b = benefits(), r = MG._rez || {};
@@ -30,7 +37,7 @@
     var base = Number(b.delivery_base_fee) || 1000, rate = Number(b.delivery_km_rate) || S.cfg.km40;
     var side = function (f) { f = Number(f) || 0; return f > 0 ? Math.round(base + Math.max(0, f - 1000) * rate / (S.cfg.km40 || 40)) : 0; };
     var reg = (Number(r.deliveryFee) || 0) + (Number(r.returnFee) || 0), f = fees();
-    var cd = st.check && st.check.delivery, q = quote.key === f.p + '|' + f.r ? quote.data : null;
+    var cd = st.check && st.check.delivery, q = quote.key === qkey() ? quote.data : null;
     if (cd && cd.amount != null && MG._rez.bookingId) return { reg: Number(cd.standard_amount) || reg, sub: Number(cd.amount) || 0, rate: Number(cd.km_rate) || rate, bound: true };
     if (q) return { reg: Number(q.standard_amount) || reg, sub: Number(q.amount) || 0, rate: Number(q.km_rate) || rate, bound: true };
     return { reg: reg, sub: side(r.deliveryFee) + side(r.returnFee), rate: rate };
@@ -38,6 +45,7 @@
   /* Proč by doprava s předplatným neprošla (server to ví předem — delivery_refusal). */
   function dlvRefusal() {
     var c = st.check, k = c && typeof c.delivery_refusal === 'string' ? c.delivery_refusal : '';
+    if (!k && quote.key === qkey()) k = quote.refusal;
     if (!k || S.T['e_' + k] == null || !delivOn()) return '';
     return '<p class="sub-note sub-warnline sub-dlv-refusal" role="status">' + esc(S.msg({ code: k })) + (S.T['h_' + k] != null ? ' ' + esc(S.t('h_' + k)) : '') + '</p>';
   }

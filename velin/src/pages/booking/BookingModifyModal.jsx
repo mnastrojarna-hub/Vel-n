@@ -15,6 +15,7 @@ import { SELF_SERVICE_TYPE } from '../BranchHelpers'
 import { useSaveErrorReveal } from './useSaveErrorReveal'
 import { edgeErrorDetail } from './bookingMessageHelpers'
 import { humanizeSubError } from '../subscriptions/subscriptionErrors'
+import { staffErr } from '../../lib/staffError'
 import { isChainReserved, CHAIN_RESERVED_TEXT } from './swapRefundCap'
 
 export default function BookingModifyModal({ booking, onClose, onSaved }) {
@@ -390,7 +391,7 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
           if (rfe || rfd?.success !== true) {
             console.warn('[BookingModify] refund failed:', rfe?.message || rfd?.error)
             // text chyby ze serveru (např. výměna motorky: platby kryjí navazující část) místo obecného „non-2xx“
-            const why = rfe ? await edgeErrorDetail(rfe) : (rfd?.error || 'chyba')
+            const why = rfe ? await edgeErrorDetail(rfe) : staffErr(rfd, 'chyba')
             window.alert(isChainReserved(why) || rfd?.code === 'chain_reserved' ? 'Úprava je uložená, vratka se neprovedla: ' + CHAIN_RESERVED_TEXT
               : 'Úprava je uložená, ale vratka se nepodařila (' + why + '). Vyřiďte vrácení ručně z detailu rezervace.')
           } else if (rfd?.fio_sent === true) {

@@ -104,6 +104,30 @@ final subBookingBreakdownProvider = FutureProvider.autoDispose.family<SubBreakdo
   return mine ?? SubscriptionApi.bookingBreakdown(id);
 });
 
+/// Klíč kontroly dopravy před založením rezervace; null = žádná strana na
+/// adresu. `motorka|přistavení|odvoz|souřadnice`.
+String? subDeliveryCheckKey(String motoId, {required bool pickup, required bool ret,
+    double? pLat, double? pLng, double? rLat, double? rLng}) {
+  if (!pickup && !ret) return null;
+  String c(bool on, double? v) => on && v != null ? '$v' : '';
+  return [motoId, pickup ? 1 : 0, ret ? 1 : 0, c(pickup, pLat), c(pickup, pLng), c(ret, rLat), c(ret, rLng)].join('|');
+}
+
+/// Odmítnutí dopravy z předplatného předem (b8); null = projde / starší
+/// server.
+final subDeliveryCheckProvider = FutureProvider.autoDispose.family<SubCheck?, String>((ref, key) async {
+  final p = key.split('|');
+  if (p.length < 7) return null;
+  double? d(int i) => double.tryParse(p[i]);
+  return SubscriptionApi.deliveryCheck({
+    'p_moto_id': p[0],
+    'p_pickup_delivery': p[1] == '1',
+    'p_return_delivery': p[2] == '1',
+    if (d(3) != null && d(4) != null) ...{'p_pickup_lat': d(3), 'p_pickup_lng': d(4)},
+    if (d(5) != null && d(6) != null) ...{'p_return_lat': d(5), 'p_return_lng': d(6)},
+  });
+});
+
 /// Závazná cena dopravy pro formulář; klíč `přistavení|odvoz` (běžné ceny).
 final subDeliveryQuoteProvider = FutureProvider.autoDispose.family<SubDeliveryQuote?, String>((ref, key) async {
   final p = key.split('|');

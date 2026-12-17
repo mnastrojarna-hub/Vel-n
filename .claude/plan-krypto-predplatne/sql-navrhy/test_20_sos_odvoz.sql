@@ -259,8 +259,10 @@ BEGIN
   PERFORM pg_temp.ok('T464 SOS náhradní: zrušení odvozu nic nevrací (náhradní poplatek nenesla), cena náhradní i původní beze změny',
     (y->>'success')::boolean AND (y->>'net_diff')::numeric = 0 AND (y->>'refund_amount')::numeric = 0 AND (z->>'success')::boolean
     AND n.return_method = 'store' AND n.return_address IS NULL AND n.total_price = 0 AND n.delivery_fee = 0
-    AND o.total_price = 7800 AND o.delivery_fee = 1800
-    AND NOT EXISTS (SELECT 1 FROM pg_temp.http_calls WHERE url LIKE '%process-refund%' AND body->>'booking_id' IN (b::text, nb::text)),
+    AND CASE WHEN EXISTS (SELECT 1 FROM pg_proc WHERE proname = '_sos_return_fee_credit')   -- od 20261215b8c: poplatek se vrací z původní (T504)
+          THEN o.total_price = 6000 AND o.delivery_fee = 0
+          ELSE o.total_price = 7800 AND o.delivery_fee = 1800
+           AND NOT EXISTS (SELECT 1 FROM pg_temp.http_calls WHERE url LIKE '%process-refund%' AND body->>'booking_id' IN (b::text, nb::text)) END,
     concat_ws(' ', y->>'net_diff', z->>'net_diff', n.total_price, o.total_price));
   -- běžná rezervace s odvozem (ne SOS): přesun adresy počítá jako dosud (kredit SOS se neuplatní)
   b := pg_temp.mkb(u2, m2, t + 3, t + 8, 'reserved', 'paid', 7800, '{"source":"web"}');

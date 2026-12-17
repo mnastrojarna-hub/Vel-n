@@ -8,6 +8,7 @@ import TrasyJizdaCesta from './TrasyJizdaCesta'
 import TrasyJizdaStav, { RideStatTiles } from './TrasyJizdaStav'
 import { trackQuality, fmtGap } from '../lib/rideTrack'
 import { rideCoreStats, rideRecState, rentalHoldsRide, rideDays, fmtSince, cz } from '../lib/rideStats'
+import { staffErr } from '../lib/staffError'
 
 // Detail projeté jízdy zákazníka — mapa se stopou, statistiky (pauzy, etapy
 // po dnech, příslušnost k cestě — stejně jako appka) a EDITACE:
@@ -93,7 +94,7 @@ export default function TrasyJizdaModal({ ride, authorName, onClose, onChanged, 
       const { data, error } = await supabase
         .rpc('admin_finish_user_ride', { p_ride_id: ride.id })
       if (error) throw error
-      if (data?.success === false) throw new Error(data.error)
+      if (data?.success === false) throw new Error(staffErr(data))
       // Uzavření jízdy pod 1 km ji SMAŽE (stejné pravidlo jako v appce).
       // Operátor to musí vidět — jinak klikne, dostane zelenou a jízda
       // beze slova zmizí ze seznamu.

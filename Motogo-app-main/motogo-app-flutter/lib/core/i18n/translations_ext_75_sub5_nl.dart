@@ -23,5 +23,7 @@ const Map<String, Map<String, String>> translationsExt75Sub5Nl = {
     'subFact_plan': 'Jouw abonnement: {plan}.',
     'subWhy_sub_not_active': 'Het abonnement is nu niet actief, daarom kan het verlaagde bezorgtarief niet worden gebruikt.',
     'subHow_sub_not_active': 'De status en een openstaande betaling vind je in het abonnementsbeheer.',
+    'pdSwapPayFirst': 'Deze ruil heeft een toeslag die eerst betaald moet worden. Er is niets veranderd en niets afgeschreven – bevestig de ruil opnieuw en ga door naar de betaling.',
+    'subEdNoRefund': 'Kortere huur — 0 Kč. Er wordt niets terugbetaald, omdat je voor de vervallen dagen niets extra hebt betaald.',
   },
 };

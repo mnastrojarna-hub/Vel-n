@@ -42,6 +42,7 @@ import { humanizeSubError } from './subscriptions/subscriptionErrors'
 import { loadChainRefundCap, isChainReserved, CHAIN_RESERVED_TEXT } from './booking/swapRefundCap'
 import { fmtCrypto } from './accounting/crypto/cryptoFormat'
 import { gearActivationDocsOk, gearRestoreCheck, bookingDocsStatus, bookingTabs, GEAR_RESTORE_CONFIRM } from './booking/gearBookingActions'
+import { staffErr } from '../lib/staffError'
 
 export default function BookingDetail() {
   const debugMode = useDebugMode()
@@ -492,7 +493,7 @@ export default function BookingDetail() {
           setError(isChainReserved(detail) ? CHAIN_RESERVED_TEXT : 'Vratka selhala: ' + detail); setSaving(false); return
         }
         if (res?.data && res.data.success === false) {
-          setError(res.data.code === 'chain_reserved' ? CHAIN_RESERVED_TEXT : 'Vratka selhala: ' + (res.data.error || res.data.code || 'neznámá chyba')); setSaving(false); return
+          setError(res.data.code === 'chain_reserved' ? CHAIN_RESERVED_TEXT : 'Vratka selhala: ' + staffErr(res.data)); setSaving(false); return
         }
         // Skutečně vrácený součet k tomuto stornu ze Stripe (cancel_refunded_total) má přednost.
         const sum = Math.round(Number(res?.data?.cancel_refunded_total))
@@ -575,7 +576,7 @@ export default function BookingDetail() {
         })
       , { booking_id: id, method: payment.method })
       if (res?.error) { setError(res.error.message); setSaving(false); return }
-      if (res?.data && res.data.success === false) { setError(res.data.error || 'Potvrzení doplatku selhalo'); setSaving(false); return }
+      if (res?.data && res.data.success === false) { setError(staffErr(res.data, 'Potvrzení doplatku selhalo')); setSaving(false); return }
       await logAudit('booking_surcharge_confirmed', {
         booking_id: id, amount: res?.data?.amount, method: payment.method,
         vs: payment.vs, paid_date: payment.paid_date, transaction_ref: payment.transaction_ref,
@@ -604,7 +605,7 @@ export default function BookingDetail() {
         supabase.rpc('confirm_payment', { p_booking_id: id, p_method: payment.method })
       , { booking_id: id, method: payment.method })
       if (cp?.error) { setError(cp.error.message); setSaving(false); return }
-      if (cp?.data && cp.data.success === false) { setError(cp.data.error || 'Potvrzení platby selhalo'); setSaving(false); return }
+      if (cp?.data && cp.data.success === false) { setError(staffErr(cp.data, 'Potvrzení platby selhalo')); setSaving(false); return }
 
       // 3) Cílový stav (stejná logika jako confirm_payment): dnes a dříve → active, jinak reserved.
       const today = new Date().toISOString().slice(0, 10)

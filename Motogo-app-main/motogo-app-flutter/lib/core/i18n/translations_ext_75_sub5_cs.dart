@@ -23,5 +23,7 @@ const Map<String, Map<String, String>> translationsExt75Sub5Cs = {
     'subFact_plan': 'Tvůj tarif: {plan}.',
     'subWhy_sub_not_active': 'Předplatné teď není aktivní, zvýhodněnou sazbu dopravy proto nejde použít.',
     'subHow_sub_not_active': 'Stav a případnou úhradu najdeš ve správě předplatného.',
+    'pdSwapPayFirst': 'Výměna má doplatek, který je potřeba nejdřív zaplatit. Nic jsme nestrhli a nic se nezměnilo – potvrď výměnu znovu a pokračuj k platbě.',
+    'subEdNoRefund': 'Kratší výpůjčka — 0 Kč. Nic se nevrací, protože za odebírané dny jsi nic nedoplácel.',
   },
 };

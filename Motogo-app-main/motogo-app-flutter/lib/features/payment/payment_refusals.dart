@@ -134,6 +134,8 @@ class PaymentRefusals {
     'new_moto_unavailable': 'pdSwapUnavailable',
     'forbidden': 'pdSwapForbidden',
     'wrong_status': 'pdSwapWrongStatus',
+    // b8: ostrý zápis výměny s doplatkem bez platby (neaktuální stav appky).
+    'payment_required': 'pdSwapPayFirst',
   };
 
   /// Odmítnutí pravidel předplatného u platby (dny navíc, výměna, doprava

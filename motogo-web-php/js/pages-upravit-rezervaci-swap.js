@@ -282,6 +282,16 @@
       trailer_staffed_only: 'editRez.moto.reasonTrailerBranch'
     };
     var key = map[code];
+    // Výměna s doplatkem musí být nejdřív zaplacená (zastaralá stránka): server nic nezměnil. Řekneme proč
+    // a nabídneme pokračování k platbě — nový průchod si doplatek spočítá znovu a přesměruje na platbu.
+    if (code === 'payment_required') {
+      var SB = window.MGSub;
+      if (SB && SB.refusalDialog && SB.T && SB.T.e_payment_required != null && sent) {
+        SB.refusalDialog({ error: 'payment_required' }, 'manage', { topay: function () { ER._submitSwap(sent.p_new_moto_id, sent.p_swap_date, sent.p_swap_time); } });
+        return;
+      }
+      key = 'editRez.swap.err.paymentRequired';
+    }
     // Pojistka z DB (trg_check_trailer_overlap, ERRCODE 23514) chodí jako
     // hláška, ne jako kód — bez tohohle by se do UI vypsala nepřeložená
     // včetně UUID motorky.
@@ -296,7 +306,8 @@
     if (!key && /trailer_unavailable/.test(String(code))) {
       key = 'editRez.moto.trailerOccupied';
     }
-    ER._showError(key ? MG.t(key) : (code || MG.t('editRez.err.generic')));
+    // neznámý kód serveru se zákazníkovi nikdy nevypisuje holý — obecná věta; hotovou větu serveru ponecháme
+    ER._showError(key ? MG.t(key) : (code && !/^[a-z_0-9]+$/.test(String(code)) ? code : MG.t('editRez.err.generic')));
   }
 
   // Úspěšná obrazovka po commitu (inline, net<=0).

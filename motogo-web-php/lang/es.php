@@ -1245,6 +1245,7 @@ return [
     'editRez.swap.noOptions' => 'Ahora mismo no hay ninguna otra moto disponible.',
     'editRez.swap.err.unavailable' => 'La moto seleccionada no está disponible en este período. Elige otra.',
     'editRez.swap.err.dateRange' => 'La fecha del cambio debe estar dentro del período de la reserva.',
+    'editRez.swap.err.paymentRequired' => 'El cambio de moto lleva un suplemento que hay que pagar primero. Por ahora no se ha cambiado ni cobrado nada. Confirme el cambio de nuevo y pasará al pago.',
 
     'editRez.extend.title' => 'Ampliar reserva',
     'editRez.extend.help' => 'Elige una nueva fecha (posterior) en el calendario. Solo pagarás la diferencia de precio mediante Stripe.',

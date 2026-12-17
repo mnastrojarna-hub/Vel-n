@@ -5,6 +5,11 @@
 
 ## 5. TRIGGERY
 
+### SOS — zrušení odvozu na náhradní rezervaci (2026-12-17, `20261215b8c_sos_return_fee_refund_idempotent.sql`, APLIKUJE AUTO-DEPLOY po merge)
+| Trigger | Tabulka | Kdy | Funkce |
+|---|---|---|---|
+| `trg_sos_return_leg_removed` | `bookings` | AFTER UPDATE OF `return_method`, `return_address`, FOR EACH ROW WHEN (`NEW.sos_replacement`) | `_sos_return_leg_removed()` — když náhradní rezervace (reserved / active) přestane mít odvoz na adresu a drží kredit, vrátí poplatek z původní rezervace (cena a `delivery_fee` původní −, `process-refund`, záznam `sos_return_fee_refunded`, zpráva do aplikace). |
+
 ### Fio banka — „Jiná platba“ (2026-12-17, `20261215b3_bank_other_payment.sql`, APLIKUJE AUTO-DEPLOY po merge)
 | Trigger | Tabulka | Kdy | Funkce |
 |---|---|---|---|

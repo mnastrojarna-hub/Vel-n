@@ -1,7 +1,7 @@
 // Časová osa předplatného: každý druh události ze serveru (SQL `_sub_event`, edge subscription-*) česky + stručný
 // popis jejích údajů. Neznámý druh dostane obecný popisek — syrový kód se obsluze neukazuje.
 import { fmtDate, fmtKc } from './subscriptionFmt'
-import { FIELD, REVIVE_BLOCK, ruleLabel, errText, knownErr } from './subscriptionErrors'
+import { FIELD, REVIVE_BLOCK, ruleLabel, errText, knownErr, endReasonLabel } from './subscriptionErrors'
 
 export const BILLING = { monthly: 'Měsíčně (karta)', annual: 'Ročně' }
 export const CHANNEL = { card: 'Karta', bank: 'Převod / QR', crypto: 'Kryptoměna' }
@@ -42,19 +42,7 @@ export const EVENT = {
 export const eventLabel = (t) => EVENT[t] || (String(t || '').startsWith('resend_') ? 'Znovu odeslaný e-mail'
   : String(t || '').startsWith('admin_') ? 'Zásah obsluhy' : String(t || '').startsWith('payment_') ? 'Platba' : 'Jiná událost')
 
-/** Důvod konce (`subscriptions.cancel_reason`, událost `ended.reason`); volný text obsluhy se vrací tak, jak je. */
-const END_REASON = {
-  account_deleted: 'smazaný účet zákazníka', auto_renew_off: 'zákazník vypnul obnovení', pending_expired: 'nezaplaceno včas',
-  replaced: 'nahrazeno novým předplatným', suspended_by_staff: 'skončilo pozastavené obsluhou', withdrawal: 'odstoupení od smlouvy',
-  defaulted: 'zesplatněno — neuhrazeno', payment_overdue: 'neuhrazená platba', renewal_failed: 'obnovení se nepodařilo zaplatit',
-  not_renewed: 'neobnoveno', admin: 'ukončila obsluha', admin_end: 'ukončila obsluha', admin_cancel: 'zrušila obsluha',
-  card_lost: 'karta odpojena', renewal_paid: 'obnovení zaplaceno',
-}
-export function endReasonLabel(v) {
-  const s = String(v || '').trim()
-  if (!s) return ''
-  return END_REASON[s] || (/^[a-z0-9_]+$/.test(s) ? 'jiný důvod' : s)
-}
+export { endReasonLabel }
 
 const WHAT = { purchase: 'první platba', renewal: 'obnovení', installment: 'měsíční splátka' }
 const WHICH = { current: 'běžící období', next_period: 'další období', previous: 'dřívější karta' }

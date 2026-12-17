@@ -8,6 +8,7 @@ import { generateBookingDoc, bookingDocLang } from '../../lib/docLanguage'
 import { isGearSlug, emailTypeForSlug } from './gearEmailTemplates'
 import { withBookingKind, kindCol } from './bookingKindQuery'
 import { isGearBooking } from '../../lib/bookingKind'
+import { staffErr } from '../../lib/staffError'
 
 // Mapování jazyka na vlaječku/label pro náhled (informativní).
 const LANG_LABEL = { cs: '🇨🇿 Čeština', en: '🇬🇧 English', de: '🇩🇪 Deutsch', es: '🇪🇸 Español', fr: '🇫🇷 Français', nl: '🇳🇱 Nederlands', pl: '🇵🇱 Polski', uk: '🇺🇦 Українська' }
@@ -162,7 +163,7 @@ export default function ResendMailTab() {
             not_web_booking: 'Platba QR / převodem funguje jen pro webové rezervace.',
             no_surcharge_pending: 'Rezervace nemá evidovaný doplatek k úhradě.',
           }[data?.error]
-          throw new Error(msg || data?.error || 'qr-payment selhala')
+          throw new Error(msg || staffErr(data, 'Platební údaje se nepodařilo připravit — zkuste to znovu.'))
         }
         setResult({ ok: true, email, lang: effectiveLang(), warnings })
         setSending(false)
@@ -189,7 +190,7 @@ export default function ResendMailTab() {
       const { data, error: err } = await debugAction('functions.send-booking-email', 'ResendMailTab', () =>
         supabase.functions.invoke('send-booking-email', { body }), { type, slug })
       if (err) throw err
-      if (data && data.success === false) throw new Error(data.error || 'send-booking-email vrátila success=false')
+      if (data && data.success === false) throw new Error(staffErr(data, 'E-mail se nepodařilo odeslat — zkuste to znovu.'))
       setResult({ ok: true, email, lang: effectiveLang(), warnings })
     } catch (e) {
       debugError('ResendMailTab', 'handleSend', e)

@@ -34,7 +34,7 @@ foreach ($edge as $f) {
 }
 // kódy, které skládá web sám (spojení, časový limit, vlastní stavy)
 foreach (['network', 'server', 'auth_required', 'unavailable', 'stale', 'unknown', 'one_at_time', 'pay', 'switch_wrong_status',
-    'rebind_wrong_status', 'rebind_unavailable', 'upgrade_not_charged'] as $c) $add($c, 'web');
+    'rebind_wrong_status', 'rebind_unavailable', 'upgrade_not_charged', 'payment_required'] as $c) $add($c, 'web');
 // volitelný seznam od agenta SQL (jeden kód na řádek / oddělené mezerou)
 foreach (glob($repo . '/.claude/plan-krypto-predplatne/*kody*.txt') ?: [] as $f) {
     foreach (preg_split('/[\s,]+/', file_get_contents($f)) as $c) if (preg_match('/^[a-z_0-9]+$/', $c)) $add($c, 'list');

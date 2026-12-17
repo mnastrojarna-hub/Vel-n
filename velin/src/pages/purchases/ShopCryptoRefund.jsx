@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button'
 import { loadRefunds } from '../accounting/crypto/cryptoApi'
 import CryptoRefundCard from '../booking/CryptoRefundCard'
 import { refreshOpenRefunds } from '../booking/refundBadgeStore'
+import { staffErr } from '../../lib/staffError'
 
 // Detail objednávky e-shopu / poukazu placené kryptoměnou (K4 §4.6): „Založit krypto vratku“ (částka v Kč →
 // process-refund → crypto_refund_open s order_id; dobropis se k objednávkám nevystavuje) + karty vratek.
@@ -47,7 +48,7 @@ export default function ShopCryptoRefund({ order }) {
         : { text: 'Krypto vratka založena — zákazník dostal e-mail s odkazem pro zadání adresy.' })
       load(); refreshOpenRefunds()
     }
-    else setMsg({ bad: true, text: data?.code === 'no_stripe_payment' ? 'Krypto vratku k objednávce půjde založit po nasazení serverové části.' : (data?.error || 'Vratku se nepodařilo založit.') })
+    else setMsg({ bad: true, text: data?.code === 'no_stripe_payment' ? 'Krypto vratku k objednávce půjde založit po nasazení serverové části.' : staffErr(data, 'Vratku se nepodařilo založit.') })
   }
 
   return (

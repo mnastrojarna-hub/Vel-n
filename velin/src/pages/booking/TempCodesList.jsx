@@ -7,6 +7,7 @@ import { SELF_SERVICE_BRANCH_TYPE } from '../../lib/latePickup'
 import { isMissingRelation, fmtPragueWhen } from './kioskReturnHelpers'
 import TempCodeModal from './TempCodeModal'
 import { effBranch, effBranchId } from '../../lib/bookingBranch'
+import { staffErr } from '../../lib/staffError'
 
 const chip = { padding: '3px 10px' }
 const CODE_COLS = 'id, door_id, code, valid_from, valid_until, note, created_at, revoked_at, use_count, last_used_at'
@@ -99,7 +100,7 @@ export default function TempCodesList({ booking }) {
     try {
       const { data, error } = await supabase.rpc('admin_revoke_temp_door_code', { p_id: c.id })
       if (error) setErr(`Zrušení selhalo: ${error.message}`)
-      else if (!data?.ok) setErr(data?.error === 'forbidden' ? 'Nemáte oprávnění rušit kódy.' : data?.error === 'not_found' ? 'Kód nenalezen.' : `Zrušení selhalo (${data?.error || 'neznámá chyba'}).`)
+      else if (!data?.ok) setErr(data?.error === 'forbidden' ? 'Nemáte oprávnění rušit kódy.' : data?.error === 'not_found' ? 'Kód nenalezen.' : staffErr(data, 'Zrušení se nepodařilo — zkuste to znovu.'))
     } catch (e) { setErr(`Zrušení selhalo: ${e?.message || e}`) }
     setRevoke(null); setBusy(false)
     loadCodes()
