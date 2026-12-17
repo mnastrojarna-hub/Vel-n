@@ -1,5 +1,6 @@
 // ===== _shared/reasons/customer-de-es.ts — texty odmítnutí pro zákazníka, němčina + španělština =====
 export const DE: Record<string, string> = {
+  swap_pay_first: 'Für den Motorradtausch muss zuerst der Aufpreis bezahlt werden. Bisher wurde nichts geändert — bitte fahren Sie mit dem Zahlungsschritt fort.',
   tech: 'Die Anfrage konnte nicht verarbeitet werden. Bitte versuchen Sie es erneut; besteht das Problem weiter, kontaktieren Sie uns.',
   auth: 'Bitte melden Sie sich für diese Aktion an.',
   forbidden: 'Dazu sind Sie nicht berechtigt — es betrifft ein anderes Konto oder kann nur von unserem Team erledigt werden.',
@@ -60,6 +61,7 @@ export const DE: Record<string, string> = {
   internal: 'Auf unserer Seite ist ein Fehler aufgetreten. Nichts wurde doppelt ausgeführt — bitte versuchen Sie es gleich erneut oder kontaktieren Sie uns.',
 }
 export const ES: Record<string, string> = {
+  swap_pay_first: 'Para cambiar de moto primero hay que pagar el suplemento. Todavía no se ha cambiado nada: continúa con el paso de pago.',
   tech: 'No se pudo procesar la solicitud. Inténtelo de nuevo; si el problema continúa, contáctenos.',
   auth: 'Inicie sesión para continuar.',
   forbidden: 'No tiene permiso para esto: pertenece a otra cuenta o solo puede hacerlo nuestro equipo.',

@@ -1,5 +1,6 @@
 // ===== _shared/reasons/customer-cs-en.ts — texty odmítnutí pro zákazníka (rodiny textů), čeština + angličtina =====
 export const CS: Record<string, string> = {
+  swap_pay_first: 'Výměnu motorky je potřeba nejdřív doplatit. Zatím se nic nezměnilo — pokračujte prosím krokem platby.',
   tech: 'Požadavek se nepodařilo zpracovat. Zkuste to prosím znovu; pokud potíže trvají, kontaktujte nás.',
   auth: 'Pro tuto akci se prosím přihlaste.',
   forbidden: 'K této akci nemáte oprávnění — týká se jiného účtu, nebo ji může provést jen obsluha.',
@@ -60,6 +61,7 @@ export const CS: Record<string, string> = {
   internal: 'Na naší straně nastala chyba. Nic se neprovedlo dvakrát — zkuste to prosím za chvíli znovu, případně nás kontaktujte.',
 }
 export const EN: Record<string, string> = {
+  swap_pay_first: 'The motorcycle swap needs the surcharge to be paid first. Nothing has changed yet — please continue through the payment step.',
   tech: 'The request could not be processed. Please try again; if the problem persists, contact us.',
   auth: 'Please sign in to continue.',
   forbidden: 'You are not allowed to do this — it belongs to another account or can only be done by our staff.',

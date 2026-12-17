@@ -25,7 +25,7 @@ export function refuse(status: number, code: string, extra: Record<string, unkno
   const why = explain(code, 'cs', extra)
   const tpl = text ?? CS[code] ?? (why.known ? why.message : CS.server_error)
   const error = tpl.replace(/\{(\w+)\}/g, (_m, k) => (AMOUNT_KEYS.has(k) ? fmtKc(extra[k]) : String(extra[k] ?? '')))
-  return respond(status, { success: false, code, error, ...(why.known ? { staff_message: why.staff_message } : {}), ...extra })
+  return respond(status, { success: false, code, error, ...extra })   // text pro obsluhu se zákazníkovi neposílá
 }
 
 const fmtKc = (v: unknown) => {

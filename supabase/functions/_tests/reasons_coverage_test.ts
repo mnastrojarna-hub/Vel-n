@@ -98,6 +98,7 @@ Deno.test('explain: jazyk, konkrétní česká věta s parametry, kód za dvojte
   assert(p.message.includes('START')); assert(p.staff_message.endsWith('[kód: sub_branch]'))
   assertEquals(explain('sub_branch', 'cs').message, FAMILY_TEXTS.cs.sub_moto) // bez parametrů text rodiny, nikdy „{plan}“
   assertEquals(explain('SUBAPPLY:sub_too_long').code, 'sub_too_long')
+  assertEquals(explain('payment_required', 'pl').message, FAMILY_TEXTS.pl.swap_pay_first)
   const u = explain('totally_new_code', 'en')
   assertEquals(u.known, false); assert(u.message.includes('totally_new_code')); assert(u.staff_message.includes('není v registru'))
   for (const c of Object.keys(REASON_CODES)) for (const l of REASON_LANGS) assert(!/\{\w+\}/.test(explain(c, l).message), `${c}/${l}`)
@@ -105,9 +106,16 @@ Deno.test('explain: jazyk, konkrétní česká věta s parametry, kód za dvojte
 
 Deno.test('odpověď: doplní message + staff_message, nic nepřepíše, úspěch nechá být', async () => {
   const j = (b: unknown, status = 400) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'X-A': '1' } })
-  const r = await (await reasonResponse(j({ success: false, error: 'sold_out' }), 'en')).json()
+  const r = await (await reasonResponse(j({ success: false, error: 'sold_out' }), 'en', true)).json()
   assertEquals(r.error, 'sold_out'); assertEquals(r.message, FAMILY_TEXTS.en.sub_sold_out); assert(r.staff_message)
-  const keep = await reasonResponse(j({ success: false, code: 'not_paid', error: 'Booking is not paid', message: 'vlastní text' }), 'cs')
+  // zákazník: jen message — text pro obsluhu nedostane, ani když ho do odpovědi vložila sama funkce
+  const cust = await (await reasonResponse(j({ success: false, error: 'sold_out' }), 'en')).json()
+  assertEquals(cust.message, FAMILY_TEXTS.en.sub_sold_out); assertEquals('staff_message' in cust, false)
+  const okCust = await (await reasonResponse(j({ success: true, code: 'subscription_nothing_paid', message: 'm', staff_message: 's' }, 200), 'cs', () => Promise.resolve(false))).json()
+  assertEquals(okCust, { success: true, code: 'subscription_nothing_paid', message: 'm' })
+  const okStaff = await (await reasonResponse(j({ success: true, message: 'm', staff_message: 's' }, 200), 'cs', true)).json()
+  assertEquals(okStaff.staff_message, 's')
+  const keep = await reasonResponse(j({ success: false, code: 'not_paid', error: 'Booking is not paid', message: 'vlastní text' }), 'cs', true)
   assertEquals(keep.headers.get('X-A'), '1')
   const k = await keep.json(); assertEquals(k.message, 'vlastní text'); assertEquals(k.error, 'Booking is not paid'); assert(k.staff_message.includes('not_paid'))
   const ok = j({ success: true, error: null }, 200); assertEquals(await reasonResponse(ok, 'cs'), ok)
@@ -116,12 +124,14 @@ Deno.test('odpověď: doplní message + staff_message, nic nepřepíše, úspěc
 
 Deno.test('neošetřená výjimka (Stripe / DB mimo provoz) = stabilní kód + srozumitelný text, nikdy holá 500', async () => {
   const req = new Request('http://x/', { method: 'POST', body: JSON.stringify({ locale: 'pl' }) })
-  const res = await withReasons(req, () => { throw new Error('connect ECONNREFUSED 10.0.0.1 secret-ish detail') }, { fallback: 'refund_failed' })
+  const anon = await (await withReasons(new Request('http://x/', { method: 'POST', body: '{}' }), () => { throw new Error('x') }, { staff: () => Promise.resolve(false) })).json()
+  assertEquals(anon.code, 'internal_error'); assert(anon.message); assertEquals('staff_message' in anon, false)
+  const res = await withReasons(req, () => { throw new Error('connect ECONNREFUSED 10.0.0.1 secret-ish detail') }, { fallback: 'refund_failed', staff: () => Promise.resolve(true) })
   assertEquals(res.status, 500)
   const b = await res.json()
   assertEquals(b.code, 'refund_failed'); assertEquals(b.message, FAMILY_TEXTS.pl.refund_staff)
   assert(!JSON.stringify(b).includes('ECONNREFUSED')); assert(b.staff_message.includes('refund_failed'))
   const raw = await withReasons(new Request('http://x/', { method: 'POST', body: '{}' }),
-    () => Promise.resolve(new Response(JSON.stringify({ success: false, code: 'refund_failed', error: 'Refund failed: boom' }), { status: 500, headers: { 'Content-Type': 'application/json' } })))
+    () => Promise.resolve(new Response(JSON.stringify({ success: false, code: 'refund_failed', error: 'Refund failed: boom' }), { status: 500, headers: { 'Content-Type': 'application/json' } })), { staff: () => Promise.resolve(false) })
   const rb = await raw.json(); assertEquals(rb.message, FAMILY_TEXTS.cs.refund_staff); assertEquals(rb.error, 'Refund failed: boom')
 })

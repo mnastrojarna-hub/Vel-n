@@ -50,3 +50,16 @@ Deno.test('nikdy dvakrát: doklad vystavený po zápisu výměny se vrátí i po
   const d = await swapEditDoc(sb, 'b1', 'payment_receipt', 600, s)
   assertEquals(d.id, 'i1'); assertEquals(seen.created_at, '2026-12-17T05:59:00.000Z')
 })
+
+import { SWAP_UNPAID_LANGS, SWAP_UNPAID_MARK, swapUnpaidAmount, swapUnpaidNote } from '../send-booking-email/return-moved.ts'
+Deno.test('mail: nezaplacený doplatek výměny — 8 jazyků, částka, nikdy formulace „zaplaceno“', () => {
+  assertEquals(SWAP_UNPAID_LANGS.sort(), ['cs', 'de', 'en', 'es', 'fr', 'nl', 'pl', 'uk'])
+  assertEquals(swapUnpaidAmount('1 200'), '1 200 Kč'); assertEquals(swapUnpaidAmount('1 200 Kč'), '1 200 Kč')
+  for (const l of SWAP_UNPAID_LANGS) {
+    const n = swapUnpaidNote(l, '1 200 Kč')
+    assert(n.startsWith(SWAP_UNPAID_MARK), l); assert(n.includes('<strong>1 200 Kč</strong>'), l)
+  }
+  const cs = swapUnpaidNote('cs', '600 Kč')
+  assert(cs.includes('není uhrazen') && cs.includes('na pobočce') && cs.includes('s obsluhou'))
+  assert(swapUnpaidNote('xx', '1 Kč').includes('není uhrazen')) // neznámý jazyk → čeština
+})
