@@ -7,6 +7,7 @@ import '../../core/i18n/i18n_provider.dart';
 import '../../core/router.dart' show MotoGoBackNav;
 import '../auth/auth_provider.dart' show profileProvider;
 import '../payment/crypto/crypto_provider.dart' show cryptoOffered;
+import 'sub_identity.dart';
 import 'sub_pay.dart';
 import 'sub_pay_methods.dart';
 import 'sub_ui.dart';
@@ -54,7 +55,15 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
     return p != null && p['date_of_birth'] == null;
   }
 
-  bool get _ready => _contract && (!_monthly || _recurring) && (!_needDob || _dob != null) && !_busy;
+  /// Smluvní strana (jméno, adresa, telefon, doklad, ŘP) jako u nájemní
+  /// smlouvy; profil se nenačetl = neblokujeme (údaje propíše server).
+  bool get _identityOk {
+    final p = ref.watch(profileProvider).valueOrNull;
+    return p == null || subIdentityProblems(p).isEmpty;
+  }
+
+  bool get _ready =>
+      _contract && (!_monthly || _recurring) && (!_needDob || _dob != null) && _identityOk && !_busy;
 
   Future<void> _pickDob() async {
     final now = DateTime.now();
@@ -243,6 +252,8 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
               ),
             ]),
           ),
+        if (ref.watch(profileProvider).valueOrNull case final Map<String, dynamic> prof)
+          SubIdentityCard(profile: prof),
         if (_needDob)
           SubCard(
             key: const ValueKey('sub-dob'),

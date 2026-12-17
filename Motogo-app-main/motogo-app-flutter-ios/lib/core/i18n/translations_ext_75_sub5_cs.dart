@@ -39,5 +39,14 @@ const Map<String, Map<String, String>> translationsExt75Sub5Cs = {
     'subPreRenewCardDays': 'Po skončení období se předplatné samo obnoví a {chargeDays} před koncem období strhneme částku z karty, pokud obnovení nevypneš.',
     'subPreRenewOtherDays': 'Před koncem období ti připomeneme platbu na další období — {notice} {noticeDays} předem.',
     'subPauseLate': 'Když výpůjčku z předplatného zrušíš méně než {hours} h před jejím začátkem, započítá se do pauzy, jako by proběhla.',
+    // Smluvní strana při koupi a smlouvy v Dokumentech (2026-12-17).
+    'subIdTitle': 'Smluvní strana — tvoje údaje',
+    'subIdHelp': 'Smlouvu o předplatném uzavíráme na tvoje jméno, stejně jako smlouvu o výpůjčce — se stejnými údaji včetně dokladu totožnosti a řidičského průkazu. Údaje se propíšou do smlouvy.',
+    'subIdMissing': 'Doplň prosím údaje do smlouvy: {fields}.',
+    'subIdFix': 'Doplnit v Profilu',
+    'subIdEdit': 'Upravit v Profilu',
+    'docSubscriptionContract': 'Smlouva o předplatném',
+    'docSubscriptionAmendment': 'Dodatek ke smlouvě o předplatném',
+    'docGearRentalContract': 'Smlouva o nájmu výbavy',
   },
 };

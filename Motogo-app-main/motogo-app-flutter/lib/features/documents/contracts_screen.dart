@@ -213,7 +213,9 @@ class ContractsScreen extends ConsumerWidget {
       if (!context.mounted) return;
     }
 
-    if (doc.type == 'protocol' || doc.type == 'protocol_damage') {
+    // Protokol a smlouva o předplatném / dodatek / nájem výbavy: náhradní
+    // šablona nájemní smlouvy by nebyla tento dokument → jen hláška.
+    if (doc.type == 'protocol' || doc.type == 'protocol_damage' || contractKindKey(doc.kind) != null) {
       if (!await OfflineGuard.pingSupabase()) throw const SocketException('offline');
       if (!context.mounted || !wanted()) return;
       showMotoGoToast(context, icon: '📄', title: title, message: t(context).tr('docNotAvailableYet'));

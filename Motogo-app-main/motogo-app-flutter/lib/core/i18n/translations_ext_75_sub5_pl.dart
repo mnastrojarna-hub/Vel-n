@@ -39,5 +39,14 @@ const Map<String, Map<String, String>> translationsExt75Sub5Pl = {
     'subPreRenewCardDays': 'Po zakończeniu okresu subskrypcja odnowi się automatycznie i {chargeDays} przed końcem okresu pobierzemy kwotę z karty, jeśli nie wyłączysz odnowienia.',
     'subPreRenewOtherDays': 'Przed końcem okresu przypomnimy Ci o płatności za kolejny okres — {notice} {noticeDays} wcześniej.',
     'subPauseLate': 'Jeśli anulujesz wypożyczenie z subskrypcji mniej niż {hours} godz. przed jego rozpoczęciem, wlicza się ono do przerwy, jakby się odbyło.',
+    // Smluvní strana při koupi a smlouvy v Dokumentech (2026-12-17).
+    'subIdTitle': 'Strona umowy — Twoje dane',
+    'subIdHelp': 'Umowę subskrypcji zawieramy na Twoje nazwisko, tak samo jak umowę najmu — z tymi samymi danymi, w tym dokumentem tożsamości i prawem jazdy. Dane trafią do umowy.',
+    'subIdMissing': 'Uzupełnij dane do umowy: {fields}.',
+    'subIdFix': 'Uzupełnij w profilu',
+    'subIdEdit': 'Edytuj w profilu',
+    'docSubscriptionContract': 'Umowa subskrypcji',
+    'docSubscriptionAmendment': 'Aneks do umowy subskrypcji',
+    'docGearRentalContract': 'Umowa najmu wyposażenia',
   },
 };
