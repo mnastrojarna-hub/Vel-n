@@ -32,7 +32,8 @@ export const GEAR_OFFER_TOOL = {
         description: 'Kusy [{key, size}] — key z `items[].key`, size z jeho `sizes` (boty = číslo). Komplet se započítá sám, když je levnější.',
         items: { type: 'object', properties: { key: { type: 'string' }, size: { type: 'string' } }, required: ['key'] },
       },
-      voucher_code: { type: 'string', description: 'Dárkový poukaz (volitelné; promo kódy ani věrnostní sleva na výbavu neplatí).' },
+      voucher_code: { type: 'string', description: 'Dárkový poukaz (volitelné).' },
+      codes: { type: 'array', items: { type: 'string' }, description: 'Slevové kódy a poukazy k ověření v kalkulaci (web; server vrátí, které uznal a které odmítl). Věrnostní sleva na výbavu neplatí.' },
       customer_language: { type: 'string', enum: [...AGENT_LANGS], description: 'Jazyk zákazníka — štítky kusů a odkaz.' },
     },
   },
@@ -72,8 +73,11 @@ export async function getGearRentalOffer(sb: SupabaseClient, args: Row, lang = '
   if (priceRes.error || prices.length === 0) {
     return { enabled: true, error: 'price_list_unavailable', notice: 'Ceník výbavy se nepodařilo načíst — cenu NEUVÁDĚJ, pošli zákazníka na order_url (ceník je na stránce).', order_url: siteUrl(L, '/pujceni-obleceni') }
   }
+  // Samoobslužná pobočka jen po zapnutí ve Velínu (gear_rental.self_service_enabled) — stejně jako server (20261023b).
+  const ssOn = st.self_service_enabled === true
   const branches = ((brRes.data || []) as Row[])
     .filter((b) => b.active !== false && b.is_open !== false)
+    .filter((b) => ssOn || b.type !== 'samoobslužná')
     .map((b) => ({
       id: b.id, name: b.name, city: b.city ?? null, address: b.address ?? null, type: b.type ?? null,
       self_service: b.type === 'samoobslužná',
@@ -95,9 +99,11 @@ export async function getGearRentalOffer(sb: SupabaseClient, args: Row, lang = '
     max_days: cfgInt(st.max_days, 30, 366),
     max_ahead_days: cfgInt(st.max_ahead_days, 400, 800),
     app_available: st.app_visible === true,
+    self_service_available: ssOn,
     currency: 'CZK', price_unit: 'Kč za den (termín od–do včetně)',
     items, sets, branches,
-    rules: 'Komplet se účtuje automaticky, když je levnější než součet jeho kusů. Na samoobslužné pobočce jen velikosti ze `sizes_self_service`. Doklady: jen doklad totožnosti (18+), ŘP ne. Věrnostní sleva ani promo kódy neplatí, dárkový poukaz ano.',
+    rules: 'Komplet se účtuje automaticky, když je levnější než součet jeho kusů. Na samoobslužné pobočce jen velikosti ze `sizes_self_service`. Doklady: jen doklad totožnosti (18+), ŘP ne. Věrnostní sleva neplatí; dárkový poukaz ano; slevový kód jen na webu a jen když není omezený na motorky (ověř přes `codes`).'
+      + (ssOn ? '' : ' Na samoobslužné pobočce se výbava bez motorky zatím NEPŮJČUJE (ve Velínu vypnuto) — v `branches` proto není; nenabízej ji tam.'),
   }
 
   const bid = typeof args.branch_id === 'string' && UUID.test(args.branch_id) ? args.branch_id : null
@@ -119,7 +125,7 @@ export async function getGearRentalOffer(sb: SupabaseClient, args: Row, lang = '
     const pItems = rawItems.filter((i) => i && typeof i.key === 'string').slice(0, 12)
       .map((i) => ({ key: String(i.key), size: i.size == null ? null : String(i.size) }))
     const [quote, stock] = await Promise.all([
-      pItems.length ? serverQuote(sb, bid, s, e, pItems, args.voucher_code, Number(out.days)) : Promise.resolve(null),
+      pItems.length ? serverQuote(sb, bid, s, e, pItems, args.voucher_code, Number(out.days), args.codes) : Promise.resolve(null),
       sb.rpc('get_gear_rental_availability', { p_branch_id: bid, p_start: s, p_end: e }).then((r) => (r.error ? null : r.data), () => null),
     ])
     if (quote) out.quote = quote
@@ -129,10 +135,16 @@ export async function getGearRentalOffer(sb: SupabaseClient, args: Row, lang = '
 }
 
 // Kalkulace serveru: quote_gear_booking (DB-A) — jinak záloha _gear_rental_quote (cena/den).
-async function serverQuote(sb: SupabaseClient, bid: string, s: string, e: string, items: Row[], voucher: unknown, days: number): Promise<unknown> {
+async function serverQuote(sb: SupabaseClient, bid: string, s: string, e: string, items: Row[], voucher: unknown, days: number, codesRaw?: unknown): Promise<unknown> {
   const v = typeof voucher === 'string' && voucher.trim() ? voucher.trim() : null
+  const codes = (Array.isArray(codesRaw) ? codesRaw : []).filter((c) => typeof c === 'string' && c.trim()).map((c) => String(c).trim()).slice(0, 10)
+  // Slevové kódy (web, 20261127a2 p_codes); starší server parametr nezná → kalkulace jako dosud (jen poukaz).
+  if (codes.length) {
+    const rc = await sb.rpc('quote_gear_booking', { p_branch_id: bid, p_start: s, p_end: e, p_items: items, p_voucher_code: v, p_codes: codes })
+    if (!rc.error) return rc.data
+  }
   const r = await sb.rpc('quote_gear_booking', { p_branch_id: bid, p_start: s, p_end: e, p_items: items, p_voucher_code: v })
-  if (!r.error) return r.data
+  if (!r.error) return codes.length ? { ...(r.data as Row), codes_not_checked: true } : r.data
   const f = await sb.rpc('_gear_rental_quote', { p_items: items })
   if (f.error) return { error: 'quote_unavailable' }
   const d = (f.data || {}) as Row

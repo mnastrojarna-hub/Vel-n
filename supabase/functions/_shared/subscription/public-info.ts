@@ -21,9 +21,9 @@ export async function subscriberDeliveryAfterCreate(sb: Sb, bookingId: unknown):
   } catch { return { applied: false, total: null } }
 }
 
-async function offer(sb: Sb): Promise<Row | null> {
+async function offer(sb: Sb, source: 'web' | 'app' | 'app_ios' = 'web'): Promise<Row | null> {
   try {
-    const { data, error } = await sb.rpc('get_subscription_offer', { p_source: 'web' })
+    const { data, error } = await sb.rpc('get_subscription_offer', { p_source: source })
     if (error || !data || data.sales_open !== true || !Array.isArray(data.plans) || !data.plans.length) return null
     return data as Row
   } catch { return null }
@@ -37,15 +37,19 @@ function planLines(o: Row, en: boolean): string {
     : `- ${p.name}: ${kc(p.monthly_price)} Kč měsíčně (nebo ${kc(p.annual_price)} Kč jednou ročně), jedna výpůjčka až ${p.max_rental_days} dní, pak pauza ${p.pause_days} dní; ${p.staffed_branches ? 'všechny pobočky' : 'jen samoobslužné pobočky'}; přistavení ${kc(p.delivery_km_rate)} Kč/km.`).join('\n')
 }
 
-/** Blok do systémového promptu AI asistenta (česky jako zbytek promptu). '' = předplatné se neprodává. */
-export async function subscriptionPromptBlock(sb: Sb): Promise<string> {
-  const o = await offer(sb)
+/** Blok do systémového promptu AI asistenta (česky jako zbytek promptu). '' = předplatné se v kanálu neprodává
+ *  (agent pak podle pravidla 46 předplatné nenabízí a ceny neuvádí). Čísla jsou živě z get_subscription_offer. */
+export async function subscriptionPromptBlock(sb: Sb, source: 'web' | 'app' | 'app_ios' = 'web'): Promise<string> {
+  const o = await offer(sb, source)
   if (!o) return ''
-  return `PŘEDPLATNÉ MotoGo24 (závazek ${o.period_months ?? 12} měsíců, jen pro zákazníky s adresou v Česku: ${o.cz_only === false ? 'ne' : 'ano'}):\n${planLines(o, false)}\n`
-    + `Roční platba je o ${o.annual_discount_pct ?? ''} % levnější než 12 měsíčních splátek. V ceně je nájem motorky i půjčení výbavy; platí se jen dny nad rámec tarifu (běžná cena), přistavení a placené doplňky.\n`
-    + 'PRAVIDLA PRO TEBE: Předplatné NEPRODÁVÁŠ a výpůjčku Z PŘEDPLATNÉHO NEZAKLÁDÁŠ — nemůžeš ověřit totožnost zákazníka. Zájemce pošli na stránku /predplatne (koupě po přihlášení), '
-    + 'předplatitele na /moje-predplatne nebo do aplikace MotoGo24, kde si výpůjčku z předplatného vytvoří sám. Běžnou placenou rezervaci předplatiteli založit můžeš — přistavení se mu '
-    + 'spočítá zvýhodněnou sazbou tarifu automaticky. Ceny a podmínky předplatného uváděj VÝHRADNĚ z tohoto bloku; co tu není, neznáš — odkaž na /predplatne.'
+  const maxFuture = (o.plans as Row[]).map((p) => Number(p.max_future_bookings)).filter((n) => Number.isFinite(n) && n > 0)
+  return `PŘEDPLATNÉ MotoGo24 — PRODEJ V TOMTO KANÁLU BĚŽÍ (živá nabídka; závazek ${o.period_months ?? 12} měsíců, platí se celé období — i v zimě):\n${planLines(o, false)}\n`
+    + `Roční platba je o ${o.annual_discount_pct ?? ''} % levnější než 12 měsíčních splátek. V ceně je nájem motorky a půjčení výbavy; navíc se platí jen dny nad rámec tarifu (běžná cena) a přistavení / odvoz. Vozík má předplatitel za stejných podmínek jako u běžné rezervace.\n`
+    + (maxFuture.length ? `Maximální počet nadcházejících rezervací najednou: ${Math.min(...maxFuture) === Math.max(...maxFuture) ? maxFuture[0] : `${Math.min(...maxFuture)}–${Math.max(...maxFuture)} podle tarifu`} (počet rezervací z předplatného, které ještě nezačaly — NE jak daleko do budoucna lze rezervovat).\n` : '')
+    + `Přistavení za sazbu tarifu je možné ${o.cz_only === false ? 'bez omezení na Česko' : 'jen na území České republiky (týká se MÍSTA přistavení a odvozu, ne bydliště ani národnosti zákazníka — koupit si ho může i cizinec)'}.\n`
+    + 'PRAVIDLA PRO TEBE: Předplatné NEPRODÁVÁŠ a výpůjčku Z PŘEDPLATNÉHO NEZAKLÁDÁŠ — nemůžeš ověřit totožnost zákazníka. Zájemce pošli na stránku Předplatné (koupě po přihlášení), '
+    + 'předplatitele na Moje předplatné nebo do aplikace MotoGo24, kde si výpůjčku z předplatného vytvoří sám (odkazy v sekci ODKAZY NA WEB). Běžnou placenou rezervaci předplatiteli založit můžeš — přistavení se mu '
+    + 'spočítá zvýhodněnou sazbou tarifu automaticky. Ceny a limity uváděj VÝHRADNĚ z tohoto bloku / get_subscription_info, pravidla (čerpání, platby, obnovení, odstoupení, storno) z get_knowledge("subscription").'
 }
 
 /** Položka FAQ pro MCP / veřejné API (anglicky; null = předplatné se neprodává). */
@@ -53,7 +57,7 @@ export async function subscriptionFaq(sb: Sb): Promise<{ q: string; a: string } 
   const o = await offer(sb)
   if (!o) return null
   return { q: 'Does MotoGo24 offer a subscription?',
-    a: `Yes — MotoGo24 Subscription (${o.period_months ?? 12}-month commitment):\n${planLines(o, true)}\nMotorcycle rent and gear hire are included; days beyond the plan, delivery and paid extras are charged separately. `
+    a: `Yes — MotoGo24 Subscription (${o.period_months ?? 12}-month commitment):\n${planLines(o, true)}\nMotorcycle rent and gear hire are included; only days beyond the plan and delivery are charged separately (a trailer is available on the same terms as with a regular booking). `
       + 'The subscription can only be bought and used by a signed-in customer on the website (/predplatne, /moje-predplatne) or in the MotoGo24 app — it cannot be purchased or used through this API. '
       + 'A regular paid booking created here for a customer with an active subscription automatically gets the subscriber delivery rate.' }
 }

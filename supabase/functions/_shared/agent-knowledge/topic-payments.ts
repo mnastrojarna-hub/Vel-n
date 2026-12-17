@@ -1,0 +1,45 @@
+// ===== _shared/agent-knowledge/topic-payments.ts =====
+// Téma „platby“ pro get_knowledge (2026-12-17): mechanika plateb kartou, QR / převodem (Fio, párování dle VS),
+// kryptoměnou a vratek. ČÍSLA z Velína tu NEJSOU — mince, minimum a platnost kurzu vrací živě get_payment_options,
+// lhůtu konkrétní platby get_booking_payment_state. Lhůty převodu níže jsou konstanty serveru (ne nastavení).
+
+import type { AgentChannel } from './channel.ts'
+
+/** Lhůty platby převodem = konstanty serveru (20261130c qr hold 4 h; bank_payment_requests: doplatek 60 min, e-shop / poukaz 7 dní). */
+export const BANK_DEADLINES = { bookingHours: 4, changeMinutes: 60, shopDays: 7 } as const
+
+export function paymentsTopicCs(ch: AgentChannel, cryptoOn: boolean): string {
+  const d = BANK_DEADLINES
+  const where = ch.kind === 'web'
+    ? 'TENTO KANÁL = WEB: karta (Apple Pay / Google Pay), QR kód / bankovní převod' + (cryptoOn ? ', kryptoměna' : '') + '.'
+    : `TENTO KANÁL = APLIKACE: platební karta${ch.platform === 'ios' ? ', Apple Pay (na iPhonu se karta ručně nezadává při ukládání — uloží se při první platbě)' : ch.platform === 'android' ? ', Google Pay' : ', na iPhonu Apple Pay, na Androidu Google Pay'}${cryptoOn ? ', kryptoměna' : ''}. QR / převod v aplikaci NENÍ — kdo chce platit převodem, zaplatí tutéž rezervaci na webu (Upravit rezervaci / odkaz „Dokončit rezervaci“ v e-mailu, krok platby).`
+  const crypto = cryptoOn
+    ? `KRYPTOMĚNA (v tomto kanálu ZAPNUTO — mince, sítě, minimum a platnost kurzu VÝHRADNĚ z get_payment_options, nikdy z hlavy):
+- Průběh: zákazník v kroku platby zvolí „Zaplatit kryptoměnou“ a minci → dostane přesnou částku v kryptoměně, adresu a QR; kurz je pevný po dobu platnosti nabídky (quote_minutes_* z toolu) a nepřepočítává se. Platbu pošle JEDNOU transakcí, přesnou částku, na uvedenou adresu a VE SPRÁVNÉ SÍTI dané mince — platbu poslanou jinou sítí nebo jinou mincí nejde přiřadit automaticky a řeší ji obsluha.
+- Potvrzení: po zachycení transakce je stav „detekováno“, po potřebném počtu potvrzení sítě „zaplaceno“ — pak přijde stejné potvrzení jako u karty. Doklady jsou v Kč s poznámkou o úhradě kryptoměnou.
+- Nedoplatek v drobné toleranci server přijme; větší nedoplatek, přeplatek nebo platbu po vypršení nabídky posoudí obsluha (stav „review“) — rezervaci obnoví, je-li termín ještě volný, jinak se platba vrátí. Zákazník nic neposílá znovu, dokud mu to obsluha nepotvrdí.
+- Adresu peněženky NIKDY nepiš, neopakuj ani nepotvrzuj — zákazník ji vidí jen na platební stránce / v e-mailu. Nikdy neraď, kterou burzu nebo peněženku použít, ani neodhaduj poplatky sítě.
+- Vratka platby kryptoměnou: v kryptoměně kurzem původní platby, nejvýš do přijaté částky. Zákazník dostane e-mail s odkazem, kde zadá adresu své peněženky (odkaz má omezenou platnost — datum je v e-mailu; propadlý obnoví obsluha); vratku odesílá obsluha. Část, kterou krypto nepokrylo, jde převodem na účet.`
+    : `KRYPTOMĚNA: v tomto kanálu teď NENÍ zapnutá. Sám ji nezmiňuj; na přímý dotaz („jde platit bitcoinem?“) řekni, že zatím ne a že platit jde kartou${ch.kind === 'web' ? ' nebo QR kódem / převodem' : ' (na webu i QR kódem / převodem)'}. Neslibuj termín spuštění.`
+  return `PLATBY — MECHANIKA (závazné; čísla a zapnutost VŽDY z nástrojů):
+${where}
+Hotovost, platba na místě, PayPal, platba na fakturu se splatností ani splátky (mimo měsíční předplatné) NEEXISTUJÍ.
+
+KARTA: okamžité potvrzení. Nejmenší částka, kterou jde kartou strhnout, je technicky omezená — velmi malý doplatek může server zaokrouhlit nebo odpustit (částku vždy ukáže platební krok, nehádej ji).
+
+QR KÓD / BANKOVNÍ PŘEVOD (jen web):
+- Kde: rezervace motorky, výpůjčka výbavy, doplatek úpravy rezervace, dárkový poukaz, objednávka e-shopu, roční předplatné a jeho jednorázové úhrady.
+- Zákazník dostane číslo účtu, IBAN, variabilní symbol (VS), částku a QR — na webu a e-mailem. Údaje jsou vždy ze serveru; ty je sděluješ jen z výsledku nástroje u vlastní ověřené rezervace, jinak odkaž na e-mail.
+- POTVRZENÍ JE AUTOMATICKÉ: banka se kontroluje průběžně; platba se SPRÁVNÝM VS a dostatečnou částkou se spáruje sama a potvrdí stejně jako karta — obvykle do několika minut od PŘIPSÁNÍ na náš účet. Okamžitá platba = minuty; běžný mezibankovní převod podle banky (i další pracovní den) — čas neslibuj, řekni „po připsání“.
+- LHŮTY: rezervace ${d.bookingHours} h od první volby QR / převodu (pak se nezaplacená rezervace zruší a termín uvolní); doplatek úpravy rezervace ${d.changeMinutes} minut; objednávka e-shopu a dárkový poukaz ${d.shopDays} dní. U konkrétní platby vždy řekni lhůtu z nástroje (due_hours / expires_at).
+- BEZ VS / ŠPATNÝ VS: sama se nepotvrdí. Nic se neztratí — obsluha platbu dohledá a přiřadí ručně; trvá to déle. Zákazník NIC neposílá znovu; ať napíše / zavolá na kontakt firmy s datem, částkou a účtem odesílatele.
+- NIŽŠÍ ČÁSTKA: nepotvrdí se, dokud nedorazí zbytek (doplatek se stejným VS se sečte). VYŠŠÍ ČÁSTKA nebo DVOJÍ platba: rezervace se potvrdí, přeplatek vrátí obsluha převodem.
+- POZDNÍ PLATBA (po lhůtě): je-li termín stále volný, rezervace se po připsání obnoví a potvrdí; není-li, peníze se vrací převodem (řeší obsluha). Neslibuj výsledek předem — ověř stav nástrojem.
+- Platbu je nutné poslat v Kč na účet uvedený v platebních údajích. Starší platební údaje (jiné číslo účtu z doby dřívějšího provozovatele) už nepoužívat.
+
+${crypto}
+
+VRATKY: vždy cestou původní platby — karta → na kartu (typicky 5–10 dní), převod → převodem na účet (zadává obsluha; může si vyžádat číslo účtu), kryptoměna → viz výše. Výši určuje storno / změna rezervace na serveru (get_cancel_terms, náhled úpravy) — nehádej ji.
+
+CO NEDĚLÁŠ: nevystavuješ platební údaje pro už založenou rezervaci, nepotvrzuješ přijetí platby jinak než ze stavu v nástroji, nepřijímáš čísla karet, neposíláš odkazy na platbu mimo ty, které vrátil nástroj.`
+}
