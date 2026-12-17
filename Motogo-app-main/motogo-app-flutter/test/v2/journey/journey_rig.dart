@@ -36,6 +36,10 @@ final kJourneySize = Size(double.parse(Platform.environment['MG_W'] ?? '360'), d
 /// MG_TOP (dp) = status-bar height (default 0); MG_JOURNEY_BANNER=live =
 /// the live Velín banner (`test/v2/support/fake_banner.dart`), else none.
 final kJourneyTop = double.parse(Platform.environment['MG_TOP'] ?? '0');
+/// MG_BOTTOM (dp) = home-indicator inset (default 0); MG_DPR = device pixel
+/// ratio of the test view (default 2; App Store shots use 3).
+final kJourneyBottom = double.parse(Platform.environment['MG_BOTTOM'] ?? '0');
+final kJourneyDpr = double.parse(Platform.environment['MG_DPR'] ?? '2');
 final kJourneyBanner = Platform.environment['MG_JOURNEY_BANNER'] == 'live';
 
 bool _iconsTried = false;
@@ -136,7 +140,9 @@ class JourneyRig {
   /// Boots the app in [state]. The router starts where the real app starts
   /// (`/login`); its redirect sends a logged-in customer Home. [start] =
   /// optional jump (`router.go`) afterwards.
-  static Future<JourneyRig> boot(WidgetTester tester, JourneyState state, {String? start, bool v2 = true}) async {
+  /// [data0] replaces the state's own data (App Store shots).
+  static Future<JourneyRig> boot(WidgetTester tester, JourneyState state,
+      {String? start, bool v2 = true, JourneyData? data0}) async {
     await loadMontserrat();
     await _loadIcons();
     mockPathProvider();
@@ -149,14 +155,16 @@ class JourneyRig {
     final motion = journeyFullMotion;
     // Onboarding done (language, permissions, intro) — those overlays live
     // in main.dart's MotoGoApp, which the rig does not mount.
-    final data = journeyData(state);
+    final data = data0 ?? journeyData(state);
     SharedPreferences.setMockInitialValues({'mg_intro_shown': true, 'mg_perms_shown': true, ...data.prefs});
     journeyBackendData = data;
     await initJourneyBackend();
     await tester.runAsync(() => journeySetLoggedIn(data.loggedIn));
-    tester.view.physicalSize = kJourneySize * 2;
-    tester.view.devicePixelRatio = 2;
-    if (kJourneyTop > 0) tester.view.padding = FakeViewPadding(top: kJourneyTop * 2);
+    tester.view.physicalSize = kJourneySize * kJourneyDpr;
+    tester.view.devicePixelRatio = kJourneyDpr;
+    if (kJourneyTop > 0 || kJourneyBottom > 0) {
+      tester.view.padding = FakeViewPadding(top: kJourneyTop * kJourneyDpr, bottom: kJourneyBottom * kJourneyDpr);
+    }
     addTearDown(tester.view.reset);
     final key = GlobalKey();
     await tester.pumpWidget(ProviderScope(
@@ -220,18 +228,21 @@ class JourneyRig {
   }
 
   /// Writes the whole screen (incl. dialogs / sheets) as a 360×780 PNG.
-  Future<void> shot(String path) async {
+  /// [pixelRatio] > 1 = more pixels per dp; [encode] = own file encoder
+  /// from raw RGBA (App Store shots: PNG without alpha).
+  Future<void> shot(String path, {double pixelRatio = 1.0, List<int> Function(ByteData rgba, int w, int h)? encode}) async {
     await guard(() => warmShotImages(tester, rounds: 2));
     await tester.runAsync(() async {
       final ro = boundary.currentContext?.findRenderObject();
       if (ro is! RenderRepaintBoundary) return;
-      final ui.Image img = await ro.toImage(pixelRatio: 1.0);
-      final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+      final ui.Image img = await ro.toImage(pixelRatio: pixelRatio);
+      final w = img.width, h = img.height;
+      final bytes = await img.toByteData(format: encode == null ? ui.ImageByteFormat.png : ui.ImageByteFormat.rawRgba);
       img.dispose();
       if (bytes == null) return;
       final f = File(path);
       f.parent.createSync(recursive: true);
-      f.writeAsBytesSync(bytes.buffer.asUint8List());
+      f.writeAsBytesSync(encode == null ? bytes.buffer.asUint8List() : encode(bytes, w, h));
     });
   }
 
