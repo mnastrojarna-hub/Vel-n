@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../subscription/subscription_provider.dart' show subBookingBreakdownProvider;
 
 import '../../../core/currency.dart';
 import '../../../core/i18n/i18n_provider.dart';
@@ -86,6 +87,8 @@ class ResPaymentDetailsTab extends ConsumerWidget {
       if (paid && paidAt == null && i.type == 'payment_receipt') paidAt = i.issuedAt ?? i.createdAt;
     }
     final surcharge = d != null && d.s('mod_surcharge_paid_at') == null ? d.n('mod_surcharge_due') : 0.0;
+    // Rozpis ceny výpůjčky z předplatného ze serveru (b7); null = jako dřív.
+    final subBd = res.isSubscription ? ref.watch(subBookingBreakdownProvider(res.id)).valueOrNull : null;
 
     // v2 vzhled (kill-switch app_v2_ui): tytéž řádky ve světlé sekci Peníze.
     if (MgV2.on(context)) {
@@ -100,6 +103,7 @@ class ResPaymentDetailsTab extends ConsumerWidget {
         refunded: refunded,
         surcharge: surcharge,
         loading: async.isLoading,
+        subBreakdown: subBd,
       );
     }
 
@@ -118,14 +122,18 @@ class ResPaymentDetailsTab extends ConsumerWidget {
               valueColor: res.paymentStatus == 'paid' ? MotoGoColors.greenDarker : null,
             ),
             ResDetailRow(label: tr('totalAmount'), value: Money.czk(res.totalPrice), bold: true),
-            if (res.isSubscription)
+            if (subBd != null)
+              for (final l in subBd.lines)
+                ResDetailRow(label: subBd.text(l, t(context).trArgs, Money.czk), value: Money.czk(l.amount))
+            else if (res.isSubscription)
+              // Důvod je dlouhá věta → do popisku (zalamuje se), vpravo 0 Kč.
               ResDetailRow(
-                label: tr('subResCoveredLabel'),
-                value: res.sub!.coveredValue(t(context).trArgs, Money.czk),
+                label: '${tr('subResCoveredLabel')}: ${res.sub!.coveredValue(t(context).trArgs, Money.czk)}',
+                value: Money.czk(0),
               ),
-            if (res.sub?.deliveryRateValue(Money.czk) != null)
+            if (subBd == null && res.sub?.deliveryRateValue(Money.czk) != null)
               ResDetailRow(label: tr('subResDeliveryRate'), value: res.sub!.deliveryRateValue(Money.czk)!),
-            if ((res.sub?.extraPaidDays ?? 0) > 0)
+            if (subBd == null && (res.sub?.extraPaidDays ?? 0) > 0)
               ResDetailRow(
                 label: tr('subResExtraDays'),
                 value: '${res.sub!.extraPaidDays} · ${Money.czk(res.sub!.extraPaid)}',

@@ -163,7 +163,10 @@ void main() {
     test('úprava rezervace i detail berou jen dny k úhradě (pojistka zdroje)', () {
       final edit = File('lib/features/reservations/reservation_edit_sub.dart').readAsStringSync();
       expect(edit, isNot(contains("numOf('extra_days')")));
-      expect('payableExtraDays'.allMatches(edit), hasLength(2));
+      expect(edit, contains('extraDays: q.payableExtraDays'));
+      final line = File('lib/features/subscription/sub_edit_lines.dart').readAsStringSync();
+      expect(line, contains('q.payableExtraDays'));
+      expect(line, isNot(contains("numOf('extra_days')")));
       for (final f in ['v2/res_payment_details_v2.dart', 'widgets/res_payment_details_tab.dart']) {
         final src = File('lib/features/reservations/$f').readAsStringSync();
         expect(src, isNot(contains('sub!.extraDays')), reason: f);

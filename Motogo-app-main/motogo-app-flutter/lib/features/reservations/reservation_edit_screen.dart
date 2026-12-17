@@ -48,6 +48,7 @@ import '../payment/sub_change.dart';
 import '../subscription/subscription_api.dart';
 import '../subscription/subscription_models.dart' show SubResult, subDay, subscriberDeliverySide;
 import '../subscription/subscription_provider.dart' show mySubscriptionProvider, bookingCancelTermsProvider;
+import '../subscription/sub_edit_lines.dart';
 import '../subscription/subscription_refusal.dart';
 import '../subscription/subscription_refusal_view.dart';
 import '../subscription/subscription_routes.dart';

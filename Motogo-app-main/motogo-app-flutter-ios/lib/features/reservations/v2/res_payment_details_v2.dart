@@ -15,6 +15,7 @@ import '../../documents/document_models.dart';
 import '../../documents/invoices_screen.dart' show InvoiceTile;
 import '../../payment/card_minimum.dart' show kcExact;
 import '../../payment/crypto/crypto_refund_note.dart';
+import '../../subscription/subscription_breakdown.dart';
 import '../reservation_models.dart';
 import '../widgets/res_payment_details_tab.dart' show PaymentDetails;
 import 'res_fit_v2.dart';
@@ -35,6 +36,9 @@ class ResPaymentDetailsV2 extends StatelessWidget {
   final double surcharge;
   final bool loading;
 
+  /// Rozpis ceny výpůjčky z předplatného ze serveru; null = řádky jako dřív.
+  final SubBreakdown? subBreakdown;
+
   const ResPaymentDetailsV2({
     super.key,
     required this.res,
@@ -47,6 +51,7 @@ class ResPaymentDetailsV2 extends StatelessWidget {
     required this.refunded,
     required this.surcharge,
     required this.loading,
+    this.subBreakdown,
   });
 
   @override
@@ -58,11 +63,14 @@ class ResPaymentDetailsV2 extends StatelessWidget {
       _PayRow(tr('reservationNumber'), res.shortId),
       _PayRow(tr('paymentStatusLabel'), statusLabel, color: res.paymentStatus == 'paid' ? MgColors.link : null),
       _PayRow(tr('totalAmount'), Money.czk(res.totalPrice), bold: true),
-      if (res.isSubscription)
+      if (subBreakdown != null)
+        for (final l in subBreakdown!.lines)
+          _PayRow(subBreakdown!.text(l, t(context).trArgs, Money.czk), Money.czk(l.amount))
+      else if (res.isSubscription)
         _PayRow(tr('subResCoveredLabel'), res.sub!.coveredValue(t(context).trArgs, Money.czk)),
-      if (res.sub?.deliveryRateValue(Money.czk) != null)
+      if (subBreakdown == null && res.sub?.deliveryRateValue(Money.czk) != null)
         _PayRow(tr('subResDeliveryRate'), res.sub!.deliveryRateValue(Money.czk)!),
-      if ((res.sub?.extraPaidDays ?? 0) > 0)
+      if (subBreakdown == null && (res.sub?.extraPaidDays ?? 0) > 0)
         _PayRow(tr('subResExtraDays'), '${res.sub!.extraPaidDays} · ${Money.czk(res.sub!.extraPaid)}'),
       if (d != null && rounding != 0)
         _PayRow(tr(rounding > 0 ? 'pdMinCardLine' : 'pdWaiveLine'), '${rounding > 0 ? '+' : ''}${kcExact(rounding)}'),

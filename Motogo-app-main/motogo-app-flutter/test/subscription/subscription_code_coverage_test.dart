@@ -4,6 +4,7 @@
 // všechny jejich pomocné funkce) a edge `subscription-checkout` — a spadne,
 // když kterýkoli nemá v appce vlastní větu ve všech 8 jazycích.
 // V kopii mimo repo (ověření iOS stromu) zdroje serveru nejsou → přeskočí se.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,12 @@ const _roots = [
   'subscription_withdraw_quote', 'get_my_subscription', 'get_subscription_offer', 'get_booking_cancel_terms',
   'subscription_create_order', 'subscription_swap_moto',
 ];
+
+/// RPC z migrací b7 (rozpis ceny, cena dopravy) — na starším stavu repa nejsou.
+const _rootsB7 = ['get_subscription_booking_breakdown', 'subscription_delivery_quote'];
+
+/// Třetí zdroj: strojový seznam odmítnutí vygenerovaný z těl funkcí v DB.
+const _listPath = '.claude/plan-krypto-predplatne/odmitnuti_kody.json';
 
 /// Edge zdroje, jejichž `error: '…'` jde zákazníkovi (pošta je vnitřní).
 const _edge = [
@@ -51,7 +58,7 @@ Map<String, String> _sqlFunctions(Directory repo) {
   final files = Directory('${repo.path}/supabase/migrations')
       .listSync()
       .whereType<File>()
-      .where((f) => RegExp(r'/20261215a[^/]*\.sql$').hasMatch(f.path))
+      .where((f) => RegExp(r'/20261215[^/]*\.sql$').hasMatch(f.path))
       .toList()
     ..sort((a, b) => a.path.compareTo(b.path));
   final head = RegExp(r'CREATE OR REPLACE FUNCTION\s+(?:public\.)?([a-z0-9_]+)\s*\(', caseSensitive: false);
@@ -106,6 +113,46 @@ Map<String, String> _edgeCodes(Directory repo) {
   return out;
 }
 
+/// Kódy ze seznamu odmítnutí, které může dostat zákazník z [roots] (včetně
+/// funkcí, které volají). Dynamický kód = výraz → vyčtou se z něj literály;
+/// hotová česká věta (starší RPC) kód není a nepočítá se.
+({Map<String, String> codes, int sentences})? _listCodes(Directory repo, List<String> roots) {
+  final f = File('${repo.path}/$_listPath');
+  if (!f.existsSync()) return null;
+  final j = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+  final fns = (j['functions'] as Map).cast<String, dynamic>();
+  final callees = <String, Set<String>>{};
+  fns.forEach((fn, v) {
+    for (final c in (v['called_by'] as List? ?? const [])) {
+      callees.putIfAbsent('$c', () => {}).add(fn);
+    }
+  });
+  final seen = <String>{}, stack = [...roots];
+  while (stack.isNotEmpty) {
+    final n = stack.removeLast();
+    if (seen.add(n)) stack.addAll(callees[n] ?? const {});
+  }
+  final ident = RegExp(r'^[a-z][a-z0-9_]+$'), lit = RegExp(r"'([a-z][a-z0-9_]+)'");
+  final out = <String, String>{};
+  var sentences = 0;
+  for (final r in (j['refusals'] as List).cast<Map<String, dynamic>>()) {
+    if (!seen.contains(r['function']) || !(r['audience'] as List).contains('customer')) continue;
+    if (r['key'] != 'error' && r['key'] != 'code') continue;
+    final code = '${r['code']}';
+    if (r['dynamic'] == true) {
+      // `v->>'code'` je čtení klíče z odpovědi, ne kód.
+      for (final m in lit.allMatches(code.replaceAll(RegExp(r"->>?\s*'[a-z_]+'"), ''))) {
+        out.putIfAbsent(m.group(1)!, () => '${r['function']}');
+      }
+    } else if (ident.hasMatch(code)) {
+      out.putIfAbsent(code, () => '${r['function']}');
+    } else {
+      sentences++;
+    }
+  }
+  return (codes: out, sentences: sentences);
+}
+
 void main() {
   final repo = _repo();
 
@@ -117,11 +164,14 @@ void main() {
     final fns = _sqlFunctions(repo);
     expect(fns.length, greaterThan(100), reason: 'migrace předplatného se nenačetly');
     final codes = <String, String>{};
-    for (final r in _roots) {
+    final roots = [..._roots, ..._rootsB7.where(fns.containsKey)];
+    for (final r in roots) {
       expect(fns, contains(r), reason: 'RPC $r v migracích není — oprav seznam _roots');
       _reachable(fns, r).forEach((c, fn) => codes.putIfAbsent(c, () => 'SQL $fn'));
     }
     final sqlCount = codes.length;
+    final list = _listCodes(repo, roots);
+    list?.codes.forEach((c, fn) => codes.putIfAbsent(c, () => 'seznam $fn'));
     final edge = _edgeCodes(repo);
     edge.forEach((c, f) => codes.putIfAbsent(c, () => 'edge $f'));
     expect(sqlCount, greaterThan(40));
@@ -153,8 +203,9 @@ void main() {
       }
     }
     // ignore: avoid_print
-    print('pokrytí hlášek: ${codes.length} kódů serveru (SQL $sqlCount z ${_roots.length} RPC, '
-        'edge ${edge.length}) × ${_langs.length} jazyků × ${SubWhere.values.length} místa = $checked vět, '
+    print('pokrytí hlášek: ${codes.length} kódů serveru (SQL $sqlCount z ${roots.length} RPC, '
+        'edge ${edge.length}, seznam odmítnutí ${list?.codes.length ?? 'chybí'}'
+        '${list == null ? '' : ' + ${list.sentences} hotových vět serveru'}) × ${_langs.length} jazyků × ${SubWhere.values.length} místa = $checked vět, '
         'bez věty: ${missing.length}');
     expect(missing, isEmpty, reason: 'kódy serveru bez vlastní věty v appce');
   });

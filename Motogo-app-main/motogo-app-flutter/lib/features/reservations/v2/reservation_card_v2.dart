@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../subscription/subscription_provider.dart' show subBookingPlanProvider;
 
 import '../../../core/currency.dart';
 import '../../../core/i18n/i18n_provider.dart';
@@ -100,7 +101,7 @@ class ReservationCardV2 extends ConsumerWidget {
               final total = _info(
                   tr.tr('total'),
                   r.isSubscription
-                      ? '${Money.czk(r.totalPrice)} · ${tr.tr('subResTag')}'
+                      ? '${Money.czk(r.totalPrice)} · ${ref.watch(subBookingPlanProvider(r.id)) ?? tr.tr('subResTag')}'
                       : Money.czk(r.totalPrice),
                   price: true);
               final unit = (c.maxWidth - 16) / 33;
