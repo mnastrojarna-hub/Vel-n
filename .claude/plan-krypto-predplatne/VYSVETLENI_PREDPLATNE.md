@@ -38,3 +38,25 @@ zda je úprava zdarma v rámci předplatného, nebo za co je doplatek. Dříve v
 ## Co zůstává na klientech / edge
 Doklad o platbě (DP) a dobropis vystavuje edge `generate-invoice`, potvrzovací a storno e-maily edge `send-*` — jejich
 texty tato migrace nemění. Payload mailu o úpravě nově nese `subscription` a `subscription_plan`.
+
+## Doplněk 20261215b8 — důvod odmítnutí dopravy ještě před založením rezervace
+Nové RPC (přihlášený zákazník, volat s pojmenovanými parametry; všechny parametry mají výchozí hodnotu):
+
+```
+subscription_delivery_check(
+  p_moto_id uuid DEFAULT NULL, p_branch_id uuid DEFAULT NULL,
+  p_pickup_delivery boolean DEFAULT false, p_return_delivery boolean DEFAULT false,
+  p_pickup_lat double precision DEFAULT NULL, p_pickup_lng double precision DEFAULT NULL,
+  p_return_lat double precision DEFAULT NULL, p_return_lng double precision DEFAULT NULL,
+  p_pickup_fee numeric DEFAULT NULL, p_return_fee numeric DEFAULT NULL) RETURNS jsonb
+```
+
+Vrací `ok`, při odmítnutí `code` (`unauthenticated`, `sub_none`, `sub_not_active`, `moto_not_found`,
+`self_service_no_delivery`, `outside_cz`), vždy `delivery_refusal` (`self_service_no_delivery` / `outside_cz` / `null`),
+`params` (`plan_name`, `plan_code`, `sub_status`, `branch_type`, `branch_id`, `self_service_delivery`, `cz_only`) a — když
+byly předány standardní ceny stran — `amount`, `pickup`, `return`, `standard_amount`, `km_rate`, `base_fee`,
+`standard_km_rate`, `standard_base_fee` (stejný výpočet jako `subscription_delivery_quote`). Stejné kódy a pořadí kontrol
+jako `apply_subscription_to_booking`. `subscription_check_booking` a `subscription_delivery_quote` se nemění.
+
+Výměna motorky u běžné rezervace (`split_booking_moto_swap`): zákazníkův ostrý běh s doplatkem nad hranici vrátí
+`{success:false, error:'payment_required', net, threshold}` a nic nezmění — věta v `codes.payment_required`.

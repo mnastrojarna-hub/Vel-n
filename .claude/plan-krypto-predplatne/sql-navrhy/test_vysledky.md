@@ -246,3 +246,13 @@ Celkem **356 OK / 0 FAIL** (338 + 18 nových, T470–T487); bez b7 zůstává 33
 - T481–T485 změna: dny navíc, důvod storna, zpráva o úpravě; výměna mimo termín s povoleným rozsahem — OK
 - T486–T487 konečná faktura: texty u předplatného, běžná rezervace beze změny — OK
 Srovnání s databází bez b7 po průchodu celou sadou zkoušek: doklady (12 ks, 52 000) i ceny rezervací (88 ks, 201 098; z předplatného 41 ks, 21 600) shodné; SOS a běžná výměna (cmp skripty) shodné. Těla funkcí se liší jen u 8 záměrně změněných + 6 nových.
+
+## Dodatek 2026-12-17 (5) — dokončení: brána platby u výměny, doklad na strženou částku, SOS odvoz, kontrola dopravy (`20261215b8a–b8c`)
+Čerstvá kopie `mg_live_d` + všech 51 souborů `supabase/migrations/20261215*` v pořadí `LC_ALL=C sort`, 2× bez chyby.
+Celkem **376 OK / 0 FAIL** (356 + 20 nových, T490–T509); bez b8 zůstává 356 OK. Krypto kontroly 22 / 22.
+- T490–T497 brána platby: zákazník s doplatkem → `payment_required`, rezervace bajt po bajtu beze změny (ani s podvrženým `p_paid` / `p_payment_ref`); server po platbě zapíše; obsluha zapíše; bez doplatku, s vratkou a s doplatkem do 1 Kč projde — OK
+- T498–T499 doplatek 9 Kč stržený jako 15 Kč → mail (a tím doklad) na 15; odpuštěný doplatek do 1 Kč → rozdíl 0 — OK
+- T500, T504 opakované volání obsluhy pro tentýž incident vrátí existující náhradní; nový incident na náhradní založí další — OK
+- T501–T503 zrušení odvozu na náhradní: vratka 1800 z původní jednou (7800 → 6000), po vratce se znovu platí celá cena; poplatek ve webové položce se nevrací a zůstává kreditem — OK
+- T505–T509 `subscription_delivery_check` — OK
+Srovnání s databází bez b8: běžná výměna i SOS scénáře (cmp skripty) shodné; po průchodu zkouškami 01–21 doklady shodné (14 ks, 58 100), ceny rezervací se liší přesně o 1 800 Kč = záměrná vratka poplatku v T464 (208 798 → 206 998) s jedním voláním `process-refund` na 1 800. Těla funkcí se liší jen u 5 záměrně změněných + 3 nových.
