@@ -8,6 +8,8 @@ import Button from '../../components/ui/Button'
 import Badge from '../../components/ui/Badge'
 import Modal from '../../components/ui/Modal'
 import SearchInput from '../../components/ui/SearchInput'
+import DocScopeSelect from '../../components/ui/DocScopeSelect'
+import { useDocScope, invoiceScopeOr, applyScope } from '../../lib/docScope'
 import Pagination from '../../components/ui/Pagination'
 import { useDebugMode } from '../../hooks/useDebugMode'
 import AddReceivedModal from './AddReceivedModal'
@@ -61,7 +63,8 @@ export default function ReceivedInvoicesTab() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(filters)) } catch { /* ignore */ }
   }, [filters])
 
-  useEffect(() => { load() }, [page, filters])
+  const [scope, setScope, scopeInfo] = useDocScope()
+  useEffect(() => { if (scopeInfo !== undefined) load() }, [page, filters, scope, scopeInfo])
 
   async function load() {
     setLoading(true); setError(null); setResultMsg(null)
@@ -71,7 +74,7 @@ export default function ReceivedInvoicesTab() {
         .from('invoices')
         .select('*, profiles:customer_id(full_name)', { count: 'exact' })
         .eq('type', 'received')
-      if (filters.search) query = query.or(`number.ilike.%${filters.search}%,notes.ilike.%${filters.search}%`)
+      query = applyScope(query, invoiceScopeOr(scope, scopeInfo), filters.search ? `number.ilike.%${filters.search}%,notes.ilike.%${filters.search}%` : null)
       if (filters.statuses?.length > 0) query = query.in('status', filters.statuses)
       query = query.order(filters.sort.startsWith('amount') ? 'total' : 'issue_date', { ascending: filters.sort.endsWith('_asc'), nullsFirst: false })
         .range((page - 1) * PER_PAGE, page * PER_PAGE - 1)
@@ -231,6 +234,7 @@ export default function ReceivedInvoicesTab() {
     <div>
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <SearchInput value={filters.search} onChange={v => { setPage(1); setFilters(f => ({ ...f, search: v })) }} placeholder="Hledat číslo, dodavatele…" />
+        <DocScopeSelect value={scope} info={scopeInfo} onChange={v => { setPage(1); setScope(v) }} />
         <select value={filters.sort} onChange={e => { setPage(1); setFilters(f => ({ ...f, sort: e.target.value })) }}
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer outline-none"
           style={{ padding: '8px 14px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22' }}>
