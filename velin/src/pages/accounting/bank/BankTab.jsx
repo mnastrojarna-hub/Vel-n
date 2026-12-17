@@ -6,6 +6,7 @@ import BankStatus from './BankStatus'
 import BankMovements from './BankMovements'
 import BankWaiting from './BankWaiting'
 import BankOrders from './BankOrders'
+import BankPayHold from './BankPayHold'
 
 const VIEWS = [['movements', 'Pohyby na účtu'], ['waiting', 'Čekající platby'], ['orders', 'Platební příkazy (vratky)']]
 const TOAST = { ok: ['#dcfce7', '#166534', '#86efac'], warn: ['#fef3c7', '#92400e', '#fcd34d'], bad: ['#fee2e2', '#b91c1c', '#fca5a5'] }
@@ -58,6 +59,7 @@ export default function BankTab() {
   return (
     <div data-bank="tab">
       <BankStatus overview={overview} now={now} onChanged={() => refresh()} notify={notify} />
+      <BankPayHold notify={notify} />
 
       <div className="flex gap-1 mb-4 flex-wrap">
         {VIEWS.map(([k, l]) => (

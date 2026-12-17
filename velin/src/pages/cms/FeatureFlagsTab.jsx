@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import Card from '../../components/ui/Card'
 import { CRYPTO_FLAGS } from './featureFlagsCrypto'
+import { PAYMENT_FLAGS } from './featureFlagsPayments'
 import { SUBSCRIPTION_FLAGS } from './featureFlagsSubscription'
 
 // Známé feature flags — co reálně řídí + co znamená zapnuto/vypnuto.
@@ -58,6 +59,7 @@ const KNOWN_FLAGS = {
     off: 'Normální provoz bez diagnostiky. Doporučený stav pro běžné používání.',
   },
   ...CRYPTO_FLAGS,
+  ...PAYMENT_FLAGS,
   ...SUBSCRIPTION_FLAGS,
 }
 

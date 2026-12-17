@@ -32,5 +32,6 @@ export const ERR_EDGE = {
   // zrušení nezaplacené objednávky zákazníkem (20261218d)
   no_pending: 'Zákazník nemá žádnou nezaplacenou objednávku předplatného — mezitím byla zaplacena nebo zrušena.',
   already_paid: 'Objednávka je už zaplacená — zrušit ji nejde.',
+  bank_not_allowed: 'Platba QR kódem / převodem není pro tento kanál zapnutá (aplikace: přepínače bank_payments_app a lhůta ve Finance → Banka).',
   cancel_unsupported: 'Objednávka se nezrušila — server zrušení zákazníkem zatím neumí (čeká na nasazení aktualizace databáze). Zrušte ji tlačítkem „Zrušit“ v detailu předplatného.',
 }

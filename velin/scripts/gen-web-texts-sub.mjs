@@ -24,6 +24,9 @@ const FILES = [
   ['subscription/cs/codes2.php', 'CODES2'],
   ['subscription/cs/facts.php', 'FACTS'],
   ['subscription/cs/offer.php', 'OFFER'],
+  ['subscription/cs/discount.php', 'DISCOUNT'],
+  ['subscription/cs/identity.php', 'IDENTITY'],
+  ['subscription/cs/company.php', 'COMPANY'],
   ['cryptopay/cs.php', 'CRYPTO'],
 ]
 const ROW = /'((?:sub|cryptopay)\.[^']+)'\s*=>\s*'((?:[^'\\]|\\.)*)'/gs
