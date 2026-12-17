@@ -120,7 +120,8 @@ SELECT pg_temp.as_user(:WU);
 SELECT pg_temp.t('T5 firma-spatne-ico', public.set_my_billing_company('Firma s.r.o.', 'x')->>'error' = 'bad_ico');
 SELECT pg_temp.t('T5 firma-zapis', (r->>'success') = 'true' AND r->>'ico' = '12345678' AND r->>'dic' = 'CZ12345678' AND (r->>'has_company') = 'true', r::text)
   FROM (SELECT public.set_my_billing_company('Firma s.r.o.', '123 45 678', 'cz12345678', 'Dlouhá 1, Praha') r) x;
-SELECT pg_temp.t('T5 firma-prazdne-neprepise', public.set_my_billing_company(NULL, NULL, NULL, 'Krátká 2')->>'company_name' = 'Firma s.r.o.');
+SELECT pg_temp.t('T5 firma-prazdne-dic-smaze', (SELECT r->>'dic' IS NULL AND r->>'company_address' = 'Krátká 2' AND r->>'company_name' = 'Firma s.r.o.'
+  FROM (SELECT public.set_my_billing_company('Firma s.r.o.', '12345678', NULL, 'Krátká 2') r) x));
 SELECT pg_temp.t('T5 firma-smazat', (public.set_my_billing_company(p_clear => true)->>'cleared') = 'true');
 SELECT pg_temp.t('T5 firma-po-smazani', (public.get_my_billing_company()->>'has_company') = 'false');
 SELECT pg_temp.as_srv();

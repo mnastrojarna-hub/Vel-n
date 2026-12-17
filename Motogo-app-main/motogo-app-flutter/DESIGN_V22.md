@@ -24,6 +24,16 @@ Tabulka je převzatá beze změny (odkazy „§1“ … „§9“ míří do pů
 
 Původní `DESIGN_V22.md` (iterace 2.2, rozšíření `DESIGN_V21.md` → `DESIGN_V2.md` → `appdesign_spec.md`; ~150 kB, z repa odešel při úklidu) popisoval návrhové tabule a port do Flutteru: rampu 20 barev hodností (R1, SQL `20261016_loyalty_colors_ramp` dosud nenasazené), systém ploch „bílé sekce, tmavé hero“ a barevné tokeny (R5), jednotný zelený pás termínu v kalendářích (R4), tlačítko „Zaznamenat jízdu“ a nahrávání jízdy (R3), tabuli Stavy se ~290 stavy výsledků, poděkování a chyb s pravidlem „co · proč · jak opravit · funkční akce · nikdy se nezasekne“ (R2), standard tlačítka zpět/zavřít 44 px (R6), opravy detailů po tabulích, poznámky k portu, otevřené otázky majitele (§9) a kontrolní seznam. Oslava level-upu zůstává beze změny. Podrobnosti jsou v historii gitu (soubor existoval do úklidu repa).
 
+## 5.0.6 — rozhodnutí majitele 2026-12-17
+
+Změna pro verzi appky 5.0.6+124 (Android i iOS). Je to **výslovná výjimka** z pravidla „v2 = jen upgrade vzhledu“ (majitel: „v aplikaci musí jít všechno úplně stejně jako na webu“); platí v obou vzhledech.
+
+- **Platba převodem / QR (oba vzhledy):** v platbě rezervace motorky, výpůjčky výbavy, doplatku úpravy, „přidat kus“, v pokladně e-shopu (zboží i dárkový poukaz) a u ročního předplatného přibyl pod kartou řádek „Zaplatit převodem (QR)“ → obrazovka platby (QR, číslo účtu, IBAN, VS, částka a zpráva s kopírováním, odpočet lhůty ze serveru, stav čeká / zaplaceno / vypršelo / zrušeno, „Zaplatit jinak“, „Zrušit platbu převodem“, u rezervace odkaz na zrušení rezervace, po vypršení požadavku „Vystavit nové platební údaje“). Lhůta (výchozí 3 hodiny) a všechny platební údaje jdou ze serveru (`get_payment_capabilities`, `qr-payment`, `booking_pay_window`); rezervaci drženou serverem appka sama neruší. Měsíční předplatné jen kartou.
+- **Fakturace na firmu (oba vzhledy):** na platební obrazovce rezervace, v pokladně e-shopu a u koupě předplatného volba „Fakturovat na firmu“ (název, IČO, DIČ, adresa); údaje se uloží k účtu (`set_my_billing_company`) a jdou jen na doklady, smlouva zůstává na jméno. V Moje předplatné karta s fakturačními údaji.
+- **Kódy (oba vzhledy):** dárkový poukaz jde zadat i u výpůjčky výbavy a v e-shopu, slevový kód i u výbavy — podle toho, co server ohlásí (`codes.<druh>`); nákup poukazu dárkovým poukazem nejde, předplatné nebere Slevomat.
+- **Odkaz z e-mailu „Dokončit rezervaci“** (`https://www.motogo24.cz/app/reservations?pay=<id>`) otevře platbu nezaplacené rezervace stejně jako panel „Dokončit platbu“.
+- Vše se ukáže jen, když to server nabízí (přepínače `bank_payments_app(_ios)`, `checkout_parity_app(_ios)`); bez nich je appka jako 5.0.5.
+
 ## 5.0.5 — rozhodnutí majitele 2026-12-13
 
 Změna vydaná ve verzi appky 5.0.5+123 (Android i iOS). Je to **výslovná výjimka** z pravidla „v2 = jen upgrade vzhledu“; platí v obou vzhledech.

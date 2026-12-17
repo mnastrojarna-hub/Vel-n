@@ -31,6 +31,7 @@ List<String> subCanLines(
   required String Function(SubPlan p) delivery,
   String and = ' a ',
   bool crypto = false,
+  bool bank = false,
 }) {
   final a = _args(o, and, daysWord);
   String days(int n) => '$n ${daysWord(n)}';
@@ -56,7 +57,7 @@ List<String> subCanLines(
     if (dlv.isNotEmpty) dlv.join(' '),
     plain('subITrailer'), // _sub_booking_extras_zero + vozík jen z obslužné pobočky
     if (o.freeCancel) plain('subFreeCancelText'), // _sub_free_cancel
-    if (o.has('annual_discount_pct')) tr(crypto ? 'subIPayCrypto' : 'subIPay', a),
+    if (o.has('annual_discount_pct')) tr(crypto ? (bank ? 'subIPayCryptoApp' : 'subIPayCrypto') : (bank ? 'subIPayApp' : 'subIPay'), a),
     plain('subIUpgrade'),
     // 20261218b: koupě přijímá kód / poukaz (sleva na první období).
     if (o.discountCodes) plain('subIDiscountBuy'),

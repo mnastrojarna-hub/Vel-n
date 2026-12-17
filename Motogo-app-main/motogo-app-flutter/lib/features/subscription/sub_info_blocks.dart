@@ -5,6 +5,7 @@ import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../../core/v2/icons/mg_icon.dart';
 import '../../core/v2/tokens/mg_colors.dart';
+import '../payment/bank/pay_caps.dart' show watchPayCaps;
 import '../payment/crypto/crypto_provider.dart' show cryptoOffered;
 import 'sub_info_text.dart';
 import 'sub_premium.dart';
@@ -37,7 +38,9 @@ class SubInfoBlocks extends ConsumerWidget {
         daysWord: tr.daysWord,
         delivery: (p) => subDeliveryLabel(tr, p),
         and: and,
-        crypto: crypto);
+        crypto: crypto,
+        // 5.0.6: převod jde přímo v appce → věta bez „na webu“
+        bank: watchPayCaps(ref).bankFor('subscription_annual'));
     final cant = subCantLines(offer, tr: tr.trArgs, plain: plain, daysWord: tr.daysWord, and: and);
     final a = subTermArgs(offer: offer, and: and, daysWord: tr.daysWord);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

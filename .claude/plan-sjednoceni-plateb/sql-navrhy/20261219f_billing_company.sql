@@ -44,8 +44,8 @@ BEGIN
   IF v_dic IS NOT NULL AND v_dic !~ '^[A-Z0-9-]{4,20}$' THEN
     RETURN jsonb_build_object('success', false, 'error', 'bad_dic', 'message', 'DIČ nemá platný tvar.');
   END IF;
-  UPDATE profiles SET company_name = COALESCE(v_name, company_name), ico = COALESCE(v_ico, ico),
-         dic = COALESCE(v_dic, dic), company_address = COALESCE(v_addr, company_address)
+  -- web i appka posílají vždy všechny čtyři údaje: prázdné pole = údaj smazat (DIČ, adresa)
+  UPDATE profiles SET company_name = v_name, ico = v_ico, dic = v_dic, company_address = v_addr
    WHERE id = v_uid;
   IF NOT FOUND THEN RETURN jsonb_build_object('success', false, 'error', 'profile_not_found'); END IF;
   RETURN public.get_my_billing_company();

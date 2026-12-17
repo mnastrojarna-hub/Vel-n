@@ -67,5 +67,7 @@ const Map<String, Map<String, String>> translationsExt79BankFr = {
     'shopVoucherInUse': 'Ce bon attend déjà dans une autre commande non payée.',
     'shopSlevomatNotAllowed': 'Les codes Slevomat ne sont pas utilisables dans la boutique.',
     'shopCodeBelowMin': 'La commande n’atteint pas le montant minimum pour ce code.',
+    'subIPayApp': 'Tu paies chaque mois par carte (prélèvement automatique) ou une fois par an {pct} % moins cher — par carte ou virement.',
+    'subIPayCryptoApp': 'Tu paies chaque mois par carte (prélèvement automatique) ou une fois par an {pct} % moins cher — par carte, cryptomonnaie ou virement.',
   },
 };

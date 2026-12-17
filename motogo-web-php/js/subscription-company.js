@@ -49,18 +49,11 @@
       if (d.dic && !/^[A-Z0-9-]{4,20}$/.test(d.dic)) return { error: t('co_err_dic') };
       return { data: d };
     },
-    /* Promise<true | text chyby>; server prázdnou hodnotou údaj nepřepíše → smazané pole = nejdřív p_clear */
+    /* Promise<true | text chyby>; server zapíše všechny čtyři údaje (prázdné pole = údaj smazat) */
     save: function (r) {
       if (!r || r.skip) return Promise.resolve(true);
-      var call = function (args) { return w.sb.rpc('set_my_billing_company', args).then(function (x) { return !!(x && !x.error && x.data && x.data.success); }, function () { return false; }); };
-      if (r.clear) return call({ p_clear: true }).then(function (ok) { return ok || t('co_err_save'); });
-      var d = r.data, lost = cur && cur.has_company && F.some(function (f) { return cur[f[0]] && !d[f[0]]; });
-      var first = lost ? call({ p_clear: true }) : Promise.resolve(true);
-      return first.then(function (ok) {
-        if (!ok) return t('co_err_save');
-        return call({ p_company_name: d.company_name || null, p_ico: d.ico || null, p_dic: d.dic || null, p_company_address: d.company_address || null })
-          .then(function (ok2) { return ok2 || t('co_err_save'); });
-      });
+      var args = r.clear ? { p_clear: true } : { p_company_name: r.data.company_name || null, p_ico: r.data.ico || null, p_dic: r.data.dic || null, p_company_address: r.data.company_address || null };
+      return w.sb.rpc('set_my_billing_company', args).then(function (x) { return !!(x && !x.error && x.data && x.data.success) || t('co_err_save'); }, function () { return t('co_err_save'); });
     }
   };
 })(window);

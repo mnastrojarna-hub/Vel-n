@@ -67,5 +67,7 @@ const Map<String, Map<String, String>> translationsExt79BankDe = {
     'shopVoucherInUse': 'Dieser Gutschein wartet schon in einer anderen unbezahlten Bestellung.',
     'shopSlevomatNotAllowed': 'Slevomat-Codes können im E-Shop nicht verwendet werden.',
     'shopCodeBelowMin': 'Die Bestellung erreicht nicht den Mindestbetrag für diesen Code.',
+    'subIPayApp': 'Du zahlst monatlich per Karte (automatisch abgebucht) oder jährlich auf einmal {pct} % günstiger — per Karte oder Überweisung.',
+    'subIPayCryptoApp': 'Du zahlst monatlich per Karte (automatisch abgebucht) oder jährlich auf einmal {pct} % günstiger — per Karte, Kryptowährung oder Überweisung.',
   },
 };

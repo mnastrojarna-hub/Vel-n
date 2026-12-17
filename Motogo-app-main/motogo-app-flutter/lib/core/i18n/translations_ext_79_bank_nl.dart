@@ -67,5 +67,7 @@ const Map<String, Map<String, String>> translationsExt79BankNl = {
     'shopVoucherInUse': 'Deze bon staat al in een andere onbetaalde bestelling.',
     'shopSlevomatNotAllowed': 'Slevomat-codes kun je niet in de webshop gebruiken.',
     'shopCodeBelowMin': 'De bestelling haalt het minimumbedrag voor deze code niet.',
+    'subIPayApp': 'Je betaalt maandelijks met je kaart (automatisch afgeschreven) of jaarlijks in één keer {pct} % goedkoper — met kaart of overschrijving.',
+    'subIPayCryptoApp': 'Je betaalt maandelijks met je kaart (automatisch afgeschreven) of jaarlijks in één keer {pct} % goedkoper — met kaart, crypto of overschrijving.',
   },
 };

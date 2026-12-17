@@ -67,5 +67,7 @@ const Map<String, Map<String, String>> translationsExt79BankCs = {
     'shopVoucherInUse': 'Tento poukaz už čeká v jiné nezaplacené objednávce.',
     'shopSlevomatNotAllowed': 'Kódy ze Slevomatu v e-shopu použít nejdou.',
     'shopCodeBelowMin': 'Objednávka nedosahuje minimální částky pro tento kód.',
+    'subIPayApp': 'Platíš měsíčně kartou (strhává se sama), nebo ročně najednou o {pct} % levněji — kartou nebo převodem.',
+    'subIPayCryptoApp': 'Platíš měsíčně kartou (strhává se sama), nebo ročně najednou o {pct} % levněji — kartou, kryptoměnou nebo převodem.',
   },
 };
