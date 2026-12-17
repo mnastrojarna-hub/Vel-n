@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { isGearBooking } from '../../lib/bookingKind'
 import { gearStatusMessage } from './gearMessages'
+import { loadChainRefundCap } from './swapRefundCap'
 
 export const MSG_TEMPLATES = {
   reserved: (b) => `Vaše rezervace motorky ${b.motorcycles?.model || ''} (${new Date(b.start_date).toLocaleDateString('cs-CZ')} – ${new Date(b.end_date).toLocaleDateString('cs-CZ')}) byla potvrzena. Smlouvu a fakturu najdete v sekci Dokumenty.`,
@@ -74,6 +75,12 @@ export async function cancelBookingFromVelin(booking, reasonText, sourceCode, op
     refundAmount = Math.min(total, Math.max(0, Math.round(Number(opts.refundAmount))))
   }
   if (wasPaid && opts.noRefund === true) refundAmount = 0
+  // Výměna motorky: z plateb této části lze vrátit nejvýš to, co nedrží navazující části (jako server,
+  // process-refund/chain.ts) — záznam storna i mail pak nesou skutečnou částku. Mimo řetěz null = beze změny.
+  if (wasPaid && refundAmount > 0) {
+    const chainCap = await loadChainRefundCap(booking.id)
+    if (chainCap?.limited) refundAmount = Math.min(refundAmount, chainCap.remaining)
+  }
   const refundPercent = wasPaid && total > 0 ? Math.round(refundAmount / total * 100) : 0
   const isFull = wasPaid && refundAmount >= total
   // Vratka 0 (storno bez vratky): peníze zůstávají u nás — žádný Stripe refund,

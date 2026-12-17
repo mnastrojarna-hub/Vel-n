@@ -13,6 +13,8 @@ import { findFeeExtra, feeAmount } from './DetailTabSections'
 import { latePickupDiscount, kioskReleaseGate, LATE_PICKUP_KIOSK_HINT, fmtPragueDateTime, isLegacyNoPickupTime } from '../../lib/latePickup'
 import { SELF_SERVICE_TYPE } from '../BranchHelpers'
 import { useSaveErrorReveal } from './useSaveErrorReveal'
+import { edgeErrorDetail } from './bookingMessageHelpers'
+import { isChainReserved, CHAIN_RESERVED_TEXT } from './swapRefundCap'
 
 export default function BookingModifyModal({ booking, onClose, onSaved }) {
   const origStart = toDate(booking.start_date)
@@ -386,7 +388,10 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
           })
           if (rfe || rfd?.success !== true) {
             console.warn('[BookingModify] refund failed:', rfe?.message || rfd?.error)
-            window.alert('Úprava je uložená, ale vratka se nepodařila (' + (rfe?.message || rfd?.error || 'chyba') + '). Vyřiďte vrácení ručně z detailu rezervace.')
+            // text chyby ze serveru (např. výměna motorky: platby kryjí navazující část) místo obecného „non-2xx“
+            const why = rfe ? await edgeErrorDetail(rfe) : (rfd?.error || 'chyba')
+            window.alert(isChainReserved(why) || rfd?.code === 'chain_reserved' ? 'Úprava je uložená, vratka se neprovedla: ' + CHAIN_RESERVED_TEXT
+              : 'Úprava je uložená, ale vratka se nepodařila (' + why + '). Vyřiďte vrácení ručně z detailu rezervace.')
           } else if (rfd?.fio_sent === true) {
             window.alert('Vratka ' + refundAmount.toLocaleString('cs-CZ') + ' Kč byla odeslána AUTOMATICKY převodem přes Fio API (dávka ' + (rfd?.fio_instruction_id || '—') + '). Dobropis je vystaven — není potřeba nic posílat ručně.')
           } else if (rfd?.manual === true) {

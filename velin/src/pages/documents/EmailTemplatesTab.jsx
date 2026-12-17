@@ -11,7 +11,7 @@ import { GOOGLE_REVIEW_URL_DEFAULT, googleOnlyReviewLinks } from '../../lib/revi
 // Výpůjčka výbavy (rezervace bez motorky): metadata + ukázkové proměnné gear šablon
 import { GEAR_CATEGORY, gearTemplateMeta, sampleVarsFor } from './gearEmailTemplates'
 // Předplatné (P6): metadata + ukázkové proměnné šablon subscription_*
-import { SUBSCRIPTION_CATEGORY, subscriptionTemplateMeta, subscriptionSampleVars } from './subscriptionEmailTemplates'
+import { SUBSCRIPTION_CATEGORY, subscriptionTemplateMeta, subscriptionSampleVars, templateDisplayName } from './subscriptionEmailTemplates'
 import { loadCompanyInfo, currentIssuer, companyDocVars, formatIban, registerFooterLine } from '../../lib/company'
 
 const SAMPLE_VARS = {
@@ -325,7 +325,7 @@ export default function EmailTemplatesTab() {
     if (filters.channels?.length > 0 && !filters.channels.includes(chan)) return false
     if (filters.search) {
       const s = filters.search.toLowerCase()
-      if (!(t.name || '').toLowerCase().includes(s) && !(t.slug || '').toLowerCase().includes(s) && !(t.description || '').toLowerCase().includes(s) && !(meta.info || '').toLowerCase().includes(s)) return false
+      if (!templateDisplayName(t).toLowerCase().includes(s) && !(t.name || '').toLowerCase().includes(s) && !(t.slug || '').toLowerCase().includes(s) && !(t.description || '').toLowerCase().includes(s) && !(meta.info || '').toLowerCase().includes(s)) return false
     }
     return true
   })
@@ -447,7 +447,7 @@ function TemplateCard({ template, onEdit }) {
     <Card>
       {/* < 1024 px: název nad štítky (vedle sebe by se název smáčkl do úzkého sloupce) */}
       <div className="flex flex-col items-start gap-1 lg:flex-row lg:items-center lg:justify-between lg:gap-0 mb-1">
-        <h4 className="font-extrabold text-sm" style={{ color: '#0f1a14' }}>{template.name}</h4>
+        <h4 className="font-extrabold text-sm" style={{ color: '#0f1a14' }}>{templateDisplayName(template)}</h4>
         <div className="flex items-center gap-1 flex-wrap">
           <Badge label={chanDef.label} color={chanDef.color} bg={chanDef.bg} />
           <Badge label={catDef.label} color={catDef.color} bg={catDef.bg} />
@@ -518,7 +518,7 @@ function SentEmailsTable({ emails }) {
 }
 
 function EditEmailTemplateModal({ template, onClose, onSaved, isNew = false }) {
-  const [name, setName] = useState(template.name || '')
+  const [name, setName] = useState(isNew ? (template.name || '') : templateDisplayName(template))
   const [slug, setSlug] = useState(template.slug || '')
   const [subject, setSubject] = useState(template.subject || '')
   const [bodyHtml, setBodyHtml] = useState(template.body_html || '')
@@ -645,7 +645,7 @@ function EditEmailTemplateModal({ template, onClose, onSaved, isNew = false }) {
   }
 
   return (
-    <Modal open title={isNew ? 'Nová e-mailová šablona' : `Upravit: ${template.name}`} onClose={onClose} wide>
+    <Modal open title={isNew ? 'Nová e-mailová šablona' : `Upravit: ${templateDisplayName(template)}`} onClose={onClose} wide>
       {/* Info panel */}
       <div className="rounded-btn max-lg:rounded-2xl mb-4" style={{ padding: '12px 14px', background: '#f8faf9', border: '1px solid #d4e8e0' }}>
         <div className="text-sm mb-1" style={{ color: '#374151', lineHeight: 1.6 }}>{meta.info}</div>
