@@ -7,7 +7,7 @@ const Map<String, Map<String, String>> translationsExt71SubNlA = {
     'subHow_sub_pause': 'Kies data vanaf {date} of ga verder tegen de normale prijs.',
     'subWhy_sub_pause_between': 'Tussen huren met het abonnement moet minstens {pause} dagen pauze zitten. Vroegst mogelijke datum: {next}.',
     'subHow_sub_pause_between': 'Verschuif de data naar {next} of later, of ga verder tegen de normale prijs.',
-    'subWhy_sub_max_future': 'Je hebt al het maximale aantal toekomstige abonnementshuren gepland.',
+    'subWhy_sub_max_future': 'Je hebt al het maximale aantal komende abonnementsreserveringen.',
     'subHow_sub_max_future': 'Een nieuwe maak je zodra er een is afgerond, of annuleer er een bij Reserveringen. Deze kun je ook tegen de normale prijs boeken.',
     'subWhy_sub_too_long': 'Je abonnement staat een huur van maximaal {max} dagen toe.',
     'subHow_sub_too_long': 'Kort in tot {max} dagen, betaal de extra dagen tegen de normale prijs of stap over op een hoger abonnement.',
@@ -115,7 +115,7 @@ const Map<String, Map<String, String>> translationsExt71SubNlA = {
     'subAnnualSaving': 'Je bespaart {price} ten opzichte van maandelijks betalen',
     'subParamMaxDays': 'Huur tot',
     'subParamPause': 'Pauze tussen huren',
-    'subParamFuture': 'Toekomstige huren tegelijk',
+    'subParamFuture': 'Komende reserveringen tegelijk',
     'subParamBranches': 'Vestigingen',
   },
 };

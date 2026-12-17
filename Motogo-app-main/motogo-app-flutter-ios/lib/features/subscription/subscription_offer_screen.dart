@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../../core/router.dart' show MotoGoBackNav, Routes;
+import 'sub_terms_text.dart';
 import 'sub_ui.dart';
 import 'subscription_models.dart';
 import 'subscription_provider.dart';
@@ -16,6 +17,14 @@ class SubCheckoutArgs {
   final String billing; // monthly | annual
   const SubCheckoutArgs(this.plan, this.billing);
 }
+
+/// „{n} dní“ ve správném tvaru (délka výpůjčky, pauza — čísla z Velína).
+String subDaysLabel(AppTranslations tr, int n) => '$n ${tr.daysWord(n)}';
+
+/// Přistavení tarifu: základní poplatek (je-li v tarifu) + sazba za km.
+String subDeliveryLabel(AppTranslations tr, SubPlan p) => p.deliveryBaseFee == null
+    ? tr.trArgs('subKmRate', {'rate': p.deliveryKmRate})
+    : tr.trArgs('subKmRateFee', {'fee': Money.czk(p.deliveryBaseFee!), 'rate': p.deliveryKmRate});
 
 /// Počet častých dotazů (`subFaqQ1..`, `subFaqA1..`).
 const kSubFaqCount = 8;
@@ -32,6 +41,12 @@ class SubscriptionOfferScreen extends ConsumerStatefulWidget {
 
 class _OfferState extends ConsumerState<SubscriptionOfferScreen> {
   String _billing = 'monthly';
+
+  @override
+  void initState() {
+    super.initState();
+    subRefreshOffer(ref, () => mounted);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -101,11 +116,14 @@ class _OfferState extends ConsumerState<SubscriptionOfferScreen> {
         ));
       }
     }
+    // Čísla v textech (období, lhůty, hodiny) z nabídky Velína, ne natvrdo.
+    final terms = offer ?? SubOffer.lastLoaded ?? SubOffer.empty;
+    final a = subTermArgs(offer: terms, and: tr.tr('subListAnd'), daysWord: tr.daysWord);
     children.addAll([
       _Fold(title: tr.tr('subHowTitle'), lines: [tr.tr('subHow1'), tr.tr('subHow2'), tr.tr('subHow3')]),
-      _Fold(title: tr.tr('subPauseTitle'), lines: [tr.tr('subPauseText')]),
+      _Fold(title: tr.tr('subPauseTitle'), lines: [tr.tr('subPauseText'), tr.trArgs('subPauseLate', a)]),
       _Fold(title: tr.tr('subGoodTitle'), lines: [
-        tr.tr('subGood1'),
+        tr.trArgs('subGood1', a),
         tr.tr('subGood2'),
         tr.tr('subGood3'),
         tr.tr('subGood4'),
@@ -113,7 +131,10 @@ class _OfferState extends ConsumerState<SubscriptionOfferScreen> {
       ]),
       _Fold(
         title: tr.tr('subFaqTitle'),
-        lines: [for (var i = 1; i <= kSubFaqCount; i++) '${tr.tr('subFaqQ$i')}\n${tr.tr('subFaqA$i')}'],
+        lines: [
+          for (var i = 1; i <= kSubFaqCount; i++)
+            '${tr.tr('subFaqQ$i')}\n${subFaqAnswer(i, terms, tr.trArgs, a, money: Money.czk)}',
+        ],
       ),
     ]);
     return SubScaffold(title: tr.tr('subOfferTitle'), onBack: back, onRefresh: refresh, children: children);
@@ -133,7 +154,7 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tr = t(context);
     final annual = billing == 'annual';
-    final branches = plan.staffedBranches ? tr.tr('subBranchesStaffed') : tr.tr('subBranchesAll');
+    final branches = tr.tr(subBranchesKey(plan.staffedBranches));
     return SubCard(
       key: ValueKey('sub-plan-${plan.code}'),
       highlight: highlight,
@@ -146,11 +167,11 @@ class _PlanCard extends StatelessWidget {
         if (annual && plan.annualSaving > 0)
           SubText.meta(tr.trArgs('subAnnualSaving', {'price': Money.czk(plan.annualSaving)})),
         const SizedBox(height: 8),
-        SubRow(tr.tr('subParamMaxDays'), tr.trArgs('subDaysN', {'n': plan.maxRentalDays})),
-        SubRow(tr.tr('subParamPause'), tr.trArgs('subDaysN', {'n': plan.pauseDays})),
+        SubRow(tr.tr('subParamMaxDays'), subDaysLabel(tr, plan.maxRentalDays)),
+        SubRow(tr.tr('subParamPause'), subDaysLabel(tr, plan.pauseDays)),
         SubRow(tr.tr('subParamFuture'), '${plan.maxFutureBookings}'),
         SubRow(tr.tr('subParamBranches'), branches),
-        SubRow(tr.tr('subParamDelivery'), tr.trArgs('subKmRate', {'rate': plan.deliveryKmRate})),
+        SubRow(tr.tr('subParamDelivery'), subDeliveryLabel(tr, plan)),
         SubRow(tr.tr('subParamGear'), tr.tr('subGearIncluded')),
         if (freeCancel) SubRow(tr.tr('subParamCancel'), tr.tr('subCancelFree')),
         const SizedBox(height: 10),

@@ -7,7 +7,7 @@ const Map<String, Map<String, String>> translationsExt71SubUkA = {
     'subHow_sub_pause': 'Обери дати з {date} або продовж за звичайною ціною.',
     'subWhy_sub_pause_between': 'Між орендами за передплатою має бути щонайменше {pause} днів перерви. Найближча можлива дата: {next}.',
     'subHow_sub_pause_between': 'Перенеси дати на {next} або пізніше, чи продовж за звичайною ціною.',
-    'subWhy_sub_max_future': 'У тебе вже заплановано максимальну кількість майбутніх оренд за передплатою.',
+    'subWhy_sub_max_future': 'У тебе вже максимальна кількість майбутніх бронювань за передплатою.',
     'subHow_sub_max_future': 'Нову створиш, щойно одна з них завершиться, або скасуй якусь у Бронюваннях. Цю можна забронювати й за звичайною ціною.',
     'subWhy_sub_too_long': 'Твоя передплата дозволяє оренду до {max} днів.',
     'subHow_sub_too_long': 'Скороти до {max} днів, доплати додаткові дні за звичайною ціною або перейди на вищий план.',
@@ -115,7 +115,7 @@ const Map<String, Map<String, String>> translationsExt71SubUkA = {
     'subAnnualSaving': 'Заощаджуєш {price} порівняно з щомісячною оплатою',
     'subParamMaxDays': 'Оренда до',
     'subParamPause': 'Перерва між орендами',
-    'subParamFuture': 'Майбутніх оренд одночасно',
+    'subParamFuture': 'Майбутніх бронювань одночасно',
     'subParamBranches': 'Філії',
   },
 };

@@ -7,7 +7,7 @@ const Map<String, Map<String, String>> translationsExt71SubCsA = {
     'subHow_sub_pause': 'Vyber termín od {date}, nebo pokračuj za běžnou cenu.',
     'subWhy_sub_pause_between': 'Mezi výpůjčkami z předplatného musí být pauza aspoň {pause} dní. Nejbližší možný termín je {next}.',
     'subHow_sub_pause_between': 'Posuň termín na {next} nebo později, nebo pokračuj za běžnou cenu.',
-    'subWhy_sub_max_future': 'Už máš naplánovaný nejvyšší povolený počet budoucích výpůjček z předplatného.',
+    'subWhy_sub_max_future': 'Už máš nejvyšší povolený počet nadcházejících rezervací z předplatného.',
     'subHow_sub_max_future': 'Další vytvoříš, až se některá dokončí, nebo některou zruš v Rezervacích. Tuhle můžeš mít i za běžnou cenu.',
     'subWhy_sub_too_long': 'Tvůj tarif dovoluje výpůjčku nejvýše na {max} dní.',
     'subHow_sub_too_long': 'Zkrať termín na {max} dní, doplať dny navíc za běžnou cenu, nebo přejdi na vyšší tarif.',
@@ -115,7 +115,7 @@ const Map<String, Map<String, String>> translationsExt71SubCsA = {
     'subAnnualSaving': 'Ušetříš {price} oproti měsíčním platbám',
     'subParamMaxDays': 'Výpůjčka nejvýše',
     'subParamPause': 'Pauza mezi výpůjčkami',
-    'subParamFuture': 'Budoucích výpůjček najednou',
+    'subParamFuture': 'Nadcházejících rezervací najednou',
     'subParamBranches': 'Pobočky',
   },
 };
