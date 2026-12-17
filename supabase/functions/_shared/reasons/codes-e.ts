@@ -1,6 +1,7 @@
 // ===== _shared/reasons/codes-e.ts — kód odmítnutí → [rodina textu pro zákazníka, text pro obsluhu] =====
 // Slevové kódy a dárkové poukazy při koupi předplatného + zrušení nezaplacené koupě zákazníkem (2026-12-17).
 export const CODES_E: Record<string, [string, string]> = {
+  'bank_not_allowed': ['unavailable', 'Platba QR kódem / převodem není pro tento kanál zapnutá (appka: přepínač bank_payments_app[_ios] a jednotná lhůta ve Velínu → Finance → Banka; bez SQL 20261219 appka převod nemá). Zákazník zvolí jiný způsob platby.'],
   'cancel_unsupported': ['unavailable', 'Zákazník chtěl zrušit nezaplacenou koupi předplatného, ale databáze to ještě neumí (SQL 20261218d není nasazené). Koupi zrušte ve Velínu → Předplatné → Zrušit.'],
   'code_exhausted': ['promo_used', 'Slevový kód už vyčerpal povolený počet použití (promo_codes.max_uses).'],
   'code_expired': ['promo_expired', 'Platnost slevového kódu skončila (promo_codes.valid_to).'],

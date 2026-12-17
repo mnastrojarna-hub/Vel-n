@@ -10,6 +10,7 @@ import { subOrderCardCheckout } from '../process-payment/sub-order-card.ts'
 import { settleStoredSession, type StripeCheckoutLike } from '../process-payment/checkout-guard.ts'
 import { getOrCreateStripeCustomer, stripe } from '../process-payment/stripe-customer.ts'
 import { subOrderOutcome } from '../_shared/subscription/orders.ts'
+import { bankAllowed, loadPayCaps, paySource } from '../_shared/pay-hold.ts'
 import type { Ctx } from './index.ts'
 
 const METHODS = new Set(['bank', 'crypto', 'card'])
@@ -17,6 +18,12 @@ const METHODS = new Set(['bank', 'crypto', 'card'])
 export async function orderCheckout(ctx: Ctx, subId: string, purpose: string, plan: string | null, method: string, extra: Row): Promise<Response> {
   const { sb, body, lang, user } = ctx
   if (!METHODS.has(method)) return json({ success: false, error: 'invalid_input' }, 400)
+  const source = paySource(body.source)
+  // Sjednocení plateb (SQL 20261219a): převod z appky jen když ho server pro kanál ohlásí (bez SQL = appka bez převodu)
+  if (method === 'bank' && source !== 'web'
+      && !bankAllowed(await loadPayCaps(sb, source), source, purpose === 'annual' ? 'subscription_annual' : 'subscription_payment')) {
+    return json({ ...extra, success: false, error: 'bank_not_allowed' }, 409)
+  }
   let r = await rpc(sb, 'subscription_create_order', { p_id: subId, p_purpose: purpose, p_plan: plan, p_payment_method: method })
   // SQL před P13 znalo jen bank / crypto → objednávku založit jako převod a způsob přepsat na kartu při platbě
   if (method === 'card' && !r.error && r.data?.success === false && r.data.error === 'invalid_input') {
@@ -29,7 +36,6 @@ export async function orderCheckout(ctx: Ctx, subId: string, purpose: string, pl
   const { data: o } = await sb.from('shop_orders').select('*').eq('id', d.order_id).maybeSingle()
   if (!o) return json({ success: false, error: 'order_not_found' }, 500)
   const origin = String(body.origin || '')
-  const source = String(body.source || 'web')
   const tail = { purpose, pay_method: method, order_id: o.id, order_number: d.order_number, amount: d.amount, reused_order: d.reused === true }
   let res: Response
   if (method === 'card') {
@@ -42,7 +48,7 @@ export async function orderCheckout(ctx: Ctx, subId: string, purpose: string, pl
     if (method === 'bank') {
       await cancelPendingCryptoOrder(sb, String(o.id))
       res = await bankProductCheckout(sb, { orderId: String(o.id), total: Number(o.total), locale: lang, origin,
-        customerEmail: String(o.customer_email || user.email || ''), customerName: String(o.customer_name || '') })
+        customerEmail: String(o.customer_email || user.email || ''), customerName: String(o.customer_name || ''), source })
     } else {
       await cancelPendingBankOrder(sb, String(o.id))
       res = source === 'web'

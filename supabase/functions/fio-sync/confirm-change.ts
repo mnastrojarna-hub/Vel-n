@@ -47,7 +47,7 @@ export async function handleChange(ctx: Ctx, p: Tx, r: Row, o: PairOpts): Promis
       return { ...base, status: 'needs_review', reason: 'request_cancelled', note: 'doplatek ke zrušenému požadavku — provést, nebo vrátit' }
     }
     if (lapsed) {
-      await notifyReview(env, p, 'doplatek úpravy po lhůtě', `Doplatek za úpravu rezervace <strong>${bn}</strong> dorazil až po lhůtě 60 minut. Úprava se NEprovedla. Spárujte platbu s požadavkem („Přesto provést“) — proveditelnost se ověří znovu —, nebo ji vraťte.`)
+      await notifyReview(env, p, 'doplatek úpravy po lhůtě', `Doplatek za úpravu rezervace <strong>${bn}</strong> dorazil až po vypršení lhůty na zaplacení. Úprava se NEprovedla. Spárujte platbu s požadavkem („Přesto provést“) — proveditelnost se ověří znovu —, nebo ji vraťte.`)
       return { ...base, status: 'needs_review', reason: 'request_expired', note: 'doplatek po lhůtě — provést, nebo vrátit' }
     }
   }
