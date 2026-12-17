@@ -88,7 +88,7 @@ SELECT pg_temp.t('T3 nedokoncena-beh', (public.send_abandoned_booking_emails()->
 SELECT pg_temp.t('T3 nedokoncena-appka', abandoned_email_sent_at IS NOT NULL) FROM bookings WHERE id = :W;
 SELECT pg_temp.t('T3 nedokoncena-odkaz', count(*) = 1, max(body->>'pay_url') || ' · expires_at ' || max(body->>'expires_at'))
   FROM _calls WHERE url LIKE '%/send-booking-email' AND body->>'type' = 'booking_abandoned' AND body->>'source' = 'app'
-   AND body->>'pay_url' = 'https://motogo24.cz/app/reservations?pay=ee89a2cd-c87c-b543-9501-1b37aa8855bc' AND body->>'expires_at' IS NOT NULL;
+   AND body->>'pay_url' = 'https://www.motogo24.cz/app/reservations?pay=ee89a2cd-c87c-b543-9501-1b37aa8855bc' AND body->>'expires_at' IS NOT NULL;
 SELECT pg_temp.t('T3 nedokoncena-web-beze-zmeny', count(*) = 0) FROM _calls WHERE body->>'type' = 'booking_abandoned' AND body->>'source' = 'web' AND body->>'pay_url' LIKE '%/app/%';
 -- QR pro appku: nové okno od volby QR, VS přidělen, kanál qr
 SELECT pg_temp.t('T3 qr-appka', (r->>'success') = 'true' AND (r->>'hold_minutes') = '180' AND (r->>'due_hours') = '3' AND (r->>'vs') ~ '^[0-9]+$'

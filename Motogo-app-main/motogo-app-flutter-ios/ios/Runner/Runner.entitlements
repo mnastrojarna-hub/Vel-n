@@ -16,10 +16,12 @@
 		<string>merchant.cz.motogo24.rental</string>
 	</array>
 
-	<!-- Universal linky https://motogo24.cz/app (zrcadlí Android App Links) -->
+	<!-- Universal linky https://motogo24.cz/app i https://www.motogo24.cz/app (zrcadlí Android App Links;
+	     hosting přesměruje adresu bez www na www, odkazy z e-mailů proto míří na www) -->
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:motogo24.cz</string>
+		<string>applinks:www.motogo24.cz</string>
 	</array>
 </dict>
 </plist>

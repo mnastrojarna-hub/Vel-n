@@ -36,3 +36,35 @@ UPDATE cms_variables SET value = to_jsonb('Platíte QR kódem / bankovním přev
 UPDATE cms_variables SET value = to_jsonb('Vyplň údaje k doručení a pokračuj k platbě.'::text),
        translations = '{}'::jsonb, updated_at = now()
  WHERE key = 'web.layout.checkout.intro' AND jsonb_typeof(value) = 'string' AND md5(value #>> '{}') IN ('7b965963c082eea369d2b4314122d6a6');
+
+-- ---------------------------------------------------------------------
+-- E-mailové šablony (email_templates): „4 hodiny“ napevno → proměnná lhůty, kterou edge plní vždy
+-- (qr-payment: {{hold}} = „3 hodin“ v tvaru po předložce „do“; send-booking-email u nedokončené rezervace:
+-- {{hold_span}} = „3 hodiny“). Znění šablon v živé DB se může lišit od migrací (Velín je upravuje),
+-- proto náhrada jen známých obratů na místě; co se změnilo, vypíše NOTICE — zkontrolovat ve Velínu →
+-- E-mailové šablony. Uložené překlady změněných šablon se smažou (send-email je přeloží znovu při odeslání).
+-- POZOR na pořadí: nasadit SPOLU s nastavením lhůty 180 min (dřív je „4 hodiny“ pravda, edge ho doplní taky).
+DO $tpl$
+DECLARE r record; v_new text;
+BEGIN
+  FOR r IN SELECT slug, body_html FROM email_templates
+            WHERE slug IN ('booking_qr_payment', 'booking_qr_payment_gear', 'booking_qr_payment_surcharge')
+  LOOP
+    v_new := regexp_replace(r.body_html, 'do 4 hodin\M', 'do {{hold}}', 'g');
+    IF v_new IS DISTINCT FROM r.body_html THEN
+      UPDATE email_templates SET body_html = v_new, body_translations = '{}'::jsonb WHERE slug = r.slug;
+      RAISE NOTICE 'šablona % — lhůta nahrazena {{hold}}', r.slug;
+    END IF;
+  END LOOP;
+  FOR r IN SELECT slug, body_html FROM email_templates
+            WHERE slug IN ('booking_abandoned', 'booking_abandoned_full', 'web_booking_abandoned',
+                           'web_booking_abandoned_full', 'gear_booking_abandoned')
+  LOOP
+    v_new := regexp_replace(r.body_html, '\m4 hodiny\M', '{{hold_span}}', 'g');
+    IF v_new IS DISTINCT FROM r.body_html THEN
+      UPDATE email_templates SET body_html = v_new, body_translations = '{}'::jsonb WHERE slug = r.slug;
+      RAISE NOTICE 'šablona % — lhůta nahrazena {{hold_span}}', r.slug;
+    END IF;
+    IF v_new ~ '\m4 hodin' THEN RAISE NOTICE 'šablona % — zůstal jiný tvar „4 hodin…“, upravit ručně', r.slug; END IF;
+  END LOOP;
+END $tpl$;

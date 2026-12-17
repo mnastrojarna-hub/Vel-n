@@ -4,7 +4,7 @@
 -- NÁVRH. Vyžaduje 20261219a + b. Celé znění funkce = dnešní znění (20261023c) s úpravami:
 --   1) větev AB bere i rezervace z appky, ale JEN s vyžádaným oknem na zaplacení (pay_hold_until) — tedy
 --      jen z nové appky při zapnutém kanálu; nikdy ne rezervaci čekající na převod / krypto;
---   2) odkaz „Dokončit“ u rezervace z appky = https://motogo24.cz/app/reservations?pay=<id> (v appce už
+--   2) odkaz „Dokončit“ u rezervace z appky = https://www.motogo24.cz/app/reservations?pay=<id> (v appce už
 --      dnes existuje přesměrování /app/… → stejná obrazovka; web potřebuje stránku /app/* — WEB_SPEC);
 --   3) do těla mailu navíc booking_kind a expires_at (text lhůty má edge skládat z expires_at);
 --   4) doplněn SET search_path (funkce ho neměla).
@@ -26,7 +26,7 @@ DECLARE
   v_pay_url     text;
   v_docs_url    text;
   v_site_url    text := 'https://www.motogo24.cz';
-  v_app_url     text := 'https://motogo24.cz/app/reservations';   -- App Link (Android) / stránka webu s návodem
+  v_app_url     text := 'https://www.motogo24.cz/app/reservations';   -- App Link (Android) / stránka webu s návodem
 BEGIN
   SELECT value #>> '{}' INTO v_url FROM app_settings WHERE key = 'supabase_url';
   SELECT value #>> '{}' INTO v_key FROM app_settings WHERE key = 'service_role_key';

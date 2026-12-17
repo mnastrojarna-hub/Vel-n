@@ -1176,7 +1176,7 @@ serve(async (req) => {
     // Stejné cíle, jaké plní cron send_abandoned_booking_emails.
     if ((type === 'booking_abandoned' || type === 'booking_abandoned_full') && !vars.pay_url && booking_id) {
       // rezervace z appky se dokončuje v appce (App Link; web má pro tuhle cestu stránku s návodem)
-      vars.pay_url = source === 'app' ? `https://motogo24.cz/app/reservations?pay=${booking_id}`
+      vars.pay_url = source === 'app' ? `https://www.motogo24.cz/app/reservations?pay=${booking_id}`
         : `${siteForLang(custLang)}/rezervace?resume=${booking_id}`
     }
     // 2026-12-19: jak dlouho rezervace na platbu čeká — ze serveru (SQL 20261219a, jednotná lhůta);
