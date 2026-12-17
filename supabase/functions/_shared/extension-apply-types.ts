@@ -28,6 +28,9 @@ export type ApplyArgs = {
   srv?: string | null
   /** skutečně zaplaceno (Kč) — u dorovnání 15, u odpuštění 0 */
   paidCzk: number | null
+  /** celá částka potvrzené platby (Kč), když z ní část změny nejde oddělit (`paidCzk` null — platba
+   *  s přibalenou objednávkou e-shopu): předplatné si doplatek dopočítá samo a ověří, že ho platba kryje */
+  totalCzk?: number | null
   /** identita platby pro deduplikaci (PI id / session id / waive:…) */
   payRef: string | null
   /** D1: +r dorovnání na 15 Kč, −r odpuštěný doplatek do 1 Kč, |r| < 1 platba v celých Kč, jinak 0 */

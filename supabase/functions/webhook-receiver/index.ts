@@ -113,7 +113,7 @@ async function finishPaidChange(
   let res: ApplyResult
   try {
     res = await applyPaidExtension(supabase, { bookingId: a.bookingId, chg: a.chg, srv: a.srv ?? null, paidCzk: a.paidCzk, payRef: a.payRef,
-      rounding: a.rounding, since: a.since, via: 'webhook' })
+      totalCzk: a.failCzk != null && a.failCzk > 0 ? a.failCzk : null, rounding: a.rounding, since: a.since, via: 'webhook' })
   } catch (e) {
     res = { state: 'retry', code: 'apply_exception', detail: (e as Error).message }
   }

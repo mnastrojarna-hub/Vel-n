@@ -63,7 +63,15 @@ export async function applySubChange(sb: Sb, args: ApplyArgs, sc: SubChange): Pr
   const bookingId = args.bookingId
   const r = round2(Number(args.rounding || 0))
   // odpuštěný doplatek do 1 Kč (r < 0) se počítá jako zaplacený; dorovnání na minimum karty (r > 0) SQL nepotřebuje
-  const paid = round2(Math.max(Number(args.paidCzk ?? 0) - Math.max(r, 0), r < 0 ? -r : 0))
+  let paid = round2(Math.max(Number(args.paidCzk ?? 0) - Math.max(r, 0), r < 0 ? -r : 0))
+  // Část platby připadající na změnu nejde z platby přečíst (`paidCzk` null — např. doplatek zaplacený jednou platbou
+  // s objednávkou e-shopu). Zákazník ZAPLATIL → změnu musí dostat: doplatek spočítá server znovu (dry-run) a platí
+  // jako zaplacený, pokud ho celá potvrzená platba kryje. Vratka jen když částku platby opravdu nejde s doplatkem spárovat.
+  if (args.paidCzk == null && r === 0) {
+    const m = await matchUnknownPaid(sb, bookingId, sc, args)
+    if ('out' in m) return m.out
+    paid = m.paid
+  }
   const { fn, args: p } = subRpcArgs(bookingId, sc, false, paid, args.payRef || null)
   let data: Record<string, unknown> | null = null
   let error: { code?: string; message?: string } | null = null
@@ -80,6 +88,9 @@ export async function applySubChange(sb: Sb, args: ApplyArgs, sc: SubChange): Pr
       : { state: 'retry', code: isMissingFunction(error) ? 'sub_change_unavailable' : 'apply_failed', detail: error.message }
   } else if (!data || typeof data !== 'object') {
     out = { state: 'retry', code: 'apply_failed', detail: 'empty rpc result' }
+  } else if (data.success === true && data.payment_required === true && data.already !== true && data.already_applied !== true && !data.new_booking_id && data.new_total == null) {
+    // RPC jen nacenilo (nic nezapsalo) — nesmí se počítat jako provedená změna; rozhodne obsluha (bez automatické vratky)
+    out = { state: 'failed', code: 'change_failed', reason: 'payment_required', manual: true }
   } else if (data.success === true) {
     const total = Number(data.new_total)
     const nb = typeof data.new_booking_id === 'string' && data.new_booking_id !== bookingId ? data.new_booking_id : undefined
@@ -94,4 +105,41 @@ export async function applySubChange(sb: Sb, args: ApplyArgs, sc: SubChange): Pr
     { booking_id: bookingId, sub_change: sc, paid_czk: args.paidCzk, rounding: r, payment_ref: args.payRef, state: out.state, rpc_result: data },
     error?.message || (!ok && data ? String(data.error || '') : null))
   return out
+}
+
+/** `paidCzk` neznámé: doplatek z dry-runu (service role) + kontrola, že ho celá platba kryje.
+ *  Neznámá i celá částka → obsluha (bez automatické vratky); platba doplatek nekryje → odmítnutí (vratka). */
+async function matchUnknownPaid(sb: Sb, bookingId: string, sc: SubChange, args: ApplyArgs): Promise<{ paid: number } | { out: ApplyResult }> {
+  const fail = async (out: ApplyResult, note: string, extra: Record<string, unknown> = {}) => {
+    await logDebug(sb, 'sub_extra_apply_failed', 'error', { booking_id: bookingId, sub_change: sc, paid_czk: null, total_czk: args.totalCzk ?? null,
+      payment_ref: args.payRef, state: out.state, ...extra }, note)
+    return { out }
+  }
+  const { fn, args: p } = subRpcArgs(bookingId, sc, true)
+  let due: number | null = null
+  try {
+    const res = await sb.rpc(fn, p)
+    if (res.error) {
+      return await fail({ state: 'retry', code: isMissingFunction(res.error) ? 'sub_change_unavailable' : 'apply_failed', detail: res.error.message }, res.error.message)
+    }
+    const d = (res.data || null) as Record<string, unknown> | null
+    if (d && d.success !== true) {
+      const code = String(d.error || 'sub_change_failed')
+      return await fail(RETRY_CODES.has(code) ? { state: 'retry', code } : { state: 'failed', code: 'change_failed', reason: code }, code)
+    }
+    due = subDue(d)
+  } catch (e) {
+    return await fail({ state: 'retry', code: 'apply_failed', detail: (e as Error).message }, (e as Error).message)
+  }
+  if (due == null) return await fail({ state: 'retry', code: 'apply_failed', detail: 'dry-run without amount' }, 'dry-run without amount')
+  if (due <= 0) return { paid: 0 }
+  const total = args.totalCzk != null && Number.isFinite(Number(args.totalCzk)) ? round2(Number(args.totalCzk)) : null
+  if (total == null) {
+    return await fail({ state: 'failed', code: 'change_failed', reason: 'paid_amount_unknown', manual: true }, 'paid amount unknown', { due })
+  }
+  if (total < due - 0.5) {
+    return await fail({ state: 'failed', code: 'change_failed', reason: 'paid_mismatch' }, 'payment does not cover the surcharge', { due })
+  }
+  await logDebug(sb, 'sub_extra_paid_matched', 'ok', { booking_id: bookingId, sub_change: sc, due, total_czk: total, payment_ref: args.payRef })
+  return { paid: due }
 }
