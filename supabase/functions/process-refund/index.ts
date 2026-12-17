@@ -4,7 +4,7 @@
 // Body: { booking_id?, order_id?, amount?, reason? }
 // If amount is omitted, full refund is issued.
 
-import { loadSubBooking, manualCapCzk, subscriptionFloorCzk, subscriptionNothingPaid } from './sub-floor.ts'
+import { loadSubBooking, manualCapCzk, SUB_NOTHING_PAID, subCreditNoteSuffix, subscriptionFloorCzk, subscriptionNothingPaid } from './sub-floor.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import Stripe from 'https://esm.sh/stripe@14'
 import { authClassify, forbidden } from '../_shared/auth.ts'
@@ -32,6 +32,7 @@ import { NO_RETRY, respondRetryCovered, retriedLogicalRefund, type RetriedRefund
 import { refundedStatusMismatch } from './refunded-check.ts' // i6r1 (W3): 'refunded' ověřit proti vratkám storna
 import { paymentCurrencyOk } from '../_shared/currency.ts'
 import { customerManualCapCzk } from './manual-cap.ts'
+import { withReasons } from '../_shared/reasons/response.ts'
 import { chainAdjHaleru, chainHeldText, staffChainCapHaleru, type ChainAdj, type ChainHeld } from './chain.ts' // strop vratky přes řetěz výměny motorky
 // Krypto platby (K1 §6–7, SQL 20261214b4): ruční vratka ve stejné minci místo převodu; bez SQL nečinné (crypto-refund.ts)
 import { cryptoCapacityCzk, cryptoCreditNoteLine, cryptoOrderRefund, cryptoRefundSource, openCryptoRefund } from './crypto-refund.ts'
@@ -365,7 +366,7 @@ async function createCreditNoteForExistingRefund(
       type: 'credit_note',
       customer_id: bkRow.user_id,
       booking_id: bookingId,
-      items: [{ description: `Dobropis – ${reasonText} (${motoModel})`, qty: 1, unit_price: -refundedAmountCZK }],
+      items: [{ description: `Dobropis – ${reasonText} (${motoModel})${await subCreditNoteSuffix(supabase, bookingId)}`, qty: 1, unit_price: -refundedAmountCZK }],
       subtotal: -refundedAmountCZK,
       tax_amount: 0,
       total: -refundedAmountCZK,
@@ -1014,7 +1015,7 @@ async function manualBookingRefund(
       customer_id: bkFull?.user_id || null,
       booking_id,
       items: [{
-        description: `Dobropis – ${reasonText} (${motoModel})`,
+        description: `Dobropis – ${reasonText} (${motoModel})${await subCreditNoteSuffix(supabase, booking_id)}`,
         qty: 1,
         unit_price: -manAmount,
       }],
@@ -1235,7 +1236,9 @@ async function cardOfRefund(r: StripeRefundLike): Promise<{ brand: string | null
   return { brand: ch?.payment_method_details?.card?.brand || null, last4: ch?.payment_method_details?.card?.last4 || null }
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve((req: Request) => withReasons(req, serve, { fallback: 'refund_failed', cors: CORS, source: 'process-refund' }))
+
+async function serve(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS })
   }
@@ -1344,7 +1347,7 @@ Deno.serve(async (req: Request) => {
       // Výpůjčka potvrzená předplatným za 0 Kč, ke které nic nepřišlo → není co vracet (žádný dobropis z ceníku)
       if (await subscriptionNothingPaid(supabase, booking_id, await loadSubBooking(supabase, booking_id))) {
         await dlog('subscription_nothing_paid', 'info')
-        return new Response(JSON.stringify({ success: true, code: 'subscription_nothing_paid', amount: 0, refund_amount: 0, credit_note_id: null, no_refund: true }),
+        return new Response(JSON.stringify({ success: true, code: 'subscription_nothing_paid', amount: 0, refund_amount: 0, credit_note_id: null, no_refund: true, ...SUB_NOTHING_PAID }),
           { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } })
       }
       // Zákazník si total_price zapisuje sám (appka při úpravě) — nesmí být
@@ -2352,7 +2355,7 @@ Deno.serve(async (req: Request) => {
               try {
                 const fixed = await reconcileCreditNote(supabase, { cnId: cnId!, cnNumber, bookingId: booking_id,
                   currentTotal: Number(existingCn[0].total || 0), targetCzk: refundedAmountCZK,
-                  description: `Dobropis – ${reasonText} (${cnMotoModel})`, reasonText, notes: cnNotes,
+                  description: `Dobropis – ${reasonText} (${cnMotoModel})${await subCreditNoteSuffix(supabase, booking_id)}`, reasonText, notes: cnNotes,
                   issueDate: new Date().toISOString().slice(0, 10) })
                 if (fixed != null) await dlog('credit_note_reconciled', 'info', { credit_note_id: cnId, from: existingCn[0].total, to: -fixed })
               } catch (e) {
@@ -2371,7 +2374,7 @@ Deno.serve(async (req: Request) => {
               customer_id: bk.user_id,
               booking_id,
               items: [{
-                description: `Dobropis – ${reasonText} (${motoModel})`,
+                description: `Dobropis – ${reasonText} (${motoModel})${await subCreditNoteSuffix(supabase, booking_id)}`,
                 qty: 1,
                 unit_price: -refundedAmountCZK,
               }],
@@ -2597,10 +2600,10 @@ Deno.serve(async (req: Request) => {
     }
 
     return new Response(
-      JSON.stringify({ success: false, error: 'Refund failed: ' + (err as Error).message }),
+      JSON.stringify({ success: false, code: 'refund_failed', error: 'Refund failed: ' + (err as Error).message }),
       { status: 500, headers: { ...CORS, 'Content-Type': 'application/json' } }
     )
   } finally {
     if (cancelLockBooking) await releaseCancelLock(supabase, cancelLockBooking)
   }
-})
+}

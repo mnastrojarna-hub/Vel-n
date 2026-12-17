@@ -72,3 +72,31 @@ export function subEditItem(plan: SubPlan, o: { motoLabel: string; from: string;
   return { description: `Doplatek za úpravu výpůjčky z předplatného ${o.motoLabel} — ${o.from} – ${o.to}: dny navíc nad limit ${tarif(plan.name)} `
     + `a / nebo přistavení sazbou tarifu; nájem v rámci tarifu je ${SUB_FREE('')}`, qty: 1, unit_price: o.amount }
 }
+
+/** Rozpis ceny ze serveru (SQL `_sub_booking_breakdown`, 20261215b7a — jediný zdroj vět „zdarma v rámci vašeho
+ *  předplatného (tarif X)“ i důvodů placených řádků) jako řádky dokladu. null = RPC není / rozpis nesedí na cenu
+ *  rezervace (např. sleva) → volající složí řádky sám (subRentalItems). */
+export async function subBreakdownItems(sb: Any, booking: Any): Promise<InvoiceItem[] | null> {
+  if (!booking?.subscription_id) return null
+  try {
+    const { data, error } = await sb.rpc('_sub_booking_breakdown', { p_booking_id: booking.id })
+    if (error || !data || !Array.isArray(data.lines)) return null
+    return breakdownToItems(data.lines, Number(booking.total_price) || 0)
+  } catch { return null }
+}
+
+export function breakdownToItems(lines: Any[], total: number): InvoiceItem[] | null {
+  const items: InvoiceItem[] = []
+  let sum = 0
+  for (const l of lines) {
+    const amount = r2(Number(l?.amount) || 0), text = String(l?.text_cs || '').trim()
+    if (!text) return null
+    sum = r2(sum + amount)
+    if (l.code === 'gear' && amount === 0 && !(Number(l.items) > 0)) continue          // žádná výbava → řádek „zdarma“ by mátl
+    const days = Math.round(Number(l?.days) || 0)
+    if (l.code === 'extra_days' && days > 1 && amount > 0 && Number.isInteger(Math.round(amount * 100) / days)) {
+      items.push({ description: text, qty: days, unit_price: r2(amount / days) })
+    } else items.push({ description: text, qty: 1, unit_price: amount })
+  }
+  return items.length && Math.abs(sum - r2(total)) < 0.01 ? items : null
+}

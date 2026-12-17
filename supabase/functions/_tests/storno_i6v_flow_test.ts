@@ -1,5 +1,5 @@
 // ===== _tests/storno_i6v_flow_test.ts =====
-// STAV 2026-12-17 (R3-3): W3 a W6 byly zastaralé testy (P2 celková částka storna, text mailu i6r1 — opraveny testy), W4 / W5 opraveny ve funkci (webhook refund-updated-guards.ts); soubor je celý zelený.
+// STAV 2026-12-17: všechny scénáře zelené (zastaralé testy opraveny, chyby ve funkcích opraveny vč. času úpravy z appky bez zóny — modified-refund.ts); soubor je zapsaný ve FLOW_FILES (storno_hotfix_test.ts).
 // verify:refunds:i6 (2026-11-07) — adversariální REPRO testy regresí po opravách i5 (failed-refund.ts zmenšení dobropisu /
 // „nahrazená“ vratka, znovuotevření, Velín součty) a jejich souhry se starší logikou. Celé handlery nad falešným Stripe + DB
 // (storno-harness.ts). Každý test tvrdí SPRÁVNÉ chování; na stromu ea441c6b PADAJÍ (repro), kromě kontrol označených

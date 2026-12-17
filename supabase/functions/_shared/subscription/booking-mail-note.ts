@@ -74,6 +74,18 @@ export function subscriptionMailNote(b: Row, planName: string, lang: string): st
     + `<p style="margin:0">${total > 0 ? t[6].replace('{a}', money(total, L)) : t[7]}</p></div>`
 }
 
+/** Blok z rozpisu serveru (česky): řádky `text_cs` s částkou + souhrnná věta; '' když rozpis nemá řádky. */
+export function breakdownMailNote(bd: Row): string {
+  const lines = (Array.isArray(bd.lines) ? bd.lines as Row[] : []).filter((l) => String(l.text_cs || '').trim()
+    && !(l.code === 'gear' && !(Number(l.amount) > 0) && !(Number(l.items) > 0)))
+  if (!lines.length) return ''
+  const li = lines.map((l) => `<li style="margin:2px 0">${esc(l.text_cs)}: <strong>${money(Number(l.amount) || 0, 'cs')}</strong></li>`).join('')
+  return `${SUB_MAIL_MARK}<div style="border:1px solid #1a8a18;border-radius:8px;padding:12px 14px;margin:14px 0;background:#f3fbf3">`
+    + `<p style="margin:0 0 6px"><strong>${T.cs[0].replace('{plan}', esc(bd.plan_name || ''))}</strong></p>`
+    + `<ul style="margin:0 0 6px;padding-left:18px">${li}</ul>`
+    + `<p style="margin:0">${esc(bd.summary_cs || '')}${Number(bd.total) > 0 ? ` ${T.cs[6].replace('{a}', money(Number(bd.total), 'cs'))}` : ''}</p></div>`
+}
+
 /** Blok pro rezervaci; '' když rezervace není z předplatného nebo ji / tarif nejde přečíst (e-mail beze změny). */
 export async function subscriptionBookingNote(sb: Sb, bookingId: string, lang: string): Promise<string> {
   try {
@@ -81,6 +93,13 @@ export async function subscriptionBookingNote(sb: Sb, bookingId: string, lang: s
       .select('id, subscription_id, start_date, end_date, total_price, delivery_fee, subscription_extra_days, subscription_extra_paid, subscription_extra_waived')
       .eq('id', bookingId).maybeSingle()
     if (error || !b?.subscription_id) return ''   // i chybějící sloupce předplatného (42703) → beze změny
+    if (lang === 'cs') {   // česky: věty i částky rovnou ze serveru (SQL _sub_booking_breakdown, 20261215b7a); bez RPC vlastní výpočet
+      try {
+        const bd = await sb.rpc('_sub_booking_breakdown', { p_booking_id: bookingId })
+        const note = !bd.error && bd.data ? breakdownMailNote(bd.data as Row) : ''
+        if (note) return note
+      } catch { /* vlastní výpočet */ }
+    }
     const { data: sub } = await sb.from('subscriptions').select('plan_name, plan_code').eq('id', b.subscription_id).maybeSingle()
     return subscriptionMailNote(b as Row, String(sub?.plan_name || sub?.plan_code || '').trim(), lang)
   } catch { return '' }

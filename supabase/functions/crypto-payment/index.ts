@@ -11,5 +11,7 @@
 // Moduly: handler.ts (ověření, rozcestník, request/cancel), create.ts, refund-actions.ts, limit.ts.
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { handle } from './handler.ts'
+import { withReasons } from '../_shared/reasons/response.ts'
+import { CORS } from './util.ts'
 
-serve(handle)
+serve((req: Request) => withReasons(req, handle, { cors: CORS, source: 'crypto-payment' }))

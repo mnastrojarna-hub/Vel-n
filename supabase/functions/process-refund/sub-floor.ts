@@ -39,3 +39,26 @@ export async function subscriptionNothingPaid(sb: Sb, bookingId: string, b: SubB
 export function manualCapCzk(owedDocs: number | null, totalPrice: number, isSub: boolean): number | null {
   return owedDocs ?? (totalPrice > 0 || isSub ? Math.max(0, totalPrice) : null)
 }
+
+/** Dovětek řádku dobropisu u výpůjčky z předplatného: proč se vrací jen část a co bylo zdarma. Jinak ''.
+ *  (Staré dobropisy se nepřepisují — text nese jen nově vystavený doklad.) */
+export async function subCreditNoteSuffix(sb: Sb, bookingId: string | null | undefined): Promise<string> {
+  if (!bookingId) return ''
+  try {
+    const b = await loadSubBooking(sb, bookingId)
+    if (!b) return ''
+    let plan = ''
+    try {
+      const { data } = await sb.from('subscriptions').select('plan_name, plan_code').eq('id', b.subscription_id).maybeSingle()
+      plan = String(data?.plan_name || data?.plan_code || '').trim()
+    } catch { plan = '' }
+    return ` — výpůjčka z předplatného${plan ? ` (tarif ${plan})` : ''}: vrací se jen zaplacené dny navíc nad limit tarifu a přistavení; `
+      + `nájem byl zdarma v rámci vašeho předplatného, proto se za něj nic nevrací`
+  } catch { return '' }
+}
+
+/** Text k výsledku „není co vracet“ (rezervace potvrzená předplatným za 0 Kč). */
+export const SUB_NOTHING_PAID = {
+  message: 'Tato výpůjčka byla zdarma v rámci vašeho předplatného — nic jste za ni neplatili, proto se nic nevrací.',
+  staff_message: 'Rezervace byla potvrzena předplatným za 0 Kč a nepřišla k ní žádná platba — vratka ani dobropis se nevystavují. Není potřeba nic posílat. [kód: subscription_nothing_paid]',
+}

@@ -1,5 +1,5 @@
 // ===== _tests/storno_i5_verify_flow_test.ts =====
-// STAV 2026-12-17 (R3-3): V1 byl zastaralý test (opraven test), V4/V5 opravena funkce (refund-updated-guards.ts); V8 zůstává otevřený — send-booking-email/modified-refund.ts (čas úpravy z appky bez zóny).
+// STAV 2026-12-17: všechny scénáře zelené (zastaralé testy opraveny, chyby ve funkcích opraveny vč. času úpravy z appky bez zóny — modified-refund.ts); soubor je zapsaný ve FLOW_FILES (storno_hotfix_test.ts).
 // verify:refunds:i5 (2026-11-07) — adversariální REPRO testy regresí po opravách i3 + i4 (celé handlery nad falešným
 // Stripe + DB, storno-harness.ts). Každý test tvrdí SPRÁVNÉ chování; na stromu a03f92eb PADAJÍ (repro). Spouštěč
 // (storno_hotfix_test.ts FLOW_FILES) je zatím NEobsahuje — zaregistrovat po opravě. Ručně:
