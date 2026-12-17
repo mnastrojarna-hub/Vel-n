@@ -368,6 +368,10 @@
   },
   "wrong_status": {
    "customer_cs": "Tuto akci teď nelze provést — rezervace je ve stavu „{status}“ (platba: {payment_status})."
+  },
+  "payment_required": {
+   "customer_cs": "Výměna motorky je za doplatek {net} Kč. Nejdřív prosím doplatek zaplaťte — výměnu pak provedeme automaticky.",
+   "staff_cs": "Zákazník nemůže zapsat výměnu s doplatkem bez platby; obsluha ano."
   }
  },
  "new_fields_b7": {
@@ -432,6 +436,23 @@
   "mail booking_modified (payload z triggeru)": {
    "subscription": "true u výpůjčky z předplatného",
    "subscription_plan": "název tarifu"
+  }
+ },
+ "new_fields_b8": {
+  "subscription_delivery_check(p_moto_id uuid DEFAULT NULL, p_branch_id uuid DEFAULT NULL, p_pickup_delivery boolean DEFAULT false, p_return_delivery boolean DEFAULT false, p_pickup_lat double precision DEFAULT NULL, p_pickup_lng double precision DEFAULT NULL, p_return_lat double precision DEFAULT NULL, p_return_lng double precision DEFAULT NULL, p_pickup_fee numeric DEFAULT NULL, p_return_fee numeric DEFAULT NULL) [NOVÉ RPC 20261215b8a; přihlášený zákazník; volat s pojmenovanými parametry — rezervace ještě nemusí existovat]": {
+   "vstup": "motorka NEBO pobočka; která strana je na adresu (p_pickup_delivery / p_return_delivery); souřadnice adres (nepovinné — bez nich se kontrola ČR neprovede); standardní cena každé strany (nepovinné — bez ní se částka nepočítá)",
+   "ok": "true = doprava v rámci předplatného projde (nebo žádná strana není na adresu)",
+   "code": "při ok=false: unauthenticated | sub_none | sub_not_active | moto_not_found | self_service_no_delivery | outside_cz",
+   "delivery_refusal": "self_service_no_delivery | outside_cz | null — stejné kódy a stejné pořadí kontrol jako apply_subscription_to_booking a subscription_check_booking",
+   "params": "plan_name, plan_code, sub_status, branch_type, branch_id, self_service_delivery, cz_only",
+   "amount / pickup / return / standard_amount": "závazná cena sazbou tarifu (jen když byly předány p_pickup_fee / p_return_fee; stejný výpočet jako subscription_delivery_quote)",
+   "km_rate / base_fee / standard_km_rate / standard_base_fee": "sazby"
+  },
+  "split_booking_moto_swap (zákazník, ostrý běh s doplatkem)": {
+   "error": "payment_required",
+   "net": "doplatek v Kč",
+   "threshold": "hranice, do které se doplatek neúčtuje",
+   "pozn.": "nic se nezmění; doplatek se platí přes platbu (edge), která výměnu zapíše sama. Suchý běh, výměna bez doplatku, vratka i obsluha beze změny."
   }
  }
 }
