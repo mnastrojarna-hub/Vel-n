@@ -4,6 +4,7 @@
 
 import { QR_TEXTS, invoiceSuffix, type QrLang } from './texts.ts'
 import { QR_FALLBACK } from './fallback-texts.ts'
+import { LEGACY_HOLD, withHold } from '../_shared/pay-hold.ts'
 
 export const fmtAmount = (n: number) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2)
 
@@ -33,14 +34,15 @@ function payTable(lang: QrLang, p: PayParams): string {
 const qrImg = (lang: QrLang, qrUrl: string) =>
   `<div style="text-align:center;margin:0 0 16px"><img src="${qrUrl}" alt="${QR_FALLBACK[lang].qrAlt}" style="width:240px;height:240px;border:1px solid #e5e7eb;border-radius:12px"></div>`
 
-export function customerEmailHtml(p: PayParams & { invoiceNumber: string | null }, lang: QrLang = 'cs'): string {
+/** `holdMin` = lhůta na zaplacení v minutách ze serveru (bez ní dnešní 4 h). */
+export function customerEmailHtml(p: PayParams & { invoiceNumber: string | null }, lang: QrLang = 'cs', holdMin: number = LEGACY_HOLD.booking): string {
   const f = QR_FALLBACK[lang]
   return `
   <h2 style="margin:0 0 6px;font-size:20px;color:#0f1a14">${f.title}</h2>
   <p style="margin:0 0 16px;color:#374151;font-size:14px">${QR_TEXTS[lang].thanks(p.custName)}${f.intro(`<strong>#${p.bookingNumber}</strong>`)}</p>
   ${qrImg(lang, p.qrUrl)}
   ${payTable(lang, p)}
-  <p style="margin:0 0 10px;padding:12px 14px;background:#fef2f2;border-radius:10px;color:#b91c1c;font-weight:700;font-size:14px">${f.deadline}</p>
+  <p style="margin:0 0 10px;padding:12px 14px;background:#fef2f2;border-radius:10px;color:#b91c1c;font-weight:700;font-size:14px">${withHold(f.deadline, lang, holdMin)}</p>
   <p style="margin:0 0 6px;color:#374151;font-size:13px">${f.after}${invoiceSuffix(lang, p.invoiceNumber)}</p>
   <p style="margin:0;color:#6b7280;font-size:12px">${f.card}</p>
   `

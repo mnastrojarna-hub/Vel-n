@@ -14,6 +14,7 @@ import { invoiceSuffix, QR_TEXTS, type QrLang, spdMessage } from '../qr-payment/
 import { QR_FALLBACK } from '../qr-payment/fallback-texts.ts'
 import { fmtAmount, row } from '../qr-payment/fallback-html.ts'
 import { BANK_TEXTS, deadlineLabel } from './bank-request-texts.ts'
+import { qrMatrix } from './crypto/qr.ts'
 
 // deno-lint-ignore no-explicit-any
 type Sb = any
@@ -23,6 +24,14 @@ export type BankDetails = {
   vs: string; amount: number; currency: 'czk'
   account: string; iban: string; bank: string
   spd: string; qr_url: string; expires_at: string | null
+  /** 2026-12-19 (sjednocení plateb): matice QR z `spd` (pole řetězců „0/1“, stejný formát jako u krypta) —
+   *  appka i web ji kreslí lokálně; příjemce a zpráva pro ruční zadání; čas serveru pro odpočet */
+  qr: string[]; recipient: string; message: string; server_time: string
+}
+
+/** Matice QR pro SPD řetězec; při chybě prázdné pole (klient pak ukáže jen údaje k opsání). */
+export function spdQr(spd: string): string[] {
+  try { return qrMatrix(spd) } catch { return [] }
 }
 
 /** Chybí tabulka / funkce (SQL 20261130b ještě není nasazené)? */
@@ -46,28 +55,48 @@ export function bankSpdMessage(kind: BankKind, lang: QrLang, number: string): st
 
 /** Platební údaje k VS a částce — účet, IBAN i banka z TÉHOŽ nastavení provozovatele. */
 export async function bankDetails(sb: Sb, a: { vs: string; amount: number; message: string; expiresAt?: string | null }): Promise<BankDetails> {
-  const { iban, account, bank } = qrBankDetails(await loadCompany(sb))
+  const company = await loadCompany(sb)
+  const { iban, account, bank } = qrBankDetails(company)
   const amount = Math.round((Number(a.amount) || 0) * 100) / 100
   const spd = buildSpd(iban, amount, a.vs, a.message)
   return { vs: a.vs, amount, currency: 'czk', account, iban, bank, spd,
-    qr_url: 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=' + encodeURIComponent(spd), expires_at: a.expiresAt ?? null }
+    qr_url: 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=' + encodeURIComponent(spd), expires_at: a.expiresAt ?? null,
+    qr: spdQr(spd), recipient: company.name || '', message: a.message, server_time: new Date().toISOString() }
 }
 
-export const deadlineText = (kind: BankKind, lang: QrLang, expiresAt: string | null): string => {
+/** Dnešní lhůty požadavků (minuty) — s nimi zůstává věta o lhůtě přesně jako dosud. */
+const LEGACY_REQ_HOLD: Record<BankKind, number> = { booking_change: 60, shop_order: 10080 }
+const pragueDay = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(new Date(ms))
+
+/** Věta o lhůtě. `holdMinutes` = skutečná lhůta požadavku (server); neznámá nebo dnešní (60 min / 7 dní) → dnešní
+ *  znění. Jiná lhůta (jednotná z nastavení, SQL 20261219) → bez závorky s délkou lhůty a s PŘESNÝM koncem:
+ *  objednávka datum + čas, doplatek čas (přes půlnoc datum + čas). */
+export const deadlineText = (kind: BankKind, lang: QrLang, expiresAt: string | null, holdMinutes?: number | null, nowMs: number = Date.now()): string => {
   if (!expiresAt) return ''
-  return kind === 'booking_change' ? BANK_TEXTS[lang].changeDeadline(deadlineLabel(lang, expiresAt, 'time'))
-    : BANK_TEXTS[lang].orderDeadline(deadlineLabel(lang, expiresAt, 'date'))
+  const hm = Number(holdMinutes)
+  const legacy = !Number.isFinite(hm) || hm <= 0 || Math.abs(hm - LEGACY_REQ_HOLD[kind]) < 1
+  if (legacy) {
+    return kind === 'booking_change' ? BANK_TEXTS[lang].changeDeadline(deadlineLabel(lang, expiresAt, 'time'))
+      : BANK_TEXTS[lang].orderDeadline(deadlineLabel(lang, expiresAt, 'date'))
+  }
+  const end = Date.parse(expiresAt)
+  const sameDay = Number.isFinite(end) && pragueDay(end) === pragueDay(nowMs)
+  const label = deadlineLabel(lang, expiresAt, kind === 'booking_change' && sameDay ? 'time' : 'datetime')
+  const text = kind === 'booking_change' ? BANK_TEXTS[lang].changeDeadline(label) : BANK_TEXTS[lang].orderDeadline(label)
+  return text.replace(/\s*\([^()]*\)/, '')   // „(7 dní)“ / „(lhůta 60 minut)“ pryč — konec lhůty je v textu přesně
 }
 
 export type CreateArgs = {
-  kind: BankKind; amount: number; lang: QrLang; holdMinutes: number
+  kind: BankKind; amount: number; lang: QrLang
+  /** lhůta v minutách; null = rozhodne server (SQL 20261219e: jednotná lhůta z nastavení) */
+  holdMinutes: number | null
   orderId?: string | null; bookingId?: string | null
   chg?: string | null; srv?: string | null; changeKind?: string | null; createdBy?: string | null
   /** číslo do zprávy pro příjemce: číslo objednávky / krátké číslo rezervace */
   number: string
 }
 export type CreateResult =
-  | { ok: true; reused: boolean; requestId: string; details: BankDetails; deadlineText: string }
+  | { ok: true; reused: boolean; requestId: string; details: BankDetails; deadlineText: string; holdMinutes: number | null }
   | { ok: false; code: string; detail?: string }
 
 export async function createBankRequest(sb: Sb, a: CreateArgs): Promise<CreateResult> {
@@ -86,7 +115,10 @@ export async function createBankRequest(sb: Sb, a: CreateArgs): Promise<CreateRe
   }
   const expiresAt = (data.expires_at as string) || null
   const details = await bankDetails(sb, { vs: String(data.vs), amount: Number(data.amount ?? a.amount), message: bankSpdMessage(a.kind, a.lang, a.number), expiresAt })
-  return { ok: true, reused: data.reused === true, requestId: String(data.request_id), details, deadlineText: deadlineText(a.kind, a.lang, expiresAt) }
+  const hm = Number(data.hold_minutes)
+  const holdMin = Number.isFinite(hm) && hm > 0 ? hm : a.holdMinutes
+  return { ok: true, reused: data.reused === true, requestId: String(data.request_id), details, deadlineText: deadlineText(a.kind, a.lang, expiresAt, holdMin),
+    holdMinutes: holdMin }
 }
 
 export type MailArgs = {
