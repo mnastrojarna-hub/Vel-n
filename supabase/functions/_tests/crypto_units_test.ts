@@ -172,3 +172,45 @@ Deno.test('requestDetails: veřejné údaje + QR, vypršení, bez interních pol
   const t = requestDetails({ id: 'r2', asset: 'usdt_trc20', address: USDT_TRON, amount_crypto: '21.32', status: 'detected' })
   eq([t.pay_uri, t.token, t.network], [null, true, 'TRON (TRC-20)'])
 })
+
+Deno.test('kurzy: čtyři zdroje — medián, zdroj mimo se nepoužije jen při většině ve shodě, 2 × 2 se nepošle', () => {
+  const q = (czk: number) => ({ czk })
+  // první kurz mince bez CoinGecko (přetížený): stačí shoda dvou jiných zdrojů
+  const a = combineRates({}, { 'ltc-litecoin': q(955.9) }, ['ltc'], { coinbase: { ltc: q(956.5) }, coinmate: { ltc: q(959.4) } })
+  eq([a.rows[0].czk, a.rows[0].sources.coingecko, a.rows[0].sources.warn, a.rejected.length], ['956.5', null, undefined, 0])
+  // jeden zdroj lže 10× → ostatní tři rozhodnou, obsluha dostane varování
+  const b = combineRates({ bitcoin: q(10_000_000) }, { 'btc-bitcoin': q(1_000_000) }, ['btc'], { coinbase: { btc: q(1_002_000) }, coinmate: { btc: q(1_004_000) } })
+  eq([b.rows[0].czk, b.rows[0].sources.coingecko, (b.rows[0].sources.dropped as Record<string, number>).coingecko], ['1002000', null, 10_000_000])
+  ok(b.warnings.some((w) => w.includes('nepoužit zdroj')))
+  // dva proti dvěma → nikdo nemá většinu, kurz se nepošle
+  const c = combineRates({ bitcoin: q(1_000_000) }, { 'btc-bitcoin': q(1_001_000) }, ['btc'], { coinbase: { btc: q(1_100_000) }, coinmate: { btc: q(1_101_000) } })
+  eq([c.rows.length, c.rejected.length], [0, 1])
+  // tři zdroje, každý jinde → nic
+  const d = combineRates({ bitcoin: q(1_000_000) }, { 'btc-bitcoin': q(1_100_000) }, ['btc'], { coinbase: { btc: q(1_210_000) } })
+  eq([d.rows.length, d.rejected.length], [0, 1])
+  // starší SQL chce kurz mezi coingecko a coinpaprika → medián se do toho pásma srovná
+  const e = combineRates({ bitcoin: q(1_000_000) }, { 'btc-bitcoin': q(1_001_000) }, ['btc'], { coinbase: { btc: q(1_010_000) }, coinmate: { btc: q(1_012_000) } })
+  eq(e.rows[0].czk, '1001000')
+  // stablecoin: Coinmate nedává USD → rozhoduje pásmo v Kč
+  const f = combineRates({}, {}, ['usdc_erc20'], { coinbase: { usdc_erc20: { czk: 22.84, usd: 1 } }, coinmate: { usdc_erc20: q(22.89) } })
+  eq([f.rows.length, f.rows[0].sources.warn], [1, undefined])
+})
+
+Deno.test('kurzy: Coinbase a Coinmate — tvar odpovědi, mělký trh se nepoužije', async () => {
+  const orig = globalThis.fetch
+  globalThis.fetch = ((input: string | URL | Request) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (url.includes('coinbase')) return Promise.resolve(new Response(JSON.stringify({ data: { rates: { CZK: '956.5', USD: '41.87' } } })))
+    if (url.includes('LTC_CZK')) return Promise.resolve(new Response(JSON.stringify({ error: false, data: { bid: 959.1, ask: 959.7 } })))
+    if (url.includes('BTC_CZK')) return Promise.resolve(new Response(JSON.stringify({ error: false, data: { bid: 1_000_000, ask: 1_050_000 } })))
+    return Promise.resolve(new Response('limit', { status: 429 }))
+  }) as typeof fetch
+  try {
+    const r = await fetchRates(['ltc', 'btc', 'dgb'], {}, 1_800_000_000_000)
+    const by = Object.fromEntries(r.rows.map((x) => [x.asset, x]))
+    eq([by.ltc.czk, by.ltc.sources.coinbase, by.ltc.sources.coinmate], ['957.95', 956.5, 959.4])
+    eq([by.btc.sources.warn, by.btc.sources.coinmate], ['single', null], 'Coinmate BTC s rozpětím 5 % se nepoužije')
+    eq(by.dgb, undefined, 'DigiByte mají jen agregátory')
+    eq(Object.keys(r.backoff).sort(), ['coingecko', 'coinpaprika'])
+  } finally { globalThis.fetch = orig }
+})
