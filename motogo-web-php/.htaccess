@@ -183,6 +183,18 @@ RewriteRule ^(.*)$ index.php [QSA,L]
   AddType application/json .json
 </IfModule>
 
+# === 5c. iOS Universal Links — .well-known/apple-app-site-association ==========
+# Soubor NEMA priponu, Apple presto vyzaduje Content-Type application/json a primou
+# odpoved 200 bez presmerovani (pravidla 0b, 1 a 2 /.well-known/ vyjimaji). Fyzicky
+# soubor podava Apache primo (pravidlo 5 ho nepusti do index.php, protoze existuje);
+# kdyby na hostingu chybel, stejny obsah vrati index.php.
+<Files "apple-app-site-association">
+  ForceType application/json
+  <IfModule mod_headers.c>
+    Header set Cache-Control "public, max-age=3600"
+  </IfModule>
+</Files>
+
 # === 6. Security headers (Lighthouse Best Practices) ============================
 # Pridava security hlavicky bez nutnosti zasahu do PHP. mod_headers musi byt
 # povoleny na hostingu (Hosting90 ano). Pokud by neslo, hlavicky lze duplikovat

@@ -119,7 +119,7 @@ $confirmI18n = [
     'qrDocsLead'          => t('confirm.qrdocs.lead'),
     'qrDocsLeadNumbers'   => t('confirm.qrdocs.leadNumbers'),
     'qrDocsLeadNoDocs'    => t('confirm.qrdocs.leadNoDocs'),
-    'qrDocsPayInfo'       => t('confirm.qrdocs.payInfo'),
+    'qrDocsPayInfo'       => payHoldText('confirm.qrdocs.payInfo', 'booking'), // lhůta ze serveru (pay-hold.php)
     'qrDocsEmailInfo'     => t('confirm.qrdocs.emailInfo'),
     'qrDocsCodesInfo'     => t('confirm.qrdocs.codesInfo'),
     // Stránka C — „Platba přijata → pokračuj na krok 4 (doklady)" (Stripe, chybí doklady)

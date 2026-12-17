@@ -6,6 +6,7 @@
 require_once __DIR__ . '/../landing.php';
 require_once __DIR__ . '/../crypto-pay.php'; // platba kryptoměnou (volba skrytá, dokud ji Velín nezapne)
 require_once __DIR__ . '/../subscription.php'; // čerpání předplatného (bez SQL předplatného nic)
+require_once __DIR__ . '/../pay-hold.php'; // lhůta na zaplacení převodem ze serveru (texty se značkou {deadline})
 
 $bc = renderBreadcrumb([['label' => t('breadcrumb.home'), 'href' => '/'], t('breadcrumb.reservation')]);
 
@@ -132,8 +133,11 @@ $rezKeys = [
     'qrpay.title','qrpay.sub','qrpay.amount','qrpay.account','qrpay.bank','qrpay.vs','qrpay.deadline','qrpay.note','qrpay.done',
 ];
 $rezI18n = [];
+// Věty se lhůtou na zaplacení převodem: značku {deadline} vyplní lhůta ze serveru (pay-hold.php);
+// QR obrazovka ji pak upřesní podle odpovědi qr-payment (js/pay-hold.js).
+$rezHoldKeys = ['pay.qrNote', 'qrpay.sub', 'qrpay.deadline', 'steps.qrValid'];
 foreach ($rezKeys as $k) {
-    $v = t('rez.' . $k);
+    $v = in_array($k, $rezHoldKeys, true) ? payHoldText('rez.' . $k, 'booking') : t('rez.' . $k);
     if (is_string($v)) $rezI18n['rez.' . $k] = $v;
 }
 // D1–D6 (2026-10-16): přeložené kódy odmítnutí process-payment u platby rezervace
@@ -188,6 +192,7 @@ var MG = window.MG || {};
 window.MG = MG;
 MG._rez = { startDate: null, endDate: null, motos: [], motoId: "", allBookings: {}, appliedCodes: [], discountAmt: 0 };
 </script>
+' . payHoldAssets(['rez.qrpay.sub', 'rez.qrpay.deadline']) . '
 <script src="' . assetUrl('/js/supabase-sdk.js') . '"></script>
 <script src="' . assetUrl('/js/supabase-init.js') . '"></script>
 <script src="' . assetUrl('/js/auth-idle-logout.js') . '"></script>
