@@ -51,7 +51,7 @@ SubRefusalInfo subRefusal(
   String Function(num czk)? money,
 }) {
   final c = (code == null || code.isEmpty) ? 'unavailable' : code;
-  final date = DateTime.tryParse('${params['date'] ?? ''}') ?? nextPossible;
+  final date = DateTime.tryParse('${params['date'] ?? params['usable_from'] ?? ''}') ?? nextPossible;
   final args = <String, Object?>{
     'date': _d(date),
     'next': _d(nextPossible ?? date),
@@ -282,14 +282,46 @@ SubRefusalInfo subRefusal(
     case 'cancelled_by_staff':
       key = c;
       next = [regular, SubNext.myReservations];
+    case 'cancel_failed':
+      // „Pokračovat za běžnou cenu“ u kolize: storno se nepovedlo.
+      key = c;
+      next = [SubNext.retry, SubNext.myReservations];
+    case 'not_in_conflict':
+      key = c;
+      next = [SubNext.myReservations];
+    case 'confirm_required':
+      // Běžně ji řeší potvrzovací dialog; věta je pojistka pro jiná místa.
+      key = c;
+      next = [SubNext.retry, SubNext.manage];
+    case 'early_start_blocked':
+      key = c;
+      next = [SubNext.manage, regular];
+    case 'already_paid':
+      key = c;
+      next = [SubNext.manage];
+    case 'order_changed':
+      key = c;
+      next = [SubNext.retry, SubNext.manage];
+    case 'order_not_found':
+      key = c;
+      next = [SubNext.manage];
+    case 'method_not_allowed':
+      key = 'sub_invalid';
+      next = [SubNext.retry, SubNext.web];
     case 'network':
       key = 'network';
       next = [SubNext.retry];
-    default:
-      // Neznámý / technický kód (chybí SQL nebo edge, `internal_error`,
-      // `subscription_unavailable`, `unknown_action`, `validation_unavailable`).
+    case 'unavailable':
+    case 'subscription_unavailable':
+    case 'validation_unavailable':
+      // Chybí SQL / edge, nebo server neodpověděl čitelně (nic se nenačetlo).
       key = 'unavailable';
       next = [SubNext.retry, SubNext.web];
+    default:
+      // Neznámý / nový kód serveru, `internal_error`, `failed`: věta, co se
+      // nestalo a kde ověřit stav — nikdy holý kód ani prázdný text.
+      key = 'sub_failed';
+      next = [SubNext.retry, SubNext.manage, SubNext.web];
   }
   return SubRefusalInfo(c, tr('subWhy_$key', args), tr('subHow_${howKey ?? key}', args), next);
 }
@@ -314,7 +346,8 @@ const kSubKnownCodes = <String>{
   'active_subscription', 'missing_identifier', 'card_active', 'not_monthly', 'rebind_wrong_status', 'rebind_later',
   'already_annual', 'already_rejected', 'duplicate', 'amount_too_low', 'upgrade_amount_mismatch',
   'delivery_payment_required', 'needs_card', 'auto_renew_off', 'withdrawn', 'other_subscription', 'plan_gone',
-  'too_many_requests', 'rate_limited', 'request_conflict',
+  'too_many_requests', 'rate_limited', 'request_conflict', 'cancel_failed', 'not_in_conflict', 'confirm_required',
+  'early_start_blocked', 'already_paid', 'order_changed', 'method_not_allowed',
 };
 
 /// Kód z odpovědi RPC (chyba nebo neúspěšná kontrola).

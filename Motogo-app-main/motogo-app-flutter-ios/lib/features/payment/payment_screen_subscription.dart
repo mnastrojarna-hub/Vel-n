@@ -58,7 +58,9 @@ extension _PaymentSubscription on _PaymentScreenState {
       // Server výpůjčku za 0 Kč rovnou potvrdil — žádná platba ani karta.
       _markSubmitted();
       showMotoGoToast(context,
-          icon: '✓', title: t(context).tr('confirmed'), message: t(context).tr('subPaidBySub'));
+          icon: '✓',
+          title: t(context).tr('confirmed'),
+          message: t(context).trArgs('subPaidFree', {'plan': subPriceInfoOf(_subState)?.plan ?? ''}).trim());
       ref.invalidate(mySubscriptionProvider);
       await _onPaymentSuccess();
       return true;

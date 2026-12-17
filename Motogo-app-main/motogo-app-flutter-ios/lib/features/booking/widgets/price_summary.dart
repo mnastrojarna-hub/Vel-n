@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme.dart';
 import '../../../core/i18n/i18n_provider.dart';
 import '../../payment/booking_upsell_provider.dart';
@@ -6,10 +7,11 @@ import '../booking_models.dart';
 import '../../loyalty/rank_names.dart';
 import '../price_calculator.dart';
 import '../../../core/currency.dart';
+import '../../subscription/booking/sub_price_labels.dart';
 
 /// Price summary card — mirrors the .pr rows from templates-booking-form2.js.
 /// Shows every item that defines the price, with km×40+1000 delivery detail.
-class PriceSummaryCard extends StatelessWidget {
+class PriceSummaryCard extends ConsumerWidget {
   final PriceBreakdown breakdown;
   final List<SelectedExtra> extras;
   final List<BookingUpsellItem> upsellItems;
@@ -27,8 +29,12 @@ class PriceSummaryCard extends StatelessWidget {
   double get _totalWithUpsell => breakdown.total + _upsellTotal;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final tr = t(context);
+    // Předplatné: proč je řádek zdarma / za sazbu tarifu (jen popisky).
+    final sp = ref.watch(bookingSubPriceInfoProvider);
+    String free(String l) => sp?.free(tr, l) ?? l;
+    String deliv(String l, double fee) => sp?.delivery(tr, l) ?? _deliveryLabel(l, fee);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -44,15 +50,15 @@ class PriceSummaryCard extends StatelessWidget {
 
           // Base price
           _PriceRow(
-            label: '${tr.motorcycle} × ${breakdown.days} ${tr.daysWord(breakdown.days)}',
+            label: free('${tr.motorcycle} × ${breakdown.days} ${tr.daysWord(breakdown.days)}'),
             value: '${Money.czk(breakdown.basePrice)}',
           ),
 
           // Individual extras (each item separately)
           for (final extra in extras)
             _PriceRow(
-              label: '${extraLabel(tr.tr, extra.id, extra.name)}'
-                  '${extra.size != null ? ' (${tr.tr('sizeAbbr')} ${extraSizeLabel(tr.tr, extra.size!)})' : ''}',
+              label: (extra.price == 0 ? free : (String l) => l)('${extraLabel(tr.tr, extra.id, extra.name)}'
+                  '${extra.size != null ? ' (${tr.tr('sizeAbbr')} ${extraSizeLabel(tr.tr, extra.size!)})' : ''}'),
               // Od [loyaltyFreeGearLevel] je gear za 0 Kč → „Zdarma".
               value: extra.price == 0
                   ? t(context).tr('gearFree')
@@ -62,14 +68,14 @@ class PriceSummaryCard extends StatelessWidget {
           // Pickup delivery with km × 40 + 1000 detail
           if (breakdown.pickupDeliveryFee > 0)
             _PriceRow(
-              label: _deliveryLabel(t(context).tr('deliveryLabel'), breakdown.pickupDeliveryFee),
+              label: deliv(t(context).tr('deliveryLabel'), breakdown.pickupDeliveryFee),
               value: '+${Money.czk(breakdown.pickupDeliveryFee)}',
             ),
 
           // Return delivery with km × 40 + 1000 detail
           if (breakdown.returnDeliveryFee > 0)
             _PriceRow(
-              label: _deliveryLabel(t(context).tr('returnDelivery'), breakdown.returnDeliveryFee),
+              label: deliv(t(context).tr('returnDelivery'), breakdown.returnDeliveryFee),
               value: '+${Money.czk(breakdown.returnDeliveryFee)}',
             ),
 

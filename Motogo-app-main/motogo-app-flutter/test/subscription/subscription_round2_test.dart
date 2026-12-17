@@ -317,7 +317,8 @@ void main() {
       expect(subRefusal('sub_not_revived', tr: tr).why, contains('vracíme'));
       expect(subRefusal('unauthenticated', tr: tr).next, [SubNext.retry, SubNext.profile]);
       // Neznámý kód: zkusit znovu, nebo web — nikdy jen „chyba“.
-      expect(subRefusal('whatever', tr: tr).next, [SubNext.retry, SubNext.web]);
+      expect(subRefusal('whatever', tr: tr).next, [SubNext.retry, SubNext.manage, SubNext.web]);
+      expect(subRefusal('unavailable', tr: tr).next, [SubNext.retry, SubNext.web]);
     });
 
     test('přes limit při vytvoření: doplatit dny navíc je první krok', () {
