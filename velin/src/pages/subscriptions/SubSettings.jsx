@@ -5,6 +5,7 @@ import { Notice, Spinner, inputCls, inputStyle } from '../accounting/crypto/cryp
 import { loadSettings, saveSettings } from './subscriptionApi'
 import { probeSubscriptions } from './subscriptionProbe'
 import { errText } from './subscriptionFormat'
+import { purgeWebAndAgentCache } from '../../lib/webCache'
 
 // Nastavení předplatného = app_settings.subscription (veřejně čitelné, NETAJNÉ hodnoty) přes admin_subscription_save_settings
 // (slučuje se). Prodej se zapíná v CMS → Feature flags (subscription_web / _app / _app_ios).
@@ -14,6 +15,8 @@ const NUMS = [
   ['late_cancel_hours', 'Pozdní změna / storno — pauza běží (hodiny před začátkem)'],
   ['renewal_charge_days_before', 'Stržení obnovení (dny před koncem)'], ['renewal_booking_days', 'Rezervace za konec období (dny)'],
   ['next_possible_horizon_days', 'Hledání nejbližšího termínu (dny)'], ['payment_in_progress_minutes', 'Rozjetá platba blokuje (minuty)'],
+  ['overdue_grace_days', 'Nezaplacená splátka — tolerance před upomínáním (dny)'],
+  ['switch_grace_days', 'Obnovení kartou — čekání na první platbu po konci období (dny)'],
 ]
 const DUN = [
   ['suspend_day', 'Pozastavení (den po splatnosti)'], ['final_notice_day', 'Poslední výzva (den)'], ['accelerate_day', 'Zesplatnění (den)'],
@@ -67,7 +70,9 @@ export default function SubSettings() {
     const r = await saveSettings(out)
     setBusy(false)
     if (!r.ok) { setMsg({ bad: true, t: errText(r) }); return }
-    setV({ ...v, ...out }); probeSubscriptions(true); setMsg({ t: 'Uloženo.' })
+    // web (nabídka v mezipaměti ~10 min), náhled smlouvy a AI agenti ukážou změnu hned
+    purgeWebAndAgentCache()
+    setV({ ...v, ...out }); probeSubscriptions(true); setMsg({ t: 'Uloženo — web, aplikace i nově vystavené smlouvy berou nové hodnoty.' })
   }
 
   const num = (k, l) => <div key={k}><L>{l}</L><input type="number" value={f[k]} onChange={e => set(k, e.target.value)} className={inputCls} style={inputStyle} /></div>

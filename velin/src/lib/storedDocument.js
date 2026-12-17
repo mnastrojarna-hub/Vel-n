@@ -38,6 +38,9 @@ export async function loadStoredDocument(doc) {
  * ({ kind:'missing' }, když soubor ani podepsané HTML neexistuje); jinak null.
  */
 export async function storedIfIssuedBeforeSwitch(doc) {
+  // Smlouva / dodatek předplatného (2026-12-17): server je vystaví jednou při uzavření — s odstavci jen pro danou úhradu
+  // a lhůtami platnými v tu chvíli — z dnešní šablony je nejde věrně sestavit. Vždy uložený soubor; chybí-li, dosavadní cesta.
+  if (String(doc?.filled_data?._doc_type || '').startsWith('subscription_')) return loadStoredDocument(doc)
   const company = await loadCompanyInfo()
   if (!issuedBeforeSwitch(doc?.created_at, company)) return null
   return (await loadStoredDocument(doc)) || { kind: 'missing' }

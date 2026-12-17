@@ -3,7 +3,8 @@
 // pak `subscription_contract`; upravitelná ve Velínu), a když řádek chybí / je vypnutý / prázdný, VESTAVĚNÁ kopie téhož
 // textu (contract-text-*.ts) — potvrzení koupě tak nikdy neodejde bez smlouvy. Česká verze je závazná (čl. 16.3).
 // Odstavce `data-only="annual|monthly"` se tisknou jen u dané úhrady; nevyplněná `{{…}}` se nikdy nevytiskne.
-import { fmtDate, type Row, type Sb } from './core.ts'
+import { fmtDate, rpc, type Row, type Sb } from './core.ts'
+import { termVars } from './contract-terms.ts'
 import { CONTRACT_HTML_A } from './contract-text-a.ts'
 import { CONTRACT_HTML_B } from './contract-text-b.ts'
 import { CONTRACT_HTML_C } from './contract-text-c.ts'
@@ -25,16 +26,19 @@ export function fillContract(html: string, billing: string, vars: Record<string,
   return out
 }
 
-export function contractVars(sub: Row, profile: Row | null): Record<string, string> {
+/** Proměnné smlouvy: zákazník (profil — smlouva je vždy na jméno), kopie tarifu na předplatném a lhůty z Velína (`cfg` = _sub_cfg). */
+export function contractVars(sub: Row, profile: Row | null, cfg: Row | null = null): Record<string, string> {
   const annual = sub.billing === 'annual'
+  const terms = termVars(cfg, sub)
   return {
+    ...terms,
     subscription_number: String(sub.number || ''), customer_name: String(profile?.full_name || ''),
     customer_birth_date: day(profile?.date_of_birth), customer_email: String(profile?.email || ''), customer_phone: String(profile?.phone || ''),
     customer_address: [profile?.street, profile?.city, profile?.zip, profile?.country].filter(Boolean).join(', '),
     plan_name: String(sub.plan_name || ''), max_rental_days: String(sub.max_rental_days ?? ''), pause_days: String(sub.pause_days ?? ''),
     max_future_bookings: String(sub.max_future_bookings ?? ''), price_monthly: num(sub.monthly_price), price_period: num(sub.price_period),
     annual_discount_pct: String(sub.annual_discount_pct ?? ''), delivery_km_rate: num(sub.delivery_km_rate),
-    billing_label: annual ? `jednorázově — ${num(sub.price_period)} Kč` : `ve 12 měsíčních splátkách po ${num(sub.monthly_price)} Kč`,
+    billing_label: annual ? `jednorázově — ${num(sub.price_period)} Kč` : `ve ${terms.period_months} měsíčních splátkách po ${num(sub.monthly_price)} Kč`,
     branches_label: sub.staffed_branches ? 'všechny pobočky — samoobslužné i s obsluhou' : 'samoobslužné pobočky',
     contract_date: day(sub.contract_at || new Date().toISOString()),
     consent_at: day(sub.consent_at || sub.contract_at || new Date().toISOString()), contract_place: 'Mezné',
@@ -53,6 +57,13 @@ async function template(sb: Sb, types: string[]): Promise<Row | null> {
 
 type Render = (html: string, title: string) => Promise<Uint8Array | null>
 
+/** Nastavení předplatného z Velína (_sub_cfg); nejde načíst → null = výchozí hodnoty (contract-terms.ts). */
+async function loadTerms(sb: Sb, cfg: Row | null | undefined): Promise<Row | null> {
+  if (cfg) return cfg
+  const r = await rpc(sb, '_sub_cfg', {})
+  return r.data && !r.error ? ((r.data.value ?? r.data) as Row) : null
+}
+
 async function store(sb: Sb, sub: Row, html: string, title: string, tplId: unknown, filled: Row, render: Render): Promise<{ path: string; id: string } | null> {
   const id = crypto.randomUUID()
   let pdf: Uint8Array | null = null
@@ -66,14 +77,14 @@ async function store(sb: Sb, sub: Row, html: string, title: string, tplId: unkno
 }
 
 /** Smlouva o předplatném — jednou na předplatné (contract_doc_id). null = jen technická chyba (úložiště / DB) → zkusit znovu. */
-export async function contractFor(sb: Sb, sub: Row, profile: Row | null, render: Render): Promise<{ path: string; id: string; builtin: boolean } | null> {
+export async function contractFor(sb: Sb, sub: Row, profile: Row | null, render: Render, cfg: Row | null = null): Promise<{ path: string; id: string; builtin: boolean } | null> {
   try {
     if (sub.contract_doc_id) {
       const { data } = await sb.from('generated_documents').select('id, pdf_path').eq('id', sub.contract_doc_id).maybeSingle()
       if (data?.pdf_path) return { path: String(data.pdf_path), id: String(data.id), builtin: false }
     }
     const tpl = await template(sb, [`subscription_contract_${String(sub.billing || '')}`, 'subscription_contract'])
-    const vars = contractVars(sub, profile)
+    const vars = contractVars(sub, profile, await loadTerms(sb, cfg))
     const html = fillContract(tpl ? String(tpl.content_html || tpl.html_content) : BUILTIN_CONTRACT_HTML, String(sub.billing || ''), vars)
     const doc = await store(sb, sub, html, 'Smlouva o předplatném ' + vars.subscription_number, tpl?.id,
       { ...vars, _doc_type: 'subscription_contract', _subscription_id: sub.id, _lang: 'cs', _builtin_text: !tpl }, render)
@@ -84,13 +95,13 @@ export async function contractFor(sb: Sb, sub: Row, profile: Row | null, render:
 }
 
 /** Dodatek při přechodu na vyšší tarif — jednou na platbu doplatku (filled_data._payment_id). null = nevystaven. */
-export async function amendmentFor(sb: Sb, sub: Row, profile: Row | null, p: Row, previousPlan: string, render: Render): Promise<{ path: string; id: string } | null> {
+export async function amendmentFor(sb: Sb, sub: Row, profile: Row | null, p: Row, previousPlan: string, render: Render, cfg: Row | null = null): Promise<{ path: string; id: string } | null> {
   try {
     if (!p?.id) return null
     const { data: old } = await sb.from('generated_documents').select('id, pdf_path').eq('customer_id', sub.user_id).eq('filled_data->>_payment_id', String(p.id)).limit(1)
     if (old?.[0]?.pdf_path) return { path: String(old[0].pdf_path), id: String(old[0].id) }
     const tpl = await template(sb, ['subscription_amendment'])
-    const vars: Record<string, string> = { ...contractVars(sub, profile), previous_plan_name: previousPlan, upgrade_amount: num(p.amount), effective_date: day(p.paid_at || new Date().toISOString()),
+    const vars: Record<string, string> = { ...contractVars(sub, profile, await loadTerms(sb, cfg)), previous_plan_name: previousPlan, upgrade_amount: num(p.amount), effective_date: day(p.paid_at || new Date().toISOString()),
       amendment_date: day(p.paid_at || new Date().toISOString()), period_end: day(sub.ends_at) }
     const html = fillContract(tpl ? String(tpl.content_html || tpl.html_content) : AMENDMENT_HTML, String(sub.billing || ''), vars)
     return await store(sb, sub, html, 'Dodatek ke smlouvě o předplatném ' + vars.subscription_number, tpl?.id,

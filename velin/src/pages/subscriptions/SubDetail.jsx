@@ -71,7 +71,7 @@ export default function SubDetail({ id, onClose, onChanged, tick }) {
             <Row k="Souhlas čerpat hned" v={s.early_start_at ? fmtDT(s.early_start_at) : 'ne'} />
             <Row k="Max. délka / pauza" v={`${s.max_rental_days} dní / ${s.pause_days} dní`} />
             <Row k="Pobočky" v={s.staffed_branches ? 'samoobslužné i s obsluhou' : 'jen samoobslužné'} />
-            <Row k="Budoucích výpůjček" v={`max. ${s.max_future_bookings}`} />
+            <Row k="Nadcházejících rezervací najednou" v={`max. ${s.max_future_bookings}`} />
             <Row k="Doprava" v={`${s.delivery_km_rate} Kč/km${s.delivery_base_fee != null ? ` · základ ${fmtKc(s.delivery_base_fee)}` : ''}`} />
             <Row k="Automatické obnovení" v={s.auto_renew ? 'zapnuto' : 'vypnuto'} />
             <Row k="Další období" v={`${s.next_plan_code ? String(s.next_plan_code).toUpperCase() : 'stejný tarif'}${s.next_billing ? ` · ${lbl(BILLING, s.next_billing)}` : ''}${s.next_pay_channel ? ` · ${lbl(CHANNEL, s.next_pay_channel)}` : ''}${s.next_price_monthly ? ` · ${fmtKc(s.next_price_monthly)}/měs.` : ''}`} />

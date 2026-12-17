@@ -16,10 +16,17 @@ export const isSubTemplate = (type) => String(type || '').startsWith('subscripti
 //  • dodatek: tytéž + `amendmentFor` (previous_plan_name, upgrade_amount, effective_date, amendment_date, period_end)
 //  • rámeček v nájemní smlouvě / protokolu: generate-document/subscription-note.ts `subNoteVars`
 // Částky dosazuje server BEZ měny („Kč“ je v textu šablony); nevyplněná proměnná se nevytiskne vůbec.
+const TERM_VARS = [
+  'period_months', 'pending_days', 'withdrawal_days', 'first_use_day', 'late_cancel_hours', 'booking_cancel_hours', 'switch_grace_days',
+  'renewal_notice_days_label', 'dunning_suspend_day', 'dunning_reminders_label', 'dunning_accelerate_after_days', 'dunning_accelerated_due_days',
+  'delivery_base_fee_label', 'self_service_delivery_text', 'self_service_delivery_clause',
+]
 const CONTRACT_VARS = [
   'subscription_number', 'customer_name', 'customer_birth_date', 'customer_address', 'customer_email', 'customer_phone',
   'plan_name', 'max_rental_days', 'pause_days', 'max_future_bookings', 'price_monthly', 'price_period', 'annual_discount_pct',
   'billing_label', 'branches_label', 'delivery_km_rate', 'contract_date', 'consent_at', 'contract_place',
+  // lhůty a počty z Předplatné → Nastavení + základ dopravy tarifu (edge _shared/subscription/contract-terms.ts, 2026-12-17)
+  ...TERM_VARS,
 ]
 export const SUB_TEMPLATE_VARS = {
   subscription_contract: CONTRACT_VARS,
@@ -45,7 +52,7 @@ export const SUB_VAR_INFO = {
   plan_name: ['Název tarifu (kopie při uzavření; v dodatku NOVÝ tarif)', 'STANDARD'],
   max_rental_days: ['Nejdelší výpůjčka v tarifu (dny)', '4'],
   pause_days: ['Pauza mezi výpůjčkami (dny)', '9'],
-  max_future_bookings: ['Nejvyšší počet budoucích rezervací', '3'],
+  max_future_bookings: ['Nadcházejících rezervací najednou (nejvýše)', '3'],
   price_monthly: ['Cena za měsíc — jen číslo, „Kč“ pište do textu', '7 790'],
   price_period: ['Cena za celé období, u roční platby už po slevě — jen číslo', '84 132'],
   annual_discount_pct: ['Sleva při roční platbě v procentech (jen číslo)', '10'],
@@ -55,6 +62,22 @@ export const SUB_VAR_INFO = {
   contract_date: ['Datum uzavření smlouvy o předplatném', '14. 12. 2026'],
   consent_at: ['Datum udělení souhlasu zákazníka (smlouva, podmínky)', '14. 12. 2026'],
   contract_place: ['Místo uzavření smlouvy', 'Mezné'],
+  // Předplatné → Nastavení (hodnota v okamžiku vystavení smlouvy) a základ dopravy tarifu
+  period_months: ['Délka období v měsících (Nastavení: Délka období)', '12'],
+  pending_days: ['Za kolik dní propadne nezaplacená objednávka (Nastavení)', '7'],
+  withdrawal_days: ['Lhůta pro odstoupení ve dnech (Nastavení)', '14'],
+  first_use_day: ['Kolikátým dnem od uzavření lze začít čerpat bez žádosti (= lhůta pro odstoupení + 1) — pište „{{first_use_day}}. dnem“', '15'],
+  late_cancel_hours: ['Pozdní storno — kolik hodin před začátkem už pauza běží (Nastavení)', '48'],
+  booking_cancel_hours: ['Kolik hodin před začátkem se ruší výpůjčka při dluhu / nevyřešené kolizi (Nastavení: Zrušení výpůjčky při dluhu)', '24'],
+  switch_grace_days: ['Obnovení kartou — kolik dní po konci období se čeká na platbu (Nastavení)', '3'],
+  renewal_notice_days_label: ['Upozornění na obnovení celou frází (Nastavení: Upozornění na obnovení)', '30 dnů a znovu 7 dnů'],
+  dunning_suspend_day: ['Den prodlení, kdy se čerpání pozastaví (Nastavení: Pozastavení)', '30'],
+  dunning_reminders_label: ['Kolikrát je zákazník upomenut před pozastavením (počet upomínek do dne pozastavení)', 'třikrát'],
+  dunning_accelerate_after_days: ['Za kolik dní od pozastavení nastane zesplatnění (Zesplatnění − Pozastavení)', '30'],
+  dunning_accelerated_due_days: ['Splatnost zesplatněné částky ve dnech (Nastavení)', '15'],
+  delivery_base_fee_label: ['Základní poplatek za přistavení: „základní poplatek podle ceníku“ / „základní poplatek 300 Kč“ (tarif: Základ dopravy)', 'základní poplatek podle ceníku'],
+  self_service_delivery_text: ['Doplněk do tabulky tarifu, když je zapnuté přistavení ze samoobslužných poboček („; i ze samoobslužných poboček“), jinak prázdné', '; i ze samoobslužných poboček'],
+  self_service_delivery_clause: ['Věta čl. 4.6 o přistavení ze samoobslužných poboček (začíná mezerou, jinak prázdné) — pište „podle čl. 4.1{{self_service_delivery_clause}}.“', ' a může si přistavení a odvoz objednat i z poboček samoobslužných, ze kterých je jinak Poskytovatel nenabízí'],
   // dodatek při přechodu na vyšší tarif
   amendment_date: ['Datum dodatku (= den přijetí doplatku)', '2. 3. 2027'],
   effective_date: ['Den účinnosti změny tarifu (= den přijetí doplatku)', '2. 3. 2027'],
@@ -124,7 +147,7 @@ export function TemplateVarsHelp({ vars, content, type = '' }) {
           ))}
           <div style={{ padding: '6px 10px', fontSize: 12, color: '#6b8c7a' }}>
             Zeleně = proměnná je v textu použitá. Vkládají se z menu „+ Proměnná…“ v liště editoru. Provozovatel se ve smlouvě píše doslova (ne proměnnou).
-            Lhůty uvedené v textu musí souhlasit s nastavením předplatného (Předplatné → Tarify a nastavení). Částky server dosazuje bez měny —
+            Lhůty a počty z nastavení předplatného nepište číslem — vložte jejich proměnnou, server dosadí hodnotu platnou při vystavení. Částky server dosazuje bez měny —
             „Kč“ pište do textu za proměnnou. Odstavec s atributem <code>data-only="annual"</code> / <code>data-only="monthly"</code> se tiskne jen u dané úhrady.
           </div>
         </div>
