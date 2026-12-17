@@ -57,6 +57,7 @@ import 'crypto/crypto_models.dart';
 import 'crypto/crypto_pay_vm.dart';
 import 'crypto/crypto_provider.dart';
 import '../subscription/booking/sub_booking.dart';
+import '../subscription/booking/sub_price_labels.dart';
 import '../subscription/subscription_api.dart';
 import '../subscription/subscription_models.dart' show SubResult;
 import '../subscription/subscription_provider.dart' show mySubscriptionProvider;

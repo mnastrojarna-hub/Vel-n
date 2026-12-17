@@ -1,0 +1,6880 @@
+{
+ "generated_from": "pg_proc (schéma public) — těla funkcí po všech migracích 20261215*",
+ "counts": {
+  "functions": 153,
+  "refusals": 341,
+  "codes": 135
+ },
+ "functions": {
+  "_apply_booking_changes_core": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_changes_route",
+    "apply_booking_change_light",
+    "apply_booking_changes"
+   ]
+  },
+  "_customer_restore_check": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "_gate_obsluzna_activation": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "anon",
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": true,
+   "called_by": []
+  },
+  "_is_self_service_delivery": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "auto_activate_reserved_bookings"
+   ]
+  },
+  "_loyalty_raw_points": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "_sub_admin_guard": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "admin_create_subscription_booking",
+    "admin_subscription_action",
+    "admin_subscription_change_booking",
+    "admin_subscription_create",
+    "admin_subscription_debt_write_off",
+    "admin_subscription_mark_paid",
+    "admin_subscription_refund_done",
+    "admin_subscription_resend",
+    "admin_subscription_save_plan",
+    "admin_subscription_save_settings",
+    "admin_subscription_set_billing",
+    "admin_subscription_tester",
+    "admin_subscription_update"
+   ]
+  },
+  "_sub_after_return": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": true,
+   "called_by": []
+  },
+  "_sub_annual_price": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_last_info",
+    "_sub_revive",
+    "_sub_rollover",
+    "_sub_upgrade_amounts",
+    "subscription_apply_upgrade",
+    "subscription_create_order",
+    "subscription_create_pending"
+   ]
+  },
+  "_sub_apply_changes_route": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "apply_booking_change_light",
+    "apply_booking_changes"
+   ]
+  },
+  "_sub_apply_to_booking": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "admin_create_subscription_booking",
+    "apply_subscription_to_booking"
+   ]
+  },
+  "_sub_blocks_account_delete": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "delete_customer_account"
+   ]
+  },
+  "_sub_booking_breakdown": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_to_booking",
+    "_subscription_change_core",
+    "get_my_subscription",
+    "get_subscription_booking_breakdown"
+   ]
+  },
+  "_sub_booking_codes_hold": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_codes_hold_guard",
+    "_sub_codes_sync"
+   ]
+  },
+  "_sub_booking_delivery_amount": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_to_booking",
+    "_subscription_change_core",
+    "get_my_subscription"
+   ]
+  },
+  "_sub_booking_extras_zero": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": true,
+   "called_by": []
+  },
+  "_sub_can_switch_monthly": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "get_my_subscription"
+   ]
+  },
+  "_sub_cancel_booking": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_tick_bookings",
+    "_sub_tick_end",
+    "admin_subscription_action",
+    "subscription_conflict_to_commercial",
+    "subscription_set_auto_renew",
+    "subscription_set_next_plan",
+    "subscription_tick",
+    "subscription_withdraw"
+   ]
+  },
+  "_sub_cfg": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_to_booking",
+    "_sub_last_info",
+    "_sub_revive",
+    "_sub_rollover",
+    "_sub_rules",
+    "_sub_sd_enabled",
+    "_sub_tick_bookings",
+    "_sub_tick_dunning",
+    "_sub_tick_end",
+    "_sub_tick_one",
+    "_sub_tick_renewal",
+    "_sub_upgrade_amounts",
+    "_sub_withdraw_calc",
+    "_subscription_change_core",
+    "_subscription_check",
+    "admin_subscription_save_settings",
+    "apply_subscriber_delivery",
+    "cancel_booking_tracked",
+    "get_my_subscription",
+    "get_subscription_offer",
+    "subscription_activate",
+    "subscription_check_booking",
+    "subscription_create_order",
+    "subscription_create_pending",
+    "subscription_delivery_quote",
+    "subscription_tick"
+   ]
+  },
+  "_sub_cfg_defaults": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_cfg",
+    "admin_subscription_save_settings"
+   ]
+  },
+  "_sub_cfg_pick": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_cfg"
+   ]
+  },
+  "_sub_cfg_valid": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "admin_subscription_save_settings"
+   ]
+  },
+  "_sub_codes_hold_guard": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": true,
+   "called_by": []
+  },
+  "_sub_codes_sync": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_pay_debt",
+    "_sub_pay_installments",
+    "_sub_renewal_paid",
+    "_sub_rollover",
+    "_sub_tick_dunning",
+    "_subscription_change_core",
+    "admin_subscription_action",
+    "admin_subscription_update",
+    "subscription_apply_upgrade",
+    "subscription_payment_reversed",
+    "subscription_swap_moto"
+   ]
+  },
+  "_sub_conditional_bookings": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_tick_renewal",
+    "subscription_set_auto_renew"
+   ]
+  },
+  "_sub_crypto_refund_group": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "admin_open_refunds"
+   ]
+  },
+  "_sub_crypto_refund_sync": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": true,
+   "called_by": []
+  },
+  "_sub_days_cs": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "anon",
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_booking_breakdown",
+    "generate_final_invoice_on_complete",
+    "trg_send_booking_modified_email"
+   ]
+  },
+  "_sub_delivery_quote": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "subscription_check_booking"
+   ]
+  },
+  "_sub_delivery_reprice": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_to_booking",
+    "apply_subscriber_delivery"
+   ]
+  },
+  "_sub_detach_account": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "delete_customer_account"
+   ]
+  },
+  "_sub_detach_booking": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "create_web_booking"
+   ]
+  },
+  "_sub_dlv_std": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_delivery_quote",
+    "_sub_delivery_reprice",
+    "subscription_check_booking",
+    "subscription_delivery_quote"
+   ]
+  },
+  "_sub_event": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_after_return",
+    "_sub_apply_to_booking",
+    "_sub_crypto_refund_sync",
+    "_sub_detach_account",
+    "_sub_order_paid_after",
+    "_sub_pay_debt",
+    "_sub_pay_installments",
+    "_sub_refund_row",
+    "_sub_renewal_paid",
+    "_sub_retry_orders",
+    "_sub_revive",
+    "_sub_rollover",
+    "_sub_stripe_void",
+    "_sub_switch_unbind",
+    "_sub_tick_dunning",
+    "_sub_tick_end",
+    "_sub_tick_one",
+    "_sub_tick_renewal",
+    "_subscription_change_core",
+    "_subscription_guard",
+    "admin_create_subscription_booking",
+    "admin_subscription_action",
+    "admin_subscription_debt_write_off",
+    "admin_subscription_mark_paid",
+    "admin_subscription_refund_done",
+    "admin_subscription_resend",
+    "admin_subscription_set_billing",
+    "admin_subscription_update",
+    "cancel_booking_tracked",
+    "subscription_activate",
+    "subscription_apply_upgrade",
+    "subscription_bind_card",
+    "subscription_card_lost",
+    "subscription_create_pending",
+    "subscription_payment_failed",
+    "subscription_payment_reversed",
+    "subscription_refund_set_crypto",
+    "subscription_set_auto_renew",
+    "subscription_set_next_plan",
+    "subscription_start_now",
+    "subscription_swap_moto",
+    "subscription_tick",
+    "subscription_withdraw"
+   ]
+  },
+  "_sub_event_waiting": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "subscription_dispatch",
+    "subscription_events_claim"
+   ]
+  },
+  "_sub_extra_delivery_side": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_to_booking",
+    "_sub_booking_breakdown",
+    "_sub_booking_delivery_amount",
+    "_sub_booking_extras_zero",
+    "_sub_delivery_quote",
+    "_sub_delivery_reprice",
+    "generate_final_invoice_on_complete",
+    "sos_swap_bookings",
+    "split_booking_moto_swap",
+    "subscription_swap_moto"
+   ]
+  },
+  "_sub_extra_need": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_to_booking",
+    "_subscription_change_core"
+   ]
+  },
+  "_sub_flag": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_sales_active",
+    "_sub_sales_open"
+   ]
+  },
+  "_sub_free_cancel": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_apply_booking_changes_core",
+    "_subscription_change_core",
+    "cancel_booking_tracked",
+    "get_booking_cancel_terms",
+    "shorten_booking_with_refund"
+   ]
+  },
+  "_sub_in_cz": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_to_booking",
+    "apply_subscriber_delivery",
+    "subscription_check_booking"
+   ]
+  },
+  "_sub_is_service": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "subscription_activate",
+    "subscription_apply_upgrade",
+    "subscription_bind_card",
+    "subscription_card_lost",
+    "subscription_create_order",
+    "subscription_create_pending",
+    "subscription_payment_failed",
+    "subscription_payment_reversed",
+    "subscription_record_payment",
+    "subscription_refund_set_crypto"
+   ]
+  },
+  "_sub_is_tester": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_sales_active",
+    "_sub_sales_open"
+   ]
+  },
+  "_sub_jwt_role": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_is_service",
+    "_subscription_guard"
+   ]
+  },
+  "_sub_kick": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_event",
+    "subscription_dispatch",
+    "subscription_tick"
+   ]
+  },
+  "_sub_last_info": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_subscription_check",
+    "get_my_subscription"
+   ]
+  },
+  "_sub_late_refund": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "_sub_live": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_to_booking",
+    "_subscription_change_core",
+    "_subscription_check",
+    "_subscription_guard",
+    "admin_create_subscription_booking",
+    "apply_subscriber_delivery",
+    "get_my_subscription",
+    "subscription_check_booking",
+    "subscription_create_pending",
+    "subscription_delivery_quote",
+    "subscription_set_auto_renew",
+    "subscription_set_next_plan",
+    "subscription_start_now",
+    "subscription_upgrade_quote",
+    "subscription_withdraw",
+    "subscription_withdraw_quote"
+   ]
+  },
+  "_sub_lock": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_to_booking",
+    "_sub_detach_account",
+    "_subscription_change_core",
+    "admin_create_subscription_booking",
+    "admin_subscription_action",
+    "admin_subscription_mark_paid",
+    "admin_subscription_set_billing",
+    "admin_subscription_update",
+    "apply_subscriber_delivery",
+    "subscription_activate",
+    "subscription_apply_upgrade",
+    "subscription_bind_card",
+    "subscription_card_lost",
+    "subscription_conflict_to_commercial",
+    "subscription_create_order",
+    "subscription_create_pending",
+    "subscription_payment_failed",
+    "subscription_payment_reversed",
+    "subscription_record_payment",
+    "subscription_set_auto_renew",
+    "subscription_set_next_plan",
+    "subscription_start_now",
+    "subscription_swap_moto",
+    "subscription_withdraw"
+   ]
+  },
+  "_sub_moto_block": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_to_booking",
+    "_sub_rules",
+    "_subscription_change_core"
+   ]
+  },
+  "_sub_order_apply": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_order_paid_after",
+    "_sub_retry_orders"
+   ]
+  },
+  "_sub_order_insert": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "admin_subscription_mark_paid",
+    "subscription_create_order"
+   ]
+  },
+  "_sub_order_paid_after": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": true,
+   "called_by": []
+  },
+  "_sub_order_paid_before": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": true,
+   "called_by": []
+  },
+  "_sub_pay_debt": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_renewal_paid",
+    "subscription_record_payment"
+   ]
+  },
+  "_sub_pay_installments": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_pay_debt",
+    "subscription_record_payment"
+   ]
+  },
+  "_sub_pay_row": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_pay_debt",
+    "_sub_pay_installments",
+    "_sub_reject",
+    "_sub_renewal_paid",
+    "_sub_revive",
+    "subscription_activate",
+    "subscription_apply_upgrade"
+   ]
+  },
+  "_sub_recalc_overdue": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_pay_debt",
+    "_sub_pay_installments",
+    "subscription_payment_reversed"
+   ]
+  },
+  "_sub_refund_row": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_late_refund",
+    "_sub_pay_debt",
+    "_sub_pay_installments",
+    "_sub_reject",
+    "_sub_revive",
+    "_sub_rollover",
+    "_sub_tick_end",
+    "subscription_record_payment"
+   ]
+  },
+  "_sub_reject": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_pay_debt",
+    "_sub_pay_installments",
+    "_sub_renewal_paid",
+    "_sub_revive",
+    "subscription_activate",
+    "subscription_apply_upgrade"
+   ]
+  },
+  "_sub_renewable": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_tick_bookings",
+    "_sub_tick_renewal"
+   ]
+  },
+  "_sub_renewal_paid": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "subscription_record_payment"
+   ]
+  },
+  "_sub_retry_orders": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "subscription_dispatch",
+    "subscription_tick"
+   ]
+  },
+  "_sub_return_day": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_rules",
+    "_sub_withdraw_calc"
+   ]
+  },
+  "_sub_return_share": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "sos_swap_bookings",
+    "split_booking_moto_swap",
+    "subscription_swap_moto"
+   ]
+  },
+  "_sub_revive": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_renewal_paid",
+    "subscription_activate",
+    "subscription_record_payment"
+   ]
+  },
+  "_sub_revive_block": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_last_info",
+    "_sub_revive",
+    "subscription_create_order"
+   ]
+  },
+  "_sub_ride_root": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_extra_need",
+    "_sub_rules"
+   ]
+  },
+  "_sub_rollover": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_renewal_paid",
+    "_sub_tick_end"
+   ]
+  },
+  "_sub_rpc": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_after_return",
+    "_sub_apply_to_booking",
+    "_sub_detach_booking",
+    "_sub_rollover",
+    "_subscription_change_core",
+    "admin_create_subscription_booking",
+    "apply_subscriber_delivery",
+    "cancel_booking_tracked",
+    "sos_swap_bookings",
+    "subscription_swap_moto"
+   ]
+  },
+  "_sub_rules": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_rollover",
+    "_subscription_check",
+    "subscription_set_next_plan"
+   ]
+  },
+  "_sub_sales_active": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_can_switch_monthly",
+    "_sub_renewable",
+    "_sub_renewal_paid",
+    "_sub_revive_block",
+    "_sub_rules",
+    "_sub_tick_renewal",
+    "_sub_upgrade_calc",
+    "_subscription_check",
+    "get_my_subscription",
+    "subscription_bind_card",
+    "subscription_create_order",
+    "subscription_set_auto_renew",
+    "subscription_set_next_plan"
+   ]
+  },
+  "_sub_sales_open": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "get_my_subscription",
+    "get_subscription_offer",
+    "subscription_create_pending"
+   ]
+  },
+  "_sub_sd_enabled": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_gate_obsluzna_activation",
+    "_is_self_service_delivery",
+    "_sub_apply_to_booking",
+    "_subscription_guard",
+    "apply_subscriber_delivery",
+    "auto_activate_reserved_bookings",
+    "get_my_subscription",
+    "subscription_check_booking",
+    "subscription_delivery_quote"
+   ]
+  },
+  "_sub_side_delivery": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_is_self_service_delivery",
+    "_sub_apply_to_booking",
+    "_sub_booking_breakdown",
+    "_sub_delivery_quote",
+    "_sub_delivery_reprice",
+    "_sub_return_share",
+    "_subscription_guard",
+    "apply_subscriber_delivery",
+    "sos_swap_bookings",
+    "split_booking_moto_swap",
+    "subscription_check_booking",
+    "subscription_swap_moto"
+   ]
+  },
+  "_sub_stripe_void": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_pay_debt",
+    "_sub_pay_installments"
+   ]
+  },
+  "_sub_switch_unbind": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "admin_subscription_set_billing",
+    "subscription_card_lost",
+    "subscription_set_next_plan"
+   ]
+  },
+  "_sub_tick_bookings": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_tick_one"
+   ]
+  },
+  "_sub_tick_dunning": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_tick_one"
+   ]
+  },
+  "_sub_tick_end": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_tick_one"
+   ]
+  },
+  "_sub_tick_log": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_retry_orders",
+    "subscription_tick"
+   ]
+  },
+  "_sub_tick_one": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "subscription_tick"
+   ]
+  },
+  "_sub_tick_renewal": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_tick_one"
+   ]
+  },
+  "_sub_today": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_after_return",
+    "_sub_apply_to_booking",
+    "_sub_can_switch_monthly",
+    "_sub_pay_debt",
+    "_sub_pay_installments",
+    "_sub_recalc_overdue",
+    "_sub_renewal_paid",
+    "_sub_return_day",
+    "_sub_revive",
+    "_sub_rollover",
+    "_sub_rules",
+    "_sub_tick_dunning",
+    "_sub_tick_end",
+    "_sub_tick_renewal",
+    "_sub_upgrade_amounts",
+    "_sub_withdraw_calc",
+    "_subscription_check",
+    "admin_subscription_mark_paid",
+    "admin_subscription_set_billing",
+    "get_my_subscription",
+    "subscription_activate",
+    "subscription_bind_card",
+    "subscription_create_order",
+    "subscription_create_pending",
+    "subscription_payment_failed",
+    "subscription_payment_reversed",
+    "subscription_set_auto_renew",
+    "subscription_start_now",
+    "subscription_swap_moto",
+    "subscription_tick"
+   ]
+  },
+  "_sub_ts": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_event_waiting"
+   ]
+  },
+  "_sub_upgrade_amounts": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_upgrade_calc",
+    "subscription_apply_upgrade"
+   ]
+  },
+  "_sub_upgrade_calc": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "subscription_create_order",
+    "subscription_upgrade_quote"
+   ]
+  },
+  "_sub_withdraw_calc": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "subscription_withdraw",
+    "subscription_withdraw_quote"
+   ]
+  },
+  "_subscription_change_core": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_changes_route",
+    "admin_subscription_change_booking",
+    "reschedule_booking_free",
+    "shorten_booking_with_refund",
+    "subscription_change_booking",
+    "subscription_swap_moto"
+   ]
+  },
+  "_subscription_check": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_customer_restore_check",
+    "_sub_after_return",
+    "_sub_apply_to_booking",
+    "_subscription_change_core",
+    "confirm_payment",
+    "get_my_subscription",
+    "subscription_check_booking",
+    "subscription_swap_moto"
+   ]
+  },
+  "_subscription_guard": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": true,
+   "called_by": []
+  },
+  "admin_create_subscription_booking": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_open_refunds": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_subscription_action": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_subscription_change_booking": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_subscription_create": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_subscription_debt_write_off": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_subscription_mark_paid": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_subscription_refund_done": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_subscription_resend": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_subscription_save_plan": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_subscription_save_settings": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_subscription_set_billing": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_subscription_tester": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "admin_subscription_update": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "apply_booking_change_light": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "apply_booking_changes": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "apply_subscriber_delivery": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "apply_subscription_to_booking": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "auto_activate_reserved_bookings": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "cancel_booking_tracked": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_cancel_booking"
+   ]
+  },
+  "confirm_payment": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "admin_create_subscription_booking"
+   ]
+  },
+  "create_web_booking": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "anon",
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "delete_customer_account": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "extend_booking": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "generate_final_invoice_on_complete": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "anon",
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": true,
+   "called_by": []
+  },
+  "get_booking_cancel_terms": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "get_loyalty_leaderboard": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "get_my_subscription": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "get_subscription_booking_breakdown": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "get_subscription_offer": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "anon",
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "loyalty_award_monthly_winner": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "reschedule_booking_free": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "shorten_booking_with_refund": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "sos_swap_bookings": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "split_booking_moto_swap": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_activate": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_order_apply",
+    "admin_subscription_create",
+    "subscription_record_payment"
+   ]
+  },
+  "subscription_apply_upgrade": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_order_apply"
+   ]
+  },
+  "subscription_bind_card": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_card_lost": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_change_booking": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_check_booking": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_conflict_to_commercial": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_create_order": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_create_pending": {
+   "audience": [
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "admin_subscription_create"
+   ]
+  },
+  "subscription_delivery_quote": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_dispatch": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_events_claim": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_events_mark": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_payment_failed": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_payment_reversed": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_record_payment": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_order_apply",
+    "subscription_renew"
+   ]
+  },
+  "subscription_refund_set_crypto": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_renew": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_set_auto_renew": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_set_next_plan": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_start_now": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_swap_moto": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "split_booking_moto_swap"
+   ]
+  },
+  "subscription_tick": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_upgrade_quote": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_withdraw": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_withdraw_quote": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "trg_loyalty_floor_on_complete": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "anon",
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": true,
+   "called_by": []
+  },
+  "trg_send_booking_modified_email": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "anon",
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": true,
+   "called_by": []
+  },
+  "update_booking_gear": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  }
+ },
+ "refusals": [
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "active_start_locked",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_range",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "active_pickup_time_locked",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "gear_no_moto",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "active_moto_locked",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "moto_not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "trailer_staffed_only",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "license_insufficient",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "overlap",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_location",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "gear_no_delivery",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "active_pickup_locked",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "location_requires_route",
+   "fields": [
+    "message"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_apply_booking_changes_core",
+   "kind": "return",
+   "key": "error",
+   "code": "no_change",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_customer_restore_check",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_customer_restore_check",
+   "kind": "return",
+   "key": "error",
+   "code": "not_cancelled",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_customer_restore_check",
+   "kind": "return",
+   "key": "error",
+   "code": "not_restorable",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_customer_restore_check",
+   "kind": "return",
+   "key": "error",
+   "code": "cancelled_by_staff",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_customer_restore_check",
+   "kind": "return",
+   "key": "error",
+   "code": "date_passed",
+   "fields": [
+    "reason"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_customer_restore_check",
+   "kind": "return",
+   "key": "error",
+   "code": "restore_limit",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_customer_restore_check",
+   "kind": "return",
+   "key": "error",
+   "code": "v_sub->>'code'",
+   "fields": [
+    "params"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_customer_restore_check",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_ended",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_customer_restore_check",
+   "kind": "return",
+   "key": "error",
+   "code": "voucher_unavailable",
+   "fields": [
+    "code"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_customer_restore_check",
+   "kind": "return",
+   "key": "code",
+   "code": "r.code",
+   "fields": [
+    "error"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_customer_restore_check",
+   "kind": "return",
+   "key": "error",
+   "code": "promo_unavailable",
+   "fields": [
+    "code"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_customer_restore_check",
+   "kind": "return",
+   "key": "error",
+   "code": "price_changed",
+   "fields": [
+    "current_floor",
+    "total_price"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_admin_guard",
+   "kind": "exception",
+   "key": "message",
+   "code": "forbidden",
+   "fields": [
+    "errcode 42501"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_apply_changes_route",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_apply_changes_route",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_two_steps",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_apply_changes_route",
+   "kind": "return",
+   "key": "error",
+   "code": "subscription_change_only_via_rpc",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_apply_to_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_apply_to_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "not_applicable",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_apply_to_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_apply_to_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "payment_in_progress",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_apply_to_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "v_hard->>'code'",
+   "fields": [
+    "params"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_apply_to_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "v_chk->>'code'",
+   "fields": [
+    "list_price",
+    "next_possible_date",
+    "params"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_apply_to_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_none",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_apply_to_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "self_service_no_delivery",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_apply_to_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "outside_cz",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_last_info",
+   "kind": "return",
+   "key": "error",
+   "code": "NULLIF(split_part(n.base, ':', 1), '')",
+   "fields": [
+    "code",
+    "created_at",
+    "refund_amount",
+    "refund_status"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_last_info",
+   "kind": "return",
+   "key": "code",
+   "code": "NULLIF(split_part(n.base, ':', 2), '')",
+   "fields": [
+    "created_at",
+    "error",
+    "refund_amount",
+    "refund_status"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_moto_block",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_moto_unavailable",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_moto_block",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_license",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_order_paid_after",
+   "kind": "return",
+   "key": "error",
+   "code": "SQLERRM",
+   "fields": [
+    "order_id"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_pay_debt",
+   "kind": "reject",
+   "key": "error",
+   "code": "no_debt",
+   "fields": [
+    "code=NULL",
+    "refund_id"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_pay_installments",
+   "kind": "reject",
+   "key": "error",
+   "code": "nothing_to_pay",
+   "fields": [
+    "code=NULL",
+    "refund_id"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_pay_installments",
+   "kind": "reject",
+   "key": "error",
+   "code": "amount_too_low",
+   "fields": [
+    "code=NULL",
+    "refund_id"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_reject",
+   "kind": "return",
+   "key": "error",
+   "code": "p_error",
+   "fields": [
+    "+…",
+    "refund_id"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_renewal_paid",
+   "kind": "reject",
+   "key": "error",
+   "code": "renewal_already_paid",
+   "fields": [
+    "code=NULL",
+    "refund_id"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_renewal_paid",
+   "kind": "reject",
+   "key": "error",
+   "code": "v_err",
+   "fields": [
+    "code=NULL",
+    "refund_id"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_retry_orders",
+   "kind": "return",
+   "key": "error",
+   "code": "SQLERRM",
+   "fields": [
+    "order_id"
+   ],
+   "dynamic": true,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "_sub_revive",
+   "kind": "reject",
+   "key": "error",
+   "code": "sub_not_revived",
+   "fields": [
+    "code=v_code",
+    "refund_id"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_rules",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_none",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_rules",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_pending",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_rules",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_payment_overdue",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_rules",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_ended",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_rules",
+   "kind": "return",
+   "key": "code",
+   "code": "invalid_range",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_rules",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_not_started",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_rules",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_outside_validity",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_rules",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_branch",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_rules",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_too_long",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_rules",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_max_future",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_rules",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_pause",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_rules",
+   "kind": "return",
+   "key": "code",
+   "code": "sub_pause_between",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_upgrade_calc",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_none",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_upgrade_calc",
+   "kind": "return",
+   "key": "error",
+   "code": "sales_closed",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_upgrade_calc",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_payment_overdue",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_upgrade_calc",
+   "kind": "return",
+   "key": "error",
+   "code": "plan_unavailable",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_upgrade_calc",
+   "kind": "return",
+   "key": "error",
+   "code": "not_upgrade",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_withdraw_calc",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_none",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_withdraw_calc",
+   "kind": "return",
+   "key": "error",
+   "code": "withdrawal_expired",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "not_subscription",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "active_start_locked",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "active_moto_locked",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "active_pickup_time_locked",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_range",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_chain_locked",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "no_change",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "moto_not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "trailer_staffed_only",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_moto_unavailable",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "v_chk->>'code'",
+   "fields": [
+    "params"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_too_long",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "v_chk->>'code'",
+   "fields": [
+    "next_possible_date",
+    "params"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_change_core",
+   "kind": "return",
+   "key": "error",
+   "code": "paid_mismatch",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_check",
+   "kind": "return",
+   "key": "code",
+   "code": "CASE WHEN EXISTS (SELECT 1 FROM subscriptions WHERE user_id = p_user) THEN 'sub_ended' ELSE 'sub_none' END",
+   "fields": [
+    "list_price",
+    "params"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_guard",
+   "kind": "exception",
+   "key": "message",
+   "code": "self_service_no_delivery",
+   "fields": [
+    "errcode P0001"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_guard",
+   "kind": "exception",
+   "key": "message",
+   "code": "subscription_forbidden",
+   "fields": [
+    "errcode P0001"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_subscription_guard",
+   "kind": "exception",
+   "key": "message",
+   "code": "subscription_change_only_via_rpc",
+   "fields": [
+    "errcode P0001"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_create_subscription_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "note_required",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_create_subscription_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_create_subscription_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_none",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_create_subscription_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "moto_not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_create_subscription_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "delivery_payment_required",
+   "fields": [
+    "amount"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_create_subscription_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "booking_rejected",
+   "fields": [
+    "message",
+    "saved"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_create_subscription_booking",
+   "kind": "exception",
+   "key": "message",
+   "code": "SUBREJECT",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_open_refunds",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_action",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_action",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_change_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "note_required",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_debt_write_off",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_mark_paid",
+   "kind": "return",
+   "key": "error",
+   "code": "note_required",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_mark_paid",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_mark_paid",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_mark_paid",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_mark_paid",
+   "kind": "return",
+   "key": "error",
+   "code": "not_monthly",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_mark_paid",
+   "kind": "return",
+   "key": "error",
+   "code": "no_debt",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_mark_paid",
+   "kind": "return",
+   "key": "error",
+   "code": "apply_failed",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_mark_paid",
+   "kind": "return",
+   "key": "error",
+   "code": "v_res->>'error'",
+   "fields": [
+    "amount",
+    "by",
+    "code",
+    "method",
+    "note",
+    "what"
+   ],
+   "dynamic": true,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_mark_paid",
+   "kind": "return",
+   "key": "code",
+   "code": "v_res->>'code'",
+   "fields": [
+    "amount",
+    "by",
+    "error",
+    "method",
+    "note",
+    "what"
+   ],
+   "dynamic": true,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_mark_paid",
+   "kind": "exception",
+   "key": "message",
+   "code": "SUBAPPLY",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_mark_paid",
+   "kind": "exception",
+   "key": "message",
+   "code": "SUBREJECT",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_refund_done",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_refund_done",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_resend",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_resend",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_resend",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_resend",
+   "kind": "return",
+   "key": "error",
+   "code": "nothing_to_pay",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_save_plan",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_save_plan",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [
+    "field",
+    "reason"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_save_plan",
+   "kind": "return",
+   "key": "reason",
+   "code": "required",
+   "fields": [
+    "error",
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_save_plan",
+   "kind": "return",
+   "key": "reason",
+   "code": "not_a_number",
+   "fields": [
+    "error",
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_save_plan",
+   "kind": "return",
+   "key": "reason",
+   "code": "not_an_integer",
+   "fields": [
+    "error",
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_save_plan",
+   "kind": "return",
+   "key": "reason",
+   "code": "not_a_boolean",
+   "fields": [
+    "error",
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_save_plan",
+   "kind": "return",
+   "key": "reason",
+   "code": "out_of_range",
+   "fields": [
+    "error",
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_save_settings",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_save_settings",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_set_billing",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_set_billing",
+   "kind": "return",
+   "key": "error",
+   "code": "note_required",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_set_billing",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_set_billing",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_set_billing",
+   "kind": "return",
+   "key": "error",
+   "code": "already_annual",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_set_billing",
+   "kind": "return",
+   "key": "error",
+   "code": "already_monthly",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_set_billing",
+   "kind": "return",
+   "key": "error",
+   "code": "renewal_already_paid",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_update",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_update",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_update",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [
+    "field",
+    "reason"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_update",
+   "kind": "return",
+   "key": "reason",
+   "code": "not_a_number",
+   "fields": [
+    "error",
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_update",
+   "kind": "return",
+   "key": "reason",
+   "code": "not_an_integer",
+   "fields": [
+    "error",
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_update",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [
+    "field",
+    "max",
+    "min",
+    "reason"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_update",
+   "kind": "return",
+   "key": "reason",
+   "code": "out_of_range",
+   "fields": [
+    "error",
+    "field",
+    "max",
+    "min"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_update",
+   "kind": "return",
+   "key": "reason",
+   "code": "not_a_boolean",
+   "fields": [
+    "error",
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_update",
+   "kind": "return",
+   "key": "reason",
+   "code": "not_a_date",
+   "fields": [
+    "error",
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_update",
+   "kind": "return",
+   "key": "reason",
+   "code": "out_of_range",
+   "fields": [
+    "error",
+    "field"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_update",
+   "kind": "return",
+   "key": "error",
+   "code": "plan_unavailable",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "admin_subscription_update",
+   "kind": "exception",
+   "key": "message",
+   "code": "bad date",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "apply_booking_change_light",
+   "kind": "return",
+   "key": "error",
+   "code": "missing_inputs",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "apply_booking_change_light",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "apply_booking_change_light",
+   "kind": "return",
+   "key": "error",
+   "code": "not_web_booking",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "apply_booking_change_light",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "apply_booking_change_light",
+   "kind": "return",
+   "key": "error",
+   "code": "not_paid",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "apply_booking_change_light",
+   "kind": "return",
+   "key": "error",
+   "code": "daily_limit_reached",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "apply_booking_change_light",
+   "kind": "return",
+   "key": "error",
+   "code": "public._sd_prefill_lock(p_booking_id, p_new_start, p_new_moto_id, p_new_pickup_method, p_new_pickup_address, p_new_picku",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "apply_booking_change_light",
+   "kind": "return",
+   "key": "error",
+   "code": "full_verification_required",
+   "fields": [
+    "net_diff",
+    "payment_required",
+    "refund_amount"
+   ],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "apply_booking_changes",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "apply_booking_changes",
+   "kind": "return",
+   "key": "error",
+   "code": "public._sd_prefill_lock(p_booking_id, p_new_start, p_new_moto_id, p_new_pickup_method, p_new_pickup_address, p_new_picku",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "apply_subscriber_delivery",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "cancel_booking_tracked",
+   "kind": "return",
+   "key": "error",
+   "code": "Nemáte oprávnění",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "cancel_booking_tracked",
+   "kind": "return",
+   "key": "error",
+   "code": "Rezervace nenalezena",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "cancel_booking_tracked",
+   "kind": "return",
+   "key": "error",
+   "code": "Rezervace je již stornována",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "cancel_booking_tracked",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "confirm_payment",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "confirm_payment",
+   "kind": "return",
+   "key": "error",
+   "code": "Rezervace nenalezena",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "confirm_payment",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_not_revived",
+   "fields": [
+    "code",
+    "new_status",
+    "refund_dispatched"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "confirm_payment",
+   "kind": "return",
+   "key": "code",
+   "code": "COALESCE(v_sub->>'code', 'sub_ended')",
+   "fields": [
+    "error",
+    "new_status",
+    "refund_dispatched"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "confirm_payment",
+   "kind": "return",
+   "key": "error",
+   "code": "'Potvrzení platby selhalo: ' || SQLERRM",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "create_web_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "Email je povinný",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "create_web_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "Motorka není vybrána",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "create_web_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "Neplatný termín rezervace",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "create_web_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "Motorka nenalezena",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "create_web_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "'Neplatná skupina ŘP: '||p_license_group",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "create_web_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "'Pro tuto motorku potřebujete ŘP skupiny '||v_moto_license||'. Vaše skupina: '||p_license_group",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "create_web_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "email_exists",
+   "fields": [
+    "message"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "create_web_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "email_mismatch",
+   "fields": [
+    "message"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "create_web_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "Booking overlap — motorka není v termínu dostupná",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "create_web_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "Lze uplatnit nejvýše jednu procentní slevu",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "create_web_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "SQLERRM",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "delete_customer_account",
+   "kind": "return",
+   "key": "error",
+   "code": "missing_user_id",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "delete_customer_account",
+   "kind": "return",
+   "key": "error",
+   "code": "not_authorized",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "delete_customer_account",
+   "kind": "return",
+   "key": "error",
+   "code": "active_bookings",
+   "fields": [
+    "count"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "delete_customer_account",
+   "kind": "return",
+   "key": "error",
+   "code": "active_subscription",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "delete_customer_account",
+   "kind": "return",
+   "key": "error",
+   "code": "SQLERRM",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "extend_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "Booking not found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "extend_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_no_payment_needed",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "extend_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "Booking cannot be modified",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "extend_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "New end date must be after current end date",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "extend_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "Motorcycle not available",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "get_booking_cancel_terms",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "get_booking_cancel_terms",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "get_loyalty_leaderboard",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "get_my_subscription",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "get_subscription_booking_breakdown",
+   "kind": "return",
+   "key": "code",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "get_subscription_booking_breakdown",
+   "kind": "return",
+   "key": "code",
+   "code": "not_subscription",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "reschedule_booking_free",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "reschedule_booking_free",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "reschedule_booking_free",
+   "kind": "return",
+   "key": "error",
+   "code": "public._sd_prefill_lock(p_booking_id, p_new_start, NULL, NULL, NULL, NULL)",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "reschedule_booking_free",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "reschedule_booking_free",
+   "kind": "return",
+   "key": "error",
+   "code": "not_paid",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "reschedule_booking_free",
+   "kind": "return",
+   "key": "error",
+   "code": "term_started",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "reschedule_booking_free",
+   "kind": "return",
+   "key": "error",
+   "code": "length_mismatch",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "reschedule_booking_free",
+   "kind": "return",
+   "key": "error",
+   "code": "past_date",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "reschedule_booking_free",
+   "kind": "return",
+   "key": "error",
+   "code": "no_change",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "reschedule_booking_free",
+   "kind": "return",
+   "key": "error",
+   "code": "moto_overlap",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "reschedule_booking_free",
+   "kind": "return",
+   "key": "error",
+   "code": "customer_overlap",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "reschedule_booking_free",
+   "kind": "return",
+   "key": "error",
+   "code": "server_error",
+   "fields": [
+    "detail",
+    "sqlstate"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "shorten_booking_with_refund",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "shorten_booking_with_refund",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "shorten_booking_with_refund",
+   "kind": "return",
+   "key": "error",
+   "code": "public._sd_prefill_lock(p_booking_id, p_new_start, NULL, NULL, NULL, NULL)",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "shorten_booking_with_refund",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "shorten_booking_with_refund",
+   "kind": "return",
+   "key": "error",
+   "code": "not_paid",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "shorten_booking_with_refund",
+   "kind": "return",
+   "key": "error",
+   "code": "not_a_shortening",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "shorten_booking_with_refund",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_range",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "shorten_booking_with_refund",
+   "kind": "return",
+   "key": "error",
+   "code": "active_start_locked",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "shorten_booking_with_refund",
+   "kind": "return",
+   "key": "error",
+   "code": "no_change",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "shorten_booking_with_refund",
+   "kind": "return",
+   "key": "error",
+   "code": "no_diff",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "sos_swap_bookings",
+   "kind": "return",
+   "key": "error",
+   "code": "Incident not found",
+   "fields": [
+    "step"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "sos_swap_bookings",
+   "kind": "return",
+   "key": "error",
+   "code": "No booking found for user",
+   "fields": [
+    "incident_booking_id",
+    "step",
+    "user_id"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "sos_swap_bookings",
+   "kind": "return",
+   "key": "error",
+   "code": "'Replacement booking INSERT failed: ' || SQLERRM",
+   "fields": [
+    "dates",
+    "debug",
+    "original_booking_id",
+    "partial",
+    "replacement_moto_id",
+    "step"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "sos_swap_bookings",
+   "kind": "exception",
+   "key": "message",
+   "code": "forbidden",
+   "fields": [
+    "errcode 42501"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "sos_swap_bookings",
+   "kind": "exception",
+   "key": "message",
+   "code": "Incident je uzavřen — náhradní motorku vyřídí operátor MotoGo24.",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "sos_swap_bookings",
+   "kind": "exception",
+   "key": "message",
+   "code": "Vybraná motorka není do konce pronájmu volná — vyberte prosím jinou.",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "split_booking_moto_swap",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "split_booking_moto_swap",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "split_booking_moto_swap",
+   "kind": "return",
+   "key": "error",
+   "code": "public._sd_prefill_lock(p_booking_id, NULL, p_new_moto_id, NULL, NULL, NULL)",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "split_booking_moto_swap",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "split_booking_moto_swap",
+   "kind": "return",
+   "key": "error",
+   "code": "not_paid",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "split_booking_moto_swap",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_new_moto",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "split_booking_moto_swap",
+   "kind": "return",
+   "key": "error",
+   "code": "trailer_staffed_only",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "split_booking_moto_swap",
+   "kind": "return",
+   "key": "error",
+   "code": "swap_date_out_of_range",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "split_booking_moto_swap",
+   "kind": "return",
+   "key": "error",
+   "code": "already_split",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "split_booking_moto_swap",
+   "kind": "return",
+   "key": "error",
+   "code": "license_insufficient",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "split_booking_moto_swap",
+   "kind": "return",
+   "key": "error",
+   "code": "new_moto_unavailable",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_activate",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_activate",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_activate",
+   "kind": "return",
+   "key": "error",
+   "code": "already_rejected",
+   "fields": [
+    "already",
+    "refund_id"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_activate",
+   "kind": "reject",
+   "key": "error",
+   "code": "not_pending",
+   "fields": [
+    "code=s.status",
+    "refund_id"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_apply_upgrade",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_apply_upgrade",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_apply_upgrade",
+   "kind": "return",
+   "key": "error",
+   "code": "already_rejected",
+   "fields": [
+    "already"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_apply_upgrade",
+   "kind": "reject",
+   "key": "error",
+   "code": "not_upgrade",
+   "fields": [
+    "code=NULL",
+    "refund_id"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_apply_upgrade",
+   "kind": "reject",
+   "key": "error",
+   "code": "upgrade_amount_mismatch",
+   "fields": [
+    "code=NULL",
+    "refund_id"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_bind_card",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_bind_card",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_bind_card",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_none",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_bind_card",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_bind_card",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_payment_overdue",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_bind_card",
+   "kind": "return",
+   "key": "error",
+   "code": "not_annual",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_bind_card",
+   "kind": "return",
+   "key": "error",
+   "code": "already_monthly",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_card_lost",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_card_lost",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_card_lost",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_change_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_change_booking",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_check_booking",
+   "kind": "return",
+   "key": "code",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_check_booking",
+   "kind": "return",
+   "key": "code",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_conflict_to_commercial",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_conflict_to_commercial",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_conflict_to_commercial",
+   "kind": "return",
+   "key": "error",
+   "code": "not_in_conflict",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_conflict_to_commercial",
+   "kind": "return",
+   "key": "error",
+   "code": "COALESCE(v->>'error', 'cancel_failed')",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_order",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_order",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_order",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_order",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_payment_overdue",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_order",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_not_revived",
+   "fields": [
+    "code"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_order",
+   "kind": "return",
+   "key": "code",
+   "code": "v_code",
+   "fields": [
+    "error"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_order",
+   "kind": "return",
+   "key": "error",
+   "code": "sales_closed",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_order",
+   "kind": "return",
+   "key": "error",
+   "code": "monthly_card_only",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_order",
+   "kind": "return",
+   "key": "error",
+   "code": "no_debt",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_order",
+   "kind": "return",
+   "key": "error",
+   "code": "nothing_to_pay",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "blocked",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "dob_required",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "underage",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "plan_unavailable",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "monthly_card_only",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "sales_closed",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "already_subscribed",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_payment_overdue",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "sold_out",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_delivery_quote",
+   "kind": "return",
+   "key": "code",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_delivery_quote",
+   "kind": "return",
+   "key": "code",
+   "code": "CASE WHEN s.id IS NULL THEN 'sub_none' ELSE 'sub_not_active' END",
+   "fields": [
+    "params"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_payment_failed",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_payment_failed",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_payment_reversed",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_payment_reversed",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_payment_reversed",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_record_payment",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_record_payment",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_record_payment",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_record_payment",
+   "kind": "return",
+   "key": "error",
+   "code": "already_rejected",
+   "fields": [
+    "already",
+    "refund_id"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_record_payment",
+   "kind": "return",
+   "key": "error",
+   "code": "duplicate",
+   "fields": [
+    "refund_id"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_refund_set_crypto",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_refund_set_crypto",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_refund_set_crypto",
+   "kind": "return",
+   "key": "error",
+   "code": "crypto_refund_not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_refund_set_crypto",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_refund_set_crypto",
+   "kind": "return",
+   "key": "error",
+   "code": "already_linked",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_set_auto_renew",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_set_auto_renew",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_none",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_set_auto_renew",
+   "kind": "return",
+   "key": "error",
+   "code": "sales_closed",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_set_auto_renew",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_payment_overdue",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_set_auto_renew",
+   "kind": "return",
+   "key": "error",
+   "code": "confirm_required",
+   "fields": [
+    "bookings"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_set_next_plan",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_set_next_plan",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_none",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_set_next_plan",
+   "kind": "return",
+   "key": "error",
+   "code": "sales_closed",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_set_next_plan",
+   "kind": "return",
+   "key": "error",
+   "code": "plan_unavailable",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_set_next_plan",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_set_next_plan",
+   "kind": "return",
+   "key": "error",
+   "code": "monthly_card_only",
+   "fields": [
+    "needs_card"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_set_next_plan",
+   "kind": "return",
+   "key": "error",
+   "code": "renewal_already_paid",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_set_next_plan",
+   "kind": "return",
+   "key": "error",
+   "code": "confirm_required",
+   "fields": [
+    "bookings"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_start_now",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_start_now",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_none",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_start_now",
+   "kind": "return",
+   "key": "error",
+   "code": "already_started",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_start_now",
+   "kind": "return",
+   "key": "error",
+   "code": "early_start_blocked",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_swap_moto",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_swap_moto",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_swap_moto",
+   "kind": "return",
+   "key": "error",
+   "code": "not_subscription",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_swap_moto",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_swap_moto",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_new_moto",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_swap_moto",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_chain_locked",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_swap_moto",
+   "kind": "return",
+   "key": "error",
+   "code": "swap_date_out_of_range",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_swap_moto",
+   "kind": "return",
+   "key": "error",
+   "code": "trailer_staffed_only",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_swap_moto",
+   "kind": "return",
+   "key": "error",
+   "code": "sub_moto_unavailable",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_swap_moto",
+   "kind": "return",
+   "key": "error",
+   "code": "v_chk->>'code'",
+   "fields": [
+    "params"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_swap_moto",
+   "kind": "return",
+   "key": "error",
+   "code": "paid_mismatch",
+   "fields": [
+    "params"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_tick",
+   "kind": "return",
+   "key": "error",
+   "code": "SQLERRM",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_upgrade_quote",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_withdraw",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_withdraw",
+   "kind": "return",
+   "key": "error",
+   "code": "bank_account_required",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_withdraw_quote",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "update_booking_gear",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "update_booking_gear",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "update_booking_gear",
+   "kind": "return",
+   "key": "error",
+   "code": "not_owner",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "update_booking_gear",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "update_booking_gear",
+   "kind": "return",
+   "key": "error",
+   "code": "not_paid",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  }
+ ]
+}

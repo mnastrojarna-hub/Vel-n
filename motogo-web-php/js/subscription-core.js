@@ -80,7 +80,13 @@
     ['already_paid', 'no_payment_needed renewal_already_paid duplicate'], ['wrong_status', 'not_active not_applicable'],
     ['no_card', 'no_card_subscription stripe_subscription_missing no_stripe_customer'], ['sub_ended', 'cancelled_by_staff'],
     ['method_unavailable', 'bank_unavailable bank_not_allowed crypto_unavailable'],
-    ['sub_not_revived', 'withdrawn other_subscription plan_gone blocked already_rejected']
+    ['sub_not_revived', 'withdrawn other_subscription plan_gone blocked already_rejected'],
+    /* kódy obecných RPC rezervací a obsluhy, které se k zákazníkovi dostanou jen výjimečně — vždy srozumitelná věta */
+    ['stale', 'no_diff length_mismatch price_changed missing_inputs order_changed not_a_shortening invalid_location location_requires_route promo_unavailable voucher_unavailable gear_no_delivery gear_no_moto note_required'],
+    ['server', 'server_error apply_failed cancel_failed method_not_allowed'], ['not_found', 'not_owner not_authorized missing_user_id crypto_refund_not_found'],
+    ['wrong_status', 'not_in_conflict not_cancelled not_restorable already_split already_linked not_web_booking not_paid booking_rejected active_bookings daily_limit_reached restore_limit full_verification_required'],
+    ['sub_moto_unavailable', 'moto_overlap overlap new_moto_unavailable'], ['sub_license', 'license_insufficient'], ['invalid_range', 'date_passed past_date term_started'],
+    ['active_pickup_time_locked', 'active_pickup_locked'], ['auth_required', 'email_exists email_mismatch']
   ].forEach(function (a) { a[1].split(' ').forEach(function (k) { ALIAS[k] = a[0]; }); });
   S.edge = function (fn, body) {
     return S.token().then(function (tok) {
@@ -148,7 +154,8 @@
   };
   S.msg = function (x) {
     var c = S.code(x), k = 'e_' + c, r = c === 'sub_not_revived' ? S.nrReason(x) : '';
-    return (T[k] != null ? S.t(k, S.params(x)) : S.t('e_generic')) + (r ? ' ' + r : '');
+    /* neznámý / nový kód: nikdy holý kód ani prázdno — co se nestalo a co dál (znovu, kontakt) */
+    return (T[k] != null ? S.t(k, S.params(x)) : S.t('e_unknown', CFG.contact || {})) + (r ? ' ' + r : '');
   };
   /* Tlačítka podle kódu. ctx: booking | edit | manage. */
   var BTN = {
@@ -164,13 +171,14 @@
     nothing_to_pay: ['reload'], no_debt: ['reload'], use_card: ['pay'], no_card: ['pay'], stale: ['reload'], already_paid: ['reload'],
     booking_cancelled: ['mybookings'], sub_change_not_allowed: ['change'], sub_use_subscription_change: ['change'], method_unavailable: ['retry'], below_minimum: ['retry'],
     not_monthly: ['reload'], rebind_wrong_status: ['reload'], rebind_unavailable: ['retry'],
+    early_start_blocked: ['manage'], customer_overlap: ['change'], active_subscription: ['manage'], card_active: ['reload'],
     needs_card: ['rebind_card'], auto_renew_off: ['renew'], delivery_payment_required: ['mybookings'], upgrade_not_charged: ['retry']
   };
   var LINK = { mybookings: '/upravit-rezervaci', upgrade: '/moje-predplatne#sub-upgrade', pay: '/moje-predplatne#sub-debt', renew: '/moje-predplatne#sub-renew',
     buy: '/predplatne', manage: '/moje-predplatne', tomonthly: '/moje-predplatne#sub-monthly', rebind_card: '/moje-predplatne#sub-card' };
   S.btnFor = function (c) { return (BTN[c] || []).slice(); };
   S.refusalHtml = function (x, ctx, extra) {
-    var c = S.code(x), p = S.params(x), list = (BTN[c] || []).slice(), rp = (x && x.params) || {};
+    var c = S.code(x), p = S.params(x), list = (BTN[c] || (T['e_' + c] == null ? ['reload'] : [])).slice(), rp = (x && x.params) || {};
     if (c === 'sub_too_long' && S.extraOk && Number(rp.extra_days) > 0 && Number(rp.extra_price) > 0 && Number(rp.max_days) >= 1) list.unshift('extra');
     if (ctx === 'booking' && list.indexOf('regular') < 0) list.push('regular');
     if (ctx !== 'booking') list = list.filter(function (a) { return a !== 'regular' && a !== 'shorten'; });

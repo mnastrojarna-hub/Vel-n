@@ -33,7 +33,7 @@ export default function SubBookingOption({ customer, value, onChange, opts = nul
         <div>
           <div className="text-sm font-bold" style={{ color: '#0f1a14' }}>Čerpat z předplatného {sub.plan_name} ({sub.number})</div>
           <div className="text-sm" style={{ color: '#1a2e22' }}>
-            {value ? 'Nájem a výbava 0 Kč — server ověří pravidla tarifu (pauza, délka, pobočka, platnost) a rezervaci rovnou potvrdí.' : 'Zákazník má aktivní předplatné.'}
+            {value ? `Nájem a výbava 0 Kč — zdarma v rámci předplatného (tarif ${sub.plan_name}). Platí se jen přistavení / odvoz sazbou tarifu${sub.delivery_km_rate != null ? ` (${sub.delivery_km_rate} Kč/km)` : ''} a dny navíc nad limit tarifu${sub.max_rental_days ? ` (${sub.max_rental_days} dní)` : ''}. Server ověří pravidla tarifu (pauza, délka, pobočka, platnost) a rezervaci rovnou potvrdí.` : 'Zákazník má aktivní předplatné — zaškrtnutím bude nájem a výbava zdarma v rámci předplatného.'}
           </div>
         </div>
       </label>

@@ -18,7 +18,8 @@
         '<button type="button" class="btn btndark" data-conflict-cancel="' + esc(x.id) + '">' + esc(S.t('b_cancel_free')) + '</button>' +
         '<button type="button" class="btn btndark" data-conflict-regular="' + esc(x.id) + '">' + esc(S.t('b_regular0')) + '</button></div></div>' : '';
       return '<li><a href="/upravit-rezervaci?edit_booking=' + esc(x.id) + '"><strong>' + esc(S.date(x.start_date)) + ' – ' + esc(S.date(x.end_date)) + '</strong> · ' +
-        esc(S.t('bs_' + x.status)) + '</a>' + (x.extra_days ? ' · ' + esc(S.t('m_extra_days', { n: S.days(x.extra_days) })) : '') +
+        esc(S.t('bs_' + x.status)) + '</a>' + ' · ' + esc(S.t('w_booking_free')) + (x.extra_days ? ' · ' + esc(S.t('m_extra_days', { n: S.days(x.extra_days) })) : '') +
+        (Number(x.extra_waived) > 0 ? ' · ' + esc(S.t('w_extra_waived', { n: S.days(x.extra_waived) })) : '') +
         (x.conditional ? '<br><small>' + esc(S.t('m_conditional', { date: S.date(m.ends_at) })) + '</small>' : '') + conf + '</li>';
     }).join('') + '</ul>';
   }

@@ -34,6 +34,16 @@
 - **2026-12-04 („Přidat kus“):** nový typ záznamu `{type:'gear_add', source:'web'|'stripe_webhook'|'bank_transfer', at, key, size, from, to, gear_changes:{<key>:{from:null,to:<velikost>}}, from_per_day, to_per_day, from_total, to_total, charged_days, surcharge, price_diff, forms_set, card_rounding?, paid?, payment_ref?, chg_hash?}` (`_gear_add_write`). `price_diff` = skutečná změna `total_price` (doplatek + dorovnání karty); `surcharge` = doplatek bez dorovnání; `payment_ref` (`pi_…` / `FIO <id>` / `waive:…`) = idempotence platby.
 - `bookings.gear_lines` po přidání: nový řádek `kind:'item'`, nebo (tvoří-li kusy komplet) řádek `kind:'set'` na prvním místě místo dotčených řádků; `price_per_day` kompletu = součet uložených cen dotčených řádků + doplatek (nikdy méně, než zákazník už platí).
 
+### fio_transactions — „Jiná platba“ (2026-12-17, `20261215b3_bank_other_payment.sql`, APLIKUJE AUTO-DEPLOY po merge)
+| Sloupec | Typ | Význam |
+|---|---|---|
+| `other_category` | text NULL | Kategorie pohybu, který není za rezervaci / objednávku (příchozí: `vklad_jednatele`, `prodej_motocyklu`, `prodej_majetku`, `vratka_dodavatel`, `pojistne_plneni`, `dotace`, `urok`, `vlastni_prevod`, `pujcka_uver`, `ostatni_prijem`; odchozí: účetní kategorie Velína + `vratka_zakaznikovi`, `bankovni_poplatek`, `splatka_uveru`, `vyplata_jednateli`, `vlastni_prevod`, `ostatni_naklady` — zdroj pravdy `_fio_other_categories(incoming)`). NULL = nezařazeno. Velín akci ukáže jen když sloupec existuje. |
+| `other_note` | text NULL | Nepovinná poznámka obsluhy (max 500 znaků; u „ostatní“ povinná). |
+| `other_prev_status` | text NULL | Stav pohybu před zařazením — „Zrušit zařazení“ ho vrátí. |
+| `other_set_by` / `other_set_at` | uuid / timestamptz NULL | Kdo a kdy pohyb zařadil. |
+
+Index `idx_fio_transactions_other (other_category, tx_date DESC) WHERE other_category IS NOT NULL`. Příchozí zařazený pohyb má `status='ignored'` (zmizí z „K vyřešení“), odchozí zůstává `outgoing`.
+
 ### fio_transactions — doplněk 2026-12-03 (`20261130a1_fio_bank_state.sql`)
 - nové sloupce: `order_id`, `request_id`, `target_type`, `reason_code`, `expected_amount`, `raw` (původní pohyb z Fio), `manual_target_type`, `manual_target_id`, `manual_accept_amount` (ruční spárování z Velína), `followup`, `followup_done_at` (co má obsluha dořešit — vratka, přeplatek…), `resolved_by`, `resolved_at`, `resolution_note`, `attempts`, `first_error_at`, `claimed_until` (zámek zpracování).
 - `status` navíc: `confirmed_order` (objednávka e-shopu / poukaz), `confirmed_change` (doplatek úpravy z webu), `ignored`.

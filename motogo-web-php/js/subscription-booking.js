@@ -27,6 +27,16 @@
     if (!el && pv && pv.parentNode) { el = d.createElement('div'); el.id = 'sub-rez-box'; el.setAttribute('aria-live', 'polite'); pv.parentNode.insertBefore(el, pv); }
     return el;
   }
+  /* Proč je to zdarma / co se platí (jen fakta ze serveru: tarif, limit dní, storno zdarma). */
+  function why(plan) {
+    var m = st.mine || {}, mx = Number(m.params && m.params.max_rental_days) || 0, h = '<ul class="sub-why-list">';
+    h += '<li>' + esc(S.t('w_rent', { plan: plan || '' })) + '</li><li>' + esc(S.t('w_gear')) + '</li>';
+    if (m.free_cancel === true) h += '<li>' + esc(S.t('w_cancel')) + '</li>';
+    if (delivOn()) h += '<li>' + esc(S.t('w_delivery')) + '</li>';
+    h += '</ul>';
+    if (mx > 0) h += '<p class="sub-note">' + esc(S.t('w_limit', { plan: plan || '', days: S.days(mx) })) + '</p>';
+    return h;
+  }
   function render() {
     var el = box(), m = st.mine, form = d.getElementById('rez-form');
     if (form) form.classList.toggle('sub-on', on());
@@ -44,7 +54,7 @@
     }
     if (c.ok && st.use) {
       h = '<div class="sub-rez sub-rez--ok"><p class="sub-rez-pill">' + esc(S.t('rz_paid_by', { plan: c.plan_name || m.plan_name })) + ' — ' + esc(S.money(0)) + '</p>' +
-        '<p class="sub-note">' + esc(S.t('rz_included')) + '</p>' +
+        why(c.plan_name || m.plan_name) + '<p class="sub-note">' + esc(S.t('rz_included')) + '</p>' +
         (c.conditional ? '<p class="sub-note">' + esc(S.t('rz_conditional', { date: S.date(c.conditional_until || m.ends_at) })) + '</p>' : '') + dlHtml +
         '<label class="sub-check"><input type="checkbox" data-sub-use checked> <span>' + esc(S.t('rz_use')) + '</span></label></div>';
     } else if (c.ok) {
@@ -93,7 +103,8 @@
   function price() {
     if (!on()) return;
     var pv = d.getElementById('rez-price-preview'), dl = deliv();
-    if (pv) pv.innerHTML = '<div class="sub-rez-total">' + esc(S.t('rz_total', { price: S.money(dl ? dl.sub : 0) })) + '</div>';
+    var pl = (st.check && st.check.plan_name) || (st.mine && st.mine.plan_name) || '', sum = dl ? dl.sub : 0;
+    if (pv) pv.innerHTML = '<div class="sub-rez-total">' + esc(S.t(sum > 0 ? 'w_total_delivery' : 'w_total_free', { price: S.money(sum), plan: pl })) + '</div>';
   }
 
   /* Háčky do stávajících funkcí (bez zásahu do hustých souborů) */
@@ -120,6 +131,10 @@
     var shop = typeof MG._rezShopTotal === 'function' ? Number(MG._rezShopTotal()) || 0 : 0;
     if (ib && S.extraStep2) S.extraStep2(ib);
     if (ib && !ib.querySelector('.sub-rez-pill')) ib.insertAdjacentHTML('afterbegin', '<p class="sub-rez-pill">' + esc(S.t('rz_paid_by', { plan: a.plan_name || '' })) + '</p>');
+    if (ib && !ib.querySelector('.sub-why-step2')) {
+      var pill = ib.querySelector('.sub-rez-pill');
+      if (pill) pill.insertAdjacentHTML('afterend', '<p class="sub-note sub-why-step2">' + esc(S.t(Number(a.total) > 0 ? 'w_total_delivery' : 'w_total_free', { price: S.money(a.total), plan: a.plan_name || '' })) + '</p>');
+    }
     if (am) am.textContent = S.money((Number(a.total) || 0) + shop);
     if (Number(a.total) <= 0 && !shop) {
       var b = d.querySelector('#rez-form .rez-step2-pay .btn.btngreen');

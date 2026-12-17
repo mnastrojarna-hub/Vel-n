@@ -38,6 +38,8 @@ import { SubscriptionTag } from './subscriptions/subscriptionBookings'
 import { useBookingCryptoRefunds, cryptoRefundOfCreditNote, bankRemainderOfCreditNote } from './booking/useBookingCryptoRefunds'
 import { refreshOpenRefunds } from './booking/refundBadgeStore'
 import { SwapChainLine } from './booking/SwapChainInfo'
+import { humanizeSubError } from './subscriptions/subscriptionErrors'
+import { loadChainRefundCap, isChainReserved, CHAIN_RESERVED_TEXT } from './booking/swapRefundCap'
 import { fmtCrypto } from './accounting/crypto/cryptoFormat'
 import { gearActivationDocsOk, gearRestoreCheck, bookingDocsStatus, bookingTabs, GEAR_RESTORE_CONFIRM } from './booking/gearBookingActions'
 
@@ -460,10 +462,15 @@ export default function BookingDetail() {
       // (dobropisy storna) — zaplaceno 3 000, zadáno 2 000, už odešlo 1 000 → odejde 1 000. Server navíc vrací
       // nejvýš dosud nevrácenou část platby.
       const paidDocs = await livePaidDocsCzk(supabase, id)
-      const cap = paidDocs != null && paidDocs > 0 ? Math.round(paidDocs) : total
-      const target = Math.min(cap, Math.max(0, Math.round(Number(refund?.amount) || 0)))
+      let cap = paidDocs != null && paidDocs > 0 ? Math.round(paidDocs) : total
       const done = await cancelRefundedSoFarCzk(supabase, id)
       if (done == null) { setError('Dosavadní vratky k tomuto stornu se nepodařilo načíst — zkuste to znovu.'); setSaving(false); return }
+      // Výměna motorky: platby celého pronájmu jsou na této části — strop jako server (process-refund/chain.ts):
+      // nejvýš to, co nedrží navazující části. Mimo řetěz null = beze změny.
+      const chainCap = await loadChainRefundCap(id)
+      if (chainCap?.limited) cap = Math.min(cap, done + chainCap.remaining)
+      const target = Math.min(cap, Math.max(0, Math.round(Number(refund?.amount) || 0)))
+      let chainNote = null
       // Už vrácené vzít zpět nejde: záznam storna nese skutečný součet vratek storna.
       let amt = Math.max(target, done)
       const delta = target - done
@@ -471,7 +478,8 @@ export default function BookingDetail() {
       // 1) Vratka/dobropis přes process-refund (idempotentní) — jen ROZDÍL. Opakované potvrzení téže
       //    celkové částky (rozdíl 0) nic znovu nevrací ani nevystaví další dobropis.
       if (delta > 0) {
-        const full = target >= cap && done === 0
+        // u výměny motorky vždy s částkou — „celý zůstatek“ by na serveru mohl být víc, než obsluha v dialogu viděla
+        const full = target >= cap && done === 0 && !chainCap?.limited
         // cancel_total: server pozná duplicitu podle součtu vratek storna (ne podle stejné částky) a rozdíl
         // ořízne, aby celkem nepřekročil zadanou částku.
         const res = await debugAction('booking.refund_confirm.process', 'BookingDetail', () =>
@@ -479,11 +487,23 @@ export default function BookingDetail() {
             body: { booking_id: id, reason: 'cancellation', ...(full ? {} : { amount: delta, cancel_total: target }) },
           })
         , { booking_id: id, amount: delta, target })
-        if (res?.error) { setError('Vratka selhala: ' + await edgeErrorDetail(res.error)); setSaving(false); return }
-        if (res?.data && res.data.success === false) { setError('Vratka selhala: ' + (res.data.error || res.data.code || 'neznámá chyba')); setSaving(false); return }
+        if (res?.error) {
+          const detail = await edgeErrorDetail(res.error)
+          setError(isChainReserved(detail) ? CHAIN_RESERVED_TEXT : 'Vratka selhala: ' + detail); setSaving(false); return
+        }
+        if (res?.data && res.data.success === false) {
+          setError(res.data.code === 'chain_reserved' ? CHAIN_RESERVED_TEXT : 'Vratka selhala: ' + (res.data.error || res.data.code || 'neznámá chyba')); setSaving(false); return
+        }
         // Skutečně vrácený součet k tomuto stornu ze Stripe (cancel_refunded_total) má přednost.
         const sum = Math.round(Number(res?.data?.cancel_refunded_total))
         if (Number.isFinite(sum) && sum > 0) amt = Math.min(cap, sum)
+        // Výměna motorky: server vratku zkrátil (část plateb kryje navazující část) → záznam storna, mail i hláška
+        // nesou skutečně vrácenou částku, ne zadanou.
+        const got = Math.round(Number(res?.data?.amount_refunded ?? res?.data?.amount))
+        if (chainCap && Number.isFinite(got) && got >= 0 && got < delta) {
+          if (!(Number.isFinite(sum) && sum > 0)) amt = done + got
+          chainNote = `Vratka byla zkrácena: místo ${delta.toLocaleString('cs-CZ')} Kč se vrací ${got.toLocaleString('cs-CZ')} Kč — po výměně motorky kryje zbytek plateb navazující část pronájmu. Má-li zákazník dostat víc, stornujte nebo upravte i navazující část.`
+        }
       }
       const pct = total > 0 ? Math.round(amt / total * 100) : 0
 
@@ -533,8 +553,8 @@ export default function BookingDetail() {
           },
         })
       , { booking_id: id, amount: amt, percent: pct })
-      if (mailRes?.error) setError('Vratka zpracována, ale odeslání emailu selhalo: ' + await edgeErrorDetail(mailRes.error))
-      else await supabase.from('bookings').update({ cancellation_notified: true }).eq('id', id)
+      if (mailRes?.error) setError((chainNote ? chainNote + ' ' : '') + 'Vratka zpracována, ale odeslání emailu selhalo: ' + await edgeErrorDetail(mailRes.error))
+      else { await supabase.from('bookings').update({ cancellation_notified: true }).eq('id', id); if (chainNote) setError(chainNote) }
 
       await logAudit('booking_refund_confirmed', { booking_id: id, amount: amt, percent: pct })
       setShowRefundModal(false)
@@ -822,7 +842,7 @@ export default function BookingDetail() {
         <CryptoRefundCard key={f.id} refund={f} onChanged={() => { loadBooking(); cryptoRefunds.reload(); refreshOpenRefunds() }} />
       ))}
       {tab === 'Detail' && <BookingDamagePanel booking={booking} onSaved={loadBooking} />}
-      {tab === 'Detail' && <DetailTab booking={booking} set={set} error={error} saving={saving} actions={actionsAll} onAction={handleAction} navigate={navigate} promoUsage={promoUsage} voucherUsed={voucherUsed} onModify={() => setShowModifyModal(true)} />}
+      {tab === 'Detail' && <DetailTab booking={booking} set={set} error={humanizeSubError(error)} saving={saving} actions={actionsAll} onAction={handleAction} navigate={navigate} promoUsage={promoUsage} voucherUsed={voucherUsed} onModify={() => setShowModifyModal(true)} />}
       {tab === 'Detail' && <BookingSubscriptionCard booking={booking} />}
       {showModifyModal && booking && (isGearBooking(booking)
         ? <GearModifyModal booking={booking} onClose={() => setShowModifyModal(false)} onSaved={() => { setShowModifyModal(false); loadBooking() }} />

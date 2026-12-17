@@ -11,6 +11,7 @@ import '../../../../core/v2/widgets/mg_word_fit.dart';
 import '../../../loyalty/loyalty_provider.dart';
 import '../../../loyalty/rank_names.dart';
 import '../../../payment/booking_upsell_provider.dart';
+import '../../../subscription/booking/sub_price_labels.dart';
 import '../../booking_models.dart';
 import '../../price_calculator.dart';
 import '../booking_v2_parts.dart';
@@ -79,22 +80,26 @@ class BookingPriceV2 extends ConsumerWidget {
           ]),
         );
     final dc = dayCount;
+    // Předplatné: proč je řádek zdarma / za sazbu tarifu (jen popisky).
+    final sp = ref.watch(bookingSubPriceInfoProvider);
+    String free(String l) => sp?.free(tr, l) ?? l;
+    String deliv(String l, double fee) => sp?.delivery(tr, l) ?? deliveryLabel(l, fee);
     return BkCard(
       margin: margin ?? const EdgeInsets.fromLTRB(16, 12, 16, 0),
       icon: MgIcons.receipt,
       title: tr.priceSummary,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        row('${tr.motorcycle} × ${bkDays(tr, dc)}', bkMoney(bd.basePrice)),
+        row(free('${tr.motorcycle} × ${bkDays(tr, dc)}'), bkMoney(bd.basePrice)),
         for (final e in (pricedExtras ?? draft.extras))
           row(
-              '${extraLabel(tr.tr, e.id, e.name)}'
-              '${e.size != null ? ' (${tr.tr('sizeAbbr')} ${extraSizeLabel(tr.tr, e.size!)})' : ''}',
+              (e.price == 0 ? free : (String l) => l)('${extraLabel(tr.tr, e.id, e.name)}'
+                  '${e.size != null ? ' (${tr.tr('sizeAbbr')} ${extraSizeLabel(tr.tr, e.size!)})' : ''}'),
               e.price == 0 ? tr.tr('gearFree') : '+${bkMoney(e.price * e.quantity)}',
               ok: e.price == 0),
         if (bd.pickupDeliveryFee > 0)
-          row(deliveryLabel(tr.tr('deliveryFee'), bd.pickupDeliveryFee), '+${bkMoney(bd.pickupDeliveryFee)}'),
+          row(deliv(tr.tr('deliveryFee'), bd.pickupDeliveryFee), '+${bkMoney(bd.pickupDeliveryFee)}'),
         if (bd.returnDeliveryFee > 0)
-          row(deliveryLabel(tr.tr('returnFee'), bd.returnDeliveryFee), '+${bkMoney(bd.returnDeliveryFee)}'),
+          row(deliv(tr.tr('returnFee'), bd.returnDeliveryFee), '+${bkMoney(bd.returnDeliveryFee)}'),
         for (final u in upsell) row(u.name, '+${bkMoney(u.price)}'),
         if (bd.discountTotal > 0) row(tr.tr('discountLabel'), '−${bkMoney(bd.discountTotal)}', ok: true),
         if (bd.loyaltyDiscount > 0)

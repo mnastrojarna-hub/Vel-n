@@ -7,14 +7,14 @@
 (function (w, d) {
   var S = w.MGSub, MG = w.MG;
   if (!S || !MG || !MG._editRez) return;
-  var E = MG._editRez, ids = {}, loaded = null, mine = null;
+  var E = MG._editRez, ids = {}, info = {}, loaded = null, mine = null;
   var HIDE = ['move', 'extend', 'shorten', 'moto', 'swap'];
   var TERM = ['p_new_start', 'p_new_end', 'p_new_moto_id', 'p_new_pickup_time'];
   var LOC = ['p_new_pickup_method', 'p_new_pickup_address', 'p_new_pickup_lat', 'p_new_pickup_lng', 'p_new_pickup_fee',
     'p_new_return_method', 'p_new_return_address', 'p_new_return_lat', 'p_new_return_lng', 'p_new_return_fee'];
 
   S.isSubBooking = function (b) { return !!(b && (b.subscription_id || ids[b.id])); };
-  S.edit = { ids: ids };
+  S.edit = { ids: ids, mine: function () { return mine; } };
 
   /* Které výpůjčky jsou z předplatného (sloupec bez SQL neexistuje → prázdná množina). */
   function load() {
@@ -22,7 +22,10 @@
     loaded = S.session().then(function (ses) {
       if (!ses || !w.sb) return false;
       var q = w.sb.from('bookings').select('id,subscription_id').not('subscription_id', 'is', null);
+      /* údaje pro rozpis „proč zdarma / proč se platí“ — zvlášť, ať chybějící sloupec nerozbije rozpoznání výpůjček */
+      var q2 = w.sb.from('bookings').select('id,subscription_extra_days,subscription_extra_paid,subscription_extra_waived,delivery_fee').not('subscription_id', 'is', null);
       return Promise.all([
+        Promise.resolve(q2).then(function (r) { (r && r.data || []).forEach(function (x) { info[x.id] = x; }); }, function () {}),
         Promise.resolve(q).then(function (r) { (r && r.data || []).forEach(function (x) { ids[x.id] = x.subscription_id; }); }, function () {}),
         S.mine().then(function (m) { mine = m; }, function () {})
       ]).then(function () { return true; });
@@ -111,18 +114,37 @@
     return r;
   };
 
+  /* Rozpis výpůjčky z předplatného: každá položka říká, proč je zdarma / proč se platí (částky z řádku rezervace). */
+  function whyHtml(b) {
+    var i = info[b.id] || {}, own = mine && mine.has_subscription && ids[b.id] === mine.id, plan = own ? (mine.plan_name || '') : '';
+    var x = Number(i.subscription_extra_days) || 0, wv = Math.min(Number(i.subscription_extra_waived) || 0, x), paid = Number(i.subscription_extra_paid) || 0, dl = Number(i.delivery_fee) || 0;
+    var h = '<ul class="sub-why-list"><li>' + S.esc(S.t('w_rent', { plan: plan })) + '</li><li>' + S.esc(S.t('w_gear')) + '</li>';
+    if (x - wv > 0) h += '<li>' + S.esc(S.t('w_extra_paid', { n: S.days(x - wv), price: S.money(paid) })) + '</li>';
+    if (wv > 0) h += '<li>' + S.esc(S.t('w_extra_waived', { n: S.days(wv) })) + '</li>';
+    if (dl > 0) h += '<li>' + S.esc(S.t('w_delivery_paid', { price: S.money(dl) })) + '</li>';
+    if (own && mine.free_cancel === true && ['pending', 'reserved'].indexOf(b.status) >= 0) h += '<li>' + S.esc(S.t('w_cancel')) + '</li>';
+    return h + '</ul>';
+  }
+
   /* ---- Detail: rozpis ceny + vlastní záložka ---- */
   if (typeof E._priceBreakdownHtml === 'function') {
     var pb = E._priceBreakdownHtml;
     E._priceBreakdownHtml = function (b) {
       var h = pb.apply(this, arguments);
-      return S.isSubBooking(b) ? '<p class="sub-note sub-ok">' + S.esc(S.t('ed_paid_by')) + '</p>' + h : h;
+      return S.isSubBooking(b) ? '<p class="sub-note sub-ok">' + S.esc(S.t('ed_paid_by')) + '</p>' + whyHtml(b) + h : h;
     };
   }
   var renderDetail = E._renderDetail;
   E._renderDetail = function () {
     wrapRpc();
     var b = E.selectedBooking;
+    /* tarif a položky rozpisu se načítají jednou; po načtení se detail (jen záložka Detail) dokreslí */
+    if (b && S.isSubBooking(b) && !loaded) {
+      load().then(function (ok) {
+        var c = E.selectedBooking;
+        if (ok && c && c.id === b.id && (!E.tab || E.tab === 'detail')) try { E._renderDetail(); } catch (e) {}
+      });
+    }
     if (!b || !S.isSubBooking(b)) {
       var r0 = renderDetail.apply(this, arguments);
       if (b && !loaded) load().then(function (ok) { if (ok && S.isSubBooking(E.selectedBooking)) E._renderDetail(); });

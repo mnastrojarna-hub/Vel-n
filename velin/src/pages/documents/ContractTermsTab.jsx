@@ -48,6 +48,9 @@ const TEMPLATE_VARS = {
     'branch_name', 'branch_address',
     'today', 'booking_number',
     'company_name', 'company_address', 'company_ico', 'company_dic',
+    // místo, kam se u výpůjčky z předplatného vloží rámeček s úpravou ceny (šablona „úprava u výpůjčky z předplatného“);
+    // u běžné rezervace se nevytiskne nic
+    'subscription_note',
   ],
   // Proměnné plní edge generate-document (gear větev) — {{gear_items_table}} = tabulka kusů a velikostí
   gear_rental_contract: [

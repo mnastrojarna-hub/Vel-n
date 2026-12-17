@@ -10,7 +10,7 @@ import { gearFallbackRender, prepareGearMail, type GearMail } from './gear-booki
 import { GEAR_DEFAULT_ATTACHMENTS } from '../_shared/email-gear.ts'
 import { logGearTemplateFallback } from '../_shared/email-gear-fallback.ts'
 // Oprava i3 (2026-11-07): mail úpravy s vratkou bez dobropisu neslibuje přílohu ani kartu + mail obsluze (modified-refund.ts).
-import { isReturnMoved, RETURN_MOVED_MARK, returnMovedNote } from './return-moved.ts'
+import { isReturnMoved, RETURN_MOVED_MARK, returnMovedNote, SWAP_MOVED_MARK, swapMovedNote } from './return-moved.ts'
 import { DEFERRED_MARK, modifiedRefundCovered, modifiedRefundDeferredNote, modifiedRefundMissingMail, newestModificationMs } from './modified-refund.ts'
 // Patička e-mailu + patička záložního HTML poukazu: provozovatel z app_settings.company_info (_shared/company.ts).
 import { companyFooterLine, companyNow, emailFooterCompanyHtml, loadCompany } from '../_shared/company.ts'
@@ -822,6 +822,10 @@ serve(async (req) => {
       return_moved,
       return_moved_address,
       return_moved_motorcycle,
+      // výměna motorky rozdělením: část ceny přešla do navazující rezervace (SQL 20261215b6)
+      swap_split,
+      swap_moved_amount,
+      swap_new_motorcycle,
     } = body
 
     if (!type || !customer_email) {
@@ -886,6 +890,9 @@ serve(async (req) => {
       return_moved:            isReturnMoved(return_moved) ? 'true' : '',
       return_moved_address:    return_moved_address ? String(return_moved_address) : '',
       return_moved_motorcycle: return_moved_motorcycle ? String(return_moved_motorcycle) : '',
+      swap_split:              isReturnMoved(swap_split) ? 'true' : '',
+      swap_moved_amount:       Number(swap_moved_amount) > 0 ? `${fmtPrice(Number(swap_moved_amount))} Kč` : '',
+      swap_new_motorcycle:     swap_new_motorcycle ? String(swap_new_motorcycle) : '',
       // Recenze jen na Googlu: případné {{facebook_review_url}} / {{instagram_review_url}} /
       // {{*_review_link}} (seed 20260305) ve starší šabloně vedou také na Google
       // (payload `facebook_review_url` z DB triggerů se ignoruje).
@@ -1467,6 +1474,9 @@ ${vars.tracking_number ? `<table style="width:100%;border-collapse:collapse;marg
     // Výměna motorky s přesunutým odvozem: věta „odvoz platí dál u nové motorky“ — DB šablona / CZ záloha ji nemají → na konec.
     if (renderType === 'booking_modified' && vars.return_moved === 'true' && templateHtml && !templateHtml.includes(RETURN_MOVED_MARK)) {
       templateHtml += `<p>${returnMovedNote(custLang, vars)}</p>`
+    }
+    if (renderType === 'booking_modified' && vars.swap_split === 'true' && vars.swap_moved_amount && templateHtml && !templateHtml.includes(SWAP_MOVED_MARK)) {
+      templateHtml += `<p>${swapMovedNote(custLang, vars)}</p>`
     }
     if (modRefundMissing && templateHtml && !templateHtml.includes(DEFERRED_MARK)) {
       templateHtml += `<p><strong>${modifiedRefundDeferredNote(custLang, vars.price_difference, { informal: !!gearMail })}</strong></p>`

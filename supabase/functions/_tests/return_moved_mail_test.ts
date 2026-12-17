@@ -1,6 +1,6 @@
 // ===== _tests/return_moved_mail_test.ts =====
 // Mail „rezervace upravena“ u výměny motorky s přesunutým odvozem (SQL 20261215b4, send-booking-email/return-moved.ts).
-import { isReturnMoved, RETURN_MOVED_LANGS, RETURN_MOVED_MARK, returnMovedNote } from '../send-booking-email/return-moved.ts'
+import { isReturnMoved, RETURN_MOVED_LANGS, RETURN_MOVED_MARK, returnMovedNote, SWAP_MOVED_MARK, swapMovedNote } from '../send-booking-email/return-moved.ts'
 import { renderEmail, type Lang } from '../send-booking-email/i18n.ts'
 
 const LANGS: Lang[] = ['cs', 'en', 'de', 'nl', 'es', 'fr', 'pl', 'uk']
@@ -40,4 +40,18 @@ Deno.test('return moved: vestavěný mail booking_modified větu obsahuje jen s 
     ok(!!moved && moved.body.includes(RETURN_MOVED_MARK) && moved.body.includes('Nová 900'), `s příznakem ${l}`)
     ok(moved!.body.replace(/<p><!--mg-return-moved-->[\s\S]*?<\/p>/, '') === plain!.body, `zbytek mailu beze změny ${l}`)
   }
+})
+
+Deno.test('swap moved: věta „část ceny přešla, nejde o vratku“ v 8 jazycích, jen s příznakem a částkou; vestavěný mail ji nese', () => {
+  for (const l of LANGS) {
+    const n = swapMovedNote(l, { swap_split: 'true', swap_moved_amount: '4 800 Kč', swap_new_motorcycle: 'Nová 900' })
+    ok(n.startsWith(SWAP_MOVED_MARK) && n.includes('4 800 Kč') && n.includes('Nová 900'), `věta ${l}`)
+    ok(swapMovedNote(l, { swap_split: 'true', swap_moved_amount: '' }) === '' && swapMovedNote(l, { swap_moved_amount: '4 800 Kč' }) === '', `bez příznaku / částky ${l}`)
+    const plain = renderEmail('booking_modified', l, { ...base })
+    const both = renderEmail('booking_modified', l, { ...base, swap_split: 'true', swap_moved_amount: '4 800 Kč', swap_new_motorcycle: 'Nová 900',
+      return_moved: 'true', return_moved_address: 'Brno, Testovací 7', return_moved_motorcycle: 'Nová 900' })
+    ok(!!both && both.body.includes(SWAP_MOVED_MARK) && both.body.includes(RETURN_MOVED_MARK) && !plain!.body.includes(SWAP_MOVED_MARK), `mail ${l}`)
+    ok(both!.body.replace(/<p><!--mg-(return|swap)-moved-->[\s\S]*?<\/p>/g, '') === plain!.body, `zbytek mailu beze změny ${l}`)
+  }
+  ok(swapMovedNote('cs', { swap_split: true, swap_moved_amount: '0 Kč' }) === '', 'nula')
 })

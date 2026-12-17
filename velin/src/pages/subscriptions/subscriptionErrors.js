@@ -2,16 +2,17 @@
 // Syrový kód se obsluze nikdy neukáže sám: neznámý kód dostane obecnou větu a kód jen v závorce pro dohledání.
 import { fmtDate, fmtKc } from './subscriptionFmt'
 import { ERR_BOOKING } from './subscriptionErrorsBooking'
+import { ERR_EDGE } from './subscriptionErrorsEdge'
 
 const NO_CARD = 'Předplatné nemá kartu u platební brány — kartu zadává zákazník sám (web / appka).'
 const ERR = {
   forbidden: 'Nedostatečná oprávnění.', not_authorized: 'Nedostatečná oprávnění.', not_owner: 'Rezervace nepatří tomuto zákazníkovi.',
-  not_found: 'Nenalezeno.', wrong_status: 'V tomto stavu akci nelze provést.', unauthenticated: 'Přihlášení vypršelo — přihlaste se znovu.',
+  not_found: 'Záznam se nenašel — mezitím byl nejspíš smazán nebo změněn. Obnovte stránku.', wrong_status: 'V tomto stavu akci nelze provést — obnovte stránku a zkontrolujte aktuální stav.', unauthenticated: 'Přihlášení vypršelo — přihlaste se znovu.',
   no_card_subscription: NO_CARD, stripe_subscription_missing: NO_CARD,
   no_stripe_customer: 'Zákazník zatím nemá u platební brány uloženou kartu — zadá ji sám (web / appka).',
   payment_required: 'Změna vyžaduje doplatek — není uložená; zákazník ho zaplatí v úpravě rezervace (web / appka).',
   internal_error: 'Na serveru nastala chyba — zkuste to za chvíli znovu.', server_error: 'Na serveru nastala chyba — zkuste to za chvíli znovu.',
-  subscription_unavailable: 'Předplatné není na serveru dostupné.', invalid_input: 'Neplatné údaje.', missing_inputs: 'Chybí povinné údaje.',
+  subscription_unavailable: 'Předplatné není na serveru dostupné.', invalid_input: 'Neplatné údaje — zkontrolujte vyplněná pole.', missing_inputs: 'Chybí povinné údaje — doplňte je a zkuste to znovu.',
   plan_unavailable: 'Tarif není k dispozici.', plan_gone: 'Tarif už není v nabídce.', not_upgrade: 'Vybraný tarif není vyšší než současný.',
   note_required: 'Poznámka (důvod) je povinná.', confirm_required: 'Akce se dotkne budoucích výpůjček — je potřeba ji výslovně potvrdit.',
   blocked: 'Zákazník je zablokovaný.', dob_required: 'Zákazník nemá vyplněné datum narození.', underage: 'Zákazníkovi není 18 let.',
@@ -25,7 +26,7 @@ const ERR = {
   license_insufficient: 'Zákazník nemá potřebné řidičské oprávnění.', sub_branch: 'Pobočka motorky není v tarifu.',
   sub_too_long: 'Výpůjčka je delší, než tarif dovoluje', sub_max_future: 'Zákazník už má maximální počet budoucích výpůjček z předplatného.',
   sub_pause: 'Nedodržená pauza mezi výpůjčkami', sub_pause_between: 'Nedodržená pauza mezi výpůjčkami', invalid_range: 'Neplatný termín.',
-  ...ERR_BOOKING,
+  ...ERR_BOOKING, ...ERR_EDGE,
   network: 'Spojení selhalo — zkuste to znovu.', missing: 'Tato akce bude dostupná po nasazení aktualizace databáze předplatného.',
   not_annual: 'Předplatné se neplatí ročně.', not_monthly: 'Předplatné se neplatí měsíčně — splátku zapsat nejde.',
   already_monthly: 'Další období už je nastavené na měsíční platbu kartou.', already_annual: 'Další období už je nastavené na roční platbu.',
@@ -49,7 +50,23 @@ const ERR = {
   active_subscription: 'Zákazník má běžící předplatné, otevřenou pohledávku nebo nevyplacenou vratku z předplatného — nejdřív to vyřešte v sekci Předplatné (ukončit předplatné, uhradit / odepsat pohledávku, vyřídit vratku).',
   upgrade_amount_mismatch: 'Doplatek za vyšší tarif nesouhlasí s vypočtenou částkou.',
   not_in_conflict: 'Výpůjčka není v kolizi s pravidly předplatného.', cancel_failed: 'Výpůjčku se nepodařilo zrušit — zkuste to znovu.',
-  error: 'Akce se nezdařila',
+  error: 'Akce se neprovedla a nic se nezměnilo — zkuste to znovu',
+}
+
+/** Neznámá chyba: co se nestalo a co dělat; původní zpráva serveru jen na konci pro dohledání. */
+const UNKNOWN = (code) => `Akce se neprovedla a nic se nezměnilo — server ji odmítl z důvodu, který Velín nezná. Zkuste to znovu; když to potrvá, předejte správci tuto zprávu: „${String(code).slice(0, 140)}“`
+/** Je `code` známý kód odmítnutí (má vlastní českou větu)? */
+export const knownErr = (code) => Object.prototype.hasOwnProperty.call(ERR, String(code || ''))
+/**
+ * Chyba databáze / serveru jako text (např. z přímého zápisu rezervace): obsahuje-li známý kód odmítnutí
+ * předplatného (pojistka sloupců, „jen přes RPC“…), vrátí jeho českou větu; jinak text beze změny.
+ */
+export function humanizeSubError(message) {
+  const text = String(message || '')
+  if (!text) return message
+  if (knownErr(text.trim())) return errText({ code: text.trim() })
+  const m = text.match(/\b(subscription_[a-z_]+|sub_[a-z_]+|self_service_no_delivery)\b/)
+  return m && knownErr(m[1]) ? errText({ code: m[1] }) : message
 }
 
 /** Proč ukončené předplatné nejde pozdní platbou obnovit (`data.code` u `sub_not_revived`, _sub_revive_block). */
@@ -83,13 +100,14 @@ export const notSaved = (r) => r?.data?.saved === false
 
 /** Text chyby z odpovědi API ({code, data}) včetně parametrů pravidel. */
 export function errText(r) {
-  const code = r?.missing ? 'missing' : r?.lost ? 'network' : (r?.code || r?.error || 'error')
+  let code = r?.missing ? 'missing' : r?.lost ? 'network' : (r?.code || r?.error || 'error')
+  if (/^no_fallback_/.test(String(code))) code = 'no_fallback_'
   const d = r?.data || {}
   const p = d.params || r?.params || {}
   // neznámý kód / hláška databáze: česká věta + původní text v závorce (ať jde dohledat)
   let t = ERR[code] || (/forbidden|permission denied|not allowed/i.test(code) ? ERR.forbidden
     : /violates|constraint|invalid input|null value|out of range|^2[23][0-9A-Z]{3}$/i.test(code) ? `Server hodnoty nepřijal — zkontrolujte zadané údaje (${String(code).slice(0, 140)})`
-      : `Akce se nezdařila (${String(code).slice(0, 140)})`)
+      : UNKNOWN(code))
   if (code === 'sub_not_started' && p.date) t += ` — čerpat lze od ${fmtDate(p.date)}.`
   else if (code === 'sub_outside_validity' && p.ends_at) t += ` (platí do ${fmtDate(p.ends_at)}).`
   else if (code === 'sub_too_long' && p.max_days) t += ` (nejvýš ${p.max_days} dní${p.extra_days ? `, ${p.extra_days} dní navíc za ${fmtKc(p.extra_price)}` : ''}).`

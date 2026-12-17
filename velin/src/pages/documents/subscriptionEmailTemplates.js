@@ -31,6 +31,17 @@ const META = {
 
 export const isSubscriptionSlug = (slug) => /^(web_)?subscription_/.test(String(slug || ''))
 
+// Český název karty tam, kde šablona v databázi nese jako název jen svůj kód (subscription_reminder_2).
+const NAMES = { subscription_reminder_2: 'Předplatné — 2. upomínka (neuhrazená splátka)' }
+/** Název šablony pro Velín: název z databáze; když chybí nebo je to jen kód šablony, český název. */
+export function templateDisplayName(t) {
+  const name = String(t?.name || '').trim()
+  const slug = String(t?.slug || '')
+  if (name && name !== slug && name !== slug.replace(/^web_/, '')) return name
+  const label = NAMES[slug.replace(/^web_/, '')]
+  return label ? (slug.startsWith('web_') ? `${label} (web)` : label) : (name || slug)
+}
+
 export function subscriptionTemplateMeta(slug) {
   if (!isSubscriptionSlug(slug)) return null
   const base = String(slug).replace(/^web_/, '')

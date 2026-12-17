@@ -59,8 +59,9 @@ class ResPaymentDetailsV2 extends StatelessWidget {
       _PayRow(tr('paymentStatusLabel'), statusLabel, color: res.paymentStatus == 'paid' ? MgColors.link : null),
       _PayRow(tr('totalAmount'), Money.czk(res.totalPrice), bold: true),
       if (res.isSubscription)
-        _PayRow(tr('subResCoveredLabel'),
-            t(context).trArgs('subResListValue', {'price': Money.czk(res.sub!.listPrice ?? 0)})),
+        _PayRow(tr('subResCoveredLabel'), res.sub!.coveredValue(t(context).trArgs, Money.czk)),
+      if (res.sub?.deliveryRateValue(Money.czk) != null)
+        _PayRow(tr('subResDeliveryRate'), res.sub!.deliveryRateValue(Money.czk)!),
       if ((res.sub?.extraPaidDays ?? 0) > 0)
         _PayRow(tr('subResExtraDays'), '${res.sub!.extraPaidDays} · ${Money.czk(res.sub!.extraPaid)}'),
       if (d != null && rounding != 0)

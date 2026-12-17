@@ -21,7 +21,9 @@ BEGIN
   UPDATE bookings SET status = 'completed', returned_at = now() - interval '12 days' WHERE id = b;
   SELECT items INTO v_items FROM invoices WHERE booking_id = b AND type = 'final';
   PERFORM pg_temp.ok('T51 KF předplatného: řádek „hrazeno předplatným“ za 0 + „Dny navíc nad limit tarifu (2)“',
-    v_items::text LIKE '%hrazeno předplatným%' AND v_items::text LIKE '%Dny navíc nad limit tarifu (2)%', left(COALESCE(v_items::text, 'bez KF'), 160));
+    (v_items::text LIKE '%hrazeno předplatným%' AND v_items::text LIKE '%Dny navíc nad limit tarifu (2)%')
+    OR (v_items::text LIKE '%zdarma v rámci vašeho předplatného (tarif%' AND v_items::text LIKE '%Dny navíc nad limit tarifu%: 2 dny%'),   -- od 20261215b7d
+    left(COALESCE(v_items::text, 'bez KF'), 160));
   PERFORM pg_temp.ok('T51b ani placená výpůjčka z předplatného nedává VRACENI', NOT EXISTS (SELECT 1 FROM promo_codes
     WHERE code = 'VRACENI-' || upper(right(replace(b::text, '-', ''), 8))), NULL);
   PERFORM pg_temp.ok('T52 výpůjčky z předplatného bez věrnostních bodů', public._loyalty_raw_points('55555555-5555-5555-5555-555555555555') = 0,
