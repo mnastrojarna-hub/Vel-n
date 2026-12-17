@@ -268,7 +268,7 @@ window.MOTOGO_CONFIRM_CMS_KEYS = ' . json_encode($confirmCmsKeys, JSON_UNESCAPED
 <script src="' . assetUrl('/js/api.js') . '"></script>
 ' . bankQrAssets() . '
 ' . cryptoPayAssets(['/js/crypto-pay-confirm.js'], in_array($_GET['flow'] ?? '', ['crypto', 'cryptodocs'], true)) . '
-<script src="' . assetUrl('/js/pages-potvrzeni.js') . '"></script>
+<script src="' . assetUrl('/js/pages-potvrzeni.js') . '"></script>' . (function_exists('subHookAssets') ? subHookAssets(['/js/subscription-confirm.js']) : '') . '
 <!-- 2026-10-23: potvrzení výpůjčky výbavy → stránka výbavy -->
 <script src="' . assetUrl('/js/gear-rental-redirect.js') . '" data-gear-url="' . htmlspecialchars(BASE_URL . (function_exists('i18nLocalizePath') ? i18nLocalizePath('/pujceni-obleceni') : '/pujceni-obleceni'), ENT_QUOTES) . '"></script>';
 
