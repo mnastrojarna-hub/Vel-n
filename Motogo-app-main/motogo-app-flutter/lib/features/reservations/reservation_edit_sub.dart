@@ -190,12 +190,7 @@ extension _EditSub on _EditState {
           onBack: _subResetRental));
     }
     final lines = <String>[
-      if (q.flag('payment_required'))
-        tr.trArgs('subEdExtraDays', {'n': q.payableExtraDays, 'price': Money.czk(q.numOf('net_diff'))})
-      else if (q.numOf('refund_amount') > 0)
-        tr.trArgs('subEdRefund', {'amount': Money.czk(q.numOf('refund_amount')), 'pct': q.numOf('storno_pct').toInt()})
-      else
-        tr.tr('subEdFree'),
+      subEditPriceLine(tr, q),
       if (q.dateOf('conditional_until') != null)
         tr.trArgs('subBkConditional', {'date': _fmt(q.dateOf('conditional_until'))}),
     ];

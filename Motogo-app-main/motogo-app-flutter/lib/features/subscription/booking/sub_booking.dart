@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../booking/booking_models.dart';
 import '../../booking/booking_provider.dart';
+import '../subscription_breakdown.dart';
 import '../subscription_models.dart';
 import '../subscription_provider.dart';
 
@@ -90,12 +91,18 @@ final bookingSubStateProvider = Provider<SubBookingState?>((ref) {
 /// slevou tarifu; běžná rezervace aktivního předplatitele = doprava se
 /// slevou (P9 část A); jinak beze změny. Vkládá se dál BĚŽNÁ cena —
 /// konečnou částku určí server po vytvoření.
-PriceBreakdown subDisplayBreakdown(PriceBreakdown bd, SubBookingState? s) {
+PriceBreakdown subDisplayBreakdown(PriceBreakdown bd, SubBookingState? s, {SubDeliveryQuote? quote}) {
   if (s == null) return bd;
   final disc = s.sub.deliveryDiscount;
   final rate = s.sub.deliveryKmRate, base = s.sub.deliveryBaseFee;
-  final pick = disc ? subscriberDeliverySide(bd.pickupDeliveryFee, rate, base: base) : bd.pickupDeliveryFee;
-  final ret = disc ? subscriberDeliverySide(bd.returnDeliveryFee, rate, base: base) : bd.returnDeliveryFee;
+  // Závazná cena ze serveru (b7 `subscription_delivery_quote`); dokud ji
+  // server nevrátí (starší server, načítání), platí dosavadní výpočet.
+  final pick = !disc
+      ? bd.pickupDeliveryFee
+      : quote?.pickup ?? subscriberDeliverySide(bd.pickupDeliveryFee, rate, base: base);
+  final ret = !disc
+      ? bd.returnDeliveryFee
+      : quote?.ret ?? subscriberDeliverySide(bd.returnDeliveryFee, rate, base: base);
   if (s.applies) {
     return PriceBreakdown(
       basePrice: 0,
@@ -137,8 +144,15 @@ List<SelectedExtra> subDisplayExtras(List<SelectedExtra> extras, SubBookingState
 }
 
 /// Náhled pro formulář: cena a doplňky (jedno místo pro oba vzhledy).
-final bookingDisplayBreakdownProvider = Provider<PriceBreakdown>(
-    (ref) => subDisplayBreakdown(ref.watch(priceBreakdownProvider), ref.watch(bookingSubStateProvider)));
+final bookingDisplayBreakdownProvider = Provider<PriceBreakdown>((ref) {
+  final bd = ref.watch(priceBreakdownProvider);
+  final s = ref.watch(bookingSubStateProvider);
+  final ask = s != null && s.sub.deliveryDiscount && bd.deliveryFee > 0;
+  final quote = ask
+      ? ref.watch(subDeliveryQuoteProvider('${bd.pickupDeliveryFee}|${bd.returnDeliveryFee}')).valueOrNull
+      : null;
+  return subDisplayBreakdown(bd, s, quote: quote);
+});
 
 final bookingDisplayExtrasProvider = Provider<List<SelectedExtra>>(
     (ref) => subDisplayExtras(ref.watch(effectiveExtrasProvider), ref.watch(bookingSubStateProvider)));

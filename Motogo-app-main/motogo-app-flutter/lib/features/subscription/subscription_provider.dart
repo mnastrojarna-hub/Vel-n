@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/supabase_client.dart';
 import 'subscription_api.dart';
+import 'subscription_breakdown.dart';
 import 'subscription_models.dart';
 import 'subscription_terms.dart';
 
@@ -79,3 +80,34 @@ final bookingCancelTermsProvider = FutureProvider.autoDispose
 /// výbavy — storno zdarma se na ni nevztahuje, počítá se jako dnes).
 CancelTerms? watchCancelTerms(WidgetRef ref, String bookingId, {bool gearOnly = false}) =>
     gearOnly ? null : ref.watch(bookingCancelTermsProvider(bookingId)).valueOrNull;
+
+/// Rozpis výpůjčky z přehledu předplatného (`bookings[].breakdown`) — bez
+/// dalšího volání; null = server ho neposílá / rezervace v přehledu není.
+SubBreakdown? subBreakdownFromMine(MySubscription? s, String bookingId) {
+  for (final b in s?.bookings ?? const <Map<String, dynamic>>[]) {
+    if ('${b['id']}' == bookingId) return SubBreakdown.fromJson(b['breakdown']);
+  }
+  return null;
+}
+
+/// Název tarifu výpůjčky pro kartu rezervace (jen z přehledu, bez volání).
+final subBookingPlanProvider = Provider.family<String?, String>((ref, id) {
+  final p = subBreakdownFromMine(ref.watch(mySubscriptionProvider).valueOrNull, id)?.planName;
+  return p == null || p.isEmpty ? null : p;
+});
+
+/// Rozpis ceny pro detail rezervace: z přehledu, jinak RPC
+/// `get_subscription_booking_breakdown` (i dokončené výpůjčky). null =
+/// starší server → detail ukáže řádky jako dřív.
+final subBookingBreakdownProvider = FutureProvider.autoDispose.family<SubBreakdown?, String>((ref, id) async {
+  final mine = subBreakdownFromMine(ref.watch(mySubscriptionProvider).valueOrNull, id);
+  return mine ?? SubscriptionApi.bookingBreakdown(id);
+});
+
+/// Závazná cena dopravy pro formulář; klíč `přistavení|odvoz` (běžné ceny).
+final subDeliveryQuoteProvider = FutureProvider.autoDispose.family<SubDeliveryQuote?, String>((ref, key) async {
+  final p = key.split('|');
+  final a = double.tryParse(p.first), b = double.tryParse(p.length > 1 ? p[1] : '');
+  if (a == null || b == null) return null;
+  return SubscriptionApi.deliveryQuote(a, b);
+});

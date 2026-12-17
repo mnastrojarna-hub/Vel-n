@@ -56,13 +56,13 @@ SubRefusalInfo subRefusal(
     'date': _d(date),
     'next': _d(nextPossible ?? date),
     'pause': params['pause_days'] ?? '',
-    'max': params['max_days'] ?? params['max'] ?? '',
+    'max': params['max_days'] ?? params['max'] ?? params['limit_days'] ?? '',
     'days': params['days'] ?? '',
     'extra': params['extra_days'] ?? '',
     'price': money != null && params['extra_price'] is num ? money(params['extra_price'] as num) : '',
     'plan': params['plan'] ?? '',
     'group': params['required'] ?? '',
-    'until': _d(DateTime.tryParse('${params['ends_at'] ?? params['until'] ?? ''}')),
+    'until': _d(DateTime.tryParse('${params['ends_at'] ?? params['until'] ?? params['valid_until'] ?? ''}')),
     'minutes': params['minutes'] ?? 10,
   };
   final regular = where == SubWhere.create ? SubNext.regular : SubNext.newRegular;
@@ -107,6 +107,7 @@ SubRefusalInfo subRefusal(
       key = 'sub_ended';
       next = [SubNext.buy, regular];
     case 'sub_pending':
+    case 'sub_not_active':
       key = c;
       next = [SubNext.manage, regular];
     case 'sub_license':
@@ -323,7 +324,33 @@ SubRefusalInfo subRefusal(
       key = 'sub_failed';
       next = [SubNext.retry, SubNext.manage, SubNext.web];
   }
-  return SubRefusalInfo(c, tr('subWhy_$key', args), tr('subHow_${howKey ?? key}', args), next);
+  final facts = _facts(c, params, tr, money);
+  return SubRefusalInfo(
+      c, [tr('subWhy_$key', args), ...facts].join(' '), tr('subHow_${howKey ?? key}', args), next);
+}
+
+/// Konkrétní čísla a data ze serveru (b7: `plan_name`, `pause_days`,
+/// `max_future`, `overdue_since`, `debt_open`) jako věta navíc za důvodem.
+/// Server je neposlal → nic (věta zůstává jako dřív).
+List<String> _facts(String c, Map<String, dynamic> p, String Function(String, Map<String, Object?>) tr,
+    String Function(num czk)? money) {
+  final plan = '${p['plan_name'] ?? ''}';
+  final out = <String>[];
+  if (plan.isNotEmpty) {
+    if (c == 'sub_pause' && p['pause_days'] is num) {
+      out.add(tr('subFact_pause', {'plan': plan, 'n': p['pause_days']}));
+    } else if (c == 'sub_max_future' && p['max_future'] is num) {
+      out.add(tr('subFact_max_future', {'plan': plan, 'n': p['max_future']}));
+    } else if (const {'sub_too_long', 'sub_branch', 'sub_pause_between', 'sub_outside_validity'}.contains(c)) {
+      out.add(tr('subFact_plan', {'plan': plan}));
+    }
+  }
+  final since = DateTime.tryParse('${p['overdue_since'] ?? ''}');
+  final debt = p['debt_open'];
+  if (c == 'sub_payment_overdue' && since != null && debt is num && debt > 0 && money != null) {
+    out.add(tr('subFact_overdue', {'amount': money(debt), 'date': _d(since)}));
+  }
+  return out;
 }
 
 /// Kódy serveru, které hláška zná (testy: každý má PROČ, JAK a krok).
@@ -347,7 +374,7 @@ const kSubKnownCodes = <String>{
   'already_annual', 'already_rejected', 'duplicate', 'amount_too_low', 'upgrade_amount_mismatch',
   'delivery_payment_required', 'needs_card', 'auto_renew_off', 'withdrawn', 'other_subscription', 'plan_gone',
   'too_many_requests', 'rate_limited', 'request_conflict', 'cancel_failed', 'not_in_conflict', 'confirm_required',
-  'early_start_blocked', 'already_paid', 'order_changed', 'method_not_allowed',
+  'early_start_blocked', 'already_paid', 'order_changed', 'method_not_allowed', 'sub_not_active',
 };
 
 /// Kód z odpovědi RPC (chyba nebo neúspěšná kontrola).

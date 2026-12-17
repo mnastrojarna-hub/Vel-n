@@ -371,6 +371,9 @@ class SubCheck {
   final DateTime? conditionalUntil;
   final String planName;
   final String? planCode;
+  /// b7: proč by přistavení neprošlo (`self_service_no_delivery` /
+  /// `outside_cz`); null = projde / server to neposílá.
+  final String? deliveryRefusal;
   const SubCheck({
     required this.ok,
     this.code,
@@ -381,6 +384,7 @@ class SubCheck {
     this.conditionalUntil,
     this.planName = '',
     this.planCode,
+    this.deliveryRefusal,
   });
 
   factory SubCheck.fromJson(Object? raw) {
@@ -396,6 +400,7 @@ class SubCheck {
       conditionalUntil: _date(j['conditional_until']),
       planName: _str(j['plan_name']) ?? '',
       planCode: _str(j['plan_code']),
+      deliveryRefusal: _str(j['delivery_refusal']),
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../../core/supabase_client.dart';
 import '../payment/crypto/crypto_api.dart' show cryptoSource;
 import '../payment/net_error.dart' show isNetworkError;
+import 'subscription_breakdown.dart';
 import 'subscription_models.dart';
 import 'subscription_terms.dart';
 
@@ -66,6 +67,29 @@ class SubscriptionApi {
       return SubCheck.fromJson(r);
     } catch (e) {
       debugPrint('[Sub] check: $e');
+      return null;
+    }
+  }
+
+  /// Rozpis ceny výpůjčky z předplatného (b7). null = RPC chybí / síť /
+  /// není z předplatného → detail ukáže řádky jako dřív.
+  static Future<SubBreakdown?> bookingBreakdown(String bookingId) async {
+    try {
+      return SubBreakdown.fromJson(await _call('get_subscription_booking_breakdown', {'p_booking_id': bookingId}));
+    } catch (e) {
+      debugPrint('[Sub] breakdown: $e');
+      return null;
+    }
+  }
+
+  /// Závazná cena dopravy sazbou tarifu ze standardní ceny stran (b7).
+  /// null = RPC chybí / síť → formulář počítá jako dřív.
+  static Future<SubDeliveryQuote?> deliveryQuote(double pickupFee, double returnFee) async {
+    try {
+      return SubDeliveryQuote.fromJson(
+          await _call('subscription_delivery_quote', {'p_pickup_fee': pickupFee, 'p_return_fee': returnFee}));
+    } catch (e) {
+      debugPrint('[Sub] deliveryQuote: $e');
       return null;
     }
   }
