@@ -6,6 +6,7 @@ import { getSubscription, loadSubscriptionDetail } from './subscriptionApi'
 import { statusOf, BILLING, CHANNEL, SOURCE, lbl, langLabel, endReasonLabel, needsCard, switchNeedsCard, NEEDS_CARD_TEXT, MANAGE_LINK, errText, fmtDate, fmtDT, fmtKc } from './subscriptionFormat'
 import { PaymentsTable, BookingsTable, DebtsTable, RefundsTable, EventsList, Section } from './SubDetailParts'
 import SubActions from './SubActions'
+import SubDiscount from './SubDiscount'
 
 // Detail předplatitele: parametry (kopie tarifu), období, čerpání, splátky, výpůjčky, pohledávky, vratky,
 // časová osa událostí a zásahy obsluhy (admin_subscription_*).
@@ -83,6 +84,7 @@ export default function SubDetail({ id, onClose, onChanged, tick }) {
             {s.ended_at && <Row k="Konec" v={`${fmtDT(s.ended_at)}${s.cancel_reason ? ` · ${endReasonLabel(s.cancel_reason)}` : ''}`} />}
             {s.note && <Row k="Poznámka" v={s.note} />}
           </div>
+          <SubDiscount s={s} />
           <SubActions s={s} debts={d?.debts || []} onChanged={changed} />
           {!d ? <Spinner /> : (
             <>

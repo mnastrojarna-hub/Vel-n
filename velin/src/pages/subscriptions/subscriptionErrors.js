@@ -115,7 +115,7 @@ export function ruleLabel(x) {
 const SUB_STATUS = { pending: 'čeká na první platbu', active: 'aktivní', suspended: 'pozastavené pro neplacení', defaulted: 'zesplatněné pro neplacení', ended: 'skončilo', cancelled: 'zrušené' }
 /** Důvod konce (`subscriptions.cancel_reason`, událost `ended.reason`); volný text obsluhy se vrací tak, jak je. */
 const END_REASON = {
-  account_deleted: 'smazaný účet zákazníka', auto_renew_off: 'zákazník vypnul obnovení', pending_expired: 'nezaplaceno včas',
+  account_deleted: 'smazaný účet zákazníka', auto_renew_off: 'zákazník vypnul obnovení', pending_expired: 'nezaplaceno včas', cancelled_by_customer: 'nezaplacenou objednávku zrušil zákazník',
   replaced: 'nahrazeno novým předplatným', suspended_by_staff: 'skončilo pozastavené obsluhou', withdrawal: 'odstoupení od smlouvy',
   defaulted: 'zesplatněno — neuhrazeno', payment_overdue: 'neuhrazená platba', renewal_failed: 'obnovení se nepodařilo zaplatit',
   not_renewed: 'neobnoveno', admin: 'ukončila obsluha', admin_end: 'ukončila obsluha', admin_cancel: 'zrušila obsluha',

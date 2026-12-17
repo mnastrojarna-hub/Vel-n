@@ -121,11 +121,31 @@ export async function searchCustomers(term) {
 }
 
 // ── Zápisy (admin RPC, P12b §4) ──────────────────────────────────────────────
-export const adminCreate = (a) => act('create', 'admin_subscription_create', {
-  p_user: a.user, p_plan: a.plan, p_billing: a.billing, p_pay_channel: a.payChannel, p_paid: !!a.paid,
-  p_amount: a.amount === '' || a.amount == null ? null : Number(a.amount), p_method: a.method || 'bank',
-  p_early_start: !!a.earlyStart, p_note: a.note || null,
-})
+// Kódy (slevový kód / dárkový poukaz) se posílají jen když jsou zadané — bez nich volání vypadá přesně jako dřív.
+// S kódem jde volání mimo „paměť chybějících RPC“: starší databáze kód nezná (vrátí „chybí“), založení bez kódu ale umí.
+export const adminCreate = (a) => {
+  const args = {
+    p_user: a.user, p_plan: a.plan, p_billing: a.billing, p_pay_channel: a.payChannel, p_paid: !!a.paid,
+    p_amount: a.amount === '' || a.amount == null ? null : Number(a.amount), p_method: a.method || 'bank',
+    p_early_start: !!a.earlyStart, p_note: a.note || null,
+  }
+  const codes = (a.codes || []).filter(Boolean)
+  if (!codes.length) return act('create', 'admin_subscription_create', args)
+  return safe(() => debugAction('subscription.create', 'Předplatné', () => supabase.rpc('admin_subscription_create', { ...args, p_codes: codes }), args))
+}
+// Umí databáze slevy u předplatného? (sloupec subscriptions.discount_codes — jedno zjištění za sezení)
+let discountCol = null
+export function discountSupported() {
+  if (!discountCol) {
+    discountCol = safe(() => supabase.from('subscriptions').select('discount_codes', { head: true, count: 'exact' }).limit(1))
+      .then(r => { if (r.lost) discountCol = null; return !!r.ok })
+  }
+  return discountCol
+}
+/** Cena se slevou z kódů (nic nezapisuje): { list_price, discount, total, first_amount, codes[], schedule[] } / důvod odmítnutí. */
+export const quoteCodes = (plan, billing, channel, codes) => safe(() => supabase.rpc('subscription_quote', {
+  p_plan: plan, p_billing: billing, p_pay_channel: billing === 'monthly' ? 'card' : channel, p_codes: codes, p_source: 'velin',
+}))
 export const adminAction = (id, action, note) => act(action, 'admin_subscription_action', { p_id: id, p_action: action, p_note: note || null })
 export const adminUpdate = (id, fields, note) => act('update', 'admin_subscription_update', { p_id: id, p_fields: fields, p_note: note || null })
 export const debtWriteOff = (debtId, note) => act('debt_write_off', 'admin_subscription_debt_write_off', { p_debt_id: debtId, p_note: note || null })
