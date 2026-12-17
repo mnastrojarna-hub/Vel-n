@@ -1,4 +1,5 @@
 // ===== _tests/storno_i6v_flow_test.ts =====
+// STAV 2026-12-17: všechny scénáře zelené (zastaralé testy opraveny, chyby ve funkcích opraveny vč. času úpravy z appky bez zóny — modified-refund.ts); soubor je zapsaný ve FLOW_FILES (storno_hotfix_test.ts).
 // verify:refunds:i6 (2026-11-07) — adversariální REPRO testy regresí po opravách i5 (failed-refund.ts zmenšení dobropisu /
 // „nahrazená“ vratka, znovuotevření, Velín součty) a jejich souhry se starší logikou. Celé handlery nad falešným Stripe + DB
 // (storno-harness.ts). Každý test tvrdí SPRÁVNÉ chování; na stromu ea441c6b PADAJÍ (repro), kromě kontrol označených
@@ -124,7 +125,9 @@ Deno.test({ name: 'i6v W3: karta + převod, kartová vratka selže → „Vratka
   }
   advance(10)
   const nMail = customerMails().length
-  await velinConfirm(3000); await deliver() // pak dle mailu o selhání: „Potvrdit vrácení“ na 3000 Kč
+  // R3-3 (2026-12-17): od P2 (majitel 2026-11-08) je zadaná částka CELKOVÁ vratka storna (karta 3000 + převod 500 už
+  // v dobropisu) → 3500; dřívější 3000 dnes správně znamená „kartou dovrátit jen 2500“
+  await velinConfirm(3500); await deliver() // pak dle mailu o selhání: „Potvrdit vrácení“
   const cm = customerMails().slice(nMail).at(-1)
   const bad: string[] = []
   if (liveKc() < 3000 && (cm?.amount ?? 0) >= 3000) bad.push(`mail zákazníkovi tvrdí vrácení ${cm?.amount} Kč, kartou vráceno ${liveKc()} Kč`)
@@ -177,7 +180,7 @@ Deno.test({ name: 'i6v W6: zkrácení z více plateb, selže HLAVNÍ vratka (zby
   advance(30)
   await pr(1500, 'service', 'shortening'); await deliver() // obsluha / dispatch zopakuje TOTÉŽ zkrácení (dle mailu „stejná úprava“)
   const bad: string[] = []
-  if (pre.cn !== 1000 || !/Chybí vrátit 500 Kč[^.]*zopakujte/.test(pre.mail)) bad.push(`předpoklad: dobropisy ${pre.cn} Kč, mail ${pre.mail.slice(-260)}`)
+  if (pre.cn !== 1000 || !/Chybí vrátit 500 Kč[^.]*(zopakujte|NEopakujte)/.test(pre.mail) /* R3-3: i6r1 změnil text mailu na „vraťte jen chybějících … NEopakujte“ */) bad.push(`předpoklad: dobropisy ${pre.cn} Kč, mail ${pre.mail.slice(-260)}`)
   if (liveKc() > 1500) bad.push(`vráceno ${liveKc()} Kč, dlužno 1500 Kč (přeplatek ${liveKc() - 1500} Kč)`)
   if (cnKc() !== liveKc()) bad.push(`dobropisy ${cnKc()} Kč ≠ vráceno ${liveKc()} Kč`)
   if (bad.length) throw new Error(bad.join('\n'))

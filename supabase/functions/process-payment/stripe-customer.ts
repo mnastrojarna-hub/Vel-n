@@ -115,7 +115,8 @@ export const CORS = {
 // = gateway nic neověřuje, takže podvržený token s cizím `sub` dostal Stripe
 // customer oběti (uložené karty, ephemeral key). Neplatný/expirovaný token → null.
 export async function getOrCreateStripeCustomer(
-  supabase: ReturnType<typeof createClient>,
+  // deno-lint-ignore no-explicit-any
+  supabase: ReturnType<typeof createClient<any>>,
   req: Request
 ): Promise<string | null> {
   try {

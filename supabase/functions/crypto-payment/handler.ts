@@ -7,6 +7,7 @@ import { authClassify } from '../_shared/auth.ts'
 import { assetPublic, isAsset, ASSETS } from '../_shared/crypto/assets.ts'
 import { cryptoSqlMissing, requestDetails } from '../_shared/crypto/request.ts'
 import { handleCreate } from './create.ts'
+import { bookingHold } from './hold.ts'
 import { handleRefundGet, handleRefundSet } from './refund-actions.ts'
 import { allow, clientIp } from './limit.ts'
 import { type Caller, CORS, fail, isUuid, json, privileged, type Row, type Sb } from './util.ts'
@@ -63,9 +64,16 @@ async function options(req: Request, caller: Caller, body: Row): Promise<Respons
     const assets = (Array.isArray(d.assets) ? d.assets as Row[] : []).filter((a) => isAsset(a.asset)).map((a) => ({
       ...assetPublic(ASSETS[a.asset as keyof typeof ASSETS]), min_confirmations: Number(a.min_confirmations) || 0,
     }))
+    // R3-4: se známou rezervací i SKUTEČNÝ konec držení pro nový požadavek (kratší, když už dřív jeden vznikl)
+    let hold: Record<string, unknown> = {}
+    const qb = Number(d.quote_minutes_booking) || null
+    if (isUuid(body.booking_id) && qb && d.enabled === true) {
+      const sb = createClient(Deno.env.get('SUPABASE_URL') || '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '')
+      if (await bookingAccess(sb, caller, body.booking_id) === 'ok') hold = (await bookingHold(sb, body.booking_id, qb)) || {}
+    }
     return json({ success: true, enabled: d.enabled === true && assets.length > 0, assets,
-      quote_minutes_booking: Number(d.quote_minutes_booking) || null, quote_minutes_other: Number(d.quote_minutes_other) || null,
-      min_czk: Number(d.min_czk) || null })
+      quote_minutes_booking: qb, quote_minutes_other: Number(d.quote_minutes_other) || null,
+      min_czk: Number(d.min_czk) || null, ...hold })
   } catch { return json(off) }
 }
 

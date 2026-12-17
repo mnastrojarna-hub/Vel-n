@@ -5,7 +5,7 @@
 // zákazník kartou (customerCapHaleru), zákazník převodem (customerManualCapCzk), obsluha „celý zůstatek“
 // (staffFullBalanceHaleru + staffChainCapHaleru). Mimo řetěz musí vyjít PŘESNĚ dosavadní čísla.
 import { customerCapHaleru, partBalanceHaleru, staffFullBalanceHaleru } from '../process-refund/other-intents.ts'
-import { chainAdjHaleru, chainOthers, staffChainCapHaleru } from '../process-refund/chain.ts'
+import { chainAdjHaleru, chainHeldText, chainOthers, staffChainCapHaleru } from '../process-refund/chain.ts'
 import { customerManualCapCzk } from '../process-refund/manual-cap.ts'
 import { FakeDb } from './fake-supabase.ts'
 
@@ -37,7 +37,12 @@ function world(intents: Pi[], tables: Record<string, Row[]>) {
   const d = new FakeDb({ debug_log: [], fio_transactions: [], invoices: [], booking_cancellations: [], shop_orders: [], ...tables })
   const s = stripe as never
   const row = (bid: string) => d.rows('bookings').find((r) => r.id === bid)!
-  const adj = (bid: string) => chainAdjHaleru(d, bid, (p) => partBalanceHaleru(s, d, { bookingId: p.id, storedPiId: p.stripe_payment_intent_id, nowMs: NOW }))
+  // `held` (kdo kolik drží a proč — text pro obsluhu) se porovnává zvlášť v testu chainHeldText
+  const adj = async (bid: string) => {
+    const r = await chainAdjHaleru(d, bid, (p) => partBalanceHaleru(s, d, { bookingId: p.id, storedPiId: p.stripe_payment_intent_id, nowMs: NOW }))
+    if ('held' in r) delete r.held
+    return r
+  }
   /** stropy rezervace v Kč: [zákazník kartou, obsluha „celý zůstatek“, zákazník kartou PŘED opravou (jen tato rezervace)] */
   async function caps(bid: string): Promise<[number | null, number | null, number | null] | { error: string }> {
     const b = row(bid)
@@ -150,8 +155,20 @@ Deno.test('řetěz výměny: zrušená část B — vrácená částka i storno 
   const p = mk()
   p.d.rows('booking_cancellations').push({ booking_id: B, refund_amount: 1900 })
   eq(await p.caps(A), [0, 1200, 1900])
-  // storno bez záznamu o vratce → držet celou cenu (méně k vrácení, nikdy víc)
+  // storno bez záznamu o vratce a bez dobropisu → část drží celou cenu
   eq(await mk().caps(A), [0, 1200, 1900])
+  // storno BEZ záznamu (hromadné zrušení / Stripe), vratka 950 doložená dobropisem po stornu → drží se cena − dobropis;
+  // dřív celá cena + odečtený dobropis = strop A o 950 nižší (obsluha 250 místo 1200)
+  const n = mk()
+  n.row(B).cancelled_at = '2026-12-16T10:00:00Z'
+  n.d.rows('invoices').push({ ...manualCn(B, 950), created_at: '2026-12-16T10:00:05Z' })
+  eq(await n.caps(A), [0, 1200, 1900])
+  // dobropis z doby PŘED stornem (zkrácení B: cena už je nižší) vratkou storna není — se záznamem storna 100 % bez dobropisu se drží dál
+  const o = mk()
+  o.row(B).cancelled_at = '2026-12-16T10:00:00Z'
+  o.d.rows('booking_cancellations').push({ booking_id: B, refund_amount: 1900 })
+  o.d.rows('invoices').push({ ...manualCn(B, 300), created_at: '2026-12-10T10:00:00Z' })
+  eq((await o.caps(A) as number[]).slice(0, 2), [0, 900])
   // Stripe neodpovídá / chyba čtení řetězu → error (zákazník → obsluha, obsluha → zkusit znovu), nikdy „0 = není řetěz“
   const e = mk()
   e.stripeDown(true)
@@ -161,4 +178,16 @@ Deno.test('řetěz výměny: zrušená část B — vrácená částka i storno 
     : e.d.from(t) }
   eq([await chainOthers(bad, A), staffChainCapHaleru(5000, { chain: false, adjHaleru: -999 }), staffChainCapHaleru(5000, { chain: true, adjHaleru: 700 }),
     staffChainCapHaleru(5000, { chain: true, adjHaleru: -9000 })], [{ error: 'statement timeout' }, 5000, 5000, 0])
+})
+
+Deno.test('řetěz výměny: text pro obsluhu jmenuje, která část drží kolik a proč', () => {
+  const t = chainHeldText([
+    { id: '00000002-2222-4333-8444-5555555555aa', priceHaleru: 190000, heldHaleru: 190000, why: 'active', issuedCzk: null, backCzk: null },
+    { id: '00000003-2222-4333-8444-5555555555bb', priceHaleru: 100000, heldHaleru: 30000, why: 'cancelled', issuedCzk: 700, backCzk: 700 },
+    { id: '00000004-2222-4333-8444-5555555555cc', priceHaleru: 50000, heldHaleru: 50000, why: 'cancelled_no_record', issuedCzk: 0, backCzk: null },
+    { id: '00000005-2222-4333-8444-5555555555dd', priceHaleru: 50000, heldHaleru: 0, why: 'cancelled', issuedCzk: 500, backCzk: 500 },
+  ])
+  for (const rx of [/#555555AA platí \(není zrušená\) a drží svou cenu 1900 Kč/, /#555555BB je zrušená — storno jí vrací 700 Kč z ceny 1000 Kč.*drží 300 Kč/,
+    /#555555CC je zrušená BEZ záznamu o stornu.*= 500 Kč/]) if (!rx.test(t)) throw new Error(`chybí ${rx}: ${t}`)
+  if (/555555DD/.test(t)) throw new Error('část, která nic nedrží, se nejmenuje')
 })

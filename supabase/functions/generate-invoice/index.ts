@@ -7,7 +7,9 @@ import { authClassify, forbidden } from '../_shared/auth.ts'
 import { issuerOf, loadCompany } from '../_shared/company.ts'
 // Výpůjčka výbavy (2026-10-23): položky dokladu gear rezervace z bookings.gear_lines (gear-lines.ts).
 import { isGearBooking, gearInvoiceItems, gearDaySource, GEAR_DAY_LABEL, GEAR_SUBJECT } from './gear-lines.ts'
+import { swapEditDoc, swapEditItem, swapEditOf, swapNewMotoLabel } from './edit-swap.ts'
 import { cryptoPaymentFor } from './crypto-block.ts'
+import { subBreakdownItems, subDeliveryLabel, subEditItem, subFreeExtraLabel, subPlanOf, subRentalItems } from './subscription-lines.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -457,6 +459,28 @@ serve(async (req) => {
           }), { headers: { ...CORS, 'Content-Type': 'application/json' } })
         }
 
+        // VÝMĚNA motorky (SQL 20261215b6 posílá u výměny kladný doplatek): doklad o platbě JEN za doplatek,
+        // který byl opravdu zaplacen (záznam výměny nese payment_ref), a za jednu výměnu jen jednou.
+        const swapEdit = swapEditOf(history, priceDiff)
+        if (swapEdit && !swapEdit.paid) {
+          try {
+            await supabase.from('debug_log').insert({ source: 'generate-invoice', action: 'edit_receipt_swap_unpaid', status: 'warning',
+              error_message: 'Výměna motorky s doplatkem bez značky platby — doklad o platbě nevystaven (doplatek nebyl zaplacen přes platební bránu)',
+              request_data: { booking_id, price_difference: priceDiff, swap_type: swapEdit.type, net: swapEdit.net } })
+          } catch { /* log je jen diagnostika */ }
+          return new Response(JSON.stringify({
+            success: false, skipped: true, code: 'swap_surcharge_unpaid',
+            error: 'Doplatek výměny motorky nemá záznam o platbě — doklad o platbě se nevystavuje',
+          }), { headers: { ...CORS, 'Content-Type': 'application/json' } })
+        }
+        if (swapEdit) {
+          const done = await swapEditDoc(supabase, booking_id, invoiceType, priceDiff, swapEdit)
+          if (done) {
+            return new Response(JSON.stringify({ success: true, invoice_id: done.id, number: done.number, pdf_path: done.pdf_path, existing: true }),
+              { headers: { ...CORS, 'Content-Type': 'application/json' } })
+          }
+        }
+
         // Idempotence: stejný rozdílový doklad mohl už vystavit souběžný dispatch
         // (hardcoded mail + dispatch_email_event, retry, dvojitý Stripe event).
         // Stejný typ + stejná částka + čerstvý (≤15 min) → vrať existující.
@@ -501,12 +525,21 @@ serve(async (req) => {
         const toLate = Math.round(Number(last?.to_late_pickup ?? 0))
         const lateChanged = !!last && last.from_late_pickup != null && last.to_late_pickup != null && fromLate !== toLate
         const hmS = (v: unknown) => (v == null ? '' : String(v).slice(0, 5))
+        const editSubPlan = gear ? null : await subPlanOf(supabase, booking)
         const fromT = hmS(last?.from_pickup_time), toT = hmS(last?.to_pickup_time)
 
         if (Math.abs(itemDiff) < 0.01 && Math.abs(editRounding) >= 0.01) {
           // D1 (oprava 2026-10-16): samostatně zapsané dorovnání na minimální platbu kartou
           // (změnu zapsal web sám, dorovnání dopsal webhook) — doklad nese jen řádek dorovnání.
           editLabel = 'ÚPRAVA — dorovnání na minimální platbu kartou'
+        } else if (swapEdit) {
+          const sw = swapEditItem(swapEdit, { oldMoto: motoLabel, newMoto: await swapNewMotoLabel(supabase, swapEdit), amount: itemDiff, planName: editSubPlan?.name || '' })
+          editLabel = sw.label
+          items.push(sw.item)
+        } else if (editSubPlan) {
+          // Výpůjčka z předplatného: doplatek = dny navíc nad limit tarifu / přistavení (denní rozpis dle ceníku by lhal)
+          editLabel = 'ÚPRAVA — doplatek k výpůjčce z předplatného'
+          items.push(subEditItem(editSubPlan, { motoLabel, from: fmtD(booking.start_date), to: fmtD(booking.end_date), amount: itemDiff }))
         } else if (lastFresh && (datesChanged || lateChanged)) {
           // Compute delta days (to_end - from_end for prodloužení)
           const fromEnd = last.from_end ? new Date(last.from_end).getTime() : 0
@@ -600,9 +633,21 @@ serve(async (req) => {
         const motoLabelStd = `${booking.motorcycles?.model || 'motorky'}${booking.motorcycles?.spz ? ' (' + booking.motorcycles.spz + ')' : ''}`
         const bd = calcPriceBreakdown(booking.motorcycles, booking.start_date, booking.end_date)
 
+        // Výpůjčka z předplatného: řádky říkají, co je zdarma v rámci tarifu a proč se zbytek platí (subscription-lines.ts)
+        const subPlan = await subPlanOf(supabase, booking)
+        // rozpis ze serveru (jediný zdroj vět i částek); bez RPC / při neshodě s cenou rezervace řádky níže
+        const subBd = subPlan && !gear ? await subBreakdownItems(supabase, booking) : null
+        if (subBd) {
+          items.push(...subBd)
+          if (extra_items && Array.isArray(extra_items)) {
+            extra_items.forEach((ei: any) => items.push({ description: ei.description || 'Položka', qty: ei.qty || 1, unit_price: ei.unit_price || 0 }))
+          }
+        } else {
         if (gear) {
           // Výpůjčka výbavy (2026-10-23): řádky gear_lines × dny (+ korekce na cenu rezervace), žádná motorka.
           items.push(...gearInvoiceItems(booking, { startDate, endDate, expectedRental: baseRental }))
+        } else if (subPlan) {
+          items.push(...subRentalItems(booking, subPlan, { motoLabel: motoLabelStd, startDate, endDate, baseRental }))
         } else if (!bd.uniform && bd.days.length > 1 && bd.total > 0) {
           // Hlavička + per-day rozpis (každý den ≠ stejná cena → vlastní řádek).
           // `── ... ──` značí section header — template ho vyrenderuje přes colspan.
@@ -638,7 +683,7 @@ serve(async (req) => {
         // Itemize accessories with sizes from booking gear columns
         for (const ex of extras) {
           items.push({
-            description: extraLabel(ex.name || 'Příslušenství', booking),
+            description: subFreeExtraLabel(extraLabel(ex.name || 'Příslušenství', booking), Number(ex.unit_price || 0), subPlan),
             qty: Number(ex.quantity || 1),
             unit_price: Number(ex.unit_price || 0),
           })
@@ -648,7 +693,7 @@ serve(async (req) => {
           extra_items.forEach((ei: any) => items.push({ description: ei.description || 'Položka', qty: ei.qty || 1, unit_price: ei.unit_price || 0 }))
         }
         // Výpůjčka výbavy (2026-10-23): bez přistavení (`!gear`).
-        if (!gear && booking.delivery_fee && Number(booking.delivery_fee) > 0) items.push({ description: 'Přistavení / odvoz motorky', qty: 1, unit_price: Number(booking.delivery_fee) })
+        if (!gear && booking.delivery_fee && Number(booking.delivery_fee) > 0) items.push({ description: subDeliveryLabel('Přistavení / odvoz motorky', subPlan), qty: 1, unit_price: Number(booking.delivery_fee) })
         // SOS náhrada: bez kauce (rozhodnutí majitele 2026-10-10) — řádek „Záloha na poškození motorky 30 000 Kč“ zrušen.
         // Slevy — KAŽDÝ promo kód i voucher samostatný řádek (z booking_discounts).
         // Fallback: legacy rezervace bez booking_discounts → jeden souhrnný řádek.
@@ -682,6 +727,7 @@ serve(async (req) => {
           items.push({ description: `Sleva 50 % na 1. den (pozdní vyzvednutí)`, qty: 1, unit_price: -latePickupDiscount })
         }
         if (Math.abs(cardRounding) >= 0.01) items.push({ description: cardRoundingLabel(cardRounding), qty: 1, unit_price: cardRounding })
+        } // konec řádků bez rozpisu předplatného
       }
 
       if (isPaymentReceipt) {

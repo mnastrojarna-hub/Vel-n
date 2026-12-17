@@ -17,6 +17,7 @@ import { buy } from './buy.ts'
 import { pay, portal, upgrade } from './pay.ts'
 import { orderStatus } from './order.ts'
 import { rebindCard, switchMonthly } from './switch.ts'
+import { withReasons } from '../_shared/reasons/response.ts'
 
 export type Ctx = {
   // deno-lint-ignore no-explicit-any
@@ -33,7 +34,9 @@ export async function withCode(res: Response): Promise<Response> {
   return res
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve((req: Request) => withReasons(req, serve, { cors: CORS, source: 'subscription-checkout' }))
+
+async function serve(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ success: false, error: 'method_not_allowed' }, 405)
   const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
@@ -62,6 +65,6 @@ Deno.serve(async (req: Request) => {
   } catch (e) {
     try { await sb.from('debug_log').insert({ source: 'subscription-checkout', action: String(body.action || ''), status: 'error',
       error_message: (e as Error).message, request_data: { user_id: user.id } }) } catch { /* ignore */ }
-    return json({ success: false, error: 'internal_error' }, 500)
+    return json({ success: false, error: 'internal_error', code: 'internal_error' }, 500)
   }
-})
+}

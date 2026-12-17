@@ -144,6 +144,10 @@
           '<span><strong>' + esc(f.sym) + '</strong><small' + (a.asset.indexOf('_') > 0 ? ' class="cp-net-strong"' : '') + '>' + esc(f.netLabel || f.name) + '</small></span></span></label>';
       }).join('') + '</div>';
   };
+  function resumeId() {
+    var m = /[?&]resume=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:&|$)/i.exec(w.location ? String(w.location.search || '') : '');
+    return m ? m[1] : '';
+  }
   function sync(box) {
     var r = box.querySelector('input[value="crypto"]'), as = box.querySelector('[data-cp-assets]');
     if (as) as.hidden = !(r && r.checked);
@@ -159,7 +163,16 @@
         // vlastní řádek ve společné volbě „kartou / QR“ (stejné name), jinak zůstane, kde je
         if (host && host.matches && host.matches('[data-bq-choose]')) host.appendChild(el);
         var note = el.querySelector('[data-cp-note]');
-        if (note) note.textContent = tpl(note.textContent, { time: dur(el.getAttribute('data-cp-kind') === 'booking' ? o.qb : o.qo) });
+        if (note) {
+          var raw = note.textContent, isBk = el.getAttribute('data-cp-kind') === 'booking';
+          note.textContent = tpl(raw, { time: dur(isBk ? o.qb : o.qo) });
+          // rozpracovaná rezervace (návrat přes ?resume=) už mohla krypto požadavek mít → server řekne SKUTEČNÉ držení
+          var bid = isBk ? (el.getAttribute('data-cp-booking') || resumeId()) : '';
+          if (bid) C.edge('crypto-payment', { action: 'options', source: 'web', booking_id: bid }).then(function (x) {
+            var m = x && Number(x.hold_minutes);
+            if (m > 0 && m < o.qb) note.textContent = tpl(raw, { time: dur(m) });
+          });
+        }
         var as = el.querySelector('[data-cp-assets]');
         if (as) as.innerHTML = C.tilesHtml(name, o.assets);
         var scope = el.parentNode || d;

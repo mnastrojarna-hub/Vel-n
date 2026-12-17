@@ -6,7 +6,28 @@ import { ASSETS, type AssetCode, isAsset } from './assets.ts'
 import { fmtCrypto, fmtCzk } from './math.ts'
 
 export type OpsEnv = { url: string; key: string }
-const OPS_EMAIL = 'info@motogo24.cz'
+const OPS_EMAIL = 'info@motogo24.cz'   // záloha, když app_settings.company_info nejde přečíst
+const EMAIL_RX = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/
+let opsTo: { at: number; to: string } | null = null
+
+/** Adresa obsluhy = e-mail provozovatele z app_settings.company_info (jako ostatní provozní maily); čte se nejvýš
+ *  1× za 10 min, bez nastavení / při chybě dosavadní pevná adresa. */
+export async function opsEmail(env: OpsEnv): Promise<string> {
+  if (opsTo && Date.now() - opsTo.at < 600_000) return opsTo.to
+  let to = OPS_EMAIL
+  try {
+    const r = await fetch(env.url + '/rest/v1/app_settings?key=eq.company_info&select=value', { headers: { apikey: env.key, Authorization: 'Bearer ' + env.key } })
+    if (r.ok) {
+      const rows = await r.json() as Array<{ value?: unknown }>
+      let v = rows?.[0]?.value
+      if (typeof v === 'string') { try { v = JSON.parse(v) } catch { v = null } }
+      const mail = String((v as Record<string, unknown> | null)?.email ?? '').trim()
+      if (EMAIL_RX.test(mail)) to = mail
+      opsTo = { at: Date.now(), to }
+    }
+  } catch { /* záloha */ }
+  return to
+}
 const HINT = 'Velín → Finance → Krypto'
 type Row = Record<string, unknown>
 
@@ -14,7 +35,7 @@ export async function sendOps(env: OpsEnv, subject: string, html: string): Promi
   try {
     await fetch(env.url + '/functions/v1/send-email', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.key, apikey: env.key },
-      body: JSON.stringify({ to: OPS_EMAIL, subject, raw_html: html }),
+      body: JSON.stringify({ to: await opsEmail(env), subject, raw_html: html }),
     })
   } catch (e) { console.warn('[crypto] ops mail failed:', (e as Error).message) }
 }

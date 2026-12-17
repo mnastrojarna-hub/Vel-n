@@ -20,16 +20,34 @@ const SLACK_MS = 2 * 60_000
 const FRESH_MS = 15 * 60_000
 export const DEFERRED_MARK = '<!--mg-mod-refund-deferred-->'
 
-/** Okamžik nejnovější úpravy z modification_history (ms) — jen `at` s časovou zónou (Z / ±hh:mm; appka píše místní čas
- *  bez zóny → neznámý). null = nelze určit. */
-export function newestModificationMs(history: unknown): number | null {
+/** `at` bez časové zóny (appka píše `DateTime.now().toIso8601String()` = místní čas telefonu) čteme jako čas v Praze.
+ *  Zákazník mimo ČR může mít jiné pásmo → čas v budoucnu (> 5 min) se nepočítá (= neznámý). */
+function pragueLocalMs(s: string, nowMs: number): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/.exec(s)
+  if (!m) return null
+  const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0), Math.round(Number('0.' + (m[7] || '0')) * 1000))
+  try {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Prague', hourCycle: 'h23', year: 'numeric', month: '2-digit',
+      day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(wall))
+    const g = (t: string) => Number(p.find((x) => x.type === t)?.value || 0)
+    const off = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - Math.floor(wall / 1000) * 1000
+    const ms = wall - off
+    return Number.isFinite(ms) && ms <= nowMs + 5 * 60_000 ? ms : null
+  } catch { return null }
+}
+
+/** Okamžik nejnovější úpravy z modification_history (ms). `at` s časovou zónou (Z / ±hh:mm) platí přesně; `at` bez
+ *  zóny (appka) = čas v Praze — dřív se přeskakoval a dobropis STARŠÍ úpravy pak „kryl“ novější úpravu z appky
+ *  (zákazník dostal mail o vratce, která ještě neproběhla). null = nelze určit. */
+export function newestModificationMs(history: unknown, nowMs = Date.now()): number | null {
   if (!Array.isArray(history)) return null
   let best: number | null = null
   for (const e of history) {
     const at = e && typeof e === 'object' ? (e as Record<string, unknown>).at : null
-    if (typeof at !== 'string' || !/(Z|[+-]\d{2}:?\d{2})$/.test(at.trim())) continue
-    const ms = Date.parse(at)
-    if (Number.isFinite(ms) && (best == null || ms > best)) best = ms
+    if (typeof at !== 'string') continue
+    const t = at.trim()
+    const ms = /(Z|[+-]\d{2}:?\d{2})$/.test(t) ? Date.parse(t) : pragueLocalMs(t, nowMs)
+    if (ms != null && Number.isFinite(ms) && (best == null || ms > best)) best = ms
   }
   return best
 }

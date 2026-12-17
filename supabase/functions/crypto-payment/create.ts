@@ -14,6 +14,7 @@ import { sendCryptoRequestMail, type MailEnv } from '../_shared/crypto/mail.ts'
 import { cryptoLang } from '../_shared/crypto/texts.ts'
 import { type Caller, fail, isUuid, json, privileged, type Row, type Sb } from './util.ts'
 import { allow } from './limit.ts'
+import { holdOf } from './hold.ts'
 
 export async function handleCreate(sb: Sb, caller: Caller, body: Row, env: MailEnv, ip: string | null = null): Promise<Response> {
   if (!isUuid(body.booking_id)) return fail('missing_booking_id')
@@ -82,5 +83,8 @@ export async function handleCreate(sb: Sb, caller: Caller, body: Row, env: MailE
       bookingId, env,
     })
   }
-  return json({ success: true, reused: res.reused, mailed, ...res.details })
+  // R3-4: skutečné držení (lhůta požadavku může být kratší než nabídka — dřívější požadavek téže rezervace, appka 30 min)
+  const end = Date.parse(String(res.details.expires_at || ''))
+  const hold = !surcharge && Number.isFinite(end) ? holdOf(end, Date.now(), s.quote_minutes_booking) : {}
+  return json({ success: true, reused: res.reused, mailed, ...res.details, ...hold })
 }
