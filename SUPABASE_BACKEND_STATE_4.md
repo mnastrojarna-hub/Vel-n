@@ -5,6 +5,22 @@
 
 ## 5. TRIGGERY
 
+### Předplatné (2026-12-15, `20261215a03`, `a06`, `a07`, `a27`, `a31`; APLIKUJE AUTO-DEPLOY po merge)
+
+| Trigger | Tabulka | Popis |
+|---------|---------|-------|
+| `trg_aa_delivery_ctx` | `bookings` | BEFORE INSERT OR UPDATE → `_trg_delivery_ctx()`. Nastaví kontext dopravy (sazba, základ, výchozí pobočka z řádku; bez nich výchozí hodnoty) pro `_delivery_fee_floor` — běží abecedně před `trg_guard_booking_delivery`; řádek nemění. |
+| `trg_zzy_subscription_guard` | `bookings` | BEFORE INSERT OR UPDATE → `_subscription_guard()`. Pojistka předplatného (po `trg_zz_gear_booking_guard`): sloupce `subscription_*` a `delivery_km_rate` / `delivery_base_fee` / `delivery_origin_branch_id` smí zapsat jen server s příznakem `motogo.subscription_rpc` (jinak `subscription_forbidden`, pro každou roli s JWT); u výpůjčky z předplatného termín, motorka, ceny a vazby řetězu jen přes RPC (`subscription_change_only_via_rpc`) — admin smí (událost `admin_change`), výjimka „jen doprava“ (Δ cena = Δ doprava + Δ zaokrouhlení). Při zapnuté části B (`self_service_delivery`) odmítne zákazníkovi bez aktivního předplatného přistavení motorky ze samoobslužné pobočky (`self_service_no_delivery`). Bez JWT (cron, migrace) propouští. |
+| `trg_zzzz_delivery_ctx_reset` | `bookings` | AFTER INSERT OR UPDATE → `_trg_delivery_ctx_reset()`. Po zápisu řádku kontext dopravy vynuluje (další rezervace v téže transakci nezdědí sazbu). |
+| `trg_sub_after_return` | `bookings` | AFTER UPDATE OF `status`, `returned_at`, `actual_return_date` → `_sub_after_return()`. Po vrácení / dokončení výpůjčky z předplatného znovu posoudí budoucí výpůjčky: kolize pauzy → `subscription_conflict` + událost `conflict` (e-mail); zmizelá kolize značku smaže. Nikdy nevyhodí výjimku. |
+| `trg_sub_booking_extras_zero` | `booking_extras` | BEFORE INSERT OR UPDATE OF `unit_price`, `name` → `_sub_booking_extras_zero()`. U výpůjčky z předplatného je každý doplněk kromě dopravy 0 Kč. |
+| `trg_zzz_sub_codes_hold` | `branch_door_codes` | BEFORE INSERT OR UPDATE OF `sent_to_customer`, `is_active` → `_sub_codes_hold_guard()`. Kód dveří výpůjčky z předplatného, která je podmíněná zaplacením dalšího období nebo jejíž předplatné neběží (dluh, konec), se zadrží (`sent_to_customer = false`); běží po bráně dokladů `trg_zz_door_codes_docs_gate`; obsluha smí přebít (`motogo.door_codes_admin_override`). |
+| `trg_a_sub_order_paid` | `shop_orders` | BEFORE UPDATE OF `payment_status` → `_sub_order_paid_before()`. Zaplacená objednávka předplatného jde rovnou `delivered` (žádný e-mail e-shopu, jeden doklad `shop_final`). |
+| `trg_sub_order_paid` | `shop_orders` | AFTER UPDATE OF `payment_status` → `_sub_order_paid_after()`. Podle `subscription_purpose` aktivace / obnovení / vyšší tarif / úhrada dluhu (`_sub_order_apply`); chyba neshodí potvrzení platby — objednávku zkusí znovu `subscription_tick` / `subscription_dispatch` (+ událost `order_paid_failed`). |
+| `trg_sub_crypto_refund_sync` | `crypto_refunds` | AFTER UPDATE OF `status` → `_sub_crypto_refund_sync()`. Odeslaná krypto vratka uzavře propojenou vratku předplatného (až po odeslání všech řádků téhož založení a bez nekrytého zbytku — jinak zůstane otevřená + událost `refund_crypto_partial`); zrušená vazbu uvolní. |
+
+**Změněné trigger funkce (triggery samotné beze změny; tělo nahrazeno, STATE_3):** `_gate_obsluzna_activation`, `_activate_on_protocol_signed`, `_handover_from_door_event`, `_protect_handover_columns` (přistavení ze samoobslužné pobočky — jen při zapnuté části B), `generate_final_invoice_on_complete` (výpůjčka z předplatného bez KF na 0 Kč; kód `VRACENI` jen za první 3 dokončené jízdy — všichni zákazníci), `trg_loyalty_floor_on_complete` (bez výpůjček z předplatného).
+
 ### Platby kryptoměnou — zpevnění (2026-12-14, `20261214d1`)
 
 | Trigger | Tabulka | Popis |
