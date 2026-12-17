@@ -453,6 +453,13 @@
    "net": "doplatek v Kč",
    "threshold": "hranice, do které se doplatek neúčtuje",
    "pozn.": "nic se nezmění; doplatek se platí přes platbu (edge), která výměnu zapíše sama. Suchý běh, výměna bez doplatku, vratka i obsluha beze změny."
+  },
+  "sos_swap_bookings (obsluha, opakované volání téhož incidentu)": {
+   "already_existed": "true + replacement_booking_id existující náhradní rezervace (dřív jen pro zákazníka)"
+  },
+  "bookings.modification_history — nové záznamy": {
+   "moto_swap_shorten": "+ card_rounding, price_diff (skutečně stržená částka), když se dorovnávalo / odpouštělo",
+   "sos_return_fee_refunded": "amount + original_booking_id (na náhradní) / replacement_booking_id (na původní) — poplatek za zrušený odvoz vrácen z původní rezervace"
   }
  }
 }

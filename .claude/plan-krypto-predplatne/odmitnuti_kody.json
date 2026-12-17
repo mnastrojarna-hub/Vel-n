@@ -1,9 +1,9 @@
 {
  "generated_from": "pg_proc (schéma public) — těla funkcí po všech migracích 20261215*",
  "counts": {
-  "functions": 153,
-  "refusals": 341,
-  "codes": 135
+  "functions": 155,
+  "refusals": 345,
+  "codes": 136
  },
  "functions": {
   "_apply_booking_changes_core": {
@@ -72,6 +72,18 @@
     "service_role"
    ],
    "trigger": false,
+   "called_by": []
+  },
+  "_sos_return_leg_removed": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": true,
    "called_by": []
   },
   "_sub_admin_guard": {
@@ -305,6 +317,7 @@
     "subscription_check_booking",
     "subscription_create_order",
     "subscription_create_pending",
+    "subscription_delivery_check",
     "subscription_delivery_quote",
     "subscription_tick"
    ]
@@ -516,6 +529,7 @@
     "_sub_delivery_quote",
     "_sub_delivery_reprice",
     "subscription_check_booking",
+    "subscription_delivery_check",
     "subscription_delivery_quote"
    ]
   },
@@ -672,7 +686,8 @@
    "called_by": [
     "_sub_apply_to_booking",
     "apply_subscriber_delivery",
-    "subscription_check_booking"
+    "subscription_check_booking",
+    "subscription_delivery_check"
    ]
   },
   "_sub_is_service": {
@@ -789,6 +804,7 @@
     "get_my_subscription",
     "subscription_check_booking",
     "subscription_create_pending",
+    "subscription_delivery_check",
     "subscription_delivery_quote",
     "subscription_set_auto_renew",
     "subscription_set_next_plan",
@@ -1244,6 +1260,7 @@
     "auto_activate_reserved_bookings",
     "get_my_subscription",
     "subscription_check_booking",
+    "subscription_delivery_check",
     "subscription_delivery_quote"
    ]
   },
@@ -1259,6 +1276,7 @@
    "trigger": false,
    "called_by": [
     "_is_self_service_delivery",
+    "_sos_return_leg_removed",
     "_sub_apply_to_booking",
     "_sub_booking_breakdown",
     "_sub_delivery_quote",
@@ -2078,6 +2096,19 @@
    "called_by": [
     "admin_subscription_create"
    ]
+  },
+  "subscription_delivery_check": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
   },
   "subscription_delivery_quote": {
    "audience": [
@@ -5536,6 +5567,23 @@
    ]
   },
   {
+   "function": "split_booking_moto_swap",
+   "kind": "return",
+   "key": "error",
+   "code": "payment_required",
+   "fields": [
+    "net",
+    "params",
+    "threshold"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
    "function": "subscription_activate",
    "kind": "return",
    "key": "error",
@@ -6154,6 +6202,50 @@
    "fields": [],
    "dynamic": false,
    "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_delivery_check",
+   "kind": "return",
+   "key": "code",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_delivery_check",
+   "kind": "return",
+   "key": "code",
+   "code": "CASE WHEN s.id IS NULL THEN 'sub_none' ELSE 'sub_not_active' END",
+   "fields": [
+    "delivery_refusal",
+    "params"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_delivery_check",
+   "kind": "return",
+   "key": "code",
+   "code": "moto_not_found",
+   "fields": [
+    "delivery_refusal"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
     "server",
     "staff"
    ]
