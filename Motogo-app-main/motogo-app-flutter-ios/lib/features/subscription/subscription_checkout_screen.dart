@@ -12,7 +12,8 @@ import 'sub_pay_methods.dart';
 import 'sub_ui.dart';
 import 'subscription_api.dart';
 import 'subscription_models.dart';
-import 'subscription_offer_screen.dart' show SubCheckoutArgs;
+import 'sub_terms_text.dart';
+import 'subscription_offer_screen.dart' show SubCheckoutArgs, subDaysLabel, subDeliveryLabel;
 import 'subscription_provider.dart';
 import 'subscription_routes.dart';
 
@@ -39,6 +40,12 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
   DateTime? _dob;
 
   bool get _monthly => _billing == 'monthly';
+
+  @override
+  void initState() {
+    super.initState();
+    subRefreshOffer(ref, () => mounted);
+  }
 
   /// V profilu chybí datum narození (předplatné je od 18 let) → zadá se
   /// tady, jako na webu. Profil se nenačetl = neptáme se (rozhodne server).
@@ -130,6 +137,7 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
         ? tr.trArgs('subPerMonth', {'price': Money.czk(plan.monthlyPrice)})
         : tr.trArgs('subPerYear', {'price': Money.czk(plan.annualPrice)});
     final crypto = !_monthly && cryptoOffered(ref, plan.annualPrice);
+    final a = subTermArgs(offer: offer, and: tr.tr('subListAnd'), daysWord: tr.daysWord);
     if (_sent) {
       // Stav VŽDY ze serveru (po návratu ze stránky Stripe se načte znovu):
       // zaplaceno = aktivní; nedokončeno = nic se nestrhlo, jde zkusit znovu.
@@ -191,11 +199,10 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
               }),
             ),
             const SizedBox(height: 8),
-            SubRow(tr.tr('subParamMaxDays'), tr.trArgs('subDaysN', {'n': plan.maxRentalDays})),
-            SubRow(tr.tr('subParamPause'), tr.trArgs('subDaysN', {'n': plan.pauseDays})),
-            SubRow(tr.tr('subParamBranches'),
-                plan.staffedBranches ? tr.tr('subBranchesStaffed') : tr.tr('subBranchesAll')),
-            SubRow(tr.tr('subParamDelivery'), tr.trArgs('subKmRate', {'rate': plan.deliveryKmRate})),
+            SubRow(tr.tr('subParamMaxDays'), subDaysLabel(tr, plan.maxRentalDays)),
+            SubRow(tr.tr('subParamPause'), subDaysLabel(tr, plan.pauseDays)),
+            SubRow(tr.tr('subParamBranches'), tr.tr(subBranchesKey(plan.staffedBranches))),
+            SubRow(tr.tr('subParamDelivery'), subDeliveryLabel(tr, plan)),
           ]),
         ),
         SubCard(
@@ -203,11 +210,13 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SubText.title(tr.tr('subPreTitle')),
             const SizedBox(height: 6),
-            SubText(_monthly ? tr.tr('subPrePayMonthly') : tr.tr('subPrePayAnnual')),
+            SubText(_monthly ? tr.trArgs('subPrePayMonthly', a) : tr.tr('subPrePayAnnual')),
             const SizedBox(height: 6),
             SubText(tr.trArgs('subPreCommit', {'months': offer.periodMonths})),
             const SizedBox(height: 6),
-            SubText(_method == 'card' ? tr.tr('subPreRenewCard') : tr.tr('subPreRenewOther')),
+            SubText(_method == 'card'
+                ? tr.trArgs(offer.renewalChargeDaysBefore > 0 ? 'subPreRenewCardDays' : 'subPreRenewCard', a)
+                : tr.trArgs(offer.renewalNoticeDays.isNotEmpty ? 'subPreRenewOtherDays' : 'subPreRenewOther', a)),
             const SizedBox(height: 6),
             SubText(tr.trArgs('subPreWithdraw', {'days': offer.withdrawalDays})),
             const SizedBox(height: 8),
@@ -263,8 +272,8 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
               key: const ValueKey('sub-consent-early'),
               value: _early,
               onChanged: (v) => setState(() => _early = v),
-              label: tr.tr('subConsentEarly'),
-              note: tr.tr('subConsentEarlyNote'),
+              label: tr.trArgs('subConsentEarly', a),
+              note: tr.trArgs('subConsentEarlyNote', a),
             ),
             if (_monthly)
               SubConsent(

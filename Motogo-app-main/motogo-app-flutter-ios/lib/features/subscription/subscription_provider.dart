@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:flutter/widgets.dart' show AppLifecycleListener, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/supabase_client.dart';
@@ -17,6 +17,8 @@ void _refreshOnResume(Ref ref) {
 }
 
 /// Nabídka tarifů (ceny ze serveru). Chyba / chybí RPC = prázdná nabídka.
+/// Obrazovka nabídky i objednávky ji při otevření načte znovu
+/// ([subRefreshOffer]) — změna tarifu ve Velínu se ukáže hned.
 final subscriptionOfferProvider = FutureProvider<SubOffer>((ref) async {
   _refreshOnResume(ref);
   try {
@@ -24,8 +26,22 @@ final subscriptionOfferProvider = FutureProvider<SubOffer>((ref) async {
   } catch (_) {
     return SubOffer.empty;
   }
-  return SubscriptionApi.offer();
+  final o = await SubscriptionApi.offer();
+  // Výpadek při obnově nesmaže už načtenou nabídku (vypnutý prodej přijde
+  // jako `sales_open:false`, ne jako prázdná odpověď).
+  if (identical(o, SubOffer.empty)) return SubOffer.lastLoaded ?? o;
+  return SubOffer.lastLoaded = o;
 });
+
+/// Načíst znovu dřív načtenou nabídku po vykreslení obrazovky (při obnově
+/// zůstává vidět předchozí nabídka — žádné bliknutí ani ztráta rozpracované
+/// volby). Poprvé se nabídka načítá sama, není co obnovovat.
+void subRefreshOffer(WidgetRef ref, bool Function() mounted) {
+  if (!ref.read(subscriptionOfferProvider).hasValue) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted()) ref.invalidate(subscriptionOfferProvider);
+  });
+}
 
 /// Předplatné přihlášeného zákazníka. Chyba = bez předplatného (nic nového).
 final mySubscriptionProvider = FutureProvider<MySubscription>((ref) async {

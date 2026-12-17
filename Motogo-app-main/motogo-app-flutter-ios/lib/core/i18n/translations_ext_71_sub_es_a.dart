@@ -7,7 +7,7 @@ const Map<String, Map<String, String>> translationsExt71SubEsA = {
     'subHow_sub_pause': 'Elige fechas desde el {date} o continúa al precio normal.',
     'subWhy_sub_pause_between': 'Entre alquileres de la suscripción debe haber una pausa de al menos {pause} días. La fecha más próxima es el {next}.',
     'subHow_sub_pause_between': 'Mueve las fechas al {next} o más tarde, o continúa al precio normal.',
-    'subWhy_sub_max_future': 'Ya tienes el número máximo de alquileres futuros de la suscripción.',
+    'subWhy_sub_max_future': 'Ya tienes el número máximo de reservas próximas de la suscripción.',
     'subHow_sub_max_future': 'Podrás crear otro cuando termine alguno, o cancela uno en Reservas. Este también puedes reservarlo al precio normal.',
     'subWhy_sub_too_long': 'Tu plan permite un alquiler de como máximo {max} días.',
     'subHow_sub_too_long': 'Acórtalo a {max} días, paga los días extra al precio normal o pasa a un plan superior.',
@@ -115,7 +115,7 @@ const Map<String, Map<String, String>> translationsExt71SubEsA = {
     'subAnnualSaving': 'Ahorras {price} frente al pago mensual',
     'subParamMaxDays': 'Alquiler de hasta',
     'subParamPause': 'Pausa entre alquileres',
-    'subParamFuture': 'Alquileres futuros a la vez',
+    'subParamFuture': 'Reservas próximas a la vez',
     'subParamBranches': 'Sucursales',
   },
 };

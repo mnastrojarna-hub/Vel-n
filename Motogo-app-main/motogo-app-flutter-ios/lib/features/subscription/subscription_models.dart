@@ -105,6 +105,13 @@ class SubOffer {
   /// Výhoda „storno zdarma“ (P13 A1) — skrytá jen když server pošle false.
   final bool freeCancel;
   final List<SubPlan> plans;
+  // Podmínky z Velína do textů (migrace 20261217a; bez nich dnešní hodnoty).
+  final int lateCancelHours;
+  final bool selfServiceDelivery;
+  final List<int> renewalNoticeDays;
+  final int renewalChargeDaysBefore;
+  final int overdueGraceDays;
+  final int switchGraceDays;
   const SubOffer({
     this.salesOpen = false,
     this.annualDiscountPct = 8,
@@ -113,9 +120,19 @@ class SubOffer {
     this.czOnly = true,
     this.freeCancel = true,
     this.plans = const [],
+    this.lateCancelHours = 48,
+    this.selfServiceDelivery = false,
+    this.renewalNoticeDays = const [30, 7],
+    this.renewalChargeDaysBefore = 3,
+    this.overdueGraceDays = 3,
+    this.switchGraceDays = 3,
   });
 
   static const empty = SubOffer();
+
+  /// Poslední načtená nabídka (texty mimo obrazovku nabídky, např. hlášky
+  /// odmítnutí); null = zatím nic → výchozí hodnoty.
+  static SubOffer? lastLoaded;
 
   factory SubOffer.fromJson(Object? raw) {
     final j = _map(raw);
@@ -127,6 +144,14 @@ class SubOffer {
       withdrawalDays: _int(j['withdrawal_days'], 14),
       czOnly: j['cz_only'] != false,
       freeCancel: j['free_cancel'] != false,
+      lateCancelHours: _int(j['late_cancel_hours'], 48),
+      selfServiceDelivery: _bool(j['self_service_delivery']),
+      renewalNoticeDays: j['renewal_notice_days'] is List
+          ? [for (final d in j['renewal_notice_days'] as List) if (_num(d) case final num n) n.round()]
+          : const [30, 7],
+      renewalChargeDaysBefore: _int(j['renewal_charge_days_before'], 3),
+      overdueGraceDays: _int(j['overdue_grace_days'], 3),
+      switchGraceDays: _int(j['switch_grace_days'], 3),
       plans: [
         for (final p in (j['plans'] is List ? j['plans'] as List : const []))
           if (SubPlan.fromJson(p) case final SubPlan plan) plan,
