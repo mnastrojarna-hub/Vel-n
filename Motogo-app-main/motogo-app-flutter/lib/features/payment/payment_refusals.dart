@@ -2,6 +2,7 @@ import '../../core/currency.dart';
 import 'card_minimum.dart';
 import 'payment_error_mapper.dart';
 import 'stripe_service.dart';
+import '../subscription/subscription_refusal.dart';
 
 /// Odkud se platí — podle toho se liší text i akce (úprava ≠ nová rezervace).
 enum PayFlow { booking, resume, edit, swap, shop }
@@ -133,6 +134,34 @@ class PaymentRefusals {
     'new_moto_unavailable': 'pdSwapUnavailable',
     'forbidden': 'pdSwapForbidden',
     'wrong_status': 'pdSwapWrongStatus',
+    // b8: ostrý zápis výměny s doplatkem bez platby (neaktuální stav appky).
+    'payment_required': 'pdSwapPayFirst',
+  };
+
+  /// Odmítnutí pravidel předplatného u platby (dny navíc, výměna, doprava
+  /// předplatitele): důvod + rada z hlášek předplatného; nic se nestrhlo.
+  /// null = kód k předplatnému nepatří.
+  static PayProblem? subProblem(String lang, String? code, {required bool edit, Object? params}) {
+    if (code == null || !(isSubRuleCode(code) || kSubPayCodes.contains(code))) return null;
+    String fill(String key, Map<String, Object?> a) {
+      var s = _t(lang, key);
+      a.forEach((k, v) => s = s.replaceAll('{$k}', '${v ?? ''}'));
+      return s;
+    }
+
+    final info = subRefusal(code,
+        tr: fill,
+        params: params is Map ? Map<String, dynamic>.from(params) : const {},
+        where: edit ? SubWhere.edit : SubWhere.create,
+        money: Money.czk);
+    return PayProblem(_t(lang, 'subPayFailTitle'), '${info.why} ${info.how}',
+        code == 'sub_no_payment_needed' || edit ? PayAction.reloadEdit : PayAction.editBooking);
+  }
+
+  /// Kódy předplatného bez předpony `sub_` (process-payment / SQL změny).
+  static const kSubPayCodes = <String>{
+    'not_subscription', 'paid_mismatch', 'no_change', 'active_start_locked', 'active_moto_locked',
+    'invalid_new_moto', 'moto_not_found',
   };
 
   /// Server vrátil jinou cenu ([total]) — s pravidlem minima karty (D1): pod
@@ -323,6 +352,8 @@ class PaymentRefusals {
     }
     final swapKey = swapCodes[code];
     if (swapKey != null) return PayProblem(title, _t(lang, swapKey), PayAction.reloadEdit);
+    final sub = subProblem(lang, code, edit: edit);
+    if (sub != null) return sub;
     // Neznámý kód / chyba bez kódu (starší server) — nic se nestrhlo (bez
     // payment_method_id se jen zakládá PaymentIntent). Chyba serveru (5xx)
     // není neúspěšný pokus kartou.

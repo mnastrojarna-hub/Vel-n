@@ -16,6 +16,7 @@
 // RETURNING) a vrací `was_already_paid` — když webhook (nebo dřívější dotaz) potvrdil
 // dřív, vrátíme already_paid a NEposíláme druhý mail.
 import { respond } from './refusals.ts'
+import { afterSubOrderPaid } from '../_shared/subscription/orders.ts'
 import { applyChargeRounding } from '../_shared/charge-rounding.ts'
 // Měna (oprava 2026-11-05): potvrdit jen platbu v CZK (_shared/currency.ts).
 import { checkoutCzk, type CheckoutLike } from '../_shared/currency.ts'
@@ -122,6 +123,8 @@ export async function verifyShopSession(body: Record<string, unknown>, deps: Ver
       })
     } catch { /* ignore */ }
     if (wasAlreadyPaid) return respond(200, { success: true, already_paid: true, order_id: orderId })
+    // objednávka předplatného: úklid sourozeneckých objednávek + hned zpracovat události (jinak beze změny)
+    try { await afterSubOrderPaid(sb, null, orderId) } catch { /* cron to dožene */ }
 
     // Vyhráli jsme atomic flip → dogenerujeme voucher (pojistka, kdyby trigger selhal),
     // FV (účetní doklad) a pošleme voucher_purchased mail — zrcadlí confirmShopPayment.

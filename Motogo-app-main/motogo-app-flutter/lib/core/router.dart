@@ -26,6 +26,8 @@ import '../features/home/v2/home_screen_v2.dart';
 import '../features/payment/payment_screen.dart';
 import '../features/payment/payment_confirmation_screen.dart';
 import '../features/payment/payment_result_screen.dart';
+import '../features/payment/crypto/crypto_pay_screen.dart';
+import '../features/payment/crypto/crypto_pay_vm.dart' show CryptoPayArgs;
 import '../features/reservations/reservations_screen.dart';
 import '../features/reservations/v2/reservations_screen_v2.dart';
 import '../features/reservations/reservation_detail_screen.dart';
@@ -68,6 +70,10 @@ import '../features/routes/my_experiences_provider.dart' show RouteBuilderArgs;
 import '../features/routes/my_experiences_screen.dart';
 import '../features/routes/ride_detail_screen.dart';
 import '../features/gear_rental/gear_contract.dart' show kGearRentalRoute;
+import '../features/subscription/subscription_checkout_screen.dart';
+import '../features/subscription/subscription_manage_screen.dart';
+import '../features/subscription/subscription_offer_screen.dart';
+import '../features/subscription/subscription_routes.dart';
 import '../features/gear_rental/gear_order_screen.dart';
 
 /// All route paths — mirrors router.js screen IDs.
@@ -82,6 +88,8 @@ class Routes {
   static const String detail = '/moto/:id';
   static const String booking = '/booking';
   static const String payment = '/payment';
+  /// Platba kryptoměnou (K6, 5.0.5) — data v `extra` ([CryptoPayArgs]).
+  static const String cryptoPay = '/payment/crypto';
   static const String success = '/success';
   static const String paymentResult = '/payment-result';
   static const String reservations = '/reservations';
@@ -189,6 +197,7 @@ const _authRequired = {
   Routes.reservations,
   Routes.booking,
   kGearRentalRoute,
+  kSubOfferRoute, // i /predplatne/koupit a /predplatne/sprava (prefix)
   Routes.payment,
   Routes.success,
   Routes.profile,
@@ -289,6 +298,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.paymentResult,
         builder: (context, state) => const MgBackGuard(child: PaymentResultScreen()),
+      ),
+      // Platba kryptoměnou: nad shellem (plovoucí proužky ji nepřekryjí);
+      // vzhled starý / v2 přepíná obrazovka sama (MgV2.on), logika je jedna.
+      GoRoute(
+        path: Routes.cryptoPay,
+        builder: (context, state) => CryptoPayScreen(
+            args: state.extra is CryptoPayArgs ? state.extra as CryptoPayArgs : null),
       ),
       GoRoute(
         path: Routes.docs,
@@ -423,6 +439,24 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: kGearRentalRoute,
             pageBuilder: (context, state) =>
                 routerSwipeBackPage(state.pageKey, const GearOrderScreen(), context),
+          ),
+          // MotoGo24 Předplatné (5.0.5): nabídka, koupě, správa.
+          GoRoute(
+            path: kSubOfferRoute,
+            pageBuilder: (context, state) =>
+                routerSwipeBackPage(state.pageKey, const SubscriptionOfferScreen(), context),
+          ),
+          GoRoute(
+            path: kSubCheckoutRoute,
+            pageBuilder: (context, state) => routerSwipeBackPage(
+                state.pageKey,
+                SubscriptionCheckoutScreen(args: state.extra is SubCheckoutArgs ? state.extra as SubCheckoutArgs : null),
+                context),
+          ),
+          GoRoute(
+            path: kSubManageRoute,
+            pageBuilder: (context, state) =>
+                routerSwipeBackPage(state.pageKey, const SubscriptionManageScreen(), context),
           ),
           GoRoute(
             path: Routes.payment,

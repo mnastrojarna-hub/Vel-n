@@ -12,6 +12,7 @@ import { effBranchId, effBranch, BOOKING_BRANCH_EMBED } from '../../lib/bookingB
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { revealBelowOnMobile } from './bookingsMobileScroll'
 import { isGearBooking, bookingNeedsLicense, gearSizeSummary } from '../../lib/bookingKind'
+import { isDeliverySide } from './protocolPrefill'   // 🚚 i u webového přistavení (metoda 'store' + adresa) — P11b 6.6
 
 // Odjezdy (vyzvednutí) a návraty (vrácení) — události seřazené podle data a času,
 // kdy se zákazník má dostavit na pobočku. Plus kalendář (heatmapa) zvýrazňující
@@ -158,17 +159,27 @@ function buildEvents(bookings, protocolIds, swapPairs) {
       const swapPrev = swapPairs ? swapPairs[b.id] : null
       out.push({ ...base, type: 'pickup', day: dateOnly(b.start_date), time, timeDefault: legacyNoTime || !fmtTime(b.pickup_time),
         when: eventDateTime(b.start_date, time), done: pickupDone(b, protocolIds),
-        delivery: b.pickup_method === 'delivery', address: b.pickup_address, swapPrev })
+        delivery: isDeliverySide(b.pickup_method, b.pickup_address), address: b.pickup_address, swapPrev })
     }
     // Návrat rezervace, která pokračuje výměnou, se NEzobrazuje (řeší ho „Výměna").
     if (b.end_date && !predIds.has(b.id)) {
       const time = fmtTime(b.return_time) || DEFAULT_TIME.return
       out.push({ ...base, type: 'return', day: dateOnly(b.end_date), time, timeDefault: !fmtTime(b.return_time),
         when: eventDateTime(b.end_date, time), done: returnDone(b),
-        delivery: b.return_method === 'delivery', address: b.return_address })
+        delivery: isDeliverySide(b.return_method, b.return_address), address: b.return_address })
     }
   }
   return out
+}
+
+// Přistavení ze samoobsluhy (P9b): obsluha protokol předvyplnila na kiosku, chybí podpis zákazníka ve Velínu
+// (aktivní = noční pojistka aktivovala bez podpisu → „chybí podpis“). Bez sloupců předplatného nic.
+const PrefillTag = ({ ev }) => {
+  const b = ev.booking
+  if (ev.type !== 'pickup' || !b.handover_prefilled_at || b.handover_protocol_filled_at) return null
+  const missing = b.status === 'active'
+  return <span className="ml-1 text-[10px] font-extrabold rounded-btn" style={{ padding: '1px 6px', background: missing ? '#dc2626' : '#dbeafe', color: missing ? '#fff' : '#1e3a8a' }}
+    title={missing ? 'Aktivováno bez podpisu protokolu — doplňte podpis zákazníka' : 'Předvyplněno na kiosku — čeká na podpis zákazníka ve Velínu'}>{missing ? 'CHYBÍ PODPIS' : 'PŘEDVYPLNĚNO'}</span>
 }
 
 const TimeCell = ({ ev, t }) => (
@@ -241,7 +252,7 @@ function EventRow({ ev, onClick, showStatus, dense, onCheckIn, onSwap, scans, sh
           {showStatus && <span className="shrink-0 hidden xl:inline"><StatusBadge status={getDisplayStatus(ev.booking)} /></span>}
           <span className="ml-auto text-sm"><TimeCell ev={ev} t={t} /></span>
         </div>
-        <div className="font-extrabold text-sm mt-1 truncate" style={{ color: '#0f1a14' }}>{ev.moto}{ev.spz ? ` · ${ev.spz}` : ''}</div>
+        <div className="font-extrabold text-sm mt-1 truncate" style={{ color: '#0f1a14' }}>{ev.moto}{ev.spz ? ` · ${ev.spz}` : ''}<PrefillTag ev={ev} /></div>
         {/* mobil/tablet: delší pilulky dokladů (co chybí) se zalomí pod jméno, ať ho neořežou */}
         <div className="flex items-center gap-2 max-lg:flex-wrap max-lg:gap-y-1">
           <span className="text-sm truncate" style={{ color: '#1a2e22', minWidth: 0 }}>{ev.customer} <span className="font-mono" style={{ color: '#64748b' }}>{bookingNo(ev.booking.id)}</span></span>
@@ -262,7 +273,7 @@ function EventRow({ ev, onClick, showStatus, dense, onCheckIn, onSwap, scans, sh
       style={wrap}>
       <span className="shrink-0 hidden sm:flex" style={{ width: 86 }}>{typeTag}</span>
       <span className="shrink-0 sm:hidden text-base" title={t.label}>{t.emoji}</span>
-      <span className="font-extrabold text-sm truncate" style={{ color: '#0f1a14', minWidth: 0, flex: '1 1 130px' }}>{ev.moto}{ev.spz ? ` · ${ev.spz}` : ''}</span>
+      <span className="font-extrabold text-sm truncate" style={{ color: '#0f1a14', minWidth: 0, flex: '1 1 130px' }}>{ev.moto}{ev.spz ? ` · ${ev.spz}` : ''}<PrefillTag ev={ev} /></span>
       {/* pobočka jen v přehledu „Všechny pobočky“ (Rezervace) a jen na úzkém displeji, kde chybí sloupec místa;
           zúžená a zkracovaná, ať nevytlačí čas ani tlačítko Odbavit (Dashboard beze změny) */}
       {showBranch && <span className="text-[11px] font-extrabold lg:hidden rounded-btn truncate" style={{ padding: '1px 6px', background: '#e0f2fe', color: '#0369a1', maxWidth: 72, minWidth: 0, flex: '0 1 auto' }}>{ev.delivery ? '🚚' : shortBranchName(ev.branch) || 'pobočka'}</span>}

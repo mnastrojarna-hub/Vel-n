@@ -14,6 +14,7 @@ import Pagination from '../../components/ui/Pagination'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
 import { exportToCsv, bulkUpdate, bulkDelete } from '../../lib/bulkActions'
 import { TAB_ROW } from './FinanceAStack'
+import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 
@@ -139,7 +140,7 @@ export default function InvoicesTab() {
         })
       )
       if (error) throw error
-      if (data && data.success === false) throw new Error(data.error || 'Odeslání selhalo')
+      if (data && data.success === false) throw new Error(staffErr(data, 'Odeslání selhalo'))
       alert('Email odeslán')
     } catch (e) {
       debugError('AccInvoicesTab', 'sendEmail', e)

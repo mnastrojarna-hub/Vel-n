@@ -4,6 +4,7 @@ import { fetchAllResult } from '../../lib/branchFleet'
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import TimePeriodSelector, { filterByPeriod, hasMinimumData, diffDays } from './TimePeriodSelector'
 import { isRealizedBooking } from '../../lib/revenueUtils'
+import { withSubCols, subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
 import { useTableSort, sortRows, SortableHeaderRow, STACK_WRAP } from '../../components/sortableTable'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import { PHONE_QUERY, sideLegend } from './AnalyzaWrapTick'
@@ -34,7 +35,7 @@ export default function PoptavkaKategorii() {
     try {
       const [mRes, bRes] = await Promise.all([
         supabase.from('motorcycles').select('id, model, brand, category, purchase_price, branch_id, status'),
-        fetchAllResult(() => supabase.from('bookings').select('moto_id, start_date, end_date, total_price, status, created_at, payment_status, is_test').order('id')),
+        withSubCols(x => fetchAllResult(() => supabase.from('bookings').select('moto_id, start_date, end_date, total_price, status, created_at, payment_status, is_test' + x).order('id'))),
       ])
       if (mRes.error) throw mRes.error
       if (bRes.error) throw bRes.error
@@ -75,6 +76,7 @@ export default function PoptavkaKategorii() {
   return (
     <div>
       <TimePeriodSelector value={period} onChange={setPeriod} />
+      <SubBookingsNote summary={subBookingSummary(completed)}>Obsazují motorku (počítají se do pronajatých dní a obsazenosti), ale obrat za ně nese předplatné (stránka Předplatné) — obrat na motorku / slot je o ně nižší, než odpovídá vytížení.</SubBookingsNote>
       {completed.length === 0 && <div className="p-4 text-center mb-4" style={{ background: '#f3f4f6', borderRadius: 14, color: '#6b7280' }}>Žádné dokončené rezervace pro vybrané období</div>}
 
       {/* Telefon: řádky jako karty (mg-stack) */}

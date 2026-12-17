@@ -23,6 +23,7 @@
 // opakování rezervaci znovu neotevírá — failed-refund.ts.
 // Stripe endpoint musí události `charge.refund.updated` (případně `refund.updated`) odesílat — STATE_5.
 import { staffFullBalanceHaleru, type OtherIntentsStripe } from '../process-refund/other-intents.ts'
+import { claimFailureMail, liveRefundStatus, otherPendingRefund } from './refund-updated-guards.ts'
 import { failedRefundState, shrinkFailedRefundCreditNote, type FailedRefundState, type FailedRefundStripe } from './failed-refund.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -95,7 +96,25 @@ async function onRefundFailed(sb: Sb, stripe: FailedRefundStripe, r: RefundObj, 
   }
   // dobropis k vratce (zbytek z jiné platby patří k hlavní vratce — mg_main_refund) → i5: zmenšit na živou část
   let cn: { number: string | null; before: number; after: number | null } | null = null
-  if (bk && ours && st && st.failedNow && st.liveHaleru != null) {
+  // R3-3 (verify R6): selhaná vratka ZVENKU (Stripe dashboard — storno portálem), ke které webhook vystavil dobropis /
+  // zapsal ji k rezervaci: Stripe potvrdí selhání → dobropis zrušit a rezervaci znovu otevřít („Čeká na vrácení“).
+  let extDead = false
+  if (bk && !ours && !outside) {
+    const liveSt = await liveRefundStatus(stripe, r.id)
+    extDead = liveSt === 'failed' || liveSt === 'canceled'
+  }
+  if (bk && extDead) {
+    try { cn = await shrinkFailedRefundCreditNote(sb, { bookingId: bk.id, mainId: r.id, refundId: r.id, amountKc: amt, liveHaleru: 0 }) }
+    catch (e) { await log(sb, 'refund_failed_credit_note_shrink_failed', 'error', { booking_id: bk.id, refund_id: r.id }, (e as Error).message) }
+    if (cn || bk.stripe_refund_id === r.id) {
+      try {
+        const { data: upd, error } = await sb.from('bookings').update({ payment_status: 'refund_pending' })
+          .eq('id', bk.id).in('payment_status', ['refunded', 'partial_refund']).select('id')
+        reopened = !error && Array.isArray(upd) && upd.length > 0
+        if (reopened) payment = 'refund_pending'
+      } catch { /* stav beze změny */ }
+    }
+  } else if (bk && ours && st && st.failedNow && st.liveHaleru != null) {
     try { cn = await shrinkFailedRefundCreditNote(sb, { bookingId: bk.id, mainId: st.mainId, refundId: r.id, amountKc: amt, liveHaleru: st.liveHaleru }) }
     catch (e) { await log(sb, 'refund_failed_credit_note_shrink_failed', 'error', { booking_id: bk.id, refund_id: r.id }, (e as Error).message) }
   } else if (bk) {
@@ -117,12 +136,15 @@ async function onRefundFailed(sb: Sb, stripe: FailedRefundStripe, r: RefundObj, 
     live_haleru: st?.liveHaleru ?? null, superseded: st?.superseded ?? null }, `Stripe vratka ${r.id} skončila '${status}' — peníze zákazníkovi NEODEŠLY.`)
   if (st?.superseded) await log(sb, 'refund_updated_failed_superseded', 'info', { booking_id: bk?.id ?? null, refund_id: r.id, stored_refund_id: bk?.stripe_refund_id ?? null })
   if (dup) return
+  if (await claimFailureMail(sb, bk?.id ?? null, r.id) === false) return // W5: souběžné doručení dvěma typy události
   const num = bk ? String(bk.id).slice(-8).toUpperCase() : null
   const what = `Stripe vratka <code>${r.id}</code> (${amt} Kč, platba <code>${pi || '?'}</code>, zdroj ${src || 'Stripe dashboard / neznámý'}${outside ? ` — ${outside}` : ''})`
   let todo: string
   if (outside || !ours) {
     todo = `<p>${outside ? 'Jde o automatickou vratku MIMO cenu rezervace s pevným klíčem — sama se NEzopakuje.' : 'Vratka nevznikla ve Velínu / aplikaci.'} `
       + 'Vraťte částku ručně ve Stripe dashboardu (platba výše → Refund).</p>'
+      + (extDead && (cn || reopened) ? `<p>${cn?.after === 0 ? `Dobropis <strong>${cn.number}</strong> (${cn.before} Kč) byl automaticky zrušen — peníze neodešly. ` : ''}`
+        + `${reopened ? 'Rezervace je znovu ve stavu <strong>„Čeká na vrácení“</strong> (dřív vypadala jako vrácená).' : ''}</p>` : '')
   } else {
     const cnText = !cn ? 'Dobropis k této vratce nebyl nalezen.'
       : cn.after === 0 ? `Dobropis <strong>${cn.number}</strong> (${cn.before} Kč) byl automaticky zrušen — peníze neodešly.`
@@ -156,6 +178,9 @@ export async function onRefundUpdated(sb: Sb, stripe: OtherIntentsStripe & Faile
     await log(sb, 'refund_updated_outside_price', 'info', { booking_id: bk.id, refund_id: r.id, status, mg_source: (r.metadata || {}).mg_source ?? null }); return
   }
   if (status !== 'succeeded') { await log(sb, 'refund_updated_ignored', 'info', { booking_id: bk.id, refund_id: r.id, status }); return }
+  // R3-3 (verify W4): zdržená „succeeded“ doručená po „failed“ téže vratky — rozhoduje stav ve Stripe, ne snímek události
+  const liveSt = await liveRefundStatus(stripe, r.id)
+  if (liveSt && liveSt !== 'succeeded') { await log(sb, 'refund_updated_stale_event', 'info', { booking_id: bk.id, refund_id: r.id, event_status: status, live_status: liveSt }); return }
   if (bk.payment_status !== 'refund_pending') {
     await log(sb, 'refund_updated_no_change', 'info', { booking_id: bk.id, refund_id: r.id, payment_status: bk.payment_status }); return
   }
@@ -165,6 +190,9 @@ export async function onRefundUpdated(sb: Sb, stripe: OtherIntentsStripe & Faile
       .neq('status', 'cancelled').is('stripe_refund_id', null).limit(1)
     if (man?.length) { await log(sb, 'refund_updated_manual_pending', 'info', { booking_id: bk.id, refund_id: r.id, manual_credit_note_id: man[0].id }); return }
   } catch { /* bez údaje → dorovnat */ }
+  // R3-3 (verify V4 / R5): jiná naše vratka rezervace ještě čeká → „Čeká na vrácení“ trvá (dorovná ji její událost)
+  const waiting = await otherPendingRefund(stripe, sb, bk, r.id)
+  if (waiting) { await log(sb, 'refund_updated_other_pending', 'info', { booking_id: bk.id, refund_id: r.id, pending_refund_id: waiting.id, pending_haleru: waiting.amount }); return }
   let left: number | null = null
   try {
     const storedPi = bk.stripe_payment_intent_id && stripe.paymentIntents.retrieve ? await stripe.paymentIntents.retrieve(bk.stripe_payment_intent_id) : null

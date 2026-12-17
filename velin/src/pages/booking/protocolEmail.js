@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import { staffErr } from '../../lib/staffError'
 
 // Odeslání elektronického protokolu zákazníkovi e-mailem — šablona z Velína
 // (handover_protocol_sent / damage_protocol_sent), protokol v příloze (PDF/HTML);
@@ -25,7 +26,7 @@ export async function sendProtocolEmail(info) {
     if (failed) {
       const res2 = await supabase.functions.invoke('send-email', { body: { ...base, template_slug: slug, subject: `${info.docName || 'Předávací protokol'} — MOTO GO 24`, raw_html: info.html } })
       if (res2?.error || (res2?.data && res2.data.success === false)) {
-        return { sent: false, error: res2?.error?.message || res2?.data?.error || 'Odeslání selhalo' }
+        return { sent: false, error: staffErr(res2?.error?.message || res2?.data, 'Odeslání selhalo') }
       }
     }
     return { sent: true, error: null }

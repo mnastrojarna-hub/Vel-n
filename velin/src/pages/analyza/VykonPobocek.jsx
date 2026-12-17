@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import TimePeriodSelector, { filterByPeriod, hasMinimumData, diffDays } from './TimePeriodSelector'
 import { isRealizedBooking } from '../../lib/revenueUtils'
+import { subBookingCols, subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
 import { effBranchId } from '../../lib/bookingBranch'
 import { fetchAllRows, loadMotoMoves, periodWindow, buildFleetTimeline, summarizeByBranch, profitPerMotoYear, MIN_EXPOSURE_DAYS } from '../../lib/branchFleet'
 import { useTableSort, sortRows, SortableHeaderRow, STACK_WRAP, TabScroll, TAB_STICKY } from '../../components/sortableTable'
@@ -63,8 +64,9 @@ export default function VykonPobocek() {
     setLoading(true); setError(null)
     try {
       // Rezervace stránkovaně (PostgREST vrací max. 1000 řádků) + přesuny motorek pro moto-dny poboček
+      const subX = await subBookingCols()   // sloupce předplatného jen když je SQL nasazené
       const [bookings, mRes, lRes, moves] = await Promise.all([
-        fetchAllRows(() => supabase.from('bookings').select('id, moto_id, trailer_moto_id, branch_id, start_date, end_date, total_price, status, created_at, payment_status, is_test').not('is_test', 'is', true).order('id')),
+        fetchAllRows(() => supabase.from('bookings').select('id, moto_id, trailer_moto_id, branch_id, start_date, end_date, total_price, status, created_at, payment_status, is_test' + subX).not('is_test', 'is', true).order('id')),
         supabase.from('motorcycles').select('id, branch_id, model, category, brand, status, acquired_at, created_at, is_trailer'),
         supabase.from('branches').select('id, name, city, location, type'),
         loadMotoMoves(),
@@ -174,6 +176,7 @@ export default function VykonPobocek() {
   return (
     <div>
       <TimePeriodSelector value={period} onChange={setPeriod} />
+      <SubBookingsNote summary={subBookingSummary(completed)}>Obsazují motorku (počítají se do pronajatých dní a obsazenosti), ale obrat za ně nese předplatné (stránka Předplatné) — obrat na motorku / slot je o ně nižší, než odpovídá vytížení.</SubBookingsNote>
       {completed.length === 0 && <div className="p-4 text-center mb-4" style={{ background: '#f3f4f6', borderRadius: 14, color: '#6b7280' }}>Žádné dokončené rezervace pro vybrané období</div>}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

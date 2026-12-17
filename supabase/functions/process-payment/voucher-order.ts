@@ -1,14 +1,14 @@
 // ===== process-payment/voucher-order.ts =====
 // Založení objednávky DÁRKOVÉHO POUKAZU z webu (shop_orders + shop_order_items) — JEDNO místo pro platbu
 // kartou (handleWebShopCheckout) i převodem / QR (bank-shop.ts): stejné sloupce, stejné položky, liší se
-// jen `payment_method` ('stripe' | 'bank_transfer'). Tělo je 1:1 původní blok z payment-flows.ts.
+// jen `payment_method` ('stripe' | 'bank_transfer' | 'crypto' — crypto-shop.ts). Tělo je 1:1 původní blok z payment-flows.ts.
 import { resolveSiteLang } from './stripe-customer.ts'
 
 // deno-lint-ignore no-explicit-any
 type Sb = any
 
 export type VoucherOrderInput = {
-  orderId: string; paymentMethod: 'stripe' | 'bank_transfer'
+  orderId: string; paymentMethod: 'stripe' | 'bank_transfer' | 'crypto'
   customerName: string; customerEmail: string; customerPhone: string
   shippingAddress: string; billingAddress: string; customerCompany: string; customerIco: string; customerDic: string
   amountCzk: number; voucherAmount: number; isPrint: boolean; printFee: number; discount: number

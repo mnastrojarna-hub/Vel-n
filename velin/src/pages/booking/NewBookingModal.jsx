@@ -7,6 +7,7 @@ import BookingStep3 from './BookingStep3'
 import { latePickupDiscount } from '../../lib/latePickup'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import GearNewBookingFlow from './GearNewBookingFlow'
+import { applySubscriptionToNewBooking, createSubscriptionBooking } from '../subscriptions/SubBookingOption'
 
 const STEP_LABELS = ['Termín', 'Motorka', 'Zákazník & shrnutí']
 // „Jen výbava“ = výpůjčka výbavy bez motorky (booking_kind 'gear', GearNewBookingFlow → admin_create_gear_booking)
@@ -62,6 +63,9 @@ export default function NewBookingModal({ onClose, onSaved }) {
   const [branchFilter, setBranchFilter] = useState('')
   const [customers, setCustomers] = useState([])
   const [noPayment, setNoPayment] = useState(false)
+  const [useSub, setUseSub] = useState(false)   // „Čerpat z předplatného“ (jen předplatitel, po nasazení SQL)
+  const [subOpts, setSubOpts] = useState({ override: false, note: '' })   // vědomé přebití pravidel tarifu (P13 C3)
+  const [subDone, setSubDone] = useState(null)  // vytvořeno s přebitím → shrnutí přebitých pravidel před zavřením
 
   // Load motorcycles, prices, branches, customers on mount
   useEffect(() => {
@@ -190,7 +194,9 @@ export default function NewBookingModal({ onClose, onSaved }) {
   }
 
   async function handleCreate({ selectedCustomer, pickupTime, notes }) {
+    if (saving) return
     setErr(null); if (!selectedCustomer || !selectedMoto || !startDate || !endDate) { setErr('Vyplňte všechna pole'); return }
+    if (useSub && subOpts.override && !subOpts.note.trim()) { setErr('Při přebití pravidel tarifu doplňte důvod.'); return }
     setSaving(true)
     try {
       if (selectedMoto.license_required !== 'N') {
@@ -201,18 +207,68 @@ export default function NewBookingModal({ onClose, onSaved }) {
       }
       // Sleva 50 % na 1. den (vyzvednutí >= 12:00, 2+ dní) — parita s webem/appkou;
       // bez ní zákazník platil přes Velín víc než za stejnou rezervaci online.
+      const logCreated = async (bookingId, extra = {}) => {
+        const { data: { user } } = await supabase.auth.getUser()
+        await supabase.from('admin_audit_log').insert({ admin_id: user?.id, action: 'booking_created_admin', new_data: { booking_id: bookingId, moto: selectedMoto.model, customer: selectedCustomer.full_name, no_payment: noPayment, subscription: useSub, ...extra } })
+      }
+      // Předplatné, druhá vlna (P13 C3): jedno volání serveru — rezervace vznikne rovnou potvrzená za 0 Kč, bez mezistavu
+      // „čekající nezaplacená“ a bez e-mailu o nezaplacené rezervaci. Chybí-li RPC, pokračuje se dosavadní cestou níže.
+      if (useSub) {
+        const sb = await createSubscriptionBooking({
+          userId: selectedCustomer.id, motoId: selectedMoto.id, start: isoDate(startDate), end: isoDate(endDate),
+          pickupTime, notes, override: subOpts.override, note: subOpts.note,
+          deliveryPaid: !!subOpts.deliveryPaid, paymentMethod: subOpts.deliveryMethod || 'cash',
+        })
+        if (!sb.missing) {
+          // placené přistavení: server nic nezaložil — nabídnout potvrzení „zákazník zaplatil“ (delivery_paid)
+          if (!sb.ok && sb.deliveryDue != null) setSubOpts(o => ({ ...o, deliveryDue: sb.deliveryDue }))
+          if (!sb.ok) throw new Error(`Z předplatného nelze: ${sb.text}`)
+          try { await logCreated(sb.bookingId, sb.overridden.length ? { overridden: sb.overridden, override_note: subOpts.note.trim() } : {}) } catch { /* audit je best-effort */ }
+          if (sb.overridden.length || sb.conditionalUntil || sb.total > 0) { setSubDone(sb); return }
+          onSaved(); return
+        }
+        setSubOpts({ override: false, note: '' })   // RPC v databázi není → dosavadní cesta (bez možnosti přebití)
+      }
       const lateDiscount = latePickupDiscount(startDate, endDate, pickupTime, firstDayPrice(selectedMoto.id))
       const bookingData = { user_id: selectedCustomer.id, moto_id: selectedMoto.id, start_date: isoDate(startDate), end_date: isoDate(endDate), pickup_time: pickupTime, total_price: Math.max(0, (totalPrice || 0) - lateDiscount), late_pickup_discount_amount: lateDiscount, status: 'reserved', payment_status: noPayment ? 'paid' : 'pending', notes: notes || null }
+      // Předplatné: čekající nezaplacená → apply_subscription_to_booking (server přecení na 0 Kč a potvrdí), bez slevy za pozdní vyzvednutí
+      if (useSub) Object.assign(bookingData, { status: 'pending', payment_status: 'unpaid', total_price: totalPrice || 0, late_pickup_discount_amount: 0 })
       const result = await debugAction('bookings.create', 'NewBookingModal', () => supabase.from('bookings').insert(bookingData).select().single(), bookingData)
       if (result?.error) throw result.error
-      const { data: { user } } = await supabase.auth.getUser()
-      await supabase.from('admin_audit_log').insert({ admin_id: user?.id, action: 'booking_created_admin', new_data: { booking_id: result.data?.id, moto: selectedMoto.model, customer: selectedCustomer.full_name, no_payment: noPayment } })
+      if (useSub) {
+        const ap = await applySubscriptionToNewBooking(result.data.id)
+        if (!ap.ok) {
+          await supabase.from('bookings').delete().eq('id', result.data.id)
+          throw new Error(`Z předplatného nelze: ${ap.text} Rezervace nebyla vytvořena — zrušte volbu „Čerpat z předplatného“ pro běžnou rezervaci.`)
+        }
+      }
+      try { await logCreated(result.data?.id) } catch { /* audit je best-effort — rezervace už existuje */ }
       onSaved()
     } catch (e) { setErr(e.message) } finally { setSaving(false) }
   }
 
   return (
-    <Modal open title="Nová rezervace" onClose={onClose} wide>
+    <Modal open title="Nová rezervace" onClose={saving ? () => {} : subDone ? onSaved : onClose} wide>
+      {subDone && (
+        <div>
+          <div className="p-3 rounded-lg mb-4" style={{ background: '#dcfce7', color: '#166534', fontSize: 14, fontWeight: 700 }}>Rezervace z předplatného je vytvořená a potvrzená ({subDone.total > 0 ? `nájem a výbava 0 Kč, přistavení ${Math.round(subDone.total).toLocaleString('cs-CZ')} Kč zaplaceno` : '0 Kč'}).</div>
+          {subDone.conditionalUntil && (
+            <div className="p-3 rounded-lg mb-4" style={{ background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: 13 }}>
+              Výpůjčka přesahuje zaplacené období předplatného (do {subDone.conditionalUntil}) — platí jen tehdy, když se předplatné obnoví; jinak ji server zruší.
+            </div>
+          )}
+          {subDone.overridden.length > 0 && (
+          <div className="p-3 rounded-lg mb-4" style={{ background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: 13 }}>
+            <div className="font-extrabold uppercase tracking-wide text-xs mb-1">Vědomě přebitá pravidla tarifu</div>
+            <ul style={{ margin: 0, paddingLeft: 18 }}>{subDone.overridden.map((t, i) => <li key={i}>{t}</li>)}</ul>
+            {subDone.extraDays && <div className="mt-1">Nad limit tarifu: <strong>{subDone.extraDays}</strong>.</div>}
+            <div className="mt-2">Důvod: <strong>{subOpts.note.trim()}</strong> — zapsáno v časové ose předplatného.</div>
+          </div>
+          )}
+          <div className="flex justify-end"><Button green onClick={onSaved}>Hotovo</Button></div>
+        </div>
+      )}
+      {!subDone && <>
       {/* kroky — na úzkém displeji se zalomí (jinak přetékaly mimo modal) */}
       <div ref={stepsRef} className="flex items-center gap-2 mb-5 max-lg:flex-wrap max-lg:gap-y-2">
         {stepLabels.map((label, i) => (
@@ -330,7 +386,8 @@ export default function NewBookingModal({ onClose, onSaved }) {
         </div>
       )}
 
-      {!gearMode && step === 3 && <BookingStep3 selectedMoto={selectedMoto} startDate={startDate} endDate={endDate} days={days} totalPrice={totalPrice} firstDayPrice={selectedMoto ? firstDayPrice(selectedMoto.id) : 0} customers={customers} onBack={() => setStep(2)} onCreate={handleCreate} err={isMobile ? err : null} saving={saving} noPayment={noPayment} setNoPayment={setNoPayment} />}
+      {!gearMode && step === 3 && <BookingStep3 selectedMoto={selectedMoto} startDate={startDate} endDate={endDate} days={days} totalPrice={totalPrice} firstDayPrice={selectedMoto ? firstDayPrice(selectedMoto.id) : 0} customers={customers} onBack={() => setStep(2)} onCreate={handleCreate} err={isMobile ? err : null} saving={saving} noPayment={noPayment} setNoPayment={setNoPayment} useSub={useSub} setUseSub={setUseSub} subOpts={subOpts} setSubOpts={setSubOpts} />}
+      </>}
     </Modal>
   )
 }

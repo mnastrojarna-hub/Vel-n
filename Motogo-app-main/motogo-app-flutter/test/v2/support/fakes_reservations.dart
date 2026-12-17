@@ -59,11 +59,13 @@ Reservation resv(
   DateTime? handedOver,
   DateTime? created,
   DateTime? rated,
+  String? image,
 }) =>
     Reservation(
       id: '${id}aaaaaaa-1111-2222-3333-444455556666',
       motoId: 'm-husq',
       motoName: bike,
+      motoImage: image,
       category: 'supermoto',
       branchName: self ? 'Velké Němčice' : 'Mezná',
       branchAddress: self ? 'Boudky' : 'Mezná 9',

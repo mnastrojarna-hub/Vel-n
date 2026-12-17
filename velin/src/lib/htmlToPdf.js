@@ -11,6 +11,7 @@
  */
 
 import { supabase } from './supabase'
+import { staffErr } from './staffError'
 
 let _h2p = null
 let _h2pPromise = null
@@ -71,7 +72,7 @@ export async function htmlToPdfBlob(html, opts = {}) {
       const txt = await data.text().catch(() => '')
       throw new Error(txt || 'render-pdf nevrátil PDF')
     }
-    if (data?.error) throw new Error(data.error)
+    if (data?.error) throw new Error(staffErr(data))
     throw new Error('render-pdf nevrátil PDF')
   } catch (e) {
     console.warn('[htmlToPdfBlob] server render-pdf selhal, fallback na html2pdf.js:', e?.message)

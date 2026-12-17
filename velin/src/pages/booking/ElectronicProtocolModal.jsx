@@ -13,6 +13,7 @@ import { loadAccessoryTypes } from '../BranchHelpers'
 import { loadCompanyInfo } from '../../lib/company'
 import { useSaveErrorReveal } from './useSaveErrorReveal'
 import ProtocolGearEditor from './ProtocolGearEditor'
+import { kioskPrefill, applyAccessoryPrefill } from './protocolPrefill'
 import { loadGearProtocol, GEAR_NEEDS_ITEM_MSG, gearHasTakenItem, withGearLines, buildGearProtocolDoc, gearProtocolMailVars } from './protocolGearModal'
 
 // Elektronický předávací protokol / protokol o poškození — vyplnění na tabletu
@@ -50,6 +51,8 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
   // už podepsaný protokol (displej pobočky; starší buildy appky) se podruhé nevystavuje — `alreadySigned` modal zablokuje.
   const [selfService, setSelfService] = useState(false)
   const [alreadySigned, setAlreadySigned] = useState(null)
+  // Přistavení ze samoobsluhy (P9b): protokol předvyplněný obsluhou na kiosku — zákazník ho tu jen podepíše
+  const [kioskPf, setKioskPf] = useState(null)
   // Obslužná pobočka: výbavu lze v protokolu smazat i přidat (ProtocolGearEditor) — own_gear kvůli
   // přidané výbavě řidiče, childSuffix = popisek dětské velikosti u dětské motorky (jako listAccessoryItems)
   const [ownGear, setOwnGear] = useState(null)
@@ -100,6 +103,16 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
       else { [...HANDOVER_CHECKS, ...EXTRA_GEAR_CHECKS].forEach(d => { init[d.key] = false }) }
       setChecks(init)
       setVisualState(''); setNotes(''); setDamageDesc(''); setMissingGear(''); setHandoverDamage({ checked: false, desc: '' })
+      const pf = !isDamage && !g ? kioskPrefill(booking) : null
+      setKioskPf(pf)
+      if (pf) {
+        // km předvyplněné z jednotky (obsluha je opraví na skutečný stav), zaškrtnutí, poškození, poznámka, výbava
+        if (pf.mileage) setMileage(pf.mileage)
+        if (pf.notes) setNotes(pf.notes)
+        if (pf.damage) setHandoverDamage(pf.damage)
+        setChecks(c => { const n = { ...c }; for (const k of Object.keys(n)) if (typeof pf.checks[k] === 'boolean') n[k] = pf.checks[k]; return n })
+        setAccessories(a => applyAccessoryPrefill(a, pf.accessories))
+      }
       // Načti přístupový kód k motorce pro tuto rezervaci (pro ověření identity).
       setCodeInput(''); setCodeVerified(false); setCodeChecked(false)
       const { data: dc } = await supabase.from('branch_door_codes').select('door_code')
@@ -279,6 +292,12 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
           {vars && (
             <div className="p-3 rounded-card" style={{ background: '#f1faf7', fontSize: 13, color: '#1a2e22' }}>
               <strong>{vars.customer_name}</strong> · {subjectLine} · {vars.rental_period}
+            </div>
+          )}
+          {kioskPf && (
+            <div className="p-3 rounded-card" style={{ background: '#dbeafe', fontSize: 13, color: '#1e3a8a', border: '1px solid #93c5fd' }}>
+              <strong>Předvyplněno na kiosku</strong> {new Date(kioskPf.at).toLocaleString('cs-CZ')}{kioskPf.by ? ` (${kioskPf.by})` : ''} — zkontrolujte (stav km opravte na skutečný),
+              zákazník nadiktuje kód k motorce a podepíše se. Podpisem se rezervace aktivuje.
             </div>
           )}
 

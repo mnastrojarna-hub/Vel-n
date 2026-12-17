@@ -7,6 +7,8 @@ import { fmtTimeHM, DEFAULT_PICKUP_TIME, DEFAULT_RETURN_TIME } from './bookingMo
 import { kioskReleaseGate, LATE_PICKUP_KIOSK_CHIP, fmtPragueDateTime, isLegacyNoPickupTime } from '../../lib/latePickup'
 import { pickDoorCode } from '../../lib/branchGate'
 import { isGearBooking, bookingBranchType } from '../../lib/bookingKind'
+import CryptoPaymentLine from './CryptoPaymentLine'
+import { subTotalNote, freeInSub, useSubPlanName } from '../subscriptions/SubPriceExplain'
 
 export function SOSSection({ booking, sosIncidents, navigate }) {
   if (!booking.sos_replacement && !booking.ended_by_sos && sosIncidents.length === 0) return null
@@ -306,6 +308,7 @@ export function feeAmount(extra) {
 }
 
 export function DatesAndPaymentSection({ booking, bookingExtras, sosIncidents, onModify, error, actions, onAction }) {
+  const subPlan = useSubPlanName(booking)
   const _ld = d => d ? new Date(d).toLocaleDateString('sv-SE') : ''
   const hasModification = booking.original_start_date && booking.original_end_date &&
     (_ld(booking.start_date) !== _ld(booking.original_start_date) || _ld(booking.end_date) !== _ld(booking.original_end_date))
@@ -323,6 +326,8 @@ export function DatesAndPaymentSection({ booking, bookingExtras, sosIncidents, o
   const stripeUrl = stripePaymentIntentUrl(booking.stripe_payment_intent_id)
   const refundUrl = stripeRefundUrl(booking.stripe_refund_id)
   const cardText = cardLabel(booking.card_brand, booking.card_last4)
+  // platba kryptoměnou: množství, kurz a transakce pod způsobem platby (bez SQL krypta nic)
+  const isCryptoPay = booking.payment_method === 'crypto' || booking.chosen_payment_method === 'crypto'
 
   return (
     <Card className="md:col-span-2">
@@ -374,7 +379,8 @@ export function DatesAndPaymentSection({ booking, bookingExtras, sosIncidents, o
       <div className="grid grid-cols-4 gap-3 p-3 rounded-lg" style={{ background: '#f1faf7', border: '1px solid #d4e8e0' }}>
         <KeyValueTile label="Od" value={booking.start_date ? new Date(booking.start_date + 'T00:00:00').toLocaleDateString('cs-CZ') : '—'} sub={isLegacyNoPickupTime(booking.pickup_time) ? 'kdykoliv během 1. dne' : `v ${fmtTimeHM(booking.pickup_time, DEFAULT_PICKUP_TIME)}`} />
         <KeyValueTile label="Do" value={booking.end_date ? new Date(booking.end_date + 'T00:00:00').toLocaleDateString('cs-CZ') : '—'} sub={`v ${fmtTimeHM(booking.return_time, DEFAULT_RETURN_TIME)}`} />
-        <KeyValueTile label="Celkem k úhradě" value={`${Number(booking.total_price || 0).toLocaleString('cs-CZ')} Kč`} accent="#1a8a18" big />
+        <KeyValueTile label="Celkem k úhradě" value={`${Number(booking.total_price || 0).toLocaleString('cs-CZ')} Kč`} accent="#1a8a18" big
+          sub={booking.subscription_id ? subTotalNote(booking.total_price, subPlan) : undefined} />
         <KeyValueTile label="Dní" value={(() => { const d = Math.max(1, Math.round((new Date(booking.end_date) - new Date(booking.start_date)) / 86400000) + 1); return `${d} ${d === 1 ? 'den' : d < 5 ? 'dny' : 'dní'}` })()} />
       </div>
 
@@ -416,6 +422,7 @@ export function DatesAndPaymentSection({ booking, bookingExtras, sosIncidents, o
             {booking.payment_reference && (
               <div className="text-[11px] font-bold mt-0.5" style={{ color: '#4a5a52' }}>Č. transakce: {booking.payment_reference}</div>
             )}
+            {isCryptoPay && <CryptoPaymentLine bookingId={booking.id} paymentStatus={booking.payment_status} />}
             {stripeUrl && (
               <a href={stripeUrl} target="_blank" rel="noopener noreferrer" title={booking.stripe_payment_intent_id}
                 className="inline-flex items-center gap-1 mt-1 text-[11px] font-extrabold rounded-btn max-lg:min-h-[30px]"
@@ -480,6 +487,11 @@ export function DatesAndPaymentSection({ booking, bookingExtras, sosIncidents, o
                   </div>
                 )
               })}
+            </div>
+          )}
+          {booking.subscription_id && (
+            <div className="mt-2 text-xs font-bold" style={{ color: '#5b21b6' }}>
+              Výpůjčka z předplatného: výbava je {freeInSub(subPlan)} (ceny u položek jsou běžný ceník); platí se jen přistavení / odvoz sazbou tarifu a dny navíc nad limit tarifu.
             </div>
           )}
           {booking.delivery_fee > 0 && (

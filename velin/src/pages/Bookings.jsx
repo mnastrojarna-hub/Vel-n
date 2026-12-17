@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { debugAction } from '../lib/debugLog'
@@ -15,6 +15,7 @@ import BookingsBulkActionsModal from './booking/BookingsBulkActionsModal'
 import GlobalCalendar from './booking/GlobalCalendar'
 import PickupsReturns from './booking/PickupsReturns'
 import BookingsTable from './booking/BookingsTable'
+import { attachSwapChains } from './booking/swapChain'
 import BookingsExtendedFilters from './booking/BookingsExtendedFilters'
 import BookingCancelModal from './booking/BookingCancelModal'
 import BranchChips from './booking/BranchChips'
@@ -24,7 +25,12 @@ import { cancelBookingFromVelin, paidForRefund } from './booking/bookingMessageH
 import BookingsToolbarPhone from './booking/BookingsToolbarPhone'
 import { autoCancelStale, autoActivateReserved, autoFixPendingPaid, autoGenerateKF } from './booking/bookingsAutoFix'
 import { branchOrFilter } from '../lib/bookingBranch'
-import { applyKindFilter, KIND_OPTIONS } from '../lib/bookingKind'
+import { applyKindFilter } from '../lib/bookingKind'
+// Výpůjčky z předplatného: štítek + filtr „Jen předplatné“ (bez SQL nic)
+import { attachSubscriptionLabels, applySubFilter, useKindOptions } from './subscriptions/subscriptionBookings'
+import { probeSubscriptions } from './subscriptions/subscriptionProbe'
+// Nevyřízené vratky všech způsobů platby (RPC admin_open_refunds; bez SQL přehled beze změny) — K4 §3
+import { useOpenRefunds, withRefundInfo, refreshOpenRefunds } from './booking/refundBadgeStore'
 
 function localIso(d) {
   const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0')
@@ -55,11 +61,12 @@ export default function Bookings() {
     paymentStatuses: [], customer: '', motoModel: '', branch: '',
     priceMin: '', priceMax: '', durationMin: '', durationMax: '',
     hasInvoice: '', hasContract: '', country: '', licenseGroup: '',
-    sortBy: 'start_date', sortDir: 'desc', futureOnly: false, hideTest: false, kind: ''
+    sortBy: 'start_date', sortDir: 'desc', futureOnly: false, hideTest: false, kind: '', refundDue: false
   }
   const [filters, setFilters] = useState(() => {
     // ?kind=gear (odkaz z Flotila → Půjčení oblečení) má přednost před uloženým filtrem
     const urlKind = ['gear', 'moto'].includes(searchParams.get('kind')) ? { kind: searchParams.get('kind') } : {}
+    if (searchParams.get('refund') === '1') urlKind.refundDue = true   // odkaz ze zvonku / Dashboardu „Nevrácené platby“
     try {
       const saved = localStorage.getItem('velin_bookings_filters')
       if (saved) return { ...defaultFilters, ...JSON.parse(saved), ...urlKind }
@@ -88,7 +95,14 @@ export default function Bookings() {
   // Map<user_id, {active, platforms, lastSeen}> — indikátor „má nainstalovanou appku"
   const [appInstalls, setAppInstalls] = useState({})
 
-  useEffect(() => { if (view === 'Seznam') loadBookings() }, [page, filters, view])
+  // „Čeká vratka“: filtr podle ID rezervací z admin_open_refunds (jen když RPC existuje; jinak se filtr ignoruje)
+  const openRefunds = useOpenRefunds()
+  const kindOptions = useKindOptions()
+  const refundIds = useMemo(() => [...new Set(openRefunds.rows.map(r => r.booking_id).filter(Boolean))], [openRefunds])
+  const refundKey = filters.refundDue && openRefunds.available ? 'ids:' + refundIds.join(',') : ''
+  const rows = useMemo(() => withRefundInfo(bookings, openRefunds), [bookings, openRefunds])
+  useEffect(() => { if (searchParams.get('refund') === '1') { setPage(1); setView('Seznam'); setFilters(f => (f.refundDue ? f : { ...f, refundDue: true })) } }, [searchParams])
+  useEffect(() => { if (view === 'Seznam') loadBookings() }, [page, filters, view, refundKey])
   useEffect(() => {
     supabase.from('branches').select('id, name').order('name').then(({ data }) => setBranches(data || []))
     supabase.from('motorcycles').select('id, model').eq('status', 'active').order('model').then(({ data }) => setMotos(data || []))
@@ -152,6 +166,7 @@ export default function Bookings() {
         if (bmErr) throw bmErr
         branchMotoIds = (bm || []).map(m => m.id)
       }
+      if (filters.kind === 'sub') await probeSubscriptions()
       const result = await debugAction('bookings.load', 'Bookings', () => {
         let query = supabase
           .from('bookings')
@@ -164,6 +179,7 @@ export default function Bookings() {
           if (unique.length > 0) query = query.in('status', unique)
         }
         if (filters.paymentStatuses.length > 0) query = query.in('payment_status', filters.paymentStatuses)
+        if (refundKey) query = query.in('id', refundIds.length ? refundIds : ['00000000-0000-0000-0000-000000000000'])
         if (filters.dateFrom) query = query.gte('start_date', filters.dateFrom)
         if (filters.dateTo) query = query.lte('end_date', filters.dateTo)
         if (filters.priceMin) query = query.gte('total_price', Number(filters.priceMin))
@@ -172,7 +188,7 @@ export default function Bookings() {
         // Skrýt testovací rezervace (is_test) — NULL/false = reálná, projde vždy
         if (filters.hideTest) query = query.not('is_test', 'is', true)
         if (searchOr) query = query.or(searchOr)
-        query = applyKindFilter(query, filters.kind)
+        query = applySubFilter(applyKindFilter(query, filters.kind), filters.kind)
         // Pobočka rezervace = bookings.branch_id (kde zákazník převzal), u NULL záloha přes motorky pobočky;
         // filtrováno na serveru (dřív až po stránkování → stránka mohla být prázdná). Další .or() = AND se searchOr.
         if (branchMotoIds) query = query.or(branchOrFilter(filters.branch, branchMotoIds))
@@ -209,6 +225,9 @@ export default function Bookings() {
           return true
         })
       }
+      await attachSubscriptionLabels(data)
+      await attachSwapChains(data)   // výměna motorky = jeden pronájem (štítek „VÝMĚNA 1/2“)
+      if (seq !== loadSeqRef.current) return
       setBookings(data)
       setTotal(result?.count || 0)
       const bookingIds = data.map(b => b.id).filter(Boolean)
@@ -239,7 +258,7 @@ export default function Bookings() {
   const fmtDateRange = d => d ? new Date(d).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' }) : '—'
   const setF = (k, v) => { setPage(1); setFilters(f => ({ ...f, [k]: v })) }
   const activeFilterCount = Object.entries(filters).filter(([k, v]) => {
-    if (['search', 'sortBy', 'sortDir', 'futureOnly', 'hideTest'].includes(k)) return false
+    if (['search', 'sortBy', 'sortDir', 'futureOnly', 'hideTest', 'refundDue'].includes(k)) return false
     if (Array.isArray(v)) return v.length > 0
     return !!v
   }).length
@@ -255,7 +274,7 @@ export default function Bookings() {
     const result = await cancelBookingFromVelin(cancelTarget, reasonText, cancelReason, { refundAmount: refund?.amount })
     if (result?.error) { setCancelError(result.error); setCancelSaving(false); return }
     setCancelTarget(null); setCancelReason(''); setCancelReasonCustom(''); setCancelSaving(false)
-    loadBookings()
+    loadBookings(); refreshOpenRefunds()
   }
 
   async function handleDeleteBooking(booking) {
@@ -285,7 +304,7 @@ export default function Bookings() {
       <CheckboxFilterGroup label="Platba" values={filters.paymentStatuses}
         onChange={v => { setPage(1); setFilters(f => ({ ...f, paymentStatuses: v })) }}
         options={PAYMENT_STATUS_FILTER_OPTIONS} />
-      <FilterSelect value={filters.kind || ''} onChange={v => setF('kind', v)} options={KIND_OPTIONS} />
+      <FilterSelect value={filters.kind || ''} onChange={v => setF('kind', v)} options={kindOptions} />
       <FilterSelect value={filters.sortBy} onChange={v => setF('sortBy', v)}
         options={[{ value: 'start_date', label: 'Datum začátku' }, { value: 'end_date', label: 'Datum konce' }, { value: 'total_price', label: 'Částka' }, { value: 'created_at', label: 'Vytvořeno' }]} />
       <FilterSelect value={filters.sortDir} onChange={v => setF('sortDir', v)}
@@ -301,6 +320,14 @@ export default function Bookings() {
         <input type="checkbox" checked={filters.hideTest} onChange={e => setF('hideTest', e.target.checked)} className="accent-[#1a8a18]" />
         Skrýt testovací
       </label>
+      {openRefunds.available && (
+        <label className="flex items-center gap-1.5 cursor-pointer rounded-btn text-sm font-extrabold uppercase tracking-wide"
+          title="Jen rezervace s nevyřízenou vratkou (převod, kryptoměna, karta, nerozhodnuté storno, přeplatek)"
+          style={{ padding: '8px 14px', background: filters.refundDue ? '#fecaca' : '#f1faf7', border: '1px solid #fca5a5', color: '#b91c1c' }}>
+          <input type="checkbox" checked={!!filters.refundDue} onChange={e => setF('refundDue', e.target.checked)} className="accent-[#dc2626]" />
+          Čeká vratka{refundIds.length ? ` (${refundIds.length})` : ''}
+        </label>
+      )}
     </>
   )
   const filtersBtn = (
@@ -317,7 +344,7 @@ export default function Bookings() {
         <BookingsToolbarPhone views={VIEWS} view={view} setView={setView} search={filters.search}
           onSearch={v => { setPage(1); setFilters(f => ({ ...f, search: v })) }}
           showFilters={showFilters} setShowFilters={setShowFilters}
-          filterCount={activeFilterCount + (filters.futureOnly ? 1 : 0) + (filters.hideTest ? 1 : 0)}
+          filterCount={activeFilterCount + (filters.futureOnly ? 1 : 0) + (filters.hideTest ? 1 : 0) + (filters.refundDue && openRefunds.available ? 1 : 0)}
           onNew={() => setShowAdd(true)} />
       ) : (
       <div className="flex flex-wrap items-center gap-3 mb-5">
@@ -379,7 +406,7 @@ export default function Bookings() {
         <div className="flex justify-center py-16"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
       ) : (
         <>
-          <BookingsTable bookings={bookings} navigate={navigate} fmtDateRange={fmtDateRange} dpTotals={dpTotals} scanStatus={scanStatus} appInstalls={appInstalls} setDeleteConfirm={setDeleteConfirm} setCancelTarget={setCancelTarget}
+          <BookingsTable bookings={rows} navigate={navigate} fmtDateRange={fmtDateRange} dpTotals={dpTotals} scanStatus={scanStatus} appInstalls={appInstalls} setDeleteConfirm={setDeleteConfirm} setCancelTarget={setCancelTarget}
             selected={selected} setSelected={setSelected} branches={branches} onBulk={() => setShowBulk(true)} />
           <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
         </>
@@ -406,7 +433,7 @@ export default function Bookings() {
         cancelReason={cancelReason} setCancelReason={setCancelReason}
         cancelReasonCustom={cancelReasonCustom} setCancelReasonCustom={setCancelReasonCustom}
         onCancel={handleConfirmCancel} saving={cancelSaving} error={cancelError}
-        paid={paidForRefund(cancelTarget?.payment_status)} totalPrice={cancelTarget?.total_price}
+        paid={paidForRefund(cancelTarget?.payment_status)} totalPrice={cancelTarget?.total_price} bookingId={cancelTarget?.id || null}
       />
     </div>
   )

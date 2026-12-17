@@ -10,9 +10,13 @@ import { gearFallbackRender, prepareGearMail, type GearMail } from './gear-booki
 import { GEAR_DEFAULT_ATTACHMENTS } from '../_shared/email-gear.ts'
 import { logGearTemplateFallback } from '../_shared/email-gear-fallback.ts'
 // Oprava i3 (2026-11-07): mail úpravy s vratkou bez dobropisu neslibuje přílohu ani kartu + mail obsluze (modified-refund.ts).
+import { isReturnMoved, RETURN_MOVED_MARK, returnMovedNote, SWAP_MOVED_MARK, swapMovedNote, SWAP_UNPAID_MARK, swapUnpaidAmount, swapUnpaidNote } from './return-moved.ts'
+import { swapEditOf } from '../_shared/swap-edit.ts'
 import { DEFERRED_MARK, modifiedRefundCovered, modifiedRefundDeferredNote, modifiedRefundMissingMail, newestModificationMs } from './modified-refund.ts'
 // Patička e-mailu + patička záložního HTML poukazu: provozovatel z app_settings.company_info (_shared/company.ts).
 import { companyFooterLine, companyNow, emailFooterCompanyHtml, loadCompany } from '../_shared/company.ts'
+import { isCompletedType, stripDiscountBlock, subscriptionCompletedHtml } from './completed-mail.ts'
+import { placeSubMailNote, subscriptionBookingNote, SUB_NOTE_TYPES } from '../_shared/subscription/booking-mail-note.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || ''
 const PDFSHIFT_API_KEY = Deno.env.get('PDFSHIFT_API_KEY') || ''
@@ -815,6 +819,14 @@ serve(async (req) => {
       return_time,
       original_pickup_time,
       original_return_time,
+      // výměna motorky přesunula sjednaný odvoz na navazující rezervaci (SQL 20261215b4)
+      return_moved,
+      return_moved_address,
+      return_moved_motorcycle,
+      // výměna motorky rozdělením: část ceny přešla do navazující rezervace (SQL 20261215b6)
+      swap_split,
+      swap_moved_amount,
+      swap_new_motorcycle,
     } = body
 
     if (!type || !customer_email) {
@@ -876,6 +888,12 @@ serve(async (req) => {
       return_time:            return_time || '',
       original_pickup_time:   original_pickup_time || '',
       original_return_time:   original_return_time || '',
+      return_moved:            isReturnMoved(return_moved) ? 'true' : '',
+      return_moved_address:    return_moved_address ? String(return_moved_address) : '',
+      return_moved_motorcycle: return_moved_motorcycle ? String(return_moved_motorcycle) : '',
+      swap_split:              isReturnMoved(swap_split) ? 'true' : '',
+      swap_moved_amount:       Number(swap_moved_amount) > 0 ? `${fmtPrice(Number(swap_moved_amount))} Kč` : '',
+      swap_new_motorcycle:     swap_new_motorcycle ? String(swap_new_motorcycle) : '',
       // Recenze jen na Googlu: případné {{facebook_review_url}} / {{instagram_review_url}} /
       // {{*_review_link}} (seed 20260305) ve starší šabloně vedou také na Google
       // (payload `facebook_review_url` z DB triggerů se ignoruje).
@@ -963,6 +981,16 @@ serve(async (req) => {
     // Oprava i3 (2026-11-07, verify:ux): vratka úpravy bez dobropisu (vratka se neprovedla / jen zčásti / čeká na obsluhu)
     // → text „vratku dokončuje obsluha“ (i18n refund_state 'deferred'; DB šablona dostane větu na konec) + mail obsluze.
     // Ověření stejnou čekací / recovery smyčkou jako příloha dobropisu (process-refund booking_modified_retry).
+    // Výměna motorky s doplatkem, který nebyl zaplacen (záznam výměny bez payment_ref — výměnu zapsala obsluha bez platby):
+    // mail řekne, že doplatek zbývá uhradit a jak; doklad o platbě se nevystavuje (generate-invoice/edit-swap.ts).
+    let swapUnpaid = false
+    if (type === 'booking_modified' && Number(price_difference || 0) > 1 && booking_id) {
+      try {
+        const { data: mh } = await supabase.from('bookings').select('modification_history').eq('id', booking_id).maybeSingle()
+        const sw = swapEditOf(mh?.modification_history, Number(price_difference))
+        swapUnpaid = !!sw && !sw.paid
+      } catch { /* nezjištěno → dnešní text */ }
+    }
     let modRefundMissing = false
     if (type === 'booking_modified' && Number(price_difference || 0) < 0 && booking_id) {
       const refundCzk = Math.abs(Number(price_difference))
@@ -1184,7 +1212,9 @@ serve(async (req) => {
         const resolved = await resolveTemplateForLang(supabase, tpl as any, custLang)
         // U poděkovacího mailu (booking_completed / web_booking_completed): odkaz na recenze
         // jen Google — ostatní recenzní weby (Facebook/Instagram/Firmy.cz…) se odstraní.
-        const bodySrc = trySlug.includes('completed') ? googleOnlyReviewLinks(resolved.body, vars.google_review_url) : resolved.body
+        const bodySrc0 = trySlug.includes('completed') ? googleOnlyReviewLinks(resolved.body, vars.google_review_url) : resolved.body
+        // P-V: kód VRACENI nevznikl (4. a další jízda / předplatné) → věta o slevě ze šablony pryč (completed-mail.ts)
+        const bodySrc = trySlug.includes('completed') && !vars.discount_code ? stripDiscountBlock(bodySrc0) : bodySrc0
         // gate_codes_block patří jen vestavěné šabloně booking_modified — DB šablona by s oběma
         // placeholdery vykreslila blok dvakrát.
         templateHtml = renderTemplate(bodySrc, { ...vars, gate_codes_block: '' })
@@ -1377,7 +1407,8 @@ ${vars.door_codes_block || `<p style="color:#dc2626">K\u00f3dy se zobraz\u00ed p
 
         const pd = Number((price_difference || 0).toString().replace(/\s/g, '').replace(',', '.')) || 0
         let priceMessage = ''
-        if (pd > 0)      priceMessage = `<p>K úpravě se vztahuje <strong>doplatek ${vars.price_difference}</strong>. Po platbě dorazí doklad k přijaté platbě.</p>`
+        if (pd > 0 && swapUnpaid) priceMessage = `<p>${swapUnpaidNote('cs', swapUnpaidAmount(vars.price_difference))}</p>`
+        else if (pd > 0) priceMessage = `<p>K úpravě se vztahuje <strong>doplatek ${vars.price_difference}</strong>. Po platbě dorazí doklad k přijaté platbě.</p>`
         else if (pd < 0 && modRefundMissing) priceMessage = `<p>${modifiedRefundDeferredNote('cs', vars.price_difference)}</p>`
         else if (pd < 0) priceMessage = `<p>K úpravě se vztahuje <strong>vrácení ${vars.price_difference}</strong> formou dobropisu, který najdete v příloze. ${vars.refund_manual === 'true' ? 'Částku vrátíme převodem na váš účet do 14 dnů.' : 'Refund jde zpět na původní platební kartu.'}</p>`
 
@@ -1452,11 +1483,35 @@ ${vars.tracking_number ? `<table style="width:100%;border-collapse:collapse;marg
     }
 
     // i3: vratka úpravy bez dobropisu — DB šablona / výbava větu o dokončení obsluhou nemají → na konec (i18n i CZ fallback ji mají).
+    // Výměna motorky s přesunutým odvozem: věta „odvoz platí dál u nové motorky“ — DB šablona / CZ záloha ji nemají → na konec.
+    if (renderType === 'booking_modified' && vars.return_moved === 'true' && templateHtml && !templateHtml.includes(RETURN_MOVED_MARK)) {
+      templateHtml += `<p>${returnMovedNote(custLang, vars)}</p>`
+    }
+    if (renderType === 'booking_modified' && vars.swap_split === 'true' && vars.swap_moved_amount && templateHtml && !templateHtml.includes(SWAP_MOVED_MARK)) {
+      templateHtml += `<p>${swapMovedNote(custLang, vars)}</p>`
+    }
+    if (swapUnpaid && templateHtml && !templateHtml.includes(SWAP_UNPAID_MARK)) {
+      templateHtml += `<p><strong>${swapUnpaidNote(custLang, swapUnpaidAmount(vars.price_difference))}</strong></p>`
+    }
     if (modRefundMissing && templateHtml && !templateHtml.includes(DEFERRED_MARK)) {
       templateHtml += `<p><strong>${modifiedRefundDeferredNote(custLang, vars.price_difference, { informal: !!gearMail })}</strong></p>`
     }
     // Zdoménuj odkazy v těle mailu na zákazníkovu doménu (jen non-cs; e-mail
     // info@motogo24.cz se nemění). Pokrývá DB šablonu, i18n překlad i CZ fallback.
+    // Předplatné (P11b 4.1): výpůjčka hrazená předplatným — bez věty o faktuře, s poznámkou (jen s `subscription: true`)
+    let subNoteSkip = false
+    if (isCompletedType(type) && (body as Record<string, unknown>).subscription === true && booking_id) {
+      let hasKf = false
+      try {
+        const { data: kf } = await supabase.from('invoices').select('id').eq('booking_id', booking_id).eq('type', 'final').neq('status', 'cancelled').limit(1)
+        hasKf = !!kf?.length
+      } catch { /* bez KF */ }
+      templateHtml = subscriptionCompletedHtml(templateHtml, custLang, String((body as Record<string, unknown>).subscription_plan || ''), hasKf)
+      subNoteSkip = !hasKf   // dokončení bez faktury má vlastní poznámku „hrazeno předplatným“
+    }
+    // Výpůjčka z předplatného: u každé částky proč je zdarma / proč se platí (booking-mail-note.ts; jinak beze změny)
+    const subMailNote = booking_id && !subNoteSkip && !gearMail && SUB_NOTE_TYPES.has(renderType) ? await subscriptionBookingNote(supabase, booking_id, custLang) : ''
+    if (subMailNote) templateHtml = placeSubMailNote(templateHtml, subMailNote)
     templateHtml = localizeBodyLinks(templateHtml, custLang)
     const html = wrapInBrandedLayout(templateHtml, custLang)
 
@@ -1485,7 +1540,8 @@ ${vars.tracking_number ? `<table style="width:100%;border-collapse:collapse;marg
           .eq('active', true)
           .maybeSingle()
         if (tpl?.body_html) {
-          const csBodySrc = trySlug.includes('completed') ? googleOnlyReviewLinks(tpl.body_html, vars.google_review_url) : tpl.body_html
+          const csBodySrc0 = trySlug.includes('completed') ? googleOnlyReviewLinks(tpl.body_html, vars.google_review_url) : tpl.body_html
+          const csBodySrc = trySlug.includes('completed') && !vars.discount_code ? stripDiscountBlock(csBodySrc0) : csBodySrc0
           csTemplateHtml = renderTemplate(csBodySrc, { ...varsCs, gate_codes_block: '' })
           csSubject = renderTemplate(tpl.subject || '', subjectVars(varsCs))
           break
@@ -1500,6 +1556,7 @@ ${vars.tracking_number ? `<table style="width:100%;border-collapse:collapse;marg
         const fallbackFn = FALLBACK_SUBJECTS[renderType]
         csSubject = fallbackFn ? fallbackFn(varsCs) : `Oznámení — MOTO GO 24`
       }
+      if (csTemplateHtml && subMailNote) csTemplateHtml = placeSubMailNote(csTemplateHtml, await subscriptionBookingNote(supabase, booking_id, 'cs'))
       if (csTemplateHtml && gateAppend && varsCs.door_codes_block && !csTemplateHtml.includes(varsCs.door_codes_block)) {
         csTemplateHtml += varsCs.door_codes_block
       }

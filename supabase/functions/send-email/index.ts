@@ -136,6 +136,7 @@ type Attachment = { filename: string; content: string }
 /** Send email via Resend with 2 retries (exponential backoff) */
 async function sendWithRetry(
   emailData: { from: string; to: string; subject: string; html: string; reply_to?: string; attachments?: Attachment[] },
+  idempotencyKey?: string | null,
 ): Promise<{ success: boolean; provider_id?: string; error?: string }> {
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
@@ -144,6 +145,8 @@ async function sendWithRetry(
         headers: {
           'Authorization': 'Bearer ' + RESEND_API_KEY,
           'Content-Type': 'application/json',
+          // volitelný klíč idempotence (předplatné: opakované zpracování téže události neodešle e-mail dvakrát)
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
         },
         body: JSON.stringify(emailData),
       })
@@ -320,7 +323,8 @@ serve(async (req) => {
     }
 
     // Send via Resend
-    const result = await sendWithRetry({ from: FROM_EMAIL, reply_to: REPLY_TO, to, subject, html, attachments: attachments.length ? attachments : undefined })
+    const idemKey = typeof body.idempotency_key === 'string' && /^[\w:.\-]{8,200}$/.test(body.idempotency_key) ? body.idempotency_key as string : null
+    const result = await sendWithRetry({ from: FROM_EMAIL, reply_to: REPLY_TO, to, subject, html, attachments: attachments.length ? attachments : undefined }, idemKey)
 
     // Log to message_log (channel=email)
     try {

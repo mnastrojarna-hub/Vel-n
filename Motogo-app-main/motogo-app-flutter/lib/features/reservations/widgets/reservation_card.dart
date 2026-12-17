@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../subscription/subscription_provider.dart' show subBookingPlanProvider;
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme.dart';
@@ -159,7 +161,15 @@ class ReservationCard extends StatelessWidget {
                 children: [
                   _InfoCol(label: t(context).date, value: reservation.dateRange),
                   _InfoCol(label: t(context).tr('resDuration'), value: '${reservation.dayCount} ${_dayWord(context, reservation.dayCount)}'),
-                  _InfoCol(label: t(context).tr('total'), value: '${Money.czk(reservation.totalPrice)}'),
+                  if (reservation.isSubscription)
+                    // Tarif z přehledu předplatného (b7); bez něj „předplatné“.
+                    Consumer(
+                        builder: (context, ref, _) => _InfoCol(
+                            label: t(context).tr('total'),
+                            value: '${Money.czk(reservation.totalPrice)} · '
+                                '${ref.watch(subBookingPlanProvider(reservation.id)) ?? t(context).tr('subResTag')}'))
+                  else
+                    _InfoCol(label: t(context).tr('total'), value: '${Money.czk(reservation.totalPrice)}'),
                 ],
               ),
             ),

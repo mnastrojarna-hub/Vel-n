@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { supabase } from '../../lib/supabase'
+import { staffErr } from '../../lib/staffError'
 
 // Admin dodatečné nahrání fotek dokladů za zákazníka.
 // REUSE existující infrastruktury: edge fn `scan-document` (Mindee OCR) +
@@ -361,7 +362,7 @@ export default function AdminDocUploadModal({ userId, bookingId, onClose, onUplo
         },
       })
       if (saveErr) throw saveErr
-      if (saveRes && saveRes.success === false) throw new Error(saveRes.error || 'Uložení selhalo')
+      if (saveRes && saveRes.success === false) throw new Error(staffErr(saveRes, 'Uložení selhalo'))
 
       setSaved(s => ({ ...s, [sideKey(flow, step)]: true }))
       setResult({

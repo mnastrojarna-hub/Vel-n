@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import AiNotificationBell from './ai/AiNotificationBell'
 import { subscribeRatingAlerts } from '../lib/ratingAlerts'
+import { subscribeOpenRefunds, urgentBookingCount, anyOverdue, urgentSubscriptionRefundCount, anySubscriptionRefundOverdue } from '../pages/booking/refundBadgeStore'
 
 
 const ROUTE_LABELS = {
@@ -38,6 +39,10 @@ export default function Topbar() {
   // Nízká hodnocení jízd (1–3 ★) k vyřízení (sdílený výpočet se Sidebarem, realtime).
   const [lowRatings, setLowRatings] = useState(0)
   useEffect(() => subscribeRatingAlerts(setLowRatings), [])
+  // Nevyřízené vratky (admin_open_refunds; bez SQL 0 = zvonek beze změny)
+  const [refunds, setRefunds] = useState({ count: 0, overdue: false, sub: 0, subOverdue: false })
+  useEffect(() => subscribeOpenRefunds(o => setRefunds({ count: o.available ? urgentBookingCount(o.rows) : 0, overdue: o.available && anyOverdue(o.rows),
+    sub: o.available ? urgentSubscriptionRefundCount(o.rows) : 0, subOverdue: o.available && anySubscriptionRefundOverdue(o.rows) })), [])
   const location = useLocation()
   const navigate = useNavigate()
   const dropdownRef = useRef(null)
@@ -86,12 +91,14 @@ export default function Topbar() {
     }
   }
 
-  const totalNotifs = notifs.messages + notifs.sos + notifs.lowStock + notifs.stkSoon + notifs.kiosk + notifs.service + lowRatings
+  const totalNotifs = notifs.messages + notifs.sos + notifs.lowStock + notifs.stkSoon + notifs.kiosk + notifs.service + lowRatings + refunds.count + refunds.sub
   const label = ROUTE_LABELS[location.pathname] || (location.pathname.startsWith('/servis/motorka/') ? 'Servisní knížka' : 'Velín')
 
   const notifItems = [
     notifs.kiosk > 0 && { icon: '🚨', text: `${notifs.kiosk}× dveře otevřeny bez kódu (samoobsluha)`, path: '/', color: '#dc2626' },
     notifs.sos > 0 && { icon: '🚨', text: `${notifs.sos} aktivních SOS`, path: '/sos', color: '#dc2626' },
+    refunds.count > 0 && { icon: '↩️', text: `Vratky k odeslání: ${refunds.count}${refunds.overdue ? ' (některé po lhůtě)' : ''}`, path: '/rezervace?refund=1', color: '#dc2626' },
+    refunds.sub > 0 && { icon: '↩️', text: `Vratky předplatného k odeslání: ${refunds.sub}${refunds.subOverdue ? ' (některé po lhůtě)' : ''}`, path: '/predplatne?tab=Vratky', color: '#dc2626' },
     notifs.messages > 0 && { icon: '💬', text: `${notifs.messages} nepřečtených zpráv`, path: '/zpravy', color: '#8b5cf6' },
     lowRatings > 0 && { icon: '⭐', text: `${lowRatings}× nízké hodnocení jízdy (1–3 ★) k vyřízení`, path: '/zpravy?channel=ratings', color: '#dc2626' },
     notifs.lowStock > 0 && { icon: '📦', text: `${notifs.lowStock} pod minimem`, path: '/logistika?tab=stock', color: '#b45309' },

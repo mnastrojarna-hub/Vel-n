@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { TASK_BY_ID, TASK_ID_BY_LABEL } from '../components/fleet/serviceCatalog'
+import { staffErr } from './staffError'
 
 // Sdílené helpery servisní knížky (Velín → Servis, detail motorky → Servis).
 // Zdroj dat: maintenance_log (záznamy), maintenance_schedules + RPC get_service_due (plány / hlídání),
@@ -98,7 +99,7 @@ export async function applyServicePresets(motoId = null) {
 export async function acceptServiceState(motoId = null, note = null) {
   const { data, error } = await supabase.rpc('service_plan_accept_state', { p_moto_id: motoId, p_note: note })
   if (error) throw error
-  if (data && data.ok === false) throw new Error(data.error || 'forbidden')
+  if (data && data.ok === false) throw new Error(staffErr(data.error ? data : 'forbidden'))
   return data
 }
 

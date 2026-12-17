@@ -116,7 +116,7 @@ export function generateInvoiceHtml(data) {
   // Ruční (ne-Stripe) způsob platby — převod, QR, hotově, krypto, karta na místě, poukaz.
   const MANUAL_METHOD_LABELS = {
     bank_transfer: 'Bankovní převod', wire: 'Bankovní převod', qr: 'QR platba',
-    cash: 'Hotově', crypto: 'Kryptoměna', card: 'Platební karta', voucher: 'Dárkový poukaz',
+    cash: 'Hotově', crypto: 'Kryptoměna', card: 'Platební karta', voucher: 'Dárkový poukaz', subscription: 'Hrazeno předplatným',
   }
   const manualMethod = !cardInfo && data.payment_method ? String(data.payment_method).toLowerCase().trim() : ''
   const manualLabel = manualMethod ? (MANUAL_METHOD_LABELS[manualMethod] || data.payment_method) : ''

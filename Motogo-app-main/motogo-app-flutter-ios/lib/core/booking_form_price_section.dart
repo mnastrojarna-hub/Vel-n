@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/booking/booking_models.dart';
 import '../features/booking/booking_ui_helpers.dart';
@@ -7,9 +8,10 @@ import '../features/loyalty/rank_names.dart';
 import 'currency.dart';
 import 'v2/flag/v2_scope.dart';
 import '../features/booking/v2/sections/price_v2.dart';
+import '../features/subscription/booking/sub_price_labels.dart';
 
 /// Price breakdown summary card inside the booking form.
-class BookingFormPriceSection extends StatelessWidget {
+class BookingFormPriceSection extends ConsumerWidget {
   const BookingFormPriceSection({
     super.key,
     required this.draft,
@@ -28,12 +30,16 @@ class BookingFormPriceSection extends StatelessWidget {
   final List<SelectedExtra>? pricedExtras;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     // v2 vzhled (kill-switch app_v2_ui): stejné řádky a součet.
     if (MgV2.on(context)) {
       return BookingPriceV2(draft: draft, bd: bd, dayCount: dayCount, pricedExtras: pricedExtras);
     }
     final dc = dayCount;
+    // Předplatné: proč je řádek zdarma / za sazbu tarifu (jen popisky).
+    final sp = ref.watch(bookingSubPriceInfoProvider);
+    String free(String l) => sp?.free(t(context), l) ?? l;
+    String deliv(String l) => sp?.delivery(t(context), l) ?? l;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Container(
@@ -61,24 +67,24 @@ class BookingFormPriceSection extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             bookingPriceRow(
-              '${t(context).motorcycle} × $dc ${dc == 1 ? t(context).tr("day1") : dc < 5 ? t(context).tr("days24") : t(context).tr("days5")}',
+              free('${t(context).motorcycle} × $dc ${dc == 1 ? t(context).tr("day1") : dc < 5 ? t(context).tr("days24") : t(context).tr("days5")}'),
               '${Money.czk(bd.basePrice)}',
             ),
             for (final e in (pricedExtras ?? draft.extras))
               bookingPriceRow(
-                e.name,
+                e.price == 0 ? free(e.name) : e.name,
                 e.price == 0
                     ? t(context).tr('gearFree')
                     : '+${Money.czk((e.price * e.quantity))}',
               ),
             if (bd.pickupDeliveryFee > 0)
               bookingPriceRow(
-                t(context).tr('deliveryFee'),
+                deliv(t(context).tr('deliveryFee')),
                 '+${Money.czk(bd.pickupDeliveryFee)}',
               ),
             if (bd.returnDeliveryFee > 0)
               bookingPriceRow(
-                t(context).tr('returnFee'),
+                deliv(t(context).tr('returnFee')),
                 '+${Money.czk(bd.returnDeliveryFee)}',
               ),
             if (bd.discountTotal > 0)

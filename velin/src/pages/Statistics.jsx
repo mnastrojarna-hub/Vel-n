@@ -52,7 +52,7 @@ export default function Statistics() {
         })
       )
       if (error) throw error
-      if (data?.success === false) throw new Error(data.error || 'neznámá chyba')
+      if (data?.success === false) throw new Error(staffErr(data))
       if (data?.url) { window.open(data.url, '_blank'); return }
       const blob = new Blob([JSON.stringify(data?.data ?? data, null, 2)], { type: 'application/json' })
       const a = document.createElement('a')
@@ -119,6 +119,7 @@ export default function Statistics() {
 }
 
 import { Component } from 'react'
+import { staffErr } from '../lib/staffError'
 
 class ChartWrapper extends Component {
   constructor(props) {

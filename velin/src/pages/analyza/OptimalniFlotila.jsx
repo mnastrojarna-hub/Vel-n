@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import TimePeriodSelector, { filterByPeriod, hasMinimumData } from './TimePeriodSelector'
 import { isRealizedBooking } from '../../lib/revenueUtils'
+import { subBookingCols, subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
 import { effBranchId } from '../../lib/bookingBranch'
 import { fetchAllRows, loadMotoMoves, periodWindow, buildFleetTimeline, summarizeByBranch, MIN_EXPOSURE_DAYS } from '../../lib/branchFleet'
 import { useTableSort, sortRows, SortableHeaderRow, STACK_WRAP } from '../../components/sortableTable'
@@ -75,10 +76,11 @@ export default function OptimalniFlotila() {
   async function loadData() {
     setLoading(true); setError(null)
     try {
+      const subX = await subBookingCols()   // sloupce předplatného jen když je SQL nasazené
       const [lRes, mRes, bookings, moves] = await Promise.all([
         supabase.from('branches').select('id, name, city, location, type'),
         supabase.from('motorcycles').select('id, branch_id, category, status, acquired_at, created_at, is_trailer'),
-        fetchAllRows(() => supabase.from('bookings').select('id, moto_id, trailer_moto_id, branch_id, start_date, end_date, total_price, status, created_at, payment_status, is_test').not('is_test', 'is', true).order('id')),
+        fetchAllRows(() => supabase.from('bookings').select('id, moto_id, trailer_moto_id, branch_id, start_date, end_date, total_price, status, created_at, payment_status, is_test' + subX).not('is_test', 'is', true).order('id')),
         loadMotoMoves(),
       ])
       if (lRes.error) throw lRes.error
@@ -160,6 +162,7 @@ export default function OptimalniFlotila() {
   return (
     <div>
       <TimePeriodSelector value={period} onChange={setPeriod} />
+      <SubBookingsNote summary={subBookingSummary(completed)}>Obsazují motorku (počítají se do pronajatých dní a obsazenosti), ale obrat za ně nese předplatné (stránka Předplatné) — obrat na motorku / slot je o ně nižší, než odpovídá vytížení.</SubBookingsNote>
       {!has3mo && <NoData />}
       {has3mo && (
         <>

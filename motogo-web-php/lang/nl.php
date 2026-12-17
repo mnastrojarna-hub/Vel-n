@@ -1223,6 +1223,7 @@ return [
     'editRez.swap.noOptions' => 'Er is op dit moment geen andere motor beschikbaar.',
     'editRez.swap.err.unavailable' => 'De gekozen motor is niet beschikbaar in deze periode. Kies een andere.',
     'editRez.swap.err.dateRange' => 'De wisseldatum moet binnen de reserveringsperiode vallen.',
+    'editRez.swap.err.paymentRequired' => 'Bij de motorwissel hoort een bijbetaling die eerst moet worden voldaan. Er is tot nu toe niets gewijzigd of afgeschreven. Bevestig de wissel opnieuw — u gaat dan naar de betaling.',
 
     'editRez.extend.title' => 'Reservering verlengen',
     'editRez.extend.help' => 'Kies een nieuwe (latere) einddatum in de kalender. U betaalt alleen het verschil via Stripe.',

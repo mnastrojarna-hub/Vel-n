@@ -17,6 +17,9 @@ import ProfileTab from './CustomerProfileTab'
 import { CustomerBookings, CustomerReviews } from './CustomerSubTabs'
 import AppInstallBadge, { loadAppInstalls } from '../components/AppInstallBadge'
 import { profileChanges } from '../lib/customerProfileSave'
+import CustomerSubscriptionCard from './subscriptions/CustomerSubscriptionCard'   // karta Předplatné (bez SQL nic)
+import { subscriptionBlocksDelete, ACCOUNT_DELETE_BLOCKED } from './subscriptions/subscriptionApi'
+import { staffErr } from '../lib/staffError'
 
 const TABS = ['Profil', 'Skóre', 'Rezervace', 'Dokumenty', 'Hodnocení', 'SOS', 'Reklamace']
 
@@ -102,6 +105,14 @@ export default function CustomerDetail() {
       return
     }
 
+    // Předplatné (běžící / s dluhem / s nevyplacenou vratkou) smazání účtu blokuje — zjistit PŘED mazáním dokladů ze
+    // Storage, ať odmítnutí serveru (`active_subscription`) nenechá zákazníka bez naskenovaných dokladů.
+    if (await subscriptionBlocksDelete(id)) {
+      setError(ACCOUNT_DELETE_BLOCKED)
+      setConfirmDelete(false)
+      return
+    }
+
     // Naskenované doklady zákazníka ze Storage (documents/<user_id>/). Přímý DELETE
     // ze storage.objects v SQL blokuje trigger protect_delete, proto přes Storage API
     // (admin má přístup přes RLS). DB řádky documents padnou kaskádou v RPC níž.
@@ -156,7 +167,8 @@ export default function CustomerDetail() {
       }
       const msg = e === 'not_authorized'
         ? 'Nemáte oprávnění smazat tento účet.'
-        : `Smazání selhalo: ${e}`
+        : e === 'active_subscription' ? ACCOUNT_DELETE_BLOCKED
+          : `Smazání selhalo: ${staffErr(result.data)}`
       setError(msg)
       setConfirmDelete(false)
       return
@@ -296,6 +308,7 @@ export default function CustomerDetail() {
       </div>
       )}
 
+      {tab === 'Profil' && customer && <CustomerSubscriptionCard customer={customer} />}
       {tab === 'Profil' && (
         <ProfileTab
           customer={customer}

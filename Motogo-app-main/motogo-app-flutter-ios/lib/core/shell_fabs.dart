@@ -107,7 +107,8 @@ class ShellBookingFab extends ConsumerWidget {
         kind: MgStripKind.pay,
         // P2-04: says what is still to do — pay — and how much (the same
         // amount openPendingPayment charges); the old pill is unchanged.
-        title: t(context).tr('coPayNowFab'),
+        // K6: čeká na platbu kryptoměnou → říká to (klepnutí ji otevře).
+        title: t(context).tr(booking.crypto != null ? booking.cryptoLabelKey : 'coPayNowFab'),
         sub: [
           if (booking.totalPrice > 0) Money.czk(booking.totalPrice),
           t(context).trArgs('v2StripTimeLeft', {'t': booking.timeLabel}),
@@ -147,7 +148,7 @@ class ShellBookingFab extends ConsumerWidget {
                 const Text('💳', style: TextStyle(fontSize: 14)),
                 const SizedBox(width: 8),
                 Text(
-                  '${t(context).tr('completeBookingFab')} · ${booking.timeLabel}',
+                  '${t(context).tr(booking.crypto != null ? booking.cryptoLabelKey : 'completeBookingFab')} · ${booking.timeLabel}',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: MotoGoTypo.w800,

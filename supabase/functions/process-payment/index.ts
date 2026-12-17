@@ -21,6 +21,10 @@ import { priceAppChange } from './app-change-price.ts'
 import { handleCompleteExtension } from './complete-extension.ts'
 // Web 2026-11-30: doplatek úpravy QR kódem / převodem (`pay_method:'bank'`) — bank-change.ts
 import { bankChangeFlow, bankNotAllowed, cancelPendingBankChange } from './bank-change.ts'
+// Krypto 2026-12-14 (K-2): `pay_method:'crypto'` — doplatek úpravy (crypto-change.ts) a e-shop z appky (crypto-shop.ts)
+import { cancelPendingCryptoChange, cryptoChangeFlow, cryptoNotSupported, cryptoSource } from './crypto-change.ts'
+import { cryptoAppShop, CRYPTO_PRIVILEGED } from './crypto-shop.ts'
+import { cancelPendingOrderRequests, isSubOrder, subNotRevived, subOrderRefusal } from './sub-order-card.ts'
 import { roundingLabel, editLineLabel } from './checkout-labels.ts'
 import { refundDuplicatePayment, type StripeDupLike } from '../_shared/duplicate-payment.ts'
 import { settleMatchingSessions, type StripeCheckoutLike } from './checkout-guard.ts'
@@ -34,6 +38,8 @@ import { verifyShopSession, type StripeSessionsLike } from './verify-shop-sessio
 import { bookingKindForEdit, loadIsGear, gearBookingLabel, gearChangeBlock, GEAR_DRY_TXT } from './gear-checkout.ts'
 // „Přidat kus“ k výpůjčce výbavy (2026-12-04): dry-run customer_add_gear_item; bez SQL dnešní odmítnutí (gear-add.ts).
 import { gearAddOf, gearAddDryRun, GEAR_ADD_TXT } from './gear-add.ts'
+// Předplatné (P-E, P11a 2.6): dny navíc přes subscription RPC, doprava předplatitele; bez SQL nečinné (sub-extra.ts).
+import { applySubscriberDelivery, subExtraDry, SUB_DRY_TXT } from './sub-extra.ts'
 import { paidMailType } from '../webhook-receiver/gear-docs.ts'
 // Měna plateb = vždy CZK, určuje ji server (oprava 2026-11-05, _shared/currency.ts).
 import { CZK, requestedCurrencyOk } from '../_shared/currency.ts'
@@ -161,6 +167,8 @@ Deno.serve(async (req: Request) => {
           return new Response(JSON.stringify({ success: false, error: rpcErr.message }),
             { status: 500, headers: { ...CORS, 'Content-Type': 'application/json' } })
         }
+        // P13 C2: zrušenou výpůjčku z předplatného nešlo oživit → nikdy „potvrzeno“
+        if ((confirmData as Record<string, unknown> | null)?.error === 'sub_not_revived') return subNotRevived(confirmData, bookingId)
         const wasAlreadyPaid = !!(confirmData as Record<string, unknown> | null)?.was_already_paid
         try {
           await supabaseAdmin.from('debug_log').insert({
@@ -264,12 +272,18 @@ Deno.serve(async (req: Request) => {
 
     // --- Web anonymous SHOP checkout (voucher purchase, no auth required) ---
     if (body.source === 'web' && (body as Record<string, unknown>).customer_email && body.type === 'shop') {
+      // Krypto (K-2): přihlášený admin smí zaplatit kryptem i při vypnutém přepínači webu (tichý režim K7 §2).
+      if ((body as unknown as Record<string, unknown>).pay_method === 'crypto') {
+        const whoW = await authClassify(req)
+        if (whoW.kind === 'service' || whoW.kind === 'admin') CRYPTO_PRIVILEGED.add(body as object)
+      }
       return await handleWebShopCheckout(body)
     }
 
     const { incident_id, amount, method, type, mode, payment_method_id, change } = body
     const currency = CZK
-    const paymentType: PaymentType = type || 'booking'
+    // `subscription_extra` (P11a 3.4) = alias úpravy rezervace (dny navíc předplatného) — stejná cesta jako `extension`
+    const paymentType: PaymentType = (type as string) === 'subscription_extra' ? 'extension' : (type || 'booking')
     // BEZPEČNOST 2026-10-11: jen známé typy (appka booking/extension/sos/shop, web
     // booking/extension/shop). Neznámý typ dřív bez přihlášení založil PI a přepsal
     // libovolné rezervaci bookings.stripe_payment_intent_id. U 'shop' se booking_id
@@ -295,6 +309,9 @@ Deno.serve(async (req: Request) => {
     // Web 2026-11-30: `pay_method:'bank'` = doplatek úpravy převodem / QR — jen webový checkout doplatku se změnou.
     const payBank = rawBody.pay_method === 'bank'
     if (payBank && !(paymentType === 'extension' && paymentMode === 'checkout' && change && typeof change === 'object')) return bankNotAllowed()
+    // Krypto (K-2): doplatek úpravy (web i appka) a e-shop z appky; rezervace jde přes edge crypto-payment.
+    const payCrypto = rawBody.pay_method === 'crypto'
+    if (payCrypto && !(paymentType === 'shop' || (paymentType === 'extension' && change && typeof change === 'object'))) return cryptoNotSupported()
     let extUserId: string | null = null
     let dueClass: DueClass | null = null
     // D1/D2: dorovnání k zápisu do ceny AŽ PO zaplacení (webhook) — due = cena řádku, r = dorovnání.
@@ -313,6 +330,7 @@ Deno.serve(async (req: Request) => {
         Deno.env.get('SUPABASE_URL') ?? '',
         Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
       )
+      await applySubscriberDelivery(tmpSupabase, booking_id)
       const { data: bk } = await tmpSupabase.from('bookings')
         .select('payment_status, status')
         .eq('id', booking_id)
@@ -355,6 +373,14 @@ Deno.serve(async (req: Request) => {
       if (ord.payment_status !== 'pending') return refuse(409, 'wrong_status', {}, CS.wrong_status_shop)
       const due = round2(Number(ord.total) || 0)
       if (due <= 0) return refuse(409, 'no_payment_needed')
+      // Objednávka předplatného, které už neběží a platbou ho nejde obnovit → `sub_not_revived` (F3)
+      if (isSubOrder(ord)) { const no = await subOrderRefusal(sbShop, ord, payCrypto ? 'crypto' : 'card'); if (no) return no }
+      if (payCrypto) {
+        return await cryptoAppShop(sbShop, { order: ord, asset: rawBody.asset, source: cryptoSource(rawBody, false),
+          privileged: who.kind === 'service' || who.kind === 'admin', userId: who.userId ?? null, locale: body.locale })
+      }
+      // R2-8b: karta v appce → čekající krypto / QR požadavek téže objednávky zrušit (jinak by šla zaplatit dvakrát)
+      await cancelPendingOrderRequests(sbShop, order_id!)
       const shopRounding = 'card_rounding' in ord
       // D2 (2026-10-16): objednávka do 1 Kč se neúčtuje, 1–15 Kč se platí 15 Kč
       // (cenu objednávky počítá server — create_shop_order — takže ji není třeba ověřovat).
@@ -632,6 +658,17 @@ Deno.serve(async (req: Request) => {
         if (d.state === 'ok') gearAddDue = d.due
         else dryErr = d.state === 'missing' ? gearChangeBlock(c) : d.code
       } else if (!dryErr && gearBk) dryErr = gearChangeBlock(c)
+      // Předplatné: rezervace z předplatného → dny navíc nacení subscription RPC; jiné změny termínu/motorky odmítnout.
+      let subDueAmt: number | null = null
+      if (!dryErr && cur && !gearBk) {
+        const sd = await subExtraDry(supabase, createClient(
+          Deno.env.get('SUPABASE_URL') ?? '',
+          Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+          { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } }
+        ), booking_id, c, cur)
+        if (sd.state === 'ok') subDueAmt = sd.due
+        else if (sd.state === 'err') dryErr = sd.code
+      }
 
       // D1/D6: opakované odeslání TÉHOŽ odpuštěného doplatku (ztracená odpověď) — změna už
       // je zapsaná (značka waive:attempt_id v historii) → stejná úspěšná odpověď, ne chyba.
@@ -682,6 +719,8 @@ Deno.serve(async (req: Request) => {
           const gear = c._gear as { sizes?: Record<string, unknown> } | undefined
           if (gearAddDue != null) {
             expected = gearAddDue // „Přidat kus“ — naceněno výše (customer_add_gear_item, dry-run)
+          } else if (subDueAmt != null) {
+            expected = subDueAmt // předplatné — dny navíc naceněné výše (subscription_change_booking / _swap_moto)
           } else if (sw && typeof sw === 'object' && sw.m && sw.d) {
             const swArgs = {
               p_booking_id: booking_id, p_new_moto_id: sw.m, p_swap_date: sw.d,
@@ -851,6 +890,7 @@ Deno.serve(async (req: Request) => {
         // Výpůjčka výbavy (2026-10-23): vlastní text (tykání) pod stabilním kódem change_not_applicable (+ reason).
         const gearTxt = gearBk ? ((gearAdd ? GEAR_ADD_TXT[dryErr] : undefined) || GEAR_DRY_TXT[dryErr]) : undefined
         if (gearTxt) return refuse(409, 'change_not_applicable', { reason: dryErr }, gearTxt)
+        if (SUB_DRY_TXT[dryErr]) return refuse(409, 'change_not_applicable', { reason: dryErr }, SUB_DRY_TXT[dryErr])
         // D5 (2026-10-16): žádný surový kód v textu — kódy výměny mají vlastní větu,
         // ostatní neznámé → change_not_applicable (+ reason = původní kód).
         if (dryMsgs[dryErr]) return refuse(409, dryErr, {}, dryMsgs[dryErr])
@@ -922,6 +962,21 @@ Deno.serve(async (req: Request) => {
       // karty: 1–15 Kč přesně; doplatek do 1 Kč se odpouští stejně jako u karty (větev waive níže).
       if (payBank && dueClass.kind !== 'waive' && dueClass.kind !== 'free') {
         return await bankChangeFlow(supabase, { bookingId: booking_id, userId: extUserId, change: c, srv: metadata.srv || null, due: extDue, locale: body.locale })
+      }
+      // Krypto (K-2): totéž jako převod — přesný doplatek bez minima karty; app formát se přecení serverem.
+      if (payCrypto && dueClass.kind !== 'waive' && dueClass.kind !== 'free') {
+        let cDue = extDue, cSrv = metadata.srv || null
+        if (appFormat) {
+          const uc = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+            { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } })
+          const v = cur ? await priceAppChange(uc, booking_id, c, cur as unknown as Record<string, unknown>) : null
+          if (!v || Math.abs(v.net - extDue) > 1) return refuse(409, 'validation_unavailable')
+          cDue = v.net
+          if (v.newTotal != null) cSrv = JSON.stringify({ t: v.newTotal, f: placeFingerprint(cur as unknown as Record<string, unknown>) })
+        }
+        const whoC = await authClassify(req)
+        return await cryptoChangeFlow(supabase, { bookingId: booking_id, userId: extUserId, change: c, srv: cSrv, due: cDue,
+          locale: body.locale, asset: rawBody.asset, source: cryptoSource(rawBody, webCheckout), privileged: whoC.kind === 'service' || whoC.kind === 'admin' })
       }
       let waiveSrv = metadata.srv || null
       if (dueClass.kind === 'waive' && appFormat) {
@@ -1040,10 +1095,11 @@ Deno.serve(async (req: Request) => {
         return refuse(400, 'free_mismatch', { server_total: 0 }, CS.free_unverified)
       }
 
-      const { error: rpcError } = await supabase.rpc('confirm_payment', {
+      const { data: freeCp, error: rpcError } = await supabase.rpc('confirm_payment', {
         p_booking_id: booking_id,
         p_method: 'free'
       })
+      if (!rpcError && (freeCp as Record<string, unknown> | null)?.error === 'sub_not_revived') return subNotRevived(freeCp, booking_id)
 
       if (rpcError) {
         console.error('confirm_payment RPC failed for free booking:', rpcError.message)
@@ -1418,6 +1474,7 @@ Deno.serve(async (req: Request) => {
     // Web 2026-11-30: zákazník platí doplatek kartou → případný čekající požadavek na převod zrušit
     // (bez nasazeného SQL nic nedělá).
     if (paymentType === 'extension' && booking_id) await cancelPendingBankChange(supabase, booking_id)
+    if (paymentType === 'extension' && booking_id) await cancelPendingCryptoChange(supabase, booking_id)
 
     const session = await stripe.checkout.sessions.create(sessionParams as Stripe.Checkout.SessionCreateParams)
 

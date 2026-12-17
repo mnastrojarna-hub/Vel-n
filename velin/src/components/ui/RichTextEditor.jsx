@@ -577,7 +577,9 @@ const ALLOWED_TAGS = new Set([
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'caption', 'colgroup', 'col',
   'figure', 'figcaption',
 ])
-const ALLOWED_ATTRS = new Set(['style', 'href', 'src', 'alt', 'title', 'colspan', 'rowspan', 'span', 'target', 'rel', 'start', 'type'])
+// data-only = odstavec smlouvy o předplatném jen pro roční / měsíční úhradu (server podle něj odstavce vypouští) —
+// při vložení textu ze schránky se nesmí ztratit, jinak by smlouva tiskla obě varianty.
+const ALLOWED_ATTRS = new Set(['style', 'href', 'src', 'alt', 'title', 'colspan', 'rowspan', 'span', 'target', 'rel', 'start', 'type', 'data-only'])
 
 function cleanStyle(value) {
   if (!value) return ''

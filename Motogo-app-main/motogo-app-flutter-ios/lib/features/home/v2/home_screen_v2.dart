@@ -24,6 +24,7 @@ import 'home_gear_row_v2.dart';
 import 'home_record_row_v2.dart';
 import 'home_review_card_v2.dart' show homeHiddenReviewsProvider;
 import 'home_state.dart';
+import '../../subscription/subscription_home_entry.dart';
 
 /// Domů v2 = the old `HomeScreen` in the v2 look (owner 2026-11-07 "jen
 /// upgrade vzhledu"): the SAME blocks in the SAME order — header, rank card,
@@ -144,6 +145,8 @@ class _HomeScreenV2State extends ConsumerState<HomeScreenV2> {
             // „Půjčit samotnou výbavu“ (majitel 2026-11-19) — jen při zapnuté
             // a v appce viditelné službě a otevřené pobočce.
             const HomeGearRowV2(),
+            // MotoGo24 Předplatné (5.0.5) — jen předplatitel / otevřený prodej.
+            const SubHomeEntryV2(),
             // Stará Domů: MotoFilterPanel(showDates: true) — jeho v2 vzhled
             // (sbalená karta, TERMÍN + kalendář, obsah filtru) je v panelu.
             KeyedSubtree(key: homeFilterCardKey, child: const MotoFilterPanel(showDates: true)),

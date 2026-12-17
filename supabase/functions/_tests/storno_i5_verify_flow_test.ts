@@ -1,4 +1,5 @@
 // ===== _tests/storno_i5_verify_flow_test.ts =====
+// STAV 2026-12-17: všechny scénáře zelené (zastaralé testy opraveny, chyby ve funkcích opraveny vč. času úpravy z appky bez zóny — modified-refund.ts); soubor je zapsaný ve FLOW_FILES (storno_hotfix_test.ts).
 // verify:refunds:i5 (2026-11-07) — adversariální REPRO testy regresí po opravách i3 + i4 (celé handlery nad falešným
 // Stripe + DB, storno-harness.ts). Každý test tvrdí SPRÁVNÉ chování; na stromu a03f92eb PADAJÍ (repro). Spouštěč
 // (storno_hotfix_test.ts FLOW_FILES) je zatím NEobsahuje — zaregistrovat po opravě. Ručně:
@@ -54,7 +55,9 @@ Deno.test({ name: 'i5 V1: hlavní storno vratka selže, zbytek uspěl → opakov
     mails.length = 0
     let res: any
     if (via === 'service') res = await pr(1750, 'service')
-    else { for (const x of creditNotes()) x.status = 'cancelled'; res = await velinConfirm(1750) }
+    // R3-3 (2026-12-17): dobropis ručně rušit JEN když to mail obsluze velí — po opravě i5 se dobropis zmenší sám na
+    // skutečně vrácenou část a mail „zrušte“ neříká (dřív test rušil vždy a tím sám rozbil rovnost dobropisy = vráceno)
+    else { if (failMail && /Zrušte dobropis/.test(failMail.html)) { for (const x of creditNotes()) x.status = 'cancelled' } res = await velinConfirm(1750) }
     await deliver()
     if (liveKc() !== 1750) bad.push(`${via}: po opakování vráceno ${liveKc()} Kč (čekáno 1750) — ${JSON.stringify(world().creates.map((x: any) => x.result))}`)
     if (cnKc() !== liveKc()) bad.push(`${via}: dobropisy ${cnKc()} Kč ≠ vráceno ${liveKc()} Kč`)

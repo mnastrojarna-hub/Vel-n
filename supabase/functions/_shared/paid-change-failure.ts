@@ -75,7 +75,7 @@ export type FailureMode = 'auto' | 'staff' | 'none' | 'duplicate'
 
 /** Druh změny z payloadu (metadata chg) — výměna motorky má v e-mailu odkaz rovnou na záložku Výměna. */
 export function changeKindOf(chg: string | null | undefined): 'swap' | 'edit' | null {
-  return chg ? (chg.includes('"_swap"') ? 'swap' : 'edit') : null
+  return chg ? (chg.includes('"_swap"') || chg.includes('"_sub_swap"') ? 'swap' : 'edit') : null
 }
 
 const OPS_EMAIL = 'info@motogo24.cz'
@@ -92,6 +92,10 @@ export function failureReasonCs(reason: string): string {
   if (reason === 'already_has_item') return 'Tento druh výbavy už ve výpůjčce je (přidala ho mezitím obsluha nebo jiná platba) — druhý kus téhož druhu se nepřidává.'
   if (reason === 'not_editable') return 'Výbava už byla vyzvednuta nebo výpůjčka skončila — další kus už nešlo přidat.'
   if (reason === 'gear_price_changed') return 'Doplatek za přidaný kus výbavy se od nacenění změnil (ceník, složení výpůjčky nebo počet zbývajících dní) — zaplacená částka neodpovídá, kus se proto nepřidal.'
+  // Předplatné — zaplacené dny navíc (P-E, subscription_change_booking / subscription_swap_moto)
+  if (reason === 'sub_moto_unavailable') return 'Vybranou motorku mezitím obsadila jiná rezervace — změnu s dny navíc nešlo zapsat.'
+  if (reason === 'paid_mismatch') return 'Cena dnů navíc se od nacenění změnila (limit předplatného nebo termín) — zaplacená částka neodpovídá.'
+  if (reason.startsWith('sub_')) return `Změna rezervace z předplatného mezitím nesplňuje pravidla předplatného (${reason}).`
   if (reason.startsWith('stale_payment')) return 'Platba je starší než lhůta automatického dokončení (nebo z doby před nasazením).'
   if (reason.startsWith('retry_exhausted')) return 'Změnu se ani po opakovaných pokusech (3 dny) nepodařilo zapsat.'
   return `Rezervace se mezitím změnila tak, že změnu nešlo zapsat (${reason}).`

@@ -11,6 +11,7 @@ import { gearPaidMessageFor } from './gear-msg.ts'
 import { audit, type Ctx, debugLog, edgePost, fmtAmount, type Outcome, RetryError, type Row, short, type Tx } from './util.ts'
 import { notifyConfirmed, notifyMismatch, notifyReview, notifyUnderpaid, notifyUnmatched } from './ops-mail.ts'
 import { confirmedByOther, priorPartial } from './partials.ts'
+import { bookingPaidBySubscription, SUB_PAID_OVER_NOTE } from '../_shared/subscription/paid-over.ts'
 
 export const BOOKING_SELECT = 'id, status, payment_status, payment_method, total_price, booking_source, user_id, moto_id, start_date, end_date, docs_completed_at, cancelled_by_source, motorcycles!moto_id(model, manual_url), profiles(full_name, email)'
 
@@ -28,8 +29,9 @@ export async function handleBooking(ctx: Ctx, p: Tx, booking: Row, o: PairOpts):
     if (caps.state) {
       const other = await confirmedByOther(ctx, p, 'booking', bId, 'confirmed_booking')
       if (other != null || String(booking.payment_method || '') !== 'bank_transfer') {
-        await notifyReview(env, p, 'duplicitní platba', `Rezervace <strong>${bn}</strong> už je zaplacená (${other != null ? 'pohybem FIO ' + other : 'jiným způsobem: ' + (booking.payment_method || '—')}). Tato platba je navíc — vraťte ji zákazníkovi převodem.`)
-        return { ...base, status: 'needs_review', reason: 'duplicate', note: 'duplicitní platba — rezervace už je zaplacená, vraťte' }
+        const bySub = String(booking.payment_method || '') === 'subscription'
+        await notifyReview(env, p, bySub ? 'platba k rezervaci z předplatného' : 'duplicitní platba', `Rezervace <strong>${bn}</strong> už je zaplacená (${other != null ? 'pohybem FIO ' + other : bySub ? 'předplatným zákazníka — 0 Kč' : 'jiným způsobem: ' + (booking.payment_method || '—')}). Tato platba je navíc — vraťte ji zákazníkovi převodem.`)
+        return { ...base, status: 'needs_review', reason: 'duplicate', note: bySub ? SUB_PAID_OVER_NOTE : 'duplicitní platba — rezervace už je zaplacená, vraťte' }
       }
     }
     return { ...base, status: 'already_paid', note: 'rezervace už zaplacená' }
@@ -70,6 +72,12 @@ export async function handleBooking(ctx: Ctx, p: Tx, booking: Row, o: PairOpts):
   const { data: cp, error: cpErr } = await sb.rpc('confirm_payment', { p_booking_id: bId, p_method: 'bank_transfer' })
   if (cpErr || (cp as { success?: boolean } | null)?.success === false) {
     const msg = cpErr?.message || (cp as { error?: string } | null)?.error || 'rpc_failed'
+    if (!cpErr && (cp as { error?: string } | null)?.error === 'sub_not_revived') {
+      // P13 C2: výpůjčku z předplatného nešlo oživit — SQL platbu zapsalo a samo založilo vratku (process-refund, dobropis)
+      await debugLog(sb, 'late_payment_sub_not_revived', 'warning', { fio_id: p.fio_id, booking_id: bId }, msg)
+      await notifyReview(env, p, 'pozdní platba — předplatné už rezervaci nekryje', `Platba přišla po zrušení rezervace <strong>${bn}</strong> z předplatného a rezervaci už nešlo obnovit (předplatné neběží nebo pravidla tarifu nevyjdou). Rezervace zůstává zrušená; vratku systém založil sám (dobropis, Finance → Vratky) — <strong>neposílejte ji podruhé</strong>, jen zkontrolujte, že odešla.`)
+      return { ...base, status: 'needs_review', reason: 'late_cancelled', note: 'sub_not_revived — rezervace zůstává zrušená, vratka založena systémem' }
+    }
     if (late && !cpErr) {
       // Zrušenou rezervaci nešlo obnovit (termín / kus mezitím obsadil někdo jiný) → zůstává zrušená.
       const { data: again } = await sb.from('bookings').select('status').eq('id', bId).maybeSingle()
@@ -84,6 +92,11 @@ export async function handleBooking(ctx: Ctx, p: Tx, booking: Row, o: PairOpts):
     return { ...base, status: 'error', note: 'confirm_payment: ' + msg }
   }
   if ((cp as { was_already_paid?: boolean } | null)?.was_already_paid) {
+    // R1-1: mezitím ji potvrdilo předplatné (0 Kč) → převod je navíc, nesmí zůstat bez vratky
+    if (await bookingPaidBySubscription(sb, bId)) {
+      await notifyReview(env, p, 'platba k rezervaci z předplatného', `Rezervaci <strong>${bn}</strong> mezitím potvrdilo předplatné zákazníka (0 Kč). Tato platba je navíc — vraťte ji zákazníkovi převodem.`)
+      return { ...base, status: 'needs_review', reason: 'duplicate', note: SUB_PAID_OVER_NOTE }
+    }
     return { ...base, status: 'already_paid', note: 'souběh — už potvrzeno jinou cestou' }
   }
   await debugLog(sb, 'confirm_payment', 'ok', { fio_id: p.fio_id, booking_id: bId, amount: p.amount, vs: o.vs, ...(late ? { revived: true } : {}) })
@@ -104,8 +117,11 @@ export async function handleBooking(ctx: Ctx, p: Tx, booking: Row, o: PairOpts):
     followup: overpay ? 'overpaid' : null, note: notes.length ? notes.join('; ') : null }
 }
 
-/** Doklady, potvrzovací mail, zpráva do appky a audit po potvrzené platbě (beze změny proti dřívějšku). */
-async function afterBookingPaid(ctx: Ctx, p: Tx, booking: Row, vs: string) {
+/** Doklady, potvrzovací mail, zpráva do appky a audit po potvrzené platbě (beze změny proti dřívějšku).
+ *  Exportováno pro platby kryptoměnou (_shared/crypto/confirm.ts): volitelný 5. parametr mění JEN způsob
+ *  platby a akci v auditu; bez něj (převod) přesně dřívější hodnoty. */
+export async function afterBookingPaid(ctx: Ctx, p: Tx, booking: Row, vs: string,
+  opts: { method?: string; auditAction?: string } = {}) {
   const { sb, env } = ctx
   const bId = String(booking.id)
   // ── ZF (pokud chybí) + DP se skutečným VS a datem úhrady — stejné
@@ -183,8 +199,8 @@ async function afterBookingPaid(ctx: Ctx, p: Tx, booking: Row, vs: string) {
   } catch { /* best-effort */ }
 
   // ── Audit (správné sloupce admin_audit_log — new_data, žádný `details`) ──
-  await audit(sb, 'booking_payment_confirmed_fio', 'booking', bId,
-    { fio_id: p.fio_id, amount: p.amount, vs, paid_date: p.tx_date, method: 'bank_transfer' })
+  await audit(sb, opts.auditAction ?? 'booking_payment_confirmed_fio', 'booking', bId,
+    { fio_id: p.fio_id, amount: p.amount, vs, paid_date: p.tx_date, method: opts.method ?? 'bank_transfer' })
 }
 
 /** Doplatek za úpravu zaplacené rezervace zadaný ve Velínu (bookings.mod_surcharge_due / _vs). */

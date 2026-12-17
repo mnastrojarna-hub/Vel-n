@@ -15,6 +15,7 @@ import '../../booking/booking_validator.dart';
 import '../../payment/payment_provider.dart';
 import '../../payment/net_error.dart';
 import '../../payment/payment_refusals.dart' show PaymentRefusals;
+import '../../subscription/subscription_refusal.dart';
 import '../../payment/widgets/card_rounding_note.dart';
 import 'reservation_edit_states.dart' show blockIfSurchargePending;
 import '../reservation_models.dart';
@@ -225,7 +226,14 @@ class _SwapMotoSectionState extends ConsumerState<SwapMotoSection> {
     // Stejné přesné texty jako odmítnutí platby (co se stalo, že se nic
     // nestrhlo, co udělat — D5), viz PaymentRefusals.swapCodes.
     final key = PaymentRefusals.swapCodes[code];
+    // Výpůjčka z předplatného: pravidla tarifu (pobočka, ŘP, navazující
+    // výměna…) → důvod a rada z hlášek předplatného.
+    final sub = key == null && widget.booking.isSubscription && kSubKnownCodes.contains(code)
+        ? subRefusal(code, tr: t(context).trArgs, params: res is Map && res['params'] is Map
+            ? Map<String, dynamic>.from(res['params'] as Map) : const {}, where: SubWhere.edit)
+        : null;
     final msg = (key != null ? t(context).tr(key) : null) ??
+        (sub != null ? '${sub.why} ${sub.how}' : null) ??
         <String, String>{
           // 20260921d: rezervace s vozíkem nesmí přejet na samoobslužnou
           // pobočku — RPC to vrátí už v dry-runu, tedy PŘED platbou.
@@ -293,6 +301,8 @@ class _SwapMotoSectionState extends ConsumerState<SwapMotoSection> {
             // do Stripe metadat a webhook původní rezervaci nezmění.
             '_swap_commit': {
               ...swapParams,
+              // Výpůjčka z předplatného: server uzná jen `_sub_swap` (R2 6).
+              if (widget.booking.isSubscription) 'sub': true,
               'new_moto_name': newMoto?.model ?? '',
               'swap_date': swapDateStr,
               'swap_time': _swapTime,

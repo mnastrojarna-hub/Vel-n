@@ -22,6 +22,7 @@ import { renderGateCodesBox } from './branch-gate.ts'
 import { docsReasonInfo } from './docs-reason.ts'
 // Oprava i3 (2026-11-07): vratka úpravy bez dobropisu → „dokončuje obsluha“ (refund_state 'deferred').
 import { modifiedRefundDeferredNote } from './modified-refund.ts'
+import { returnMovedNote, swapMovedNote } from './return-moved.ts'
 
 export type Lang = 'cs' | 'en' | 'de' | 'nl' | 'es' | 'fr' | 'pl' | 'uk'
 export const SUPPORTED_LANGS: Lang[] = ['cs', 'en', 'de', 'nl', 'es', 'fr', 'pl', 'uk']
@@ -1401,6 +1402,11 @@ function renderModifiedBody(lang: Lang, v: Vars): string {
   let priceMessage = ''
   if (pd > 0) priceMessage = `<p>${priceMsgs[lang].plus}</p>`
   else if (pd < 0) priceMessage = `<p>${priceMsgs[lang].minus}</p>`
+  // Výměna motorky přesunula sjednaný odvoz na navazující rezervaci (return-moved.ts) — jinak ''.
+  const movedNote = returnMovedNote(lang, v)
+  if (movedNote) priceMessage = `<p>${movedNote}</p>` + priceMessage
+  const swapNote = swapMovedNote(lang, v)
+  if (swapNote) priceMessage = `<p>${swapNote}</p>` + priceMessage
 
   return `<p>${HELLO[lang]}</p>
 <p>${intros[lang]}</p>

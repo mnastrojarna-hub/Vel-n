@@ -5,6 +5,7 @@ import { fetchDocsGate } from '../lib/docsGate'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { isGearBooking, gearDocsGate } from '../lib/bookingKind'
 import { GearOnlyPill } from './booking/GearBookingParts'
+import { staffErr } from '../lib/staffError'
 
 // Důvod zadržení kódu šatny, který zapisuje DB trigger _sync_locker_code u rezervace bez zapůjčené výbavy
 // (hodnota v DB — NEMĚNIT). Obsluze se ukazuje OWN_GEAR_LABEL: vlastní výbava i „nic nevybral“ (20261005g).
@@ -168,7 +169,7 @@ function TabDoorCodes({ doorCodes, loading, branchId, motos, activeBookings, onR
     try {
       const { data, error: rErr } = await supabase.rpc('admin_release_door_codes', { p_booking_id: code.booking_id })
       if (rErr) throw rErr
-      if (!data?.success) throw new Error((data?.error || 'Kódy se nepodařilo uvolnit') + (data?.docs_reason ? ` (doklady: ${data.docs_reason})` : ''))
+      if (!data?.success) throw new Error(staffErr(data, 'Kódy se nepodařilo uvolnit') + (data?.docs_reason ? ` (doklady: ${data.docs_reason})` : ''))
 
       const { data: { user } } = await supabase.auth.getUser()
       await supabase.from('admin_audit_log').insert({

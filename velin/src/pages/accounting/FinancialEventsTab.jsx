@@ -16,6 +16,7 @@ import {
   CATEGORY_LABELS, ALL_STATUSES, ALL_TYPES, ALL_SOURCES, ALL_DOC_TYPES,
 } from './financialEventsConstants'
 import { createLiabilityFromEvent, ensureSupplier, backupPhotoToFolder, createDeliveryNoteFromEvent, createContractFromEvent, createReceivedInvoiceFromEvent, createAssetFromEvent, createExpenseEntryFromEvent } from './financialEventsActions'
+import { staffErr } from '../../lib/staffError'
 
 export default function FinancialEventsTab() {
   const [events, setEvents] = useState([])
@@ -79,7 +80,7 @@ export default function FinancialEventsTab() {
       const action = event.event_type === 'expense' ? 'pushExpense' : event.event_type === 'asset' ? 'pushAsset' : 'pushInvoice'
       const { data, error: err } = await supabase.functions.invoke('flexi-sync', { body: { action, id: event.id } })
       if (err) throw err
-      setResultMsg(data?.ok ? `Odesláno do Flexi (ID: ${data.flexi_id})` : `Chyba Flexi: ${data?.error || 'neznámá'}`)
+      setResultMsg(data?.ok ? `Odesláno do Flexi (ID: ${data.flexi_id})` : `Chyba Flexi: ${staffErr(data, 'neznámá chyba')}`)
       await load()
     } catch (e) { setResultMsg(`Chyba: ${e.message}`) }
     finally { setActionId(null) }

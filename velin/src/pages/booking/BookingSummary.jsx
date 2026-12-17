@@ -89,10 +89,11 @@ export default function BookingSummary({ booking, bookingExtras }) {
         const paid = ['paid', 'partial_refund', 'refund_pending'].includes(b.payment_status)
         const reachedGw = !!(b.checkout_started_at || b.stripe_checkout_url || b.chosen_payment_method || b.pay_channel)
         const isQr = b.chosen_payment_method === 'qr' || b.pay_channel === 'qr'
+        const isCrypto = b.chosen_payment_method === 'crypto' || b.pay_channel === 'crypto'
         let step, label, color
         if (paid && b.docs_completed_at) { step = 4; label = 'dokončeno (doklady vyplněny)'; color = '#16a34a' }
         else if (paid) { step = 4; label = 'doklady (zaplaceno, čeká na doklady)'; color = '#7c3aed' }
-        else if (reachedGw) { step = 3; label = isQr ? 'QR / bankovní převod (čeká na připsání)' : 'platba kartou / brána (nezaplaceno)'; color = '#f59e0b' }
+        else if (reachedGw) { step = 3; label = isCrypto ? 'kryptoměna (čeká na potvrzení sítě)' : isQr ? 'QR / bankovní převod (čeká na připsání)' : 'platba kartou / brána (nezaplaceno)'; color = '#f59e0b' }
         else { step = 2; label = 'přehled'; color = '#dc2626' }
         return <SumRow label="Krok ve flow" value={`${step}/4 — ${label}`} color={color} />
       })()}
@@ -106,7 +107,7 @@ export default function BookingSummary({ booking, bookingExtras }) {
         <SumRow label="Doba do zaplacení" value={fmtDuration(b.payment_fill_seconds)} />
       )}
       {b.booking_source === 'web' && b.payment_status !== 'paid' && b.chosen_payment_method && (
-        <SumRow label="Zvolená platba" value={b.chosen_payment_method === 'qr' ? 'QR / převod' : 'Karta (online)'} />
+        <SumRow label="Zvolená platba" value={b.chosen_payment_method === 'qr' ? 'QR / převod' : b.chosen_payment_method === 'crypto' ? 'Kryptoměna' : 'Karta (online)'} />
       )}
       {b.docs_completed_at && (
         <SumRow label="Doklady doplněny (po platbě)" value={fmtDT(b.docs_completed_at)} color="#7c3aed" />

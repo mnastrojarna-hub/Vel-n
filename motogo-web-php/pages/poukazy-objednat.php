@@ -2,6 +2,7 @@
 // ===== MotoGo24 Web PHP — Koupit dárkový poukaz (objednávkový formulář) =====
 
 require_once __DIR__ . '/../bank-qr.php'; // platba QR kódem / převodem (volba + panel)
+require_once __DIR__ . '/../crypto-pay.php'; // platba kryptoměnou (skrytá, dokud ji Velín nezapne)
 
 $bc = renderBreadcrumb([['label' => t('breadcrumb.home'), 'href' => '/'], ['label' => t('breadcrumb.vouchers'), 'href' => '/poukazy'], t('breadcrumb.buyVoucher')]);
 
@@ -90,7 +91,7 @@ $form = '<div class="gift-voucher-order gv-order">' .
         '</div>' .
     '</div>' .
 
-    bankQrChooserHtml('gv-pay', 'bankqr.qrNoteVoucher', true) .
+    bankQrChooserHtml('gv-pay', 'bankqr.qrNoteVoucher', true) . cryptoPayOptionHtml('gv-pay', 'cryptopay.noteVoucher', 'other', true) .
 
     '<div class="dfcs"><div></div><div>' .
         '<button type="submit" id="gvSubmitBtn" class="btn btngreen">' . te('voucher.continueToPay') . '</button>' .
@@ -124,7 +125,7 @@ $localeMap = ['cs' => 'cs-CZ', 'en' => 'en-GB', 'de' => 'de-DE', 'es' => 'es-ES'
 $jsLocale = $localeMap[$lang] ?? 'cs-CZ';
 
 // voucher-codes.js se načítá PŘED inline skriptem (bez defer) — ten z něj hned volá MGVoucherCodes
-$js = bankQrAssets() . '<script src="' . assetUrl('/js/voucher-codes.js') . '"></script>
+$js = bankQrAssets() . cryptoPayAssets([], false, true) . '<script src="' . assetUrl('/js/voucher-codes.js') . '"></script>
 <script>
 var SUPABASE_URL=' . json_encode(SUPABASE_URL) . ';
 var SUPABASE_ANON_KEY=' . json_encode(SUPABASE_ANON_KEY) . ';
@@ -230,6 +231,8 @@ form.addEventListener("submit",function(e){
   var btn=document.getElementById("gvSubmitBtn");
   // QR kódem / převodem: objednávka čeká na platbu, poukaz vznikne až po jejím připsání
   var BQ=window.MGBankQR,bank=!!BQ&&BQ.picked("gv-pay",form)==="bank";
+  // kryptoměnou (js/crypto-pay.js): vybraná mince, jinak ""
+  var CP=window.MGCryptoPay,cpa=CP?CP.picked("gv-pay",form):"";
   btn.disabled=true;btn.textContent=GV_I18N.processing;
   fetch(SUPABASE_URL+"/functions/v1/process-payment",{
     method:"POST",
@@ -244,12 +247,13 @@ form.addEventListener("submit",function(e){
       customer_ico:ico||null,
       customer_dic:dic||null,
       codes:GC?GC.list():[],
-      pay_method:bank?"bank":undefined,
+      pay_method:cpa?"crypto":(bank?"bank":undefined),asset:cpa||undefined,
       origin: window.location.origin,
       locale: (document.documentElement.lang||"cs").slice(0,2)
     })
   }).then(function(r){return r.json();})
   .then(function(data){
+    if(cpa&&CP.orderDone(data,"voucher","gv-pay",form,function(){btn.disabled=false;btn.textContent=GV_I18N.continue;}))return;
     if(data.checkout_url){window.location.href=data.checkout_url;}
     else if(bank&&data.success&&data.pay_method==="bank"&&data.order_id){
       try{sessionStorage.setItem("mg_bq_order_"+data.order_id,data.order_number||"");sessionStorage.setItem("mg_bq_kind_"+data.order_id,"voucher");}catch(e){}

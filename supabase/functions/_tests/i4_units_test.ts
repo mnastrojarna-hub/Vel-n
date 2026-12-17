@@ -39,8 +39,12 @@ Deno.test('i4 refundedStatus / statusLags: čekající zbytek z jiné platby = r
 Deno.test('i4 modifiedRefundCovered: dobropis dřívější úpravy nekryje novou (okamžik úpravy / tatáž částka)', () => {
   const now = Date.parse('2026-11-07T12:00:00Z')
   const at = '2026-11-07T11:59:00.123456+00:00'
-  eq(newestModificationMs([{ at: '2026-11-07T10:00:00Z' }, { at }, { at: '2026-11-07T12:30:00' }, null]), Date.parse(at), 'místní čas appky bez zóny se ignoruje')
-  eq(newestModificationMs([{ at: '2026-11-07T12:30:00.000' }]), null)
+  // 2026-12-17: `at` bez zóny (appka píše místní čas) = čas v Praze (dřív se ignoroval → dobropis starší úpravy kryl novější)
+  eq(newestModificationMs([{ at: '2026-11-07T10:00:00Z' }, { at }, { at: '2026-11-07T12:30:00' }, null], now), Date.parse(at), 'Praha 12:30 = 11:30Z, starší než 11:59Z')
+  eq(newestModificationMs([{ at: '2026-11-07T12:30:00.000' }], now), Date.parse('2026-11-07T11:30:00Z'), 'zimní čas +1 h')
+  eq(newestModificationMs([{ at: '2026-07-07T12:30:00.000' }], now), Date.parse('2026-07-07T10:30:00Z'), 'letní čas +2 h')
+  eq(newestModificationMs([{ at: '2026-11-07T14:30:00' }], now), null, 'čas v budoucnu (jiné pásmo telefonu) = neznámý')
+  eq(newestModificationMs([{ at: 'nesmysl' }], now), null)
   const old = { total: -500, created_at: '2026-11-07T11:30:00Z' }, fresh = { total: -300, created_at: '2026-11-07T11:59:30Z' }
   eq([coversModification(old, 300, Date.parse(at), now), coversModification(fresh, 300, Date.parse(at), now)], [false, true], 'se známým okamžikem')
   eq([coversModification(old, 300, null, now), coversModification({ total: -300, created_at: '2026-11-07T09:00:00Z' }, 300, null, now),

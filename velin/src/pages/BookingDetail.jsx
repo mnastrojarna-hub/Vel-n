@@ -29,7 +29,20 @@ import { generateBookingDoc, bookingDocLang } from '../lib/docLanguage'
 import { isGearBooking, GEAR_TITLE } from '../lib/bookingKind'
 import GearModifyModal from './booking/GearModifyModal'
 import { GearOnlyPill } from './booking/GearBookingParts'
+// Vratka kryptoměnou (crypto_refunds) — místo „VRÁTIT NA ÚČET“ u krypto platby; bez SQL nic (K4 §4)
+import CryptoRefundCard from './booking/CryptoRefundCard'
+// Výpůjčka z předplatného: karta + úprava přes admin_subscription_change_booking (bez SQL nic)
+import BookingSubscriptionCard from './subscriptions/BookingSubscriptionCard'
+import SubBookingChangeModal from './subscriptions/SubBookingChangeModal'
+import { SubscriptionTag } from './subscriptions/subscriptionBookings'
+import { useBookingCryptoRefunds, cryptoRefundOfCreditNote, bankRemainderOfCreditNote } from './booking/useBookingCryptoRefunds'
+import { refreshOpenRefunds } from './booking/refundBadgeStore'
+import { SwapChainLine } from './booking/SwapChainInfo'
+import { humanizeSubError } from './subscriptions/subscriptionErrors'
+import { loadChainRefundCap, isChainReserved, CHAIN_RESERVED_TEXT } from './booking/swapRefundCap'
+import { fmtCrypto } from './accounting/crypto/cryptoFormat'
 import { gearActivationDocsOk, gearRestoreCheck, bookingDocsStatus, bookingTabs, GEAR_RESTORE_CONFIRM } from './booking/gearBookingActions'
+import { staffErr } from '../lib/staffError'
 
 export default function BookingDetail() {
   const debugMode = useDebugMode()
@@ -48,6 +61,7 @@ export default function BookingDetail() {
   const [cancelReason, setCancelReason] = useState('')
   const [cancelReasonCustom, setCancelReasonCustom] = useState('')
   const [showModifyModal, setShowModifyModal] = useState(false)
+  const [plainModify, setPlainModify] = useState(false)   // výpůjčka z předplatného: běžná úprava (místo / doprava / výbava)
   const [promoUsage, setPromoUsage] = useState([])
   const [voucherUsed, setVoucherUsed] = useState(null)
   const [hasCreditNote, setHasCreditNote] = useState(false)
@@ -56,6 +70,7 @@ export default function BookingDetail() {
   const [extendedBy, setExtendedBy] = useState([])
   // Indikátor „zákazník má nainstalovanou appku" (app_installations, aktivní do 30 dní)
   const [appInstall, setAppInstall] = useState(null)
+  const cryptoRefunds = useBookingCryptoRefunds(id, creditNotes)
 
   useEffect(() => {
     const uid = booking?.user_id
@@ -353,6 +368,12 @@ export default function BookingDetail() {
         setError('Rezervaci nelze obnovit — termín zapůjčení je v minulosti.')
         setConfirm(null); setSaving(false); return
       }
+      // Výpůjčka z předplatného (P11a 2.10): obnovení obchází pravidla tarifu → jen vědomě s důvodem (audit)
+      let subOverrideNote = null
+      if (booking.subscription_id) {
+        subOverrideNote = window.prompt('Výpůjčka z předplatného — obnovení ve Velínu NEkontroluje pravidla tarifu (pauza, počet, platnost). Zákazník si ji může obnovit sám (s kontrolou), nebo vytvořte novou. Pro vědomé přebití napište důvod:')
+        if (!subOverrideNote || !subOverrideNote.trim()) { setConfirm(null); setSaving(false); return }
+      }
       // Výpůjčka výbavy nemá motorku (moto_id NULL → dotaz níže by spadl na 22P02): místo kolize
       // motorky se ověří otevření pobočky (chyba) a volná výbava na skladu (varování, obsluha rozhodne).
       if (isGearBooking(booking)) {
@@ -397,7 +418,7 @@ export default function BookingDetail() {
         supabase.from('bookings').update(update).eq('id', id)
       , { booking_id: id })
       if (res?.error) { setError(res.error.message); setConfirm(null); setSaving(false); return }
-      await logAudit('booking_restored', { booking_id: id, restored_to: 'pending/unpaid' })
+      await logAudit('booking_restored', { booking_id: id, restored_to: 'pending/unpaid', ...(subOverrideNote ? { subscription_override: subOverrideNote.trim() } : {}) })
       setConfirm(null)
       await loadBooking()
     } catch (e) { setError(e.message) }
@@ -412,7 +433,8 @@ export default function BookingDetail() {
     setSaving(true); setError(null)
     try {
       const cn = creditNotes.find(c => !c.stripe_refund_id)
-      const amount = cn ? Math.abs(Number(cn.total) || 0) : null
+      // část dobropisu vracená kryptoměnou se převodem neposílá (bez krypto vratek = celý dobropis jako dosud)
+      const amount = cn ? bankRemainderOfCreditNote(cn, cryptoRefunds.rows) : null
       // Částečná vratka (živé dobropisy — karta i převod — < celková cena) → 'partial_refund', plná → 'refunded' (i4).
       // i5r2: živá rezervace vždy 'partial_refund'; zrušená porovnává se zaplacenými doklady (DP), bez nich s cenou.
       // i6r1 (W3): dobropisy, DP i stav znovu z DB a zápis jen nad přečteným stavem (ne seznam z načtení stránky).
@@ -441,10 +463,15 @@ export default function BookingDetail() {
       // (dobropisy storna) — zaplaceno 3 000, zadáno 2 000, už odešlo 1 000 → odejde 1 000. Server navíc vrací
       // nejvýš dosud nevrácenou část platby.
       const paidDocs = await livePaidDocsCzk(supabase, id)
-      const cap = paidDocs != null && paidDocs > 0 ? Math.round(paidDocs) : total
-      const target = Math.min(cap, Math.max(0, Math.round(Number(refund?.amount) || 0)))
+      let cap = paidDocs != null && paidDocs > 0 ? Math.round(paidDocs) : total
       const done = await cancelRefundedSoFarCzk(supabase, id)
       if (done == null) { setError('Dosavadní vratky k tomuto stornu se nepodařilo načíst — zkuste to znovu.'); setSaving(false); return }
+      // Výměna motorky: platby celého pronájmu jsou na této části — strop jako server (process-refund/chain.ts):
+      // nejvýš to, co nedrží navazující části. Mimo řetěz null = beze změny.
+      const chainCap = await loadChainRefundCap(id)
+      if (chainCap?.limited) cap = Math.min(cap, done + chainCap.remaining)
+      const target = Math.min(cap, Math.max(0, Math.round(Number(refund?.amount) || 0)))
+      let chainNote = null
       // Už vrácené vzít zpět nejde: záznam storna nese skutečný součet vratek storna.
       let amt = Math.max(target, done)
       const delta = target - done
@@ -452,7 +479,8 @@ export default function BookingDetail() {
       // 1) Vratka/dobropis přes process-refund (idempotentní) — jen ROZDÍL. Opakované potvrzení téže
       //    celkové částky (rozdíl 0) nic znovu nevrací ani nevystaví další dobropis.
       if (delta > 0) {
-        const full = target >= cap && done === 0
+        // u výměny motorky vždy s částkou — „celý zůstatek“ by na serveru mohl být víc, než obsluha v dialogu viděla
+        const full = target >= cap && done === 0 && !chainCap?.limited
         // cancel_total: server pozná duplicitu podle součtu vratek storna (ne podle stejné částky) a rozdíl
         // ořízne, aby celkem nepřekročil zadanou částku.
         const res = await debugAction('booking.refund_confirm.process', 'BookingDetail', () =>
@@ -460,11 +488,23 @@ export default function BookingDetail() {
             body: { booking_id: id, reason: 'cancellation', ...(full ? {} : { amount: delta, cancel_total: target }) },
           })
         , { booking_id: id, amount: delta, target })
-        if (res?.error) { setError('Vratka selhala: ' + await edgeErrorDetail(res.error)); setSaving(false); return }
-        if (res?.data && res.data.success === false) { setError('Vratka selhala: ' + (res.data.error || res.data.code || 'neznámá chyba')); setSaving(false); return }
+        if (res?.error) {
+          const detail = await edgeErrorDetail(res.error)
+          setError(isChainReserved(detail) ? CHAIN_RESERVED_TEXT : 'Vratka selhala: ' + detail); setSaving(false); return
+        }
+        if (res?.data && res.data.success === false) {
+          setError(res.data.code === 'chain_reserved' ? CHAIN_RESERVED_TEXT : 'Vratka selhala: ' + staffErr(res.data)); setSaving(false); return
+        }
         // Skutečně vrácený součet k tomuto stornu ze Stripe (cancel_refunded_total) má přednost.
         const sum = Math.round(Number(res?.data?.cancel_refunded_total))
         if (Number.isFinite(sum) && sum > 0) amt = Math.min(cap, sum)
+        // Výměna motorky: server vratku zkrátil (část plateb kryje navazující část) → záznam storna, mail i hláška
+        // nesou skutečně vrácenou částku, ne zadanou.
+        const got = Math.round(Number(res?.data?.amount_refunded ?? res?.data?.amount))
+        if (chainCap && Number.isFinite(got) && got >= 0 && got < delta) {
+          if (!(Number.isFinite(sum) && sum > 0)) amt = done + got
+          chainNote = `Vratka byla zkrácena: místo ${delta.toLocaleString('cs-CZ')} Kč se vrací ${got.toLocaleString('cs-CZ')} Kč — po výměně motorky kryje zbytek plateb navazující část pronájmu. Má-li zákazník dostat víc, stornujte nebo upravte i navazující část.`
+        }
       }
       const pct = total > 0 ? Math.round(amt / total * 100) : 0
 
@@ -514,8 +554,8 @@ export default function BookingDetail() {
           },
         })
       , { booking_id: id, amount: amt, percent: pct })
-      if (mailRes?.error) setError('Vratka zpracována, ale odeslání emailu selhalo: ' + await edgeErrorDetail(mailRes.error))
-      else await supabase.from('bookings').update({ cancellation_notified: true }).eq('id', id)
+      if (mailRes?.error) setError((chainNote ? chainNote + ' ' : '') + 'Vratka zpracována, ale odeslání emailu selhalo: ' + await edgeErrorDetail(mailRes.error))
+      else { await supabase.from('bookings').update({ cancellation_notified: true }).eq('id', id); if (chainNote) setError(chainNote) }
 
       await logAudit('booking_refund_confirmed', { booking_id: id, amount: amt, percent: pct })
       setShowRefundModal(false)
@@ -536,7 +576,7 @@ export default function BookingDetail() {
         })
       , { booking_id: id, method: payment.method })
       if (res?.error) { setError(res.error.message); setSaving(false); return }
-      if (res?.data && res.data.success === false) { setError(res.data.error || 'Potvrzení doplatku selhalo'); setSaving(false); return }
+      if (res?.data && res.data.success === false) { setError(staffErr(res.data, 'Potvrzení doplatku selhalo')); setSaving(false); return }
       await logAudit('booking_surcharge_confirmed', {
         booking_id: id, amount: res?.data?.amount, method: payment.method,
         vs: payment.vs, paid_date: payment.paid_date, transaction_ref: payment.transaction_ref,
@@ -565,7 +605,7 @@ export default function BookingDetail() {
         supabase.rpc('confirm_payment', { p_booking_id: id, p_method: payment.method })
       , { booking_id: id, method: payment.method })
       if (cp?.error) { setError(cp.error.message); setSaving(false); return }
-      if (cp?.data && cp.data.success === false) { setError(cp.data.error || 'Potvrzení platby selhalo'); setSaving(false); return }
+      if (cp?.data && cp.data.success === false) { setError(staffErr(cp.data, 'Potvrzení platby selhalo')); setSaving(false); return }
 
       // 3) Cílový stav (stejná logika jako confirm_payment): dnes a dříve → active, jinak reserved.
       const today = new Date().toISOString().slice(0, 10)
@@ -680,8 +720,13 @@ export default function BookingDetail() {
   // i4: i vedle vratky kartou (doplatek převodem u kartové rezervace) — manualRefundState.js
   const manualRefundCn = manualRefundOpen(booking, creditNotes)
   const manualRefundDue = manualRefundCn ? Math.abs(Number(manualRefundCn.total) || 0) : 0
-  const actionsWithRefund = manualRefundDue > 0
-    ? [{ label: `Vratka odeslána (${manualRefundDue.toLocaleString('cs-CZ')} Kč)`, status: 'confirm_manual_refund', green: true, refund: true }, ...actionsWithPayment]
+  // Dobropis vyřizovaný krypto vratkou: místo „VRÁTIT NA ÚČET“ / „Vratka odeslána“ (převod) karta Vratka kryptoměnou.
+  const cryptoCnRefund = cryptoRefundOfCreditNote(manualRefundCn, cryptoRefunds.rows)
+  // Kryptem jde vrátit jen to, co kryptem přišlo — zbytek dobropisu (nad krypto vratky) se dál vrací převodem na účet.
+  const bankRefundDue = cryptoCnRefund ? bankRemainderOfCreditNote(manualRefundCn, cryptoRefunds.rows) : manualRefundDue
+  const openCryptoRefunds = cryptoRefunds.rows.filter(f => ['awaiting_address', 'ready'].includes(f.status))
+  const actionsWithRefund = bankRefundDue > 0
+    ? [{ label: `Vratka odeslána (${bankRefundDue.toLocaleString('cs-CZ')} Kč)`, status: 'confirm_manual_refund', green: true, refund: true }, ...actionsWithPayment]
     : actionsWithPayment
   // „Potvrdit vrácení" u ZRUŠENÉ rezervace čekající na vrácení / částečně
   // vrácené (vedle „Obnovit") — otevře modal s volbou výše vratky v % / Kč
@@ -746,11 +791,18 @@ export default function BookingDetail() {
             DOPLATEK — ČEKÁ · {surchargeDue.toLocaleString('cs-CZ')} Kč{booking.mod_surcharge_vs ? ` · VS ${booking.mod_surcharge_vs}` : ''}
           </span>
         )}
-        {manualRefundDue > 0 && (
+        {openCryptoRefunds.map(f => (
+          <span key={f.id} className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase"
+            style={{ padding: '3px 8px', background: '#dc2626', color: '#fff' }}
+            title="Platba kryptoměnou — vratku pošli ručně ze své peněženky ve stejné minci na adresu od zákazníka a potvrď ji v kartě Vratka kryptoměnou níže (s ID transakce)">
+            {f.due_at && Date.parse(f.due_at) < Date.now() ? '! ' : ''}VRÁTIT KRYPTEM · {fmtCrypto(f.amount_crypto, f.asset)}
+          </span>
+        ))}
+        {bankRefundDue > 0 && (
           <span className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase"
             style={{ padding: '3px 8px', background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5' }}
             title={`Rezervace bez Stripe platby — vratku z úpravy/storna pošli ručně PŘEVODEM na účet zákazníka (do 14 dnů) a potvrď tlačítkem Vratka odeslána. Dobropis ${manualRefundCn?.number || ''}`}>
-            VRÁTIT NA ÚČET · {manualRefundDue.toLocaleString('cs-CZ')} Kč
+            VRÁTIT NA ÚČET · {bankRefundDue.toLocaleString('cs-CZ')} Kč
           </span>
         )}
         {booking.pay_channel === 'qr' && booking.payment_status !== 'paid' && (
@@ -760,6 +812,7 @@ export default function BookingDetail() {
             QR/PŘEVOD — ČEKÁ{booking.payment_vs ? ` · VS ${booking.payment_vs}` : ''}
           </span>
         )}
+        <SubscriptionTag b={booking} className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase px-2 py-0.5" />
         {hasCreditNote && (
           <span className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase"
             style={{ padding: '3px 8px', background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5' }}>
@@ -768,6 +821,7 @@ export default function BookingDetail() {
         )}
         <span className="text-sm" style={{ color: '#1a2e22' }}>Vytvořena: {booking.created_at ? new Date(booking.created_at).toLocaleString('cs-CZ') : '—'}</span>
       </div>
+      <SwapChainLine booking={booking} />
       <div className="flex gap-2 mb-5 flex-wrap">
         {bookingTabs(TABS, booking).map(t => (
           <button key={t} onClick={() => setTab(t)} className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
@@ -785,11 +839,17 @@ export default function BookingDetail() {
         {error && <div style={{ color: '#dc2626' }}>ERROR: {error}</div>}
       </div>
       )}
+      {tab === 'Detail' && cryptoRefunds.rows.map(f => (
+        <CryptoRefundCard key={f.id} refund={f} onChanged={() => { loadBooking(); cryptoRefunds.reload(); refreshOpenRefunds() }} />
+      ))}
       {tab === 'Detail' && <BookingDamagePanel booking={booking} onSaved={loadBooking} />}
-      {tab === 'Detail' && <DetailTab booking={booking} set={set} error={error} saving={saving} actions={actionsAll} onAction={handleAction} navigate={navigate} promoUsage={promoUsage} voucherUsed={voucherUsed} onModify={() => setShowModifyModal(true)} />}
+      {tab === 'Detail' && <DetailTab booking={booking} set={set} error={humanizeSubError(error)} saving={saving} actions={actionsAll} onAction={handleAction} navigate={navigate} promoUsage={promoUsage} voucherUsed={voucherUsed} onModify={() => setShowModifyModal(true)} />}
+      {tab === 'Detail' && <BookingSubscriptionCard booking={booking} />}
       {showModifyModal && booking && (isGearBooking(booking)
         ? <GearModifyModal booking={booking} onClose={() => setShowModifyModal(false)} onSaved={() => { setShowModifyModal(false); loadBooking() }} />
-        : <BookingModifyModal booking={booking} onClose={() => setShowModifyModal(false)} onSaved={() => { setShowModifyModal(false); loadBooking() }} />)}
+        : booking.subscription_id && !plainModify
+          ? <SubBookingChangeModal booking={booking} onClose={() => setShowModifyModal(false)} onSaved={() => { setShowModifyModal(false); loadBooking() }} onPlain={() => setPlainModify(true)} />
+          : <BookingModifyModal booking={booking} onClose={() => { setShowModifyModal(false); setPlainModify(false) }} onSaved={() => { setShowModifyModal(false); setPlainModify(false); loadBooking() }} />)}
       {tab === 'Mapa a poloha' && <BookingLiveMap bookingId={id} booking={booking} />}
       {tab === 'Kalendář motorky' && booking.motorcycles?.id && <BookingsCalendar motoId={booking.motorcycles.id} />}
       {tab === 'Dokumenty' && <BookingDocumentsTab bookingId={id} userId={booking?.user_id} />}
@@ -805,10 +865,10 @@ export default function BookingDetail() {
         danger={confirm.danger}
         onConfirm={() => confirm.refund ? confirmManualRefundSent() : confirm.restore ? handleRestore() : changeStatus(confirm.status)}
         onCancel={() => setConfirm(null)} />}
-      <BookingCancelModal open={showCancelModal} onClose={() => setShowCancelModal(false)} cancelReason={cancelReason} setCancelReason={setCancelReason} cancelReasonCustom={cancelReasonCustom} setCancelReasonCustom={setCancelReasonCustom} onCancel={handleCancel} saving={saving} error={error}
+      <BookingCancelModal open={showCancelModal} onClose={() => setShowCancelModal(false)} cancelReason={cancelReason} setCancelReason={setCancelReason} cancelReasonCustom={cancelReasonCustom} setCancelReasonCustom={setCancelReasonCustom} onCancel={handleCancel} saving={saving} error={error} bookingId={booking.id}
         paid={paidForRefund(booking.payment_status)} totalPrice={booking.total_price} />
       <RefundConfirmModal open={showRefundModal} onClose={() => { setShowRefundModal(false); setError(null) }}
-        totalPrice={booking.total_price} defaultAmount={manualRefundDue > 0 && !booking.stripe_refund_id ? manualRefundDue : booking.total_price}
+        bookingId={booking.id} totalPrice={booking.total_price} defaultAmount={manualRefundDue > 0 && !booking.stripe_refund_id ? manualRefundDue : booking.total_price}
         saving={saving} error={error} onConfirm={confirmCancelledRefund} />
       <PaymentConfirmModal open={showPaymentModal} onClose={() => { setShowPaymentModal(false); setSurchargeMode(false); setError(null) }}
         onConfirm={surchargeMode ? confirmSurchargePayment : confirmManualPayment} saving={saving} error={error}

@@ -10,9 +10,9 @@
 export const VELIN_SECTIONS = [
   { id: 'dashboard', path: '/', label: 'Velín', icon: '⚡' },
   { id: 'fleet', path: '/flotila', label: 'Flotila', icon: '🏍️' },
-  { id: 'bookings', path: '/rezervace', label: 'Rezervace', icon: '📅' },
+  { id: 'bookings', path: '/rezervace', label: 'Rezervace', icon: '📅', badgeKey: 'refunds' },   // nevyřízené vratky (admin_open_refunds)
   { id: 'customers', path: '/zakaznici', label: 'Zákazníci', icon: '👥' },
-  { id: 'finance', path: '/finance', label: 'Finance', icon: '💰', badgeKey: 'bank' },   // bankovní pohyby k vyřešení (Finance → Banka)
+  { id: 'finance', path: '/finance', label: 'Finance', icon: '💰', badgeKey: 'bank' },   // bankovní pohyby + krypto platby k vyřešení (Finance → Banka / Krypto)
   { id: 'documents', path: '/dokumenty', label: 'Dokumenty', icon: '📄' },
   { id: 'branches', path: '/pobocky', label: 'Pobočky', icon: '🏢', badgeKey: 'kiosk' },   // poplach samoobsluhy (kiosk_alerts)
   { id: 'logistics', path: '/logistika', label: 'Logistika zboží', icon: '📦', badgeKey: 'gear', extraPaths: ['/sklady'] },
@@ -23,6 +23,8 @@ export const VELIN_SECTIONS = [
   { id: 'analyza', path: '/analyza', label: 'Analýza', icon: '🧠' },
   { id: 'discount-codes', path: '/slevove-kody', label: 'Slevové kódy', icon: '🏷️' },
   { id: 'eshop', path: '/e-shop', label: 'E-shop', icon: '🛒' },
+  // Předplatné (P3 §3): v menu jen když je nasazené SQL (Sidebar → subscriptionProbe), jinak skryté
+  { id: 'subscriptions', path: '/predplatne', label: 'Předplatné', icon: '🎫', needsSql: 'subscriptions', badgeKey: 'subRefunds' },   // vratky předplatného k odeslání (admin_open_refunds)
   { id: 'government', path: '/statni-sprava', label: 'Státní správa', icon: '🏛️' },
   { id: 'ai', path: '/ai-copilot', label: 'AI Copilot', icon: '🤖' },
   { id: 'orchestrator', path: '/orchestrator', label: 'AI Ředitel', icon: '👔' },

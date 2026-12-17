@@ -120,8 +120,15 @@ export default function TranslateEverythingButton() {
     for (const ph of dbPhases) {
       setPhase(ph.key)
       try {
-        const { data, error } = await supabase.from(ph.key).select(ph.selectColumns)
-        if (error) throw error
+        // po stránkách — jediný select by se u větší tabulky uťal na řádkovém stropu PostgREST (1000)
+        // a část řádků (např. nově upravené texty webu) by se nikdy nepřeložila
+        const data = []
+        for (let from = 0; ; from += 1000) {
+          const { data: part, error } = await supabase.from(ph.key).select(ph.selectColumns).order('id').range(from, from + 999)
+          if (error) throw error
+          data.push(...(part || []))
+          if (!part || part.length < 1000) break
+        }
         const rows = ph.filter ? (data || []).filter(ph.filter) : (data || [])
         const candidates = rowsNeedingTranslation(ph.key, rows, force)
         setProgress({ done: 0, total: candidates.length, current: '' })

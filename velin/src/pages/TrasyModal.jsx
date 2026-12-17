@@ -7,6 +7,7 @@ import ImageUploader from '../components/ui/ImageUploader'
 import { FormField } from './BranchHelpers'
 import { autoTranslateRow } from '../lib/autoTranslate'
 import TrasyMapPicker from './TrasyMapPicker'
+import { staffErr } from '../lib/staffError'
 import { decodeRouteCoords, getRcFromUrl, extractRouteGeometry,
   extractMapUrl, decodeGoogleRouteCoords, isGoogleShareLink } from '../lib/mapyRoute'
 
@@ -263,7 +264,7 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
       })
       const d = await res.json().catch(() => ({}))
       if (!res.ok || !d?.success) {
-        throw new Error(d?.error || `Rozbalení odkazu selhalo (HTTP ${res.status}).`)
+        throw new Error(staffErr(d, `Rozbalení odkazu selhalo (HTTP ${res.status}).`))
       }
       const pts = Array.isArray(d.waypoints) && d.waypoints.length
         ? d.waypoints

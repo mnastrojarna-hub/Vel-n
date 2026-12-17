@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import Modal from '../components/ui/Modal'
 import Button from '../components/ui/Button'
+import { subscriptionBlocksDelete } from './subscriptions/subscriptionApi'
+import { staffErr } from '../lib/staffError'
 
 export default function CustomersBulkActionsModal({ open, onClose, selectedCustomers, onUpdated }) {
   const [busy, setBusy] = useState(false)
@@ -103,6 +105,8 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
       // kaskádou profiles) — stejně jako single-delete v CustomerDetail.jsx.
       const failed = []
       for (const c of selectedCustomers) {
+        // předplatné (běžící / dluh / nevyplacená vratka) smazání blokuje — zjistit dřív, než se smažou doklady ze Storage
+        if (await subscriptionBlocksDelete(c.id)) { failed.push(`${c.email || c.full_name || c.id}: běžící předplatné, pohledávka nebo nevyplacená vratka — vyřešte v sekci Předplatné`); continue }
         // Naskenované doklady ze Storage (documents/<id>/) — DB řádky padnou kaskádou.
         try {
           const list = await supabase.storage.from('documents').list(c.id)
@@ -119,7 +123,8 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
           const e = data.error
           failed.push(`${who}: ${e === 'active_bookings'
             ? `aktivní/čekající rezervace (${data.count ?? '?'})`
-            : e === 'not_authorized' ? 'nemáte oprávnění' : e}`)
+            : e === 'not_authorized' ? 'nemáte oprávnění'
+              : e === 'active_subscription' ? 'běžící předplatné, pohledávka nebo nevyplacená vratka — vyřešte v sekci Předplatné' : staffErr(data)}`)
         }
       }
       await logAudit('customer_bulk_deleted', { count, ids, failed_count: failed.length, failed })

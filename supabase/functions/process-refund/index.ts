@@ -4,10 +4,11 @@
 // Body: { booking_id?, order_id?, amount?, reason? }
 // If amount is omitted, full refund is issued.
 
+import { loadSubBooking, manualCapCzk, SUB_NOTHING_PAID, subCreditNoteSuffix, subscriptionFloorCzk, subscriptionNothingPaid } from './sub-floor.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import Stripe from 'https://esm.sh/stripe@14'
 import { authClassify, forbidden } from '../_shared/auth.ts'
-import { refundRemainder, mainSource, refundedStatus, customerCapHaleru, staffFullBalanceHaleru, otherRefundableIntents, CUSTOMER_SHORT_TOLERANCE_HALERU, type ExtraRefund, type OtherIntentsStripe } from './other-intents.ts'
+import { refundRemainder, mainSource, refundedStatus, customerCapHaleru, partBalanceHaleru, staffFullBalanceHaleru, otherRefundableIntents, CUSTOMER_SHORT_TOLERANCE_HALERU, type ExtraRefund, type OtherIntentsStripe } from './other-intents.ts'
 import { reconcileCreditNote, remainderForMainHaleru } from './credit-note-sync.ts'
 import { isRecoveryOnlyReason, WEBHOOK_REFUND_RECOVERY_REASON } from '../_shared/refund-recovery.ts'
 // Výpůjčka výbavy (2026-10-23): text dobropisu „výpůjčka výbavy“ + spodní mez ceny výbavy (gear.ts).
@@ -19,7 +20,7 @@ import type { Company } from '../_shared/company.ts'
 import { acquireCancelLock, cancelBusy, hasLiveManualCreditNote, cancelToken, cancelTargetHaleru, cancellationRefundedHaleru, duplicateAdminRefunds, logicalRefundHaleru, openCancelMains, priorCancellationRefunds, releaseCancelLock, respondExistingCancelRefund, type CancelLock, type StripeRefundLike } from './cancel-once.ts'
 // Sloučení hotfixu s vratkou z více plateb (dev f1–f3, 2026-11-05): kontrola nad vratkami VŠECH plateb
 // rezervace + dovrácení zbytku téhož storna po pádu (cancel-once-pool.ts).
-import { cancellationRefundPool, closeStaleCancelMains, completeCancelRemainder, type PoolStripe } from './cancel-once-pool.ts'
+import { cancellationRefundPool, closeStaleCancelMains, completeCancelRemainder, recoveryRefundDead, type PoolStripe } from './cancel-once-pool.ts'
 // Oprava i3 (2026-11-07): dlužná částka dle dokladů jako DB trigger _cap_refund_to_paid, převodem placená část (doc-owed.ts).
 import { bankPaidCzk, docSums, docsOwedCzk, shopPartHaleru, stripeRefundsWithoutCnHaleru } from './doc-owed.ts'
 // Oprava i4 (2026-11-07): idempotency klíč vratky po SELHANÉ vratce nový (Stripe by přehrál selhanou) — retry-key.ts
@@ -30,6 +31,11 @@ import { orphanCoverHaleru, respondOrphanCancelRefund } from './cancel-orphans.t
 import { NO_RETRY, respondRetryCovered, retriedLogicalRefund, type RetriedRefund } from './retry-of.ts'
 import { refundedStatusMismatch } from './refunded-check.ts' // i6r1 (W3): 'refunded' ověřit proti vratkám storna
 import { paymentCurrencyOk } from '../_shared/currency.ts'
+import { customerManualCapCzk } from './manual-cap.ts'
+import { withReasons } from '../_shared/reasons/response.ts'
+import { chainAdjHaleru, chainHeldText, staffChainCapHaleru, type ChainAdj, type ChainHeld } from './chain.ts' // strop vratky přes řetěz výměny motorky
+// Krypto platby (K1 §6–7, SQL 20261214b4): ruční vratka ve stejné minci místo převodu; bez SQL nečinné (crypto-refund.ts)
+import { cryptoCapacityCzk, cryptoCreditNoteLine, cryptoOrderRefund, cryptoRefundSource, openCryptoRefund } from './crypto-refund.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -74,6 +80,7 @@ function reasonTextFor(reason: string | undefined | null): string {
     case 'edit': return 'Úprava rezervace'
     case 'duplicate': return 'Duplicitní platba'
     case 'paid_change_failed': return 'Vrácení doplatku – úpravu rezervace nešlo zapsat'
+    case 'subscription_late_payment': return 'Vrácení pozdní platby – výpůjčku z předplatného nešlo obnovit'
     default: return 'Vrácení platby zákazníkovi'
   }
 }
@@ -97,12 +104,14 @@ function renderCreditNoteHtml(opts: {
   customer: { full_name?: string; email?: string; phone?: string; street?: string; city?: string; zip?: string; ico?: string; dic?: string; company?: string | null; company_address?: string | null };
   originalInvoiceNumber?: string | null; stripeRefundId: string | null;
   cardBrand?: string | null; cardLast4?: string | null; manual?: boolean;
+  /** text způsobu vrácení u ruční vratky (krypto: cryptoCreditNoteLine); bez něj převod na účet */
+  manualLine?: string | null;
   /** vystavitel = vystavitel opravovaného dokladu (credit-note-issuer.ts); bez něj aktuální provozovatel */
   issuer?: Company | null;
 }): string {
   const c = opts.customer || {}
   const cardLine = opts.manual
-    ? 'Částka bude vrácena PŘEVODEM NA ÚČET do 14 dnů.'
+    ? (opts.manualLine || 'Částka bude vrácena PŘEVODEM NA ÚČET do 14 dnů.')
     : opts.cardLast4
       ? `Refund proběhl na kartu ${(opts.cardBrand || 'CARD').toUpperCase()} **** ${opts.cardLast4}.`
       : 'Refund proběhl na původní platební kartu.'
@@ -357,7 +366,7 @@ async function createCreditNoteForExistingRefund(
       type: 'credit_note',
       customer_id: bkRow.user_id,
       booking_id: bookingId,
-      items: [{ description: `Dobropis – ${reasonText} (${motoModel})`, qty: 1, unit_price: -refundedAmountCZK }],
+      items: [{ description: `Dobropis – ${reasonText} (${motoModel})${await subCreditNoteSuffix(supabase, bookingId)}`, qty: 1, unit_price: -refundedAmountCZK }],
       subtotal: -refundedAmountCZK,
       tax_amount: 0,
       total: -refundedAmountCZK,
@@ -663,32 +672,9 @@ ${vsOut ? `<vs>${vsOut}</vs>\n` : ''}<date>${today}</date>
 // (other-intents.ts — od opravy f2 2026-10-22 jen platby V CENĚ rezervace, tentýž
 // výběr, ze kterého hlavní vratka i zbytek vrací). Převod / QR: níže.
 
-/** Převod / QR: příchozí platby rezervace (fio_transactions dle booking_id nebo VS)
- *  − ruční dobropisy − total_price; Kč. Chyba = 0 (fail closed → vyřídí obsluha). */
-async function customerManualCapCzk(supabase: any, bookingId: string, totalPrice: number): Promise<number> {
-  try {
-    const { data: bk } = await supabase.from('bookings')
-      .select('payment_vs, mod_surcharge_vs').eq('id', bookingId).maybeSingle()
-    const rows = new Map<string, number>()
-    const { data: byId, error: e1 } = await supabase.from('fio_transactions')
-      .select('fio_id, amount').eq('booking_id', bookingId).gt('amount', 0)
-    if (e1) return 0
-    for (const r of byId || []) rows.set(String(r.fio_id), Number(r.amount) || 0)
-    const vses = [bk?.payment_vs, bk?.mod_surcharge_vs].filter(Boolean).map(String)
-    if (vses.length) {
-      const { data: byVs } = await supabase.from('fio_transactions')
-        .select('fio_id, amount').in('vs', vses).gt('amount', 0)
-      for (const r of byVs || []) rows.set(String(r.fio_id), Number(r.amount) || 0)
-    }
-    const paid = [...rows.values()].reduce((s, v) => s + v, 0)
-    const { data: cns, error: e2 } = await supabase.from('invoices').select('total')
-      .eq('booking_id', bookingId).eq('type', 'credit_note').neq('status', 'cancelled')
-      .is('stripe_refund_id', null)
-    if (e2) return 0
-    const refunded = (cns || []).reduce((s: number, c: any) => s + Math.abs(Number(c.total) || 0), 0)
-    return Math.max(0, Math.round((paid - refunded - (Number(totalPrice) || 0)) * 100) / 100)
-  } catch { return 0 }
-}
+/** Oprava stropu vratky za ostatní části řetězu výměny motorky (chain.ts): jejich peníze − co si drží. Mimo řetěz 0. */
+const bookingChainAdj = (supabase: any, bookingId: string): Promise<ChainAdj> => chainAdjHaleru(supabase, bookingId,
+  (p) => partBalanceHaleru(stripe as unknown as OtherIntentsStripe, supabase, { bookingId: p.id, storedPiId: p.stripe_payment_intent_id }))
 
 /** Spodní věrohodná mez ceny rezervace (Kč) ze serverového ceníku; null = nelze ověřit. */
 async function customerPriceFloorCzk(supabase: any, bookingId: string): Promise<number | null> {
@@ -698,6 +684,9 @@ async function customerPriceFloorCzk(supabase: any, bookingId: string): Promise<
     // Výpůjčka výbavy (2026-10-23): mez z ceny výbavy × dny (gear.ts) — bez motorky dřív null = vždy obsluha.
     const gearBk = bk && !bk.moto_id ? await loadGearRefundRow(supabase, bookingId) : null
     if (gearBk) return await gearPriceFloorCzk(supabase, gearBk, bookingId)
+    // Výpůjčka z předplatného: nájem 0 Kč → mez = zaplacené dny navíc (sub-floor.ts)
+    const subFloor = subscriptionFloorCzk(await loadSubBooking(supabase, bookingId))
+    if (subFloor != null) return subFloor
     if (!bk?.moto_id || !bk?.start_date || !bk?.end_date) return null
     const s = String(bk.start_date).slice(0, 10), e = String(bk.end_date).slice(0, 10)
     const { data: sum, error } = await supabase.rpc('_moto_dayprice_sum', { p_moto_id: bk.moto_id, p_start: s, p_end: e })
@@ -781,7 +770,9 @@ async function cancelDuplicateCreditNote(supabase: any, a: { cnId: string; cnNum
  *  druhá vratka je po právu (dřív tiše přeskočena s odpovědí „success“). Ověřený přeplatek jako customerCapHaleru
  *  (Σ platby Stripe v ceně − vrácené − total_price), u ručně placených customerManualCapCzk; null = nelze ověřit. */
 async function verifiedOverpaymentHaleru(supabase: any, bookingId: string, data: any, totalPrice: number): Promise<number | null> {
-  if (isManualPayment(data)) return Math.round((await customerManualCapCzk(supabase, bookingId, totalPrice)) * 100)
+  const ch = await bookingChainAdj(supabase, bookingId)
+  if ('error' in ch) return null
+  if (isManualPayment(data)) return Math.round((await customerManualCapCzk(supabase, bookingId, totalPrice, ch.adjHaleru / 100)) * 100)
   const ois = stripe as unknown as OtherIntentsStripe
   let storedPi: any = null, storedRefunds: any[] | null = null
   if (data.stripe_payment_intent_id) {
@@ -790,7 +781,7 @@ async function verifiedOverpaymentHaleru(supabase: any, bookingId: string, data:
       storedRefunds = (await stripe.refunds.list({ payment_intent: data.stripe_payment_intent_id, limit: 100 })).data
     } catch (e) { console.warn('[process-refund] overpayment: stored PI lookup failed:', (e as Error).message); return null }
   }
-  return await customerCapHaleru(ois, supabase, { bookingId, storedPi, storedRefunds, totalPrice })
+  return await customerCapHaleru(ois, supabase, { bookingId, storedPi, storedRefunds, totalPrice, chainAdjHaleru: ch.adjHaleru })
 }
 
 /** Oprava i2 (2026-11-05): část ceny KARTOVÉ rezervace zaplacená mimo Stripe (doplatek úpravy převodem / QR —
@@ -843,7 +834,9 @@ async function nonStripeOwedHaleru(supabase: any, bookingId: string, stripeBalan
       return 0
     }
     const bank = await bankPaidCzk(supabase, bookingId)
-    if (!bank.rows) {
+    // H6: část zaplacená KRYPTEM (doplatek / část ceny u kartové rezervace) — co z ní ještě jde vrátit; bez krypto SQL 0
+    const cryptoH = Math.round((await cryptoCapacityCzk(supabase, { bookingId })) * 100)
+    if (!bank.rows && cryptoH <= 0) {
       await dlog(bank.modSurchargePaidAt ? 'full_refund_non_stripe_no_bank_evidence' : 'full_refund_docs_gap_unexplained', 'warning', {
         docs_owed_haleru: docH, stripe_balance_haleru: stripeBalanceH, stripe_without_cn_haleru: noCnH, gap_haleru: gapH, mod_surcharge_paid_at: bank.modSurchargePaidAt })
       if (bank.modSurchargePaidAt) {
@@ -851,10 +844,10 @@ async function nonStripeOwedHaleru(supabase: any, bookingId: string, stripeBalan
       }
       return 0
     }
-    const bankH = Math.max(0, Math.round((bank.czk - docs.manualCnCzk) * 100))
+    const bankH = Math.max(0, Math.round(((bank.rows ? bank.czk : 0) - docs.manualCnCzk) * 100)) + Math.max(0, cryptoH)
     const part = Math.min(gapH, bankH)
     await dlog('full_refund_non_stripe_part', 'info', { docs_owed_haleru: docH, stripe_balance_haleru: stripeBalanceH, stripe_without_cn_haleru: noCnH,
-      gap_haleru: gapH, bank_paid_czk: bank.czk, manual_cn_czk: docs.manualCnCzk, non_stripe_haleru: part, mod_surcharge_paid_at: bank.modSurchargePaidAt })
+      gap_haleru: gapH, bank_paid_czk: bank.czk, crypto_refundable_haleru: cryptoH, manual_cn_czk: docs.manualCnCzk, non_stripe_haleru: part, mod_surcharge_paid_at: bank.modSurchargePaidAt })
     if (gapH - part > 100) {
       await staffMail('full_refund_non_stripe_capped_bank_mail', gapH - part,
         `Doložené platby převodem (${bank.czk} Kč − ruční dobropisy ${docs.manualCnCzk} Kč) kryjí jen ${part / 100} Kč — ty se vrací automaticky.`)
@@ -914,6 +907,14 @@ async function manualBookingRefund(
     .eq('id', booking_id).single()
   const totalPrice = Number(bkFull?.total_price || 0)
   let manAmount = Number(amount) > 0 ? Number(amount) : totalPrice
+  // Řetěz výměny motorky (chain.ts): doklady i platby celé rezervace zůstaly na první části → strop části nesmí
+  // zahrnout peníze, které drží ostatní části. Nelze ověřit → nic nevracet (zákazník → obsluha, obsluha → znovu).
+  const chain = await bookingChainAdj(supabase, booking_id)
+  if ('error' in chain) {
+    await dlog('refund_chain_unreadable', 'error', { error: chain.error, manual: true })
+    return customerCap ? await customerRefundNeedsStaff(supabase, booking_id, amount, reason, dlog)
+      : await otherPaymentsUnavailable(supabase, booking_id, amount, reason, dlog, 'chain')
+  }
   // Oprava i2 (2026-11-05): strop = co dle dokladů ještě dlužíme; plný požadavek obsluhy (bez částky) = nejvýš tento
   // zbytek. Dřív jen total_price: po ruční vratce 500 „Potvrdit vrácení“ 100 % vystavilo druhý dobropis (trigger ho
   // ořízl na 2 500, kód to nečetl) a Fio příkaz i odpověď nesly nekrácených 3 000 → přeplatek 500 Kč.
@@ -925,7 +926,11 @@ async function manualBookingRefund(
     let owedDocs: number | null = null
     try { owedDocs = docsOwedCzk(await docSums(supabase, booking_id)) }
     catch (e) { await dlog('manual_refund_docs_unreadable', 'error', { error: (e as Error).message }) }
-    const cap = owedDocs ?? (totalPrice > 0 ? totalPrice : null)
+    let cap = manualCapCzk(owedDocs, totalPrice, !!(await loadSubBooking(supabase, booking_id)))
+    if (owedDocs != null && cap != null && chain.chain && chain.adjHaleru < 0) {
+      cap = staffChainCapHaleru(Math.round(cap * 100), chain) / 100
+      await dlog('manual_refund_chain_cap', 'info', { docs_owed: owedDocs, chain_adj_haleru: chain.adjHaleru, cap, parts: chain.parts })
+    }
     if (cap != null && manAmount > cap + 0.005) {
       await dlog('manual_refund_capped_docs', 'info', { requested: manAmount, docs_owed: owedDocs, cap })
       if (Number(amount) > 0 && !customerCap) {
@@ -946,7 +951,7 @@ async function manualBookingRefund(
   // přeplatek z příchozích plateb < částka). Dvě zkrácení / dvě odebrané položky výbavy za stejnou cenu po sobě mají
   // po druhém snížení ceny přeplatek ≥ částka → druhý dobropis je po právu (dřív tiše přeskočen jako „už vystaveno“).
   let owedCzk: number | null = null
-  const owed = async () => owedCzk ?? (owedCzk = await customerManualCapCzk(supabase, booking_id, totalPrice))
+  const owed = async () => owedCzk ?? (owedCzk = await customerManualCapCzk(supabase, booking_id, totalPrice, chain.adjHaleru / 100))
   let freshManCn: Array<{ id: string; number: string | null; pdf_path: string | null; total: number }> | null = null
   if (manAmount > 0) {
     const { data } = await supabase.from('invoices')
@@ -984,6 +989,8 @@ async function manualBookingRefund(
   }
 
   const reasonText = reasonTextFor(reason)
+  // Platba kryptoměnou (zaplacený crypto_payment_requests): dobropis s textem krypto vratky, místo Fio příkazu crypto_refunds.
+  const cryptoSrc = await cryptoRefundSource(supabase, { bookingId: booking_id }, manAmount)
   // Výpůjčka výbavy (2026-10-23): bez motorky → „výpůjčka výbavy“ (gear) / „motorky“ (gear.ts).
   const motoModel = (bkFull as any)?.motorcycles?.model || await noMotoRefundSubject(supabase, booking_id)
   let refundPercent = totalPrice > 0 ? Math.min(100, Math.round((manAmount / totalPrice) * 100)) : 100
@@ -1008,14 +1015,14 @@ async function manualBookingRefund(
       customer_id: bkFull?.user_id || null,
       booking_id,
       items: [{
-        description: `Dobropis – ${reasonText} (${motoModel})`,
+        description: `Dobropis – ${reasonText} (${motoModel})${await subCreditNoteSuffix(supabase, booking_id)}`,
         qty: 1,
         unit_price: -manAmount,
       }],
       subtotal: -manAmount,
       tax_amount: 0,
       total: -manAmount,
-      notes: `Dobropis k rezervaci. ${refundPercent < 100 ? `Částečný refund ${refundPercent}%.` : 'Plný refund.'} ${reasonText}. MANUÁLNÍ VRATKA — bez Stripe platby, k vrácení převodem na účet do 14 dnů.`,
+      notes: `Dobropis k rezervaci. ${refundPercent < 100 ? `Částečný refund ${refundPercent}%.` : 'Plný refund.'} ${reasonText}. MANUÁLNÍ VRATKA — ${cryptoSrc ? cryptoCreditNoteLine(cryptoSrc) : 'bez Stripe platby, k vrácení převodem na účet do 14 dnů.'}`,
       issue_date: issueDate,
       due_date: issueDate,
       status: 'issued',
@@ -1058,7 +1065,7 @@ async function manualBookingRefund(
       await supabase.from('accounting_entries').insert({
         type: 'expense',
         amount: -manAmount,
-        description: `Dobropis ${cnNumber} – ${reasonText} (manuální vratka na účet)`,
+        description: `Dobropis ${cnNumber} – ${reasonText} (${cryptoSrc ? 'vratka v kryptoměně' : 'manuální vratka na účet'})`,
         category: 'refund',
         date: issueDate,
         booking_id,
@@ -1072,7 +1079,7 @@ async function manualBookingRefund(
           bookingDates: `${fmtDate(String((bkFull as any)?.start_date || ''))} – ${fmtDate(String((bkFull as any)?.end_date || ''))}`,
           customer: cust3,
           originalInvoiceNumber: origInvs?.[0]?.number || null,
-          stripeRefundId: null, manual: true,
+          stripeRefundId: null, manual: true, manualLine: cryptoSrc ? cryptoCreditNoteLine(cryptoSrc) : null,
           issuer: await creditNoteIssuer(supabase, { creditNoteId: cnId, originalInvoiceId: origInvs?.[0]?.id || null }),
         })
         const pdfBytes = await htmlToPdf(html)
@@ -1099,11 +1106,52 @@ async function manualBookingRefund(
       + '<p>Zbytek zkontrolujte a případně vraťte ručně ve Velíně.</p>',
     )
   }
+  // Krypto: vratka VŽDY ručně ve stejné minci (rozhodnutí majitele) — žádný Fio příkaz; zákazník dostane odkaz na adresu.
+  if (cryptoSrc && cnId) {
+    const cr = await openCryptoRefund(supabase, {
+      bookingId: booking_id, creditNoteId: cnId, amountCzk: manAmount,
+      email: (bkFull as any)?.profiles?.email || null, customerId: (bkFull as any)?.user_id || null,
+      targetLabel: `Rezervace #${bookingNum(booking_id)}`, dlog,
+    })
+    if (cr) {
+      await supabase.from('bookings').update({ payment_status: 'refund_pending' }).eq('id', booking_id)
+      // H6: kryptem jde vrátit jen část (zbytek byl zaplacen jinak / kryptem přišlo méně) → zbytek cestou platby převodem:
+      // Fio příkaz jen do doložených příchozích plateb, jinak ruční vratka (Velín ji ukáže se zbývající částkou).
+      const rest = cr.uncovered_czk > 1 ? cr.uncovered_czk : 0
+      let restFio: Awaited<ReturnType<typeof tryFioRefund>> = { sent: false }
+      if (rest > 0) {
+        const bankIn = await bankPaidCzk(supabase, booking_id).catch(() => null)
+        if (bankIn?.rows && bankIn.czk + 1 >= rest) restFio = await tryFioRefund(supabase, booking_id, cnId, cnNumber, rest, reasonText, dlog)
+        await dlog('crypto_refund_capped', 'warning', { amount: manAmount, crypto_czk: cr.covered_czk, uncovered_czk: rest, fio_sent: restFio.sent, credit_note_id: cnId })
+        if (!restFio.sent) {
+          await opsMailOnce(supabase, booking_id, 'crypto_refund_capped_mail',
+            `⚠️ Vratka #${bookingNum(booking_id)}: ${rest} Kč nejde vrátit kryptoměnou — vraťte ručně`,
+            `<p>Rezervace <strong>#${bookingNum(booking_id)}</strong>: dobropis ${cnNumber || '—'} je na <strong>${manAmount} Kč</strong>, kryptoměnou ale přišlo (a zbývá k vrácení) jen <strong>${cr.covered_czk} Kč</strong>. `
+            + `Ta část se vrací v kryptoměně (zákazník dostal odkaz na zadání adresy). Zbylých <strong>${rest} Kč</strong> vraťte ručně převodem — ve Velíně zůstává mezi otevřenými vratkami.</p>`,
+            { amount: manAmount, crypto_czk: cr.covered_czk, uncovered_czk: rest, credit_note_id: cnId })
+        }
+      }
+      return new Response(
+        JSON.stringify({
+          success: true, manual: true, crypto: true, code: 'manual_refund_pending',
+          amount: manAmount, credit_note_id: cnId, credit_note_pdf_path: cnPdfPath, partial,
+          crypto_refund_id: cr.id, asset: cr.asset, amount_crypto: cr.amount_crypto,
+          ...(rest > 0 ? { capped: true, uncovered_czk: rest, crypto_amount_czk: cr.covered_czk, fio_sent: restFio.sent, fio_instruction_id: restFio.instructionId || null } : {}),
+        }),
+        { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } }
+      )
+    }
+    await opsMailOnce(supabase, booking_id, 'crypto_refund_open_failed_mail',
+      `⚠️ Krypto vratku #${bookingNum(booking_id)} se nepodařilo založit`,
+      `<p>Rezervace <strong>#${bookingNum(booking_id)}</strong> byla placena kryptoměnou; dobropis ${cnNumber || '—'} na <strong>${manAmount} Kč</strong> je vystavený, `
+      + 'ale vratku v kryptoměně se nepodařilo založit (nic dalšího k vrácení z přijatých mincí / chyba databáze). Vyřešte ji ručně (Finance → Krypto).</p>',
+      { amount: manAmount, credit_note_id: cnId })
+  }
   // AUTOMATICKÁ VRATKA PŘES FIO API (parita se Stripe): platba přijatá na Fio
   // účet se vrací platebním příkazem na protiúčet, ze kterého přišla. Když
   // příkaz odejde, rezervace jde rovnou do finálního stavu (refunded /
   // partial_refund — stejně jako Stripe refund) a ruční banner se nezobrazí.
-  const fio = await tryFioRefund(supabase, booking_id, cnId, cnNumber, manAmount, reasonText, dlog)
+  const fio = cryptoSrc ? { sent: false } as Awaited<ReturnType<typeof tryFioRefund>> : await tryFioRefund(supabase, booking_id, cnId, cnNumber, manAmount, reasonText, dlog)
   if (fio.sent) {
     // Zákaznická vratka = jen přeplatek → rezervace s nenulovou cenou zůstává zaplacená.
     const newStatus = refundPercent >= 100 && !(customerCap && totalPrice > 0) ? 'refunded' : 'partial_refund'
@@ -1188,7 +1236,9 @@ async function cardOfRefund(r: StripeRefundLike): Promise<{ brand: string | null
   return { brand: ch?.payment_method_details?.card?.brand || null, last4: ch?.payment_method_details?.card?.last4 || null }
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve((req: Request) => withReasons(req, serve, { fallback: 'refund_failed', cors: CORS, source: 'process-refund' }))
+
+async function serve(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS })
   }
@@ -1294,6 +1344,12 @@ Deno.serve(async (req: Request) => {
       bookingTotalPrice = Number(data.total_price) || 0
       cancelTok = cancelToken((data as any).cancelled_at)
       cancelBk = data
+      // Výpůjčka potvrzená předplatným za 0 Kč, ke které nic nepřišlo → není co vracet (žádný dobropis z ceníku)
+      if (await subscriptionNothingPaid(supabase, booking_id, await loadSubBooking(supabase, booking_id))) {
+        await dlog('subscription_nothing_paid', 'info')
+        return new Response(JSON.stringify({ success: true, code: 'subscription_nothing_paid', amount: 0, refund_amount: 0, credit_note_id: null, no_refund: true, ...SUB_NOTHING_PAID }),
+          { status: 200, headers: { ...CORS, 'Content-Type': 'application/json' } })
+      }
       // Zákazník si total_price zapisuje sám (appka při úpravě) — nesmí být
       // nesmyslně nízká vůči ceníku (jinak by strop „zaplaceno − cena“ vrátil
       // skoro vše). Spodní mez: 80 % denních cen termínu (věrnostní sleva ≤ 20 %)
@@ -1369,7 +1425,7 @@ Deno.serve(async (req: Request) => {
         // Zbytek z jiné platby (mg_part remainder) patří k hlavní vratce (mg_main_refund); vratky mimo cenu (pozdní
         // platba, duplicita, nezapsaná změna) dobropis nemají.
         const bodyRefundId = typeof (body as Record<string, unknown>).refund_id === 'string' ? String((body as Record<string, unknown>).refund_id) : null
-        let recKey: string | null = null
+        let recKey: string | null = null, recDead = false
         try {
           if (!recRefunds && data.stripe_payment_intent_id && !isManualPayment(data)) {
             recRefunds = (await stripe.refunds.list({ payment_intent: data.stripe_payment_intent_id, limit: 100 })).data as unknown as StripeRefundLike[]
@@ -1384,12 +1440,23 @@ Deno.serve(async (req: Request) => {
             // obsluha) a vratky mimo cenu (pozdní platba, duplicita, nezapsaná změna) → dosavadní chování níže
             if (md.mg_source !== 'process-refund') recKey = null
             else recKey = md.mg_part === 'remainder' ? (md.mg_main_refund || null) : recId
+            // R3-3 (2026-12-17, verify R4): vratka mezitím SELHALA (zdržený charge.refunded nese starý snímek) a z logické
+            // vratky nic neodešlo → dobropis k ní nevystavovat (peníze neodešly; selhání řeší refund-updated.ts).
+            if (recKey) recDead = await recoveryRefundDead(stripe as unknown as OtherIntentsStripe, supabase, { bookingId: booking_id,
+              storedPiId: data.stripe_payment_intent_id || null, storedRefunds: recRefunds, mainId: recKey, known: recKey === recId ? r : null })
           }
         } catch (e) { await dlog('recovery_refund_resolve_failed', 'warning', { refund_id: bodyRefundId, error: (e as Error).message }) }
-        let result = recKey
+        // totéž pro uloženou vratku rezervace, ke které by se jinak dobropis dohrál (attach smyčka storno mailu bez refund_id)
+        if (!recKey && !recDead && data.stripe_refund_id && !isManualPayment(data)) {
+          recDead = await recoveryRefundDead(stripe as unknown as OtherIntentsStripe, supabase, { bookingId: booking_id,
+            storedPiId: data.stripe_payment_intent_id || null, storedRefunds: recRefunds, mainId: data.stripe_refund_id, known: null })
+        }
+        if (recDead) await dlog('recovery_refund_not_live', 'warning', { webhook_refund_id: bodyRefundId, recovery_refund_id: recKey })
+        let result = recDead ? { creditNoteId: null, pdfPath: null, refundId: recKey }
+          : recKey
           ? await ensureCreditNotePdf(supabase, booking_id, data, { refundId: recKey })
           : await ensureCreditNotePdf(supabase, booking_id, data)
-        if (!result.creditNoteId && (recKey || data.stripe_refund_id)) {
+        if (!recDead && !result.creditNoteId && (recKey || data.stripe_refund_id)) {
           result = await createCreditNoteForExistingRefund(supabase, booking_id, recKey ? { ...data, stripe_refund_id: recKey } : data)
         }
         // Uložená vratka → novější (CAS na starou hodnotu), ať další recovery / stav vycházejí z poslední vratky.
@@ -1570,6 +1637,13 @@ Deno.serve(async (req: Request) => {
       }
     } else if (order_id) {
       entityType = 'shop'
+      // Objednávka / poukaz zaplacený kryptoměnou (Velín „Založit krypto vratku“, K4 §4.6): krypto vratka bez dobropisu,
+      // PŘED čtením objednávky níže (to dnes čte neexistující total_amount → 404, STATE_6 2026-09-24). Jiné objednávky
+      // (i bez krypto SQL) → cryptoOrderRefund vrátí null a jede dnešní cesta beze změny.
+      if (!isCustomer) {
+        const cr = await cryptoOrderRefund(supabase, order_id, amount, dlog)
+        if (cr) return new Response(JSON.stringify(cr), { status: cr.success ? 200 : 409, headers: { ...CORS, 'Content-Type': 'application/json' } })
+      }
       const { data } = await supabase.from('shop_orders')
         .select('customer_id, stripe_payment_intent_id, stripe_session_id, total_amount, payment_status')
         .eq('id', order_id)
@@ -1821,6 +1895,43 @@ Deno.serve(async (req: Request) => {
       const leftH = Math.round(Number(body.cancel_total) * 100) - cancelDoneHaleru
       if (leftH > 0 && leftH < Math.round(Number(reqAmount) * 100)) reqAmount = leftH / 100
     }
+    // Řetěz výměny motorky (chain.ts, 2026-12-17): platby celé rezervace jsou na první části — obsluha z nich smí
+    // vrátit nejvýš to, co nedrží ostatní části (cena nezrušených, storno poplatek zrušených). Mimo řetěz beze změny.
+    let chainAdj: { chain: boolean; adjHaleru: number; parts: string[]; held?: ChainHeld[] } = { chain: false, adjHaleru: 0, parts: [] }
+    if (booking_id) {
+      const ch = await bookingChainAdj(supabase, booking_id)
+      if ('error' in ch) {
+        await dlog('refund_chain_unreadable', 'error', { error: ch.error })
+        return isCustomer ? await customerRefundNeedsStaff(supabase, booking_id, amount, reason, dlog)
+          : await otherPaymentsUnavailable(supabase, booking_id, amount, reason, dlog, 'chain')
+      }
+      chainAdj = ch
+    }
+    if (booking_id && !isCustomer && chainAdj.chain && chainAdj.adjHaleru < 0 && Number(reqAmount) > 0) {
+      const balH = await staffFullBalanceHaleru(stripe as unknown as OtherIntentsStripe, supabase, { bookingId: booking_id, storedPi, storedRefunds })
+      if (balH == null) return await otherPaymentsUnavailable(supabase, booking_id, amount, reason, dlog, 'chain_balance')
+      const capH = staffChainCapHaleru(balH, chainAdj)
+      const reqH = Math.round(Number(reqAmount) * 100)
+      if (reqH > capH) {
+        await dlog('staff_refund_chain_cap', 'info', { requested_haleru: reqH, cap_haleru: capH, balance_haleru: balH, chain_adj_haleru: chainAdj.adjHaleru, parts: chainAdj.parts })
+        const num = bookingNum(booking_id)
+        const heldTxt = chainHeldText(chainAdj.held || [])
+        const heldP = heldTxt ? `<p>Kdo peníze drží: ${heldTxt}.</p>` : ''
+        await opsMailOnce(supabase, booking_id, 'staff_refund_chain_cap_mail',
+          `⚠️ Vratka #${num} oříznuta na ${capH / 100} Kč — zbytek plateb patří navazující části (výměna motorky)`,
+          `<p>Rezervace <strong>#${num}</strong> (${booking_id}, ${reasonTextFor(reason)}): požadováno <strong>${reqH / 100} Kč</strong>. Rezervace je po výměně motorky rozdělená na části a `
+          + `všechny platby jsou vedené u této části; na platbách kartou zbývá ${balH / 100} Kč, z toho ${(balH - capH) / 100} Kč kryje cenu navazujících částí. `
+          + `Vráceno bude nejvýš <strong>${capH / 100} Kč</strong>.</p>${heldP}<p>Má-li zákazník dostat víc, stornujte / upravte i navazující část rezervace.</p>`,
+          { requested_haleru: reqH, cap_haleru: capH })
+        if (capH <= 0) {
+          return new Response(JSON.stringify({ success: false, code: 'chain_reserved',
+            error: 'Zbývající platby kryjí navazující část rezervace (výměna motorky) — z této části už není co vrátit.'
+              + (heldTxt ? ` Kdo peníze drží: ${heldTxt}.` : ''), chain_held: chainAdj.held || [] }),
+            { status: 409, headers: { ...CORS, 'Content-Type': 'application/json' } })
+        }
+        reqAmount = capH / 100
+      }
+    }
     let fullBalance = false
     let nonStripeOwedH = 0 // i2: část ceny zaplacená mimo Stripe (převod / QR doplatek) → ruční dobropis po vratce kartou
     // Oprava i1 (2026-11-05): ostatní platby rezervace se podařilo přečíst (search / historie) — bez toho nelze říct,
@@ -1830,9 +1941,23 @@ Deno.serve(async (req: Request) => {
     // zůstal reqAmount prázdný a vrátil se celý zbytek uložené platby — u přibalené e-shop objednávky peníze za zboží.
     let balanceZero = false
     if (booking_id && !isCustomer && !(Number(amount) > 0) && refundableHaleru != null) {
-      const balH = await staffFullBalanceHaleru(stripe as unknown as OtherIntentsStripe, supabase, { bookingId: booking_id, storedPi, storedRefunds })
-      await dlog('full_refund_balance', 'info', { balance_haleru: balH, stored_refundable_haleru: refundableHaleru, payment_intent_id: stripePaymentIntentId })
-      if (balH == null) {
+      const balRawH = await staffFullBalanceHaleru(stripe as unknown as OtherIntentsStripe, supabase, { bookingId: booking_id, storedPi, storedRefunds })
+      // řetěz výměny motorky: „celý zůstatek“ = bez peněz, které drží ostatní části
+      const balH = balRawH == null ? null : staffChainCapHaleru(balRawH, chainAdj)
+      await dlog('full_refund_balance', 'info', { balance_haleru: balH, stored_refundable_haleru: refundableHaleru, payment_intent_id: stripePaymentIntentId,
+        ...(chainAdj.chain ? { chain_adj_haleru: chainAdj.adjHaleru, raw_balance_haleru: balRawH, parts: chainAdj.parts } : {}) })
+      // „plná vratka“ oříznutá řetězem → obsluze říct kolik a kdo zbytek drží (dřív jen nižší částka bez vysvětlení)
+      if (balH != null && balRawH != null && balH < balRawH) {
+        const num = bookingNum(booking_id), heldTxt = chainHeldText(chainAdj.held || [])
+        await opsMailOnce(supabase, booking_id, 'staff_refund_chain_cap_mail',
+          `⚠️ Vratka #${num} oříznuta na ${balH / 100} Kč — zbytek plateb patří navazující části (výměna motorky)`,
+          `<p>Rezervace <strong>#${num}</strong> (${booking_id}, ${reasonTextFor(reason)}): požadována plná vratka. Rezervace je po výměně motorky rozdělená na části a `
+          + `všechny platby jsou vedené u této části; na platbách kartou zbývá ${balRawH / 100} Kč, z toho ${(balRawH - balH) / 100} Kč kryje navazující části. `
+          + `Vráceno bude nejvýš <strong>${balH / 100} Kč</strong>.</p>${heldTxt ? `<p>Kdo peníze drží: ${heldTxt}.</p>` : ''}`
+          + '<p>Má-li zákazník dostat víc, stornujte / upravte i navazující část rezervace.</p>',
+          { requested_haleru: balRawH, cap_haleru: balH })
+      }
+      if (balH == null || balRawH == null) {
         // Nečitelné ostatní platby (limit Stripe search / výpadek): dřív „dosavadní chování“ = vrátit jen zbytek uložené
         // platby (doplatek 115 Kč z 3 115) a zapsat 'refunded' → storno se už nikdy nedovrátilo. Teď selhat NAPEVNO:
         // volající (Velín / send-cancellation-email) zkusí znovu, až Stripe odpoví.
@@ -1840,7 +1965,9 @@ Deno.serve(async (req: Request) => {
       }
       othersKnown = true
       if (balH > 0) { reqAmount = balH / 100; fullBalance = true }
-      nonStripeOwedH = await nonStripeOwedHaleru(supabase, booking_id, balH, dlog, { piId: stripePaymentIntentId, refunds: storedRefunds }, bookingTotalPrice)
+      nonStripeOwedH = await nonStripeOwedHaleru(supabase, booking_id, balRawH, dlog, { piId: stripePaymentIntentId, refunds: storedRefunds }, bookingTotalPrice)
+      // řetěz: co ostatní části drží nad rámec zůstatku karet, drží z části zaplacené převodem
+      if (chainAdj.chain && chainAdj.adjHaleru < 0) nonStripeOwedH = Math.max(0, nonStripeOwedH - Math.max(0, -chainAdj.adjHaleru - balRawH))
       if (balH === 0 && nonStripeOwedH > 0) {
         // Na Stripe nic nezbývá, dle dokladů dlužíme část zaplacenou převodem → jen ruční dobropis (+ Fio / refund_pending).
         await dlog('full_refund_non_stripe_only', 'info', { non_stripe_haleru: nonStripeOwedH })
@@ -1926,8 +2053,8 @@ Deno.serve(async (req: Request) => {
     if (isCustomer && booking_id) {
       customerCapH = refundableHaleru == null ? null
         : await customerCapHaleru(stripe as unknown as OtherIntentsStripe, supabase, { bookingId: booking_id, storedPi, storedRefunds,
-          totalPrice: bookingTotalPrice })
-      await dlog('customer_refund_cap', 'info', { cap_haleru: customerCapH, requested_haleru: effectiveAmountHaleru, refundable_haleru: refundableHaleru,
+          totalPrice: bookingTotalPrice, chainAdjHaleru: chainAdj.adjHaleru })
+      await dlog('customer_refund_cap', 'info', { cap_haleru: customerCapH, ...(chainAdj.chain ? { chain_adj_haleru: chainAdj.adjHaleru, parts: chainAdj.parts } : {}), requested_haleru: effectiveAmountHaleru, refundable_haleru: refundableHaleru,
         payment_intent_id: stripePaymentIntentId })
       if (customerCapH == null || effectiveAmountHaleru == null || Math.min(effectiveAmountHaleru, customerCapH) <= 0) {
         return await customerRefundNeedsStaff(supabase, booking_id, amount, reason, dlog)
@@ -2228,7 +2355,7 @@ Deno.serve(async (req: Request) => {
               try {
                 const fixed = await reconcileCreditNote(supabase, { cnId: cnId!, cnNumber, bookingId: booking_id,
                   currentTotal: Number(existingCn[0].total || 0), targetCzk: refundedAmountCZK,
-                  description: `Dobropis – ${reasonText} (${cnMotoModel})`, reasonText, notes: cnNotes,
+                  description: `Dobropis – ${reasonText} (${cnMotoModel})${await subCreditNoteSuffix(supabase, booking_id)}`, reasonText, notes: cnNotes,
                   issueDate: new Date().toISOString().slice(0, 10) })
                 if (fixed != null) await dlog('credit_note_reconciled', 'info', { credit_note_id: cnId, from: existingCn[0].total, to: -fixed })
               } catch (e) {
@@ -2247,7 +2374,7 @@ Deno.serve(async (req: Request) => {
               customer_id: bk.user_id,
               booking_id,
               items: [{
-                description: `Dobropis – ${reasonText} (${motoModel})`,
+                description: `Dobropis – ${reasonText} (${motoModel})${await subCreditNoteSuffix(supabase, booking_id)}`,
                 qty: 1,
                 unit_price: -refundedAmountCZK,
               }],
@@ -2473,10 +2600,10 @@ Deno.serve(async (req: Request) => {
     }
 
     return new Response(
-      JSON.stringify({ success: false, error: 'Refund failed: ' + (err as Error).message }),
+      JSON.stringify({ success: false, code: 'refund_failed', error: 'Refund failed: ' + (err as Error).message }),
       { status: 500, headers: { ...CORS, 'Content-Type': 'application/json' } }
     )
   } finally {
     if (cancelLockBooking) await releaseCancelLock(supabase, cancelLockBooking)
   }
-})
+}

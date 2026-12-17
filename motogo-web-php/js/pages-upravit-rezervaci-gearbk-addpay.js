@@ -102,6 +102,7 @@
     var pb = document.getElementById('erez-gadd-paybk');
     if (pb) pb.addEventListener('click', function () { ER._resumePending(id); });
     if (qr) requestQr(id, document.getElementById('erez-gadd-qr'));
+    else if (unpaid && window.MGCryptoPay && window.MGCryptoPay.gearAddCheck) window.MGCryptoPay.gearAddCheck(id, el, total); // kryptoměnou: nová částka
   }
 
   /** Částka se změnila → nové platební údaje ze serveru (stejný VS, nová částka). */

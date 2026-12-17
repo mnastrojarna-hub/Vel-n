@@ -1,0 +1,281 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/currency.dart';
+import '../../core/i18n/i18n_provider.dart';
+import '../../core/router.dart' show MotoGoBackNav;
+import '../auth/auth_provider.dart' show profileProvider;
+import '../payment/crypto/crypto_provider.dart' show cryptoOffered;
+import 'sub_pay.dart';
+import 'sub_pay_methods.dart';
+import 'sub_ui.dart';
+import 'subscription_api.dart';
+import 'subscription_models.dart';
+import 'subscription_offer_screen.dart' show SubCheckoutArgs;
+import 'subscription_provider.dart';
+import 'subscription_routes.dart';
+
+/// Koupě předplatného (P3 §1.3 / §2): shrnutí = předsmluvní informace,
+/// souhlasy (smlouva povinně; začít čerpat hned NEPOVINNĚ s vysvětlením;
+/// u měsíčních splátek souhlas se strháváním z karty) → platba kartou na
+/// zabezpečené stránce Stripe, ročně i kryptem; převod jen na webu.
+class SubscriptionCheckoutScreen extends ConsumerStatefulWidget {
+  final SubCheckoutArgs? args;
+  const SubscriptionCheckoutScreen({super.key, this.args});
+
+  @override
+  ConsumerState<SubscriptionCheckoutScreen> createState() => _CheckoutState();
+}
+
+class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
+  late String _billing = widget.args?.billing ?? 'monthly';
+  String _method = 'card';
+  bool _contract = false;
+  bool _early = false;
+  bool _recurring = false;
+  bool _busy = false;
+  bool _sent = false;
+  DateTime? _dob;
+
+  bool get _monthly => _billing == 'monthly';
+
+  /// V profilu chybí datum narození (předplatné je od 18 let) → zadá se
+  /// tady, jako na webu. Profil se nenačetl = neptáme se (rozhodne server).
+  bool get _needDob {
+    final p = ref.watch(profileProvider).valueOrNull;
+    return p != null && p['date_of_birth'] == null;
+  }
+
+  bool get _ready => _contract && (!_monthly || _recurring) && (!_needDob || _dob != null) && !_busy;
+
+  Future<void> _pickDob() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: _dob ?? DateTime(now.year - 30, now.month, now.day),
+      firstDate: DateTime(now.year - 100),
+      lastDate: now,
+    );
+    if (d != null && mounted) setState(() => _dob = d);
+  }
+
+  /// Uloží datum narození; false = dál se nejde (důvod + další krok ukázán).
+  Future<bool> _saveDob(SubPlan plan) async {
+    final dob = _dob;
+    if (dob == null) return true;
+    if (!subIsAdult(dob)) {
+      subShowRefusal(context, const SubResult(success: false, error: 'underage'));
+      return false;
+    }
+    final r = await SubscriptionApi.saveDob(dob);
+    if (!mounted) return false;
+    if (!r.success) {
+      subShowRefusal(context, r, onRetry: () => _pay(plan));
+      return false;
+    }
+    ref.invalidate(profileProvider);
+    return true;
+  }
+
+  Future<void> _pay(SubPlan plan) async {
+    if (_busy) return; // dvojí klepnutí na „Objednat a zaplatit“
+    final lang = t(context).lang;
+    final title = t(context).trArgs('subCheckoutPayTitle', {'plan': plan.nameFor(lang)});
+    setState(() => _busy = true);
+    void idle() {
+      if (mounted) setState(() => _busy = false);
+    }
+
+    if (ref.read(profileProvider).valueOrNull?['date_of_birth'] == null && !await _saveDob(plan)) return idle();
+    if (!mounted) return;
+
+    if (_method == 'crypto' && !_monthly) {
+      final asset = await subPickAsset(context, ref, plan.annualPrice);
+      if (asset == null || !mounted) return idle();
+      final r = await SubscriptionApi.checkout(
+          plan: plan.code, billing: 'annual', payMethod: 'crypto', asset: asset.code, locale: lang, earlyStart: _early);
+      if (!mounted) return;
+      idle();
+      await subPayCrypto(context, ref, r, asset, title: title, onRetry: () => _pay(plan));
+      if (mounted && r.success) setState(() => _sent = true);
+      return;
+    }
+    final r = await SubscriptionApi.checkout(
+        plan: plan.code, billing: _billing, payMethod: 'card', locale: lang, earlyStart: _early);
+    if (!mounted) return;
+    idle();
+    // Stránka Stripe se otevřela → čekáme na výsledek ze serveru; neotevřela
+    // se / server odmítl → zůstává objednávka s možností zkusit znovu.
+    final opened = await subFinishCard(context, ref, r, onRetry: () => _pay(plan));
+    if (mounted && opened) setState(() => _sent = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = t(context);
+    final offer = ref.watch(subscriptionOfferProvider).valueOrNull;
+    final plan = offer?.plan(widget.args?.plan ?? '');
+    void back() => context.backOr(kSubOfferRoute);
+    if (plan == null || offer == null) {
+      return SubScaffold(title: tr.tr('subCheckoutTitle'), onBack: back, children: [
+        if (offer == null)
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+        else
+          SubCard(child: SubText(tr.tr('subWhy_unavailable'))),
+      ]);
+    }
+    final name = plan.nameFor(tr.lang);
+    final price = _monthly
+        ? tr.trArgs('subPerMonth', {'price': Money.czk(plan.monthlyPrice)})
+        : tr.trArgs('subPerYear', {'price': Money.czk(plan.annualPrice)});
+    final crypto = !_monthly && cryptoOffered(ref, plan.annualPrice);
+    if (_sent) {
+      // Stav VŽDY ze serveru (po návratu ze stránky Stripe se načte znovu):
+      // zaplaceno = aktivní; nedokončeno = nic se nestrhlo, jde zkusit znovu.
+      final mine = ref.watch(mySubscriptionProvider).valueOrNull;
+      final active = mine?.isActive ?? false;
+      return SubScaffold(title: tr.tr('subCheckoutTitle'), onBack: back, children: [
+        SubCard(
+          key: ValueKey(active ? 'sub-checkout-active' : 'sub-checkout-sent'),
+          highlight: true,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SubText.title(tr.tr(active ? 'subCheckoutActive' : 'subCheckoutSentTitle')),
+            const SizedBox(height: 4),
+            SubText(tr.tr(active ? 'subCheckoutActiveText' : 'subCheckoutSentText')),
+            const SizedBox(height: 12),
+            SubPrimaryButton(
+              label: tr.tr(active ? 'subManageTitle' : 'subCheckoutCheck'),
+              onTap: () {
+                ref.invalidate(mySubscriptionProvider);
+                context.pushReplacement(kSubManageRoute);
+              },
+            ),
+            if (!active) ...[
+              const SizedBox(height: 8),
+              SubSecondaryButton(
+                key: const ValueKey('sub-checkout-retry'),
+                label: tr.tr('subCheckoutRetry'),
+                onTap: () => setState(() => _sent = false),
+              ),
+            ],
+          ]),
+        ),
+      ]);
+    }
+    return SubScaffold(
+      title: tr.tr('subCheckoutTitle'),
+      onBack: back,
+      dock: SubPrimaryButton(
+        key: const ValueKey('sub-checkout-pay'),
+        label: tr.tr('subCheckoutPay'),
+        busy: _busy,
+        onTap: _ready ? () => _pay(plan) : null,
+      ),
+      children: [
+        SubCard(
+          highlight: true,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SubText.title(name),
+            SubText.big(price),
+            const SizedBox(height: 8),
+            SubChoice<String>(
+              options: {
+                'monthly': tr.tr('subMonthly'),
+                'annual': tr.trArgs('subAnnual', {'pct': offer.annualDiscountPct}),
+              },
+              value: _billing,
+              onChanged: (v) => setState(() {
+                _billing = v;
+                if (v == 'monthly') _method = 'card';
+              }),
+            ),
+            const SizedBox(height: 8),
+            SubRow(tr.tr('subParamMaxDays'), tr.trArgs('subDaysN', {'n': plan.maxRentalDays})),
+            SubRow(tr.tr('subParamPause'), tr.trArgs('subDaysN', {'n': plan.pauseDays})),
+            SubRow(tr.tr('subParamBranches'),
+                plan.staffedBranches ? tr.tr('subBranchesStaffed') : tr.tr('subBranchesAll')),
+            SubRow(tr.tr('subParamDelivery'), tr.trArgs('subKmRate', {'rate': plan.deliveryKmRate})),
+          ]),
+        ),
+        SubCard(
+          key: const ValueKey('sub-precontract'),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SubText.title(tr.tr('subPreTitle')),
+            const SizedBox(height: 6),
+            SubText(_monthly ? tr.tr('subPrePayMonthly') : tr.tr('subPrePayAnnual')),
+            const SizedBox(height: 6),
+            SubText(tr.trArgs('subPreCommit', {'months': offer.periodMonths})),
+            const SizedBox(height: 6),
+            SubText(_method == 'card' ? tr.tr('subPreRenewCard') : tr.tr('subPreRenewOther')),
+            const SizedBox(height: 6),
+            SubText(tr.trArgs('subPreWithdraw', {'days': offer.withdrawalDays})),
+            const SizedBox(height: 8),
+            SubSecondaryButton(
+              label: tr.tr('subPreContract'),
+              onTap: () => subOpenUrl(subWebUrl(context, kSubWebOfferPath)),
+            ),
+          ]),
+        ),
+        if (!_monthly)
+          SubCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SubText.title(tr.tr('subPayMethod')),
+              const SizedBox(height: 8),
+              SubChoice<String>(
+                options: {'card': tr.tr('subPayCard'), if (crypto) 'crypto': tr.tr('cryptoPayRow')},
+                value: crypto ? _method : 'card',
+                onChanged: (v) => setState(() => _method = v),
+              ),
+              const SizedBox(height: 8),
+              SubSecondaryButton(
+                label: tr.tr('subPayBankWeb'),
+                onTap: () => subOpenUrl(subWebUrl(context, kSubWebOfferPath)),
+              ),
+            ]),
+          ),
+        if (_needDob)
+          SubCard(
+            key: const ValueKey('sub-dob'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SubText.title(tr.tr('subDobTitle')),
+              const SizedBox(height: 4),
+              SubText(tr.tr('subDobNote')),
+              const SizedBox(height: 8),
+              SubSecondaryButton(
+                key: const ValueKey('sub-dob-pick'),
+                label: _dob == null
+                    ? tr.tr('subDobPick')
+                    : '${_dob!.day}. ${_dob!.month}. ${_dob!.year}',
+                onTap: _pickDob,
+              ),
+            ]),
+          ),
+        SubCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SubConsent(
+              key: const ValueKey('sub-consent-contract'),
+              value: _contract,
+              onChanged: (v) => setState(() => _contract = v),
+              label: tr.tr('subConsentContract'),
+            ),
+            SubConsent(
+              key: const ValueKey('sub-consent-early'),
+              value: _early,
+              onChanged: (v) => setState(() => _early = v),
+              label: tr.tr('subConsentEarly'),
+              note: tr.tr('subConsentEarlyNote'),
+            ),
+            if (_monthly)
+              SubConsent(
+                key: const ValueKey('sub-consent-recurring'),
+                value: _recurring,
+                onChanged: (v) => setState(() => _recurring = v),
+                label: tr.tr('subConsentRecurring'),
+              ),
+          ]),
+        ),
+      ],
+    );
+  }
+}

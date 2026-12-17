@@ -1,4 +1,5 @@
 // ===== _tests/storno_i5v_flow_test.ts =====
+// STAV 2026-12-17: všechny scénáře zelené (zastaralé testy opraveny, chyby ve funkcích opraveny vč. času úpravy z appky bez zóny — modified-refund.ts); soubor je zapsaný ve FLOW_FILES (storno_hotfix_test.ts).
 // verify:refunds:i5 (2026-11-07, po opravě fix:i5r1) — adversariální REPRO testy regresí oprav i3 / i4 / i5 (celé handlery
 // nad falešným Stripe + DB, storno-harness.ts). Každý test tvrdí SPRÁVNÉ chování a na stromu 03a2d1dc PADÁ (repro).
 // Spouštěč (storno_hotfix_test.ts FLOW_FILES) je zatím NEobsahuje — zaregistrovat až po opravě (FLOW_MIN += 8). Ručně:

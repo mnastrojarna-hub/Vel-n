@@ -79,6 +79,30 @@ Cíl: žádný uživatel nesmí zůstat na staré verzi. Mechanismus má 3 vrstv
   `b26340f`) — NEVYDÁVAT. Před budoucím iOS vydáním: doplnit Apple ID
   (placeholdery níže), vydat iOS ≥ min_app_version dřív, než se min zvedne.
 
+## Vydání 5.0.5+123 — platba kryptoměnou (NEPOVINNÉ, záznam 14. 12. 2026)
+
+- Nová volitelná platba kryptoměnou (K6) — rezervace, doplatek úpravy,
+  e-shop; v obou stromech a obou vzhledech. **`min_app_version` se NEZVEDÁ**:
+  starší verze o kryptu nevědí a dál platí jen kartou, nic se jim nerozbije.
+- Volba je v appce skrytá, dokud ji server nenabídne (RPC
+  `get_crypto_payment_options` → `enabled` + aspoň jedna zapnutá mince;
+  chybějící RPC / chyba = skryto). Přepínače `feature_flags.crypto_payments_app`
+  a (pro iPhone navíc) `crypto_payments_app_ios` zapnout AŽ po vydání 5.0.5
+  v obou obchodech a po nasazení edge `crypto-payment`.
+- Build: Android + iOS přes Codemagic (Xcode zůstává 26.6, `codemagic.yaml`
+  beze změny); iOS před odesláním Applu vyzkoušet z TestFlightu na iPhonu.
+- **Předplatné MotoGo24 (P-5) ve stejném vydání:** nabídka, koupě (karta;
+  roční i kryptem, převod přes web), „Spravovat předplatné“, rezervace
+  z předplatného (0 Kč, výbava v ceně), úpravy / výměna motorky / doplatek
+  dnů navíc (`subscription_change_booking`) a sleva dopravy předplatitele.
+  **`min_app_version` se NEZVEDÁ:** starší verze předplatné neukazují
+  a výpůjčky z předplatného jim hlídá server (pojistka sloupců, přesměrování
+  starých RPC úprav). Vstupy (Domů, E-shop, Profil) se ukážou jen
+  předplatiteli nebo při otevřeném prodeji (`get_subscription_offer` →
+  `sales_open` + volný tarif); chybějící RPC / chyba = skryto. Prodej
+  v appce otevřít AŽ po vydání 5.0.5 v obou obchodech a po nasazení SQL
+  předplatného a edge `subscription-checkout` / `subscription-manage`.
+
 ## Známé podmínky funkčnosti
 
 - **iOS store URL:** v `motogo-app-flutter-ios/lib/core/update_check_provider.dart`

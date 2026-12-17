@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import Modal from '../../components/ui/Modal'
+import { staffErr } from '../../lib/staffError'
 
 // Bez kauce i u náhradní motorky (rozhodnutí majitele 2026-10-10, shodně s VOP 4d
 // „nevyžaduje složení vratné kauce“): u zaviněné nehody / nezabezpečené krádeže
@@ -198,7 +199,7 @@ export default function NewIncidentModal({ onClose, onCreated }) {
       })
       const sr = typeof swapRes.data === 'string' ? JSON.parse(swapRes.data) : swapRes.data
       if (swapRes.error || !sr?.success) {
-        throw new Error('Výměna rezervace selhala: ' + (swapRes.error?.message || sr?.error || 'neznámá chyba'))
+        throw new Error('Výměna rezervace selhala: ' + staffErr(swapRes.error?.message || sr))
       }
       const replBookingId = sr.replacement_booking_id
 
@@ -253,7 +254,7 @@ export default function NewIncidentModal({ onClose, onCreated }) {
       })
       if (error) throw error
       const url = data?.checkout_url
-      if (!url) throw new Error(data?.error || 'Odkaz se nepodařilo vytvořit.')
+      if (!url) throw new Error(staffErr(data, 'Odkaz se nepodařilo vytvořit.'))
 
       const rd = await refreshReplacementData()
       await supabase.from('sos_incidents').update({

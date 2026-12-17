@@ -715,6 +715,7 @@ return [
     'editRez.swap.noOptions' => 'Derzeit ist kein anderes Motorrad verfügbar.',
     'editRez.swap.err.unavailable' => 'Das gewählte Motorrad ist in diesem Zeitraum nicht verfügbar. Bitte wählen Sie ein anderes.',
     'editRez.swap.err.dateRange' => 'Das Wechseldatum muss innerhalb des Reservierungszeitraums liegen.',
+    'editRez.swap.err.paymentRequired' => 'Der Motorradtausch ist mit einer Zuzahlung verbunden, die zuerst bezahlt werden muss. Bisher wurde nichts geändert und nichts abgebucht. Bitte bestätigen Sie den Tausch erneut — Sie gelangen zur Zahlung.',
 
     'editRez.extend.title' => 'Reservierung verlängern',
     'editRez.extend.help' => 'Wählen Sie ein neues (späteres) Enddatum im Kalender. Sie zahlen nur die Preisdifferenz über Stripe.',

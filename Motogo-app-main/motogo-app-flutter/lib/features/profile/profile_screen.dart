@@ -38,6 +38,10 @@ import 'v2/profile_hub_v2.dart';
 import 'v2/profile_personal_v2.dart' show PfFormData;
 import 'v2/profile_groups_v2.dart' show PfGroupActions;
 import 'v2/sheets/profile_dialogs_v2.dart';
+import '../subscription/subscription_home_entry.dart' show subEntryLabel, subEntryRoute;
+import '../subscription/subscription_provider.dart' show subscriptionEntryProvider;
+import '../subscription/sub_pay.dart' show subShowRefusal;
+import '../subscription/subscription_models.dart' show SubResult;
 
 /// Profile screen — mirrors s-profile from templates-done-pages.js.
 /// Personal info, docs, invoices, messages, consents, settings, logout.
@@ -378,6 +382,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ProfileMenuItem(icon: '🧾', label: t(context).tr('invoices'), badge: ref.watch(freshMarksProvider).invoices, onTap: () => context.push(Routes.invoices)),
               ProfileMenuItem(icon: '📄', label: t(context).tr('contracts'), badge: ref.watch(freshMarksProvider).contracts, onTap: () => context.push(Routes.contracts)),
               ProfileMenuItem(icon: '💳', label: t(context).tr('paymentMethods'), onTap: onPaymentMethods),
+              if (ref.watch(subscriptionEntryProvider))
+                ProfileMenuItem(
+                    icon: '👑', label: subEntryLabel(t(context), ref), onTap: () => context.push(subEntryRoute(ref))),
 
               const SizedBox(height: 12),
               ProfileSectionTitle(title: t(context).tr('settings')),
@@ -520,6 +527,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 final ok = result?['success'] == true;
                 if (!ok) {
                   final err = result?['error']?.toString();
+                  // Běžící předplatné (R2 12c): důvod + cesta do správy
+                  // předplatného (vypnout obnovení / odstoupit), ne „zkus znovu“.
+                  if (err == 'active_subscription') {
+                    if (mounted) {
+                      subShowRefusal(context, const SubResult(success: false, error: 'active_subscription'));
+                    }
+                    return;
+                  }
                   final msg = err == 'active_bookings'
                       ? t(context).tr('deleteAccountHasBookings')
                       : t(context).tr('deleteAccountFailed');

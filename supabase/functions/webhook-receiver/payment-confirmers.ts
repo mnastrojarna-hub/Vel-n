@@ -5,6 +5,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { resolveBookingLanguage, resolveOrderLanguage } from './customer-lang.ts'
 // Výpůjčka výbavy (2026-10-23): stav dokladů gear rezervace per rezervace (gear-docs.ts).
 import { bookingDocsOk, bookingKindOf } from './gear-docs.ts'
+// Předplatné: neoživená výpůjčka (P13 C2) + háček po zaplacení objednávky předplatného (P13 B5). Bez SQL nečinné.
+import { refundNotRevivedBooking } from '../_shared/subscription/paid-over.ts'
+import { afterSubOrderPaid } from '../_shared/subscription/orders.ts'
 // Patička HTML poukazu: provozovatel z app_settings.company_info (_shared/company.ts), nic natvrdo.
 import { emailFooterCompanyHtml } from '../_shared/company.ts'
 
@@ -88,7 +91,7 @@ export async function confirmBookingPayment(
   transactionId: string,
   stripePaymentIntentId?: string | null,
   suppressMail = false
-): Promise<'ok' | 'duplicate' | 'revive_failed' | 'error' | 'skipped' | 'retry'> {
+): Promise<'ok' | 'duplicate' | 'revive_failed' | 'error' | 'skipped' | 'retry' | 'sub_refund'> {
   try {
     // Oprava i4 (2026-11-07): zrušená rezervace, jejíž platba se už vrací / vrátila (pozdní platba vrácená automaticky —
     // late-payment.ts zapíše 'refunded'; storno s vratkou), se událostí platby NIKDY neoživuje (confirm_payment oživí
@@ -150,6 +153,13 @@ export async function confirmBookingPayment(
     // nedokázal oživit — motorku si mezitím zarezervoval někdo jiný (překryv) → rezervace
     // zůstává zrušená, peníze se automaticky vrátí (volající webhook). Bez mailu a dokladů.
     if (!error && (data as Record<string, unknown> | null)?.success === false) {
+      // P13 C2: zrušenou výpůjčku z předplatného nešlo oživit — SQL platbu zapsalo a vrací ji celou přes process-refund;
+      // tady jen doplníme PaymentIntent a vratku pojistíme. NE 'revive_failed' (to by vracelo podruhé jinou cestou).
+      if ((data as Record<string, unknown>).error === 'sub_not_revived') {
+        await refundNotRevivedBooking(supabase, { bookingId, piId: stripePaymentIntentId || (transactionId.startsWith('pi_') ? transactionId : null),
+          sessionId: transactionId.startsWith('cs_') ? transactionId : null, code: String((data as Record<string, unknown>).code || ''), via: 'webhook' })
+        return 'sub_refund'
+      }
       const { data: bkSt } = await supabase.from('bookings').select('status').eq('id', bookingId).maybeSingle()
       if ((bkSt as { status?: string } | null)?.status === 'cancelled') {
         try {
@@ -504,6 +514,9 @@ export async function confirmShopPayment(
         } catch { /* ignore */ }
       }
     }
+
+    // Objednávka předplatného (QR / krypto / karta): úklid souběžných objednávek + hned subscription-cron
+    if (!error) { try { await afterSubOrderPaid(supabase, null, orderId) } catch { /* nikdy neshodí potvrzení */ } }
 
     // Verify trigger ran — if vouchers should exist but don't, kick the trigger manually
     try {

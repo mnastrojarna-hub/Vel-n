@@ -5,6 +5,8 @@ import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import Button from '../../components/ui/Button'
 import Modal from '../../components/ui/Modal'
 import ShopOrderTotalsMobile from './ShopOrderTotalsMobile'
+import ShopCryptoRefund from './ShopCryptoRefund'
+import { staffErr } from '../../lib/staffError'
 
 const STATUS_LABELS = { new: 'Nová', confirmed: 'Potvrzeno', processing: 'Zpracovává se', shipped: 'Odesláno', delivered: 'Doručeno', cancelled: 'Zrušeno', returned: 'Vráceno', refunded: 'Refundováno' }
 const STATUS_COLORS = { new: { bg: '#dbeafe', color: '#2563eb' }, confirmed: { bg: '#dcfce7', color: '#1a8a18' }, processing: { bg: '#fef3c7', color: '#b45309' }, shipped: { bg: '#e0e7ff', color: '#4338ca' }, delivered: { bg: '#dcfce7', color: '#15803d' }, cancelled: { bg: '#fee2e2', color: '#dc2626' }, returned: { bg: '#fef3c7', color: '#92400e' }, refunded: { bg: '#f3f4f6', color: '#1a2e22' } }
@@ -133,7 +135,7 @@ export function ShopOrderDetail({ order, onClose, onUpdated }) {
         body: { type, order_id: ord.id, regenerate: true, send_email: false, invoice_date: docDate || undefined },
       })
       if (error) throw error
-      if (data?.error) throw new Error(data.error)
+      if (data?.error) throw new Error(staffErr(data))
       const label = type === 'payment_receipt' ? 'Doklad k přijaté platbě (DP)' : type === 'shop_proforma' ? 'Zálohová faktura (ZF)' : 'Faktura'
       const hint = data?.existing ? ' (POZOR: edge funkce vrátila existující doklad — zkontroluj, že je generate-invoice nasazená v nové verzi)' : ''
       setDocMsg({ ok: true, text: `${label} přegenerován: ${data?.number || ''}${hint}. Otevři doklad níže a zkontroluj údaje.` })
@@ -322,6 +324,8 @@ export function ShopOrderDetail({ order, onClose, onUpdated }) {
         <ShopOrderTotalsMobile order={order} fmt={fmt} />
       </>)}
       {order.notes && <div className="mt-3 p-3 rounded-btn text-sm" style={{ background: '#f1faf7', color: '#1a2e22' }}><strong>Poznámky:</strong> {order.notes}</div>}
+      {/* platba kryptoměnou: krypto vratky objednávky (bez SQL nic) */}
+      <ShopCryptoRefund order={order} />
       <div className="flex justify-end gap-2 mt-5 flex-wrap">
         {order.payment_status === 'pending' && <Button onClick={() => updatePayment('paid')} disabled={updating}>Zaplaceno</Button>}
         {order.status !== 'cancelled' && order.status !== 'delivered' && order.status !== 'refunded' && <Button onClick={() => updateStatus('cancelled')} disabled={updating}>Zrušit</Button>}

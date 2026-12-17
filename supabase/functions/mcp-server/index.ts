@@ -23,6 +23,7 @@
  *   }
  */
 
+import { subscriberDeliveryAfterCreate, subscriptionFaq } from '../_shared/subscription/public-info.ts'
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { normLang, siteUrl } from '../_shared/agent-knowledge/site-url.ts'
@@ -334,8 +335,11 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
       // Jazyk rezervace → smlouva, VOP, e-maily (RPC z migrace 20261011_i18n_customer_language).
       const { error: langErr } = await sb.rpc('set_booking_language', { p_booking_id: r.booking_id, p_language: bookLang })
       if (langErr) console.warn('[mcp] set_booking_language failed:', langErr.message)
+      // Předplatné (P11a 2.9): přistavení sazbou tarifu pro předplatitele; výpůjčku z předplatného MCP nezakládá
+      const subDlv = await subscriberDeliveryAfterCreate(sb, r.booking_id)
       return {
         ...r,
+        ...(subDlv.applied && subDlv.total != null ? { amount: subDlv.total, total_price: subDlv.total, subscriber_delivery_rate: true } : {}),
         language: bookLang,
         // ?resume= (web /rezervace čte jen resume; dřívější ?id= vedl na prázdný formulář) v jazyce zákazníka
         payment_url: siteUrl(bookLang, `/rezervace?resume=${r.booking_id}`),
@@ -360,6 +364,8 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
       const lang = normLang(args.language, 'en')
       const query = String(args.query || '').toLowerCase()
       const facts = keyFacts(lang, await foreignTravelCs(sb))
+      const subFaq = await subscriptionFaq(sb)
+      if (subFaq) facts.push(subFaq)
       const keyHits = query ? facts.filter((f) => (f.q + ' ' + f.a).toLowerCase().includes(query)) : facts
       const faqs = (await dbFaq(sb, lang, query)).slice(0, 40)
       return { language: lang, binding_language: 'cs', key_facts: keyHits, count: faqs.length, faqs }

@@ -5,7 +5,7 @@ export default function BookingPriceCalc({
   newBreakdown, selectedMoto, booking, origCalcPrice, origPaidPrice,
   origDays, newCalcPrice, newDeliveryFee, extrasCarry, newTotalPrice, priceDiff,
   days, chargeCustomer, setChargeCustomer, loyaltyDisc = 0, loyaltyPercent = 0,
-  lateDiscount = 0,
+  lateDiscount = 0, cancelTerms = null,
 }) {
   return (
     <div className="mb-5">
@@ -49,6 +49,13 @@ export default function BookingPriceCalc({
               <div>
                 <div className="text-sm font-bold" style={{ color: '#0f1a14' }}>{priceDiff > 0 ? `Zákazník doplatí (+${fmtCZK(priceDiff)} Kč)` : `Vrátit zákazníkovi (${fmtCZK(Math.abs(priceDiff))} Kč)`}</div>
                 <div className="text-xs" style={{ color: '#1a2e22' }}>Celkem bude {fmtCZK(newTotalPrice)} Kč</div>
+                {priceDiff < 0 && cancelTerms && (
+                  <div className="text-xs mt-1 font-semibold" data-cancel-terms={cancelTerms.reason} style={{ color: cancelTerms.free ? '#5b21b6' : '#1a2e22' }}>
+                    {cancelTerms.free
+                      ? 'Předplatitel — storno 100 %: zkrácené dny se vrací celé, storno pásma se na něj nevztahují.'
+                      : `Podle storno podmínek má zákazník teď nárok na ${cancelTerms.pct} % ze zkrácené části (${fmtCZK(Math.round(Math.abs(priceDiff) * cancelTerms.pct / 100))} Kč); Velín vrací celý rozdíl, pokud nezvolíte jinak.`}
+                  </div>
+                )}
                 {priceDiff > 0 && ['paid', 'partial_refund'].includes(booking.payment_status) && (
                   <div className="text-xs mt-1 font-semibold" style={{ color: '#b45309' }}>
                     Zákazníkovi odejde e-mail s QR platebními údaji k doplatku. Potvrzení úpravy

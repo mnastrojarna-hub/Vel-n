@@ -115,11 +115,32 @@ shows first differs per run; counts, banners and pills do not.
 | `MG_SHOT_IMG_DIR=<dir>` | real photos: every CachedNetworkImage (MgImage, RouteImage, precache) gets a local file from `<dir>/moto/*.jpg` / `<dir>/route/*.jpg` through an in-memory cache manager (`test/v2/support/shot_images.dart`). Fixture URLs `…/media/shot/moto/07.jpg` (`shotUrl('moto', 7)`) map to that file, URLs listed in `<dir>/manifest.json` to theirs, any other URL to a stable hash pick (route/place-looking URLs from `route/`). Unset = placeholders as before. Also honoured by the render harness. The photos are NOT in the repo; the 5.0.1 set (14 bike + 14 route photos, ≤ 900 px, live public storage) is in the scratchpad folder `v501/img`. |
 | `MG_JOURNEY_VIDEO=wifi\|mobile\|fail` | fake bike video player (`journey_media.dart`): a blue 16:9 frame "TEST VIDEO <file>"; `wifi` = autoplay allowed, `mobile` = play button only, `fail` = every video fails while loading. Unset = the app's own player against mocked channels (no Wi-Fi → play button). |
 | `MG_JOURNEY_MOTION=full` | animations on (default: reduced motion). Autoplay never happens under reduced motion. Steps then take longer (looping animations keep `settle` at its 3 s cap). |
-| `MG_W` / `MG_H` / `MG_TOP` | phone size in dp (default 360×780) and the status-bar height in dp (default 0). |
+| `MG_W` / `MG_H` / `MG_TOP` / `MG_BOTTOM` / `MG_DPR` | phone size in dp (default 360×780), the status-bar and home-indicator heights in dp (default 0) and the view's pixel ratio (default 2). |
 | `MG_JOURNEY_BANNER=live` | the Velín banner exactly as it is live (2026-11-14 winter text, `#1a2e22` / `#74FB71`, `test/v2/support/fake_banner.dart`); unset = no banner. |
 
 The header line of `log.txt` names all three (`photos=real video=wifi
 reducedMotion=off`); each step line carries `t=<s>` (fake time since boot).
+
+## App Store screenshots (`journey_store_shots_test.dart`)
+
+Nine screens of the new look in use (Home with the offer, Motorky, bike
+detail, booking form, price summary, Moje rezervace, booking detail, Trasy,
+Profil) as RGB PNG without alpha, Czech. Skipped unless `MG_STORE_SHOTS=1`;
+one run = one phone size (6.5" = 414×896, top 44; 6.9" = 430×932, top 59):
+
+```
+MG_STORE_SHOTS=1 MG_SHOT_IMG_DIR=/path/img MG_W=414 MG_H=896 MG_TOP=44 MG_BOTTOM=34 \
+MG_DPR=3 MG_STORE_DIR=/path/out/6.5 flutter test --no-pub test/v2/journey/journey_store_shots_test.dart
+```
+
+`MG_DPR` = pixel ratio of the test view (default 2), `MG_BOTTOM` = home
+indicator inset in dp. Photos (`MG_SHOT_IMG_DIR`, not in the repo):
+`moto/01…12.jpg` = the fleet's photos in the order of `journey_fleet.dart`
+(13, 14 = more BMW photos), `route/01…14.jpg` = route photos, ≤ 1600 px,
+from the live public storage (`motorcycles.image_url`, `routes.cover_image`).
+The status-bar area stays empty (no clock / battery), screens with a map are
+left out (no tiles in tests), dates follow the day of the run and the bike in
+the Home offer is random per run.
 
 ## Steps (JSON array)
 

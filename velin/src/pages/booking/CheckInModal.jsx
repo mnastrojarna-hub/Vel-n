@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button'
 import { logAudit } from './bookingMessageHelpers'
 import PickupReadiness from './PickupReadiness'
 import { isGearBooking, bookingIdentityCodeType, gearSizeSummary } from '../../lib/bookingKind'
+import { isSdBooking, isSdReturn } from './protocolPrefill'
 
 // Odbavení odjezdu (vyzvednutí) a návratu (vrácení) přímo z přehledu „Odjezdy a návraty".
 // Pravidla:
@@ -37,6 +38,11 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
   const isPickup = event?.type === 'pickup'
   const branchType = event?.branchType || null
   const selfService = branchType === 'samoobslužná'
+  // Přistavení / odvoz u samoobslužné pobočky (P9b, vypínač app_settings.subscription.self_service_delivery):
+  // předání s obsluhou — protokol (předvyplněný na kiosku) podepíše zákazník ve Velínu; odvoz = ruční „vráceno“.
+  const sdPickup = isPickup && isSdBooking(booking, branchType)
+  const sdReturn = !isPickup && isSdReturn(booking, branchType)
+  const kioskFlow = selfService && !sdPickup && !sdReturn
   const gear = isGearBooking(booking)
   const codeLbl = gear ? 'kód šatny' : 'kód k motorce'
 
@@ -63,7 +69,7 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
   // při neznámém čase od plánovaného vyzvednutí.
   const pickupRefMs = event?.pickupAt ? new Date(event.pickupAt).getTime() : schedPickupMs(booking)
   const earliestReturn = pickupRefMs ? pickupRefMs + TWO_HOURS_MS : null
-  const returnTooEarly = !isPickup && selfService && !!earliestReturn && Date.now() < earliestReturn
+  const returnTooEarly = !isPickup && kioskFlow && !!earliestReturn && Date.now() < earliestReturn
   const notPickedUp = !isPickup && !event?.pickupDone
 
   function verifyCode() {
@@ -163,7 +169,7 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
         </div>
 
         {/* ── ODJEZD ── */}
-        {isPickup && (selfService ? (
+        {isPickup && (kioskFlow ? (
           <>
             <div style={noteBox('#2563eb', '#eff6ff', '#1e3a8a')}>
               <strong>Samoobslužná pobočka.</strong> Zákazník zadá svůj {codeLbl} do systému — ověřte jej a odbavte odjezd.
@@ -184,7 +190,15 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
             )}
           </>
         ) : (
-          <PickupReadiness booking={booking} onClose={onClose} onProtocolDone={() => markPickedUp('protocol')} />
+          <>
+            {sdPickup && (
+              <div style={noteBox('#2563eb', '#eff6ff', '#1e3a8a')}>
+                <strong>Přistavení ze samoobslužné pobočky</strong> — předání s obsluhou. {booking?.handover_prefilled_at ? 'Protokol je předvyplněný z kiosku; ' : ''}zákazník
+                nadiktuje kód k motorce a podepíše protokol zde. Podpisem se rezervace aktivuje.
+              </div>
+            )}
+            <PickupReadiness booking={booking} onClose={onClose} onProtocolDone={() => markPickedUp('protocol')} />
+          </>
         ))}
 
         {/* ── NÁVRAT ── */}
@@ -195,7 +209,7 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
             </div>
             <div className="flex justify-end"><Button onClick={onClose}>Zavřít</Button></div>
           </>
-        ) : selfService ? (
+        ) : kioskFlow ? (
           returnTooEarly ? (
             <>
               <div style={noteBox('#b45309', '#fffbeb', '#92400e')}>
@@ -216,6 +230,7 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
           <>
             <div style={noteBox('#64748b', '#f8fafc', '#334155')}>
               Návrat na obslužné pobočce (nebo svoz) se kódem neodbavuje — řeší se osobně. Potvrďte vrácení ručně.
+              {sdReturn && <div className="mt-1"><strong>Odvoz ze samoobslužné pobočky:</strong> čas vrácení = převzetí od zákazníka. Motorku pak uložte do kóje krátkodobým kódem (detail rezervace → dočasný kód) — ne servisním otevřením.</div>}
             </div>
             <div className="flex justify-end gap-3">
               <Button onClick={onClose} disabled={saving}>Zrušit</Button>

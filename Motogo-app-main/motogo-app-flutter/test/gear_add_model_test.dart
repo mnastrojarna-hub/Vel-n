@@ -159,9 +159,11 @@ void main() {
   test('platební obrazovka: přidání kusu jde vlastním payloadem, appka nic nezapisuje ani neposílá', () {
     final screen = File('lib/features/payment/payment_screen.dart').readAsStringSync();
     expect(screen, contains('final gearAdd = gearAddChangePayload(src);'));
+    // 5.0.5: stejná výjimka platí i pro změnu výpůjčky z předplatného.
+    expect(screen, contains('bool get _serverOnlyChange => _isGearAdd || isSubChange('));
     final changes = File('lib/features/payment/payment_screen_changes.dart').readAsStringSync();
-    expect(changes, contains('if (swap is! Map && !_isGearAdd)'), reason: 'žádné sloupce z appky');
-    expect(changes, contains('!_waivedApplied && !_isGearAdd'), reason: 'e-mail s dokladem posílá server');
+    expect(changes, contains('if (swap is! Map && !_serverOnlyChange)'), reason: 'žádné sloupce z appky');
+    expect(changes, contains('!_waivedApplied && !_serverOnlyChange'), reason: 'e-mail s dokladem posílá server');
     expect(File('lib/features/payment/payment_screen_problems.dart').readAsStringSync(),
         contains('_isGearAdd ? gearAddRefusal(t(context), result) : null'));
   });

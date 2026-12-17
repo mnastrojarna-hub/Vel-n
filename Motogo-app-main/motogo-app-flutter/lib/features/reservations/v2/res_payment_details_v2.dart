@@ -14,6 +14,8 @@ import '../../../core/v2/widgets/mg_word_fit.dart';
 import '../../documents/document_models.dart';
 import '../../documents/invoices_screen.dart' show InvoiceTile;
 import '../../payment/card_minimum.dart' show kcExact;
+import '../../payment/crypto/crypto_refund_note.dart';
+import '../../subscription/subscription_breakdown.dart';
 import '../reservation_models.dart';
 import '../widgets/res_payment_details_tab.dart' show PaymentDetails;
 import 'res_fit_v2.dart';
@@ -34,6 +36,9 @@ class ResPaymentDetailsV2 extends StatelessWidget {
   final double surcharge;
   final bool loading;
 
+  /// Rozpis ceny výpůjčky z předplatného ze serveru; null = řádky jako dřív.
+  final SubBreakdown? subBreakdown;
+
   const ResPaymentDetailsV2({
     super.key,
     required this.res,
@@ -46,6 +51,7 @@ class ResPaymentDetailsV2 extends StatelessWidget {
     required this.refunded,
     required this.surcharge,
     required this.loading,
+    this.subBreakdown,
   });
 
   @override
@@ -57,6 +63,15 @@ class ResPaymentDetailsV2 extends StatelessWidget {
       _PayRow(tr('reservationNumber'), res.shortId),
       _PayRow(tr('paymentStatusLabel'), statusLabel, color: res.paymentStatus == 'paid' ? MgColors.link : null),
       _PayRow(tr('totalAmount'), Money.czk(res.totalPrice), bold: true),
+      if (subBreakdown != null)
+        for (final l in subBreakdown!.lines)
+          _PayRow(subBreakdown!.text(l, t(context).trArgs, Money.czk), Money.czk(l.amount))
+      else if (res.isSubscription)
+        _PayRow(tr('subResCoveredLabel'), res.sub!.coveredValue(t(context).trArgs, Money.czk)),
+      if (subBreakdown == null && res.sub?.deliveryRateValue(Money.czk) != null)
+        _PayRow(tr('subResDeliveryRate'), res.sub!.deliveryRateValue(Money.czk)!),
+      if (subBreakdown == null && (res.sub?.extraPaidDays ?? 0) > 0)
+        _PayRow(tr('subResExtraDays'), '${res.sub!.extraPaidDays} · ${Money.czk(res.sub!.extraPaid)}'),
       if (d != null && rounding != 0)
         _PayRow(tr(rounding > 0 ? 'pdMinCardLine' : 'pdWaiveLine'), '${rounding > 0 ? '+' : ''}${kcExact(rounding)}'),
       if (refunded > 0) _PayRow(tr('payRefunded'), Money.czk(refunded), color: MgColors.link),
@@ -116,6 +131,7 @@ class ResPaymentDetailsV2 extends StatelessWidget {
             Expanded(child: Text(tr('paymentProcessed'), style: MgType.small.copyWith(fontWeight: FontWeight.w700, color: MgColors.onTintOk))),
           ]),
         ),
+      if (cryptoRefundRelevant(d?.s('payment_method'), d?.s('pay_channel'))) CryptoRefundNote(bookingId: res.id),
       if (d != null && d.invoices.isNotEmpty) ...[
         const SizedBox(height: 16),
         Text(tr('payDocsTitle').toUpperCase(), style: MgType.eyebrow.copyWith(color: MgColors.link)),

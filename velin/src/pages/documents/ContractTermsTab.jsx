@@ -10,8 +10,10 @@ import CustomDocumentsSection from './CustomDocumentsSection'
 import { TR_LANGS, useSourceHashes, pickLangs, runDocTranslation, translateAllRows, bulkResultText } from './docTranslations'
 import TranslationStatusChips from './TranslationStatusChips'
 import { convertPdfToHtml } from '../../lib/pdfImport'
+import { useSubscriptionState } from '../subscriptions/subscriptionProbe'
+import { SUB_VARIANT_TYPES, SUB_TEMPLATE_VARS, isSubTemplate, fillSampleVars, SampleToggle, TemplateVarsHelp } from './subscriptionTemplates'
 
-const CONTRACT_TYPES = [
+const BASE_CONTRACT_TYPES = [
   { type: 'vop', label: 'Obchodní podmínky (VOP)', icon: '📜', description: 'Všeobecné obchodní podmínky pro pronájem motocyklů' },
   { type: 'rental_contract', label: 'Nájemní smlouva', icon: '📋', description: 'Smlouva o pronájmu motocyklu s automatickým vyplněním údajů' },
   // Výpůjčka výbavy bez motorky (booking_kind='gear'): generate-document ji použije místo rental_contract (seed 20261023d)
@@ -19,6 +21,12 @@ const CONTRACT_TYPES = [
   { type: 'handover_protocol', label: 'Předávací protokol', icon: '📝', description: 'Protokol o předání motocyklu včetně výbavových položek' },
   { type: 'damage_protocol', label: 'Protokol o poškození', icon: '⚠️', description: 'Protokol o poškození motocyklu při vrácení (závady, fotodokumentace, odhad nákladů)' },
   { type: 'gdpr', label: 'GDPR — souhlas se zpracováním', icon: '🔒', description: 'Informace a souhlas zákazníka se zpracováním osobních údajů (GDPR)' },
+]
+// Předplatné (P5, P2b): smlouva o předplatném + dodatek při přechodu na vyšší tarif — karty jen po nasazení SQL předplatného
+const SUBSCRIPTION_CONTRACT_TYPES = [
+  { type: 'subscription_contract', label: 'Smlouva o předplatném', icon: '🎫', description: 'Smlouva o předplatném MotoGo24 (P5) — příloha potvrzení předplatného; parametry tarifu se doplní z kopie na předplatném. Lhůty v textu musí souhlasit s Předplatné → Tarify a nastavení.' },
+  { type: 'subscription_amendment', label: 'Dodatek ke smlouvě o předplatném', icon: '🧾', description: 'Dodatek při přechodu na vyšší tarif: nový tarif, parametry, doplatek, datum účinnosti.' },
+  { type: 'rental_contract_subscription_note', label: 'Nájemní smlouva — úprava u výpůjčky z předplatného', icon: '📋', description: 'Rámeček, který se u výpůjčky z předplatného vloží do nájemní smlouvy a předávacího protokolu: nájem hrazený předplatným (0 Kč), dny navíc, přistavení, celkem k úhradě.' },
 ]
 
 const TEMPLATE_VARS = {
@@ -40,6 +48,9 @@ const TEMPLATE_VARS = {
     'branch_name', 'branch_address',
     'today', 'booking_number',
     'company_name', 'company_address', 'company_ico', 'company_dic',
+    // místo, kam se u výpůjčky z předplatného vloží rámeček s úpravou ceny (šablona „úprava u výpůjčky z předplatného“);
+    // u běžné rezervace se nevytiskne nic
+    'subscription_note',
   ],
   // Proměnné plní edge generate-document (gear větev) — {{gear_items_table}} = tabulka kusů a velikostí
   gear_rental_contract: [
@@ -68,10 +79,18 @@ const TEMPLATE_VARS = {
     'customer_name', 'customer_address', 'customer_email', 'today',
     'company_name', 'company_address', 'company_ico', 'company_dic',
   ],
+  // smlouva o předplatném, dodatek, rámeček v nájemní smlouvě (+ znění podle platby) — seznamy přesně podle toho,
+  // co dosazuje edge (subscriptionTemplates.jsx)
+  ...SUB_TEMPLATE_VARS,
 }
 
 export default function ContractTermsTab() {
+  // + smlouva / dodatek předplatného, jen když je SQL předplatného nasazené
+  const subOn = useSubscriptionState().available
   const [templates, setTemplates] = useState([])
+  // znění smlouvy podle platby: karta jen když šablona v databázi existuje (server jí dává přednost před společnou)
+  const variants = subOn ? SUB_VARIANT_TYPES.filter(v => templates.some(t => t.type === v.type)) : []
+  const CONTRACT_TYPES = subOn ? [...BASE_CONTRACT_TYPES, ...SUBSCRIPTION_CONTRACT_TYPES, ...variants] : BASE_CONTRACT_TYPES
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(null)
@@ -150,14 +169,14 @@ export default function ContractTermsTab() {
     load()
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [subOn])
 
   async function load() {
     setLoading(true); setError(null)
     const { data, error: err } = await supabase
       .from('document_templates')
       .select('*')
-      .in('type', CONTRACT_TYPES.map(c => c.type))
+      .in('type', (subOn ? [...BASE_CONTRACT_TYPES, ...SUBSCRIPTION_CONTRACT_TYPES, ...SUB_VARIANT_TYPES] : BASE_CONTRACT_TYPES).map(c => c.type))
       .order('type')
     if (err) setError(err.message)
     else setTemplates(data || [])
@@ -267,6 +286,11 @@ export default function ContractTermsTab() {
                   </Button>
                 </div>
               </div>
+              {ct.type === 'subscription_contract' && variants.length > 0 && (
+                <div className="mt-3 p-2 rounded-lg" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', fontSize: 13, color: '#1e40af' }}>
+                  Pro {variants.map(v => (v.type.endsWith('_annual') ? 'roční platbu' : 'měsíční splátky')).join(' a ')} existuje vlastní znění (karty níže) — to má při vystavení smlouvy přednost. Tato společná smlouva se použije jen tam, kde vlastní znění chybí.
+                </div>
+              )}
               {!tpl && (
                 <div className="mt-3 p-2 rounded-lg text-center" style={{ background: '#fef3c7', fontSize: 13, color: '#b45309' }}>
                   Šablona ještě nebyla vytvořena. Klikněte &quot;Vytvořit&quot; pro vložení textu.
@@ -305,6 +329,8 @@ function EditContractModal({ template, onClose, onSaved }) {
   const [showPreview, setShowPreview] = useState(false)
   const isNew = !template.id
   const vars = TEMPLATE_VARS[template.type] || []
+  const isSub = isSubTemplate(template.type)
+  const [sample, setSample] = useState(true)
 
   async function safeAudit(action, details) {
     try {
@@ -314,6 +340,7 @@ function EditContractModal({ template, onClose, onSaved }) {
   }
 
   async function handleSave() {
+    if (saving) return
     setSaving(true); setErr(null)
     try {
       const { data: { user } } = await supabase.auth.getUser()
@@ -377,7 +404,7 @@ function EditContractModal({ template, onClose, onSaved }) {
   }
 
   return (
-    <Modal open title={isNew ? `Vytvořit: ${name || template.type}` : `Upravit: ${name}`} onClose={onClose} wide>
+    <Modal open title={isNew ? `Vytvořit: ${name || template.type}` : `Upravit: ${name}`} onClose={saving ? () => {} : onClose} wide>
       <div className="space-y-3">
         {template._fromPdf && (
           <div className="p-3 rounded-card" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', fontSize: 12, color: '#1e40af' }}>
@@ -405,6 +432,8 @@ function EditContractModal({ template, onClose, onSaved }) {
           />
         </div>
 
+        {isSub && <TemplateVarsHelp vars={vars} content={content} type={template.type} />}
+
         <div className="flex items-center gap-2 text-sm" style={{ color: '#1a2e22' }}>
           <span>Délka: {content.length} znaků</span>
           {vars.length > 0 && (
@@ -428,9 +457,10 @@ function EditContractModal({ template, onClose, onSaved }) {
 
       {showPreview && (
         <Modal open title="Náhled dokumentu" onClose={() => setShowPreview(false)} wide>
+          {isSub && <SampleToggle on={sample} onChange={setSample} />}
           <div className="border rounded-lg overflow-hidden" style={{ background: '#fff' }}>
             <iframe
-              srcDoc={buildPreviewHtml(content)}
+              srcDoc={buildPreviewHtml(isSub && sample ? fillSampleVars(content, vars) : content)}
               style={{ width: '100%', height: '70vh', border: 'none', background: '#fff', display: 'block' }}
               title="Náhled"
             />
@@ -445,9 +475,12 @@ function EditContractModal({ template, onClose, onSaved }) {
 }
 
 function PreviewModal({ template, onClose }) {
-  const previewHtml = buildPreviewHtml(template.content_html)
+  const isSub = isSubTemplate(template.type)
+  const [sample, setSample] = useState(true)
+  const previewHtml = buildPreviewHtml(isSub && sample ? fillSampleVars(template.content_html, TEMPLATE_VARS[template.type]) : template.content_html)
   return (
     <Modal open title={`Náhled: ${template.name}`} onClose={onClose} wide>
+      {isSub && <SampleToggle on={sample} onChange={setSample} />}
       <div className="border rounded-lg overflow-hidden" style={{ background: '#fff' }}>
         <iframe
           srcDoc={previewHtml}

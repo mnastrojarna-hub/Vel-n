@@ -1,0 +1,45 @@
+# P9 — Doprava (přistavení / odvoz) pro předplatitele
+
+Rozhodnutí majitele 2026-12-13 (čtvrté kolo): **R22** sleva na dopravu platí jen po České republice · **R23** předplatitel si může objednat dopravu i ze samoobslužných poboček (jinak to nejde) · **R24** sleva na dopravu platí pro VŠECHNY výpůjčky předplatitele — z předplatného i běžně placené. Sazby za km: START 30, STANDARD 20, PREMIUM 10 Kč (běžně 40 Kč); základní poplatek 1 000 Kč za stranu zůstává (předpoklad, P4 §2).
+
+## 1. Co průzkum kódu ukázal (2026-12-13)
+- **Cena dopravy je natvrdo na 4 místech:** web `MG._calcDeliveryFee(km) = round(1000 + 40·km)` (`js/pages-rezervace-pricing.js`, používá i `pages-upravit-rezervaci.js`, `pages-rezervace-steps.js`, `landing-calc-delivery(-ui).js`), appka `features/booking/price_calculator.dart` (15–16 souřadnice, 178–186 `deliveryBase=1000`, `deliveryPerKm=40`, 30–102 `routeKmFromBranch`, 326–347 tabulka odhadů) a `features/reservations/reservation_edit_price_calc.dart:230–240`, texty i18n, SQL `_delivery_fee_floor` (`20261001d_location_change_fee_guard.sql:64`).
+- **Výchozí bod je VŽDY Mezná** (web geokóduje text `MG._BRANCH_FROM_ADDRESS`, appka má souřadnice napevno, SQL podlaha 49.3464, 15.2119) — ne pobočka motorky.
+- **Při VYTVOŘENÍ rezervace server cenu dopravy nekontroluje** (podlahu používá jen pojistka úprav `_delivery_guard_violation` — `20261001e` — a jádro úprav `_apply_booking_changes_core` — `20261023e_refund_unify_c_core.sql:396–447`; `process-payment` jen přičte `delivery_fee`). Nové rezervace z appky nemají souřadnice adresy.
+- **Uložení:** appka `pickup_method / return_method = 'delivery'` + `delivery_fee` (součet stran); web metoda zůstává `'store'`, adresa vyplněná, `delivery_fee = 0` a poplatek je řádek `booking_extras` s názvem začínajícím „Přistavení motorky (…)“ / „Vrácení motorky (…)“ (8 jazyků; pozná ho `_booking_extras_delivery(booking, side)` — název se NESMÍ měnit). Strana je „doprava“, když je metoda `'delivery'` NEBO je vyplněná adresa.
+- **Zákaz dopravy ze samoobslužné pobočky je jen v klientech**, řízený jedním přepínačem `feature_flags.self_service_delivery` (chybějící řádek = zakázáno): web `js/pages-rezervace-selfservice.js` (zámek 154–208, stránka úprav 246–300, 352, 380), appka `core/booking_rules.dart:141` (`selfServiceDeliveryBlocked`), `core/booking_address_carry.dart:166`, `core/booking_form_widget.dart:445–457`, úprava `reservations/reservation_edit_screen.dart:1344–1360`, nový vzhled přes `booking_carry_v2.dart` (ověř). Na serveru kontrola NENÍ (komentáře o DB triggeru jsou zastaralé).
+- **Omezení na ČR:** appka hledá adresy jen v ČR (`booking_ui_helpers.dart:366, 423`, `price_calculator.dart:131`), ale GPS a výběr na mapě omezené nejsou; web našeptávač omezení nemá; server nekontroluje nic.
+- **Životní cyklus počítá u samoobsluhy s kioskem:** aktivace (`_gate_obsluzna_activation` v `20261023c_gear_booking_codes_f_activation.sql:28–52` — samoobslužnou rezervaci S dopravou nedrží; `auto_activate_reserved_bookings` ji aktivuje až další den), kódy (`auto_generate_door_codes` je generuje a posílá vždy; texty popisují postup na kiosku), šatna (`_booking_needs_locker` — jen podle velikostí), protokol (`get_handover_protocol_state.can_fill` nabídne podpis v appce; `submit-handover-protocol` chce kiosk dané pobočky), vrácení (`kiosk_process_returns` — odvoz z adresy nevytvoří událost kiosku → rezervace zůstane `active` do ručního dokončení), Velín `CheckInModal.jsx:166–218` bere samoobsluhu jako „zákazník zadá kód“. `_booking_gate_code` a `_kiosk_release_at` už dopravu rozlišují.
+- U pobočky s obsluhou dnes doprava funguje: aktivace podpisem předávacího protokolu obsluhou (`ElectronicProtocolModal.jsx`, `CheckInModal.jsx`, `QuickCheckInModal.jsx`), přehled `PickupsReturns.jsx` (🚚).
+
+## 2. Část A — sleva na cenu za km (všechny výpůjčky předplatitele, jen ČR)
+**Zásada:** vytvoření rezervace se NEMĚNÍ (klient zapíše běžnou cenu dopravy jako dnes); slevu přizná až server.
+- Sloupec `bookings.delivery_km_rate numeric NULL` (NULL = běžná cena); nastavit ho smí jen serverová funkce (přidat mezi hlídané sloupce pojistky P2 §3 bod 2).
+- **`apply_subscriber_delivery(p_booking_id)`** (vlastník, service, admin; SECURITY DEFINER): rezervace `booking_kind='moto'`, `pending` + `unpaid`, s aspoň jednou stranou dopravy; zákazník má předplatné ve stavu `active` (stačí aktivní — i během pauzy a před `usable_from`; pozastavené / zesplatněné NE); adresa v ČR (§4). Přepočet pro každou stranu: `nová = základ + (běžná − 1000) × sazba / 40`, zaokrouhleno na celé Kč (`základ` = `delivery_base_fee` tarifu, jinak 1 000; konstanty 1000 a 40 zapiš na jedno místo s komentářem, že zrcadlí `_delivery_fee_floor`). Appka: `delivery_fee` je součet → `nová = n × základ + (delivery_fee − n × 1000) × sazba / 40`, `n` = počet stran s dopravou. Web: přepiš `unit_price` řádků, které vrací `_booking_extras_delivery`, a přepočti `extras_price`. `total_price` sniž přesně o rozdíl (absolutní slevy nech být; nikdy pod 0). Zapiš `delivery_km_rate`. Vrací `{ok, delivery_old, delivery_new, total}`. Opakované volání nic nezmění (už má `delivery_km_rate`). Rozšíření o rezervace bez dopravy a o výchozí bod: P10 §1.2.
+- `apply_subscription_to_booking` (P2 §2) volá tento přepočet uvnitř; u běžně placené rezervace předplatitele ho klient zavolá sám hned po vytvoření a platí částku, kterou vrátil server.
+- **Klienti:** sazbu a základ berou z `get_my_subscription()` (`benefits.delivery_km_rate`, `delivery_base_fee`, `cz_only`, `self_service_delivery`). Ve formuláři ukážou cenu dopravy po slevě a původní cenu přeškrtnutou („sleva pro předplatitele“); samotné výpočtové funkce pro ne‑předplatitele se nemění (web: obal nad `MG._calcDeliveryFee`, appka: parametr sazby v `PriceCalculator`, výchozí 40). Po vytvoření rezervace zavolají RPC a v platebním kroku použijí serverovou částku (appka `payment_screen.dart` `_amount`, web platební krok).
+- **Úprava dopravy u rezervace se slevou je samoobslužná** (rozhodnutí majitele R28) — podmínky dopravy nese rezervace (`delivery_km_rate`, `delivery_base_fee`, `delivery_origin_branch_id`) a podlaha ceny je čte z kontextu; celé řešení v `P10` §1. Obsluha vidí sazbu ve Velínu (`BookingDeliverySection.jsx`).
+- Doklady a e‑maily: řádek dopravy ukazuje cenu po slevě; text „sleva pro předplatitele“ v potvrzení rezervace (proměnná, ne nový doklad).
+
+## 3. Část B — doprava ze samoobslužných poboček pro předplatitele
+Celá část B je v **`P9b_doprava_samoobsluha.md`** (kdo smí, odkud se počítá vzdálenost, postup předání podle majitele — obsluha vydá motorku na kiosku kódy rezervace a protokol tam předvyplní, rezervace se aktivuje až podpisem zákazníka ve Velínu —, změny funkcí, vrácení, okrajové případy, zkoušky). Vlastní vypínač `app_settings.subscription.self_service_delivery` (výchozí `false`); část A funguje i bez ní.
+
+## 4. Jen Česká republika (R22)
+- Klienti: výběr adresy dopravy jen v ČR pro VŠECHNY zákazníky — web našeptávač doplnit o stejné omezení, jaké má appka; u výběru na mapě / z GPS ověřit stát zpětným dohledáním adresy a mimo ČR ukázat „Přistavení je možné jen v České republice“.
+- Server: `apply_subscriber_delivery` slevu nepřizná, má‑li rezervace souřadnice mimo hrubý obdélník ČR (48,5–51,1° s. š., 12,0–18,9° v. d.); bez souřadnic (appka) se spoléhá na klienta a na kontrolu obsluhy (Velín u dopravy zobrazí upozornění, když adresa nevypadá jako česká).
+- Texty: smlouva čl. 4.6, stránka, časté dotazy (hotovo v P5a, P7).
+
+## 5. Nastavení
+`subscription_plans.delivery_km_rate`, `delivery_base_fee` (P2 §1) + kopie na `subscriptions`; `app_settings.subscription.self_service_delivery` (bool), `cz_only` (bool, výchozí true). Velín → Předplatné → Tarify a nastavení.
+
+## 6. Zkoušky
+1. Předplatitel každého tarifu: běžně placená rezervace s přistavením → cena dopravy 30 / 20 / 10 Kč za km, zbytek ceny beze změny; ne‑předplatitel → 40 Kč (web i appka). 2. Výpůjčka z předplatného s přistavením → platí se jen doprava po slevě. 3. Pozastavené předplatné → bez slevy. 4. Adresa mimo ČR → nejde vybrat. 5. Web (řádky `booking_extras`) i appka (`delivery_fee`), jedna i dvě strany, zaokrouhlení. 6. Rezervace se slevou → úprava dopravy samoobslužně podle P10 §6. 7. Část B vypnutá → samoobsluha bez dopravy jako dnes (i pro předplatitele). 8. Část B zapnutá: zkoušky podle P9b §6 na skutečné pobočce. 9. Regrese: doprava z Mezné pro ne‑předplatitele beze změny (cena, úpravy, vratky).
+
+## 7. Rizika
+| Riziko | Ošetření |
+|---|---|
+| Zásah do citlivé pojistky dopravy a jádra úprav (incidenty 10/2026) | těla jádra a pojistky se nemění; mění se jen funkce podlahy se stejným výsledkem bez kontextu (P10 §1.2, §6) |
+| Samoobsluha + doprava rozbije kódy / aktivaci / kiosk | samostatná část B (P9b) s vypínačem, kiosk beze změny, návrh předem majiteli, zkouška na pobočce |
+| Cena počítaná od Mezné u motorky z jiné pobočky | výchozí bod = pobočka motorky (§3.2) |
+| Sleva pro někoho, kdo předplatitel není | slevu zapisuje jen server podle stavu předplatného |
+| Starší appka | slevu nepřizná a dopravu ze samoobsluhy nenabídne — nic se nerozbije; povinná verze 5.0.5 |

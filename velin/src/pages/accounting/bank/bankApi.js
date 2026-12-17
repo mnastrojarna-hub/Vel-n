@@ -26,12 +26,12 @@ function fromPostgrest({ data, error, status, count }) {
   return { ok: true, data, count }
 }
 
-async function safe(fn) {
+export async function safe(fn) {
   try { return fromPostgrest(await fn()) } catch { return { ok: false, lost: true, code: 'network' } }
 }
 const rpc = (name, args) => safe(() => supabase.rpc(name, args))
 // akce obsluhy se logují stejně jako jinde ve Velíně (debugAction → DebugPanel / debug_log při chybě)
-const rpcAction = (label, name, args) => safe(() => debugAction('bank.' + label, 'Banka', () => supabase.rpc(name, args), args))
+export const rpcAction = (label, name, args) => safe(() => debugAction('bank.' + label, 'Banka', () => supabase.rpc(name, args), args))
 
 /**
  * Volání edge funkce fio-sync. `need` = klíč, který úspěšná odpověď MUSÍ mít (starší nasazená verze akci
@@ -119,12 +119,14 @@ export function searchFilter(raw) {
   return parts.length ? parts.join(',') : null
 }
 
-export async function loadMovements({ filter = 'todo', search = '', from = '', to = '', page = 1, perPage = 25 } = {}) {
+// `other` = server umí zařazení „jiná platba“ (sloupec other_category) — jinak se filtry chovají jako dřív.
+export async function loadMovements({ filter = 'todo', search = '', from = '', to = '', page = 1, perPage = 25, other = false, category = '' } = {}) {
   const r = await safe(() => {
     let q = supabase.from('fio_transactions').select('*', { count: 'exact' })
     if (filter === 'todo') q = q.or(TODO_OR)
     else if (filter === 'matched') q = q.in('status', MATCHED_STATUSES)
-    else if (filter === 'ignored') q = q.eq('status', 'ignored')
+    else if (filter === 'ignored') { q = q.eq('status', 'ignored'); if (other) q = q.is('other_category', null) }
+    else if (filter === 'other' && other) { q = q.not('other_category', 'is', null); if (category) q = q.eq('other_category', category) }
     else if (filter === 'outgoing') q = q.lt('amount', 0)
     const s = searchFilter(search)
     if (s) q = q.or(s)

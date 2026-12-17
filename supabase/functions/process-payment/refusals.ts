@@ -1,3 +1,4 @@
+import { explain } from '../_shared/reasons/index.ts'
 // ===== process-payment/refusals.ts =====
 // D4/D5 (2026-10-16): každé odmítnutí má stabilní strojový `code` (appka/web ho
 // překládají) a český `error` BEZ kontaktů, který přesně říká, co se stalo, zda
@@ -20,9 +21,11 @@ const AMOUNT_KEYS = new Set(['due', 'server_total', 'expected', 'amount', 'charg
 
 /** {success:false, code, error, …extra}; `error` = text z CS (s dosazením {klíčů} z extra), nebo `text`. */
 export function refuse(status: number, code: string, extra: Record<string, unknown> = {}, text?: string): Response {
-  const tpl = text ?? CS[code] ?? CS.server_error
+  // Kód bez vlastního textu platby: věta z registru důvodů (_shared/reasons), až pak obecná chyba serveru.
+  const why = explain(code, 'cs', extra)
+  const tpl = text ?? CS[code] ?? (why.known ? why.message : CS.server_error)
   const error = tpl.replace(/\{(\w+)\}/g, (_m, k) => (AMOUNT_KEYS.has(k) ? fmtKc(extra[k]) : String(extra[k] ?? '')))
-  return respond(status, { success: false, code, error, ...extra })
+  return respond(status, { success: false, code, error, ...extra })   // text pro obsluhu se zákazníkovi neposílá
 }
 
 const fmtKc = (v: unknown) => {

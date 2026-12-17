@@ -473,6 +473,7 @@ if ($lang !== 'cs' && function_exists('t')) {
     if (is_string($tt) && $tt !== '' && $tt !== 'seo.home.title') $homeTitle = $tt;
 }
 
+if (function_exists('subInjectBanner')) $content = subInjectBanner($content, 'home'); // Předplatné: pás jen při otevřeném prodeji
 renderPage($homeTitle, $content, '/', ($lpV2 ? lpPageMeta() : []) + [
     'description' => $homeDesc,
     'keywords' => $homeKw,

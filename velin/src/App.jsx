@@ -36,6 +36,7 @@ const Trasy = lazy(() => import('./pages/Trasy'))
 const Employees = lazy(() => import('./pages/Employees'))
 const AiOrchestrator = lazy(() => import('./pages/AiOrchestrator'))
 const VelinUsers = lazy(() => import('./pages/VelinUsers'))
+const Subscriptions = lazy(() => import('./pages/Subscriptions'))
 
 function PageLoader() {
   return (
@@ -89,6 +90,7 @@ export default function App() {
           <Route path="/cms" element={G('cms', <CMS />)} />
           <Route path="/analyza" element={G('analyza', <Analyza />)} />
           <Route path="/e-shop" element={G('eshop', <Purchases />)} />
+          <Route path="/predplatne" element={G('subscriptions', <Subscriptions />)} />
           <Route path="/statni-sprava" element={G('government', <Government />)} />
           <Route path="/ai-copilot" element={G('ai', <AICopilot />)} />
           <Route path="/slevove-kody" element={G('discount-codes', <DiscountCodes />)} />

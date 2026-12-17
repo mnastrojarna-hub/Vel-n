@@ -8,9 +8,10 @@ import SOSDetailPanel from './sos/SOSDetailPanel'
 import NewIncidentModal from './sos/NewIncidentModal'
 import SOSMobileBackBar from './sos/SOSMobileBackBar'
 import { useIsMobile } from '../hooks/useIsMobile'
-import { askEndBookingOnResolve } from './sos/SOSDetailHandlers'
+import { askEndBookingOnResolve, sosResolvedMessage } from './sos/SOSDetailHandlers'
 import { IncidentCard, SOSMap } from './SOSIncidentCard'
 import { TYPE_LABELS, SEVERITY_MAP, STATUS_COLORS, LIGHT_AUTO_ACK, TYPE_FILTERS, SUB_FILTERS } from './SOSConstants'
+import { staffErr } from '../lib/staffError'
 
 // Re-export constants for backwards compatibility (SOSDetailPanel imports from here)
 export { TYPE_LABELS, TYPE_ICONS, SEVERITY_MAP, STATUS_COLORS } from './SOSConstants'
@@ -185,8 +186,11 @@ export default function SOSPanel() {
               rd.replacement_booking_id = sr.replacement_booking_id
               rd.original_booking_id = sr.original_booking_id
               updates.replacement_data = { ...rd, approved_by_admin: true }
+            } else {
+              // odmítnutá výměna: obsluha musí vědět, že náhradní rezervace nevznikla (postup uzavření se nemění)
+              alert('Náhradní rezervace se NEVYTVOŘILA: ' + staffErr(swapResult.error?.message || sr) + '\n\nIncident se uzavírá dál beze změny. Náhradní motorku přiřaďte ručně v detailu incidentu (Náhradní motorka), nebo založte rezervaci zákazníkovi ručně.')
             }
-          } catch (e) { console.error('[SOS] swap on resolve:', e) }
+          } catch (e) { console.error('[SOS] swap on resolve:', e); alert('Náhradní rezervace se NEVYTVOŘILA: ' + staffErr(e) + '\n\nIncident se uzavírá dál beze změny. Náhradní motorku přiřaďte ručně v detailu incidentu (Náhradní motorka), nebo založte rezervaci zákazníkovi ručně.') }
         }
 
         // 2. Mark original booking as completed (immediately, not date-based)
@@ -215,9 +219,7 @@ export default function SOSPanel() {
         // 5. Send confirmation message to customer
         if (inc?.user_id) {
           const replModel = rd.replacement_model
-          const msgText = replModel
-            ? `Váš SOS incident byl vyřešen. Náhradní motorka: ${replModel}. Původní rezervace ukončena, nová aktivní.`
-            : 'Váš SOS incident byl vyřešen. Děkujeme za trpělivost.'
+          const msgText = sosResolvedMessage(replModel, replBookingId)
           await supabase.from('admin_messages').insert({
             user_id: inc.user_id,
             title: 'SOS vyřešeno',

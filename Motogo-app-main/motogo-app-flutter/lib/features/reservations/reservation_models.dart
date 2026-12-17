@@ -3,8 +3,10 @@ import '../../core/date_days.dart';
 import '../../core/i18n/i18n_provider.dart' show AppTranslations, lastKnownAppLang;
 import '../../core/booking_rules.dart';
 import 'gear/gear_models.dart';
+import '../subscription/res_sub_info.dart';
 
 export 'gear/gear_models.dart' show GearLine;
+export '../subscription/res_sub_info.dart' show ResSubInfo;
 
 /// Zaplacená rezervace i po vratce z úpravy (`partial_refund`/`refund_pending`).
 const sosPaidStates = {'paid', 'partial_refund', 'refund_pending'};
@@ -54,6 +56,8 @@ class Reservation {
   final double? latePickupDiscount;
   final double? loyaltyDiscountAmount;
   final String? bookingSource; // 'app' | 'web' | null (legacy)
+  /// Zvolený kanál nezaplacené rezervace (`qr`, `crypto`, null = karta).
+  final String? payChannel;
   final String? discountCode;
   final bool sosReplacement;
   final bool endedBySos;
@@ -123,6 +127,8 @@ class Reservation {
   final double? gearPerDay;
   /// `bookings.branch_id` — u gear pobočka výpůjčky (sklad, uzavírky, GPS).
   final String? branchId;
+  /// Předplatné (5.0.5): čerpání / sleva na dopravu — jen čtení, píše server.
+  final ResSubInfo? sub;
 
   const Reservation({
     required this.id,
@@ -148,6 +154,7 @@ class Reservation {
     this.latePickupDiscount,
     this.loyaltyDiscountAmount,
     this.bookingSource,
+    this.payChannel,
     this.discountCode,
     this.sosReplacement = false,
     this.endedBySos = false,
@@ -201,6 +208,7 @@ class Reservation {
     this.gearLines = const [],
     this.gearPerDay,
     this.branchId,
+    this.sub,
   });
 
   factory Reservation.fromJson(Map<String, dynamic> json) {
@@ -250,6 +258,7 @@ class Reservation {
       latePickupDiscount: (json['late_pickup_discount_amount'] as num?)?.toDouble(),
       loyaltyDiscountAmount: (json['loyalty_discount_amount'] as num?)?.toDouble(),
       bookingSource: json['booking_source'] as String?,
+      payChannel: json['pay_channel'] as String?,
       discountCode: json['discount_code'] as String?,
       sosReplacement: json['sos_replacement'] as bool? ?? false,
       endedBySos: json['ended_by_sos'] as bool? ?? false,
@@ -299,8 +308,12 @@ class Reservation {
       gearLines: gear ? parseGearLines(json['gear_lines']) : const [],
       gearPerDay: (json['gear_per_day'] as num?)?.toDouble(),
       branchId: json['branch_id'] as String?,
+      sub: ResSubInfo.fromJson(json),
     );
   }
+
+  /// Výpůjčka hrazená předplatným (0 Kč za pronájem).
+  bool get isSubscription => sub?.covered ?? false;
 
   /// Tvar RPC `get_my_gear_bookings` / `get_web_gear_booking` (výpůjčka
   /// výbavy, viditelná i při vypnutém `gear_rental.app_visible`).
@@ -420,6 +433,9 @@ class Reservation {
   /// Termín rezervace právě běží (kalendářně, bez ohledu na vydání motorky).
   bool get inRentalTerm => _calendarStatus == ResStatus.aktivni;
 
+  /// Nezaplacená rezervace čeká na platbu kryptoměnou (`pay_channel`).
+  bool get isCryptoPending => status == 'pending' && paymentStatus == 'unpaid' && payChannel == 'crypto';
+
   /// Kalendářní stav — mirrors _mapStatus() from reservations-ui.js.
   ResStatus get _calendarStatus {
     if (status == 'cancelled') return ResStatus.cancelled;
@@ -428,10 +444,12 @@ class Reservation {
       // (app = 30 min, mig. 20260904b). Dřív tu bylo 10 min z původního
       // okna, takže appka mezi 10. a 30. minutou tvrdila „zrušeno“,
       // zatímco server rezervaci pořád držel a FAB nabízel doplacení.
+      // Krypto platba (K6): termín drží server do platnosti požadavku
+      // (3 h, při příchozí platbě déle) — zrušení hlásí až sám serverem.
       final age = DateTime.now().difference(createdAt);
       // Webová výpůjčka výbavy: server ji drží 4 h (auto_cancel web).
       final window = isGearOnly && bookingSource == 'web' ? gearWebPaymentWindow : paymentTimeoutDuration;
-      if (age >= window) return ResStatus.cancelled;
+      if (age >= window && !isCryptoPending) return ResStatus.cancelled;
     }
     if (status == 'completed' || endedBySos) return ResStatus.dokoncene;
     final now = DateTime.now();

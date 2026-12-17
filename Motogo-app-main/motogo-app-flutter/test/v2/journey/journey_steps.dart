@@ -185,6 +185,13 @@ Future<void> _run(JourneyRig rig, List<dynamic> steps, String dir) async {
   }
 }
 
+/// One step outside a script (App Store shots): action + settle.
+Future<String> journeyStep(JourneyRig rig, Map<String, dynamic> s) async {
+  final what = await rig.guard(() => _step(rig, s));
+  await rig.settle();
+  return what;
+}
+
 /// One step's action; returns what it hit / did.
 Future<String> _step(JourneyRig rig, Map<String, dynamic> s) async {
   final t = rig.tester;

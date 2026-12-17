@@ -21,6 +21,7 @@ import { getFallbackTemplate } from './fallback.ts'
 import { htmlToPdf, wrapDocument } from './render.ts'
 import { applyNotice, enqueueRetranslation, type Mode, pickContent, setHtmlLang } from './translation.ts'
 import { buildVars } from './vars.ts'
+import { placeSubNote, subscriptionNote } from './subscription-note.ts'
 import { buildGearVars, GEAR_CONTRACT_SLUG, isGearDoc, loadGearPriceRows, resolveDocSlug } from './gear-vars.ts'
 import { loadCompany } from '../_shared/company.ts'
 import { type OldDoc, splitOldVersions } from './versions.ts'
@@ -161,7 +162,8 @@ serve(async (req) => {
     // gear: {{gear_items_table}}, {{gear_period}}, {{gear_days}}… + výbava bez „(řidič)“ (gear-vars.ts)
     if (isGearDoc(booking)) Object.assign(vars, buildGearVars(booking, docLang, await loadGearPriceRows(supabase)))
 
-    let htmlContent = baseContent
+    // výpůjčka z předplatného: rámeček „hrazeno předplatným“ + dny navíc a přistavení ('' u běžné rezervace)
+    let htmlContent = placeSubNote(baseContent, await subscriptionNote(supabase, booking, template_slug, docLang))
     for (const [key, val] of Object.entries(vars)) htmlContent = htmlContent.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), val)
     htmlContent = localizeDocLinks(htmlContent, lang)
     if (mode === 'cs_binding') htmlContent = applyNotice(htmlContent, lang)

@@ -13,6 +13,7 @@
 
 require_once __DIR__ . '/../landing.php';
 require_once __DIR__ . '/../bank-qr.php'; // platba QR kódem / převodem
+require_once __DIR__ . '/../crypto-pay.php'; // platba kryptoměnou (skrytá, dokud ji Velín nezapne)
 require_once __DIR__ . '/../data/gear-rental-texts.php';
 
 $sb = new SupabaseClient();
@@ -116,7 +117,7 @@ $form = $enabled ? '<form class="gr-form" id="gr-form" novalidate>' .
     '<div class="gr-sum" data-gr-sum aria-live="polite"></div>' .
     '<p class="gr-err" data-gr-err role="alert" hidden></p>' .
     '<div class="gr-login" data-gr-login hidden></div>' .
-    bankQrChooserHtml('gr-pay', 'bankqr.qrNoteGear') .
+    bankQrChooserHtml('gr-pay', 'bankqr.qrNoteGear') . cryptoPayOptionHtml('gr-pay', 'cryptopay.noteGear', 'booking') .
     '<button type="submit" class="lp-btn lp-btn-primary gr-go" data-gr-go>' . lpIcon('arrow') . '<span>' . $s('cta') . '</span></button>' .
     '<p class="gr-assure">' . lpIcon('check') . '<span data-cms-key="' . $k . 'assure">' . $s('assure') . '</span></p>' .
     '</form>' : '<p class="gr-unavail">' . he(lpPlain(($cfg['enabled'] ?? true) === false ? ($T['err_disabled'] ?? '') : ($T['unavailable'] ?? ''))) . '</p>';
@@ -148,13 +149,15 @@ $data = [
     'enabled' => $enabled, 'sdk' => [assetUrl('/js/supabase-sdk.js'), assetUrl('/js/supabase-init.js')],
 ];
 $content .= bankQrAssets();
+$grCrypto = cryptoPayAssets([], ($_GET['flow'] ?? '') === 'crypto');
+$content .= $grCrypto;
 $content .= '<script type="application/json" id="gr-data">' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
 
 renderPage(lpPlain($T['seo_title'] ?? ''), $content, '/pujceni-obleceni', [
     'description' => lpPlain($T['seo_description'] ?? ''),
     'styles' => ['/css/landing.css', '/css/landing-calc.css', '/css/gear-rental.css'],
-    'scripts' => ['/js/landing-calc-core.js', '/js/landing-calc-view.js', '/js/gear-rental-api.js', '/js/gear-ss-cap.js',
-        '/js/gear-rental-auth.js', '/js/gear-rental-cam.js', '/js/gear-rental-docs.js', '/js/gear-rental-qr.js', '/js/gear-rental-done.js', '/js/gear-rental-submit.js', '/js/gear-rental-price.js', '/js/gear-rental.js'],
+    'scripts' => array_merge(['/js/landing-calc-core.js', '/js/landing-calc-view.js', '/js/gear-rental-api.js', '/js/gear-ss-cap.js',
+        '/js/gear-rental-auth.js', '/js/gear-rental-cam.js', '/js/gear-rental-docs.js', '/js/gear-rental-qr.js'], $grCrypto !== '' ? ['/js/gear-rental-crypto.js'] : [], ['/js/gear-rental-done.js', '/js/gear-rental-submit.js', '/js/gear-rental-price.js', '/js/gear-rental.js']),
     'body_class' => 'lp-v2 gr-v2',
     'breadcrumbs' => [
         ['name' => t('breadcrumb.home'), 'url' => siteCanonicalUrl('/')],

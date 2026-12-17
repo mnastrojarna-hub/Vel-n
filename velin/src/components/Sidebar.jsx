@@ -4,6 +4,9 @@ import { supabase } from '../lib/supabase'
 import { visibleSections } from '../lib/velinSections'
 import { subscribeRatingAlerts } from '../lib/ratingAlerts'
 import { subscribeBankBadge } from '../pages/accounting/bank/bankBadgeStore'
+import { subscribeCryptoBadge } from '../pages/accounting/crypto/cryptoBadgeStore'
+import { subscribeOpenRefunds, urgentBookingCount, anyOverdue, urgentSubscriptionRefundCount } from '../pages/booking/refundBadgeStore'
+import { useSubscriptionState } from '../pages/subscriptions/subscriptionProbe'
 
 // Položky menu = VELIN_SECTIONS (lib/velinSections.js) filtrované podle oprávnění
 // účtu (admin_users.permissions.sections); superadmin vidí vše.
@@ -39,12 +42,24 @@ export default function Sidebar({ admin, onSignOut }) {
   useEffect(() => subscribeRatingAlerts(setLowRatings), [])
   const location = useLocation()
   const navigate = useNavigate()
-  const NAV = visibleSections(admin)
+  // Sekce s needsSql (Předplatné) se ukáže až po nasazení databázové části (subscriptionProbe.js)
+  const subSql = useSubscriptionState().available
+  const NAV = visibleSections(admin).filter(s => s.needsSql !== 'subscriptions' || subSql)
   // Bankovní pohyby k vyřešení (Finance → Banka) — jen pro účty, které Finance vidí; dokud databázová
   // část neexistuje, odznak se nezobrazí a neptá se (pages/accounting/bank/bankBadgeStore.js).
   const [bank, setBank] = useState({ count: 0, alert: false })
   const seesBank = NAV.some(s => s.badgeKey === 'bank')
   useEffect(() => (seesBank ? subscribeBankBadge(setBank) : undefined), [seesBank])
+  // Krypto platby k vyřešení (Finance → Krypto) se přičítají k odznaku Financí; bez SQL nic (cryptoBadgeStore.js).
+  const [crypto, setCrypto] = useState({ count: 0, alert: false })
+  useEffect(() => (seesBank ? subscribeCryptoBadge(setCrypto) : undefined), [seesBank])
+  // Nevyřízené vratky (admin_open_refunds) u položky Rezervace — červeně; bez SQL se nezobrazí (refundBadgeStore.js).
+  // Vratky předplatného (řádky bez rezervace) mají vlastní odznak u položky Předplatné.
+  const [refunds, setRefunds] = useState({ count: 0, overdue: false, sub: 0 })
+  const seesBookings = NAV.some(s => s.badgeKey === 'refunds')
+  const seesSubs = NAV.some(s => s.badgeKey === 'subRefunds')
+  useEffect(() => (seesBookings || seesSubs ? subscribeOpenRefunds(o => setRefunds({ count: o.available && seesBookings ? urgentBookingCount(o.rows) : 0, overdue: o.available && anyOverdue(o.rows),
+    sub: o.available && seesSubs ? urgentSubscriptionRefundCount(o.rows) : 0 })) : undefined), [seesBookings, seesSubs])
 
   useEffect(() => {
     loadBadges()
@@ -76,8 +91,10 @@ export default function Sidebar({ admin, onSignOut }) {
     }
   }
 
-  const badgeValue = (key) => (key === 'messages' ? badges.messages + lowRatings : key === 'bank' ? bank.count : badges[key])
-  const badgeRed = (key) => key === 'sos' || key === 'gear' || key === 'kiosk' || (key === 'messages' && lowRatings > 0) || (key === 'bank' && bank.alert)
+  const badgeValue = (key) => (key === 'messages' ? badges.messages + lowRatings : key === 'bank' ? bank.count + crypto.count
+    : key === 'refunds' ? refunds.count : key === 'subRefunds' ? refunds.sub : badges[key])
+  const badgeRed = (key) => key === 'sos' || key === 'gear' || key === 'kiosk' || key === 'refunds' || key === 'subRefunds' || (key === 'messages' && lowRatings > 0)
+    || (key === 'bank' && (bank.alert || crypto.alert || crypto.count > 0))
 
   const isActive = (path) => {
     if (path === '/') return location.pathname === '/'

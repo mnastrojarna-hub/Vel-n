@@ -184,3 +184,23 @@ verify_jwt = false
 # (service key / service_role claim / app_settings klíč / admin JWT).
 [functions.fio-sync]
 verify_jwt = false
+
+# crypto-payment — platba kryptoměnou (web anonymně jako qr-payment, appka JWT, Velín admin JWT);
+# oprávnění k rezervaci / tokenu vratky ověřuje funkce sama. Bez SQL 20261214* nečinná.
+[functions.crypto-payment]
+verify_jwt = false
+
+# crypto-sync — cron crypto_sync_tick volá klíčem z app_settings.service_role_key (jako fio-sync);
+# autorizaci si funkce dělá sama (service key / service_role claim / app_settings klíč / admin JWT).
+[functions.crypto-sync]
+verify_jwt = false
+
+# subscription-checkout — MotoGo24 Předplatné: koupě / vyšší tarif / úhrady / portál (web i appka s JWT zákazníka);
+# token ověřuje funkce sama (auth.getUser). Bez SQL předplatného vrací 503 subscription_unavailable.
+[functions.subscription-checkout]
+verify_jwt = false
+
+# subscription-cron — zpracování událostí předplatného (e-maily, Stripe); volá subscription_tick (pg_cron) klíčem
+# z app_settings.service_role_key; autorizaci (služba / admin) dělá funkce sama. Bez SQL předplatného nic nedělá.
+[functions.subscription-cron]
+verify_jwt = false
