@@ -8,7 +8,7 @@ const MAPPED = (() => { try { return import.meta.resolve('https://esm.sh/@supaba
 const CAN_RUN = (() => { try { return Deno.permissions.querySync({ name: 'run' }).state === 'granted' } catch { return false } })()
 const FLOW_FILES = ['./crypto_sync_flow_test.ts', './crypto_confirm_flow_test.ts', './crypto_payment_flow_test.ts',
   './crypto_hardening_sync_flow_test.ts', './crypto_hardening_admin_flow_test.ts'] // + zpevnění H1–H9, M10–M15, L17–L22
-const FLOW_MIN = 2 + 12 + 7 + 5 + 7 // počet flow testů ve FLOW_FILES (ubyl-li by některý, runner selže)
+const FLOW_MIN = 2 + 12 + 7 + 7 + 7 // počet flow testů ve FLOW_FILES (ubyl-li by některý, runner selže)
 
 Deno.test({ name: 'krypto flow testy celých handlerů (podproces s import mapou storno-flow-map.json)', ignore: MAPPED || !CAN_RUN, fn: async () => {
   const p = (f: string) => new URL(f, import.meta.url).pathname

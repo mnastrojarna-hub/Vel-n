@@ -3,8 +3,10 @@
 // dvojí platba, pozdní platba…) nebo když přišel převod, který se nepodařilo spárovat. Každou věc jednou: řádky
 // vydává RPC crypto_claim_notifications (SQL 20261214d2) a rovnou si je označí. Volá crypto-sync na konci běhu
 // a po akcích Velínu. Bez SQL (RPC chybí) nedělá nic. Adresy peněženek se do e-mailu nepíší.
+// + vratka, u které zákazníkovi VYPRŠEL odkaz pro zadání adresy (RPC crypto_claim_expired_refund_links, SQL 20261215b1)
+//   — jednou za každé vypršení; volá jen pravidelný běh crypto-sync.
 import { ASSETS, type AssetCode, isAsset } from './assets.ts'
-import { fmtCrypto } from './math.ts'
+import { fmtCrypto, fmtCzk } from './math.ts'
 import { notifyCryptoReview, type OpsEnv, sendOps } from './ops.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -79,4 +81,47 @@ export async function notifyRateWarnings(sb: Sb, env: OpsEnv, warnings: string[]
      <ul style="margin:0 0 12px;padding-left:18px;color:#0f1a14;font-size:13px">${warnings.slice(0, 12).map((w) => `<li>${w}</li>`).join('')}</ul>
      <p style="margin:0;color:#6b7280;font-size:12px">Velín → Finance → Krypto. Pokud to trvá déle, ověřte kurzy na coingecko.com a coinpaprika.com.</p>`)
   return true
+}
+
+const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))
+const cell = (l: string, v: string) => `<tr><td style="padding:6px 0;color:#16a34a;font-weight:600;font-size:13px">${l}</td>` +
+  `<td style="padding:6px 0;text-align:right;color:#0f1a14;font-weight:700;font-size:14px">${v}</td></tr>`
+
+/** Cíl vratky pro obsluhu: rezervace / objednávka (číslo objednávky, jinak konec ID). */
+function refundTarget(f: Row): string {
+  const tail = (v: unknown) => String(v || '').slice(-8).toUpperCase()
+  if (f.order_id) return 'objednávka ' + (f.order_number ? String(f.order_number) : '#' + tail(f.order_id))
+  if (f.booking_id) return 'rezervace #' + tail(f.booking_id)
+  return 'vratka #' + tail(f.id)
+}
+
+/**
+ * Zákazníkovi vypršel odkaz pro zadání adresy vratky → e-mail obsluze, jednou za každé vypršení (řádky vydává a rovnou
+ * označí RPC crypto_claim_expired_refund_links; po „poslat nový odkaz“ a dalším vypršení je vydá znovu).
+ * Bez SQL 20261215b1 (RPC chybí / chyba) nedělá nic. Vrací počet odeslaných upozornění. Nikdy nevyhodí.
+ */
+export async function notifyExpiredRefundLinks(sb: Sb, env: OpsEnv): Promise<number> {
+  let list: Row[] = []
+  try {
+    const { data, error } = await sb.rpc('crypto_claim_expired_refund_links')
+    if (error) return 0
+    const r = (data as Row | null)?.refunds
+    list = Array.isArray(r) ? r as Row[] : []
+  } catch { return 0 }
+  for (const f of list) {
+    const a = isAsset(f.asset) ? ASSETS[f.asset as AssetCode] : null
+    const amount = (a ? fmtCrypto(String(f.amount_crypto ?? 0), a.decimals, a.symbol) : `${f.amount_crypto ?? ''} ${f.asset ?? ''}`) +
+      ` = ${fmtCzk(Number(f.amount_czk) || 0)}`
+    const who = [f.customer_name, f.customer_email].filter(Boolean).map(esc).join(', ') || 'neznámý'
+    const until = f.token_expires_at ? new Date(String(f.token_expires_at)).toLocaleDateString('cs-CZ', { timeZone: 'Europe/Prague' }) : '—'
+    const target = refundTarget(f)
+    await sendOps(env, `🔔 Krypto vratka: ${target} — zákazníkovi vypršel odkaz pro zadání adresy`,
+      `<h2 style="margin:0 0 8px;font-size:18px;color:#0f1a14">🔔 Vratka čeká — odkaz pro zadání adresy vypršel</h2>
+       <p style="margin:0 0 12px;color:#374151;font-size:14px">Zákazník nezadal adresu své peněženky a odkaz z e-mailu už neplatí, takže vratku
+       teď nemá jak převzít. Peníze zůstávají u vás, dokud adresu nezadá.</p>
+       <table style="width:100%;border-collapse:collapse;margin:0 0 12px">${cell('Cíl', esc(target))}${cell('Zákazník', who)}
+       ${cell('Částka vratky', esc(amount))}${cell('Mince', a ? `${a.name} (${a.network})` : esc(f.asset))}${cell('Odkaz platil do', until)}</table>
+       <p style="margin:0;color:#0f1a14;font-size:14px;font-weight:600">Co s tím: ve Velínu → Finance → Krypto → vratky pošlete zákazníkovi nový odkaz.</p>`)
+  }
+  return list.length
 }

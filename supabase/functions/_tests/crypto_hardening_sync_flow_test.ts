@@ -4,6 +4,7 @@
 //   H2  čekající platba se zkontroluje, i když je před ní 600 prošlých sledovaných požadavků (ty nejvýš 25 za běh)
 //   H3  platba předaná obsluze v SQL / převod bez přiřazení → e-mail obsluze (crypto_claim_notifications), každý jednou
 //   H4  zdroje kurzů se rozcházejí → kurz se neuloží + e-mail obsluze
+//   LNK vratka s vypršelým odkazem pro zadání adresy → e-mail obsluze jednou za každé vypršení (SQL 20261215b1)
 //   H9  nad 20 000 Kč: druhý zdroj nedostupný < 60 min čeká, pak review source_unavailable + e-mail; jeden zdroj nestačí
 // Spuštění: deno test --allow-all --no-check --import-map=supabase/functions/_tests/storno-flow-map.json supabase/functions/_tests/crypto_hardening_sync_flow_test.ts
 // deno-lint-ignore-file no-explicit-any
@@ -162,4 +163,74 @@ T('H9: nad 20 000 Kč — druhý zdroj nedostupný: do 60 min čeká, potom revi
   eq((await run(d)).json.confirmed, [])
   const e = world({ requests: [big({ detected_at: ago(300), result: { staff_accepted: true, accept_underpaid: true } })], txs: bigTx, blockstream: 'down' })
   eq((await run(e)).json.confirmed[0].status, 'paid')
+})
+
+// ---- vypršelý odkaz pro zadání adresy vratky (SQL 20261215b1) ----
+const FID = '66666666-2222-4333-8444-555555555555'
+const refund = (o: Row = {}): Row => ({ id: FID, booking_id: BID, order_id: null, asset: 'btc', amount_czk: 3000, amount_crypto: 0.0015, address: null,
+  status: 'awaiting_address', token_expires_at: ago(60), link_expired_notified_at: null, ...o })
+/** Stejné pravidlo jako SQL crypto_claim_expired_refund_links: vydat a rovnou označit. */
+function withLinkClaim(w: ReturnType<typeof world>, refunds: Row[]) {
+  w.db.tables.crypto_refunds = refunds
+  w.db.rpcs.crypto_claim_expired_refund_links = () => {
+    const t = Date.now()
+    const due = refunds.filter((f) => f.status === 'awaiting_address' && !f.address && f.token_expires_at && Date.parse(f.token_expires_at) < t &&
+      (!f.link_expired_notified_at || Date.parse(f.link_expired_notified_at) < Date.parse(f.token_expires_at)))
+    for (const f of due) f.link_expired_notified_at = new Date(t).toISOString()
+    return { data: { refunds: due.map((f) => ({ ...f, customer_name: 'Jan <b>Novák</b>', customer_email: 'jan@example.com', order_number: null })) }, error: null }
+  }
+}
+const linkMails = (w: ReturnType<typeof world>) => w.n.mails.filter((m) => m.to === 'info@motogo24.cz' && String(m.subject).includes('vypršel odkaz'))
+const again = async (w: ReturnType<typeof world>, refunds: Row[]) => { const x = world(); withLinkClaim(x, refunds); x.n.mails = w.n.mails; return await run(x) }
+
+T('LNK: vypršelý odkaz pro adresu vratky → e-mail obsluze jednou; po novém odkazu a dalším vypršení znovu', async () => {
+  const refunds = [refund()]
+  const w = world(); withLinkClaim(w, refunds)
+  const r = await run(w)
+  eq(r.json.errors, [])
+  eq(r.json.refund_links_expired, 1)
+  eq(linkMails(w).length, 1)
+  const m = linkMails(w)[0]
+  ok(String(m.subject).includes('rezervace #' + BID.slice(-8).toUpperCase()), 'předmět jmenuje rezervaci: ' + m.subject)
+  const html = String(m.raw_html)
+  ok(html.includes('ve Velínu → Finance → Krypto → vratky pošlete zákazníkovi nový odkaz'), 'pokyn obsluze')
+  ok(html.includes('jan@example.com') && html.includes('Jan &lt;b&gt;Novák&lt;/b&gt;') && !html.includes('<b>Novák'), 'zákazník (jméno bez HTML)')
+  ok(/0,0015\sBTC/.test(html) && /3\s000\sKč/.test(html), 'částka v minci i v Kč: ' + html.slice(0, 900))
+  // další běhy cronu: nic
+  const r2 = await again(w, refunds)
+  eq(r2.json.refund_links_expired, undefined)
+  eq(linkMails(w).length, 1, 'podruhé se neposílá')
+  // obsluha poslala nový odkaz (platí 60 dní) → nic; po jeho vypršení znovu
+  refunds[0].token_expires_at = new Date(Date.now() + 60 * 86400_000).toISOString()
+  await again(w, refunds)
+  eq(linkMails(w).length, 1, 'platný odkaz se nehlásí')
+  refunds[0].link_expired_notified_at = ago(120); refunds[0].token_expires_at = ago(5)
+  const r4 = await again(w, refunds)
+  eq(r4.json.refund_links_expired, 1)
+  eq(linkMails(w).length, 2, 'druhé vypršení = druhé upozornění')
+  await again(w, refunds)
+  eq(linkMails(w).length, 2, 'a zase jen jednou')
+})
+
+T('LNK: adresa už zadaná / vratka zrušená / odeslaná / platný odkaz / bez SQL → žádné upozornění', async () => {
+  const w = world()
+  withLinkClaim(w, [refund({ id: 'f1', status: 'ready', address: 'bc1qcustomer' }), refund({ id: 'f2', status: 'cancelled' }),
+    refund({ id: 'f3', status: 'sent', address: 'bc1qcustomer' }), refund({ id: 'f4', token_expires_at: new Date(Date.now() + 86400_000).toISOString() }),
+    refund({ id: 'f5', token_expires_at: null })])
+  const r = await run(w)
+  eq(r.json.errors, [])
+  eq(r.json.refund_links_expired, undefined)
+  eq(linkMails(w).length, 0)
+  // SQL 20261215b1 ještě není nasazené (RPC chybí): běh bez chyby a bez e-mailu, i když vypršelá vratka existuje
+  const old = world(); old.db.tables.crypto_refunds = [refund()]
+  const r2 = await run(old)
+  eq(r2.json.errors, [])
+  eq(r2.json.refund_links_expired, undefined)
+  eq(linkMails(old).length, 0)
+  eq(old.db.rows('crypto_refunds')[0].link_expired_notified_at, null)
+  // RPC vrátí chybu (např. chybí sloupec) → totéž
+  const bad = world(); bad.db.rpcs.crypto_claim_expired_refund_links = () => ({ data: null, error: { message: 'column "link_expired_notified_at" does not exist', code: '42703' } })
+  const r3 = await run(bad)
+  eq(r3.json.errors, [])
+  eq(linkMails(bad).length, 0)
 })
