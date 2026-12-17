@@ -198,3 +198,14 @@ T430 je potvrzení chování (prochází před i po).
 - T105 poplatek pod podlahou tarifu → server ho zvedne na podlahu tarifu (tolerance 2 km) — OK
 - T106 kontext dopravy po volání nezůstal v transakci — OK
 - T107 platba dorazila po zrušení → sub_not_revived, zůstává zrušená, zaplaceno + process-refund — OK
+
+## Dodatek 2026-12-17 — odvoz u běžné výměny (20261215b2), databáze = snímek + d1…d7 + a01…a39 + b1 + b2 (2×)
+Celkem **322 OK / 0 FAIL** (314 dosavadních + 8 nových); bez b2 zůstává 314 OK (nové se přeskočí).
+- T440 část A bez odvozu a bez poplatku, končí den před výměnou — OK
+- T440b část B: stejný způsob, adresa, souřadnice i poplatek — OK
+- T440c A + B = cena před výměnou + doplatek výměny — OK
+- T441 přistavení i odvoz: přistavení zůstává na A, odvoz s dílem poplatku na B — OK
+- T442 poplatek v `booking_extras` (web): řádek i cena přejdou k B — OK
+- T443 bez odvozu: jako dosud — OK
+- T444 výměna před začátkem (bez dělení): beze změny — OK
+- T445 rozjetá rezervace, dražší motorka s doplatkem — OK

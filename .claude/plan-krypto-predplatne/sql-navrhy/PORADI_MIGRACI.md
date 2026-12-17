@@ -122,3 +122,9 @@ databázi s návrhy: každý rozdíl je označený blok „PŘEDPLATNÉ“; mimo
 3. Po nasazení je vše nečinné: přepínače prodeje vypnuté, žádné předplatné neexistuje, úlohy pg_cron nemají co dělat,
    bez kontextu dopravy platí dnešní ceny (zkouška T01).
 4. STATE_1–6 aktualizovat až s migracemi.
+
+## 5. Dodatek 2026-12-17 — odvoz u běžné výměny motorky (návrh, mimo 39 souborů)
+`20261215b2_swap_return_leg_to_new_part.sql` — jen `split_booking_moto_swap` (tělo z `20261215a12`, změny označené „ODVOZ“):
+při rozdělení běžné rezervace přejde sjednaný odvoz (způsob, adresa, souřadnice, poplatek / řádek `booking_extras`)
+na část B, část A se vrací na pobočce. Pořadí: po `20261215a39` (a po `20261215b1`). Součet cen A + B se nemění.
+Zkoušky `test_19_swap_odvoz.sql` (T440–T445; na databázi bez b2 se přeskočí).
