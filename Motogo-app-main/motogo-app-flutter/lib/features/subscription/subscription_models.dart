@@ -127,6 +127,10 @@ class SubOffer {
   /// bez něj se pole pro kód neukáže (starší server).
   final bool discountCodes;
 
+  /// „Fakturovat na firmu“ u předplatného (`company_invoice`, KONTRAKT_2 §7);
+  /// null = server nic neposlal (rozhodnou schopnosti plateb).
+  final bool? companyInvoice;
+
   /// Klíče, které server v nabídce skutečně poslal ([has]).
   final Set<String> keys;
   const SubOffer({
@@ -144,6 +148,7 @@ class SubOffer {
     this.overdueGraceDays = 3,
     this.switchGraceDays = 3,
     this.discountCodes = false,
+    this.companyInvoice,
     this.keys = const {},
   });
 
@@ -175,6 +180,7 @@ class SubOffer {
       overdueGraceDays: _int(j['overdue_grace_days'], 3),
       switchGraceDays: _int(j['switch_grace_days'], 3),
       discountCodes: j['discount_codes'] == true,
+      companyInvoice: j['company_invoice'] is bool ? j['company_invoice'] as bool : null,
       keys: j.keys.toSet(),
       plans: [
         for (final p in (j['plans'] is List ? j['plans'] as List : const []))

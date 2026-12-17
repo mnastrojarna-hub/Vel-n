@@ -8,11 +8,16 @@ import '../../core/router.dart' show MotoGoBackNav;
 import '../auth/auth_provider.dart' show profileProvider;
 import '../../core/v2/icons/mg_icon.dart';
 import '../../core/v2/tokens/mg_colors.dart';
+import '../payment/bank/billing_company.dart';
+import '../payment/bank/billing_company_section.dart';
+import '../payment/bank/pay_caps.dart';
 import '../payment/crypto/crypto_provider.dart' show cryptoOffered;
+import 'sub_company_card.dart' show subCompanyOffered;
 import 'sub_discount_ctrl.dart';
 import 'sub_discount_section.dart';
 import 'sub_identity.dart';
 import 'sub_pay.dart';
+import 'sub_pay_bank.dart';
 import 'sub_pay_methods.dart';
 import 'sub_premium.dart';
 import 'sub_ui.dart';
@@ -26,7 +31,8 @@ import 'subscription_routes.dart';
 /// Koupě předplatného (P3 §1.3 / §2): shrnutí = předsmluvní informace,
 /// souhlasy (smlouva povinně; začít čerpat hned NEPOVINNĚ s vysvětlením;
 /// u měsíčních splátek souhlas se strháváním z karty) → platba kartou na
-/// zabezpečené stránce Stripe, ročně i kryptem; převod jen na webu.
+/// zabezpečené stránce Stripe, ročně i kryptem; převod v appce, když ho
+/// server hlásí (`bank_transfer.subscription_annual`), jinak na webu.
 class SubscriptionCheckoutScreen extends ConsumerStatefulWidget {
   final SubCheckoutArgs? args;
   const SubscriptionCheckoutScreen({super.key, this.args});
@@ -44,6 +50,7 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> with SubD
   bool _busy = false;
   bool _sent = false;
   DateTime? _dob;
+  final _company = BillingCompanyCtrl();
 
   bool get _monthly => _billing == 'monthly';
 
@@ -52,12 +59,21 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> with SubD
   @override
   String get dcBilling => _billing;
   @override
-  String get dcChannel => !_monthly && _method == 'crypto' ? 'crypto' : 'card';
+  String get dcChannel => _monthly ? 'card' : _method;
 
   @override
   void initState() {
     super.initState();
     subRefreshOffer(ref, () => mounted);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) refreshPayCaps(ref);
+    });
+  }
+
+  @override
+  void dispose() {
+    _company.dispose();
+    super.dispose();
   }
 
   /// V profilu chybí datum narození (předplatné je od 18 let) → zadá se
@@ -117,10 +133,22 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> with SubD
 
     if (ref.read(profileProvider).valueOrNull?['date_of_birth'] == null && !await _saveDob(plan)) return idle();
     if (!mounted) return;
+    if (!await _company.commit(context) || !mounted) return idle();
 
     // Kódy jen když je zákazník zadal (spec §3); částka po slevě ze serveru.
     final codes = dcCodes;
     final due = dcLive?.firstAmount;
+    if (_method == 'bank' && !_monthly && (due == null || due > 0)) {
+      Future<SubResult> buy() => SubscriptionApi.checkout(
+          plan: plan.code, billing: 'annual', payMethod: 'bank', locale: lang, earlyStart: _early, codes: codes);
+      final r = await buy();
+      if (!mounted) return;
+      idle();
+      if (dcBuyRefused(r)) return;
+      final shown = await subPayBank(context, ref, r, title: title, again: buy, onRetry: () => _pay(plan));
+      if (mounted && shown) setState(() => _sent = true);
+      return;
+    }
     if (_method == 'crypto' && !_monthly && (due == null || due > 0)) {
       final asset = await subPickAsset(context, ref, due ?? plan.annualPrice);
       if (asset == null || !mounted) return idle();
@@ -165,6 +193,12 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> with SubD
         ? tr.trArgs('subPerMonth', {'price': Money.czk(plan.monthlyPrice)})
         : tr.trArgs('subPerYear', {'price': Money.czk(plan.annualPrice)});
     final crypto = !_monthly && cryptoOffered(ref, plan.annualPrice);
+    final bank = !_monthly && watchPayCaps(ref).bankFor('subscription_annual');
+    final methods = {
+      'card': tr.tr('subPayCard'),
+      if (crypto) 'crypto': tr.tr('cryptoPayRow'),
+      if (bank) 'bank': tr.tr('bankPayRow'),
+    };
     final a = subTermArgs(offer: offer, and: tr.tr('subListAnd'), daysWord: tr.daysWord);
     if (_sent) {
       // Stav VŽDY ze serveru (po návratu ze stránky Stripe se načte znovu):
@@ -289,20 +323,24 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> with SubD
               SubText.title(tr.tr('subPayMethod')),
               const SizedBox(height: 8),
               SubChoice<String>(
-                options: {'card': tr.tr('subPayCard'), if (crypto) 'crypto': tr.tr('cryptoPayRow')},
-                value: crypto ? _method : 'card',
+                options: methods,
+                value: methods.containsKey(_method) ? _method : 'card',
                 onChanged: (v) {
                   setState(() => _method = v);
                   dcRequote();
                 },
               ),
-              const SizedBox(height: 8),
-              SubSecondaryButton(
-                label: tr.tr('subPayBankWeb'),
-                onTap: () => subOpenUrl(subWebUrl(context, kSubWebOfferPath)),
-              ),
+              if (!bank) ...[
+                const SizedBox(height: 8),
+                SubSecondaryButton(
+                  label: tr.tr('subPayBankWeb'),
+                  onTap: () => subOpenUrl(subWebUrl(context, kSubWebOfferPath)),
+                ),
+              ],
             ]),
           ),
+        if (subCompanyOffered(ref, offer))
+          BillingCompanySection(ctrl: _company, note: tr.tr('subCompanyNote')),
         if (ref.watch(profileProvider).valueOrNull case final Map<String, dynamic> prof)
           SubIdentityCard(profile: prof),
         if (_needDob)

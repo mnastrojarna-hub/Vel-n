@@ -92,7 +92,7 @@ class GearOrderContact extends StatelessWidget {
         _f('gear-note', fields.note, tr.tr('groNote'), ctrl.setNote, max: 500, lines: 3),
         KeyedSubtree(
           key: const ValueKey('gear-voucher-on'),
-          child: bookingCheckbox(tr.tr('groVoucherToggle'), state.voucherOn, (v) {
+          child: bookingCheckbox(tr.tr(ctrl.codesOn ? 'gearCodeToggle' : 'groVoucherToggle'), state.voucherOn, (v) {
             if (!v) fields.voucher.clear();
             ctrl.setVoucherOn(v);
           }),
@@ -108,7 +108,7 @@ class GearOrderContact extends StatelessWidget {
                 autocorrect: false,
                 inputFormatters: [LengthLimitingTextInputFormatter(40)],
                 style: const TextStyle(fontSize: 13, color: MotoGoColors.black),
-                decoration: _deco(tr.tr('groVoucherPh')),
+                decoration: _deco(tr.tr(ctrl.codesOn ? 'gearCodePh' : 'groVoucherPh')),
                 onSubmitted: (_) => apply(),
               ),
             ),
@@ -143,7 +143,7 @@ class GearOrderContact extends StatelessWidget {
             ])
           else if (vs.isNotEmpty)
             GearOldNote(
-              tr.tr(switch (vs) { 'bad' => 'groVoucherBad', 'wait' => 'groVoucherWait', _ => 'groVoucherNeed' }),
+              tr.tr(switch (vs) { 'bad' => ctrl.codesOn ? 'gearCodeBad' : 'groVoucherBad', 'wait' => 'groVoucherWait', _ => 'groVoucherNeed' }),
               key: const ValueKey('gear-voucher-msg'),
               warn: vs == 'bad',
             ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'payment_pending_marker.dart';
 import 'supabase_client.dart';
 import '../features/payment/stripe_service.dart'
@@ -52,6 +53,11 @@ class PendingBooking {
   /// Otevřená platba kryptoměnou (K6): rezervaci drží server do její
   /// platnosti (3 h, ne 30 min) — FAB ji pak otevře, ne platbu kartou.
   final CryptoRequest? crypto;
+  /// Okno na zaplacení vyžádané appkou (5.0.6, `bookings.pay_hold_until`,
+  /// zapisuje jen server) — konec okna místo 30 min od vzniku.
+  final DateTime? holdUntil;
+  /// Zvolený kanál (`qr` = čeká na převod → panel otevře platbu převodem).
+  final String? payChannel;
 
   const PendingBooking({
     required this.id,
@@ -59,9 +65,17 @@ class PendingBooking {
     required this.createdAt,
     this.verifying = false,
     this.crypto,
+    this.holdUntil,
+    this.payChannel,
   });
 
-  /// Konec okna na zaplacení: krypto požadavek, jinak 30 min od vzniku.
+  /// Čeká na platbu převodem (QR).
+  bool get bank => payChannel == 'qr';
+
+  /// Konec okna pro platbu kartou: okno serveru, jinak 30 min od vzniku.
+  DateTime get cardDeadline => holdUntil ?? createdAt.add(const Duration(minutes: 30));
+
+  /// Konec okna na zaplacení: krypto požadavek, okno serveru, jinak 30 min.
   DateTime get deadline {
     final c = crypto;
     if (c != null) {
@@ -74,7 +88,7 @@ class PendingBooking {
       }
       if (exp != null) return exp;
     }
-    return createdAt.add(const Duration(minutes: 30));
+    return cardDeadline;
   }
 
   /// Text proužku / tlačítka, když rezervaci drží krypto platba: čeká se na
@@ -112,27 +126,47 @@ DateTime pendingWindowStart(String createdAt, String? restoredAt) {
 /// Platí jak pro hledání nové rezervace, tak pro ověřování té zobrazené.
 const _recheckSeconds = 5;
 
-/// Nejnovější nezaplacená rezervace zákazníka (status pending/reserved,
-/// payment_status unpaid), nebo null.
-Future<PendingBooking?> _fetchPendingBooking(String userId) async {
-  final res = await MotoGoSupabase.client
-      .from('bookings')
-      .select('id, status, payment_status, total_price, created_at, restored_at, pay_channel')
-      .eq('user_id', userId)
-      .inFilter('status', ['reserved', 'pending'])
-      .eq('payment_status', 'unpaid')
-      // Jen app rezervace: webová čeká na bankovní převod (QR) — nabídnout
-      // k ní platbu kartou by vedlo k dvojí platbě.
-      .eq('booking_source', 'app')
-      .order('created_at', ascending: false)
-      .limit(1)
-      .maybeSingle()
-      .timeout(const Duration(seconds: 10));
+const _pendingCols = 'id, status, payment_status, total_price, created_at, restored_at, pay_channel';
+
+/// Sloupec `pay_hold_until` zatím v DB není (SQL 20261219b) → číst bez něj.
+bool _noHoldColumn = false;
+
+/// Nezaplacená rezervace zákazníka z appky (status pending/reserved,
+/// payment_status unpaid) — nejnovější, nebo konkrétní [bookingId].
+Future<Map<String, dynamic>?> _pendingRow(String userId, String? bookingId) async {
+  Future<Map<String, dynamic>?> q(bool hold) {
+    var f = MotoGoSupabase.client
+        .from('bookings')
+        .select(hold ? '$_pendingCols, pay_hold_until' : _pendingCols)
+        .eq('user_id', userId)
+        .inFilter('status', ['reserved', 'pending'])
+        .eq('payment_status', 'unpaid')
+        // Jen app rezervace: webová čeká na bankovní převod (QR) — nabídnout
+        // k ní platbu kartou by vedlo k dvojí platbě.
+        .eq('booking_source', 'app');
+    if (bookingId != null) f = f.eq('id', bookingId);
+    return f.order('created_at', ascending: false).limit(1).maybeSingle().timeout(const Duration(seconds: 10));
+  }
+  if (_noHoldColumn) return q(false);
+  try {
+    return await q(true);
+  } on PostgrestException catch (e) {
+    if (!'${e.code} ${e.message}'.contains('pay_hold_until') && e.code != '42703') rethrow;
+    _noHoldColumn = true;
+    return q(false);
+  }
+}
+
+/// Nejnovější nezaplacená rezervace zákazníka, nebo null.
+Future<PendingBooking?> _fetchPendingBooking(String userId, [String? bookingId]) async {
+  final res = await _pendingRow(userId, bookingId);
   if (res == null) return null;
   final id = res['id'] as String;
   final crypto = res['pay_channel'] == 'crypto' ? await _openCrypto(id) : null;
   return PendingBooking(
     crypto: crypto,
+    holdUntil: DateTime.tryParse('${res['pay_hold_until'] ?? ''}')?.toLocal(),
+    payChannel: res['pay_channel'] as String?,
     id: id,
     totalPrice: (res['total_price'] as num?)?.toDouble() ?? 0,
     // Obnovená rezervace (D3) má nové 30min okno od obnovy (server
@@ -141,6 +175,18 @@ Future<PendingBooking?> _fetchPendingBooking(String userId) async {
     verifying: await PaymentPendingMarker.isPending(id) ||
         await _expiredIntentStillRunning(id),
   );
+}
+
+/// Konkrétní nezaplacená rezervace přihlášeného zákazníka (odkaz z e-mailu
+/// `…/app/reservations?pay=<id>`), nebo null (zaplacená / zrušená / cizí).
+Future<PendingBooking?> fetchPendingBookingById(String bookingId) async {
+  final user = MotoGoSupabase.currentUser;
+  if (user == null) return null;
+  try {
+    return await _fetchPendingBooking(user.id, bookingId);
+  } catch (_) {
+    return null;
+  }
 }
 
 /// Otevřený krypto požadavek rezervace — nejvýš jednou za 30 s (FAB se

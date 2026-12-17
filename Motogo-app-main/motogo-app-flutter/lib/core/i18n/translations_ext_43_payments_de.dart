@@ -21,7 +21,7 @@ const Map<String, String> ext43PaymentsDe = {
   'pdRoundUnavTitle': 'Zahlungen unter 15 CZK gehen gerade nicht',
   'pdRoundUnavBody': 'Der Server wird gerade aktualisiert und kann eine Zahlung unter 15 CZK im Moment nicht aufrunden. Es wurde nichts abgebucht – versuch es bitte in ein paar Minuten noch einmal.',
   'pdCancelledTitle': 'Die Buchung ist storniert',
-  'pdCancelledBody': 'Die Buchung wurde storniert (sie wurde nicht innerhalb von 30 Minuten bezahlt oder jemand hat sie storniert), deshalb lässt sie sich jetzt nicht bezahlen. Es wurde nichts abgebucht. Stell sie in Reservierungen mit der Taste „Buchung wiederherstellen“ wieder her oder leg eine neue an.',
+  'pdCancelledBody': 'Die Buchung wurde storniert (sie wurde nicht rechtzeitig bezahlt oder jemand hat sie storniert), deshalb lässt sie sich jetzt nicht bezahlen. Es wurde nichts abgebucht. Stell sie in Reservierungen mit der Taste „Buchung wiederherstellen“ wieder her oder leg eine neue an.',
   'pdVoucherTitle': 'Der Gutschein ist nicht mehr einlösbar',
   'pdVoucherBody': 'Der Gutschein {code} ist inzwischen abgelaufen oder wurde anderswo verwendet, deshalb lässt sich die Buchung damit nicht bezahlen. Es wurde nichts abgebucht. Leg die Buchung bitte neu an – ohne Gutschein oder mit einem anderen.',
   'pdChangeNaTitle': 'Die Änderung lässt sich gerade nicht speichern',

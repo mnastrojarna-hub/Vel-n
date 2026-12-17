@@ -12,6 +12,7 @@ import '../payment/crypto/crypto_models.dart';
 import '../payment/crypto/crypto_pay_vm.dart';
 import '../payment/crypto/crypto_provider.dart';
 import 'sub_pay.dart';
+import 'sub_pay_bank.dart';
 import 'sub_ui.dart';
 import 'subscription_api.dart';
 import 'subscription_models.dart';
@@ -22,20 +23,27 @@ import 'subscription_routes.dart';
 
 // Jednorázové platby předplatného (P13 A5 / B5): dlužné splátky, zbývající
 // cena, další rok, vyšší tarif — v appce kartou i kryptoměnou (i když
-// předplatné běží na kartě), převodem přes web. Pravidelná měsíční splátka
-// zůstává kartou.
+// předplatné běží na kartě), převodem přes web, nebo v appce, když ho server
+// hlásí (`bank_transfer.subscription_payment`, sub_pay_bank.dart).
+// Pravidelná měsíční splátka zůstává kartou.
 
-/// Volba zákazníka: karta, nebo krypto s vybranou mincí.
+/// Volba zákazníka: karta, krypto s vybranou mincí, nebo převod v appce.
 class SubPayChoice {
   final CryptoAsset? asset;
-  const SubPayChoice([this.asset]);
-  String get method => asset == null ? 'card' : 'crypto';
+  final bool bank;
+  const SubPayChoice([this.asset]) : bank = false;
+  const SubPayChoice.bank()
+      : asset = null,
+        bank = true;
+  String get method => bank ? 'bank' : (asset == null ? 'card' : 'crypto');
 }
 
-/// List „Jak chceš zaplatit?“ — karta / kryptoměna / převod na webu / Zpět.
-/// Vrací `card` | `crypto` | null (zavřeno nebo odchod na web). [card] =
-/// false u rozpracované objednávky (ta se platí kryptem nebo převodem).
-Future<String?> showSubMethodSheet(BuildContext context, num amount, {bool card = true}) {
+/// List „Jak chceš zaplatit?“ — karta / kryptoměna / převod (v appce, když
+/// ho server hlásí [bank], jinak na webu) / Zpět. Vrací `card` | `crypto` |
+/// `bank` | null (zavřeno nebo odchod na web). [card] = false u rozpracované
+/// objednávky (ta se platí kryptem nebo převodem).
+Future<String?> showSubMethodSheet(BuildContext context, num amount,
+    {bool card = true, bool crypto = true, bool bank = false}) {
   final tr = t(context);
   return showSubRefusalSheet<String>(
     context,
@@ -57,15 +65,18 @@ Future<String?> showSubMethodSheet(BuildContext context, num amount, {bool card 
               onTap: () => Navigator.of(sheet).pop('card')),
           const SizedBox(height: 8),
         ],
-        SubSecondaryButton(
-            key: const ValueKey('sub-method-crypto'),
-            label: tr.tr('cryptoPayRow'),
-            onTap: () => Navigator.of(sheet).pop('crypto')),
-        const SizedBox(height: 8),
+        if (crypto) ...[
+          SubSecondaryButton(
+              key: const ValueKey('sub-method-crypto'),
+              label: tr.tr('cryptoPayRow'),
+              onTap: () => Navigator.of(sheet).pop('crypto')),
+          const SizedBox(height: 8),
+        ],
         SubSecondaryButton(
             key: const ValueKey('sub-method-bank'),
-            label: tr.tr('subPayBankWeb'),
+            label: tr.tr(bank ? 'bankPayRow' : 'subPayBankWeb'),
             onTap: () {
+              if (bank) return Navigator.of(sheet).pop('bank');
               Navigator.of(sheet).pop();
               subOpenUrl(subWebUrl(context, kSubWebManagePath));
             }),
@@ -92,15 +103,18 @@ Future<SubPayChoice?> subPickMethod(BuildContext context, WidgetRef ref, num amo
     {bool card = true, bool approx = false}) async {
   final o = await _options(ref);
   if (!context.mounted) return null;
-  if (!o.allows(amount)) {
+  final bank = subBankOn(ref);
+  final crypto = o.allows(amount);
+  if (!crypto && !bank) {
     if (card) return const SubPayChoice();
     await subOpenUrl(subWebUrl(context, kSubWebManagePath));
     return null;
   }
   // [approx]: částka je jen odhad (přesnou ukáže platební stránka) → v listu se neuvádí.
-  final m = await showSubMethodSheet(context, approx ? 0 : amount, card: card);
+  final m = await showSubMethodSheet(context, approx ? 0 : amount, card: card, crypto: crypto, bank: bank);
   if (m == null || !context.mounted) return null;
   if (m == 'card') return const SubPayChoice();
+  if (m == 'bank') return const SubPayChoice.bank();
   final a = o.assets.length == 1 ? o.assets.first : await pickCryptoAsset(context, o.assets);
   return a == null ? null : SubPayChoice(a);
 }
@@ -194,6 +208,7 @@ Future<void> subPayOneOff(BuildContext context, WidgetRef ref,
     {required String purpose, required num amount, bool card = true}) async {
   final c = await subPickMethod(context, ref, amount, card: card);
   if (c == null || !context.mounted) return;
+  if (c.bank) return subPayOneOffBank(context, ref, purpose: purpose);
   final tr = t(context);
   final r = await subOnce(ref, () async {
     if (c.asset == null) await subCancelOpenCrypto(ref, purpose: purpose);
@@ -239,15 +254,25 @@ Future<void> subResumeOrder(BuildContext context, WidgetRef ref, Map<String, dyn
   final cardOk = subOrderCardOk(purpose);
   final o = await _options(ref);
   if (!context.mounted) return;
-  // Objednávka převodem → platební údaje jsou na webu; bez krypta pro
-  // tento kanál / částku a bez karty také.
-  if (method == 'bank' || (!o.allows(amount) && !cardOk)) {
+  // Objednávka převodem → platební údaje v appce, když převod server hlásí;
+  // jinak na webu (bez krypta pro tento kanál / částku a bez karty také).
+  if (method == 'bank' && await subResumeBank(context, ref, id, purpose)) return;
+  if (!context.mounted) return;
+  final bank = cardOk && subBankOn(ref);
+  if (method == 'bank' || (!o.allows(amount) && !cardOk && !bank)) {
     await subOpenUrl(subWebUrl(context, kSubWebManagePath));
     return;
   }
   if (method != 'crypto' || !o.allows(amount)) {
-    final m = o.allows(amount) ? await showSubMethodSheet(context, amount, card: cardOk) : 'card';
+    final m = o.allows(amount) || bank
+        ? await showSubMethodSheet(context, amount, card: cardOk, crypto: o.allows(amount), bank: bank)
+        : 'card';
     if (m == null || !context.mounted) return;
+    if (m == 'bank') {
+      if (req != null && req.state == CryptoState.pending) await CryptoApi.cancel(req.id);
+      if (context.mounted) await subPayOneOffBank(context, ref, purpose: purpose);
+      return;
+    }
     if (m == 'card') {
       final r = await subOnce(ref, () async {
         if (req != null && req.state == CryptoState.pending) await CryptoApi.cancel(req.id);

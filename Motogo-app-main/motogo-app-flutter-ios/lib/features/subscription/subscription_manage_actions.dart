@@ -5,6 +5,7 @@ import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../auth/widgets/toast_helper.dart';
 import 'sub_pay.dart';
+import 'sub_pay_bank.dart';
 import 'sub_pay_methods.dart';
 import 'sub_terms_text.dart';
 import 'subscription_api.dart';
@@ -131,7 +132,12 @@ Future<void> subUpgrade(BuildContext context, WidgetRef ref, MySubscription s, S
   final r = await subOnce(
       ref, () => SubscriptionApi.upgrade(plan.code, method: c.method, asset: c.asset?.code, locale: tr.lang));
   if (r == null || !context.mounted) return;
-  if (c.asset != null) {
+  if (c.bank) {
+    await subPayBank(context, ref, r,
+        title: tr.trArgs('subUpgradeTitle', {'plan': name}),
+        again: () => SubscriptionApi.upgrade(plan.code, method: 'bank', locale: tr.lang),
+        onRetry: retry);
+  } else if (c.asset != null) {
     await subPayCrypto(context, ref, r, c.asset!, title: tr.trArgs('subUpgradeTitle', {'plan': name}), onRetry: retry);
   } else {
     await subFinishCard(context, ref, r, onRetry: retry);

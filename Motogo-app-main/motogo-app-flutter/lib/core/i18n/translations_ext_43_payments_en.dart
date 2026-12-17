@@ -21,7 +21,7 @@ const Map<String, String> ext43PaymentsEn = {
   'pdRoundUnavTitle': 'Payments under 15 CZK can’t be processed right now',
   'pdRoundUnavBody': 'The server is being updated and can’t top up a payment under 15 CZK right now. Nothing was charged – please try again in a few minutes.',
   'pdCancelledTitle': 'The booking is cancelled',
-  'pdCancelledBody': 'The booking was cancelled (it wasn’t paid within 30 minutes, or someone cancelled it), so it can’t be paid now. Nothing was charged. Restore it in Reservations with the “Restore booking” button, or create a new one.',
+  'pdCancelledBody': 'The booking was cancelled (it wasn’t paid in time, or someone cancelled it), so it can’t be paid now. Nothing was charged. Restore it in Reservations with the “Restore booking” button, or create a new one.',
   'pdVoucherTitle': 'The voucher can no longer be used',
   'pdVoucherBody': 'Voucher {code} has expired or been used elsewhere in the meantime, so the booking can’t be paid with it. Nothing was charged. Please create the booking again – without the voucher, or with another one.',
   'pdChangeNaTitle': 'The change can’t be saved right now',

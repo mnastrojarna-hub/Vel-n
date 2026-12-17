@@ -21,7 +21,7 @@ const Map<String, String> ext43PaymentsFr = {
   'pdRoundUnavTitle': 'Impossible de traiter un paiement de moins de 15 CZK pour l’instant',
   'pdRoundUnavBody': 'Le serveur est en cours de mise à jour et ne peut pas compléter un paiement de moins de 15 CZK pour l’instant. Rien n’a été débité – réessaie dans quelques minutes.',
   'pdCancelledTitle': 'La réservation est annulée',
-  'pdCancelledBody': 'La réservation a été annulée (elle n’a pas été payée dans les 30 minutes, ou quelqu’un l’a annulée), elle ne peut donc pas être payée maintenant. Rien n’a été débité. Restaure-la dans Réservations avec le bouton « Restaurer la réservation », ou crée-en une nouvelle.',
+  'pdCancelledBody': 'La réservation a été annulée (elle n’a pas été payée à temps, ou quelqu’un l’a annulée), elle ne peut donc pas être payée maintenant. Rien n’a été débité. Restaure-la dans Réservations avec le bouton « Restaurer la réservation », ou crée-en une nouvelle.',
   'pdVoucherTitle': 'Le bon ne peut plus être utilisé',
   'pdVoucherBody': 'Le bon {code} a expiré ou a été utilisé ailleurs entre-temps, la réservation ne peut donc pas être payée avec. Rien n’a été débité. Crée à nouveau la réservation – sans bon, ou avec un autre.',
   'pdChangeNaTitle': 'Impossible d’enregistrer la modification pour l’instant',

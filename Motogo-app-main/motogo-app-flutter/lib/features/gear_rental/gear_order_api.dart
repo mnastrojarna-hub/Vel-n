@@ -29,14 +29,17 @@ class GearOrderApi {
     String start,
     String end,
     List<Map<String, dynamic>> items,
-    String? voucher,
-  ) =>
+    String? voucher, {
+    bool codes = false,
+  }) =>
       rpc('quote_gear_booking', {
         'p_branch_id': branchId,
         'p_start': start,
         'p_end': end,
         'p_items': items,
-        'p_voucher_code': voucher,
+        // 5.0.6: pole bere slevový kód i poukaz (`codes.gear.promo`) → `p_codes`.
+        'p_voucher_code': codes ? null : voucher,
+        if (codes) 'p_codes': voucher == null ? <String>[] : [voucher],
       });
 
   Future<Map<String, dynamic>> create(Map<String, dynamic> params) =>
@@ -69,7 +72,9 @@ double gearVoucherAmount(Map<String, dynamic> o) {
   if (a > 0) return a;
   final b = v is Map ? gearNum(v['amount']) : 0.0;
   if (b > 0) return b;
-  return gearNum(o['discount_amount']);
+  final d = gearNum(o['discount_amount']);
+  // `p_codes` (5.0.6): sleva slevovým kódem jen v `discount`.
+  return d > 0 ? d : gearNum(o['discount']);
 }
 
 /// „helma M, bunda L“ z `items:[{key,size}]` (web `G.itemsLabel`).
@@ -125,7 +130,11 @@ const Map<String, String> kGearCreateErr = {
   'too_many': 'groErrTooMany',
   'below_minimum': 'groErrMin',
   'bad_voucher': 'groVoucherBad',
+  'bad_code': 'gearCodeBad',
 };
+
+/// Neplatný kód / poukaz (dnešní `bad_voucher`, s `p_codes` `bad_code`).
+bool gearBadCode(Object? e) => e == 'bad_voucher' || e == 'bad_code';
 
 /// Text chyby založení rezervace (známé kódy, jinak obecná chyba).
 GearMsg gearCreateErrMsg(Map<String, dynamic> o, Map<String, GearPrice> by, int maxDays, {String email = ''}) {
