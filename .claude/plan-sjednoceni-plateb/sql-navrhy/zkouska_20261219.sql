@@ -192,3 +192,40 @@ SELECT pg_temp.t('T8 krypto-jednotne', public._crypto_setting('quote_minutes_oth
 SELECT pg_temp.t('T8 krypto-ostatni-klice', public._crypto_setting('underpay_tolerance_pct', 7) = COALESCE((SELECT (value->>'underpay_tolerance_pct')::numeric FROM app_settings WHERE key = 'crypto_payments'), 7));
 SELECT pg_temp.t('T8 krypto-prava', NOT has_function_privilege('anon', 'public._crypto_setting(text,numeric)', 'EXECUTE') AND NOT has_function_privilege('anon', 'public.create_crypto_payment_request(text,text,numeric,uuid,uuid,integer,text,text,text,text,text,uuid)', 'EXECUTE'));
 ROLLBACK;
+
+-- T9 e-shop: automatické zrušení nezaplacené objednávky + vrácení zboží (20261219k)
+BEGIN;
+INSERT INTO products (id, name, price, is_active, stock_quantity, size_stock) VALUES
+  ('22222222-2222-4222-8222-222222222222', 'Bunda test', 1000, true, 5, '{"M": 2, "L": 3}');
+INSERT INTO shop_orders (id, customer_id, customer_name, customer_email, status, payment_status, payment_method, subtotal, total, created_at) VALUES
+  ('aaaaaaa1-0000-4000-8000-000000000001', :WU, 'T', 't@example.com', 'new', 'pending', 'bank_transfer', 2000, 2000, now() - interval '2 days'),
+  ('aaaaaaa1-0000-4000-8000-000000000002', :WU, 'T', 't@example.com', 'new', 'pending', 'bank_transfer', 1000, 1000, now() - interval '2 days'),
+  ('aaaaaaa1-0000-4000-8000-000000000003', :WU, 'T', 't@example.com', 'new', 'pending', 'card', 1000, 1000, now() - interval '1 hour');
+INSERT INTO shop_order_items (order_id, product_id, product_name, size, quantity, unit_price, total_price) VALUES
+  ('aaaaaaa1-0000-4000-8000-000000000001', '22222222-2222-4222-8222-222222222222', 'Bunda test', 'M', 2, 1000, 2000),
+  ('aaaaaaa1-0000-4000-8000-000000000002', '22222222-2222-4222-8222-222222222222', 'Bunda test', 'L', 1, 1000, 1000),
+  ('aaaaaaa1-0000-4000-8000-000000000003', '22222222-2222-4222-8222-222222222222', 'Bunda test', 'L', 1, 1000, 1000);
+-- objednávka 2 má ještě platný požadavek na převod → nerušit
+INSERT INTO bank_payment_requests (kind, vs, amount, order_id, status, expires_at)
+  VALUES ('shop_order', '9919990002', 1000, 'aaaaaaa1-0000-4000-8000-000000000002', 'pending', now() + interval '1 hour');
+INSERT INTO app_settings (key, value, updated_at) VALUES ('payment_hold', '{"hold_minutes": 180}', now())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+DELETE FROM app_settings WHERE key = 'shop_auto_cancel';
+SELECT pg_temp.t('T9 vypnuto-nic', (public.auto_cancel_unpaid_shop_orders()->>'cancelled')::int = 0
+  AND (SELECT status FROM shop_orders WHERE id = 'aaaaaaa1-0000-4000-8000-000000000001') = 'new');
+SELECT pg_temp.t('T9 rezerva-mimo-rozsah', public.admin_set_shop_auto_cancel(true, 5)->>'error' = 'out_of_range');
+SELECT pg_temp.t('T9 zapnuto', (public.admin_set_shop_auto_cancel(true, 24)->>'success')::boolean);
+SELECT pg_temp.t('T9 zruseno-1', (public.auto_cancel_unpaid_shop_orders()->>'cancelled')::int = 1);
+SELECT pg_temp.t('T9 stav', status = 'cancelled' AND cancelled_at IS NOT NULL AND notes LIKE 'Automaticky zrušeno — nezaplaceno do 3 hodin%', notes)
+  FROM shop_orders WHERE id = 'aaaaaaa1-0000-4000-8000-000000000001';
+SELECT pg_temp.t('T9 sklad-vracen', stock_quantity = 7 AND (size_stock->>'M')::int = 4 AND (size_stock->>'L')::int = 3, stock_quantity || ' ' || size_stock::text)
+  FROM products WHERE id = '22222222-2222-4222-8222-222222222222';
+SELECT pg_temp.t('T9 s-platnym-prevodem-ne', (SELECT status FROM shop_orders WHERE id = 'aaaaaaa1-0000-4000-8000-000000000002') = 'new');
+SELECT pg_temp.t('T9 cerstva-ne', (SELECT status FROM shop_orders WHERE id = 'aaaaaaa1-0000-4000-8000-000000000003') = 'new');
+SELECT pg_temp.t('T9 opakovane-nic', (public.auto_cancel_unpaid_shop_orders()->>'cancelled')::int = 0);
+SELECT pg_temp.as_user(:WU);
+SELECT pg_temp.t('T9 zakaznik-nesmi', public.admin_set_shop_auto_cancel(true, 24)->>'error' = 'forbidden');
+SELECT pg_temp.as_srv();
+SELECT pg_temp.t('T9 prava', NOT has_function_privilege('authenticated', 'public.auto_cancel_unpaid_shop_orders()', 'EXECUTE')
+  AND NOT has_function_privilege('anon', 'public.admin_set_shop_auto_cancel(boolean,integer)', 'EXECUTE'));
+ROLLBACK;
