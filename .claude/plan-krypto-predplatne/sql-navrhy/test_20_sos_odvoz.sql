@@ -135,7 +135,7 @@ DECLARE adm uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'; t date := public._su
   m uuid := pg_temp.mkm(210); m2 uuid := pg_temp.mkm(211); m3 uuid := pg_temp.mkm(212); m4 uuid := pg_temp.mkm(213);
   m5 uuid := pg_temp.mkm(214, 2000, true); m6 uuid := pg_temp.mkm(215, 2000, true); s uuid; b uuid; v jsonb; p jsonb; fee numeric; msg text;
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_send_booking_modified_email' AND prosrc LIKE '%return_moved_address%') THEN RETURN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_send_booking_modified_email' AND prosrc LIKE '%swap_moved_amount%') THEN RETURN; END IF;   -- b4 + b6
   -- běžná výměna rozdělením, odvoz 1800
   b := pg_temp.mkb(u, m, t + 3, t + 8, 'reserved', 'paid', 7800, '{"source":"web"}');
   UPDATE bookings SET return_method = 'delivery', return_address = 'Brno, Testovací 7', return_lat = 49.19, return_lng = 16.6, delivery_fee = 1800 WHERE id = b;
@@ -145,11 +145,14 @@ BEGIN
   PERFORM pg_temp.as_(NULL, NULL);
   SELECT body INTO p FROM pg_temp.http_calls WHERE body->>'type' = 'booking_modified' AND body->>'booking_id' = b::text;
   SELECT message INTO msg FROM admin_messages WHERE user_id = u AND title = 'Rezervace upravena' AND message LIKE '%Nový termín%' LIMIT 1;
-  PERFORM pg_temp.ok('T457 běžná výměna s odvozem: mail k části A nese „odvoz přešel na novou motorku“ (adresa, nová motorka) a přesunutý poplatek není vratka',
+  PERFORM pg_temp.ok('T457 běžná výměna s odvozem (stejná cena): mail k části A nese „odvoz přešel“ a „část ceny přešla“, žádná vratka (rozdíl 0)',
     (v->>'success')::boolean AND (p->>'return_moved')::boolean AND p->>'return_moved_address' = 'Brno, Testovací 7'
     AND p->>'return_moved_motorcycle' = (SELECT model FROM motorcycles WHERE id = m2) AND (p->>'return_moved_fee')::numeric = 1800
-    AND (p->>'price_difference')::numeric = -3000 AND p->>'return_method' = 'store' AND p->>'original_return_address' = 'Brno, Testovací 7'
-    AND msg LIKE '%Sjednaný odvoz motorky z vaší adresy platí dál%' AND msg LIKE '%Vracíme 3000 Kč%', concat_ws(' ', p, msg));
+    AND (p->>'price_difference')::numeric = 0 AND (p->>'swap_split')::boolean AND (p->>'swap_moved_amount')::numeric = 4800
+    AND (p->>'swap_net')::numeric = 0 AND p->>'swap_new_motorcycle' = (SELECT model FROM motorcycles WHERE id = m2)
+    AND p->>'return_method' = 'store' AND p->>'original_return_address' = 'Brno, Testovací 7'
+    AND msg LIKE '%Sjednaný odvoz motorky z vaší adresy platí dál%' AND msg NOT LIKE '%Vracíme%' AND msg NOT LIKE '%Doplatek%'
+    AND msg LIKE '%část ceny 4800 Kč přešla tam, nejde o vratku%', concat_ws(' ', p, msg));
   -- běžná výměna bez odvozu: payload jako dosud
   b := pg_temp.mkb(u2, m3, t + 3, t + 8, 'reserved', 'paid', 6000, '{"source":"web"}');
   DELETE FROM pg_temp.http_calls;
@@ -158,9 +161,9 @@ BEGIN
   PERFORM pg_temp.as_(NULL, NULL);
   SELECT body INTO p FROM pg_temp.http_calls WHERE body->>'type' = 'booking_modified' AND body->>'booking_id' = b::text;
   SELECT message INTO msg FROM admin_messages WHERE user_id = u2 AND title = 'Rezervace upravena' AND message LIKE '%Nový termín%' LIMIT 1;
-  PERFORM pg_temp.ok('T458 běžná výměna bez odvozu: mail i zpráva jako dosud (žádné nové klíče, rozdíl ceny beze změny)',
-    (v->>'success')::boolean AND p IS NOT NULL AND NOT p ? 'return_moved' AND NOT p ? 'return_moved_fee' AND (p->>'price_difference')::numeric = -3000
-    AND msg NOT LIKE '%Sjednaný odvoz%', concat_ws(' ', p, msg));
+  PERFORM pg_temp.ok('T458 běžná výměna bez odvozu (stejná cena): žádné klíče odvozu, přesunutá část ceny není vratka (rozdíl 0)',
+    (v->>'success')::boolean AND p IS NOT NULL AND NOT p ? 'return_moved' AND NOT p ? 'return_moved_fee' AND (p->>'price_difference')::numeric = 0
+    AND (p->>'swap_moved_amount')::numeric = 3000 AND msg NOT LIKE '%Sjednaný odvoz%' AND msg NOT LIKE '%Vracíme%', concat_ws(' ', p, msg));
   -- výměna u předplatného s odvozem: přesunutý poplatek není vratka → rozdíl 0
   s := pg_temp.mksub(u3, 'premium', 'annual', 'bank', t - 100);
   PERFORM pg_temp.as_(adm, 'authenticated');
@@ -182,4 +185,92 @@ BEGIN
     AND (p->>'return_moved_fee')::numeric = fee AND (p->>'price_difference')::numeric = 0
     AND msg LIKE '%Sjednaný odvoz%' AND msg NOT LIKE '%Vracíme%', concat_ws(' ', fee, p, msg));
 EXCEPTION WHEN OTHERS THEN PERFORM pg_temp.as_(NULL, NULL); PERFORM public._sub_rpc(false); PERFORM pg_temp.ok('T457–T459 výjimka', false, SQLERRM);
+END $$;
+
+-- výměna se skutečným doplatkem / vratkou a běžná úprava bez výměny (20261215b6)
+DO $$
+DECLARE t date := public._sub_today(); u uuid := pg_temp.mku(158); u2 uuid := pg_temp.mku(159); u3 uuid := pg_temp.mku(175);
+  m uuid := pg_temp.mkm(216); m2 uuid := pg_temp.mkm(217, 1400); m3 uuid := pg_temp.mkm(218); m4 uuid := pg_temp.mkm(219, 600); m5 uuid := pg_temp.mkm(232);
+  b uuid; v jsonb; p jsonb; msg text; a bookings; n bookings;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trg_send_booking_modified_email' AND prosrc LIKE '%swap_moved_amount%') THEN RETURN; END IF;
+  -- dražší motorka: doplatek 1200 zaplacen před zápisem
+  b := pg_temp.mkb(u, m, t + 3, t + 8, 'reserved', 'paid', 6000, '{"source":"web"}');
+  DELETE FROM pg_temp.http_calls;
+  PERFORM pg_temp.as_(NULL, 'service_role');
+  v := public.split_booking_moto_swap(b, m2, t + 6, NULL, false, false, 0, 1200, 'pi_T460');
+  PERFORM pg_temp.as_(NULL, NULL);
+  SELECT body INTO p FROM pg_temp.http_calls WHERE body->>'type' = 'booking_modified' AND body->>'booking_id' = b::text;
+  SELECT message INTO msg FROM admin_messages WHERE user_id = u AND title = 'Rezervace upravena' AND message LIKE '%Nový termín%' LIMIT 1;
+  PERFORM pg_temp.ok('T460 výměna za dražší motorku: mail hlásí skutečný doplatek 1200 (→ doklad o platbě), přesunuté 3000 nejsou vratka',
+    (v->>'success')::boolean AND (v->>'net')::numeric = 1200 AND (p->>'price_difference')::numeric = 1200 AND (p->>'swap_moved_amount')::numeric = 3000
+    AND (p->>'swap_net')::numeric = 1200 AND msg LIKE '%Doplatek 1200 Kč%' AND msg NOT LIKE '%Vracíme%', concat_ws(' ', v, p, msg));
+  -- levnější motorka: vratka 1200 (vypořádá RPC přes process-refund)
+  b := pg_temp.mkb(u2, m3, t + 3, t + 8, 'reserved', 'paid', 6000, '{"source":"web"}');
+  DELETE FROM pg_temp.http_calls;
+  PERFORM pg_temp.as_(u2, 'authenticated');
+  v := public.split_booking_moto_swap(b, m4, t + 6, NULL, false, true);
+  PERFORM pg_temp.as_(NULL, NULL);
+  SELECT body INTO p FROM pg_temp.http_calls WHERE body->>'type' = 'booking_modified' AND body->>'booking_id' = b::text;
+  SELECT message INTO msg FROM admin_messages WHERE user_id = u2 AND title = 'Rezervace upravena' AND message LIKE '%Nový termín%' LIMIT 1;
+  SELECT * INTO a FROM bookings WHERE id = b; SELECT * INTO n FROM bookings WHERE id = (v->>'new_booking_id')::uuid;
+  PERFORM pg_temp.ok('T461 výměna za levnější motorku: mail hlásí skutečnou vratku 1200 (ne 3000), přesunutých 1800 není vratka; process-refund dostal 1200',
+    (v->>'success')::boolean AND (v->>'net')::numeric = -1200 AND (v->>'refund_amount')::numeric = 1200 AND (p->>'price_difference')::numeric = -1200
+    AND (p->>'swap_moved_amount')::numeric = 1800 AND a.total_price = 3000 AND n.total_price = 1800 AND msg LIKE '%Vracíme 1200 Kč%'
+    AND (SELECT count(*) = 1 AND min((body->>'amount')::numeric) = 1200 FROM pg_temp.http_calls WHERE url LIKE '%process-refund%' AND body->>'booking_id' = b::text),
+    concat_ws(' ', v, p, msg));
+  -- běžná úprava bez výměny (zkrácení): payload jako dosud
+  b := pg_temp.mkb(u3, m5, t + 3, t + 8, 'reserved', 'paid', 6000, '{"source":"web"}');
+  DELETE FROM pg_temp.http_calls;
+  UPDATE bookings SET end_date = (t + 6)::timestamptz, total_price = 4000 WHERE id = b;
+  SELECT body INTO p FROM pg_temp.http_calls WHERE body->>'type' = 'booking_modified' AND body->>'booking_id' = b::text;
+  PERFORM pg_temp.ok('T462 úprava bez výměny: rozdíl ceny = nová − původní cena jako dosud, žádné klíče výměny',
+    (p->>'price_difference')::numeric = -2000 AND NOT p ? 'swap_split' AND NOT p ? 'swap_moved_amount' AND NOT p ? 'return_moved', p::text);
+EXCEPTION WHEN OTHERS THEN PERFORM pg_temp.as_(NULL, NULL); PERFORM pg_temp.ok('T460–T462 výjimka', false, SQLERRM);
+END $$;
+
+-- SOS náhradní s převzatým odvozem: zákazník později adresu přesune / odvoz zruší (20261215b6)
+DO $$
+DECLARE adm uuid := 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'; t date := CURRENT_DATE; u uuid := pg_temp.mku(176); u2 uuid := pg_temp.mku(177);
+  m uuid := pg_temp.mkm(233); r uuid := pg_temp.mkm(234); m2 uuid := pg_temp.mkm(235); r2 uuid := pg_temp.mkm(236);
+  b uuid; i uuid; v jsonb; nb uuid; x jsonb; y jsonb; z jsonb; n bookings; o bookings; fl numeric; base jsonb;
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = '_booking_extras_delivery' AND prosrc LIKE '%sos_return_leg_carried%') THEN RETURN; END IF;
+  b := pg_temp.mkb(u, m, t - 2, t + 3, 'reserved', 'paid', 7800, '{"source":"web"}');
+  UPDATE bookings SET return_method = 'delivery', return_address = 'Brno, Testovací 7', return_lat = 49.19, return_lng = 16.6, delivery_fee = 1800 WHERE id = b;
+  PERFORM public._sub_rpc(true);
+  UPDATE bookings SET status = 'active', picked_up_at = now() - interval '2 days', handover_protocol_filled_at = now() WHERE id = b;
+  PERFORM public._sub_rpc(false);
+  INSERT INTO sos_incidents (user_id, booking_id, type) VALUES (u, b, 'breakdown_major') RETURNING id INTO i;
+  PERFORM pg_temp.as_(adm, 'authenticated');
+  v := public.sos_swap_bookings(i, r, 'Náhradní', 0, 0, true);
+  nb := (v->>'replacement_booking_id')::uuid;
+  fl := public._delivery_fee_floor(49.2, 16.61, 2);
+  PERFORM pg_temp.as_(u, 'authenticated');
+  x := public.apply_booking_changes(p_booking_id => nb, p_new_return_method => 'delivery', p_new_return_address => 'Brno, Jiná 9',
+         p_new_return_lat => 49.2, p_new_return_lng => 16.61, p_dry_run => true);
+  y := public.apply_booking_changes(p_booking_id => nb, p_new_return_method => 'store', p_dry_run => true);
+  z := public.apply_booking_changes(p_booking_id => nb, p_new_return_method => 'store', p_dry_run => false);
+  PERFORM pg_temp.as_(NULL, NULL);
+  SELECT * INTO n FROM bookings WHERE id = nb; SELECT * INTO o FROM bookings WHERE id = b;
+  PERFORM pg_temp.ok('T463 SOS náhradní: přesun adresy odvozu doplácí jen rozdíl proti poplatku zaplacenému na původní rezervaci (ne celý poplatek znovu)',
+    fl > 1800 AND (x->>'success')::boolean AND (x->>'net_diff')::numeric = fl - 1800 AND (x->>'new_delivery_fee')::numeric = fl - 1800
+    AND (x->>'refund_amount')::numeric = 0, concat_ws(' ', fl, x->>'net_diff', x->>'new_delivery_fee'));
+  PERFORM pg_temp.ok('T464 SOS náhradní: zrušení odvozu nic nevrací (náhradní poplatek nenesla), cena náhradní i původní beze změny',
+    (y->>'success')::boolean AND (y->>'net_diff')::numeric = 0 AND (y->>'refund_amount')::numeric = 0 AND (z->>'success')::boolean
+    AND n.return_method = 'store' AND n.return_address IS NULL AND n.total_price = 0 AND n.delivery_fee = 0
+    AND o.total_price = 7800 AND o.delivery_fee = 1800
+    AND NOT EXISTS (SELECT 1 FROM pg_temp.http_calls WHERE url LIKE '%process-refund%' AND body->>'booking_id' IN (b::text, nb::text)),
+    concat_ws(' ', y->>'net_diff', z->>'net_diff', n.total_price, o.total_price));
+  -- běžná rezervace s odvozem (ne SOS): přesun adresy počítá jako dosud (kredit SOS se neuplatní)
+  b := pg_temp.mkb(u2, m2, t + 3, t + 8, 'reserved', 'paid', 7800, '{"source":"web"}');
+  UPDATE bookings SET return_method = 'delivery', return_address = 'Brno, Testovací 7', return_lat = 49.19, return_lng = 16.6, delivery_fee = 1800 WHERE id = b;
+  PERFORM pg_temp.as_(u2, 'authenticated');
+  x := public.apply_booking_changes(p_booking_id => b, p_new_return_method => 'delivery', p_new_return_address => 'Brno, Jiná 9',
+         p_new_return_lat => 49.2, p_new_return_lng => 16.61, p_dry_run => true);
+  PERFORM pg_temp.as_(NULL, NULL);
+  PERFORM pg_temp.ok('T465 běžná rezervace (ne SOS): přesun adresy odvozu jako dosud — doplatek rozdílu proti vlastnímu poplatku',
+    (x->>'success')::boolean AND (x->>'net_diff')::numeric = fl - 1800 AND (x->>'new_delivery_fee')::numeric = fl
+    AND public._booking_extras_delivery(b, 'return') = 0 AND public._booking_extras_delivery(nb, 'pickup') = 0, concat_ws(' ', fl, x->>'net_diff', x->>'new_delivery_fee'));
+EXCEPTION WHEN OTHERS THEN PERFORM pg_temp.as_(NULL, NULL); PERFORM public._sub_rpc(false); PERFORM pg_temp.ok('T463–T465 výjimka', false, SQLERRM);
 END $$;

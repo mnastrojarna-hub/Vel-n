@@ -5,6 +5,11 @@
 
 ## 5. TRIGGERY
 
+### Fio banka — „Jiná platba“ (2026-12-17, `20261215b3_bank_other_payment.sql`, APLIKUJE AUTO-DEPLOY po merge)
+| Trigger | Tabulka | Kdy | Funkce |
+|---|---|---|---|
+| `trg_fio_other_cleanup` | `fio_transactions` | BEFORE UPDATE OF `status`, FOR EACH ROW | `_fio_other_cleanup()` — když zařazený pohyb opustí stav `ignored` / `outgoing` jinou cestou (ruční spárování, „vrátit ke zpracování“), smaže zařazení (`other_*` → NULL); spárovaná platba nesmí zůstat vedená jako „jiná“. |
+
 ### Předplatné (2026-12-15, `20261215a03`, `a06`, `a07`, `a27`, `a31`; APLIKUJE AUTO-DEPLOY po merge)
 
 | Trigger | Tabulka | Popis |
