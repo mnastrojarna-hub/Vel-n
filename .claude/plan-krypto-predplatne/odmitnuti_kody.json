@@ -1,8 +1,8 @@
 {
  "generated_from": "pg_proc (schéma public) — těla funkcí po všech migracích 20261215*",
  "counts": {
-  "functions": 146,
-  "refusals": 337,
+  "functions": 153,
+  "refusals": 341,
   "codes": 135
  },
  "functions": {
@@ -175,6 +175,23 @@
     "delete_customer_account"
    ]
   },
+  "_sub_booking_breakdown": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_to_booking",
+    "_subscription_change_core",
+    "get_my_subscription",
+    "get_subscription_booking_breakdown"
+   ]
+  },
   "_sub_booking_codes_hold": {
    "audience": [
     "customer",
@@ -188,6 +205,22 @@
    "called_by": [
     "_sub_codes_hold_guard",
     "_sub_codes_sync"
+   ]
+  },
+  "_sub_booking_delivery_amount": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_apply_to_booking",
+    "_subscription_change_core",
+    "get_my_subscription"
    ]
   },
   "_sub_booking_extras_zero": {
@@ -269,8 +302,10 @@
     "get_my_subscription",
     "get_subscription_offer",
     "subscription_activate",
+    "subscription_check_booking",
     "subscription_create_order",
     "subscription_create_pending",
+    "subscription_delivery_quote",
     "subscription_tick"
    ]
   },
@@ -392,6 +427,38 @@
    "trigger": true,
    "called_by": []
   },
+  "_sub_days_cs": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "anon",
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_booking_breakdown",
+    "generate_final_invoice_on_complete",
+    "trg_send_booking_modified_email"
+   ]
+  },
+  "_sub_delivery_quote": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "subscription_check_booking"
+   ]
+  },
   "_sub_delivery_reprice": {
    "audience": [
     "customer",
@@ -446,7 +513,10 @@
    ],
    "trigger": false,
    "called_by": [
-    "_sub_delivery_reprice"
+    "_sub_delivery_quote",
+    "_sub_delivery_reprice",
+    "subscription_check_booking",
+    "subscription_delivery_quote"
    ]
   },
   "_sub_event": {
@@ -530,8 +600,12 @@
    "trigger": false,
    "called_by": [
     "_sub_apply_to_booking",
+    "_sub_booking_breakdown",
+    "_sub_booking_delivery_amount",
     "_sub_booking_extras_zero",
+    "_sub_delivery_quote",
     "_sub_delivery_reprice",
+    "generate_final_invoice_on_complete",
     "sos_swap_bookings",
     "split_booking_moto_swap",
     "subscription_swap_moto"
@@ -597,7 +671,8 @@
    "trigger": false,
    "called_by": [
     "_sub_apply_to_booking",
-    "apply_subscriber_delivery"
+    "apply_subscriber_delivery",
+    "subscription_check_booking"
    ]
   },
   "_sub_is_service": {
@@ -680,6 +755,7 @@
    ],
    "trigger": false,
    "called_by": [
+    "_subscription_check",
     "get_my_subscription"
    ]
   },
@@ -711,7 +787,9 @@
     "admin_create_subscription_booking",
     "apply_subscriber_delivery",
     "get_my_subscription",
+    "subscription_check_booking",
     "subscription_create_pending",
+    "subscription_delivery_quote",
     "subscription_set_auto_renew",
     "subscription_set_next_plan",
     "subscription_start_now",
@@ -1164,7 +1242,9 @@
     "_subscription_guard",
     "apply_subscriber_delivery",
     "auto_activate_reserved_bookings",
-    "get_my_subscription"
+    "get_my_subscription",
+    "subscription_check_booking",
+    "subscription_delivery_quote"
    ]
   },
   "_sub_side_delivery": {
@@ -1180,12 +1260,15 @@
    "called_by": [
     "_is_self_service_delivery",
     "_sub_apply_to_booking",
+    "_sub_booking_breakdown",
+    "_sub_delivery_quote",
     "_sub_delivery_reprice",
     "_sub_return_share",
     "_subscription_guard",
     "apply_subscriber_delivery",
     "sos_swap_bookings",
     "split_booking_moto_swap",
+    "subscription_check_booking",
     "subscription_swap_moto"
    ]
   },
@@ -1792,6 +1875,19 @@
    "trigger": false,
    "called_by": []
   },
+  "get_subscription_booking_breakdown": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
   "get_subscription_offer": {
    "audience": [
     "customer",
@@ -1983,6 +2079,19 @@
     "admin_subscription_create"
    ]
   },
+  "subscription_delivery_quote": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
   "subscription_dispatch": {
    "audience": [
     "server"
@@ -2172,6 +2281,20 @@
    "called_by": []
   },
   "trg_loyalty_floor_on_complete": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "anon",
+    "authenticated",
+    "service_role"
+   ],
+   "trigger": true,
+   "called_by": []
+  },
+  "trg_send_booking_modified_email": {
    "audience": [
     "customer",
     "server",
@@ -2663,7 +2786,9 @@
    "kind": "return",
    "key": "error",
    "code": "not_applicable",
-   "fields": [],
+   "fields": [
+    "params"
+   ],
    "dynamic": false,
    "audience": [
     "customer",
@@ -2676,7 +2801,9 @@
    "kind": "return",
    "key": "error",
    "code": "wrong_status",
-   "fields": [],
+   "fields": [
+    "params"
+   ],
    "dynamic": false,
    "audience": [
     "customer",
@@ -2749,7 +2876,9 @@
    "kind": "return",
    "key": "error",
    "code": "self_service_no_delivery",
-   "fields": [],
+   "fields": [
+    "params"
+   ],
    "dynamic": false,
    "audience": [
     "customer",
@@ -2762,7 +2891,9 @@
    "kind": "return",
    "key": "error",
    "code": "outside_cz",
-   "fields": [],
+   "fields": [
+    "params"
+   ],
    "dynamic": false,
    "audience": [
     "customer",
@@ -3268,7 +3399,9 @@
    "kind": "return",
    "key": "error",
    "code": "wrong_status",
-   "fields": [],
+   "fields": [
+    "params"
+   ],
    "dynamic": false,
    "audience": [
     "customer",
@@ -3281,7 +3414,9 @@
    "kind": "return",
    "key": "error",
    "code": "active_start_locked",
-   "fields": [],
+   "fields": [
+    "params"
+   ],
    "dynamic": false,
    "audience": [
     "customer",
@@ -3385,7 +3520,9 @@
    "kind": "return",
    "key": "error",
    "code": "sub_moto_unavailable",
-   "fields": [],
+   "fields": [
+    "params"
+   ],
    "dynamic": false,
    "audience": [
     "customer",
@@ -3460,7 +3597,8 @@
    "key": "code",
    "code": "CASE WHEN EXISTS (SELECT 1 FROM subscriptions WHERE user_id = p_user) THEN 'sub_ended' ELSE 'sub_none' END",
    "fields": [
-    "list_price"
+    "list_price",
+    "params"
    ],
    "dynamic": true,
    "audience": [
@@ -4847,6 +4985,32 @@
    ]
   },
   {
+   "function": "get_subscription_booking_breakdown",
+   "kind": "return",
+   "key": "code",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "get_subscription_booking_breakdown",
+   "kind": "return",
+   "key": "code",
+   "code": "not_subscription",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
    "function": "reschedule_booking_free",
    "kind": "return",
    "key": "error",
@@ -5995,6 +6159,34 @@
    ]
   },
   {
+   "function": "subscription_delivery_quote",
+   "kind": "return",
+   "key": "code",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_delivery_quote",
+   "kind": "return",
+   "key": "code",
+   "code": "CASE WHEN s.id IS NULL THEN 'sub_none' ELSE 'sub_not_active' END",
+   "fields": [
+    "params"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
    "function": "subscription_payment_failed",
    "kind": "return",
    "key": "error",
@@ -6447,7 +6639,9 @@
    "kind": "return",
    "key": "error",
    "code": "wrong_status",
-   "fields": [],
+   "fields": [
+    "params"
+   ],
    "dynamic": false,
    "audience": [
     "customer",
@@ -6486,7 +6680,9 @@
    "kind": "return",
    "key": "error",
    "code": "swap_date_out_of_range",
-   "fields": [],
+   "fields": [
+    "params"
+   ],
    "dynamic": false,
    "audience": [
     "customer",
@@ -6512,7 +6708,9 @@
    "kind": "return",
    "key": "error",
    "code": "sub_moto_unavailable",
-   "fields": [],
+   "fields": [
+    "params"
+   ],
    "dynamic": false,
    "audience": [
     "customer",

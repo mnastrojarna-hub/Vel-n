@@ -236,3 +236,13 @@ Celkem **338 OK / 0 FAIL** (332 + 6 nových); krypto kontroly 8 + 7 + 7 = 22 / 2
 - T465 běžná rezervace: přesun adresy jako dosud — OK
 Srovnání s databází bez b6 (3 scénáře běžné výměny + SOS scénáře): ceny A + B, KF, dobropisy i DP shodné (9000 / 7200 / 7800; KF + dobropisy + DP = součet cen); těla funkcí se liší jen u `_booking_extras_delivery` a `trg_send_booking_modified_email`.
 `_cap_refund_to_paid` záměrně beze změny (strop přes řetěz z dokladů by ořezával oprávněné dobropisy — DP k doplatkům starších výměn neexistují, `final_overpay` na části A zrcadlí cenu B; strop z plateb drží edge `process-refund/chain.ts`).
+
+## Dodatek 2026-12-17 (4) — předplatné: co je zdarma a proč, důvody odmítnutí (`20261215b7a–b7d`)
+Čerstvá kopie `mg_live_d` + všech 48 souborů `supabase/migrations/20261215*` v pořadí `LC_ALL=C sort`, 2× bez chyby.
+Celkem **356 OK / 0 FAIL** (338 + 18 nových, T470–T487); bez b7 zůstává 338 OK (nové se přeskočí, T51 přijímá starý i nový text). Krypto kontroly 22 / 22.
+- T470–T472 kontrola vrací limit, sazby a závaznou cenu dopravy; `subscription_delivery_quote` dává tutéž částku; uplatnění zapíše přesně ji — OK
+- T473–T477 rozpis ceny (nájem 0 Kč v rámci předplatného, výbava zdarma, doprava sazbou tarifu), součet řádků = cena; přehled předplatného; vlastník / cizí / obsluha / běžná rezervace — OK
+- T478–T480 odmítnutí nesou fakta (tarif, limit, dny navíc a cena, pauza; bez předplatného; neplacení od kdy a kolik) — OK
+- T481–T485 změna: dny navíc, důvod storna, zpráva o úpravě; výměna mimo termín s povoleným rozsahem — OK
+- T486–T487 konečná faktura: texty u předplatného, běžná rezervace beze změny — OK
+Srovnání s databází bez b7 po průchodu celou sadou zkoušek: doklady (12 ks, 52 000) i ceny rezervací (88 ks, 201 098; z předplatného 41 ks, 21 600) shodné; SOS a běžná výměna (cmp skripty) shodné. Těla funkcí se liší jen u 8 záměrně změněných + 6 nových.
