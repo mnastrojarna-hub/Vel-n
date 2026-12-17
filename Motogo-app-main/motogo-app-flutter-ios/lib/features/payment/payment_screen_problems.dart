@@ -430,6 +430,11 @@ extension _PaymentProblems on _PaymentScreenState {
   /// zavřít mimo tlačítko (dřív zůstala mrtvá obrazovka s aktivní platbou).
   Future<void> _onTimeout() async {
     if (!mounted || _completed) return;
+    // 5.0.6: rezervaci drží server (okno appky / převod) → appka ji neruší,
+    // zeptá se serveru (zaplaceno / okno běží dál / vypršelo).
+    final serverHeld = _windowClaimed || _bankActive;
+    if (serverHeld && await _serverStillHolds()) return;
+    if (!mounted || _completed) return;
     final tr = t(context);
     final edit = _flow == PayFlow.edit || _flow == PayFlow.swap;
     // Koncept rezervace bez běžící platby hned zruš (motorka se uvolní;
@@ -440,7 +445,7 @@ extension _PaymentProblems on _PaymentScreenState {
     final gear = _ctx?.gear == true;
     if (gear) {
       if (mounted) ref.invalidate(reservationsProvider);
-    } else if (!edit && bid != null && _cryptoUntil == null && !await PaymentPendingMarker.isPending(bid)) {
+    } else if (!edit && !serverHeld && bid != null && _cryptoUntil == null && !await PaymentPendingMarker.isPending(bid)) {
       // (S otevřenou krypto platbou rezervaci drží server — nerušit.)
       try {
         await cancelPendingBooking(bid,

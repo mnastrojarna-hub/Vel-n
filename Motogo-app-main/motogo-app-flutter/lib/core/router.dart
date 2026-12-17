@@ -28,6 +28,9 @@ import '../features/payment/payment_confirmation_screen.dart';
 import '../features/payment/payment_result_screen.dart';
 import '../features/payment/crypto/crypto_pay_screen.dart';
 import '../features/payment/crypto/crypto_pay_vm.dart' show CryptoPayArgs;
+import '../features/payment/bank/bank_pay_screen.dart';
+import '../features/payment/bank/bank_pay_vm.dart' show BankPayArgs;
+import 'pay_link_gate.dart';
 import '../features/reservations/reservations_screen.dart';
 import '../features/reservations/v2/reservations_screen_v2.dart';
 import '../features/reservations/reservation_detail_screen.dart';
@@ -90,6 +93,8 @@ class Routes {
   static const String payment = '/payment';
   /// Platba kryptoměnou (K6, 5.0.5) — data v `extra` ([CryptoPayArgs]).
   static const String cryptoPay = '/payment/crypto';
+  /// Platba převodem / QR (5.0.6) — data v `extra` ([BankPayArgs]).
+  static const String bankPay = '/payment/bank';
   static const String success = '/success';
   static const String paymentResult = '/payment-result';
   static const String reservations = '/reservations';
@@ -306,6 +311,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => CryptoPayScreen(
             args: state.extra is CryptoPayArgs ? state.extra as CryptoPayArgs : null),
       ),
+      // Platba převodem (5.0.6): stejně jako krypto nad shellem.
+      GoRoute(
+        path: Routes.bankPay,
+        builder: (context, state) =>
+            BankPayScreen(args: state.extra is BankPayArgs ? state.extra as BankPayArgs : null),
+      ),
       GoRoute(
         path: Routes.docs,
         builder: (context, state) => const MgBackGuard(child: DocumentsScreen()),
@@ -406,7 +417,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: Routes.reservations,
-            pageBuilder: (context, state) => routerTabPage(context, state, const V2Switch(v1: ReservationsScreen(), v2: ReservationsScreenV2())),
+            // `?pay=<id>` (odkaz „Dokončit rezervaci“ z e-mailu) → platba té
+            // rezervace, je-li ještě nezaplacená; jinak jen Rezervace.
+            pageBuilder: (context, state) => routerTabPage(
+                context,
+                state,
+                PayLinkGate(
+                  payId: state.uri.queryParameters['pay'],
+                  child: const V2Switch(v1: ReservationsScreen(), v2: ReservationsScreenV2()),
+                )),
           ),
           GoRoute(
             path: Routes.shop,

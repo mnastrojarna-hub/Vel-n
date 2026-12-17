@@ -13,6 +13,7 @@ import '../../core/i18n/app_lang.dart';
 import '../../core/debug_logger.dart';
 import '../../core/supabase_client.dart';
 import '../../core/pending_booking_fab_provider.dart';
+import '../../core/shell_fabs.dart' show cancelPendingBookingFlow;
 import '../auth/widgets/toast_helper.dart';
 import '../auth/auth_provider.dart' show profileProvider;
 import '../booking/booking_provider.dart';
@@ -56,6 +57,13 @@ import 'crypto/crypto_method_row.dart';
 import 'crypto/crypto_models.dart';
 import 'crypto/crypto_pay_vm.dart';
 import 'crypto/crypto_provider.dart';
+import 'bank/bank_api.dart';
+import 'bank/bank_method_row.dart';
+import 'bank/bank_models.dart';
+import 'bank/bank_pay_vm.dart';
+import 'bank/billing_company.dart';
+import 'bank/billing_company_section.dart';
+import 'bank/pay_caps.dart';
 import '../subscription/booking/sub_booking.dart';
 import '../subscription/booking/sub_price_labels.dart';
 import '../subscription/subscription_api.dart';
@@ -69,6 +77,7 @@ part 'payment_screen_problems.dart';
 part 'payment_screen_changes.dart';
 part 'payment_screen_crypto.dart';
 part 'payment_screen_subscription.dart';
+part 'payment_screen_bank.dart';
 
 /// Proč se nepodařilo založit koncept rezervace (určuje hlášku a akci).
 enum _DraftKind { motoTaken, trailerTaken, network, auth, input, unknown }
@@ -124,8 +133,17 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   /// Nad obrazovkou je otevřená krypto platba (obnova po návratu z pozadí
   /// tu nic neověřuje — rozhoduje obrazovka krypta).
   bool _cryptoActive = false;
-  /// Zaplaceno kryptem: e-mail a doklady poslal server, appka je neposílá.
+  /// Zaplaceno kryptem / převodem: e-mail a doklady poslal server, appka je
+  /// neposílá.
   bool _cryptoPaid = false;
+  /// Okno na zaplacení vyžádané appkou (`booking_pay_window` → `claimed`):
+  /// po doběhnutí odpočtu appka rezervaci neruší, rozhoduje server (5.0.6).
+  bool _windowClaimed = false;
+  /// Rezervaci drží platba převodem (lhůta od volby QR) — vypršení odpočtu
+  /// ji nezruší, nad obrazovkou je platba převodem.
+  bool _bankActive = false;
+  /// Firemní údaje pro doklady (5.0.6) — jen když je server nabízí.
+  final _company = BillingCompanyCtrl();
   // Idempotentní pojistka — flow se smí dokončit (děkovací stránka) jen jednou,
   // i kdyby se sešel úspěch z Payment Sheetu a recovery po app-resume zároveň.
   bool _completed = false;
@@ -199,6 +217,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
       _pendingBookingId = _ctx!.bookingId;
       _pendingOrderId = _ctx!.orderId;
     }
+    // 5.0.6: schopnosti kanálu znovu (přepínač mohl právě přepnout) a u
+    // rozdělané rezervace skutečné okno serveru.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      refreshPayCaps(ref);
+      _readPayWindow();
+    });
     // Signalizuj AppShellu, že jsme na platbě → skryje plovoucí FAB panely.
     // (Route-string check nestačí — na /payment se naviguje přes push, viz
     // paymentScreenActiveProvider.) Nastavujeme po prvním frame, aby se
@@ -212,6 +237,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _countdownTimer?.cancel();
+    _company.dispose();
     // Platbu opouštíme → FAB panely se zase smí zobrazit + vyčisti kontext
     // platby. POZOR: v dispose se NESMÍ použít `ref` (Riverpod hodí
     // „Cannot use ref after the widget was disposed" → rozbitý strom widgetů →
@@ -247,7 +273,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   }
 
   Future<void> _recoverPaymentOnResume() async {
-    if (_completed || _cryptoActive) return;
+    if (_completed || _cryptoActive || _bankActive) return;
     final bookingId = _pendingBookingId;
     final orderId = _pendingOrderId;
     if (bookingId == null && orderId == null) return;
@@ -887,6 +913,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
         } catch (_) {/* ignore */}
       }();
 
+      // 5.0.6: okno na zaplacení vyžádané appkou (jen se SQL na serveru).
+      await _claimPayWindow(bookingId);
+      if (!mounted) return bookingId;
+
       // Invalidate FAB provider so it detects the new pending booking
       ref.invalidate(pendingBookingFabProvider);
 
@@ -957,6 +987,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
 
   Future<void> _doPayment() async {
     if (_processing || _expired || _completed) return;
+    // 5.0.6: firemní údaje pro doklady (jen když je server nabízí).
+    if (!await _commitCompany() || !mounted) return;
     // Předplatné (5.0.5): uplatnit hned po vytvoření rezervace, platí se
     // jen to, co určí server (doprava), nebo nic.
     if (_isNewBooking && (_subWillApply || _subDeliveryPending)) {
@@ -1617,13 +1649,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
                     ref.watch(reservationUpsellEnabledProvider).maybeWhen(data: (v) => v, orElse: () => false),
                 onBack: _onBack,
                 onPay: _doPayment,
-                extraMethod: _cryptoAllowed(charge)
-                    ? CryptoMethodRow(
-                        amountCzk: _bookingDue,
-                        enabled: !_processing && !_expired,
-                        onPick: _startCryptoPayment,
-                      )
-                    : null,
+                extraMethod: _extraMethods(charge),
+                companySection: _companyShown ? BillingCompanySection(ctrl: _company) : null,
               )
             : Scaffold(
       backgroundColor: MotoGoColors.bg,
@@ -1698,16 +1725,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
                     if (_isNewBooking && moto != null)
                       const SizedBox(height: 12),
 
+                    // Firemní údaje pro doklady (5.0.6) — jen když je server nabízí.
+                    if (_companyShown) BillingCompanySection(ctrl: _company),
                     // Saved card info
                     if (defaultCard != null && !charge.noCharge)
                       SavedCardPreview(card: defaultCard),
-                    // Platba kryptoměnou (K6) — jen když ji server nabízí.
-                    if (_cryptoAllowed(charge))
-                      CryptoMethodRow(
-                        amountCzk: _bookingDue,
-                        enabled: !_processing && !_expired,
-                        onPick: _startCryptoPayment,
-                      ),
+                    // Krypto (K6) a převod (5.0.6) — jen když je server nabízí.
+                    if (_extraMethods(charge) case final Widget more) more,
 
                     if (!charge.noCharge)
                       Padding(

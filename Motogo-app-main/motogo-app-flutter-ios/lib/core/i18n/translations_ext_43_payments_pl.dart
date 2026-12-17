@@ -21,7 +21,7 @@ const Map<String, String> ext43PaymentsPl = {
   'pdRoundUnavTitle': 'Płatności poniżej 15 CZK nie da się teraz przetworzyć',
   'pdRoundUnavBody': 'Serwer właśnie się aktualizuje i nie może teraz wyrównać płatności poniżej 15 CZK. Nic nie pobraliśmy – spróbuj ponownie za kilka minut.',
   'pdCancelledTitle': 'Rezerwacja jest anulowana',
-  'pdCancelledBody': 'Rezerwacja została anulowana (nie opłacono jej w ciągu 30 minut albo ktoś ją anulował), więc teraz nie da się jej opłacić. Nic nie pobraliśmy. Przywróć ją w Rezerwacjach przyciskiem „Przywróć rezerwację” albo utwórz nową.',
+  'pdCancelledBody': 'Rezerwacja została anulowana (nie opłacono jej na czas albo ktoś ją anulował), więc teraz nie da się jej opłacić. Nic nie pobraliśmy. Przywróć ją w Rezerwacjach przyciskiem „Przywróć rezerwację” albo utwórz nową.',
   'pdVoucherTitle': 'Bonu nie można już użyć',
   'pdVoucherBody': 'Bon {code} w międzyczasie wygasł albo został użyty gdzie indziej, więc nie da się nim opłacić rezerwacji. Nic nie pobraliśmy. Utwórz rezerwację ponownie – bez bonu albo z innym.',
   'pdChangeNaTitle': 'Zmiany nie da się teraz zapisać',

@@ -34,7 +34,8 @@ const kShellFabShadow = [
 /// Zrušení rozdělané (nezaplacené) rezervace — PŘESUNUTO beze změny z
 /// `ShellBookingFab` (potvrzení → `cancelPendingBooking` → obnova FABu, při
 /// chybě „Zkusit znovu"); volá ho proužek i odkaz v lístku Domů (S2).
-Future<void> cancelPendingBookingFlow(BuildContext context, WidgetRef ref, PendingBooking booking) async {
+/// Vrací true, když se rezervace zrušila.
+Future<bool> cancelPendingBookingFlow(BuildContext context, WidgetRef ref, PendingBooking booking) async {
   // Tlačítko sedí hned vedle „zaplatit" a zrušení je nevratné —
   // bez potvrzení stačil překlep a rozdělaná rezervace byla pryč.
   // v2: T6 potvrzení (bezpečné vlevo, červená akce vpravo) — týž výsledek.
@@ -65,12 +66,14 @@ Future<void> cancelPendingBookingFlow(BuildContext context, WidgetRef ref, Pendi
         ),
       )) ??
       false;
-  if (!ok || !context.mounted) return;
+  if (!ok || !context.mounted) return false;
+  var done = false;
   // Selhání (offline / timeout) → CO, PROČ a JAK + „Zkusit znovu"
   // (dřív holé „Chyba storna").
   Future<void> doCancel() async {
     try {
       await cancelPendingBooking(booking.id);
+      done = true;
       ref.invalidate(pendingBookingFabProvider);
     } catch (e) {
       if (context.mounted) {
@@ -80,6 +83,7 @@ Future<void> cancelPendingBookingFlow(BuildContext context, WidgetRef ref, Pendi
     }
   }
   await doCancel();
+  return done;
 }
 
 /// Booking FAB — "Dokončit rezervaci · M:SS" with countdown.
@@ -108,7 +112,7 @@ class ShellBookingFab extends ConsumerWidget {
         // P2-04: says what is still to do — pay — and how much (the same
         // amount openPendingPayment charges); the old pill is unchanged.
         // K6: čeká na platbu kryptoměnou → říká to (klepnutí ji otevře).
-        title: t(context).tr(booking.crypto != null ? booking.cryptoLabelKey : 'coPayNowFab'),
+        title: t(context).tr(booking.crypto != null ? booking.cryptoLabelKey : (booking.bank ? 'bankAwaiting' : 'coPayNowFab')),
         sub: [
           if (booking.totalPrice > 0) Money.czk(booking.totalPrice),
           t(context).trArgs('v2StripTimeLeft', {'t': booking.timeLabel}),

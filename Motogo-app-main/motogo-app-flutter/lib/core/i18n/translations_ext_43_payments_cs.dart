@@ -23,7 +23,7 @@ const Map<String, String> ext43PaymentsCs = {
   'pdRoundUnavTitle': 'Platbu pod 15 Kč teď nejde zpracovat',
   'pdRoundUnavBody': 'Server se právě aktualizuje a platbu pod 15 Kč teď nedokáže dorovnat. Nic jsme nestrhli – zkus to prosím za pár minut znovu.',
   'pdCancelledTitle': 'Rezervace je zrušená',
-  'pdCancelledBody': 'Rezervace byla zrušená (nebyla zaplacená do 30 minut, nebo ji někdo zrušil), takže ji teď zaplatit nejde. Nic jsme nestrhli. Obnov ji v Rezervacích tlačítkem „Obnovit rezervaci", nebo si vytvoř novou.',
+  'pdCancelledBody': 'Rezervace byla zrušená (nebyla zaplacená včas, nebo ji někdo zrušil), takže ji teď zaplatit nejde. Nic jsme nestrhli. Obnov ji v Rezervacích tlačítkem „Obnovit rezervaci", nebo si vytvoř novou.',
   'pdVoucherTitle': 'Poukaz už nejde použít',
   'pdVoucherBody': 'Poukaz {code} mezitím vypršel nebo byl použitý jinde, takže rezervaci s ním zaplatit nejde. Nic jsme nestrhli. Vytvoř si prosím rezervaci znovu – bez poukazu, nebo s jiným.',
   'pdChangeNaTitle': 'Změnu teď nejde uložit',

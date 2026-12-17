@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../../core/router.dart' show MotoGoBackNav, Routes;
+import 'sub_company_card.dart';
 import 'sub_discount_section.dart';
 import 'sub_info_blocks.dart';
 import 'sub_pay.dart';
@@ -151,6 +152,7 @@ class SubscriptionManageScreen extends ConsumerWidget {
             ]),
           ),
         ),
+        SubCompanyCard(offer: offer),
         SubSecondaryButton(label: tr.tr('subBtn_myReservations'), onTap: () => context.go(Routes.reservations)),
         // Co předplatné umí / na co si dát pozor (zadání majitele 2026-12-17).
         if (offer.plans.isNotEmpty) SubInfoBlocks(offer: offer, faq: false, expanded: false),

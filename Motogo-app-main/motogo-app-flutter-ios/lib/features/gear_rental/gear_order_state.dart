@@ -173,7 +173,7 @@ class GearSummary {
     final va = ok ? gearVoucherAmount(r) : 0.0;
     final pay = va > 0 ? (r!['amount'] != null ? gearNum(r['amount']) : math.max(0.0, full - va)) : full;
     final err = r?['error'];
-    final warn = r != null && err != null && err != 'bad_voucher'
+    final warn = r != null && err != null && !gearBadCode(err)
         ? gearErrMsg(r, s.data!.by, s.data!.cfg.maxDays)
         : null;
     final v = r?['voucher'];

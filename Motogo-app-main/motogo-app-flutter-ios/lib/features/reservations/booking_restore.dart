@@ -7,6 +7,8 @@ import '../../core/i18n/i18n_provider.dart';
 import '../../core/router.dart';
 import '../../core/supabase_client.dart';
 import '../../core/v2/flag/v2_scope.dart';
+import '../payment/bank/bank_api.dart' show BankApi;
+import '../payment/bank/pay_caps.dart' show readPayCaps;
 import '../payment/net_error.dart';
 import '../payment/payment_provider.dart';
 import '../payment/payment_ui_helpers.dart' show signInAgain;
@@ -83,6 +85,9 @@ Future<void> restoreAndPay(
     return;
   }
 
+  // 5.0.6: okno na zaplacení obnovené rezervace vyžádané appkou (jen se
+  // SQL na serveru; platební obrazovka si ho pak přečte).
+  if (readPayCaps(ref).fromServer) await BankApi.payWindow(res.id, claim: true);
   if (!context.mounted) return;
   _goPay(context, ref, res, r);
 }

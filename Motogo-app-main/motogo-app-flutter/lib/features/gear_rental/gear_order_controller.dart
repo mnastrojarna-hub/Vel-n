@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/payment_pending_marker.dart';
 import '../../core/supabase_client.dart';
 import '../auth/auth_provider.dart' show authStateProvider;
+import '../payment/bank/pay_caps.dart' show PayCaps, payCapsProvider;
 import 'gear_order_api.dart';
 import 'gear_order_state.dart';
 import 'gear_quote.dart';
@@ -50,19 +51,28 @@ class GearCreated {
 
 final gearOrderProvider = StateNotifierProvider.autoDispose<GearOrderController, GearOrderState>((ref) {
   final user = ref.watch(gearOrderUserProvider);
-  return GearOrderController(ref.watch(gearOrderApiProvider), userId: user.$1, email: user.$2);
+  return GearOrderController(ref.watch(gearOrderApiProvider),
+      userId: user.$1,
+      email: user.$2,
+      // 5.0.6: slevové kódy i poukazy, když je server pro appku hlásí.
+      useCodes: () => (ref.read(payCapsProvider).valueOrNull ?? PayCaps.today).code('gear').promo);
 });
 
 /// Logika formuláře výbavy 1:1 jako web (`js/gear-rental.js`, `-price.js`,
 /// `-submit.js`): termín, pobočka, kusy a velikosti, sklad (200 ms),
 /// serverová cena (350 ms), dárkový poukaz, kontrola a založení rezervace.
 class GearOrderController extends StateNotifier<GearOrderState> {
-  GearOrderController(this.api, {this.userId, this.email = '', this.availDelay = const Duration(milliseconds: 200), this.quoteDelay = const Duration(milliseconds: 350)})
+  GearOrderController(this.api, {this.userId, this.email = '', this.useCodes = _noCodes, this.availDelay = const Duration(milliseconds: 200), this.quoteDelay = const Duration(milliseconds: 350)})
       : super(GearOrderState()..contact.email = email) {
     _loadDraft();
   }
 
   final GearOrderApi api;
+
+  /// Pole pro kód bere slevové kódy i poukazy (`p_codes`, 5.0.6).
+  final bool Function() useCodes;
+  static bool _noCodes() => false;
+  bool get codesOn => useCodes();
   final String? userId;
   final String email;
   final Duration availDelay;
@@ -348,7 +358,8 @@ class GearOrderController extends StateNotifier<GearOrderState> {
     final code = s.vcode;
     _quoteT = Timer(quoteDelay, () async {
       try {
-        final o = await api.quote(s.branchId!, gearIso(s.start!), gearIso(s.end!), items, code.isEmpty ? null : code);
+        final o = await api.quote(s.branchId!, gearIso(s.start!), gearIso(s.end!), items, code.isEmpty ? null : code,
+            codes: codesOn);
         if (!mounted || n != _quoteN) return;
         if (o['error'] == 'rpc_error') {
           _set((x) {
@@ -363,7 +374,7 @@ class GearOrderController extends StateNotifier<GearOrderState> {
           x.quoteWait = false;
           x.quoteRes = o;
           if (x.vcode.isNotEmpty) {
-            if (o['error'] == 'bad_voucher') {
+            if (gearBadCode(o['error'])) {
               x.vstate = 'bad';
               x.vcode = '';
               x.quoteKey = '';
@@ -472,7 +483,8 @@ class GearOrderController extends StateNotifier<GearOrderState> {
       'p_return_time': null,
       'p_lang': lang,
       'p_note': s.note.trim().isEmpty ? null : s.note.trim(),
-      'p_voucher_code': s.vcode.isEmpty ? null : s.vcode,
+      'p_voucher_code': s.vcode.isEmpty || codesOn ? null : s.vcode,
+      if (codesOn && s.vcode.isNotEmpty) 'p_codes': [s.vcode],
       'p_existing_booking_id': s.draftId,
       'p_consents': {'vop': true, 'gdpr': true},
     };
@@ -517,7 +529,7 @@ class GearOrderController extends StateNotifier<GearOrderState> {
     final e = '${o['error'] ?? ''}';
     final d = state.data!;
     if (e == 'out_of_stock') reloadAvail();
-    if (e == 'bad_voucher') {
+    if (gearBadCode(e)) {
       _set((s) {
         s.vcode = '';
         s.vstate = 'bad';

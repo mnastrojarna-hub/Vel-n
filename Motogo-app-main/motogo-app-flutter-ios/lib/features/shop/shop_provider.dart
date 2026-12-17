@@ -83,8 +83,9 @@ class ShopOrderResult {
   final bool autoConfirmed; // objednávka za 0 Kč — server ji rovnou potvrdil
   final String? error; // kód chyby ze serveru (voucher_not_allowed, out_of_stock…)
   final String? code; // kód slevy, ke kterému se chyba vztahuje
+  final String? message; // text chyby od serveru (česky, KONTRAKT_2 §6)
   const ShopOrderResult(
-      {this.orderId, this.total, this.autoConfirmed = false, this.error, this.code});
+      {this.orderId, this.total, this.autoConfirmed = false, this.error, this.code, this.message});
 }
 
 /// Create shop order via RPC.
@@ -94,8 +95,8 @@ Future<ShopOrderResult> createShopOrder({
   Map<String, String>? address,
   String? promoCode,
   String language = 'cs',
-  /// Skutečný způsob platby (`card` | `crypto`). RPC parametr přijímá;
-  /// u krypta ho na objednávce potvrzuje i server při založení požadavku.
+  /// Skutečný způsob platby (`card` | `crypto` | `bank`). RPC parametr
+  /// přijímá; u krypta / převodu ho potvrzuje i server při založení požadavku.
   String paymentMethod = 'card',
 }) async {
   try {
@@ -125,7 +126,7 @@ Future<ShopOrderResult> createShopOrder({
       }).toList(),
       'p_shipping_method': shipping.name,
       'p_shipping_address': address,
-      'p_payment_method': paymentMethod == 'crypto' ? 'crypto' : 'card',
+      'p_payment_method': paymentMethod == 'crypto' || paymentMethod == 'bank' ? paymentMethod : 'card',
       'p_promo_code': promoCode,
     }).timeout(const Duration(seconds: 20));
     if (res is Map && res['order_id'] != null) {
@@ -148,7 +149,7 @@ Future<ShopOrderResult> createShopOrder({
     }
     if (res is Map) {
       return ShopOrderResult(
-          error: res['error']?.toString(), code: res['code']?.toString());
+          error: res['error']?.toString(), code: res['code']?.toString(), message: res['message']?.toString());
     }
     return const ShopOrderResult(error: 'failed');
   } catch (e) {
@@ -166,11 +167,34 @@ class ShopPromoCheck {
   const ShopPromoCheck.fail(this.reasonKey) : discount = null;
 }
 
-/// E-shop: platí JEN promo kódy (rozhodnutí provozovatele 2026-09-24) —
-/// dárkový poukaz ani poukaz ze Slevomatu v e-shopu neplatí, server
-/// (create_shop_order) je odmítne. Záměrně NEvolá slevomat-voucher (ta při
-/// kontrole rovnou zakládá voucher v DB).
-Future<ShopPromoCheck> validateShopPromoCode(String code) async {
+/// E-shop: dnes JEN promo kódy (rozhodnutí provozovatele 2026-09-24).
+/// [allowVoucher] (5.0.6, `codes.shop.voucher`): když kód není slevový,
+/// zkusí dárkový poukaz — jen náhled hodnoty; rozhoduje `create_shop_order`.
+/// Záměrně NEvolá slevomat-voucher (ta při kontrole rovnou zakládá voucher
+/// v DB) — Slevomat v e-shopu neplatí.
+Future<ShopPromoCheck> validateShopPromoCode(String code, {bool allowVoucher = false}) async {
+  final promo = await _shopPromo(code);
+  if (promo.discount != null || !allowVoucher || promo.reasonKey == 'psCodeNet') return promo;
+  try {
+    final v = await MotoGoSupabase.client
+        .rpc('validate_voucher_code', params: {'p_code': code})
+        .timeout(const Duration(seconds: 15));
+    if (v is Map && v['valid'] == true) {
+      return ShopPromoCheck.ok(AppliedDiscount(
+        code: code,
+        promoId: v['id'] as String?,
+        type: DiscountType.fixed,
+        value: (v['value'] as num?)?.toDouble() ?? 0,
+        isVoucher: true,
+      ));
+    }
+    return ShopPromoCheck.fail(promoReasonKey(v is Map ? v : null) ?? promo.reasonKey);
+  } catch (e) {
+    return ShopPromoCheck.fail(isNetworkError(e) ? 'psCodeNet' : promo.reasonKey);
+  }
+}
+
+Future<ShopPromoCheck> _shopPromo(String code) async {
   try {
     final r = await MotoGoSupabase.client
         .rpc('validate_promo_code', params: {'p_code': code})

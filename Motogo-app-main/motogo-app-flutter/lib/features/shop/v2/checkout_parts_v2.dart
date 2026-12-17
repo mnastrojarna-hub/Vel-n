@@ -149,6 +149,9 @@ class CheckoutPromoV2 extends StatelessWidget {
   final List<AppliedDiscount> applied;
   final void Function(String code) onRemove;
 
+  /// Název pole (5.0.6: „Slevový kód nebo dárkový poukaz“), null = dnešní.
+  final String? label;
+
   const CheckoutPromoV2({
     super.key,
     required this.expanded,
@@ -160,21 +163,23 @@ class CheckoutPromoV2 extends StatelessWidget {
     required this.ok,
     required this.applied,
     required this.onRemove,
+    this.label,
   });
 
   @override
   Widget build(BuildContext context) {
     final tr = t(context);
+    final title = label ?? tr.tr('discountCode');
     return Padding(
       padding: const EdgeInsets.only(bottom: MgSpace.s12),
       child: PayCardV2(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (!expanded)
-            MgBtnText(key: const ValueKey('checkout-v2-promo-open'), label: tr.tr('discountCode'), icon: MgIcons.tag, onTap: onExpand)
+            MgBtnText(key: const ValueKey('checkout-v2-promo-open'), label: title, icon: MgIcons.tag, onTap: onExpand)
           else ...[
             const SizedBox(height: 4),
-            PayEyebrowV2(tr.tr('discountCode')),
+            PayEyebrowV2(title),
             const SizedBox(height: MgSpace.s8),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(

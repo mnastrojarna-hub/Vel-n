@@ -231,6 +231,10 @@ class CryptoApi {
     }
   }
 
+  /// Stejné volání edge funkce pro platbu převodem (`bank/bank_api.dart`).
+  static Future<Map<String, dynamic>?> postEdge(String fn, Map<String, dynamic> body, {void Function(int)? onStatus}) =>
+      _post(fn, body, onStatus: onStatus);
+
   /// Jedno volání edge funkce s přihlášením zákazníka (obnoví vypršelé
   /// přihlášení a zkusí jednou znovu). null = odpověď není JSON objekt.
   static Future<Map<String, dynamic>?> _post(String fn, Map<String, dynamic> body, {void Function(int)? onStatus}) async {
