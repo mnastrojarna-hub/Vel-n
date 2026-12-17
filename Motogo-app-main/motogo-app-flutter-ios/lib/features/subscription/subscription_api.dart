@@ -11,10 +11,14 @@ import 'subscription_breakdown.dart';
 import 'subscription_models.dart';
 import 'subscription_terms.dart';
 
+/// RPC zrušení nezaplacené objednávky předplatného (jediné místo s názvem).
+const kSubCancelPendingRpc = 'subscription_cancel_pending';
+
 /// Volání serveru pro MotoGo24 Předplatné (kontrakt `P12b_sql_api_rpc.md`
 /// + `P13_rozhodnuti_2026-12-14.md`). Dokud SQL / edge neexistují, každá
 /// chyba = „není k dispozici“ a appka se chová jako dnes (nic nového
 /// neukáže). Kanál `app` / `app_ios` řídí přepínače na serveru.
+
 class SubscriptionApi {
   SubscriptionApi._();
 
@@ -160,6 +164,11 @@ class SubscriptionApi {
       rpc('subscription_set_next_plan', {'p_plan': plan, 'p_billing': billing, 'p_confirm': confirm});
 
   static Future<SubResult> startNow() => rpc('subscription_start_now');
+
+  /// Zrušení nezaplacené (čekající) objednávky předplatného. Tlačítko se
+  /// ukáže jen když ho server nabízí (`can_cancel_pending`); chybějící RPC =
+  /// [SubResult.missing] (nic se nezmění).
+  static Future<SubResult> cancelPending(String? id) => rpc(kSubCancelPendingRpc, {'p_id': id});
 
   static Future<SubResult> upgradeQuote(String plan) => rpc('subscription_upgrade_quote', {'p_plan': plan});
 

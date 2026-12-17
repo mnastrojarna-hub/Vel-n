@@ -45,7 +45,8 @@ num? subUniformBaseFee(SubOffer o) {
 /// načtená, jinak dnešní výchozí): `months`, `wd` (lhůta pro odstoupení),
 /// `wdNext` (první den po ní), `hours` (pozdní storno), `notice` (připomenutí
 /// obnovení, např. „30 a 7“), `noticeDays` (slovo „dní“ k poslednímu číslu),
-/// `chargeDays` („3 dny“ — stržení obnovení před koncem období).
+/// `chargeDays` („3 dny“ — stržení obnovení před koncem období), `pct`
+/// (sleva za roční platbu).
 /// [and] = spojka seznamu, [daysWord] = tvar slova „den“ pro číslo.
 Map<String, Object?> subTermArgs({SubOffer? offer, String and = ' a ', String Function(int n)? daysWord}) {
   final o = offer ?? SubOffer.lastLoaded ?? SubOffer.empty;
@@ -62,6 +63,7 @@ Map<String, Object?> subTermArgs({SubOffer? offer, String and = ' a ', String Fu
     'notice': joined,
     'noticeDays': notice.isEmpty ? '' : days(notice.last),
     'chargeDays': '${o.renewalChargeDaysBefore} ${days(o.renewalChargeDaysBefore)}'.trim(),
+    'pct': o.annualDiscountPct,
   };
 }
 

@@ -12,6 +12,7 @@ import '../../../core/v2/tokens/mg_shadows.dart';
 import '../../../core/v2/tokens/mg_space.dart';
 import '../../../core/v2/tokens/mg_type.dart';
 import '../../../core/v2/widgets/mg_chips.dart';
+import '../../../core/v2/rank/rank_tokens.dart';
 import '../../../core/v2/widgets/mg_cta.dart';
 import '../../../core/v2/widgets/mg_surfaces.dart';
 import '../../../core/v2/widgets/mg_word_fit.dart';
@@ -173,6 +174,7 @@ class ProductViewV2 extends StatelessWidget {
           ? MgDock(
               child: MgCta(
                 key: const ValueKey('shop-v2-add'),
+                rank: RankTokens.brand,
                 label: tr.tr('addToCart'),
                 price: Money.czk(product.price * qty).replaceAll(' ', '\u00A0'),
                 leadingIcon: MgIcons.bag,

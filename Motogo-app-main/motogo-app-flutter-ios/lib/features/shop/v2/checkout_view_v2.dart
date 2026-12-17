@@ -9,6 +9,7 @@ import '../../../core/v2/motion/mg_motion.dart';
 import '../../../core/v2/tokens/mg_colors.dart';
 import '../../../core/v2/tokens/mg_space.dart';
 import '../../../core/v2/tokens/mg_type.dart';
+import '../../../core/v2/rank/rank_tokens.dart';
 import '../../../core/v2/widgets/mg_cta.dart';
 
 /// Keeps the focused field above the keyboard on a page that does NOT
@@ -104,6 +105,7 @@ class CheckoutViewV2 extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               MgCta(
                 key: const ValueKey('checkout-v2-pay'),
+                rank: RankTokens.brand,
                 label: label,
                 price: price,
                 leadingIcon: MgIcons.lock,

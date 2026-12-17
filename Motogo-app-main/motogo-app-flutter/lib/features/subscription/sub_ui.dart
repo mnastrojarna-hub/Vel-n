@@ -5,6 +5,7 @@ import '../../core/v2/chrome/mg_app_bar.dart';
 import '../../core/v2/chrome/mg_dock.dart';
 import '../../core/v2/chrome/mg_page.dart';
 import '../../core/v2/flag/v2_scope.dart';
+import '../../core/v2/rank/rank_tokens.dart';
 import '../../core/v2/tokens/mg_colors.dart';
 import '../../core/v2/tokens/mg_space.dart';
 import '../../core/v2/tokens/mg_type.dart';
@@ -155,17 +156,35 @@ class SubRow extends StatelessWidget {
       );
 }
 
-/// Hlavní tlačítko (v2 = MgCta, starý = zelené ElevatedButton).
+/// Hlavní tlačítko (v2 = MgCta, starý = zelené ElevatedButton). Prodejní
+/// akce svítí VŽDY značkovou MotoGo zelenou (majitel 2026-12-17: tlačítko
+/// v barvě ranku — např. šedozelený rank 1 — vypadalo matně, neaktivně).
+/// [price] = „· 7 790 Kč“ za popiskem; [onDark] = tlačítko leží v doku /
+/// na tmavém bloku (nedostupné = průsvitné), jinak na světlé kartě
+/// (nedostupné = šedé tlačítko, ne neviditelné).
 class SubPrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final bool busy;
-  const SubPrimaryButton({super.key, required this.label, required this.onTap, this.busy = false});
+  final String? price;
+  final bool arrow;
+  final bool onDark;
+  const SubPrimaryButton(
+      {super.key, required this.label, required this.onTap, this.busy = false, this.price, this.arrow = false, this.onDark = false});
 
   @override
   Widget build(BuildContext context) {
     if (MgV2.on(context)) {
-      return MgCta(label: label, onTap: onTap ?? () {}, enabled: onTap != null, busy: busy, size: MgCtaSize.md56);
+      if (onTap == null && !onDark) return _SubDisabledLight(label: label);
+      return MgCta(
+          label: label,
+          price: price,
+          arrow: arrow,
+          onTap: onTap ?? () {},
+          enabled: onTap != null,
+          busy: busy,
+          rank: RankTokens.brand,
+          size: MgCtaSize.md56);
     }
     return SizedBox(
       height: 50,
@@ -178,10 +197,37 @@ class SubPrimaryButton extends StatelessWidget {
         ),
         child: busy
             ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-            : Text(label, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900)),
+            : Text(price == null ? label : '$label · $price',
+                textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w900)),
       ),
     );
   }
+}
+
+/// Nedostupné hlavní tlačítko na světlé ploše: zřetelně „vypnuté“.
+class _SubDisabledLight extends StatelessWidget {
+  final String label;
+  const _SubDisabledLight({required this.label});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        enabled: false,
+        label: label,
+        excludeSemantics: true,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          decoration: BoxDecoration(
+            color: MgColors.well,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: MgColors.line, width: 1.5),
+          ),
+          child: Text(label.toUpperCase(),
+              textAlign: TextAlign.center, style: MgType.cta.copyWith(color: MgColors.disabled)),
+        ),
+      );
 }
 
 /// Vedlejší tlačítko přes celou šířku.
@@ -250,6 +296,7 @@ class SubChoice<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v2 = MgV2.on(context);
+    if (v2) return _SubSegmented<T>(options: options, value: value, onChanged: onChanged);
     return Wrap(spacing: 8, runSpacing: 8, children: [
       for (final e in options.entries)
         ChoiceChip(
@@ -263,4 +310,52 @@ class SubChoice<T> extends StatelessWidget {
         ),
     ]);
   }
+}
+
+/// v2 přepínač voleb: jeden ovládací pruh, vybraná volba = neonová výplň.
+class _SubSegmented<T> extends StatelessWidget {
+  final Map<T, String> options;
+  final T value;
+  final ValueChanged<T> onChanged;
+  const _SubSegmented({super.key, required this.options, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: MgColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: MgColors.line),
+        ),
+        child: Row(children: [
+          for (final e in options.entries)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: e.key == value,
+                child: GestureDetector(
+                  key: ValueKey('sub-choice-${e.key}'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(e.key),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    constraints: const BoxConstraints(minHeight: 44),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      gradient: e.key == value
+                          ? const LinearGradient(colors: [MgColors.neonHi, MgColors.neon, MgColors.neonLo])
+                          : null,
+                    ),
+                    child: Text(e.value,
+                        textAlign: TextAlign.center,
+                        style: MgType.button.copyWith(
+                            fontSize: 13.5, color: e.key == value ? MgColors.onNeon : MgColors.body2)),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
 }
