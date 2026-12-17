@@ -20,4 +20,17 @@ export const ERR_EDGE = {
   // SQL: pojistka sloupců předplatného a „předplatné se nepoužilo“
   subscription_forbidden: 'Údaje předplatného u rezervace nejde měnit přímo — zapisuje je jen server. Použijte „Upravit výpůjčku z předplatného“ nebo akce v sekci Předplatné.',
   no_subscription: 'Předplatné se nepoužilo — zákazník nemá aktivní předplatné. Rezervace zůstává za běžnou cenu.',
+  // slevové kódy a dárkové poukazy při koupi předplatného (20261218a–c)
+  code_invalid: 'Kód neexistuje nebo už neplatí — zkontrolujte, jestli je zadaný správně.',
+  code_expired: 'Platnost kódu vypršela.', code_not_yet_valid: 'Kód ještě neplatí.', code_exhausted: 'Kód už byl vyčerpán (limit použití).',
+  voucher_used: 'Dárkový poukaz už byl uplatněn.',
+  slevomat_not_allowed: 'Kódy a poukazy ze Slevomatu se na předplatné uplatnit nedají — platí jen na půjčení motorky.',
+  min_order: 'Kód jde uplatnit až od vyšší částky, než je cena předplatného.',
+  multiple_percent: 'Procentuální slevy nejde sčítat — uplatnit jde jen jeden kód s procentuální slevou.',
+  discount_unsupported: 'Slevový kód se nepoužil — server slevy u předplatného zatím neumí (čeká na nasazení aktualizace databáze). Založte předplatné bez kódu.',
+  not_free: 'Předplatné se neaktivovalo zdarma — sleva nepokrývá celou cenu, zbytek je potřeba zaplatit.',
+  // zrušení nezaplacené objednávky zákazníkem (20261218d)
+  no_pending: 'Zákazník nemá žádnou nezaplacenou objednávku předplatného — mezitím byla zaplacena nebo zrušena.',
+  already_paid: 'Objednávka je už zaplacená — zrušit ji nejde.',
+  cancel_unsupported: 'Objednávka se nezrušila — server zrušení zákazníkem zatím neumí (čeká na nasazení aktualizace databáze). Zrušte ji tlačítkem „Zrušit“ v detailu předplatného.',
 }

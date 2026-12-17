@@ -384,7 +384,10 @@ serve(async (req) => {
         items.push({ description: it.product_name, qty: it.quantity || 1, unit_price: it.unit_price || 0 })
       }
       if (order.shipping_cost > 0) items.push({ description: 'Doprava', qty: 1, unit_price: Number(order.shipping_cost) })
-      if (order.discount > 0) items.push({ description: 'Sleva', qty: 1, unit_price: -Number(order.discount) })
+      // platba předplatného se slevovým kódem / dárkovým poukazem (subscription_meta.discount_codes) → kód na řádku slevy
+      const subCodes = (Array.isArray(order.subscription_meta?.discount_codes) ? order.subscription_meta.discount_codes : [])
+        .map((c: { code?: string }) => String(c?.code || '')).filter(Boolean).join(', ')
+      if (order.discount > 0) items.push({ description: subCodes ? `Sleva (kód: ${subCodes})` : 'Sleva', qty: 1, unit_price: -Number(order.discount) })
       // D2 (2026-10-16): dorovnání na minimální platbu kartou 15 Kč (+) / odpuštěno do 1 Kč (−);
       // je zahrnuté v shop_orders.total (sloupec od SQL 20261016p1, dřív undefined → 0).
       const shopRounding = Math.round(Number(order.card_rounding || 0) * 100) / 100

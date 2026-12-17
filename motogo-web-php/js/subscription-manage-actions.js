@@ -141,6 +141,7 @@
           if (!r.ok || !x.success) { p.innerHTML = S.refusalHtml(r.missing ? { error: 'unavailable' } : x, 'manage'); S.bindActs(p, x, { back: function () { p.innerHTML = ''; }, retry: function () { b.click(); } }); return; }
           /* exact:false (předplatné na kartě): částka je odhad, skutečnou určí server až při platbě — bez počtu dní */
           var txt = S.t(x.exact === false ? 'a_up_quote_est' : 'a_up_quote', { plan: x.plan_name, price: S.money(x.amount), days: S.days(x.days_left), monthly: S.money(x.monthly_price) });
+          if (Number(x.discount_lost) > 0 && S.T.dc_up_lost != null) txt += ' ' + S.t('dc_up_lost', { price: S.money(x.discount_lost) });
           oneOff(sec, { action: 'upgrade', plan: plan }, b, txt);
         });
       }

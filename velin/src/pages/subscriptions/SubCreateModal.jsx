@@ -4,6 +4,7 @@ import Button from '../../components/ui/Button'
 import { Notice, CopyBtn, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
 import { listPlans, searchCustomers, adminCreate } from './subscriptionApi'
 import { errText, fmtKc, BUY_LINK } from './subscriptionFormat'
+import SubCodeField, { parseCodes } from './SubCodeField'
 
 // Ruční založení předplatného (admin_subscription_create): hotovost / převod mimo systém → „zaplaceno“ aktivuje hned;
 // bez zaplacení vznikne předplatné „čeká na platbu“ (výzvu k převodu lze vystavit v detailu).
@@ -17,7 +18,7 @@ export default function SubCreateModal({ onClose, onDone, presetUser = null }) {
   const [q, setQ] = useState('')
   const [found, setFound] = useState([])
   const [user, setUser] = useState(presetUser)
-  const [f, setF] = useState({ plan: '', billing: 'annual', payChannel: 'bank', paid: false, amount: '', method: 'bank', earlyStart: false, note: '' })
+  const [f, setF] = useState({ plan: '', billing: 'annual', payChannel: 'bank', paid: false, amount: '', method: 'bank', earlyStart: false, note: '', codes: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [created, setCreated] = useState(null)   // založeno, ale aktivace selhala → jen „Otevřít předplatné“ (žádné druhé založení)
@@ -42,9 +43,15 @@ export default function SubCreateModal({ onClose, onDone, presetUser = null }) {
     if (byCard) { setError('Předplatné placené kartou si zákazník uzavírá sám — pošlete mu odkaz níže.'); return }
     if (f.paid && f.method === 'card') { setError('Kartou se platí jen přes web / appku (Stripe). Ručně zadejte hotovost nebo převod.'); return }
     setSaving(true); setError(null)
-    const r = await adminCreate({ ...f, user: user.id })
+    const r = await adminCreate({ ...f, user: user.id, codes: parseCodes(f.codes) })
     setSaving(false)
-    if (!r.ok) { setError(errText(r)); return }
+    if (!r.ok) {
+      // kód odmítnutý serverem: předplatné nevzniklo — důvod s názvem kódu (větu posílá server česky)
+      const bad = r.data?.bad_code
+      setError(bad ? `Kód ${bad}: ${r.data.message || errText(r)} Předplatné se nezaložilo — kód opravte nebo smažte.`
+        : r.missing ? 'Slevové kódy u předplatného databáze zatím neumí — založte předplatné bez kódu.' : errText(r))
+      return
+    }
     const act = r.data?.activation
     if (act && act.success === false) {
       setCreated(r.data?.subscription_id || true)
@@ -103,12 +110,13 @@ export default function SubCreateModal({ onClose, onDone, presetUser = null }) {
             platbu v jeho detailu („Přejít na měsíční platbu“) — odkaz pro zadání karty mu přijde e-mailem.</div>
           </Notice>
         )}
+        {!byCard && <SubCodeField plan={f.plan} billing={f.billing} channel={f.payChannel} value={f.codes} onChange={v => set('codes', v)} />}
         {!byCard && <label className="flex items-center gap-2 text-sm font-bold cursor-pointer">
           <input type="checkbox" checked={f.paid} onChange={e => set('paid', e.target.checked)} /> Zaplaceno mimo systém (hotově / převodem) — aktivovat hned
         </label>}
         {!byCard && f.paid && (
           <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
-            <div><L>Přijatá částka (prázdné = cena první platby)</L><input type="number" value={f.amount} onChange={e => set('amount', e.target.value)} className={inputCls} style={inputStyle} /></div>
+            <div><L>Přijatá částka (prázdné = cena první platby{parseCodes(f.codes).length ? ' po slevě' : ''})</L><input type="number" value={f.amount} onChange={e => set('amount', e.target.value)} className={inputCls} style={inputStyle} /></div>
             <div><L>Přijato</L>
               <select value={f.method} onChange={e => set('method', e.target.value)} className={inputCls} style={inputStyle}>
                 <option value="bank">Převodem</option><option value="cash">Hotově</option>

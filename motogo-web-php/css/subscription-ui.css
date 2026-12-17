@@ -67,3 +67,12 @@ fieldset.sub-card legend{font-weight:700;color:#0f3d2e;padding:0 .3rem}
 .sub-needcard h2{color:#7a4b00}
 .sub-why-list{margin:.4rem 0 .6rem;padding-left:1.1rem;font-size:.95rem;color:#1a2e22}
 .sub-why-list li{margin:.15rem 0}
+/* slevový kód / poukaz při koupi (js/subscription-discount.js) */
+.sub-dc{margin:1rem 0 .4rem}
+.sub-dc-row{display:flex;gap:.5rem;flex-wrap:wrap;margin:.4rem 0}
+.sub-dc-row input{flex:1 1 12rem;min-width:0;padding:.55rem .7rem;border:1px solid #cfd8d3;border-radius:8px;font-size:1rem;text-transform:uppercase}
+.sub-dc-msg{margin:.4rem 0;font-size:.92rem;line-height:1.6}
+.sub-dc-del{background:none;border:0;padding:0 .2rem;color:#4b5563;text-decoration:underline;cursor:pointer;font:inherit;font-weight:400}
+.sub-dc-sum{margin:.6rem 0}
+.sub-dc-sched{margin:.2rem 0 .6rem 1.1rem;padding:0;font-size:.92rem}
+.sub-dc-row input::placeholder{text-transform:none}

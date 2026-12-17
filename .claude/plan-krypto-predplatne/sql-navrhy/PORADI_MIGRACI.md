@@ -128,3 +128,18 @@ databázi s návrhy: každý rozdíl je označený blok „PŘEDPLATNÉ“; mimo
 při rozdělení běžné rezervace přejde sjednaný odvoz (způsob, adresa, souřadnice, poplatek / řádek `booking_extras`)
 na část B, část A se vrací na pobočce. Pořadí: po `20261215a39` (a po `20261215b1`). Součet cen A + B se nemění.
 Zkoušky `test_19_swap_odvoz.sql` (T440–T445; na databázi bez b2 se přeskočí).
+
+## 6. Dodatek 2026-12-17 — slevové kódy a poukazy při koupi předplatného, zrušení nezaplacené objednávky (návrh)
+Pět souborů, pořadí podle názvu, po všech `20261215*` a `20261217*` (i po návrzích `20261217b`, `20261217c`):
+| Soubor | Co dělá |
+|---|---|
+| `20261218a_sub_discount_core.sql` | sloupce slevy u předplatného (`discount_codes`, `discount_total`, `discount_schedule`, `discount_period_no`, `discount_consumed_at`), vazba použití kódu / poukazu na předplatné, výpočet rozpisu slevy na splátky, RPC `subscription_quote` (cena se slevou před koupí; Slevomat odmítá) |
+| `20261218b_sub_discount_purchase.sql` | koupě s kódem (`subscription_create_pending … p_codes`), zápis použití kódu až při zaplacení, splátky pokryté slevou se označí samy, aktivace zdarma (`subscription_activate_free`), ruční založení ve Velínu s kódem |
+| `20261218c_sub_discount_payments.sql` | splátky, dluh, zesplatnění, objednávka (QR / krypto) a ruční zápis platby počítají se sníženou částkou |
+| `20261218d_sub_cancel_pending.sql` | RPC `subscription_cancel_pending` — zákazník zruší svou nezaplacenou objednávku (objednávka, VS i krypto požadavek se uzavřou; rozjetá platba = odmítnutí s důvodem) |
+| `20261218e_sub_discount_views.sql` | vyšší tarif (zbývající sleva zaniká), odstoupení (poměr ze skutečně zaplaceného), `get_my_subscription` (+ `discount`, `first_due`, `next_installment_amount`, `can_cancel_pending`), `get_subscription_offer` (+ `discount_codes`, `cancel_pending`) |
+
+Předefinované funkce vycházejí z nejnovějších definic v `20261215*` / `20261217*`; před přesunem do `supabase/migrations/`
+je znovu porovnat se živou databází (bod 4.1). Edge, web i Velín jsou bez těchto souborů nečinné (pole pro kód ani
+tlačítko „Zrušit objednávku“ se neukážou; kód poslaný starší cestou edge odmítne s `discount_unsupported`).
+Zkoušky `test_23_slevove_kody.sql` (T600–T625b) a `test_24_zruseni_koupe.sql` (T640–T648); na databázi bez `20261218*` se přeskočí.

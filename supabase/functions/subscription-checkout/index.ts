@@ -1,6 +1,8 @@
 // ===== subscription-checkout =====
 // MotoGo24 Předplatné — koupě a platby zákazníka (P2b §2–5, P11b 4.6–4.8). Web i appka volají POST s JWT zákazníka.
-//   action 'buy'     — koupě: karta = Stripe Checkout (Subscription měsíčně / ročně), převod / krypto = roční objednávka
+//   action 'buy'     — koupě: karta = Stripe Checkout (Subscription měsíčně / ročně), převod / krypto = roční objednávka;
+//                      `codes` = slevové kódy / dárkové poukazy (sleva na první období; bez SQL slev → `discount_unsupported`)
+//   action 'cancel_pending' — zákazník ruší svou nezaplacenou koupi (cancel.ts; bez SQL → `cancel_unsupported`)
 //   action 'upgrade' — vyšší tarif: karta = doklad Stripe přesně na doplatek z nabídky SQL (nekaretní předplatné:
 //                      Checkout objednávky), převod / krypto = objednávka; pay_method card | bank | crypto vždy (P13 B5)
 //   action 'pay'     — úhrada: karta = otevřený doklad Stripe, jinak Checkout objednávky; převod / krypto = objednávka
@@ -14,6 +16,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
 import { CORS, json, subAvailable, subLang } from '../_shared/subscription/core.ts'
 import { buy } from './buy.ts'
+import { cancelPending } from './cancel.ts'
 import { pay, portal, upgrade } from './pay.ts'
 import { orderStatus } from './order.ts'
 import { rebindCard, switchMonthly } from './switch.ts'
@@ -54,6 +57,7 @@ async function serve(req: Request): Promise<Response> {
   try {
     switch (String(body.action || '')) {
       case 'buy': return await withCode(await buy(ctx))
+      case 'cancel_pending': return await withCode(await cancelPending(ctx))
       case 'upgrade': return await withCode(await upgrade(ctx))
       case 'pay': return await withCode(await pay(ctx))
       case 'switch_monthly': return await withCode(await switchMonthly(ctx))

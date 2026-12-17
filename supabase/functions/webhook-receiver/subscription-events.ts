@@ -7,6 +7,7 @@
 import { isMissing, kickCron, rpc, type Row, type Sb, subAvailable, subLog } from '../_shared/subscription/core.ts'
 import { belongsToInvoice, classifyInvoice, invoiceInfo, isOutOfBand, isRebindInvoice, isSwitchInvoice, stopStripeSub, type StripeLike } from '../_shared/subscription/stripe.ts'
 import { loadRefund, refundCardRow } from '../_shared/subscription/refund.ts'
+import { syncDiscount, zeroInvoice } from '../_shared/subscription/discount-sync.ts'
 import { adminNoticeOnce } from '../_shared/subscription/mail.ts'
 import { BIND_PURPOSES, bindCard } from './subscription-switch.ts'
 import { handleReversal, REVERSAL_TYPES } from './subscription-reversals.ts'
@@ -46,7 +47,13 @@ async function invoicePaid(sb: Sb, stripe: StripeLike, inv: Row): Promise<Respon
   }
   // zaplaceno převodem / kryptem / hotově a doklad jen srovnán (P13 B5) → kartu jsme nestrhli, platba už je zapsaná
   if (isOutOfBand(inv)) return ok({ ignored: 'out_of_band' })
-  if (info.paidCzk <= 0) return ok({ ignored: 'zero' })
+  const paidAt = Number((inv.status_transitions as Row | undefined)?.paid_at || 0)
+  const paidIso = paidAt ? new Date(paidAt * 1000).toISOString() : new Date().toISOString()
+  if (info.paidCzk <= 0) {
+    // doklad na 0 Kč se ignoruje — kromě prvního dokladu koupě, jejíž první splátku celou pokryl slevový kód / poukaz
+    const z = await zeroInvoice(sb, stripe, row, info, paidIso)
+    return ok(z ? { subscription: 'activate', zero: true, result: z } : { ignored: 'zero' })
+  }
   const upPlan = invMd(inv).mg_upgrade
   const sw = !upPlan && isSwitchInvoice(row, info)
   const rb = !upPlan && isRebindInvoice(row, info)
@@ -61,8 +68,6 @@ async function invoicePaid(sb: Sb, stripe: StripeLike, inv: Row): Promise<Respon
     }
   }
   const kind = upPlan ? 'upgrade' : classifyInvoice(row, info)
-  const paidAt = Number((inv.status_transitions as Row | undefined)?.paid_at || 0)
-  const paidIso = paidAt ? new Date(paidAt * 1000).toISOString() : new Date().toISOString()
   let r: Awaited<ReturnType<typeof rpc>>
   if (kind === 'duplicate') { await duplicate(sb, stripe, row, info); return ok({ subscription: 'duplicate' }) }
   if (kind === 'ignore') return ok({ ignored: 'subscription_invoice' })
@@ -107,6 +112,7 @@ async function invoicePaid(sb: Sb, stripe: StripeLike, inv: Row): Promise<Respon
     // přijatá platba s přeplatkem (SQL založilo vratku `overpayment`) → vrátit hned z téhož dokladu
     if (d.refund_id) { const ref = await loadRefund(sb, String(d.refund_id)); if (ref) await refundCardRow(sb, stripe, ref, [info.id]) }
     await afterPaid(sb, stripe, row, info, kind)
+    await syncDiscount(sb, stripe, String(row.id))     // sleva z kódu: kupón další splátky / konec slevy (nečinné bez kódu)
   }
   await subLog(sb, 'invoice_paid_' + kind, d.success === false ? 'warning' : 'ok', { invoice: info.id, sub: row.id, revived: d.revived === true, result: d })
   return ok({ subscription: kind, revived: d.revived === true, result: d })
