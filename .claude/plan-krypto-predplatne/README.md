@@ -91,6 +91,6 @@ Tento adresář je **prováděcí plán pro jiný model** (majitel ho spustí po
 - [x] P-2 edge + Stripe (Deno 299/0; [ ] majitel nastavil Stripe) · [x] P-3 Velín · [x] P-4 web (zip majiteli) · [x] P-5 appka 5.0.5
 - [ ] P-D doprava část A · [ ] část B (návrh majiteli, zkouška na pobočce, vypínač)
 - [ ] P-S vše samoobslužně (P10) · [ ] P-E dny navíc za běžnou cenu (povinné)
-- [ ] P-V kód VRACENI jen za první 3 jízdy (P11b §8.2)
+- [x] P-V kód VRACENI jen za první 3 jízdy (P11b §8.2)
 - [ ] P-K opravy z P11a/P11b zapracované (každá se zkouškou z P11b §9)
 - [ ] P-6 protokol zkoušek (15 bodů) · [ ] advokát schválil smlouvu · [ ] P-7 zapnutí
