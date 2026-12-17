@@ -209,3 +209,17 @@ Celkem **322 OK / 0 FAIL** (314 dosavadních + 8 nových); bez b2 zůstává 314
 - T443 bez odvozu: jako dosud — OK
 - T444 výměna před začátkem (bez dělení): beze změny — OK
 - T445 rozjetá rezervace, dražší motorka s doplatkem — OK
+
+## Dodatek 2026-12-17 (2) — SOS náhrada nese odvoz + mail o přesunutém odvozu (`supabase/migrations/20261215b4_sos_swap_return_leg.sql`)
+Čerstvá kopie `mg_live_d` + všech 42 souborů `supabase/migrations/20261215*` v pořadí `LC_ALL=C sort`, 2× bez chyby.
+Celkem **332 OK / 0 FAIL** (322 + 10 nových); bez b4 zůstává 322 OK (nové se přeskočí). Krypto kontroly 8 + 7 + 7 = 22 / 22.
+- T450 SOS zdarma (obsluha): původní ukončená rezervace už nenese odvoz, cena i poplatek na ní zůstávají — OK
+- T451 náhradní nese způsob, adresu, souřadnice i čas odvozu, nic za něj neúčtuje — OK
+- T452 součet cen beze změny, konečná faktura původní vychází na 0 s řádkem odvozu, žádný dobropis navíc, zpráva zákazníkovi — OK
+- T453 placená náhrada: cena = dny × denní cena + přistavení náhradní jako dosud — OK
+- T454 zákazník z appky, poplatek v `booking_extras`: řádek i cena zůstávají na původní; opakované volání nic nezaloží — OK
+- T455 bez odvozu: beze změny — OK
+- T456 SOS u výpůjčky z předplatného — OK
+- T457 mail běžné výměny s odvozem: `return_moved*`, rozdíl ceny bez přesunutého poplatku — OK
+- T458 mail běžné výměny bez odvozu: jako dosud — OK
+- T459 mail výměny u předplatného: rozdíl ceny 0, žádná „vratka“ poplatku — OK
