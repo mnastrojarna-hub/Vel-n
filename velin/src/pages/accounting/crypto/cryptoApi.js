@@ -57,7 +57,7 @@ export async function loadBookingPayments(bookingId) {
 /** Cíl požadavku (rezervace / objednávka) jen pro zobrazení. */
 export async function loadTarget(req) {
   if (req?.booking_id) {
-    const r = await safe(() => supabase.from('bookings').select('id, status, payment_status, total_price, start_date, end_date, customer_name, profiles(full_name, email)').eq('id', req.booking_id).maybeSingle())
+    const r = await safe(() => supabase.from('bookings').select('id, status, payment_status, total_price, start_date, end_date, profiles(full_name, email)').eq('id', req.booking_id).maybeSingle())
     return r.ok && r.data ? { type: 'booking', row: r.data } : null
   }
   if (req?.order_id) {
