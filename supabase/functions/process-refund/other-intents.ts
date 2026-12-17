@@ -173,8 +173,29 @@ export async function staffFullBalanceHaleru(stripe: OtherIntentsStripe, sb: Sb,
   }
 }
 
+/** Zůstatek plateb kartou V CENĚ jedné části řetězu výměny motorky (haléře) — uložená platba (patří-li do ceny)
+ *  + ostatní platby téže rezervace; jako staffFullBalanceHaleru, ale platbu si načte sám. Část bez platby kartou
+ *  (typicky část B po výměně) → 0. null = nelze zjistit (volající nic nevrací). */
+export async function partBalanceHaleru(stripe: OtherIntentsStripe, sb: Sb, a: { bookingId: string; storedPiId: string | null; nowMs?: number }): Promise<number | null> {
+  try {
+    let storedPi: IntentLike | null = null
+    if (a.storedPiId) {
+      if (!stripe.paymentIntents.retrieve) return null
+      storedPi = await stripe.paymentIntents.retrieve(a.storedPiId)
+    }
+    const stored = await storedInPriceHaleru(stripe, sb, { bookingId: a.bookingId, storedPi, storedRefunds: null, nowMs: a.nowMs })
+    const others = (await otherRefundableIntents(stripe, sb, a.bookingId, storedPi?.id || null, null, a.nowMs)).reduce((s, c) => s + c.refundableHaleru, 0)
+    return stored + others
+  } catch (e) {
+    console.warn('[process-refund] chain part balance failed:', (e as Error).message)
+    return null
+  }
+}
+
 export async function customerCapHaleru(stripe: OtherIntentsStripe, sb: Sb, a: {
   bookingId: string; storedPi: IntentLike | null; storedRefunds: RefundLike[] | null; totalPrice: number; nowMs?: number
+  /** oprava za ostatní části řetězu výměny motorky (chain.ts; haléře, mimo řetěz 0 = beze změny) */
+  chainAdjHaleru?: number
 }): Promise<number | null> {
   try {
     const p = a.storedPi
@@ -183,7 +204,7 @@ export async function customerCapHaleru(stripe: OtherIntentsStripe, sb: Sb, a: {
     try {
       others = (await otherRefundableIntents(stripe, sb, a.bookingId, p?.id || null, null, a.nowMs)).reduce((s, c) => s + c.refundableHaleru, 0)
     } catch (e) { console.warn('[process-refund] customer cap: other payments failed:', (e as Error).message) }
-    return Math.max(0, stored + others - Math.round((Number(a.totalPrice) || 0) * 100))
+    return Math.max(0, stored + others - Math.round((Number(a.totalPrice) || 0) * 100) + Math.round(Number(a.chainAdjHaleru) || 0))
   } catch (e) {
     console.warn('[process-refund] customer cap failed:', (e as Error).message)
     return null
