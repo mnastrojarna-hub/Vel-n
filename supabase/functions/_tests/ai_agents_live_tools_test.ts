@@ -8,7 +8,7 @@ import { KNOWLEDGE_TOPICS, liveToolDefs } from '../_shared/agent-knowledge/live-
 import { execLiveTool } from '../_shared/agent-knowledge/live-tools-exec.ts'
 import { subPurchaseCodes } from '../_shared/agent-knowledge/topic-subscription-codes.ts'
 import { subCompanyInvoice } from '../_shared/agent-knowledge/topic-subscription-company.ts'
-import { bankHereCs, bankTransferFor } from '../_shared/agent-knowledge/payment-facts.ts'
+import { bankHereCs, bankTransferFor, deadlinesOf } from '../_shared/agent-knowledge/payment-facts.ts'
 import { ownerFactsCs } from '../_shared/agent-knowledge/owner-facts.ts'
 import { agentMsg } from '../_shared/agent-knowledge/agent-messages.ts'
 import { subscriptionPromptBlock } from '../_shared/subscription/public-info.ts'
@@ -275,4 +275,15 @@ Deno.test('živé nástroje: telefon — SOS nonstop, běžné dotazy denně 8:0
       assertEquals(staleHits(m), [])
     }
   }
+})
+
+Deno.test('živé nástroje: převod — odpověď get_payment_capabilities (SQL 20261219a): jednotná lhůta a převod v appce', () => {
+  const and = appChannel({ platform: 'android', app_version: '5.0.6' })
+  const caps = (enabled: boolean) => ({ hold: { unified: true, booking_minutes: 180, change_minutes: 180, order_minutes: 180 },
+    bank_transfer: { enabled, booking: enabled } })
+  const on = bankTransferFor(and, caps(true)), off = bankTransferFor(and, caps(false)), web = bankTransferFor(WEB_CHANNEL, caps(true))
+  assertEquals([on.available, off.available, web.available, on.unified, on.bookingMinutes, on.orderMinutes], [true, false, true, true, 180, 180])
+  const d = deadlinesOf(on)
+  assertEquals([d.booking, d.booking_change, d.shop_voucher_subscription, d.booking_hours], ['3 hodiny', '3 hodiny', '3 hodiny', 3])
+  assertEquals(deadlinesOf(bankTransferFor(WEB_CHANNEL)).shop_voucher_subscription, '7 dní')
 })

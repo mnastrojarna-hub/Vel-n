@@ -6,7 +6,7 @@
 
 import { fmtIban, loadCompany } from '../company.ts'
 import type { BookingAccess, LiveCtx } from './live-tools.ts'
-import { BANK_DEADLINES } from './payment-facts.ts'
+import { loadBankTransfer } from './payment-facts.ts'
 
 type Row = Record<string, unknown>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -57,13 +57,14 @@ async function cancelTerms(ctx: LiveCtx, args: Row): Promise<unknown> {
 
 const PAY_BASE = 'id, status, payment_status, total_price'
 const PAY_EXT = PAY_BASE + ', pay_channel, payment_vs, qr_requested_at, chosen_payment_method, mod_surcharge_due, booking_kind, subscription_id'
+const PAY_WIN = PAY_EXT + ', pay_hold_until' // sloupec od SQL 20261219b (okno na zaplacení)
 
 async function paymentState(ctx: LiveCtx, args: Row): Promise<unknown> {
   const acc = await access(ctx, args)
   if (!acc.id) return NOT_VERIFIED
   const full = acc.full === true
   let b: Row | null = null
-  for (const cols of [PAY_EXT, PAY_BASE]) {
+  for (const cols of [PAY_WIN, PAY_EXT, PAY_BASE]) {
     try {
       const { data, error } = await ctx.sb.from('bookings').select(cols).eq('id', acc.id).maybeSingle()
       if (!error && data) { b = data as Row; break }
@@ -83,7 +84,10 @@ async function paymentState(ctx: LiveCtx, args: Row): Promise<unknown> {
   // Platba rezervace převodem (žije na řádku rezervace): lhůta od první volby QR.
   if (!paid && String(b.pay_channel) === 'qr') {
     const at = b.qr_requested_at ? Date.parse(String(b.qr_requested_at)) : NaN
-    const exp = Number.isFinite(at) ? new Date(at + BANK_DEADLINES.bookingHours * 3600 * 1000).toISOString() : null
+    const win = b.pay_hold_until ? Date.parse(String(b.pay_hold_until)) : NaN // vyžádané okno appky (server ho drží)
+    const holdMin = (await loadBankTransfer(ctx.sb, ctx.ch)).bookingMinutes
+    const exp = Number.isFinite(win) && win > (Number.isFinite(at) ? at : 0) ? new Date(win).toISOString()
+      : Number.isFinite(at) ? new Date(at + holdMin * 60 * 1000).toISOString() : null
     const bank: Row = { waiting: true, expires_at: exp, expired: exp ? Date.parse(exp) < now : undefined,
       note: 'Čeká se na připsání převodu. Po připsání se správným variabilním symbolem se rezervace potvrdí sama (obvykle minuty). Platební údaje má zákazník v e-mailu.' }
     if (full) {

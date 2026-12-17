@@ -15,7 +15,7 @@ import { siteUrl } from './site-url.ts'
 import { EMAILS_TOPIC_CS } from './topic-emails.ts'
 import { operatorTopicCs } from './topic-operator.ts'
 import { paymentsTopicCs } from './topic-payments.ts'
-import { bankTransferFor } from './payment-facts.ts'
+import { deadlinesOf, loadBankTransfer } from './payment-facts.ts'
 import { selfServiceTopicCs } from './topic-self-service.ts'
 import { SUB_MAX_FUTURE_TERM, SUB_SALES_CLOSED_CS, subscriptionTopicCs } from './topic-subscription.ts'
 import { subPurchaseCodes } from './topic-subscription-codes.ts'
@@ -145,9 +145,9 @@ async function paymentOptions(ctx: LiveCtx): Promise<unknown> {
   else if (ch.platform === 'ios') methods.push({ method: 'apple_pay', available: true })
   else if (ch.platform === 'android') methods.push({ method: 'google_pay', available: true })
   else methods.push({ method: 'apple_pay_google_pay', available: true, note: 'Apple Pay na iPhonu, Google Pay na Androidu.' })
-  // dostupnost převodu a lhůty: jediný zdroj payment-facts.ts (server je zatím nevrací)
-  const bank = bankTransferFor(ch)
-  const deadlines = { booking_hours: bank.bookingHours, booking_change_minutes: bank.changeMinutes, shop_order_days: bank.shopDays }
+  // dostupnost převodu a lhůty: server (get_payment_capabilities) přes payment-facts.ts; bez SQL dnešní hodnoty
+  const bank = await loadBankTransfer(ctx.sb, ch)
+  const deadlines = deadlinesOf(bank)
   methods.push(bank.available
     ? { method: 'bank_transfer_qr', available: true, deadlines,
         note: 'QR kód / bankovní převod: potvrzení automaticky po připsání platby se správným variabilním symbolem (obvykle minuty od připsání). Platební údaje vždy z e-mailu / kroku platby. Lhůtu konkrétní platby říkej z nástroje nad rezervací (expires_at).' }
