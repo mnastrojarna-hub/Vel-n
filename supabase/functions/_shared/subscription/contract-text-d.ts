@@ -1,5 +1,5 @@
 // ===== _shared/subscription/contract-text-d.ts =====
-// VESTAVĚNÉ kopie dalších smluvních textů předplatného (shodné s sql-navrhy/p17_smlouvy.sql, generováno jedním skriptem):
+// VESTAVĚNÉ kopie dalších smluvních textů předplatného (shodné s sql-navrhy/p17_smlouvy.sql po úpravě 20261217b_sub_contract_template_vars.sql):
 //  • dodatek při přechodu na vyšší tarif (`subscription_amendment`, P5b §B) — provozovatel DOSLOVA;
 //  • úprava ceny v nájemní smlouvě / předávacím protokolu u výpůjčky z předplatného (`rental_contract_subscription_note`, R18).
 export const AMENDMENT_HTML = `<h1>DODATEK ke smlouvě o předplatném MotoGo24</h1>
@@ -10,7 +10,7 @@ export const AMENDMENT_HTML = `<h1>DODATEK ke smlouvě o předplatném MotoGo24<
 <h2>2. Změna Tarifu</h2>
 <p>2.1 Zákazník přechází podle čl. 9 smlouvy o předplatném č. {{subscription_number}} z Tarifu {{previous_plan_name}} na vyšší Tarif <strong>{{plan_name}}</strong>. Změna je účinná dnem {{effective_date}}, kdy Poskytovatel obdržel doplatek.</p>
 <p>2.2 Parametry Tarifu od účinnosti změny:</p>
-<table class="info-table"><tr><th>Parametr</th><th>Hodnota</th></tr><tr><td>Tarif</td><td>{{plan_name}}</td></tr><tr><td>Nejdelší jedna výpůjčka</td><td>{{max_rental_days}} dní</td></tr><tr><td>Povinná pauza mezi výpůjčkami</td><td>{{pause_days}} dní</td></tr><tr><td>Pobočky</td><td>{{branches_label}}</td></tr><tr><td>Nejvýše současně vedených budoucích rezervací</td><td>{{max_future_bookings}}</td></tr><tr><td>Přistavení a odvoz motocyklu (jen v České republice)</td><td>základní poplatek podle ceníku + {{delivery_km_rate}} Kč za kilometr</td></tr></table>
+<table class="info-table"><tr><th>Parametr</th><th>Hodnota</th></tr><tr><td>Tarif</td><td>{{plan_name}}</td></tr><tr><td>Nejdelší jedna výpůjčka</td><td>{{max_rental_days}} dní</td></tr><tr><td>Povinná pauza mezi výpůjčkami</td><td>{{pause_days}} dní</td></tr><tr><td>Pobočky</td><td>{{branches_label}}</td></tr><tr><td>Nadcházejících rezervací najednou (nejvýše)</td><td>{{max_future_bookings}}</td></tr><tr><td>Přistavení a odvoz motocyklu (jen v České republice)</td><td>{{delivery_base_fee_label}} + {{delivery_km_rate}} Kč za kilometr</td></tr></table>
 <h2>3. Cena</h2>
 <p>3.1 Doplatek za zbývající část Období (do {{period_end}}) činí {{upgrade_amount}} Kč a byl uhrazen dne {{effective_date}}.</p>
 <p>3.2 Cena Tarifu {{plan_name}} za Období činí {{price_period}} Kč; při úhradě ve splátkách činí další splátky {{price_monthly}} Kč měsíčně. Délka Období se změnou Tarifu nemění.</p>

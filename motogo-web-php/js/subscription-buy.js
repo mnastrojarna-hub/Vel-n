@@ -1,5 +1,5 @@
 /* MotoGo24 Předplatné — koupě (/predplatne/koupit). Tarif → přihlášení / registrace → 18+ → předsmluvní
-   informace → souhlasy → „Objednat a zaplatit“ → edge subscription-checkout (karta: Stripe; ročně i převod / QR
+   informace → smluvní strana (jméno, adresa, telefon — js/subscription-identity.js) → souhlasy → „Objednat a zaplatit“ → edge subscription-checkout (karta: Stripe; ročně i převod / QR
    a kryptoměna). Částky a ceny vrací server (nabídka get_subscription_offer, objednávka, Stripe). */
 (function (w, d) {
   var S = w.MGSub, root = d.getElementById('sub-buy');
@@ -44,7 +44,7 @@
   }
   function formHtml() {
     var p = plan(), o = st.offer, wd = o.withdrawal_days || 14, an = st.billing === 'annual';
-    var dob = st.needDob ? '<label class="sub-field"><span>' + esc(S.t('buy_dob')) + '</span><input type="date" name="dob" required></label>' : '';
+    var dob = st.needDob && !S.identity ? '<label class="sub-field"><span>' + esc(S.t('buy_dob')) + '</span><input type="date" name="dob" required></label>' : '';
     return '<section class="sub-card"><h2>' + esc(S.t('buy_consents')) + '</h2>' + dob +
       '<label class="sub-check"><input type="checkbox" name="c_contract"> <span>' + esc(S.t('c_contract')) + '</span></label>' +
       '<label class="sub-check"><input type="checkbox" name="c_early"> <span>' + esc(S.t('c_early', { withdraw: wd })) + '</span></label>' +
@@ -56,7 +56,10 @@
   }
   function render() {
     S.payHide();
-    root.innerHTML = S.userBar(st.ses) + plansHtml() + infoHtml() + formHtml();
+    var keep = {}; // rozepsané údaje smluvní strany přežijí změnu tarifu / platby
+    root.querySelectorAll('[data-sub-identity] input').forEach(function (i) { keep[i.name] = i.value; });
+    root.innerHTML = S.userBar(st.ses) + plansHtml() + infoHtml() + (S.identity ? S.identity.html(st.prof, st.ses, st.needDob) : '') + formHtml();
+    root.querySelectorAll('[data-sub-identity] input').forEach(function (i) { if (keep[i.name] != null) i.value = keep[i.name]; });
     var pw = root.querySelector('[data-paywrap]');
     if (pw) S.payBox(pw);
     root.querySelectorAll('input[name="sub-plan"],input[name="sub-bill"]').forEach(function (i) {
@@ -74,21 +77,28 @@
   function submit(ev) {
     var btn = ev.currentTarget, q = function (n) { return root.querySelector('[name="' + n + '"]'); }, an = st.billing === 'annual';
     var err = root.querySelector('[data-err]'); if (err) err.hidden = true;
+    // smlouva je na jméno zákazníka: jméno, adresa, telefon a datum narození musí být vyplněné (jako u rezervace motorky)
+    var idr = S.identity ? S.identity.read(root, st.prof) : { patch: {} };
+    if (idr.error) return fail(idr.error);
     if (!q('c_contract').checked) return fail(S.t('buy_err_contract'));
     if (!an && !(q('c_card') && q('c_card').checked)) return fail(S.t('buy_err_card'));
-    var pre = Promise.resolve(true);
+    var patch = idr.patch;
     if (st.needDob) {
       var v = q('dob') && q('dob').value;
       if (!v) return fail(S.t('buy_err_dob'));
       if (age(v) < 18) return fail(S.t('e_underage'));
-      pre = w.sb.from('profiles').update({ date_of_birth: v }).eq('id', st.ses.user.id).then(function (r) { return !(r && r.error); }, function () { return false; });
+      patch.date_of_birth = v;
     }
+    var pre = S.identity ? S.identity.save(st.ses.user.id, patch)
+      : (st.needDob ? w.sb.from('profiles').update({ date_of_birth: patch.date_of_birth }).eq('id', st.ses.user.id).then(function (r) { return !(r && r.error); }, function () { return false; }) : Promise.resolve(true));
     var pick = an ? S.payPicked() : { method: 'card', asset: '' };
     if (btn.disabled) return; // dvojklik
     S._paying = false;
     S.busy(btn, true, S.t('working'));
     pre.then(function (ok) {
       if (!ok) { S.busy(btn, false); return fail(S.msg({})); }
+      st.prof = Object.assign({}, st.prof || {}, patch);
+      if (patch.date_of_birth) st.needDob = false;
       return S.edge('subscription-checkout', {
         action: 'buy', plan: st.plan, billing: st.billing, pay_method: pick.method, asset: pick.asset || undefined, source: 'web', locale: S.cfg.lang || 'cs',
         consents: { contract: true, terms: true, early_start: !!q('c_early').checked, monthly_card: !an },
@@ -118,11 +128,12 @@
     var authEl = root;
     return S.auth(authEl, { signup: true, intro: '<p class="sub-note">' + esc(S.t('buy_need_account')) + '</p>' }).then(function (ses) {
       st.ses = ses;
-      return Promise.all([S.offer(true), S.mine(true),
+      return Promise.all([S.offer(true), S.mine(true), S.identity ? S.identity.load(ses.user.id) :
         w.sb.from('profiles').select('date_of_birth').eq('id', ses.user.id).maybeSingle().then(function (r) { return r && r.data; }, function () { return null; })]);
     }).then(function (r) {
       st.offer = r[0] || st.offer;
       var mine = r[1], prof = r[2];
+      st.prof = prof || {};
       if (!st.offer.sales_open) {
         root.innerHTML = S.userBar(st.ses) + '<div class="sub-card"><p>' + esc(S.t('buy_closed')) + '</p><p><a class="btn btngreen-small" href="/moje-predplatne">' +
           esc(S.t('b_manage')) + '</a></p></div>';

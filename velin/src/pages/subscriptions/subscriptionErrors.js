@@ -24,7 +24,7 @@ const ERR = {
   sub_not_started: 'Čerpání ještě nezačalo', sub_outside_validity: 'Termín přesahuje platnost předplatného',
   sub_moto_unavailable: 'Motorka není v termínu volná.', sub_license: 'Zákazník nemá potřebné řidičské oprávnění',
   license_insufficient: 'Zákazník nemá potřebné řidičské oprávnění.', sub_branch: 'Pobočka motorky není v tarifu.',
-  sub_too_long: 'Výpůjčka je delší, než tarif dovoluje', sub_max_future: 'Zákazník už má maximální počet budoucích výpůjček z předplatného.',
+  sub_too_long: 'Výpůjčka je delší, než tarif dovoluje', sub_max_future: 'Zákazník už má maximální počet nadcházejících rezervací z předplatného najednou.',
   sub_pause: 'Nedodržená pauza mezi výpůjčkami', sub_pause_between: 'Nedodržená pauza mezi výpůjčkami', invalid_range: 'Neplatný termín.',
   ...ERR_BOOKING, ...ERR_EDGE,
   network: 'Spojení selhalo — zkuste to znovu.', missing: 'Tato akce bude dostupná po nasazení aktualizace databáze předplatného.',
@@ -95,7 +95,7 @@ export const REVIVE_BLOCK = {
 /** Pole tarifu / předplatného v odpovědi `invalid_input` (`field`) a v časové ose (`admin_update.fields`). */
 export const FIELD = {
   plan_code: 'tarif', name: 'název', monthly_price: 'cena za měsíc', max_rental_days: 'max. délka výpůjčky', pause_days: 'pauza mezi výpůjčkami',
-  max_future_bookings: 'max. budoucích výpůjček', max_active_count: 'strop počtu předplatných', delivery_km_rate: 'doprava Kč/km',
+  max_future_bookings: 'nadcházejících rezervací najednou', max_active_count: 'strop počtu předplatných', delivery_km_rate: 'doprava Kč/km',
   delivery_base_fee: 'základ dopravy', staffed_branches: 'pobočky s obsluhou', ends_at: 'platí do', usable_from: 'čerpat od',
   auto_renew: 'automatické obnovení', sort_order: 'pořadí', is_active: 'v nabídce', translations: 'překlady',
 }

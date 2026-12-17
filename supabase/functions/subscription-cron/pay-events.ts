@@ -25,7 +25,7 @@ async function receiptAtt(h: H, p: Row | null): Promise<Att> {
 
 /** Smlouva jako příloha. Potvrzení koupě NIKDY neodchází bez smlouvy (P13 A6) → null = zkusit znovu. */
 async function contractAtt(h: H): Promise<Att | null> {
-  const c = await contractFor(h.sb, h.sub, h.profile, renderPdf)
+  const c = await contractFor(h.sb, h.sub, h.profile, renderPdf, h.cfg)
   return c ? [{ filename: `Smlouva-${h.sub.number}.${c.path.endsWith('.pdf') ? 'pdf' : 'html'}`, path: c.path }] : null
 }
 
@@ -177,7 +177,7 @@ export async function upgraded(h: H, e: Row): Promise<Res> {
   const att = p?.stripe_invoice_id ? await receiptAtt(h, p) : []
   // dodatek ke smlouvě (nový tarif, parametry, doplatek) — když se nevystaví, e-mail odejde bez něj
   const d = (e.data || {}) as Row
-  const am = p ? await amendmentFor(h.sb, h.sub, h.profile, p, String(d.from_name || d.from || ''), renderPdf) : null
+  const am = p ? await amendmentFor(h.sb, h.sub, h.profile, p, String(d.from_name || d.from || ''), renderPdf, h.cfg) : null
   if (am) att.unshift({ filename: `Dodatek-${h.sub.number}.${am.path.endsWith('.pdf') ? 'pdf' : 'html'}`, path: am.path })
   return await h.mail('subscription_upgraded', { amount: fmtCzk(((e.data || {}) as Row).amount ?? p?.amount ?? 0, h.lang) }, att)
 }
