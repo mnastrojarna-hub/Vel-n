@@ -852,6 +852,7 @@ return [
     'editRez.swap.noOptions' => 'No other motorcycle is available right now.',
     'editRez.swap.err.unavailable' => 'The selected motorcycle is not available for this period. Please choose another.',
     'editRez.swap.err.dateRange' => 'The swap date must be within the reservation period.',
+    'editRez.swap.err.paymentRequired' => 'The motorcycle swap comes with a surcharge that has to be paid first. Nothing has been changed or charged so far. Please confirm the swap again — you will continue to payment.',
 
     'editRez.extend.title' => 'Extend booking',
     'editRez.extend.help' => 'Pick a new (later) end date in the calendar. You\'ll only pay the price difference via Stripe.',

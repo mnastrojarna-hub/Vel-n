@@ -57,6 +57,20 @@
     }
     return dq[k];
   };
+  /* Doprava ještě před založením rezervace (b8): projde s předplatným? + závazná cena. null = RPC chybí / spojení. */
+  var dc = {};
+  S.dlvCheck = function (moto, pickup, ret) {
+    var k = moto + '|' + (Number(pickup) || 0) + '|' + (Number(ret) || 0);
+    if (!dc[k]) {
+      dc[k] = S.rpc('subscription_delivery_check', { p_moto_id: moto, p_pickup_delivery: Number(pickup) > 0, p_return_delivery: Number(ret) > 0,
+        p_pickup_fee: Number(pickup) || 0, p_return_fee: Number(ret) || 0 }).then(function (r) {
+        if (r.missing) return null;
+        if (!r.ok || !r.data || typeof r.data.ok !== 'boolean') { delete dc[k]; return null; }
+        return r.data;
+      }, function () { delete dc[k]; return null; });
+    }
+    return dc[k];
+  };
   /* Řádek rezervace ve správě předplatného: cena a z čeho se skládá (jen když server poslal total). */
   S.rowWhy = function (x) {
     if (!x || x.total == null) return '';
