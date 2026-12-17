@@ -79,9 +79,22 @@ extension _PaymentCrypto on _PaymentScreenState {
       );
       return;
     }
+    // Souběh, který se nevyřešil sám (jiný požadavek na tutéž platbu se
+    // právě zakládá) → za chvíli to půjde: „Zkusit znovu“.
+    if (r.conflict) {
+      _showError(
+        title: tr.tr('cryptoUnavailableTitle'),
+        message: tr.tr(cryptoRefusalKey(r.code)),
+        buttonLabel: tr.tr('retry'),
+        onButton: () => _startCryptoPayment(asset),
+        secondaryLabel: tr.tr('close'),
+      );
+      return;
+    }
+    // Strop požadavků (`too_many_requests`), pod minimem, krypto nedostupné.
     _showError(
       title: tr.tr('cryptoUnavailableTitle'),
-      message: tr.tr(r.code == 'below_minimum' ? 'cryptoBelowMinBody' : 'cryptoUnavailableBody'),
+      message: tr.tr(cryptoRefusalKey(r.code)),
       buttonLabel: tr.tr('close'),
     );
   }

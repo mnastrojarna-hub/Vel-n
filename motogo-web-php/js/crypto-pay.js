@@ -17,6 +17,8 @@
   };
   var BAD = { crypto_unavailable: 1, crypto_not_allowed: 1, asset_disabled: 1, rate_stale: 1, crypto_disabled: 1, not_enabled: 1 };
   var LOW = { amount_too_low: 1, below_minimum: 1, too_low: 1 };
+  // Strop zakládání požadavků (429) a souběžně zakládaný požadavek na tutéž platbu (409) — server 20261214d*
+  var MANY = { too_many_requests: 1, rate_limited: 1 }, CONFLICT = 'request_conflict';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ESC[c]; }); }
   function tpl(s, p) {
@@ -72,15 +74,38 @@
   };
   // Požadavek na platbu (crypto-payment create / request): platný = má adresu a částku
   C.okReq = function (x) { return !!(x && !x.error && x.address && x.amount_crypto != null); };
+  function codeOf(x) { return x && (x.code || x.error); }
+  C.isTooMany = function (x) { var c = codeOf(x); return !!(x && ((c && MANY[c]) || x._status === 429)); };
+  C.isConflict = function (x) { return codeOf(x) === CONFLICT; };
   C.errText = function (x) {
-    var c = x && (x.code || x.error);
+    var c = codeOf(x);
     if (c && LOW[c]) return T.tooLow;
+    if (C.isConflict(x)) return T.conflict || T.error;
+    if (C.isTooMany(x)) return T.tooMany || T.unavailable;
     if (!x || !x._status || x._status === 404 || x._status === 503 || (c && BAD[c])) return T.unavailable;
     return T.error;
   };
-  C.isUnavailable = function (x) { var c = x && (x.code || x.error); return !!(c && (BAD[c] || LOW[c])); };
+  /* true = krypto teď nejde (nedostupné, pod minimem, strop požadavků, souběh) → stránka ukáže C.errText a nabídne jinou platbu */
+  C.isUnavailable = function (x) { var c = codeOf(x); return !!(c && (BAD[c] || LOW[c] || MANY[c] || c === CONFLICT)); };
+  /* Otevřený (čekající / zachycený) požadavek téže platby — po `request_conflict` se ukáže místo chyby. */
+  C.openReq = function (x, asset) {
+    return C.okReq(x) && (x.status === 'detected' || (x.status === 'pending' && (!asset || x.asset === asset)));
+  };
   C.create = function (body, token) {
-    return C.edge('crypto-payment', Object.assign({ action: 'create', source: 'web', locale: CFG.lang }, body), token);
+    var b = Object.assign({ action: 'create', source: 'web', locale: CFG.lang }, body);
+    return C.edge('crypto-payment', b, token).then(function (x) {
+      if (!C.isConflict(x) || !b.booking_id) return x;
+      // jiný požadavek na tutéž platbu se právě založil → ukázat ten; není-li, zkusit jednou znovu
+      return C.edge('crypto-payment', { action: 'request', booking_id: b.booking_id, locale: b.locale }, token).then(function (e) {
+        if (C.openReq(e, b.asset) && (!e.kind || e.kind === (b.mode === 'surcharge' ? 'surcharge' : 'booking'))) return e;
+        return new Promise(function (ok) { setTimeout(ok, 1200); }).then(function () { return C.edge('crypto-payment', b, token); });
+      });
+    });
+  };
+  /* Množství mince jako text (číslo z RPC bez exponentu, řetězec beze změny). */
+  C.coinText = function (v) {
+    if (typeof v === 'number' && isFinite(v)) return v.toFixed(8).replace(/0+$/, '').replace(/\.$/, '');
+    return String(v == null ? '' : v);
   };
   C.cancel = function (requestId, token) {
     if (!requestId) return Promise.resolve(null);

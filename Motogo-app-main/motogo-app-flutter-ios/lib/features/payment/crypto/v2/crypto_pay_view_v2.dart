@@ -85,9 +85,15 @@ class CryptoPayViewV2 extends StatelessWidget {
             icon: MgIcons.external,
             onTap: vm.onOpenWallet,
           ),
-        ] else if (vm.req.receivedText != null)
-          Text(tr.trArgs('cryptoReceived', {'amount': '${vm.req.receivedText} ${vm.ticker}'}),
-              style: MgType.body.copyWith(color: MgColors.ink, fontWeight: FontWeight.w700)),
+        ] else ...[
+          if (vm.seenLine(tr) case final String seen)
+            Text(seen,
+                key: const ValueKey('crypto-seen'),
+                style: MgType.body.copyWith(color: MgColors.ink, fontWeight: FontWeight.w700)),
+          if (vm.req.receivedText != null)
+            Text(tr.trArgs('cryptoReceived', {'amount': '${vm.req.receivedText} ${vm.ticker}'}),
+                style: MgType.body.copyWith(color: MgColors.ink, fontWeight: FontWeight.w700)),
+        ],
       ]),
     );
     final sections = <Widget>[

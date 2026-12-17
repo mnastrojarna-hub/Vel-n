@@ -74,4 +74,15 @@ return [
     'cryptopay.refNotFound' => 'Link jest nieważny lub wygasł. Napisz do nas.',
     'cryptopay.refNeedConfirm' => 'Potwierdź, że adres jest Twój i w odpowiedniej sieci.',
     'cryptopay.refPageTitle' => 'Zwrot płatności w kryptowalucie | MotoGo24',
+    // Zpevnění 2026-12-14: strop požadavků, souběh, převod viděný v síti, platnost odkazu vratky
+    'cryptopay.tooMany' => 'Zbyt wiele razy z rzędu próbowano rozpocząć płatność kryptowalutą. Odczekaj chwilę i spróbuj ponownie albo zapłać kartą lub przelewem.',
+    'cryptopay.conflict' => 'Właśnie tworzy się inne żądanie tej płatności. Odczekaj chwilę i spróbuj ponownie albo odśwież stronę.',
+    'cryptopay.seen' => 'Widzimy Twoją płatność {amount} w sieci i czekamy na potwierdzenia sieci ({c}/{n}). Nie wysyłaj nic więcej; strona odświeży się sama.',
+    'cryptopay.refExpired' => 'Ten link już wygasł i nie można przez niego podać adresu. Napisz do nas — wyślemy Ci e-mailem nowy link.',
+    'cryptopay.refExpiredSet' => 'Ten link już wygasł. Zwrot wyślemy na adres, który mamy od Ciebie: {a}. Jeśli chcesz go zmienić, napisz do nas — wyślemy Ci nowy link.',
+    'cryptopay.refCancelled' => 'Ten zwrot w kryptowalucie został anulowany, nie trzeba już podawać adresu. Jeśli nadal zwracamy Ci pieniądze, ustalimy z Tobą e-mailem inny sposób.',
+    'cryptopay.refNoChecksum' => 'Zapisaliśmy adres: {a}. Jest zapisany tylko małymi (albo tylko wielkimi) literami, więc nie potrafimy wykryć w nim literówki. Sprawdź go jeszcze raz, znak po znaku, ze swoim portfelem; jeśli się nie zgadza, zmień go.',
+    'cryptopay.refChange' => 'Zmień adres',
+    'cryptopay.refOwn' => 'To jest adres MotoGo24, a nie Twojego portfela. Podaj adres własnego portfela, na który mamy wysłać zwrot.',
+    'cryptopay.refTooMany' => 'Zbyt wiele prób z rzędu. Odczekaj kilka minut i spróbuj ponownie.',
 ];

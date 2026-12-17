@@ -27,7 +27,8 @@ function cryptoPayTexts() {
         'network', 'copy', 'copied', 'openWallet', 'qrHint', 'validFor', 'validExpired', 'warnExact', 'warnNetwork',
         'warnExchange', 'mailed', 'waiting', 'detected', 'paid', 'paidEdit', 'paidVoucher', 'expiredBooking', 'expiredOrder',
         'review', 'failed', 'failedEdit', 'cancelled', 'payOther', 'retry', 'payBtn', 'unavailable', 'tooLow', 'error',
-        'contact', 'continue', 'back', 'chooseTitle', 'docsPayInfo', 'docsEmailInfo', 'amountChanged', 'notStarted'];
+        'contact', 'continue', 'back', 'chooseTitle', 'docsPayInfo', 'docsEmailInfo', 'amountChanged', 'notStarted',
+        'tooMany', 'conflict', 'seen'];
     $out = [];
     foreach ($keys as $k) {
         $out[$k] = function_exists('tSafe') ? tSafe('cryptopay.' . $k) : t('cryptopay.' . $k);

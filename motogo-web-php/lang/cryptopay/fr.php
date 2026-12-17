@@ -74,4 +74,15 @@ return [
     'cryptopay.refNotFound' => 'Ce lien n\'est pas valable ou a expiré. Veuillez nous écrire.',
     'cryptopay.refNeedConfirm' => 'Veuillez confirmer que l\'adresse est la vôtre et sur le bon réseau.',
     'cryptopay.refPageTitle' => 'Remboursement en cryptomonnaie | MotoGo24',
+    // Zpevnění 2026-12-14: strop požadavků, souběh, převod viděný v síti, platnost odkazu vratky
+    'cryptopay.tooMany' => 'Vous avez essayé de lancer un paiement en cryptomonnaie trop de fois de suite. Veuillez patienter un moment puis réessayer, ou payez par carte ou par virement.',
+    'cryptopay.conflict' => 'Une autre demande pour ce paiement est en cours de création. Veuillez patienter un instant puis réessayer, ou rechargez la page.',
+    'cryptopay.seen' => 'Nous voyons votre paiement de {amount} sur le réseau et attendons les confirmations du réseau ({c}/{n}). N\'envoyez rien d\'autre ; la page se met à jour toute seule.',
+    'cryptopay.refExpired' => 'Ce lien a expiré, il ne permet plus de saisir l\'adresse. Écrivez-nous — nous vous enverrons un nouveau lien par e-mail.',
+    'cryptopay.refExpiredSet' => 'Ce lien a expiré. Nous enverrons le remboursement à l\'adresse que vous nous avez indiquée : {a}. Si vous souhaitez la modifier, écrivez-nous — nous vous enverrons un nouveau lien.',
+    'cryptopay.refCancelled' => 'Ce remboursement en cryptomonnaie a été annulé, il n\'est plus nécessaire de saisir une adresse. Si nous vous devons encore de l\'argent, nous conviendrons avec vous d\'un autre moyen par e-mail.',
+    'cryptopay.refNoChecksum' => 'Nous avons enregistré l\'adresse : {a}. Elle est écrite uniquement en minuscules (ou uniquement en majuscules), nous ne pouvons donc pas y détecter une faute de frappe. Veuillez la vérifier encore une fois, caractère par caractère, avec votre portefeuille ; si elle ne correspond pas, modifiez-la.',
+    'cryptopay.refChange' => 'Modifier l\'adresse',
+    'cryptopay.refOwn' => 'Ceci est une adresse de MotoGo24, pas celle de votre portefeuille. Veuillez saisir l\'adresse de votre propre portefeuille, vers laquelle nous devons envoyer le remboursement.',
+    'cryptopay.refTooMany' => 'Trop de tentatives de suite. Veuillez patienter quelques minutes puis réessayer.',
 ];

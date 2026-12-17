@@ -178,6 +178,8 @@ import 'translations_ext_70_crypto_a.dart';
 import 'translations_ext_70_crypto_b.dart';
 import 'translations_ext_70_crypto_c.dart';
 import 'translations_ext_70_crypto_d.dart';
+import 'translations_ext_70_crypto_e.dart';
+import 'translations_ext_70_crypto_f.dart';
 import 'translations_ext_71_sub_cs_a.dart';
 import 'translations_ext_71_sub_cs_b.dart';
 import 'translations_ext_71_sub_en_a.dart';
@@ -394,6 +396,8 @@ final translations = _mergeAll([
   translationsExt70CryptoB,
   translationsExt70CryptoC,
   translationsExt70CryptoD,
+  translationsExt70CryptoE,
+  translationsExt70CryptoF,
   translationsExt71SubCsA,
   translationsExt71SubCsB,
   translationsExt71SubEnA,
