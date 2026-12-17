@@ -106,6 +106,11 @@ export default function CryptoTab() {
       {view === 'requests' && <CryptoRequests tick={tick} now={now} />}
       {view === 'review' && <CryptoReview tick={tick} notify={notify} onChanged={onChanged} />}
       {view === 'refunds' && <CryptoRefunds tick={tick} notify={notify} onChanged={onChanged} />}
+      {view === 'wallets' && !isSuper && me && (
+        <div className="p-4 rounded-card" data-crypto="wallets-superadmin-only" style={{ background: '#fff', border: '1px solid #d4e8e0', color: '#1a2e22', fontSize: 13 }}>
+          Peněženky a nastavení krypto plateb spravuje jen hlavní správce. Platby, věci k vyřešení a vratky najdete v ostatních záložkách.
+        </div>
+      )}
       {view === 'wallets' && isSuper && (
         <>
           <CryptoWallets overview={o} notify={notify} onChanged={onChanged} />

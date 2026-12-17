@@ -208,6 +208,10 @@ class SubscriptionApi {
   /// `checkout_url` (zadání karty; první splátka první den dalšího období).
   static Future<SubResult> switchMonthly({required String locale}) => edge(_fn, _base('switch_monthly', locale));
 
+  /// Ztracená vazba karty měsíčního předplatného (P13 FK1): zadat kartu
+  /// znovu → `checkout_url` | `url`; `card_active` = karta už je připojená.
+  static Future<SubResult> rebindCard({required String locale}) => edge(_fn, _base('rebind_card', locale));
+
   /// Odpověď edge funkce → [SubResult] (čistá funkce, testy). 404 / ne-JSON
   /// = funkce chybí; 401 = vypršelé přihlášení (`unauthenticated`).
   static SubResult edgeResult(int status, String body) {

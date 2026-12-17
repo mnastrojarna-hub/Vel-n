@@ -5,12 +5,33 @@
 -- Dny = data v čase Prahy (klienti posílají datum, ne čas).
 -- =============================================================================
 
+-- Co obsluha NIKDY nepřebije (p_override): motorka neexistuje / není v provozu, zákazník nemá řidičské oprávnění.
+-- NULL = v pořádku. Volá _sub_rules i větve vědomého přebití (použití předplatného, úprava výpůjčky obsluhou).
+CREATE OR REPLACE FUNCTION public._sub_moto_block(p_user uuid, p_moto uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+DECLARE m record; v_held text[]; v_groups text[];
+BEGIN
+  IF p_moto IS NULL THEN RETURN NULL; END IF;
+  SELECT mm.status, mm.license_groups, mm.license_required INTO m FROM motorcycles mm WHERE mm.id = p_moto;
+  IF NOT FOUND OR m.status::text NOT IN ('active','maintenance') THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'sub_moto_unavailable');
+  END IF;
+  v_groups := COALESCE(NULLIF(m.license_groups, '{}'::text[]), ARRAY[COALESCE(m.license_required::text, 'A')]);
+  IF NOT ('N' = ANY(v_groups)) THEN
+    SELECT license_group INTO v_held FROM profiles WHERE id = p_user;
+    IF NOT public._license_groups_cover(v_held, v_groups) THEN
+      RETURN jsonb_build_object('ok', false, 'code', 'sub_license', 'params', jsonb_build_object('required', v_groups));
+    END IF;
+  END IF;
+  RETURN NULL;
+END $$;
+
 CREATE OR REPLACE FUNCTION public._sub_rules(s public.subscriptions, p_moto uuid, p_start date, p_end date,
   p_exclude uuid DEFAULT NULL, p_chain uuid DEFAULT NULL, p_extra_days integer DEFAULT 0)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   c jsonb := public._sub_cfg(); v_today date := public._sub_today();
-  m record; v_held text[]; v_groups text[];
+  m record; v_hard jsonb;
   v_max int := s.max_rental_days; v_pause int := s.pause_days; v_staffed boolean := s.staffed_branches;
   v_future int := s.max_future_bookings; v_limit date := s.ends_at; v_cond boolean := false;
   v_root uuid; v_os date := p_start; v_oe date := p_end; v_ox int := COALESCE(p_extra_days, 0); v_others_x int := 0;
@@ -47,18 +68,9 @@ BEGIN
 
   -- motorka: existence, řidičské oprávnění (P11a 1.2 — sub_license), pobočka dle tarifu
   IF p_moto IS NOT NULL THEN
-    SELECT mm.id, mm.status, mm.license_groups, mm.license_required, br.type AS btype
-      INTO m FROM motorcycles mm LEFT JOIN branches br ON br.id = mm.branch_id WHERE mm.id = p_moto;
-    IF NOT FOUND OR m.status::text NOT IN ('active','maintenance') THEN
-      RETURN jsonb_build_object('ok', false, 'code', 'sub_moto_unavailable');
-    END IF;
-    v_groups := COALESCE(NULLIF(m.license_groups, '{}'::text[]), ARRAY[COALESCE(m.license_required::text, 'A')]);
-    IF NOT ('N' = ANY(v_groups)) THEN
-      SELECT license_group INTO v_held FROM profiles WHERE id = s.user_id;
-      IF NOT public._license_groups_cover(v_held, v_groups) THEN
-        RETURN jsonb_build_object('ok', false, 'code', 'sub_license', 'params', jsonb_build_object('required', v_groups));
-      END IF;
-    END IF;
+    v_hard := public._sub_moto_block(s.user_id, p_moto);
+    IF v_hard IS NOT NULL THEN RETURN v_hard; END IF;
+    SELECT br.type AS btype INTO m FROM motorcycles mm LEFT JOIN branches br ON br.id = mm.branch_id WHERE mm.id = p_moto;
     IF m.btype = 'obslužná' AND NOT v_staffed THEN
       RETURN jsonb_build_object('ok', false, 'code', 'sub_branch', 'params', jsonb_build_object('plan', s.plan_name));
     END IF;
@@ -75,7 +87,9 @@ BEGIN
                    public._sub_return_day(b.id) AS ret_day, b.subscription_extra_days AS extra,
                    b.status IN ('pending','reserved','active') AS live
               FROM bookings b
-             WHERE b.subscription_id = s.id AND b.id IS DISTINCT FROM p_exclude
+             -- R1-8: pauza i počet budoucích výpůjček přes VŠECHNA předplatná zákazníka (odstoupení + nová koupě pauzu nenuluje)
+             WHERE (b.subscription_id = s.id OR b.subscription_id IN (SELECT x.id FROM subscriptions x WHERE x.user_id = s.user_id))
+               AND b.id IS DISTINCT FROM p_exclude
                AND (b.status IN ('pending','reserved','active','completed')
                     OR (b.status = 'cancelled' AND b.subscription_pause_counts))) x
      GROUP BY x.root) y;
@@ -113,6 +127,30 @@ BEGIN
   END LOOP;
   RETURN jsonb_build_object('ok', true, 'conditional', v_cond, 'conditional_until', CASE WHEN v_cond THEN s.ends_at END,
     'days', v_oe - v_os + 1, 'max_days', v_max);
+END $$;
+
+-- Kolik dnů jízdy přesahuje limit tarifu — STEJNÝ výpočet jako pravidlo délky v _sub_rules, ale bez ohledu na ostatní
+-- pravidla a stav předplatného. Slouží výjimce obsluhy: dny nad limit se zapíší jako odpuštěné (P13 audit 1).
+CREATE OR REPLACE FUNCTION public._sub_extra_need(s public.subscriptions, p_start date, p_end date,
+  p_exclude uuid DEFAULT NULL, p_chain uuid DEFAULT NULL)
+RETURNS integer LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_max int := s.max_rental_days; v_root uuid; v_os date; v_oe date; v_x int;
+BEGIN
+  IF s.id IS NULL OR p_start IS NULL OR p_end IS NULL OR p_end < p_start THEN RETURN 0; END IF;
+  IF p_start > s.ends_at AND s.next_plan_code IS NOT NULL AND s.next_plan_code <> s.plan_code THEN
+    SELECT max_rental_days INTO v_max FROM subscription_plans WHERE code = s.next_plan_code;
+  END IF;
+  IF COALESCE(p_chain, p_exclude) IS NOT NULL THEN v_root := public._sub_ride_root(COALESCE(p_chain, p_exclude)); END IF;
+  SELECT min((b.start_date AT TIME ZONE 'Europe/Prague')::date), max((b.end_date AT TIME ZONE 'Europe/Prague')::date),
+         COALESCE(sum(b.subscription_extra_days), 0)::int
+    INTO v_os, v_oe, v_x
+    FROM bookings b
+   WHERE v_root IS NOT NULL
+     AND (b.subscription_id = s.id OR b.subscription_id IN (SELECT x.id FROM subscriptions x WHERE x.user_id = s.user_id))
+     AND b.id IS DISTINCT FROM p_exclude
+     AND (b.status IN ('pending','reserved','active','completed') OR (b.status = 'cancelled' AND b.subscription_pause_counts))
+     AND public._sub_ride_root(b.id) = v_root;
+  RETURN GREATEST(0, (GREATEST(p_end, COALESCE(v_oe, p_end)) - LEAST(p_start, COALESCE(v_os, p_start)) + 1) - v_max - COALESCE(v_x, 0));
 END $$;
 
 -- Obal: předplatné zákazníka + běžná cena + nejbližší možný termín (jednodenní výpůjčka; uzavírky poboček)
@@ -172,6 +210,9 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION public._sub_rules(public.subscriptions, uuid, date, date, uuid, uuid, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public._sub_extra_need(public.subscriptions, date, date, uuid, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public._sub_moto_block(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public._sub_moto_block(uuid, uuid) TO service_role;
 REVOKE ALL ON FUNCTION public._subscription_check(uuid, uuid, date, date, uuid, integer, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public._subscription_check(uuid, uuid, date, date, uuid, integer, uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.subscription_check_booking(uuid, date, date, uuid) FROM PUBLIC, anon;

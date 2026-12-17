@@ -1,13 +1,16 @@
 # P12 — Předplatné: kontrakt SQL ↔ edge / web / appka / Velín (výstup fáze P-0/P-1, 2026-12-14)
 
-Zdroj pravdy = návrhy v `sql-navrhy/p01…p15*.sql` (zatím NE v `supabase/migrations/`, čekají na „ano“ majitele).
-Signatury RPC a chybové kódy: **`P12b_sql_api_rpc.md`**. Výsledky zkoušek: `sql-navrhy/test_vysledky.md`.
+Zdroj pravdy = návrhy v `sql-navrhy/p01…p17*.sql` (zatím NE v `supabase/migrations/`, čekají na „ano“ majitele).
+Signatury RPC a chybové kódy: **`P12b_sql_api_rpc.md`**; novinky kola 2 (P13, nálezy R1 / R2, oddíl F): **`P12c_sql_api_kolo2.md`** —
+kde se liší, platí P12c. Pořadí migrací a důkaz čisté aplikace: `sql-navrhy/PORADI_MIGRACI.md`. Zkoušky: `sql-navrhy/test_vysledky.md`.
 Má přednost před P2/P2b/P9/P9b/P10 všude, kde se liší (zapracovává P11a + P11b vč. §8).
 
 ## 1. Nasazení
-- Jedna dávka v pořadí `LC_ALL=C sort`: `p01 … p09a p09b p09c p09d2 p09d p09e p09f2 p09f p10a p10b p10c p11a p11b p12a p12b p13 p14 p15a p15b`
-  (po přesunu do migrací přejmenovat na `2026MMDDx_…` se zachovaným pořadím). Každý soubor jde aplikovat 2× bez chyby, bez BEGIN/COMMIT.
-- `p12b` (admin_open_refunds) je kopie z krypto migrace `20261214b4` → nasadit AŽ po krypto SQL.
+- Jedna dávka 39 souborů v pořadí `LC_ALL=C sort` (kolo 2): `p01 p02 p02b p03 p04 p05 p06 p07 p08 p09a p09b p09c p09d2 p09d p09e
+  p09f2 p09f p09g p10a p10aa p10ab p10ac p10b p10c p10d p10e p11a p11b p11c p12a p12b p12c p13 p14 p15a p15b p16 p16b p17`
+  — názvy migrací (`20261215a01_sub_… a39_…`) a důkaz čisté aplikace jsou v `sql-navrhy/PORADI_MIGRACI.md`.
+  Každý soubor jde aplikovat 2× bez chyby, bez BEGIN/COMMIT.
+- `p12b` (admin_open_refunds) = tělo z krypto zpevnění `20261214d7` + bloky předplatného → nasadit AŽ po krypto SQL `a…d7`.
 - `p09*`, `p13–p15` = celé kopie živých funkcí (pg_get_functiondef 2026-12-14) se změnami v blocích „PŘEDPLATNÉ“.
   **Před přesunem do migrací znovu porovnat s živou DB** (od 14. 12. je nesmí změnit jiná migrace, jinak ji přepíšou).
 - Po nasazení je vše nečinné: přepínače vypnuté, žádné předplatné neexistuje, bez kontextu dopravy dnešní ceny (ověřeno T01).
@@ -23,7 +26,7 @@ Má přednost před P2/P2b/P9/P9b/P10 všude, kde se liší (zapracovává P11a 
 | `subscription_debts` | pohledávky | `installments` (konec pozastaveného), `accelerated` (zesplatnění); `status` open/paid/written_off |
 | `subscription_refunds` | vratky k provedení | `status` pending/sent/failed/cancelled; `method` card/bank/crypto; Velín je potvrzuje |
 | `subscription_testers` | tichý režim (vidí prodej i při vypnutých přepínačích) | NE v `app_settings` (ta je veřejná) |
-| `bookings` + | `subscription_id`, `subscription_list_price`, `subscription_pause_counts`, `subscription_conflict`, `subscription_extra_days`, `subscription_extra_paid`, `delivery_km_rate`, `delivery_base_fee`, `delivery_origin_branch_id`, `handover_prefill`, `handover_prefilled_at` | zapisuje JEN server s příznakem (pojistka `trg_zzy_subscription_guard`) |
+| `bookings` + | `subscription_id`, `subscription_list_price`, `subscription_pause_counts`, `subscription_conflict`, `subscription_extra_days`, `subscription_extra_paid`, `subscription_extra_waived`, `delivery_km_rate`, `delivery_base_fee`, `delivery_origin_branch_id`, `handover_prefill`, `handover_prefilled_at` | zapisuje JEN server s příznakem (pojistka `trg_zzy_subscription_guard`) |
 | `shop_orders` + | `subscription_id`, `subscription_purpose` annual/renewal/upgrade/accelerated/installments, `subscription_meta` | roční platba / obnovení / upgrade / dluh převodem nebo kryptem |
 
 Realtime: `subscriptions`, `subscription_events`, `subscription_refunds`. Číslo předplatného `PP-RRRR-NNNN`.

@@ -76,10 +76,11 @@
   [['auth_required', 'unauthenticated not_authenticated'], ['unavailable', 'subscription_unavailable unknown_action'],
     ['server', 'internal_error invalid_json stripe_customer_failed validation_unavailable payment_uncertain free_confirm_failed'],
     ['payment_in_progress', 'duplicate_request'], ['not_found', 'order_not_found booking_not_found'],
-    ['stale', 'stale_booking amount_mismatch price_outdated change_not_applicable free_mismatch invalid_amount rounding_unavailable invalid_input invalid_type invalid_currency missing_order_id missing_booking_id paid_mismatch'],
-    ['already_paid', 'no_payment_needed renewal_already_paid'], ['wrong_status', 'not_active not_applicable'],
+    ['stale', 'stale_booking amount_mismatch price_outdated change_not_applicable free_mismatch invalid_amount rounding_unavailable invalid_input invalid_type invalid_currency missing_order_id missing_booking_id paid_mismatch amount_too_low upgrade_amount_mismatch already_annual'],
+    ['already_paid', 'no_payment_needed renewal_already_paid duplicate'], ['wrong_status', 'not_active not_applicable'],
     ['no_card', 'no_card_subscription stripe_subscription_missing no_stripe_customer'], ['sub_ended', 'cancelled_by_staff'],
-    ['method_unavailable', 'bank_unavailable bank_not_allowed crypto_unavailable']
+    ['method_unavailable', 'bank_unavailable bank_not_allowed crypto_unavailable'],
+    ['sub_not_revived', 'withdrawn other_subscription plan_gone blocked already_rejected']
   ].forEach(function (a) { a[1].split(' ').forEach(function (k) { ALIAS[k] = a[0]; }); });
   S.edge = function (fn, body) {
     return S.token().then(function (tok) {
@@ -121,8 +122,16 @@
   /* ---- Hlášky pravidel ---- */
   S.code = function (x) {
     var c = x ? (x.code || x.error || '') : '';
+    /* platba, kterou nešlo použít: kód je v `error`, v `code` / `reason` je jen důvod (P12c §2) */
+    if (x && x.error === 'sub_not_revived') c = x.error;
     c = typeof c === 'string' ? c : '';
     return ALIAS[c] || c;
+  };
+  /* Věta s důvodem, proč platbu nešlo použít (withdrawn, auto_renew_off, …); '' = důvod neznáme. */
+  S.nrReason = function (x) {
+    var r = '';
+    [x && x.reason, x && x.code, x && x.error].forEach(function (k) { if (!r && typeof k === 'string' && T['nr_' + k] != null) r = S.t('nr_' + k); });
+    return r;
   };
   S.params = function (x) {
     var p = Object.assign({}, (x && x.params) || {});
@@ -138,8 +147,8 @@
     return p;
   };
   S.msg = function (x) {
-    var c = S.code(x), k = 'e_' + c;
-    return T[k] != null ? S.t(k, S.params(x)) : S.t('e_generic');
+    var c = S.code(x), k = 'e_' + c, r = c === 'sub_not_revived' ? S.nrReason(x) : '';
+    return (T[k] != null ? S.t(k, S.params(x)) : S.t('e_generic')) + (r ? ' ' + r : '');
   };
   /* Tlačítka podle kódu. ctx: booking | edit | manage. */
   var BTN = {
@@ -152,11 +161,13 @@
     payment_in_progress: ['retry'], sales_closed: ['manage'],
     auth_required: ['login'], network: ['retry'], server: ['retry'], unavailable: ['reload'], not_found: ['reload'], wrong_status: ['manage'],
     monthly_card_only: ['tomonthly'], not_annual: ['reload'], already_monthly: ['reload'], switch_wrong_status: ['renew'], sub_not_revived: ['buy', 'regular'],
-    nothing_to_pay: ['manage'], no_debt: ['manage'], use_card: ['pay'], no_card: ['pay'], stale: ['reload'], already_paid: ['reload'],
-    booking_cancelled: ['mybookings'], sub_change_not_allowed: ['change'], sub_use_subscription_change: ['change'], method_unavailable: ['retry'], below_minimum: ['retry']
+    nothing_to_pay: ['reload'], no_debt: ['reload'], use_card: ['pay'], no_card: ['pay'], stale: ['reload'], already_paid: ['reload'],
+    booking_cancelled: ['mybookings'], sub_change_not_allowed: ['change'], sub_use_subscription_change: ['change'], method_unavailable: ['retry'], below_minimum: ['retry'],
+    not_monthly: ['reload'], rebind_wrong_status: ['reload'], rebind_unavailable: ['retry'],
+    needs_card: ['rebind_card'], auto_renew_off: ['renew'], delivery_payment_required: ['mybookings'], upgrade_not_charged: ['retry']
   };
   var LINK = { mybookings: '/upravit-rezervaci', upgrade: '/moje-predplatne#sub-upgrade', pay: '/moje-predplatne#sub-debt', renew: '/moje-predplatne#sub-renew',
-    buy: '/predplatne', manage: '/moje-predplatne', tomonthly: '/moje-predplatne#sub-monthly' };
+    buy: '/predplatne', manage: '/moje-predplatne', tomonthly: '/moje-predplatne#sub-monthly', rebind_card: '/moje-predplatne#sub-card' };
   S.btnFor = function (c) { return (BTN[c] || []).slice(); };
   S.refusalHtml = function (x, ctx, extra) {
     var c = S.code(x), p = S.params(x), list = (BTN[c] || []).slice(), rp = (x && x.params) || {};
@@ -244,7 +255,8 @@
     S.bindActs(dl.el, x, Object.assign({ back: dl.close }, handlers || {}, {
       _close: dl.close
     }));
-    dl.el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-sub-act]'); if (b && b.getAttribute('data-sub-act') !== 'startnow') dl.close(); });
+    /* odkaz na část téže stránky (#sub-debt, #sub-card, …) okno také zavře, jinak by zůstalo přes cíl */
+    dl.el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-sub-act], .sub-btns a[href]'); if (b && b.getAttribute('data-sub-act') !== 'startnow') dl.close(); });
     return dl;
   };
   var busyList = [];

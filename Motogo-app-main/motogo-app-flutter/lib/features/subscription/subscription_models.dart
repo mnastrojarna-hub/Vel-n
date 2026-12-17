@@ -2,6 +2,10 @@
 // `P12b_sql_api_rpc.md`. Čisté třídy bez Flutteru (testy). Rozbor je
 // tolerantní: chybějící pole = výchozí hodnota, nikdy výjimka.
 
+import 'subscription_last.dart';
+
+export 'subscription_last.dart';
+
 num? _num(Object? v) => v is num ? v : (v is String ? num.tryParse(v) : null);
 int _int(Object? v, [int d = 0]) => _num(v)?.round() ?? d;
 bool _bool(Object? v) => v == true;
@@ -199,6 +203,12 @@ class MySubscription {
   final DateTime? lastEndedAt;
   /// Kdy pozdní platba předplatné obnovila (`revived_at`, P13 C2); null = ne.
   final DateTime? revivedAt;
+  /// Měsíční předplatné na kartu bez navázané karty (`needs_card`, P13 FK1).
+  final bool needsCard;
+  /// Pozastaveno obsluhou (`admin_suspended`) — platbou se nerozběhne.
+  final bool adminSuspended;
+  /// Poslední neběžící předplatné a co s ním jde udělat (`last{…}`).
+  final SubLast? last;
 
   const MySubscription({
     this.has = false,
@@ -248,6 +258,9 @@ class MySubscription {
     this.lastPlanName,
     this.lastEndedAt,
     this.revivedAt,
+    this.needsCard = false,
+    this.adminSuspended = false,
+    this.last,
   });
 
   static const none = MySubscription();
@@ -256,12 +269,15 @@ class MySubscription {
     final j = _map(raw);
     if (j.isEmpty || j['success'] == false) return none;
     if (!_bool(j['has_subscription'])) {
-      final last = _map(j['last']);
+      final last = SubLast.fromJson(j['last']);
       return MySubscription(
         salesOpen: _bool(j['sales_open']),
-        lastStatus: _str(last['status']),
-        lastPlanName: _str(last['plan_name']),
-        lastEndedAt: _date(last['ended_at']),
+        lastStatus: last?.status,
+        lastPlanName: last?.planName,
+        lastEndedAt: last?.endedAt,
+        last: last,
+        // Rozpracované objednávky skončeného předplatného (dokončit platbu).
+        openOrders: last?.openOrders ?? const [],
       );
     }
     final ren = _map(j['renewal']);
@@ -312,6 +328,8 @@ class MySubscription {
       canSwitchMonthly: _bool(j['can_switch_monthly']),
       nextPayChannel: _str(j['next_pay_channel']),
       revivedAt: _date(j['revived_at']),
+      needsCard: j['needs_card'] == true,
+      adminSuspended: j['admin_suspended'] == true,
     );
   }
 
@@ -405,6 +423,10 @@ class SubResult {
   String? str(String k) => _str(data[k]);
   DateTime? dateOf(String k) => _date(data[k]);
   DateTime? get nextPossible => _date(data['next_possible_date']);
+
+  /// Dny navíc K ÚHRADĚ: `extra_payable_days`; `extra_days` je od P12c §10
+  /// součet včetně dnů odpuštěných obsluhou (starší server posílá jen ten).
+  int get payableExtraDays => (_num(data['extra_payable_days']) ?? numOf('extra_days')).toInt();
   List<Map<String, dynamic>> listOf(String k) =>
       [for (final e in (data[k] is List ? data[k] as List : const [])) if (e is Map) Map<String, dynamic>.from(e)];
 }

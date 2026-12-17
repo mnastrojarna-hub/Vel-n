@@ -69,6 +69,8 @@ SubRefusalInfo subRefusal(
   final hasNext = nextPossible != null || date != null;
   List<SubNext> next;
   String key;
+  // Rada (JAK dál) z jiného klíče než důvod — jen kde je sdílená.
+  String? howKey;
   switch (c) {
     case 'sub_pause':
     case 'sub_pause_between':
@@ -146,10 +148,16 @@ SubRefusalInfo subRefusal(
       key = c;
       next = [SubNext.retry, SubNext.otherDates, SubNext.myReservations];
     case 'sub_not_revived':
+    case 'withdrawn':
       // Pozdní platba k předplatnému, které už obnovit nejde (P13 C2) —
-      // peníze se vrací; dál nové předplatné, nebo běžná cena.
-      key = c;
-      next = [SubNext.buy, regular];
+      // peníze se vrací. Důvod serveru (`code`) → vlastní věta a krok dál.
+      final reason = c == 'withdrawn' ? c : '${params['reason'] ?? params['code'] ?? ''}';
+      key = kSubNotRevivedReasons.contains(reason) ? 'sub_nr_$reason' : 'sub_not_revived';
+      (howKey, next) = switch (reason) {
+        'other_subscription' => ('already_subscribed', [SubNext.manage]),
+        'sales_closed' || 'blocked' || 'cancelled_by_staff' => ('blocked', [SubNext.newRegular]),
+        _ => ('sub_not_revived', [SubNext.buy, regular]),
+      };
     case 'forbidden':
     case 'not_found':
     case 'not_subscription':
@@ -163,10 +171,12 @@ SubRefusalInfo subRefusal(
       key = 'sub_session';
       next = [SubNext.retry, SubNext.profile];
     case 'already_subscribed':
-      key = c;
+    case 'other_subscription':
+      key = 'already_subscribed';
       next = [SubNext.manage];
     case 'plan_unavailable':
     case 'sold_out':
+    case 'plan_gone':
       key = 'plan_unavailable';
       next = [SubNext.buy, SubNext.manage];
     case 'monthly_card_only':
@@ -213,6 +223,31 @@ SubRefusalInfo subRefusal(
     case 'already_monthly':
       key = 'sub_switch_done';
       next = [SubNext.manage];
+    case 'already_annual':
+    case 'already_rejected':
+    case 'duplicate':
+    case 'amount_too_low':
+    case 'needs_card':
+    case 'auto_renew_off':
+      // Platba / nastavení, které server nepřijal — stav je ve správě.
+      key = c;
+      next = [SubNext.manage];
+    case 'upgrade_amount_mismatch':
+      key = c;
+      next = [SubNext.retry, SubNext.manage];
+    case 'delivery_payment_required':
+      key = c;
+      next = [SubNext.myReservations];
+    case 'card_active':
+    case 'not_monthly':
+    case 'rebind_wrong_status':
+      // „Zadat kartu znovu“ (P13 FK1): není co zadávat / stav to nedovolí.
+      key = c;
+      next = [SubNext.manage];
+    case 'rebind_later':
+      // Starší server akci nezná / teď neodpovídá → v klidu později.
+      key = c;
+      next = [SubNext.retry];
     case 'stripe_customer_failed':
     case 'no_stripe_customer':
     case 'stripe_subscription_missing':
@@ -256,7 +291,7 @@ SubRefusalInfo subRefusal(
       key = 'unavailable';
       next = [SubNext.retry, SubNext.web];
   }
-  return SubRefusalInfo(c, tr('subWhy_$key', args), tr('subHow_$key', args), next);
+  return SubRefusalInfo(c, tr('subWhy_$key', args), tr('subHow_${howKey ?? key}', args), next);
 }
 
 /// Kódy serveru, které hláška zná (testy: každý má PROČ, JAK a krok).
@@ -276,7 +311,10 @@ const kSubKnownCodes = <String>{
   'rate_stale', 'below_minimum', 'no_free_amount', 'no_free_address', 'sub_use_subscription_change',
   'sub_change_not_allowed', 'stale_booking', 'cancelled_by_staff', 'internal_error', 'subscription_unavailable',
   'unknown_action', 'validation_unavailable', 'invalid_input', 'invalid_json', 'order_not_found', 'failed',
-  'active_subscription', 'missing_identifier', 'too_many_requests', 'rate_limited', 'request_conflict',
+  'active_subscription', 'missing_identifier', 'card_active', 'not_monthly', 'rebind_wrong_status', 'rebind_later',
+  'already_annual', 'already_rejected', 'duplicate', 'amount_too_low', 'upgrade_amount_mismatch',
+  'delivery_payment_required', 'needs_card', 'auto_renew_off', 'withdrawn', 'other_subscription', 'plan_gone',
+  'too_many_requests', 'rate_limited', 'request_conflict',
 };
 
 /// Kód z odpovědi RPC (chyba nebo neúspěšná kontrola).

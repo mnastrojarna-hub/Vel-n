@@ -10,6 +10,14 @@
 - `feature_flags`: `crypto_payments_web`, `crypto_payments_app`, `crypto_payments_app_ios` (výchozí `false`; iPhone potřebuje oba přepínače appky).
 - `app_settings.crypto_payments` (veřejně čitelné — jen netajné): `quote_minutes_booking` 180, `quote_minutes_other` 1440, `underpay_tolerance_pct` 1, `refund_days` 30, `min_czk` 50, `rate_max_age_minutes` 15, `overpay_note_pct` 2, `overpay_note_czk` 50.
 
+### Platby kryptoměnou — zpevnění, sloupce (2026-12-14, `20261214d1–d7`, APLIKUJE AUTO-DEPLOY po merge)
+- `crypto_transactions`: `last_seen_at` (naposledy viděná u zdroje), `credit_amount` (připsaná částka při spárování z jiné mince), `ops_notified_at`; nový stav `dropped` (nepotvrzený převod 60 min neviděný po úspěšném dotazu na adresu — `crypto_retire_unseen`; znovu viděný se oživí).
+- `crypto_payment_requests`: `pending_crypto` (viděno v síti, ještě nepotvrzeno — `received_crypto` počítá JEN potvrzené), `review_at`, `review_notified_at`, `hold_extended_at` (držení termínu se prodlužuje jednou o 6 h od ≥ 50 % částky).
+- `crypto_wallets`: `key_changed_at` (po změně klíče / adresy nejde minci 24 h zapnout — `enable_after`; první nastavení bez čekání).
+- `crypto_sync_state`: `alerts` (kdy naposledy odešlo které provozní upozornění).
+- `crypto_refunds`: `uncovered_czk` (část vratky, kterou krypto platby nepokryjí → převodem), `token_expires_at` (odkaz pro zadání adresy platí 60 dní, obsluha prodlouží). Jeden dobropis může mít víc vratek (po jedné na zaplacený požadavek).
+- `app_settings.crypto_payments` nové klíče: `max_requests_per_hour` (5–1000, výchozí 60), `max_requests_per_target_day` (3–100, 12), `max_requests_per_client_hour` (2–100, 8).
+
 ### bookings — „Přidat kus“ k výpůjčce výbavy (2026-12-04, `20261204a_gear_add_calc.sql`, `20261204b_gear_add_write.sql`, `20261204c_gear_add_rpc.sql`, schváleno majitelem 2026-12-03, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16 s kopií živého schématu + novějšími migracemi: 2× aplikováno, 2. běh beze změny, 78 kontrol)
 
 - **2026-12-04 („Přidat kus“):** nový typ záznamu `{type:'gear_add', source:'web'|'stripe_webhook'|'bank_transfer', at, key, size, from, to, gear_changes:{<key>:{from:null,to:<velikost>}}, from_per_day, to_per_day, from_total, to_total, charged_days, surcharge, price_diff, forms_set, card_rounding?, paid?, payment_ref?, chg_hash?}` (`_gear_add_write`). `price_diff` = skutečná změna `total_price` (doplatek + dorovnání karty); `surcharge` = doplatek bez dorovnání; `payment_ref` (`pi_…` / `FIO <id>` / `waive:…`) = idempotence platby.

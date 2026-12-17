@@ -38,7 +38,11 @@ export function rentalDays(b: Any): number {
 }
 
 export function subNoteVars(b: Any, sub: Any): Record<string, string> {
-  const extra = Math.max(0, Number(b?.subscription_extra_days || 0))
+  // subscription_extra_days = VŠECHNY dny nad limit tarifu (zaplacené + odpuštěné obsluhou, P12c §10); platí se jen
+  // neodpuštěné — odpuštěné se počítají mezi dny kryté předplatným. Sloupec `subscription_extra_waived` chybí → 0.
+  const total = Math.max(0, Number(b?.subscription_extra_days) || 0)
+  const waived = Math.min(total, Math.max(0, Number(b?.subscription_extra_waived) || 0))
+  const extra = total - waived
   return {
     sub_plan_name: esc(sub?.plan_name || ''), sub_number: esc(sub?.number || ''),
     sub_covered_days: String(Math.max(0, rentalDays(b) - extra)), sub_extra_days: String(extra),

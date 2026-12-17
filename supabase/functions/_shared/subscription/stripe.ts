@@ -50,6 +50,11 @@ export function isSwitchInvoice(row: Row, info: InvoiceInfo): boolean {
   return info.md.mg_purpose === 'switch_monthly' && (!info.md.mg_sub_id || info.md.mg_sub_id === String(row.id))
 }
 
+/** Doklad Stripe předplatného založeného akcí `rebind_card` (nová karta měsíčního předplatného). */
+export function isRebindInvoice(row: Row, info: InvoiceInfo): boolean {
+  return info.md.mg_purpose === 'rebind_card' && (!info.md.mg_sub_id || info.md.mg_sub_id === String(row.id))
+}
+
 /** Faktura označená jako zaplacená mimo Stripe (převod / krypto / hotově — P13 B5): kartu jsme nestrhli. */
 export function isOutOfBand(inv: Row): boolean {
   if (inv.paid_out_of_band === true || ((inv.metadata || {}) as Row).mg_oob) return true
@@ -68,6 +73,11 @@ export function classifyInvoice(row: Row, info: InvoiceInfo): InvoiceKind {
     const target = Number(info.md.mg_switch_period || 0)
     if (target && Number(row.period_no || 1) >= target) return Number(row.installments_paid || 0) >= 12 ? 'renewal' : 'installment'
     return row.renewal_paid_at ? 'installment' : 'renewal'
+  }
+  // nová karta měsíčního předplatného (`rebind_card`): doklady nového Stripe předplatného jsou běžné splátky — i první
+  // („subscription_create“, když je splátka splatná hned) a i když vazbu ještě nestihl zapsat checkout.session.completed
+  if (isRebindInvoice(row, info) && row.status !== 'pending' && (info.reason === 'subscription_create' || linked !== info.subId)) {
+    return !row.renewal_paid_at && Number(row.installments_paid || 0) >= 12 ? 'renewal' : 'installment'
   }
   // druhé Stripe předplatné k témuž našemu řádku (dvě záložky / dvojí Checkout) → zrušit a vrátit (P11b 4.6)
   if (row.status !== 'pending' && linked && info.subId && linked !== info.subId) return 'duplicate'

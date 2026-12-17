@@ -8,6 +8,7 @@ import '../../core/router.dart' show MotoGoBackNav, Routes;
 import 'sub_pay.dart';
 import 'sub_ui.dart';
 import 'subscription_manage_actions.dart';
+import 'subscription_manage_none.dart';
 import 'subscription_manage_parts.dart';
 import 'subscription_models.dart';
 import 'subscription_provider.dart';
@@ -52,7 +53,8 @@ class SubscriptionManageScreen extends ConsumerWidget {
     }
     if (!s.has) {
       return SubScaffold(title: tr.tr('subManageTitle'), onBack: back, onRefresh: refresh, children: [
-        SubManageNone(s: s, canBuy: offer.canBuy),
+        if (busy) const LinearProgressIndicator(key: ValueKey('sub-manage-busy'), minHeight: 3),
+        IgnorePointer(ignoring: busy, child: SubManageNone(s: s, canBuy: offer.canBuy)),
         SubSecondaryButton(label: tr.tr('subBtn_myReservations'), onTap: () => context.go(Routes.reservations)),
       ]);
     }
@@ -62,12 +64,16 @@ class SubscriptionManageScreen extends ConsumerWidget {
       onRefresh: refresh,
       children: [
         if (busy) const LinearProgressIndicator(key: ValueKey('sub-manage-busy'), minHeight: 3),
+        // Karta už není připojená (P13 FK1) — nahoře, ať ji nejde přehlédnout.
+        if (s.needsCard) IgnorePointer(ignoring: busy, child: SubNeedsCardCard(s: s)),
+        if (s.adminSuspended) const SubAdminSuspendedCard(),
         SubCard(
           key: const ValueKey('sub-manage-status'),
           highlight: s.isActive,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SubText.big(s.planName),
-            SubText.meta('${tr.tr('subStatus_${subStatusKey(s.status)}')} · ${s.number ?? ''}'),
+            SubText.meta(
+                '${tr.tr(s.adminSuspended ? 'subAdminSuspStatus' : 'subStatus_${subStatusKey(s.status)}')} · ${s.number ?? ''}'),
             const SizedBox(height: 8),
             SubRow(tr.tr('subPeriod'), '${subDate(s.startsAt)} – ${subDate(s.endsAt)}'),
             SubRow(

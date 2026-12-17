@@ -124,7 +124,7 @@ BEGIN
       'qty', 1, 'unit_price', 0));
     IF ROUND(v_base_rental, 2) <> 0 THEN
       v_items := v_items || jsonb_build_array(jsonb_build_object(
-        'description', 'Dny navíc nad limit tarifu (' || COALESCE(NEW.subscription_extra_days, 0) || ')',
+        'description', 'Dny navíc nad limit tarifu (' || GREATEST(COALESCE(NEW.subscription_extra_days, 0) - COALESCE(NEW.subscription_extra_waived, 0), 0) || ')',
         'qty', 1, 'unit_price', v_base_rental));
     END IF;
   ELSE

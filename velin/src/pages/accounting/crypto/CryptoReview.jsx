@@ -6,15 +6,19 @@ import { KIND, errorText, fmtCrypto, fmtCzk, fmtDateTime, reasonText, reqStatusO
 import { ExtLink, Notice, Pill, Spinner, TargetLink } from './cryptoUi'
 import CryptoNoteDialog from './CryptoNoteDialog'
 import CryptoPairDialog from './CryptoPairDialog'
+import CryptoFetchTx from './CryptoFetchTx'
+import CryptoRequestDetail from './CryptoRequestDetail'
 
 const card = { background: '#fff', border: '1px solid #d4e8e0', fontSize: 13 }
 
-// K vyřešení: požadavky review / failed (bez založené vratky) / přeplatky + nespárované převody.
+// K vyřešení: požadavky review / failed (bez založené vratky) / přeplatky + nespárované převody + dohledání převodu
+// podle ID transakce (když ho běžná synchronizace minula).
 export default function CryptoReview({ tick, notify, onChanged }) {
   const [data, setData] = useState(null)
   const [state, setState] = useState('loading')
   const [dlg, setDlg] = useState(null)
   const [pairTx, setPairTx] = useState(null)
+  const [openId, setOpenId] = useState(null) // detail jiné platby téhož cíle (odkaz z chybové hlášky)
   const seq = useRef(0)
   // nová rozhodnutí (přijmout z jiného důvodu, zpracovat znovu) jen když je server umí
   const [hard, setHard] = useState(false)
@@ -43,6 +47,11 @@ export default function CryptoReview({ tick, notify, onChanged }) {
       const isNew = action === 'accept_any' || action === 'retry'
       const r = isNew ? await resolveNew(q.id, action === 'retry' ? 'retry' : 'accept', note, ['review', 'failed'], action) : await resolveRequest(q.id, action, note)
       if (!r.ok && r.missing && isNew) { setDlg(null); notify('warn', 'Tuto akci server zatím neumí — bude dostupná po nasazení úprav krypto plateb. Zatím můžete platbu vrátit („Založit vratku“).'); load(); return { ok: true } }
+      // k témuž cíli čeká jiná platba s penězi → odkaz přímo na ni (nejdřív se musí rozhodnout o ní)
+      if (!r.ok && r.code === 'other_request_has_money' && r.data?.other_request_id) {
+        const other = r.data.other_request_id
+        return { ok: false, text: <>{errorText(r.code)} <button type="button" onClick={() => { setDlg(null); setOpenId(other) }} className="underline cursor-pointer" style={{ background: 'none', border: 'none', padding: 0, color: '#2563eb', fontWeight: 800 }}>Otevřít tu platbu ↗</button></> }
+      }
       if (!r.ok) return { ok: false, text: errorText(r.code) }
       if (isNew) {
         const p = await processRequest(q.id)
@@ -71,23 +80,25 @@ export default function CryptoReview({ tick, notify, onChanged }) {
   const reqs = data.requests
   return (
     <div>
+      <CryptoFetchTx onDone={() => { load(); onChanged() }} />
       <div className="mb-2 text-xs font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Platby k rozhodnutí ({reqs.length})</div>
       {reqs.length === 0 && <Notice>Žádná platba nečeká na rozhodnutí.</Notice>}
       {reqs.map(q => {
         const recv = Number(q.received_crypto) || 0
+        const pend = Number(q.pending_crypto) || 0 // viděno v síti, zatím nepotvrzeno (novější server)
         const over = q.followup === 'overpaid' && !q.followup_done_at
         return (
           <div key={q.id} className="p-3 mb-2 rounded-card" style={card}>
             <div className="flex flex-wrap items-center gap-2 mb-1"><Pill s={over && q.status === 'paid' ? { label: 'Přeplatek', color: '#b45309', bg: '#fef3c7' } : reqStatusOf(q.status)} /><b>{KIND[q.kind] || q.kind}</b> <TargetLink bookingId={q.booking_id} orderId={q.order_id} /></div>
-            <div>Očekáváno {fmtCrypto(q.amount_crypto, q.asset)} ({fmtCzk(q.amount_czk)}) · přijato <b>{fmtCrypto(recv, q.asset)}</b> · {fmtDateTime(q.created_at)}</div>
+            <div>Očekáváno {fmtCrypto(q.amount_crypto, q.asset)} ({fmtCzk(q.amount_czk)}) · přijato <b>{fmtCrypto(recv, q.asset)}</b>{pend > 0 ? <> · na cestě (zatím nepotvrzeno sítí) <b>{fmtCrypto(pend, q.asset)}</b></> : null} · {fmtDateTime(q.created_at)}</div>
             {(q.reason || over) && <div style={{ color: '#b45309', fontWeight: 700 }}>{over && q.status === 'paid' ? `Přeplatek ${fmtCrypto(recv - Number(q.amount_crypto), q.asset)} — rozhodněte o vrácení.` : reasonText(q.reason)}</div>}
             {(q.txids || []).map(t => <div key={t}><ExtLink href={txUrl(q.asset, t)}><span className="font-mono">{shortTx(t)}</span> ↗</ExtLink></div>)}
             <div className="flex flex-wrap gap-2 mt-2">
               {q.status === 'review' && q.reason === 'underpaid' && <Button small green onClick={() => act(q, 'accept')}>Přijmout nižší částku</Button>}
               {['review', 'failed'].includes(q.status) && recv > 0 && !(q.status === 'review' && q.reason === 'underpaid') && hard && reviewActionKnown('accept_any') && <Button small green onClick={() => act(q, 'accept_any')}>Přijmout platbu</Button>}
-              {['review', 'failed'].includes(q.status) && recv > 0 && hard && reviewActionKnown('retry') && <Button small onClick={() => act(q, 'retry')}>Zpracovat znovu</Button>}
+              {['review', 'failed'].includes(q.status) && recv + pend > 0 && hard && reviewActionKnown('retry') && <Button small onClick={() => act(q, 'retry')}>Zpracovat znovu</Button>}
               {['review', 'failed'].includes(q.status) && recv > 0 && <Button small onClick={() => act(q, 'refund')}>Založit vratku</Button>}
-              {q.status === 'review' && recv === 0 && <Button small onClick={() => act(q, 'dismiss')}>Zavřít bez peněz</Button>}
+              {q.status === 'review' && recv === 0 && pend === 0 && <Button small onClick={() => act(q, 'dismiss')}>Zavřít bez peněz</Button>}
               {over && <Button small onClick={() => act(q, 'followup_done')}>Přeplatek vyřízen</Button>}
             </div>
           </div>
@@ -109,7 +120,8 @@ export default function CryptoReview({ tick, notify, onChanged }) {
       ))}
 
       {dlg && <CryptoNoteDialog title={dlg.title} text={dlg.text} confirmLabel={dlg.label} required={dlg.required} danger={dlg.danger} onConfirm={dlg.run} onClose={() => setDlg(null)} />}
-      {pairTx && <CryptoPairDialog tx={pairTx} onClose={() => setPairTx(null)} onDone={done} />}
+      {pairTx && <CryptoPairDialog tx={pairTx} onClose={() => setPairTx(null)} onDone={done} onOpenRequest={(id) => { setPairTx(null); setOpenId(id) }} />}
+      {openId && <CryptoRequestDetail id={openId} onClose={() => { setOpenId(null); load() }} />}
     </div>
   )
 }

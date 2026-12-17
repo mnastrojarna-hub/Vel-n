@@ -87,6 +87,17 @@ Future<void> subSetNextPlan(BuildContext context, WidgetRef ref, String plan, {b
   r.success ? _done(context, ref) : subShowRefusal(context, r, onRetry: () => subSetNextPlan(context, ref, plan));
 }
 
+/// Je částka z `subscription_upgrade_quote` přesná? U předplatného na kartě
+/// (`via:'stripe', exact:false`) doplatek dopočítá Stripe — `amount` je jen
+/// odhad a `days_left` míří na konec celého období (P12c).
+bool subQuoteExact(SubResult q) => q.data['exact'] != false;
+
+/// Text potvrzení přechodu na vyšší tarif: přesná částka + zbývající dny,
+/// nebo „přibližně“ s odkazem na platební stránku (bez dnů).
+String subUpgradeBody(AppTranslations tr, SubResult q) => subQuoteExact(q)
+    ? tr.trArgs('subUpgradeText', {'price': Money.czk(q.numOf('amount')), 'days': q.numOf('days_left').toInt()})
+    : tr.trArgs('subUpgradeTextApprox', {'price': Money.czk(q.numOf('amount'))});
+
 /// Přechod na vyšší tarif (platí hned — P13 A3): náhled doplatku →
 /// kartou (Stripe) nebo kryptoměnou, i když předplatné běží na kartě.
 Future<void> subUpgrade(BuildContext context, WidgetRef ref, MySubscription s, SubPlan plan) async {
@@ -103,11 +114,11 @@ Future<void> subUpgrade(BuildContext context, WidgetRef ref, MySubscription s, S
   final ok = await _confirm(
     context,
     tr.trArgs('subUpgradeTitle', {'plan': name}),
-    tr.trArgs('subUpgradeText', {'price': Money.czk(amount), 'days': q.numOf('days_left').toInt()}),
+    subUpgradeBody(tr, q),
     tr.tr('subCheckoutPay'),
   );
   if (!ok || !context.mounted) return;
-  final c = await subPickMethod(context, ref, amount);
+  final c = await subPickMethod(context, ref, amount, approx: !subQuoteExact(q));
   if (c == null || !context.mounted) return;
   final r = await subOnce(
       ref, () => SubscriptionApi.upgrade(plan.code, method: c.method, asset: c.asset?.code, locale: tr.lang));
@@ -143,6 +154,45 @@ Future<void> subSwitchMonthly(BuildContext context, WidgetRef ref, MySubscriptio
   final r = await subOnce(ref, () => SubscriptionApi.switchMonthly(locale: tr.lang));
   if (r == null || !context.mounted) return;
   await subFinishCard(context, ref, r, onRetry: () => subSwitchMonthly(context, ref, s));
+}
+
+/// Kódy, při kterých server „Zadat kartu znovu“ (zatím) neumí nebo teď
+/// neodpovídá: starší edge (`unknown_action`, 404 = `unavailable`), výpadek.
+const _kRebindLater = {
+  'unknown_action', 'unavailable', 'invalid_input', 'invalid_json', 'internal_error', 'subscription_unavailable',
+};
+
+/// Odpověď `rebind_card` → co ukázat: `card_active` není chyba (null),
+/// jinak zamítnutí s důvodem a krokem dál (čistá funkce, testy).
+SubResult? subRebindRefusal(SubResult r) {
+  if (r.success || r.error == 'card_active') return null;
+  final e = r.error;
+  if (e == 'wrong_status') return const SubResult(success: false, error: 'rebind_wrong_status');
+  if (e == null || _kRebindLater.contains(e)) return const SubResult(success: false, error: 'rebind_later');
+  return r;
+}
+
+/// Karta měsíčního předplatného už není připojená (P13 FK1): zadat ji znovu
+/// na stránce Stripe (jako přechod na měsíční platbu). Po návratu do appky
+/// se stav načte ze serveru sám; `card_active` = karta už zase je → jen
+/// načíst znovu.
+Future<void> subRebindCard(BuildContext context, WidgetRef ref) async {
+  final tr = t(context);
+  final r = await subOnce(ref, () => SubscriptionApi.rebindCard(locale: tr.lang));
+  if (r == null || !context.mounted) return;
+  if (r.error == 'card_active') {
+    ref.invalidate(mySubscriptionProvider);
+    showMotoGoToast(context, icon: '✅', title: tr.tr('subCardActive'), message: tr.tr('subCardActiveNote'));
+    return;
+  }
+  final refusal = subRebindRefusal(r);
+  if (refusal != null) {
+    // Stav se mohl změnit (předplatné skončilo, platí se jinak) → načíst.
+    ref.invalidate(mySubscriptionProvider);
+    subShowRefusal(context, refusal, onRetry: () => subRebindCard(context, ref));
+    return;
+  }
+  await subFinishCard(context, ref, r, onRetry: () => subRebindCard(context, ref));
 }
 
 /// Odstoupení od smlouvy (prvních 14 dnů): náhled → číslo účtu (převod) → potvrzení.

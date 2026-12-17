@@ -180,6 +180,7 @@ ALTER TABLE public.bookings
   ADD COLUMN IF NOT EXISTS subscription_conflict     text,
   ADD COLUMN IF NOT EXISTS subscription_extra_days   integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS subscription_extra_paid   numeric(12,2) NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS subscription_extra_waived integer NOT NULL DEFAULT 0,   -- z dnů navíc odpuštěné obsluhou (neplatí se)
   ADD COLUMN IF NOT EXISTS delivery_km_rate          numeric(8,2),
   ADD COLUMN IF NOT EXISTS delivery_base_fee         numeric(10,2),
   ADD COLUMN IF NOT EXISTS delivery_origin_branch_id uuid REFERENCES public.branches(id),
@@ -197,6 +198,25 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 CREATE INDEX IF NOT EXISTS idx_shop_orders_subscription ON public.shop_orders (subscription_id) WHERE subscription_id IS NOT NULL;
 
+-- P13 (2026-12-14) + nálezy R1: přechod na měsíční platbu, ruční pozastavení, zastavení Stripe, obnova pozdní platbou,
+-- smazání účtu (user_id smí být NULL = anonymizované ukončené předplatné).
+ALTER TABLE public.subscriptions
+  ADD COLUMN IF NOT EXISTS next_pay_channel            text,          -- 'card' = další období se platí kartou (P13 B1, E1)
+  ADD COLUMN IF NOT EXISTS switch_bound_at             timestamptz,   -- karta pro měsíční platbu zadána (subscription_bind_card)
+  ADD COLUMN IF NOT EXISTS prev_stripe_subscription_id text,          -- Stripe předplatné před zadáním karty (pro návrat na roční)
+  ADD COLUMN IF NOT EXISTS stripe_customer_id          text,
+  ADD COLUMN IF NOT EXISTS admin_suspended             boolean NOT NULL DEFAULT false,  -- pozastavila obsluha (platba ho neobnoví)
+  ADD COLUMN IF NOT EXISTS renewal_stop_sent_at        timestamptz,   -- edge dostal renewal_stop (pro renewal_unstop)
+  ADD COLUMN IF NOT EXISTS revived_at                  timestamptz;   -- poslední obnova pozdní platbou (P13 C2)
+ALTER TABLE public.subscriptions ALTER COLUMN user_id DROP NOT NULL;
+DO $$ BEGIN
+  ALTER TABLE public.subscriptions ADD CONSTRAINT subscriptions_next_pay_channel_check
+    CHECK (next_pay_channel IS NULL OR next_pay_channel = 'card');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+ALTER TABLE public.subscription_refunds DROP CONSTRAINT IF EXISTS subscription_refunds_reason_check;
+ALTER TABLE public.subscription_refunds ADD CONSTRAINT subscription_refunds_reason_check
+  CHECK (reason IN ('withdrawal','admin','late_payment','duplicate','overpayment','renewal_unused'));
+
 -- Práva: čte jen admin Velínu (RLS), zákazník jen přes RPC; zápisy jen SECURITY DEFINER funkce.
 DO $$
 DECLARE t text;
@@ -209,6 +229,8 @@ BEGIN
     EXECUTE format('REVOKE ALL ON public.%I FROM anon', t);
     EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM authenticated', t);
     EXECUTE format('GRANT SELECT ON public.%I TO authenticated', t);
+    -- edge (service role) čte a u fronty událostí / vratek i zapisuje přímo (F-edge FE5, FE9)
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO service_role', t);
   END LOOP;
 END $$;
 REVOKE ALL ON SEQUENCE public.subscription_events_id_seq FROM anon, authenticated;
@@ -227,6 +249,7 @@ INSERT INTO public.app_settings (key, value) VALUES ('subscription', '{
   "late_cancel_hours": 48, "self_service_delivery": false, "cz_only": true,
   "renewal_notice_days": [30, 7], "renewal_charge_days_before": 3, "renewal_booking_days": 60,
   "next_possible_horizon_days": 90, "payment_in_progress_minutes": 10,
+  "switch_grace_days": 3, "overdue_grace_days": 3,
   "dunning": {"reminder_days": [0, 10, 30], "suspend_day": 30, "final_notice_day": 53, "accelerate_day": 60,
               "accelerated_due_days": 15, "cancel_booking_hours_before": 24},
   "economics": {}

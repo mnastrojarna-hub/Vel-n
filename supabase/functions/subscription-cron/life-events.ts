@@ -6,7 +6,7 @@ import { stopAllStripeSubs } from '../_shared/subscription/stripe-sync.ts'
 import { loadRefund, refundCardRow } from '../_shared/subscription/refund.ts'
 import { cleanupPending } from '../_shared/subscription/pending.ts'
 import { type H, lineOf, type Res, stripeSubs } from './ctx.ts'
-import { cryptoRefundFor } from './sync-events.ts'
+import { cryptoRefundFor, cryptoRefundHow } from './crypto-refund-sub.ts'
 
 export async function replaced(h: H, e: Row): Promise<Res> {
   await cleanupPending(h.sb, h.stripe, String(h.sub.id), String(e.type))
@@ -97,8 +97,7 @@ export async function withdrawn(h: H, d: Row): Promise<Res> {
     const res = await refundCardRow(h.sb, h.stripe, ref)
     if (res === 'failed') how = 'Vratku kartou se NEPODAŘILO provést — vraťte ručně ve Stripe a potvrďte ve Velínu'
   } else if (ref && ref.method === 'crypto') {
-    const c = await cryptoRefundFor(h, ref)
-    how = c ? 'Krypto vratka založena — zákazník dostal odkaz na zadání adresy (Finance → Krypto → Vratky)' : 'Krypto vratku se nepodařilo založit — vyřešte ručně'
+    how = cryptoRefundHow(await cryptoRefundFor(h, ref))
   }
   const method = String(ref?.method || h.sub.pay_channel)
   const res = await h.mail('subscription_withdrawn', { used_amount: fmtCzk(d.used_part ?? 0, h.lang), refund_amount: fmtCzk(d.refund ?? 0, h.lang),
@@ -109,22 +108,26 @@ export async function withdrawn(h: H, d: Row): Promise<Res> {
   return 'ok'
 }
 
+/** Událost `late_payment_refund` nese KAŽDOU vratku založenou SQL (odmítnutá platba, dvojí platba, přeplatek…). */
+const REFUND_SUBJECT: Record<string, string> = { overpayment: 'Přeplatek předplatného — vratka', duplicate: 'Dvojí platba předplatného — vratka',
+  renewal_unused: 'Zaplacené další období předplatného se nepoužilo — vratka' }
+
 export async function lateRefund(h: H, e: Row): Promise<Res> {
   const ref = await loadRefund(h.sb, ((e.data || {}) as Row).refund_id as string | null)
   if (!ref || !['pending', 'failed'].includes(String(ref.status))) return 'ok'
   if (ref.method === 'card') {
     // webhook vrací hned z konkrétního dokladu; když to nestihl, chvíli počkat a pak vrátit tady / obsluha
-    if (Date.now() - Date.parse(String(e.created_at)) < 15 * 60e3) return 'defer'
+    // (platbu objednávky kartou — závod souběžných objednávek, FK3 — nevrací nikdo jiný → hned)
+    if (!ref.order_id && Date.now() - Date.parse(String(e.created_at)) < 15 * 60e3) return 'defer'
     if (h.stripe) await refundCardRow(h.sb, h.stripe, ref)
     const again = await loadRefund(h.sb, String(ref.id))
     if (again?.status === 'sent') return 'ok'
   }
   let next = 'Vraťte ji a potvrďte ve Velínu → Předplatné → Vratky'
   if (ref.method === 'crypto') {
-    const c = await cryptoRefundFor(h, ref)
-    next = c ? 'Krypto vratka založena — zákazník dostal odkaz na zadání adresy (Finance → Krypto → Vratky)' : 'Krypto vratku se nepodařilo založit — vyřešte ručně'
+    next = cryptoRefundHow(await cryptoRefundFor(h, ref))
   }
-  await adminNotice('Platbu předplatného nešlo použít — vratka', [['Předplatné', String(h.sub.number)], ['Částka', fmtCzk(ref.amount)],
+  await adminNotice(REFUND_SUBJECT[String(ref.reason)] || 'Platbu předplatného nešlo použít — vratka', [['Předplatné', String(h.sub.number)], ['Částka', fmtCzk(ref.amount)],
     ['Způsob', String(ref.method)], ['Důvod', String(ref.note || ref.reason)], ['Co dál', next]])
   return 'ok'
 }

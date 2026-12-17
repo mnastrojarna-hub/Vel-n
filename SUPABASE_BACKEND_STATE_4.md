@@ -5,6 +5,12 @@
 
 ## 5. TRIGGERY
 
+### Platby kryptoměnou — zpevnění (2026-12-14, `20261214d1`)
+
+| Trigger | Tabulka | Popis |
+|---------|---------|-------|
+| `trg_crypto_req_review_stamp` | `crypto_payment_requests` | Při prvním přechodu do `review` zapíše `review_at` (od něj se počítá 48h držení rezervace a jednorázový e-mail obsluze). |
+
 ### „Přidat kus“ k výpůjčce výbavy (2026-12-04, `20261204a–c`)
 
 Beze změny definic. Doplnit k poznámce o stopách v `debug_log` (source `trg_booking_modified_email`): přidání kusu (`_gear_add_write`) používá stejnou stopu jako odebrání (`via:'gear_remove'`) s `op:'gear_add'`; po zápisu ji přejmenuje na akci `gear_post_queued` (`via:'gear_add'`).

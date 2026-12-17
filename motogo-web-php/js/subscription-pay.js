@@ -133,7 +133,17 @@
       S._paying = false;
       if (S.payDone(x, pick, btn)) return true;
       S.busy(btn, false);
-      if (x && x.success) { if (S.mgRender) S.mgRender(); return true; }
+      /* karta uložená u předplatného: edge strhl doklad Stripe hned (invoice_status) a vrací skutečně účtovanou částku */
+      if (x && x.success && x.via === 'stripe' && x.invoice_status && x.invoice_status !== 'paid') { S.payFail({ error: 'upgrade_not_charged' }, btn); return false; }
+      if (x && x.success) {
+        if (spec.action === 'upgrade' && x.invoice_status === 'paid' && S.mgSetNote) {
+          var q = x.quote || {}, pc = q.plan_code || spec.plan;
+          S.mgSetNote({ k: 'rt_up_paid', done: 'rt_up_done', p: { price: S.money(x.amount != null ? x.amount : q.amount), plan: q.plan_name || String(pc || '').toUpperCase() },
+            wait: function (m) { return !pc || m.plan_code === pc; } });
+        }
+        if (S.mgRender) S.mgRender();
+        return true;
+      }
       var c = S.code(x), purpose = spec.action === 'upgrade' ? 'upgrade' : spec.purpose;
       if (spec.subId && purpose && (FALLBACK.indexOf(c) >= 0 && (pick.method === 'card' || c === 'unavailable'))) {
         return S.orderAndPay(spec.subId, purpose, spec.plan || null, pick, btn);

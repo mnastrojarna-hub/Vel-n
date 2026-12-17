@@ -1,10 +1,10 @@
 // ===== subscription-cron/sync-events.ts — novinky P13: obnovení pozdní platbou, opětovné odeslání, přechod na
-// měsíční platbu, srovnání Stripe po platbě mimo Stripe (B5), krypto vratky (R2 nález 1) =====
+// měsíční platbu, srovnání Stripe po platbě mimo Stripe (B5) (krypto vratky: crypto-refund-sub.ts) =====
 import { addDays, annualOf, fmtCzk, fmtDate, type Row } from '../_shared/subscription/core.ts'
-import { adminNotice } from '../_shared/subscription/mail.ts'
+import { adminNotice, adminNoticeOnce } from '../_shared/subscription/mail.ts'
+import { CARD_LOST_SLUG, cardLostAlreadyMailed, cardLostKey, cardLostWanted, lostHow, paidUntilOf } from '../_shared/subscription/card-lost.ts'
 import { nextPeriodPrice, stopStripeSub, unscheduleEnd } from '../_shared/subscription/stripe.ts'
 import { deferCharges, plusYear, repriceNoProration, settleOutOfBand } from '../_shared/subscription/stripe-sync.ts'
-import { openCryptoRefund } from '../process-refund/crypto-refund.ts'
 import { type H, lineOf, type Res, stripeSubs } from './ctx.ts'
 
 export async function plans(h: H): Promise<Record<string, number>> {
@@ -14,31 +14,6 @@ export async function plans(h: H): Promise<Record<string, number>> {
     for (const p of (data || []) as Row[]) out[String(p.code)] = Number(p.monthly_price || 0)
   } catch { /* ignore */ }
   return out
-}
-
-/** Krypto vratka předplatného: existující cesta krypto vratek (crypto_refund_open + e-mail s odkazem `/vratka-krypto?t=`)
- *  nad objednávkou zaplacenou kryptem; id se zapíše do subscription_refunds.crypto_refund_id. null = nešlo založit. */
-export async function cryptoRefundFor(h: H, ref: Row): Promise<{ id: string } | null> {
-  if (ref.crypto_refund_id) return { id: String(ref.crypto_refund_id) }
-  const orders: string[] = []
-  for (const o of [ref.order_id, h.sub.order_id]) if (o && !orders.includes(String(o))) orders.push(String(o))
-  try {
-    const { data } = await h.sb.from('shop_orders').select('id, payment_method, confirmed_at').eq('subscription_id', h.sub.id).eq('payment_status', 'paid')
-      .order('confirmed_at', { ascending: false }).limit(10)
-    for (const o of (data || []) as Row[]) if (/crypto/i.test(String(o.payment_method || '')) && !orders.includes(String(o.id))) orders.push(String(o.id))
-  } catch { /* jen známé objednávky */ }
-  for (const orderId of orders) {
-    const r = await openCryptoRefund(h.sb, { orderId, amountCzk: Number(ref.amount || 0), email: String(h.profile?.email || '') || null,
-      customerId: String(h.sub.user_id || '') || null, targetLabel: `Předplatné ${String(h.sub.number || '')}` })
-    if (!r) continue
-    try { await h.sb.from('subscription_refunds').update({ crypto_refund_id: r.id }).eq('id', ref.id) } catch { /* vazbu doplní obsluha */ }
-    if (!r.mailed && !r.reused) {
-      await adminNotice('Krypto vratka předplatného: e-mail s odkazem na zadání adresy se nepodařilo odeslat', [['Předplatné', String(h.sub.number)],
-        ['Co dál', 'Finance → Krypto → Vratky: pošlete zákazníkovi odkaz znovu']])
-    }
-    return { id: r.id }
-  }
-  return null
 }
 
 /** Platba přišla JINAK než dokladem Stripe (převod, krypto, jednorázová karta, ručně) a běží kartové Stripe předplatné
@@ -109,4 +84,26 @@ export async function nextPlanSet(h: H): Promise<Res> {
     if (await repriceNoProration(h.stripe, String(s.id), { amount: price.amount, interval: 'month' }, `sub-nextplan-${s.id}-${price.amount}`) === 'error') return { error: 'stripe_reprice' }
   }
   return 'ok'
+}
+
+/** Vazba platební karty zanikla (Stripe předplatné zrušeno mimo MotoGo24) — e-mail zákazníkovi jednou (P13 F-K FK2).
+ *  Událost zapisuje SQL `subscription_card_lost` (`data.which`): `current` = karta běžícího období, `next_period` = karta
+ *  zadaná pro měsíční platbu dalšího období (stav se vrátil k roční platbě), `previous` = dosavadní Stripe předplatné
+ *  při už zadané nové kartě (zákazník nemá co dělat → bez e-mailu). */
+export async function cardLost(h: H, e: Row): Promise<Res> {
+  const d = (e.data || {}) as Row
+  const lost = String(d.stripe_subscription_id || d.stripe_subscription || '')
+  const which = String(d.which || 'current')
+  // obsluha: jednou na ztrátu (stejný klíč jako upozornění z webhooku)
+  await adminNoticeOnce(h.sb, String(h.sub.id), cardLostKey(lost || 'ev' + String(e.id)), 'Stripe předplatné bylo zrušeno mimo MotoGo24 — další platby kartou nepoběží',
+    [['Předplatné', String(h.sub.number)], ['Stripe', lost || '—'], ['Důvod', String(d.reason || 'external')],
+      ['Co dál', lostHow(which)]])
+  if (which === 'previous') return 'ok'
+  const running = ['active', 'suspended'].includes(String(h.sub.status))
+  if (which === 'next_period' ? !running || h.sub.next_pay_channel === 'card' : !cardLostWanted(h.sub)) return 'ok'
+  // karta už je zadaná znovu (rebind_card doběhl dřív než tato událost) → e-mail by mátl
+  const cur = String(h.sub.stripe_subscription_id || '')
+  if (which !== 'next_period' && h.sub.billing === 'monthly' && cur && lost && cur !== lost) return 'ok'
+  if (await cardLostAlreadyMailed(h.sb, String(h.sub.id), e.id, Date.now())) return 'ok'
+  return await h.mail(CARD_LOST_SLUG, { paid_until: fmtDate(paidUntilOf(h.sub), h.lang) })
 }

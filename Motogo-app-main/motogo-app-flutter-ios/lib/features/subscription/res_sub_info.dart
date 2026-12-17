@@ -8,8 +8,10 @@ class ResSubInfo {
   final double? listPrice;
   /// Konflikt po ukončení předplatného (`subscription_conflict`).
   final String? conflict;
-  /// Doplacené dny nad limit plánu.
+  /// Dny nad limit plánu — VŠECHNY (zaplacené + odpuštěné obsluhou).
   final int extraDays;
+  /// Kolik z nich obsluha odpustila (`subscription_extra_waived`).
+  final int extraWaived;
   final double extraPaid;
   /// Sazba dopravy předplatitele (Kč/km) a základ — zamčené na rezervaci.
   final double? deliveryKmRate;
@@ -20,6 +22,7 @@ class ResSubInfo {
     this.listPrice,
     this.conflict,
     this.extraDays = 0,
+    this.extraWaived = 0,
     this.extraPaid = 0,
     this.deliveryKmRate,
     this.deliveryBaseFee,
@@ -36,11 +39,15 @@ class ResSubInfo {
       listPrice: _d(j['subscription_list_price']),
       conflict: j['subscription_conflict'] as String?,
       extraDays: (j['subscription_extra_days'] as num?)?.toInt() ?? 0,
+      extraWaived: (j['subscription_extra_waived'] as num?)?.toInt() ?? 0,
       extraPaid: _d(j['subscription_extra_paid']) ?? 0,
       deliveryKmRate: rate,
       deliveryBaseFee: _d(j['delivery_base_fee']),
     );
   }
+
+  /// Skutečně DOPLACENÉ dny navíc (bez odpuštěných) — řádek v detailu rezervace.
+  int get extraPaidDays => extraDays > extraWaived ? extraDays - extraWaived : 0;
 
   /// Výpůjčka čerpaná z předplatného.
   bool get covered => subscriptionId != null;

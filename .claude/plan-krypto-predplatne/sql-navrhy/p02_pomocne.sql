@@ -3,22 +3,58 @@
 -- Vše interní (REVOKE od PUBLIC, anon, authenticated). Potřebuje p01.
 -- =============================================================================
 
--- Nastavení s výchozími hodnotami (chybějící klíč v app_settings.subscription = výchozí; dunning se slučuje zvlášť).
-CREATE OR REPLACE FUNCTION public._sub_cfg()
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  WITH d AS (SELECT '{"annual_discount_pct":8,"period_months":12,"pending_days":7,"withdrawal_days":14,
+-- Nastavení s výchozími hodnotami. NIKDY nevyhodí výjimku a vrací jen hodnoty správného typu (nález R1-12:
+-- špatně uložené nastavení nesmí shodit cron běžných rezervací): chybějící / špatný typ = výchozí hodnota,
+-- čísla (kromě annual_discount_pct) celá a nezáporná, pole = pole čísel. Neznámé klíče projdou beze změny.
+CREATE OR REPLACE FUNCTION public._sub_cfg_pick(p_key text, p_def jsonb, p_val jsonb)
+RETURNS jsonb LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE n numeric; a jsonb;
+BEGIN
+  IF p_val IS NULL OR jsonb_typeof(p_val) <> jsonb_typeof(p_def) THEN RETURN p_def; END IF;
+  IF jsonb_typeof(p_def) = 'number' THEN
+    n := (p_val #>> '{}')::numeric;
+    IF n < 0 OR n > 100000 THEN RETURN p_def; END IF;
+    RETURN CASE WHEN p_key = 'annual_discount_pct' THEN to_jsonb(LEAST(n, 100)) ELSE to_jsonb(round(n)::int) END;
+  ELSIF jsonb_typeof(p_def) = 'array' THEN
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_val) x WHERE jsonb_typeof(x) <> 'number') THEN RETURN p_def; END IF;
+    SELECT COALESCE(jsonb_agg(round((x #>> '{}')::numeric)::int), '[]'::jsonb) INTO a FROM jsonb_array_elements(p_val) x;
+    RETURN a;
+  END IF;
+  RETURN p_val;
+EXCEPTION WHEN OTHERS THEN RETURN p_def;
+END $$;
+
+CREATE OR REPLACE FUNCTION public._sub_cfg_defaults()
+RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
+  SELECT '{"annual_discount_pct":8,"period_months":12,"pending_days":7,"withdrawal_days":14,
     "late_cancel_hours":48,"self_service_delivery":false,"cz_only":true,"renewal_notice_days":[30,7],
     "renewal_charge_days_before":3,"renewal_booking_days":60,"next_possible_horizon_days":90,
-    "payment_in_progress_minutes":10,
+    "payment_in_progress_minutes":10,"switch_grace_days":3,"overdue_grace_days":3,
     "dunning":{"reminder_days":[0,10,30],"suspend_day":30,"final_notice_day":53,"accelerate_day":60,
-               "accelerated_due_days":15,"cancel_booking_hours_before":24}}'::jsonb AS v),
-       s AS (SELECT CASE WHEN jsonb_typeof(value) = 'object' THEN value ELSE '{}'::jsonb END AS v
-               FROM app_settings WHERE key = 'subscription')
-  SELECT d.v || COALESCE(s.v, '{}'::jsonb)
-         || jsonb_build_object('dunning', (d.v->'dunning') || COALESCE(CASE WHEN jsonb_typeof(s.v->'dunning') = 'object'
-                                                                            THEN s.v->'dunning' END, '{}'::jsonb))
-    FROM d LEFT JOIN s ON true
+               "accelerated_due_days":15,"cancel_booking_hours_before":24}}'::jsonb
 $$;
+
+CREATE OR REPLACE FUNCTION public._sub_cfg()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  d jsonb := public._sub_cfg_defaults();
+  s jsonb; r jsonb; dn jsonb; k text; v jsonb;
+BEGIN
+  SELECT value INTO s FROM app_settings WHERE key = 'subscription';
+  IF s IS NULL OR jsonb_typeof(s) <> 'object' THEN RETURN d; END IF;
+  r := s;
+  FOR k, v IN SELECT * FROM jsonb_each(d) LOOP
+    IF k = 'dunning' THEN CONTINUE; END IF;
+    r := jsonb_set(r, ARRAY[k], public._sub_cfg_pick(k, v, s->k));
+  END LOOP;
+  IF COALESCE((r->>'period_months')::int, 0) < 1 THEN r := jsonb_set(r, '{period_months}', '12'); END IF;
+  dn := CASE WHEN jsonb_typeof(s->'dunning') = 'object' THEN s->'dunning' ELSE '{}'::jsonb END;
+  FOR k, v IN SELECT * FROM jsonb_each(d->'dunning') LOOP
+    dn := jsonb_set(dn, ARRAY[k], public._sub_cfg_pick(k, v, dn->k));
+  END LOOP;
+  RETURN jsonb_set(r, '{dunning}', dn);
+EXCEPTION WHEN OTHERS THEN RETURN d;
+END $$;
 
 CREATE OR REPLACE FUNCTION public._sub_today()
 RETURNS date LANGUAGE sql STABLE AS $$ SELECT (now() AT TIME ZONE 'Europe/Prague')::date $$;
@@ -65,7 +101,25 @@ RETURNS void LANGUAGE sql AS $$ SELECT pg_advisory_xact_lock(hashtext('subscript
 CREATE OR REPLACE FUNCTION public._sub_rpc(p_on boolean)
 RETURNS void LANGUAGE sql AS $$ SELECT set_config('motogo.subscription_rpc', CASE WHEN p_on THEN '1' ELSE '' END, true)::text IS NOT NULL $$;
 
+-- Okamžité zavolání edge `subscription-cron` (pg_net odešle až po COMMITu) — nejvýš jednou za transakci,
+-- nikdy nevyhodí výjimku (nález R1-23). Hodinová úloha si volání potlačí a zavolá jednou na konci.
+CREATE OR REPLACE FUNCTION public._sub_kick(p_force boolean DEFAULT false)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_url text; v_key text;
+BEGIN
+  IF NOT p_force AND COALESCE(current_setting('motogo.sub_kick', true), '') = '1' THEN RETURN; END IF;
+  PERFORM set_config('motogo.sub_kick', '1', true);
+  SELECT value #>> '{}' INTO v_url FROM app_settings WHERE key = 'supabase_url';
+  SELECT value #>> '{}' INTO v_key FROM app_settings WHERE key = 'service_role_key';
+  IF COALESCE(v_url, '') = '' OR COALESCE(v_key, '') = '' THEN RETURN; END IF;
+  PERFORM net.http_post(url := v_url || '/functions/v1/subscription-cron',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_key),
+    body := '{}'::jsonb, timeout_milliseconds := 55000);
+EXCEPTION WHEN OTHERS THEN NULL;
+END $$;
+
 -- Událost (dedupe_key = krok, který smí proběhnout jen jednou). Vrací true, když vznikla.
+-- Událost pro edge (notify) hned probudí `subscription-cron` (_sub_kick).
 CREATE OR REPLACE FUNCTION public._sub_event(p_sub uuid, p_type text, p_data jsonb DEFAULT '{}'::jsonb,
   p_dedupe text DEFAULT NULL, p_notify boolean DEFAULT false, p_booking uuid DEFAULT NULL)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -74,6 +128,7 @@ BEGIN
   INSERT INTO subscription_events (subscription_id, booking_id, type, data, actor, dedupe_key, notify)
   VALUES (p_sub, p_booking, p_type, COALESCE(p_data, '{}'::jsonb), auth.uid(), p_dedupe, p_notify)
   ON CONFLICT (subscription_id, dedupe_key) DO NOTHING RETURNING id INTO v_id;
+  IF v_id IS NOT NULL AND p_notify THEN PERFORM public._sub_kick(); END IF;
   RETURN v_id IS NOT NULL;
 END $$;
 
@@ -99,7 +154,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public._sub_sd_enabled()
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  SELECT COALESCE((public._sub_cfg()->>'self_service_delivery')::boolean, false)
+  SELECT COALESCE(public._sub_cfg()->'self_service_delivery' = 'true'::jsonb, false)
 $$;
 
 -- P9b „SD“: samoobslužná pobočka motorky + přistavení + zapnutý vypínač části B (jinak vždy false = dnešní chování)
@@ -161,7 +216,8 @@ BEGIN
     '_sub_sales_active(uuid)','_sub_live(uuid)','_sub_lock(uuid)','_sub_rpc(boolean)',
     '_sub_event(uuid, text, jsonb, text, boolean, uuid)','_sub_sd_enabled()','_is_self_service_delivery(uuid)',
     '_sub_return_day(uuid)','_sub_ride_root(uuid)','_sub_cancel_booking(uuid, text)','_sub_today()',
-    '_sub_extra_delivery_side(text)','_sub_side_delivery(text, text)','_sub_in_cz(double precision, double precision)'] LOOP
+    '_sub_extra_delivery_side(text)','_sub_side_delivery(text, text)','_sub_in_cz(double precision, double precision)',
+    '_sub_cfg_pick(text, jsonb, jsonb)','_sub_kick(boolean)','_sub_cfg_defaults()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon, authenticated', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO service_role', f);
   END LOOP;

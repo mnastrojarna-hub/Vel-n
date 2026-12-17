@@ -10,7 +10,7 @@ import { Pill, Spinner, TargetLink, inputCls, inputStyle } from './cryptoUi'
 // Po spárování potvrdí cíl edge crypto-sync (akce process) stejnými rutinami jako automatika.
 // Umí-li to server (admin_crypto_pair_cross), jde převod připsat i platbě v JINÉ minci — server nejdřív vrátí
 // přepočet (nic neuloží) a obsluha ho musí výslovně potvrdit.
-export default function CryptoPairDialog({ tx, onClose, onDone }) {
+export default function CryptoPairDialog({ tx, onClose, onDone, onOpenRequest }) {
   const [rows, setRows] = useState(null)
   const [pick, setPick] = useState(null)
   const [accept, setAccept] = useState(false)
@@ -30,7 +30,8 @@ export default function CryptoPairDialog({ tx, onClose, onDone }) {
   }, [tx, other])
 
   const sel = rows?.find(r => r.id === pick)
-  const cross = !!sel && sel.asset !== tx.asset
+  // jiná mince než převod — nebo to tak vidí server (asset_mismatch s nabídkou přepočtu i mimo přepínač)
+  const cross = !!sel && (sel.asset !== tx.asset || !!quote)
   const lower = sel && !cross && Number(tx.amount) < Number(sel.amount_crypto)
   const lowerCross = cross && quote && Number(quote.credit_amount) < Number(sel.amount_crypto)
 
@@ -46,6 +47,16 @@ export default function CryptoPairDialog({ tx, onClose, onDone }) {
       return
     }
     const r = cross ? await pairCross(tx.id, sel.id, accept, note) : await pairTransaction(tx.id, sel.id, accept, note)
+    // server vidí převod v jiné minci než platbu → nic neuložil a nabízí přepočet: ukázat ho a nechat obsluhu potvrdit
+    if (!r.ok && !cross && r.code === 'asset_mismatch' && r.data?.confirm_with && r.data.credit_amount != null) { setBusy(false); setQuote(r.data); return }
+    if (!r.ok && r.code === 'other_request_has_money' && r.data?.other_request_id && onOpenRequest) {
+      const other = r.data.other_request_id
+      setBusy(false)
+      setErr(<>{errorText(r.code)} <button type="button" onClick={() => onOpenRequest(other)} className="underline cursor-pointer" style={{ background: 'none', border: 'none', padding: 0, color: '#2563eb', fontWeight: 800 }}>Otevřít tu platbu ↗</button></>)
+      return
+    }
+    // kurz mezi výpočtem a potvrzením zestárl → přepočet zahodit, obsluha ho po synchronizaci spočítá znovu
+    if (!r.ok && cross && r.code === 'rate_stale') { setBusy(false); setQuote(null); setErr(errorText(r.code)); return }
     if (!r.ok) { setBusy(false); setErr(errorText(r.code)); return }
     let text = 'Převod spárován.'
     if (r.data?.ready) {
@@ -53,7 +64,7 @@ export default function CryptoPairDialog({ tx, onClose, onDone }) {
       text = p.ok ? 'Převod spárován a platba potvrzena.' : p.missing
         ? 'Převod spárován — potvrzení provede automatická synchronizace (serverová část zatím nezná ruční spuštění).'
         : 'Převod spárován, ale potvrzení cíle selhalo — zkuste „Synchronizovat teď“.'
-    } else if (r.data?.status === 'review') text = 'Převod spárován — platba dál čeká na rozhodnutí (nižší částka).'
+    } else if (r.data?.status === 'review') text = 'Převod spárován — platba dál čeká na rozhodnutí v záložce K vyřešení.'
     else text = 'Převod spárován — čeká na dostatek potvrzení sítě.'
     setBusy(false)
     onDone(text)

@@ -218,6 +218,7 @@
 | `crypto_transactions` | **NEW 2026-12-14 (`20261214a–c`, schváleno majitelem 2026-12-14, APLIKUJE AUTO-DEPLOY po merge)** — každý příchozí převod (`asset`,`txid`,`idx` unikátní), `amount`, `confirmations`, `request_id`, `status` `new/matched/unmatched/ignored` (nespárované řeší obsluha). |
 | `crypto_rates` / `crypto_sync_state` | **NEW 2026-12-14 (`20261214a–c`, schváleno majitelem 2026-12-14, APLIKUJE AUTO-DEPLOY po merge)** — kurz Kč za minci (`fetched_at`; nabídka jen při kurzu ≤ `rate_max_age_minutes`) / jediný řádek stavu synchronizace (zámek `lease_until`, `cursors`, počty chyb, `*_alert_at`). |
 | `crypto_refunds` | **NEW 2026-12-14 (`20261214a–c`, schváleno majitelem 2026-12-14, APLIKUJE AUTO-DEPLOY po merge)** — ruční vratka ve stejné minci: `credit_note_id` (unikátní), `request_id`, `amount_czk`, `rate_czk` (kurz PŮVODNÍ platby), `amount_crypto` (dolů, strop = přijato − vráceno), `address`, `address_token` (odkaz pro zákazníka), `status` `awaiting_address/ready/sent/cancelled`, `due_at` (+`refund_days`), `sent_txid`. |
+| `crypto_request_log` | **NEW 2026-12-14 (`20261214d3`, zpevnění krypta, APLIKUJE AUTO-DEPLOY po merge)** — evidence zakládání požadavků na krypto platbu pro stropy (na minci za hodinu 60, na cíl za den 12, na IP / e-mail za hodinu 8 — `app_settings.crypto_payments.max_requests_*`); RLS zapnuté, klient nemá žádný přístup (jen `crypto_request_guard` / service_role). Změny ostatních `crypto_*` tabulek tímtéž zpevněním: STATE_2 (sloupce), STATE_5 (politika `crypto_wallets` jen superadmin, indexy). |
 
 ### CMS a nastavení
 

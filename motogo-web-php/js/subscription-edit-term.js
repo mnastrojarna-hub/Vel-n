@@ -103,7 +103,7 @@
         if (r.missing) return refuse({ error: 'unavailable' });
         if (!r.ok || x.success === false || x.error) return refuse(x);
         lastV = v; lastX = x;
-        var n = Number(x.extra_days) || 0, pay = Number(x.net_diff != null ? x.net_diff : x.net) || 0, ref = Number(x.refund_amount) || 0;
+        var n = Number(x.extra_payable_days != null ? x.extra_payable_days : x.extra_days) || 0, pay = Number(x.net_diff != null ? x.net_diff : x.net) || 0, ref = Number(x.refund_amount) || 0;
         var h = '';
         if (x.mode === 'split') h += '<p class="sub-note">' + S.esc(S.t('ed_swap_split', { date: S.date(x.b_start || v.swap) })) + '</p>';
         if (x.payment_required && pay > 0) {

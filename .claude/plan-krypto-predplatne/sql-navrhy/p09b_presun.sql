@@ -221,6 +221,7 @@ BEGIN
   -- 2026-08-22c: strop po posunu termínu — po posunu startu už nikdy 100 %
   v_percent := LEAST(v_percent, public._storno_cap_after_move(
     v_b.modification_history, v_b.original_start_date::date, v_b.start_date::date));
+  IF public._sub_free_cancel(v_b) THEN v_percent := 100; END IF;   -- PŘEDPLATNÉ (P13 A1): předplatitel = vždy 100 %
   v_refund_gross := ROUND(v_diff * v_percent / 100.0);
   -- 2026-10-23e: uloží se jen přiznaná late sleva (neproplacená část zisku late
   -- slevy = storno z té části rozdílu, kterou late sleva tvoří) — parita s jádrem
@@ -251,7 +252,7 @@ BEGIN
       'refund_ref', public._refund_tier_ref(v_b.start_date, LEAST(v_b.refund_pickup_time, v_b.pickup_time)),
       'discount_type', v_dtype, 'from_discount', v_b.discount_amount, 'to_discount', v_new_discount,
       'from_late_pickup', v_old_late, 'to_late_pickup', v_late_store, 'reason', p_reason
-    )
+    ) || CASE WHEN public._sub_free_cancel(v_b) THEN jsonb_build_object('free_cancel', true) ELSE '{}'::jsonb END   -- PŘEDPLATNÉ
   WHERE id = p_booking_id;
 
   -- 2026-08-04: dispatch VŽDY když je co vracet — process-refund si PI dohledá
