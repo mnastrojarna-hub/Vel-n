@@ -42,6 +42,10 @@ class SubPlan {
   final List<SubBranch> branches;
   final Map<String, dynamic> translations;
 
+  /// Klíče, které server u tarifu skutečně poslal (věta s chybějící
+  /// hodnotou se v textech vynechá — žádné výchozí číslo).
+  final Set<String> keys;
+
   const SubPlan({
     required this.code,
     required this.name,
@@ -58,7 +62,10 @@ class SubPlan {
     this.soldOut = false,
     this.branches = const [],
     this.translations = const {},
+    this.keys = const {},
   });
+
+  bool has(String key) => keys.contains(key);
 
   static SubPlan? fromJson(Object? raw) {
     final j = _map(raw);
@@ -80,6 +87,7 @@ class SubPlan {
       deliveryBaseFee: _num(j['delivery_base_fee']),
       soldOut: _bool(j['sold_out']),
       translations: _map(j['translations']),
+      keys: j.keys.toSet(),
       branches: [
         for (final b in (j['branches'] is List ? j['branches'] as List : const []))
           if (b is Map) SubBranch('${b['id']}', '${b['name'] ?? ''}', '${b['city'] ?? ''}', '${b['type'] ?? ''}'),
@@ -112,6 +120,9 @@ class SubOffer {
   final int renewalChargeDaysBefore;
   final int overdueGraceDays;
   final int switchGraceDays;
+
+  /// Klíče, které server v nabídce skutečně poslal ([has]).
+  final Set<String> keys;
   const SubOffer({
     this.salesOpen = false,
     this.annualDiscountPct = 8,
@@ -126,9 +137,13 @@ class SubOffer {
     this.renewalChargeDaysBefore = 3,
     this.overdueGraceDays = 3,
     this.switchGraceDays = 3,
+    this.keys = const {},
   });
 
   static const empty = SubOffer();
+
+  /// Hodnota [key] přišla ze serveru (ne výchozí z appky).
+  bool has(String key) => keys.contains(key);
 
   /// Poslední načtená nabídka (texty mimo obrazovku nabídky, např. hlášky
   /// odmítnutí); null = zatím nic → výchozí hodnoty.
@@ -152,6 +167,7 @@ class SubOffer {
       renewalChargeDaysBefore: _int(j['renewal_charge_days_before'], 3),
       overdueGraceDays: _int(j['overdue_grace_days'], 3),
       switchGraceDays: _int(j['switch_grace_days'], 3),
+      keys: j.keys.toSet(),
       plans: [
         for (final p in (j['plans'] is List ? j['plans'] as List : const []))
           if (SubPlan.fromJson(p) case final SubPlan plan) plan,
@@ -232,6 +248,10 @@ class MySubscription {
   final bool needsCard;
   /// Pozastaveno obsluhou (`admin_suspended`) — platbou se nerozběhne.
   final bool adminSuspended;
+
+  /// Nezaplacenou objednávku jde zrušit (server ji nabízí
+  /// `can_cancel_pending`; bez něj se tlačítko neukáže).
+  final bool canCancelPending;
   /// Poslední neběžící předplatné a co s ním jde udělat (`last{…}`).
   final SubLast? last;
 
@@ -285,6 +305,7 @@ class MySubscription {
     this.revivedAt,
     this.needsCard = false,
     this.adminSuspended = false,
+    this.canCancelPending = false,
     this.last,
   });
 
@@ -355,6 +376,7 @@ class MySubscription {
       revivedAt: _date(j['revived_at']),
       needsCard: j['needs_card'] == true,
       adminSuspended: j['admin_suspended'] == true,
+      canCancelPending: j['can_cancel_pending'] == true,
     );
   }
 

@@ -87,6 +87,11 @@ const _generatedTypeMap = {
   'vop': 'vop',
 };
 
+/// Typ dokumentu pro sekci smluv — i smlouva o předplatném (`subscription_contract`,
+/// `_monthly`/`_annual`), dodatek a smlouva o nájmu výbavy (vše `contract`).
+String? _generatedType(String? raw) =>
+    _generatedTypeMap[raw] ?? (contractKindKey(raw) != null ? 'contract' : null);
+
 Future<List<UserDocument>> _mergeGeneratedHistory(String userId, List<UserDocument> docs) async {
   final gen = await MotoGoSupabase.client
       .from('generated_documents')
@@ -144,13 +149,15 @@ Future<List<UserDocument>> _mergeGeneratedHistory(String userId, List<UserDocume
       // Typ/název podle dvojčete: sync trigger zařazuje VOP pod „contract“
       // s názvem „Dokument.pdf“; elektronický protokol má `_doc_name`.
       final tpl = templates[twin['template_id']];
-      final twinType = _generatedTypeMap[(twin['doc_type'] as String?) ?? (tpl?['type'] as String?)];
+      final twinRaw = (twin['doc_type'] as String?) ?? (tpl?['type'] as String?);
+      final twinType = _generatedType(twinRaw);
       out.add(UserDocument(
         id: d.id, type: twinType ?? d.type,
         fileName: (twin['doc_name'] as String?) ?? (tpl?['name'] as String?) ?? d.fileName,
         filePath: d.filePath,
         fileSize: d.fileSize, bookingId: d.bookingId, createdAt: d.createdAt,
         generatedDocId: twin['id'] as String,
+        kind: twinRaw,
       ));
     } else {
       out.add(d);
@@ -159,7 +166,7 @@ Future<List<UserDocument>> _mergeGeneratedHistory(String userId, List<UserDocume
   for (final r in rows) {
     final tpl = templates[r['template_id']];
     final rawType = (r['doc_type'] as String?) ?? (tpl?['type'] as String?);
-    final type = _generatedTypeMap[rawType];
+    final type = _generatedType(rawType);
     if (type == null) continue; // jiné typy (gdpr…) do sekce nepatří
     if (templateProtocol(r)) continue;
     final id = r['id'] as String;
@@ -172,6 +179,7 @@ Future<List<UserDocument>> _mergeGeneratedHistory(String userId, List<UserDocume
       bookingId: r['booking_id'] as String?,
       createdAt: DateTime.parse(r['created_at'] as String),
       generatedDocId: id,
+      kind: rawType,
     ));
   }
   return out;

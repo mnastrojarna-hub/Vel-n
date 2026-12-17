@@ -6,14 +6,18 @@ import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../../core/router.dart' show MotoGoBackNav;
 import '../auth/auth_provider.dart' show profileProvider;
+import '../../core/v2/icons/mg_icon.dart';
+import '../../core/v2/tokens/mg_colors.dart';
 import '../payment/crypto/crypto_provider.dart' show cryptoOffered;
+import 'sub_identity.dart';
 import 'sub_pay.dart';
 import 'sub_pay_methods.dart';
+import 'sub_premium.dart';
 import 'sub_ui.dart';
 import 'subscription_api.dart';
 import 'subscription_models.dart';
 import 'sub_terms_text.dart';
-import 'subscription_offer_screen.dart' show SubCheckoutArgs, subDaysLabel, subDeliveryLabel;
+import 'subscription_offer_screen.dart' show SubCheckoutArgs, kSubRecommendedPlan, subDaysLabel, subDeliveryLabel;
 import 'subscription_provider.dart';
 import 'subscription_routes.dart';
 
@@ -54,7 +58,15 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
     return p != null && p['date_of_birth'] == null;
   }
 
-  bool get _ready => _contract && (!_monthly || _recurring) && (!_needDob || _dob != null) && !_busy;
+  /// Smluvní strana (jméno, adresa, telefon, doklad, ŘP) jako u nájemní
+  /// smlouvy; profil se nenačetl = neblokujeme (údaje propíše server).
+  bool get _identityOk {
+    final p = ref.watch(profileProvider).valueOrNull;
+    return p == null || subIdentityProblems(p).isEmpty;
+  }
+
+  bool get _ready =>
+      _contract && (!_monthly || _recurring) && (!_needDob || _dob != null) && _identityOk && !_busy;
 
   Future<void> _pickDob() async {
     final now = DateTime.now();
@@ -177,6 +189,8 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
       dock: SubPrimaryButton(
         key: const ValueKey('sub-checkout-pay'),
         label: tr.tr('subCheckoutPay'),
+        price: Money.czk(_monthly ? plan.monthlyPrice : plan.annualPrice),
+        onDark: true,
         busy: _busy,
         onTap: _ready ? () => _pay(plan) : null,
       ),
@@ -184,9 +198,22 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
         SubCard(
           highlight: true,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SubText.title(name),
+            Row(children: [
+              const MgIcon(MgIcons.crown, size: 22, color: MgColors.routeGreen),
+              const SizedBox(width: 8),
+              Expanded(child: SubText.title(name)),
+              if (plan.code == kSubRecommendedPlan) SubBadge(tr.tr('subRecommended'), neon: true),
+            ]),
+            const SizedBox(height: 4),
             SubText.big(price),
-            const SizedBox(height: 8),
+            if (!_monthly && plan.annualSaving > 0) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SubBadge(tr.trArgs('subAnnualSaving', {'price': Money.czk(plan.annualSaving)}), caps: false),
+              ),
+            ],
+            const SizedBox(height: 12),
             SubChoice<String>(
               options: {
                 'monthly': tr.tr('subMonthly'),
@@ -198,11 +225,11 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
                 if (v == 'monthly') _method = 'card';
               }),
             ),
-            const SizedBox(height: 8),
-            SubRow(tr.tr('subParamMaxDays'), subDaysLabel(tr, plan.maxRentalDays)),
-            SubRow(tr.tr('subParamPause'), subDaysLabel(tr, plan.pauseDays)),
-            SubRow(tr.tr('subParamBranches'), tr.tr(subBranchesKey(plan.staffedBranches))),
-            SubRow(tr.tr('subParamDelivery'), subDeliveryLabel(tr, plan)),
+            const SizedBox(height: 10),
+            SubParamLine(icon: MgIcons.calendarCheck, label: tr.tr('subParamMaxDays'), value: subDaysLabel(tr, plan.maxRentalDays)),
+            SubParamLine(icon: MgIcons.pause, label: tr.tr('subParamPause'), value: subDaysLabel(tr, plan.pauseDays)),
+            SubParamLine(icon: MgIcons.pin, label: tr.tr('subParamBranches'), value: tr.tr(subBranchesKey(plan.staffedBranches))),
+            SubParamLine(icon: MgIcons.truck, label: tr.tr('subParamDelivery'), value: subDeliveryLabel(tr, plan)),
           ]),
         ),
         SubCard(
@@ -243,6 +270,8 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
               ),
             ]),
           ),
+        if (ref.watch(profileProvider).valueOrNull case final Map<String, dynamic> prof)
+          SubIdentityCard(profile: prof),
         if (_needDob)
           SubCard(
             key: const ValueKey('sub-dob'),

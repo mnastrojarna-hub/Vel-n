@@ -228,6 +228,22 @@ import 'translations_ext_75_sub5_pl.dart';
 import 'translations_ext_73_sub3_uk.dart';
 import 'translations_ext_74_sub4_uk.dart';
 import 'translations_ext_75_sub5_uk.dart';
+import 'translations_ext_76_sub6_cs.dart';
+import 'translations_ext_77_sub7_cs.dart';
+import 'translations_ext_76_sub6_en.dart';
+import 'translations_ext_77_sub7_en.dart';
+import 'translations_ext_76_sub6_de.dart';
+import 'translations_ext_77_sub7_de.dart';
+import 'translations_ext_76_sub6_es.dart';
+import 'translations_ext_77_sub7_es.dart';
+import 'translations_ext_76_sub6_fr.dart';
+import 'translations_ext_77_sub7_fr.dart';
+import 'translations_ext_76_sub6_nl.dart';
+import 'translations_ext_77_sub7_nl.dart';
+import 'translations_ext_76_sub6_pl.dart';
+import 'translations_ext_77_sub7_pl.dart';
+import 'translations_ext_76_sub6_uk.dart';
+import 'translations_ext_77_sub7_uk.dart';
 
 /// Deep-merges translation maps so all language keys are combined.
 final translations = _mergeAll([
@@ -462,6 +478,22 @@ final translations = _mergeAll([
   translationsExt75Sub5Nl,
   translationsExt75Sub5Pl,
   translationsExt75Sub5Uk,
+  translationsExt76Sub6Cs,
+  translationsExt77Sub7Cs,
+  translationsExt76Sub6En,
+  translationsExt77Sub7En,
+  translationsExt76Sub6De,
+  translationsExt77Sub7De,
+  translationsExt76Sub6Es,
+  translationsExt77Sub7Es,
+  translationsExt76Sub6Fr,
+  translationsExt77Sub7Fr,
+  translationsExt76Sub6Nl,
+  translationsExt77Sub7Nl,
+  translationsExt76Sub6Pl,
+  translationsExt77Sub7Pl,
+  translationsExt76Sub6Uk,
+  translationsExt77Sub7Uk,
 ]);
 
 Map<String, Map<String, String>> _mergeAll(

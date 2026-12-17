@@ -19,7 +19,7 @@ import 'product_card_parts_v2.dart';
 import 'shop_bag_button_v2.dart';
 import 'shop_screen_list_v2.dart';
 import 'shop_voucher_hero_v2.dart';
-import '../../subscription/subscription_home_entry.dart';
+import '../../subscription/sub_shop_tile.dart';
 
 export 'shop_bag_button_v2.dart';
 
@@ -121,8 +121,9 @@ class _ShopViewV2State extends State<ShopViewV2> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(MgSpace.gutter, MgSpace.s16, MgSpace.gutter, MgSpace.s12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              // MotoGo24 Předplatné (5.0.5) — nahoře, jen když je vstup povolený.
-              const SubHomeEntryV2(padding: EdgeInsets.only(bottom: MgSpace.s12)),
+              // Dvě hlavní položky e-shopu (majitel 2026-12-17): MotoGo24
+              // Předplatné (jen když je vstup povolený) a dárkový poukaz.
+              const SubShopTileV2(padding: EdgeInsets.only(bottom: MgSpace.s12)),
               ShopVoucherHeroV2(onVoucher: w.onVoucher),
               const SizedBox(height: MgSpace.s20),
               const Align(alignment: Alignment.centerLeft, child: MgEyebrowDark('MOTOGO SHOP')),

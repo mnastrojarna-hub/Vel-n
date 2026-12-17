@@ -13,6 +13,7 @@ import '../../../core/v2/tokens/mg_colors.dart';
 import '../../../core/v2/tokens/mg_space.dart';
 import '../../../core/v2/tokens/mg_type.dart';
 import '../../../core/v2/widgets/mg_buttons.dart';
+import '../../../core/v2/rank/rank_tokens.dart';
 import '../../../core/v2/widgets/mg_cta.dart';
 import '../../../core/v2/widgets/mg_icon_tile.dart';
 import '../../../core/v2/widgets/mg_word_fit.dart';
@@ -133,6 +134,7 @@ class CartViewV2 extends StatelessWidget {
         contextLine: Text(tr.trArgs('v2UxPsInCart', {'n': count})),
         child: MgCta(
           key: const ValueKey('cart-v2-checkout'),
+          rank: RankTokens.brand,
           label: tr.tr('v2UxPsToCheckout'),
           price: Money.czk(total).replaceAll(' ', '\u00A0'),
           onTap: onCheckout,

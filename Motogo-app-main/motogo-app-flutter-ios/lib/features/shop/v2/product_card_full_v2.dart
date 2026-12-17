@@ -10,6 +10,7 @@ import '../../../core/v2/motion/mg_motion.dart';
 import '../../../core/v2/tokens/mg_colors.dart';
 import '../../../core/v2/tokens/mg_type.dart';
 import '../../../core/v2/widgets/mg_back_v2.dart';
+import '../../../core/v2/rank/rank_tokens.dart';
 import '../../../core/v2/widgets/mg_cta.dart';
 import '../../../core/v2/widgets/mg_photo.dart';
 import '../../catalog/v2/bike_screen_card_parts_v2.dart' show BikeCaptionMeasure, BikeCardPriceBlock, BikeCardTag;
@@ -138,6 +139,7 @@ class _ProductCardFullV2State extends State<ProductCardFullV2> {
       Widget button(bool expand) => MgFabAvoid(
             child: MgCta(
               key: ValueKey('shop-v2-open-${p.id}'),
+              rank: RankTokens.brand,
               label: cta,
               onTap: widget.onOpen,
               size: MgCtaSize.sm48,

@@ -39,5 +39,14 @@ const Map<String, Map<String, String>> translationsExt75Sub5De = {
     'subPreRenewCardDays': 'Am Ende der Laufzeit verlängert sich das Abo automatisch und wir belasten deine Karte {chargeDays} vor Ende der Laufzeit, wenn du die Verlängerung nicht abschaltest.',
     'subPreRenewOtherDays': 'Vor Ende der Laufzeit erinnern wir dich an die Zahlung für die nächste Laufzeit — {notice} {noticeDays} vorher.',
     'subPauseLate': 'Stornierst du eine Abo-Miete weniger als {hours} Std. vor Beginn, zählt sie für die Pause, als hätte sie stattgefunden.',
+    // Smluvní strana při koupi a smlouvy v Dokumentech (2026-12-17).
+    'subIdTitle': 'Vertragspartei — deine Angaben',
+    'subIdHelp': 'Den Abo-Vertrag schließen wir auf deinen Namen, genau wie den Mietvertrag — mit denselben Angaben einschließlich Ausweis und Führerschein. Die Angaben werden in den Vertrag übernommen.',
+    'subIdMissing': 'Bitte ergänze diese Angaben für den Vertrag: {fields}.',
+    'subIdFix': 'Im Profil ergänzen',
+    'subIdEdit': 'Im Profil bearbeiten',
+    'docSubscriptionContract': 'Abo-Vertrag',
+    'docSubscriptionAmendment': 'Nachtrag zum Abo-Vertrag',
+    'docGearRentalContract': 'Mietvertrag für Ausrüstung',
   },
 };

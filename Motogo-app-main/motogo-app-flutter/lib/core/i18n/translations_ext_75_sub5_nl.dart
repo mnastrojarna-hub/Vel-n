@@ -39,5 +39,14 @@ const Map<String, Map<String, String>> translationsExt75Sub5Nl = {
     'subPreRenewCardDays': 'Aan het einde van de periode wordt het abonnement automatisch verlengd en schrijven we het bedrag {chargeDays} voor het einde van de periode af van je kaart, tenzij je de verlenging uitzet.',
     'subPreRenewOtherDays': 'Voor het einde van de periode herinneren we je aan de betaling voor de volgende periode — {notice} {noticeDays} van tevoren.',
     'subPauseLate': 'Annuleer je een abonnementshuur minder dan {hours} uur voor de start, dan telt die mee voor de pauze alsof hij heeft plaatsgevonden.',
+    // Smluvní strana při koupi a smlouvy v Dokumentech (2026-12-17).
+    'subIdTitle': 'Contractpartij — jouw gegevens',
+    'subIdHelp': 'Het abonnementscontract staat op jouw naam, net als het huurcontract — met dezelfde gegevens, inclusief identiteitsbewijs en rijbewijs. Deze gegevens komen in het contract.',
+    'subIdMissing': 'Vul deze gegevens voor het contract aan: {fields}.',
+    'subIdFix': 'Aanvullen in profiel',
+    'subIdEdit': 'Bewerken in profiel',
+    'docSubscriptionContract': 'Abonnementscontract',
+    'docSubscriptionAmendment': 'Aanvulling op het abonnementscontract',
+    'docGearRentalContract': 'Huurcontract voor uitrusting',
   },
 };

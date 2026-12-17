@@ -39,5 +39,14 @@ const Map<String, Map<String, String>> translationsExt75Sub5En = {
     'subPreRenewCardDays': 'At the end of the period the subscription renews automatically and we charge your card {chargeDays} before the period ends unless you turn renewal off.',
     'subPreRenewOtherDays': 'Before the period ends we will remind you to pay for the next period — {notice} {noticeDays} in advance.',
     'subPauseLate': 'If you cancel a subscription rental less than {hours} h before it starts, it counts towards the pause as if it had taken place.',
+    // Smluvní strana při koupi a smlouvy v Dokumentech (2026-12-17).
+    'subIdTitle': 'Contracting party — your details',
+    'subIdHelp': 'We make the subscription contract out in your name, just like the rental contract — with the same details, including your ID document and driving licence. These details go into the contract.',
+    'subIdMissing': 'Please complete these details for the contract: {fields}.',
+    'subIdFix': 'Complete in Profile',
+    'subIdEdit': 'Edit in Profile',
+    'docSubscriptionContract': 'Subscription contract',
+    'docSubscriptionAmendment': 'Amendment to the subscription contract',
+    'docGearRentalContract': 'Gear rental contract',
   },
 };

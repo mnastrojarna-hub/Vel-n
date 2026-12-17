@@ -39,5 +39,14 @@ const Map<String, Map<String, String>> translationsExt75Sub5Fr = {
     'subPreRenewCardDays': 'À la fin de la période, l’abonnement se renouvelle tout seul et nous débitons ta carte {chargeDays} avant la fin de la période si tu ne désactives pas le renouvellement.',
     'subPreRenewOtherDays': 'Avant la fin de la période, nous te rappellerons le paiement de la période suivante — {notice} {noticeDays} à l’avance.',
     'subPauseLate': 'Si tu annules une location de l’abonnement moins de {hours} h avant son début, elle compte pour la pause comme si elle avait eu lieu.',
+    // Smluvní strana při koupi a smlouvy v Dokumentech (2026-12-17).
+    'subIdTitle': 'Partie contractante — tes informations',
+    'subIdHelp': 'Le contrat d’abonnement est établi à ton nom, comme le contrat de location — avec les mêmes informations, y compris ta pièce d’identité et ton permis de conduire. Ces informations figurent dans le contrat.',
+    'subIdMissing': 'Complète ces informations pour le contrat : {fields}.',
+    'subIdFix': 'Compléter dans le profil',
+    'subIdEdit': 'Modifier dans le profil',
+    'docSubscriptionContract': 'Contrat d’abonnement',
+    'docSubscriptionAmendment': 'Avenant au contrat d’abonnement',
+    'docGearRentalContract': 'Contrat de location d’équipement',
   },
 };

@@ -11,6 +11,7 @@ import '../../../core/v2/tokens/mg_format.dart';
 import '../../../core/v2/tokens/mg_space.dart';
 import '../../../core/v2/tokens/mg_type.dart';
 import '../../../core/v2/widgets/mg_choice_card.dart';
+import '../../../core/v2/rank/rank_tokens.dart';
 import '../../../core/v2/widgets/mg_cta.dart';
 import '../../../core/v2/widgets/mg_inputs.dart';
 import '../../../core/v2/widgets/mg_segmented.dart';
@@ -171,6 +172,7 @@ class VoucherViewV2 extends StatelessWidget {
             : null,
         child: MgCta(
           key: const ValueKey('voucher-v2-buy'),
+          rank: RankTokens.brand,
           label: tr.tr('buyVoucherBtn'),
           price: blocked ? null : Money.czk(total).replaceAll(' ', '\u00A0'),
           leadingIcon: MgIcons.gift,
