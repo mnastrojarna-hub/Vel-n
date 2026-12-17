@@ -4,7 +4,7 @@ import Button from '../../components/ui/Button'
 import { supabase } from '../../lib/supabase'
 import { Notice, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
 import { changeBooking } from './subscriptionApi'
-import { errText, fmtKc, fmtDate } from './subscriptionFormat'
+import { errText, extraDaysText, fmtKc, fmtDate } from './subscriptionFormat'
 import { useCancelTerms, cancelTermsLabel } from './CancelTerms'
 
 // Úprava výpůjčky z předplatného obsluhou (P11a 3.8, admin_subscription_change_booking): termín, motorka, čas vyzvednutí.
@@ -75,7 +75,7 @@ export default function SubBookingChangeModal({ booking, onClose, onSaved, onPla
         {quote && (
           <div className="p-3 rounded-card text-sm space-y-0.5" style={{ background: '#f1faf7', color: '#1a2e22' }}>
             <div><strong>Náhled:</strong> nová cena rezervace {fmtKc(quote.new_total)}{quote.list_price != null ? ` (běžná cena ${fmtKc(quote.list_price)})` : ''}</div>
-            {Number(quote.extra_days) > 0 && <div>Dny navíc nad limit tarifu: {quote.extra_days} · {fmtKc(quote.extra_price)}</div>}
+            {Number(quote.extra_days) > 0 && <div data-sub-extra-days>Nad limit tarifu: {extraDaysText(quote.extra_days, quote.extra_waived)}{quote.extra_payable_days != null ? ` · k úhradě ${quote.extra_payable_days}` : ''} · {fmtKc(quote.extra_price)}</div>}
             {Number(quote.net_diff) !== 0 && quote.net_diff != null && <div>Rozdíl: {fmtKc(quote.net_diff)}</div>}
             {Number(quote.refund_amount) > 0 && <div>Vratka zákazníkovi: {fmtKc(quote.refund_amount)}{terms ? ` (${cancelTermsLabel(terms)})` : quote.free_cancel ? ' (předplatitel — storno 100 %)' : quote.storno_pct != null ? ` (storno ${quote.storno_pct} %)` : ''}</div>}
             {quote.payment_required && <div className="font-bold" style={{ color: '#b45309' }}>Změna vyžaduje doplatek{Number(quote.net_diff ?? quote.net) > 0 ? ` ${fmtKc(quote.net_diff ?? quote.net)}` : ''} — zákazník ho zaplatí v úpravě rezervace (web / appka); obsluha změnu s doplatkem neuloží bez platby.</div>}

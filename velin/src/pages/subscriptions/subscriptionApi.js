@@ -42,14 +42,28 @@ export const listSubscriptions = () => safe(() => supabase.from('subscriptions')
 
 export const getSubscription = (id) => safe(() => supabase.from('subscriptions').select(`*, ${PROFILE}`).eq('id', id).maybeSingle())
 
+// Sloupec `subscription_extra_waived` (dny navíc prominuté obsluhou) přibyl až s doplňkem SQL — dokud v databázi není,
+// čte se seznam bez něj (jedno zjištění za sezení), nic nespadne.
+const BOOKING_COLS = 'id, status, payment_status, start_date, end_date, total_price, subscription_list_price, subscription_conflict, subscription_pause_counts, subscription_extra_days'
+let waivedCol = null
+async function subBookings(id) {
+  const q = (cols) => safe(() => supabase.from('bookings').select(`${cols}, motorcycles!moto_id(model, spz)`).eq('subscription_id', id).order('start_date', { ascending: false }))
+  if (waivedCol !== false) {
+    const r = await q(`${BOOKING_COLS}, subscription_extra_waived`)
+    if (r.ok) { waivedCol = true; return r }
+    if (!r.missing) return r
+    waivedCol = false
+  }
+  return q(BOOKING_COLS)
+}
+
 export async function loadSubscriptionDetail(id) {
   const [pay, ev, debts, refunds, bookings] = await Promise.all([
     safe(() => supabase.from('subscription_payments').select('*').eq('subscription_id', id).order('created_at', { ascending: false })),
     safe(() => supabase.from('subscription_events').select('*').eq('subscription_id', id).order('created_at', { ascending: false }).limit(300)),
     safe(() => supabase.from('subscription_debts').select('*').eq('subscription_id', id).order('created_at', { ascending: false })),
     safe(() => supabase.from('subscription_refunds').select('*').eq('subscription_id', id).order('created_at', { ascending: false })),
-    safe(() => supabase.from('bookings').select('id, status, payment_status, start_date, end_date, total_price, subscription_list_price, subscription_conflict, subscription_pause_counts, subscription_extra_days, motorcycles!moto_id(model, spz)')
-      .eq('subscription_id', id).order('start_date', { ascending: false })),
+    subBookings(id),
   ])
   return {
     payments: pay.ok ? pay.data || [] : [], events: ev.ok ? ev.data || [] : [], debts: debts.ok ? debts.data || [] : [],
@@ -76,6 +90,22 @@ export async function loadSettings() {
 }
 
 /** Živé předplatné zákazníka (karta v detailu zákazníka, volba v nové rezervaci). */
+/**
+ * Brání předplatné smazání účtu? (zrcadlo `_sub_blocks_account_delete`: běžící předplatné, otevřená pohledávka nebo
+ * nevyplacená vratka.) Bez tabulek předplatného / při chybě čtení → false (rozhodne server v delete_customer_account).
+ */
+export const ACCOUNT_DELETE_BLOCKED = 'Zákazník má běžící předplatné, otevřenou pohledávku nebo nevyplacenou vratku z předplatného — účet smazat nejde. Nejdřív to vyřešte v sekci Předplatné (ukončit předplatné, uhradit / odepsat pohledávku, vyřídit vratku).'
+export async function subscriptionBlocksDelete(userId) {
+  const subs = await safe(() => supabase.from('subscriptions').select('id, status').eq('user_id', userId).limit(50))
+  if (!subs.ok || !(subs.data || []).length) return false
+  if (subs.data.some(s => ['active', 'suspended', 'defaulted'].includes(s.status))) return true
+  const ids = subs.data.map(s => s.id)
+  const [d, r] = await Promise.all([
+    safe(() => supabase.from('subscription_debts').select('id').in('subscription_id', ids).eq('status', 'open').limit(1)),
+    safe(() => supabase.from('subscription_refunds').select('id').in('subscription_id', ids).in('status', ['pending', 'failed']).limit(1)),
+  ])
+  return (d.ok && (d.data || []).length > 0) || (r.ok && (r.data || []).length > 0)
+}
 export const customerSubscriptions = (userId) => safe(() => supabase.from('subscriptions')
   .select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(10))
 
@@ -116,10 +146,23 @@ export const applyToBooking = (bookingId) => act('apply_to_booking', 'apply_subs
 // ── Druhá vlna (P13 C3, B2) — každé volání umí odpověď „RPC chybí“ ({ missing:true }) ─────────────────────────
 /** Roční ↔ měsíční platba dalšího období → { next_billing, needs_card } (needs_card = zákazník dostal e-mail s odkazem na kartu). */
 export const setBilling = (id, billing, note) => act('set_billing', 'admin_subscription_set_billing', { p_id: id, p_billing: billing, p_note: note })
-/** Označit jako zaplacené: what = 'debt:<uuid>' | 'renewal' | 'installment' | 'purchase'; method = cash | bank | card | crypto. */
-export const markPaid = (id, what, amount, method, note) => act('mark_paid', 'admin_subscription_mark_paid', {
-  p_id: id, p_what: what, p_amount: Number(amount), p_method: method, p_note: note,
-})
+/**
+ * Označit jako zaplacené: what = 'debt:<uuid>' | 'renewal' | 'installment' | 'purchase'; method = cash | bank | card | crypto.
+ * `key` = náhodný klíč JEDNOHO otevřeného dialogu (opakování téhož dialogu ho posílá znovu → server zápis nezdvojí).
+ * Bez klíče by server klíč odvodil z předplatného, druhu, částky, způsobu a dne — a druhou skutečnou stejnou platbu
+ * téhož dne by ohlásil jako už zapsanou.
+ */
+export async function markPaid(id, what, amount, method, note, key = null) {
+  const name = 'admin_subscription_mark_paid'
+  const args = { p_id: id, p_what: what, p_amount: Number(amount), p_method: method, p_note: note }
+  if (!key) return act('mark_paid', name, args)
+  if (missingRpc.has(name)) return { ok: false, missing: true, code: 'missing' }
+  const r = await safe(() => debugAction('subscription.mark_paid', 'Předplatné', () => supabase.rpc(name, { ...args, p_key: key }), args))
+  // „chybí“ může znamenat i podobu funkce bez parametru p_key → stejné volání bez klíče (to teprve rozhodne, zda RPC je)
+  return r.missing ? act('mark_paid', name, args) : r
+}
+/** Náhodný klíč zápisu platby — generuje se jednou při otevření dialogu. */
+export const newPayKey = () => 'velin:' + (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`)
 /** Poslat znovu: what = 'contract' | 'confirmation' | 'payment_request' (server jen zapíše událost, e-mail odešle subscription-cron). */
 export const resend = (id, what) => act('resend_' + what, 'admin_subscription_resend', { p_id: id, p_what: what })
 /** Nová rezervace z předplatného bez mezistavu „čekající nezaplacená“ → { booking_id, overridden[] }. */

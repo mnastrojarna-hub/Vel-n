@@ -19,8 +19,8 @@ export default function RefundsDueBanner({ onOpen }) {
   useEffect(() => {
     if (!key) return undefined
     let on = true
-    supabase.from('bookings').select('id, customer_name, profiles(full_name)').in('id', key.split(','))
-      .then(({ data }) => { if (on) setNames(Object.fromEntries((data || []).map(b => [b.id, b.customer_name || b.profiles?.full_name || '']))) }, () => {})
+    supabase.from('bookings').select('id, profiles(full_name)').in('id', key.split(','))   // bookings nemá customer_name
+      .then(({ data }) => { if (on) setNames(Object.fromEntries((data || []).map(b => [b.id, b.profiles?.full_name || '']))) }, () => {})
     return () => { on = false }
   }, [key])
 
@@ -41,7 +41,7 @@ export default function RefundsDueBanner({ onOpen }) {
             style={{ background: '#fff', padding: '6px 10px', fontSize: 13, color: '#1a2e22' }}>
             <button onClick={() => onOpen(r.booking_id ? `/rezervace/${r.booking_id}` : r.kind === 'subscription' ? `/predplatne?tab=Vratky&id=${r.subscription_id}` : (r.kind === 'manual_crypto' || r.method === 'crypto') ? cryptoLink('refunds') : '/finance')} className="font-extrabold underline cursor-pointer border-none p-0 max-lg:py-1.5"
               style={{ background: 'none', color: '#b91c1c' }}>
-              {r.booking_id ? (names[r.booking_id] || `Rezervace #${String(r.booking_id).slice(-8).toUpperCase()}`) : r.kind === 'subscription' ? 'Předplatné' : `Objednávka #${String(r.order_id).slice(-8).toUpperCase()}`}
+              {r.booking_id ? (names[r.booking_id] || `Rezervace #${String(r.booking_id).slice(-8).toUpperCase()}`) : (r.kind === 'subscription' || r.subscription_refund_id) ? 'Předplatné' : `Objednávka #${String(r.order_id).slice(-8).toUpperCase()}`}
             </button>
             {refundAmountText(r) && <span className="font-bold">{refundAmountText(r)}</span>}
             <span style={{ color: '#6b8c7a' }}>· {refundKindText(r)}</span>

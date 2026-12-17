@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import Button from '../../components/ui/Button'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import { Pill, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
-import { STATUS, statusOf, BILLING, CHANNEL, fmtDate, fmtKc } from './subscriptionFormat'
+import { STATUS, statusOf, BILLING, CHANNEL, lbl, needsCard, NEEDS_CARD_TEXT, fmtDate, fmtKc } from './subscriptionFormat'
 import SubCreateModal from './SubCreateModal'
 
 // Předplatitelé: tabulka s filtry (stav, tarif, platba, hledání) → detail (?id=). Ruční založení přes admin RPC.
@@ -51,8 +51,9 @@ export default function SubList({ rows, onOpen, onChanged }) {
               <TD mono>{s.number}</TD>
               <TD bold>{s.profiles?.full_name || '—'}<div className="text-xs font-normal" style={{ color: '#6b8c7a' }}>{s.profiles?.email || ''}</div></TD>
               <TD>{s.plan_name}</TD>
-              <TD><Pill s={statusOf(s.status)} />{s.overdue_since && <div className="text-xs font-bold" style={{ color: '#b91c1c' }}>po splatnosti od {fmtDate(s.overdue_since)}</div>}</TD>
-              <TD>{BILLING[s.billing] || s.billing} · {CHANNEL[s.pay_channel] || s.pay_channel}</TD>
+              <TD><Pill s={statusOf(s.status)} />{s.overdue_since && <div className="text-xs font-bold" style={{ color: '#b91c1c' }}>po splatnosti od {fmtDate(s.overdue_since)}</div>}
+                {needsCard(s) && <div className="text-xs font-bold" data-sub-needs-card style={{ color: '#b91c1c' }}>{NEEDS_CARD_TEXT.toLowerCase()}</div>}</TD>
+              <TD>{lbl(BILLING, s.billing)} · {lbl(CHANNEL, s.pay_channel)}</TD>
               <TD>{s.starts_at ? `${fmtDate(s.starts_at)} – ${fmtDate(s.ends_at)}` : '—'}{s.period_no > 1 ? ` (${s.period_no}. rok)` : ''}</TD>
               <TD>{fmtDate(s.paid_until)}</TD>
               <TD>{fmtKc(s.monthly_price)}/měs.</TD>

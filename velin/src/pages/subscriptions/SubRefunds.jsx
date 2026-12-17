@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import { Notice, Spinner, CopyBtn } from '../accounting/crypto/cryptoUi'
 import { listRefunds } from './subscriptionApi'
-import { REFUND_REASON, REFUND_STATUS, CHANNEL, errText, fmtDT, fmtKc } from './subscriptionFormat'
+import { REFUND_REASON, REFUND_STATUS, METHOD, lbl, errText, fmtDT, fmtKc } from './subscriptionFormat'
 import { RefundActions } from './SubRowActions'
 import { cryptoLink } from '../../lib/financeLinks'
 import SubCryptoRefund from './SubCryptoRefund'
@@ -42,12 +42,12 @@ export default function SubRefunds({ onOpen, tick }) {
               <tr key={r.id} style={{ borderBottom: '1px solid #d4e8e0', background: overdue ? '#fee2e2' : undefined }}>
                 <TD mono><button onClick={() => onOpen(r.subscription_id)} className="cursor-pointer border-none p-0 font-extrabold underline" style={{ background: 'none', color: '#2563eb' }}>{s.number || '—'}</button></TD>
                 <TD bold>{s.profiles?.full_name || '—'}<div className="text-xs font-normal" style={{ color: '#6b8c7a' }}>{s.profiles?.email}</div></TD>
-                <TD>{REFUND_REASON[r.reason] || r.reason}</TD>
+                <TD>{lbl(REFUND_REASON, r.reason, 'Jiný důvod')}{r.note ? <div className="text-xs" style={{ color: '#6b8c7a' }}>{r.note}</div> : null}</TD>
                 <TD bold>{fmtKc(r.amount)}</TD>
-                <TD>{CHANNEL[r.method] || r.method}{r.bank_account ? <div className="flex items-center gap-1 font-mono text-xs">{r.bank_account}<CopyBtn value={r.bank_account} /></div> : null}
+                <TD>{lbl(METHOD, r.method, 'Jiný způsob')}{r.bank_account ? <div className="flex items-center gap-1 font-mono text-xs">{r.bank_account}<CopyBtn value={r.bank_account} /></div> : null}
                   <SubCryptoRefund refund={r} />
                   {r.method === 'bank' && !r.bank_account && <div className="text-xs font-bold" style={{ color: '#b45309' }}>číslo účtu chybí — vyžádejte od zákazníka</div>}</TD>
-                <TD>{REFUND_STATUS[r.status] || r.status}{r.sent_at ? ` ${fmtDT(r.sent_at)}` : ''}{overdue ? <div className="text-xs font-bold" style={{ color: '#b91c1c' }}>po lhůtě</div> : null}</TD>
+                <TD>{lbl(REFUND_STATUS, r.status, 'Jiný stav')}{r.sent_at ? ` ${fmtDT(r.sent_at)}` : ''}{overdue ? <div className="text-xs font-bold" style={{ color: '#b91c1c' }}>po lhůtě</div> : null}</TD>
                 <TD>{fmtDT(r.created_at)}</TD>
                 <TD><RefundActions refund={r} onChanged={() => setOwn(x => x + 1)} /></TD>
               </tr>

@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react'
 import { customerSubscriptions, applyToBooking, createSubBooking, rpcMissing, CREATE_BOOKING_RPC } from './subscriptionApi'
 import { useSubscriptionState } from './subscriptionProbe'
-import { errText, OVERRIDABLE, ruleLabel } from './subscriptionFormat'
+import { errText, OVERRIDABLE, ruleLabel, extraDaysText, fmtKc, fmtDate } from './subscriptionFormat'
+import { MANUAL_PAYMENT_METHODS } from '../booking/bookingConstants'
 
 // Nová rezervace ve Velínu (P3 §3, P13 C3): u předplatitele volba „Čerpat z předplatného“.
 // S druhou vlnou SQL ji zakládá jedno volání admin_create_subscription_booking (žádný mezistav „čekající nezaplacená“,
 // žádný e-mail o nezaplacené rezervaci); pravidla tarifu lze VĚDOMĚ přebít s povinnou poznámkou — dostupnost motorky
-// a stav předplatného přebít nejde. Chybí-li RPC, použije se dosavadní cesta (rezervace pending/unpaid →
+// a stav předplatného přebít nejde. Placené přistavení: server rezervaci nezaloží, dokud obsluha nepotvrdí, že zákazník
+// poplatek zaplatil (`p_fields.delivery_paid` + způsob úhrady) — potvrzení se nabídne až po takové odpovědi. Chybí-li RPC, použije se dosavadní cesta (rezervace pending/unpaid →
 // apply_subscription_to_booking) a přebití se nenabízí. Bez SQL / bez aktivního předplatného se nic nezobrazí.
 export default function SubBookingOption({ customer, value, onChange, opts = null, onOpts = null }) {
   const { available } = useSubscriptionState()
@@ -50,6 +52,23 @@ export default function SubBookingOption({ customer, value, onChange, opts = nul
           )}
         </div>
       )}
+      {value && onOpts && o.deliveryDue != null && (
+        <div className="mt-2 pt-2" data-sub-delivery-paid style={{ borderTop: '1px solid #ddd6fe' }}>
+          <label className="flex items-start gap-2 text-sm font-bold cursor-pointer" style={{ color: '#0f1a14' }}>
+            <input type="checkbox" checked={!!o.deliveryPaid} onChange={e => onOpts({ ...o, deliveryPaid: e.target.checked })} style={{ marginTop: 3 }} />
+            <span>Zákazník poplatek za přistavení {fmtKc(o.deliveryDue)} ZAPLATIL — rezervaci rovnou potvrdit (bez potvrzení se nezaloží)</span>
+          </label>
+          {o.deliveryPaid && (
+            <div className="mt-2">
+              <label className="block text-xs font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Jak zaplatil</label>
+              <select value={o.deliveryMethod || 'cash'} onChange={e => onOpts({ ...o, deliveryMethod: e.target.value })}
+                className="w-full rounded-btn text-sm outline-none" style={{ padding: '8px 12px', background: '#fff', border: '1px solid #d4e8e0' }}>
+                {MANUAL_PAYMENT_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -62,19 +81,29 @@ export async function applySubscriptionToNewBooking(bookingId) {
 
 /**
  * Nová cesta (P13 C3): jedno volání serveru. Vrací
- *  { ok:true, bookingId, overridden: [text…] } · { ok:false, text, canOverride } · { missing:true } (RPC není → dosavadní cesta).
+ *  { ok:true, bookingId, overridden: [text…], total, conditionalUntil } · { ok:false, text, canOverride, deliveryDue } ·
+ *  { missing:true } (RPC není → dosavadní cesta). Při odmítnutí server nic neuložil (`saved:false`).
+ *  `deliveryPaid` + `paymentMethod` = obsluha potvrdila, že zákazník poplatek za přistavení zaplatil.
  */
-export async function createSubscriptionBooking({ userId, motoId, start, end, pickupTime, notes, override, note }) {
+export async function createSubscriptionBooking({ userId, motoId, start, end, pickupTime, notes, override, note, deliveryPaid = false, paymentMethod = 'cash' }) {
   if (override && !String(note || '').trim()) return { ok: false, text: 'Při přebití pravidel tarifu je poznámka (důvod) povinná.' }
   const r = await createSubBooking({
     user: userId, moto: motoId, start, end, override, note: String(note || '').trim(),
-    fields: { pickup_time: pickupTime || null, notes: notes || null },
+    fields: { pickup_time: pickupTime || null, notes: notes || null, ...(deliveryPaid ? { delivery_paid: true, payment_method: paymentMethod || 'cash' } : {}) },
   })
   if (r.missing) return { missing: true }
   if (!r.ok) {
+    if (r.code === 'delivery_payment_required') {
+      return { ok: false, deliveryDue: Number(r.data?.amount) || 0, text: errText(r) + ' Pokud ho zákazník zaplatil, potvrďte to níže u volby předplatného a rezervaci založte znovu.' }
+    }
     const can = !override && OVERRIDABLE.includes(r.code)
     return { ok: false, canOverride: can, text: errText(r) + (can ? ' Pravidlo tarifu můžete vědomě přebít — zaškrtněte „Vědomě přebít pravidla tarifu“ a doplňte důvod.' : '') }
   }
   const ov = Array.isArray(r.data?.overridden) ? r.data.overridden : []
-  return { ok: true, bookingId: r.data?.booking_id || null, overridden: ov.map(ruleLabel) }
+  return {
+    ok: true, bookingId: r.data?.booking_id || null, overridden: ov.map(ruleLabel), total: Number(r.data?.total) || 0,
+    // výpůjčka přesahuje zaplacené období → platí jen při obnovení předplatného
+    conditionalUntil: r.data?.conditional === true ? fmtDate(r.data?.conditional_until) : null,
+    extraDays: extraDaysText(r.data?.extra_days, r.data?.extra_waived),   // dny nad limit tarifu (při přebití prominuté)
+  }
 }

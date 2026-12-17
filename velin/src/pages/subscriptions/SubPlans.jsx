@@ -4,6 +4,7 @@ import Button from '../../components/ui/Button'
 import { Notice, Spinner, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
 import { listPlans, savePlan } from './subscriptionApi'
 import { errText, fmtKc } from './subscriptionFormat'
+import { checkNumber } from './subscriptionRules'
 
 // Tarify (subscription_plans) — admin_subscription_save_plan. Změna ceníku platí jen pro NOVÁ a obnovená předplatná
 // (každé předplatné má vlastní kopii parametrů). Ceny bez DPH (firma není plátce).
@@ -14,12 +15,7 @@ const FIELDS = [
   ['delivery_base_fee', 'Základ dopravy Kč (prázdné = běžný)', 'number'], ['sort_order', 'Pořadí', 'number'],
 ]
 const NULLABLE = ['max_active_count', 'delivery_base_fee']
-// Stejná omezení jako v databázi (subscription_plans CHECK) — ověřují se PŘED uložením, ať obsluha nikdy neuvidí
-// syrovou chybu databáze (R2 nález 13). [min, max, celé číslo]
-const RULES = {
-  monthly_price: [0.01, 1000000, false], max_rental_days: [1, 60, true], pause_days: [0, 120, true], max_future_bookings: [1, 20, true],
-  max_active_count: [0, 100000, true], delivery_km_rate: [0, 100000, false], delivery_base_fee: [0, 1000000, false], sort_order: [-100000, 100000, true],
-}
+// rozsahy čísel (stejné jako CHECK v databázi) jsou v subscriptionRules.js — sdílí je „Upravit předplatné“
 const LABEL = Object.fromEntries(FIELDS.map(([k, l]) => [k, l.replace(/ \(.*$/, '')]))
 
 /** Ověření formuláře tarifu → { fields } nebo { error } (česká věta s názvem pole). */
@@ -32,12 +28,9 @@ export function validatePlan(f) {
       return { error: `Vyplňte pole „${LABEL[k]}“ — je povinné.` }
     }
     if (type !== 'number') { if (v.length > 60) return { error: `Pole „${LABEL[k]}“ je příliš dlouhé (nejvýš 60 znaků).` }; fields[k] = v; continue }
-    const n = Number(v.replace(',', '.'))
-    const [min, max, int] = RULES[k]
-    if (!Number.isFinite(n)) return { error: `Pole „${LABEL[k]}“ musí být číslo.` }
-    if (int && !Number.isInteger(n)) return { error: `Pole „${LABEL[k]}“ musí být celé číslo.` }
-    if (n < min || n > max) return { error: k === 'monthly_price' ? 'Cena za měsíc musí být větší než 0.' : `Pole „${LABEL[k]}“ musí být v rozmezí ${min}–${max}.` }
-    fields[k] = n
+    const c = checkNumber(k, v, LABEL[k])
+    if (c.error) return { error: c.error }
+    fields[k] = c.value
   }
   let tr
   try { tr = JSON.parse(f.translations || '{}') } catch { return { error: 'Překlady nejsou platný JSON.' } }

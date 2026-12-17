@@ -5,7 +5,8 @@ import { fmtDate } from './subscriptionFormat'
 
 // Dashboard (P6 §5, P11b 6.4): co u předplatného čeká na obsluhu — chybí podpis protokolu (přistavení ze samoobsluhy
 // aktivované noční pojistkou), kolize výpůjčky po pozdním vrácení, předplatná po splatnosti / pozastavená / zesplatněná.
-// Bez nasazeného SQL nic (žádný dotaz). Zmizí až vyřízením.
+// Bez nasazeného SQL nic (žádný dotaz). Zmizí až vyřízením. Jméno zákazníka = profiles(full_name) — bookings sloupec
+// customer_name nemá (ten je jen na objednávkách e-shopu).
 export default function SubAlertsBanner({ onOpen }) {
   const { available } = useSubscriptionState()
   const [items, setItems] = useState([])
@@ -15,17 +16,17 @@ export default function SubAlertsBanner({ onOpen }) {
     let on = true
     const load = async () => {
       const [sig, conf, subs] = await Promise.all([
-        supabase.from('bookings').select('id, customer_name, start_date').eq('status', 'active')
+        supabase.from('bookings').select('id, start_date, profiles(full_name)').eq('status', 'active')
           .not('handover_prefilled_at', 'is', null).is('handover_protocol_filled_at', null).limit(20),
-        supabase.from('bookings').select('id, customer_name, start_date, subscription_conflict').not('subscription_conflict', 'is', null)
+        supabase.from('bookings').select('id, start_date, subscription_conflict, profiles(full_name)').not('subscription_conflict', 'is', null)
           .in('status', ['pending', 'reserved']).limit(20),
         supabase.from('subscriptions').select('id, number, status, overdue_since, profiles(full_name)')
           .or('status.eq.suspended,status.eq.defaulted,overdue_since.not.is.null').in('status', ['active', 'suspended', 'defaulted']).limit(30),
       ])
       if (!on) return
       const out = []
-      for (const b of sig.data || []) out.push({ key: 'sig' + b.id, to: `/rezervace/${b.id}`, who: b.customer_name || `#${String(b.id).slice(-8).toUpperCase()}`, text: `chybí podpis předávacího protokolu (od ${fmtDate(b.start_date)})` })
-      for (const b of conf.data || []) out.push({ key: 'c' + b.id, to: `/rezervace/${b.id}`, who: b.customer_name || `#${String(b.id).slice(-8).toUpperCase()}`, text: `výpůjčka z předplatného ${fmtDate(b.start_date)} koliduje s pauzou` })
+      for (const b of sig.data || []) out.push({ key: 'sig' + b.id, to: `/rezervace/${b.id}`, who: b.profiles?.full_name || `#${String(b.id).slice(-8).toUpperCase()}`, text: `chybí podpis předávacího protokolu (od ${fmtDate(b.start_date)})` })
+      for (const b of conf.data || []) out.push({ key: 'c' + b.id, to: `/rezervace/${b.id}`, who: b.profiles?.full_name || `#${String(b.id).slice(-8).toUpperCase()}`, text: `výpůjčka z předplatného ${fmtDate(b.start_date)} koliduje s pauzou` })
       for (const s of subs.data || []) {
         const t = s.status === 'defaulted' ? 'zesplatněno — pohledávka' : s.status === 'suspended' ? 'pozastaveno (neplacení)' : `po splatnosti od ${fmtDate(s.overdue_since)}`
         out.push({ key: 's' + s.id, to: `/predplatne?id=${s.id}`, who: s.profiles?.full_name || s.number, text: `předplatné ${s.number}: ${t}` })

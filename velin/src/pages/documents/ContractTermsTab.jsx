@@ -11,7 +11,7 @@ import { TR_LANGS, useSourceHashes, pickLangs, runDocTranslation, translateAllRo
 import TranslationStatusChips from './TranslationStatusChips'
 import { convertPdfToHtml } from '../../lib/pdfImport'
 import { useSubscriptionState } from '../subscriptions/subscriptionProbe'
-import { SUB_VARIANT_TYPES, isSubTemplate, fillSampleVars, SampleToggle, TemplateVarsHelp } from './subscriptionTemplates'
+import { SUB_VARIANT_TYPES, SUB_TEMPLATE_VARS, isSubTemplate, fillSampleVars, SampleToggle, TemplateVarsHelp } from './subscriptionTemplates'
 
 const BASE_CONTRACT_TYPES = [
   { type: 'vop', label: 'Obchodní podmínky (VOP)', icon: '📜', description: 'Všeobecné obchodní podmínky pro pronájem motocyklů' },
@@ -76,22 +76,10 @@ const TEMPLATE_VARS = {
     'customer_name', 'customer_address', 'customer_email', 'today',
     'company_name', 'company_address', 'company_ico', 'company_dic',
   ],
-  subscription_contract: [
-    'subscription_number', 'customer_name', 'customer_birth_date', 'customer_address', 'customer_email', 'customer_phone',
-    'plan_name', 'max_rental_days', 'pause_days', 'max_future_bookings', 'price_monthly', 'price_period', 'annual_discount_pct',
-    'billing_label', 'branches_label', 'delivery_km_rate', 'contract_date', 'consent_at', 'contract_place',
-  ],
-  subscription_amendment: [
-    'subscription_number', 'customer_name', 'plan_name', 'max_rental_days', 'pause_days', 'max_future_bookings',
-    'price_monthly', 'delivery_km_rate', 'branches_label', 'contract_date',
-  ],
-  rental_contract_subscription_note: [
-    'sub_plan_name', 'sub_number', 'sub_covered_days', 'sub_extra_days', 'sub_extra_price', 'delivery_fee', 'extras_price', 'total_price',
-  ],
+  // smlouva o předplatném, dodatek, rámeček v nájemní smlouvě (+ znění podle platby) — seznamy přesně podle toho,
+  // co dosazuje edge (subscriptionTemplates.jsx)
+  ...SUB_TEMPLATE_VARS,
 }
-
-// znění podle platby (…_annual / …_monthly) má stejné proměnné jako společná smlouva o předplatném
-for (const v of SUB_VARIANT_TYPES) TEMPLATE_VARS[v.type] = TEMPLATE_VARS.subscription_contract
 
 export default function ContractTermsTab() {
   // + smlouva / dodatek předplatného, jen když je SQL předplatného nasazené
@@ -441,7 +429,7 @@ function EditContractModal({ template, onClose, onSaved }) {
           />
         </div>
 
-        {isSub && <TemplateVarsHelp vars={vars} content={content} />}
+        {isSub && <TemplateVarsHelp vars={vars} content={content} type={template.type} />}
 
         <div className="flex items-center gap-2 text-sm" style={{ color: '#1a2e22' }}>
           <span>Délka: {content.length} znaků</span>

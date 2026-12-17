@@ -1,0 +1,108 @@
+// Chybové kódy serveru (RPC předplatného — P12c, sql-navrhy p03–p12c) → česká věta pro obsluhu.
+// Syrový kód se obsluze nikdy neukáže sám: neznámý kód dostane obecnou větu a kód jen v závorce pro dohledání.
+import { fmtDate, fmtKc } from './subscriptionFmt'
+import { ERR_BOOKING } from './subscriptionErrorsBooking'
+
+const NO_CARD = 'Předplatné nemá kartu u platební brány — kartu zadává zákazník sám (web / appka).'
+const ERR = {
+  forbidden: 'Nedostatečná oprávnění.', not_authorized: 'Nedostatečná oprávnění.', not_owner: 'Rezervace nepatří tomuto zákazníkovi.',
+  not_found: 'Nenalezeno.', wrong_status: 'V tomto stavu akci nelze provést.', unauthenticated: 'Přihlášení vypršelo — přihlaste se znovu.',
+  no_card_subscription: NO_CARD, stripe_subscription_missing: NO_CARD,
+  no_stripe_customer: 'Zákazník zatím nemá u platební brány uloženou kartu — zadá ji sám (web / appka).',
+  payment_required: 'Změna vyžaduje doplatek — není uložená; zákazník ho zaplatí v úpravě rezervace (web / appka).',
+  internal_error: 'Na serveru nastala chyba — zkuste to za chvíli znovu.', server_error: 'Na serveru nastala chyba — zkuste to za chvíli znovu.',
+  subscription_unavailable: 'Předplatné není na serveru dostupné.', invalid_input: 'Neplatné údaje.', missing_inputs: 'Chybí povinné údaje.',
+  plan_unavailable: 'Tarif není k dispozici.', plan_gone: 'Tarif už není v nabídce.', not_upgrade: 'Vybraný tarif není vyšší než současný.',
+  note_required: 'Poznámka (důvod) je povinná.', confirm_required: 'Akce se dotkne budoucích výpůjček — je potřeba ji výslovně potvrdit.',
+  blocked: 'Zákazník je zablokovaný.', dob_required: 'Zákazník nemá vyplněné datum narození.', underage: 'Zákazníkovi není 18 let.',
+  monthly_card_only: 'Měsíční platba jde jen kartou.', sales_closed: 'Prodej předplatného je vypnutý (CMS → Feature flags).',
+  already_subscribed: 'Zákazník už má živé předplatné.', other_subscription: 'Zákazník má mezitím jiné živé předplatné.', sold_out: 'Tarif je vyprodaný (strop počtu).',
+  no_debt: 'Není co doplatit.', nothing_to_pay: 'Není co platit — zákazník nemá otevřenou platbu ani dluh.', use_card: 'Tuto platbu jde provést jen kartou.',
+  sub_payment_overdue: 'Předplatné má neuhrazenou platbu.', not_subscription: 'Rezervace není z předplatného.',
+  sub_none: 'Zákazník nemá aktivní předplatné.', sub_pending: 'Předplatné čeká na zaplacení.', sub_ended: 'Předplatné už není aktivní.',
+  sub_not_started: 'Čerpání ještě nezačalo', sub_outside_validity: 'Termín přesahuje platnost předplatného',
+  sub_moto_unavailable: 'Motorka není v termínu volná.', sub_license: 'Zákazník nemá potřebné řidičské oprávnění',
+  license_insufficient: 'Zákazník nemá potřebné řidičské oprávnění.', sub_branch: 'Pobočka motorky není v tarifu.',
+  sub_too_long: 'Výpůjčka je delší, než tarif dovoluje', sub_max_future: 'Zákazník už má maximální počet budoucích výpůjček z předplatného.',
+  sub_pause: 'Nedodržená pauza mezi výpůjčkami', sub_pause_between: 'Nedodržená pauza mezi výpůjčkami', invalid_range: 'Neplatný termín.',
+  ...ERR_BOOKING,
+  network: 'Spojení selhalo — zkuste to znovu.', missing: 'Tato akce bude dostupná po nasazení aktualizace databáze předplatného.',
+  not_annual: 'Předplatné se neplatí ročně.', not_monthly: 'Předplatné se neplatí měsíčně — splátku zapsat nejde.',
+  already_monthly: 'Další období už je nastavené na měsíční platbu kartou.', already_annual: 'Další období už je nastavené na roční platbu.',
+  already: 'Už je to tak nastavené.', already_started: 'Čerpání už začalo.', early_start_blocked: 'Okamžité čerpání teď zapnout nejde.',
+  auto_renew_off: 'Automatické obnovení je vypnuté — obnovení zaplatit nejde.', withdrawn: 'Zákazník od smlouvy odstoupil.',
+  cancelled_by_staff: 'Předplatné ukončila / pozastavila obsluha.', withdrawal_expired: 'Lhůta pro odstoupení už uplynula.',
+  sub_not_revived: 'Ukončené předplatné touto platbou obnovit nejde', apply_failed: 'Platbu se nepodařilo zpracovat — zkuste to znovu.',
+  amount_too_low: 'Částka nestačí ani na jednu splátku.', already_rejected: 'Tato platba už byla dříve odmítnuta a zařazena k vrácení.',
+  duplicate: 'Tato platba už je zapsaná (dvojí platba).', renewal_already_paid: 'Obnovení je už zaplacené.',
+  sub_two_steps: 'Změnu termínu a místa proveďte ve dvou krocích.', sub_no_payment_needed: 'U výpůjčky z předplatného se nic nedoplácí.',
+  not_active: 'Předplatné není aktivní.', not_pending: 'Předplatné nečeká na první platbu.',
+  amount_required: 'Zadejte částku.', paid_mismatch: 'Částka nesouhlasí s tím, co má být zaplaceno.', amount_mismatch: 'Částka nesouhlasí s tím, co má být zaplaceno.',
+  debt_not_found: 'Pohledávka nenalezena nebo už není otevřená.', invalid_method: 'Neplatný způsob úhrady.', invalid_what: 'Neplatný druh platby.',
+  nothing_to_resend: 'Není co poslat (např. žádná otevřená platba).', no_contract: 'Smlouva ještě nebyla vystavena.',
+  rate_limited: 'Stejný e-mail byl odeslán před chvílí — zkuste to později.',
+  overlap: 'Zákazník má v termínu jinou rezervaci.', customer_overlap: 'Zákazník má v termínu jinou rezervaci.',
+  booking_rejected: 'Rezervaci nejde založit', delivery_payment_required: 'Rezervace má placené přistavení',
+  bank_account_required: 'Pro vratku převodem je potřeba číslo účtu zákazníka.', crypto_refund_not_found: 'Krypto vratka nenalezena.',
+  already_linked: 'Tato krypto vratka už patří k jiné vratce předplatného.',
+  active_bookings: 'Zákazník má aktivní nebo čekající rezervace — nejdřív je stornujte.',
+  active_subscription: 'Zákazník má běžící předplatné, otevřenou pohledávku nebo nevyplacenou vratku z předplatného — nejdřív to vyřešte v sekci Předplatné (ukončit předplatné, uhradit / odepsat pohledávku, vyřídit vratku).',
+  upgrade_amount_mismatch: 'Doplatek za vyšší tarif nesouhlasí s vypočtenou částkou.',
+  not_in_conflict: 'Výpůjčka není v kolizi s pravidly předplatného.', cancel_failed: 'Výpůjčku se nepodařilo zrušit — zkuste to znovu.',
+  error: 'Akce se nezdařila',
+}
+
+/** Proč ukončené předplatné nejde pozdní platbou obnovit (`data.code` u `sub_not_revived`, _sub_revive_block). */
+export const REVIVE_BLOCK = {
+  blocked: 'zákazník je zablokovaný', withdrawn: 'zákazník od smlouvy odstoupil', cancelled_by_staff: 'předplatné ukončila nebo pozastavila obsluha',
+  auto_renew_off: 'zákazník si sám vypnul obnovení', other_subscription: 'zákazník už má jiné živé předplatné',
+  plan_gone: 'tarif už není v nabídce', sales_closed: 'prodej předplatného je vypnutý',
+}
+/** Pole tarifu / předplatného v odpovědi `invalid_input` (`field`) a v časové ose (`admin_update.fields`). */
+export const FIELD = {
+  plan_code: 'tarif', name: 'název', monthly_price: 'cena za měsíc', max_rental_days: 'max. délka výpůjčky', pause_days: 'pauza mezi výpůjčkami',
+  max_future_bookings: 'max. budoucích výpůjček', max_active_count: 'strop počtu předplatných', delivery_km_rate: 'doprava Kč/km',
+  delivery_base_fee: 'základ dopravy', staffed_branches: 'pobočky s obsluhou', ends_at: 'platí do', usable_from: 'čerpat od',
+  auto_renew: 'automatické obnovení', sort_order: 'pořadí', is_active: 'v nabídce', translations: 'překlady',
+}
+const FIELD_REASON = {
+  required: 'je povinné', not_a_number: 'musí být číslo', not_an_integer: 'musí být celé číslo', not_a_boolean: 'musí být ano / ne',
+  not_a_date: 'musí být platné datum', out_of_range: 'je mimo povolený rozsah',
+}
+
+/** Kódy pravidel tarifu, která smí obsluha vědomě přebít (dostupnost motorky a stav předplatného ne). */
+export const OVERRIDABLE = ['sub_pause', 'sub_pause_between', 'sub_too_long', 'sub_max_future', 'sub_branch', 'sub_not_started', 'sub_outside_validity']
+/** Popis přebitého pravidla z odpovědi serveru (řetězec = kód, nebo { code, params }). */
+export function ruleLabel(x) {
+  if (x && typeof x === 'object') return errText({ code: x.code || x.rule, data: { params: x.params || {} } })
+  return errText({ code: String(x) })
+}
+
+/** Server nic nezapsal (`saved:false` — vše se vrátilo zpět)? */
+export const notSaved = (r) => r?.data?.saved === false
+
+/** Text chyby z odpovědi API ({code, data}) včetně parametrů pravidel. */
+export function errText(r) {
+  const code = r?.missing ? 'missing' : r?.lost ? 'network' : (r?.code || r?.error || 'error')
+  const d = r?.data || {}
+  const p = d.params || r?.params || {}
+  // neznámý kód / hláška databáze: česká věta + původní text v závorce (ať jde dohledat)
+  let t = ERR[code] || (/forbidden|permission denied|not allowed/i.test(code) ? ERR.forbidden
+    : /violates|constraint|invalid input|null value|out of range|^2[23][0-9A-Z]{3}$/i.test(code) ? `Server hodnoty nepřijal — zkontrolujte zadané údaje (${String(code).slice(0, 140)})`
+      : `Akce se nezdařila (${String(code).slice(0, 140)})`)
+  if (code === 'sub_not_started' && p.date) t += ` — čerpat lze od ${fmtDate(p.date)}.`
+  else if (code === 'sub_outside_validity' && p.ends_at) t += ` (platí do ${fmtDate(p.ends_at)}).`
+  else if (code === 'sub_too_long' && p.max_days) t += ` (nejvýš ${p.max_days} dní${p.extra_days ? `, ${p.extra_days} dní navíc za ${fmtKc(p.extra_price)}` : ''}).`
+  else if ((code === 'sub_pause' || code === 'sub_pause_between') && p.date) t += ` — nejdřív ${fmtDate(p.date)} (pauza ${p.pause_days ?? '?'} dní).`
+  else if (code === 'sub_license' && p.required) t += ` (${p.required}).`
+  else if (code === 'sub_not_revived') t += ` — ${REVIVE_BLOCK[d.code] || 'předplatné je ukončené'}.`
+  else if (code === 'booking_rejected') t += d.message ? ` — ${String(d.message).slice(0, 300)}` : ''
+  else if (code === 'delivery_payment_required') t += ` (${fmtKc(d.amount)}) — dokud není poplatek zaplacený, rezervace se nezaloží.`
+  else if (code === 'invalid_input' && d.field) t = `Neplatné údaje — pole „${FIELD[d.field] || d.field}“ ${FIELD_REASON[d.reason] || 'má neplatnou hodnotu'}.`
+  else if (code === 'withdrawal_expired' && p.until) t += ` (do ${fmtDate(p.until)}).`
+  else if (code === 'active_bookings' && d.count) t += ` (${d.count})`
+  if (!/[.)!?]$/.test(t)) t += '.'
+  const next = d.next_possible_date
+  if (next) t += ` Nejbližší možný termín: ${fmtDate(next)}.`
+  return t
+}

@@ -3,15 +3,13 @@ import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { Notice, CopyBtn, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
 import { listPlans, searchCustomers, adminCreate } from './subscriptionApi'
-import { errText, fmtKc } from './subscriptionFormat'
+import { errText, fmtKc, BUY_LINK } from './subscriptionFormat'
 
 // Ruční založení předplatného (admin_subscription_create): hotovost / převod mimo systém → „zaplaceno“ aktivuje hned;
 // bez zaplacení vznikne předplatné „čeká na platbu“ (výzvu k převodu lze vystavit v detailu).
 // Platbu KARTOU (a tedy i měsíční platbu) obsluha založit nemůže: kartové předplatné potřebuje předplatné ve Stripe,
 // které vznikne jen tím, že zákazník zadá kartu sám (web / appka). Ručně založené „kartové“ předplatné by ho nemělo
 // a pozdější akce karty by selhaly (no_card_subscription) — proto se nabízí odkaz pro zákazníka (R2 nález 13).
-const WEB_BASE_URL = (import.meta?.env?.VITE_WEB_BASE_URL || 'https://www.motogo24.cz').replace(/\/$/, '')
-const BUY_LINK = WEB_BASE_URL + '/predplatne'
 const L = ({ children }) => <label className="block text-xs font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>{children}</label>
 
 export default function SubCreateModal({ onClose, onDone, presetUser = null }) {

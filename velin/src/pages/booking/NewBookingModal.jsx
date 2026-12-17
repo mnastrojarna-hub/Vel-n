@@ -217,11 +217,14 @@ export default function NewBookingModal({ onClose, onSaved }) {
         const sb = await createSubscriptionBooking({
           userId: selectedCustomer.id, motoId: selectedMoto.id, start: isoDate(startDate), end: isoDate(endDate),
           pickupTime, notes, override: subOpts.override, note: subOpts.note,
+          deliveryPaid: !!subOpts.deliveryPaid, paymentMethod: subOpts.deliveryMethod || 'cash',
         })
         if (!sb.missing) {
+          // placené přistavení: server nic nezaložil — nabídnout potvrzení „zákazník zaplatil“ (delivery_paid)
+          if (!sb.ok && sb.deliveryDue != null) setSubOpts(o => ({ ...o, deliveryDue: sb.deliveryDue }))
           if (!sb.ok) throw new Error(`Z předplatného nelze: ${sb.text}`)
           try { await logCreated(sb.bookingId, sb.overridden.length ? { overridden: sb.overridden, override_note: subOpts.note.trim() } : {}) } catch { /* audit je best-effort */ }
-          if (sb.overridden.length) { setSubDone(sb); return }
+          if (sb.overridden.length || sb.conditionalUntil || sb.total > 0) { setSubDone(sb); return }
           onSaved(); return
         }
         setSubOpts({ override: false, note: '' })   // RPC v databázi není → dosavadní cesta (bez možnosti přebití)
@@ -248,12 +251,20 @@ export default function NewBookingModal({ onClose, onSaved }) {
     <Modal open title="Nová rezervace" onClose={saving ? () => {} : subDone ? onSaved : onClose} wide>
       {subDone && (
         <div>
-          <div className="p-3 rounded-lg mb-4" style={{ background: '#dcfce7', color: '#166534', fontSize: 14, fontWeight: 700 }}>Rezervace z předplatného je vytvořená a potvrzená (0 Kč).</div>
+          <div className="p-3 rounded-lg mb-4" style={{ background: '#dcfce7', color: '#166534', fontSize: 14, fontWeight: 700 }}>Rezervace z předplatného je vytvořená a potvrzená ({subDone.total > 0 ? `nájem a výbava 0 Kč, přistavení ${Math.round(subDone.total).toLocaleString('cs-CZ')} Kč zaplaceno` : '0 Kč'}).</div>
+          {subDone.conditionalUntil && (
+            <div className="p-3 rounded-lg mb-4" style={{ background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: 13 }}>
+              Výpůjčka přesahuje zaplacené období předplatného (do {subDone.conditionalUntil}) — platí jen tehdy, když se předplatné obnoví; jinak ji server zruší.
+            </div>
+          )}
+          {subDone.overridden.length > 0 && (
           <div className="p-3 rounded-lg mb-4" style={{ background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: 13 }}>
             <div className="font-extrabold uppercase tracking-wide text-xs mb-1">Vědomě přebitá pravidla tarifu</div>
             <ul style={{ margin: 0, paddingLeft: 18 }}>{subDone.overridden.map((t, i) => <li key={i}>{t}</li>)}</ul>
+            {subDone.extraDays && <div className="mt-1">Nad limit tarifu: <strong>{subDone.extraDays}</strong>.</div>}
             <div className="mt-2">Důvod: <strong>{subOpts.note.trim()}</strong> — zapsáno v časové ose předplatného.</div>
           </div>
+          )}
           <div className="flex justify-end"><Button green onClick={onSaved}>Hotovo</Button></div>
         </div>
       )}

@@ -5,7 +5,7 @@ import Button from '../../components/ui/Button'
 import { Pill } from '../accounting/crypto/cryptoUi'
 import { customerSubscriptions } from './subscriptionApi'
 import { useSubscriptionState } from './subscriptionProbe'
-import { statusOf, BILLING, fmtDate, fmtKc, isLive } from './subscriptionFormat'
+import { statusOf, BILLING, lbl, needsCard, NEEDS_CARD_TEXT, fmtDate, fmtKc, isLive } from './subscriptionFormat'
 import SubCreateModal from './SubCreateModal'
 
 // Detail zákazníka → karta „Předplatné“ (P3 §3): živé i dřívější předplatné, odkaz do sekce, ruční založení.
@@ -34,9 +34,10 @@ export default function CustomerSubscriptionCard({ customer }) {
               <Link to={`/predplatne?id=${s.id}`} className="font-mono font-extrabold" style={{ color: '#2563eb' }}>{s.number} ↗</Link>
               <strong>{s.plan_name}</strong>
               <Pill s={statusOf(s.status)} />
-              <span>{BILLING[s.billing] || s.billing} · {fmtKc(s.monthly_price)}/měs.</span>
+              <span>{lbl(BILLING, s.billing)} · {fmtKc(s.monthly_price)}/měs.</span>
               {s.starts_at && <span style={{ color: '#6b8c7a' }}>{fmtDate(s.starts_at)} – {fmtDate(s.ends_at)}</span>}
               {s.overdue_since && <span className="font-bold" style={{ color: '#b91c1c' }}>po splatnosti od {fmtDate(s.overdue_since)}</span>}
+              {needsCard(s) && <span className="font-bold" style={{ color: '#b91c1c' }}>{NEEDS_CARD_TEXT.toLowerCase()}</span>}
             </div>
           ))}
         </div>

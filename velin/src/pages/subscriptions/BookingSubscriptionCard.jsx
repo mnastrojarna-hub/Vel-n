@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { getSubscription } from './subscriptionApi'
-import { CONFLICT, fmtKc, fmtDT, statusOf } from './subscriptionFormat'
+import { conflictLabel, extraDaysText, fmtKc, fmtDT, statusOf } from './subscriptionFormat'
 import { SubscriptionTag } from './subscriptionBookings'
 import { Pill } from '../accounting/crypto/cryptoUi'
 
@@ -34,13 +34,13 @@ export default function BookingSubscriptionCard({ booking }) {
           </div>
           <div className="mt-1" style={{ color: '#475569' }}>
             Běžná cena (jen pro informaci): <strong>{fmtKc(booking.subscription_list_price)}</strong>
-            {Number(booking.subscription_extra_days) > 0 && <> · dny navíc nad limit: <strong>{booking.subscription_extra_days}</strong> ({fmtKc(booking.subscription_extra_paid)})</>}
+            {Number(booking.subscription_extra_days) > 0 && <> · nad limit tarifu: <strong>{extraDaysText(booking.subscription_extra_days, booking.subscription_extra_waived)}</strong> (zaplaceno {fmtKc(booking.subscription_extra_paid)})</>}
             {booking.subscription_pause_counts && <> · <span style={{ color: '#b45309' }}>pozdní změna / storno — pauza běží</span></>}
             {booking.delivery_km_rate != null && <> · doprava {booking.delivery_km_rate} Kč/km</>}
           </div>
           {booking.subscription_conflict && (
             <div className="mt-2 font-bold" style={{ color: '#b91c1c' }}>
-              ⚠ {CONFLICT[booking.subscription_conflict] || booking.subscription_conflict} — zákazník dostal e-mail s volbami (přesunout · zrušit · za běžnou cenu). Úpravu lze provést tlačítkem Upravit.
+              ⚠ {conflictLabel(booking.subscription_conflict)} — zákazník dostal e-mail s volbami (přesunout · zrušit · za běžnou cenu). Úpravu lze provést tlačítkem Upravit.
             </div>
           )}
         </div>

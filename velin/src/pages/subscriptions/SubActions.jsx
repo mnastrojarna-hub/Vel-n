@@ -2,7 +2,7 @@ import { useState } from 'react'
 import Button from '../../components/ui/Button'
 import CryptoNoteDialog from '../accounting/crypto/CryptoNoteDialog'
 import { adminAction, createOrder, setBilling, rpcMissing } from './subscriptionApi'
-import { BILLING, errText, fmtKc, isLive } from './subscriptionFormat'
+import { BILLING, lbl, errText, fmtKc, isLive } from './subscriptionFormat'
 import SubEditModal from './SubEditModal'
 import { MarkPaidModal, ResendModal } from './SubPayActions'
 
@@ -30,7 +30,7 @@ export default function SubActions({ s, debts = [], onChanged }) {
   // roční ↔ měsíční: cíl = opak toho, jak je nastavené DALŠÍ období
   const nextBilling = s.next_billing || s.billing
   const billingTo = nextBilling === 'annual' ? 'monthly' : 'annual'
-  const canBilling = ['active', 'suspended'].includes(s.status) && !rpcMissing(RPC.billing)
+  const canBilling = s.status === 'active' && !rpcMissing(RPC.billing)   // server pozastavené odmítá (wrong_status)
   const gone = Object.values(RPC).some(rpcMissing)
   const close = () => { setDlg(null); bump(x => x + 1) }
 
@@ -80,8 +80,8 @@ export default function SubActions({ s, debts = [], onChanged }) {
             if (!r.ok) return { ok: false, text: errText(r) }
             const nb = r.data?.next_billing || billingTo
             setMsg(r.data?.needs_card
-              ? { warn: true, t: `Další období: ${BILLING[nb] || nb}. Zákazník zatím NEMÁ uloženou kartu — poslali jsme mu e-mail s odkazem na její zadání; dokud ji nezadá, měsíční platba se nespustí.` }
-              : { t: `Další období: ${BILLING[nb] || nb}.` })
+              ? { warn: true, t: `Další období: ${lbl(BILLING, nb)}. Zákazník zatím NEMÁ uloženou kartu — poslali jsme mu e-mail s odkazem na její zadání; dokud ji nezadá, měsíční platba se nespustí.` }
+              : { t: `Další období: ${lbl(BILLING, nb)}.` })
             setDlg(null); onChanged(); return { ok: true }
           }} />
       )}

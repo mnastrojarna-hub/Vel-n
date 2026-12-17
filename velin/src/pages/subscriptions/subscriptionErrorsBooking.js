@@ -1,0 +1,21 @@
+// Chybové kódy úprav rezervace / výpůjčky z předplatného (sql-navrhy p05–p09: použití, změna, výměna, přesun, obnovení).
+export const ERR_BOOKING = {
+  self_service_no_delivery: 'Přistavení ze samoobslužné pobočky je vypnuté.', outside_cz: 'Adresa dopravy je mimo Českou republiku.',
+  invalid_location: 'Neplatné místo přistavení / odvozu.', location_requires_route: 'Adresu se nepodařilo dohledat na mapě — zadejte ji přesněji.',
+  payment_in_progress: 'Zákazník právě platí jinou cestou — zkuste to za pár minut.', not_applicable: 'U této rezervace předplatné nejde použít.',
+  active_start_locked: 'Začátek probíhající výpůjčky nejde změnit.', active_moto_locked: 'Motorku probíhající výpůjčky nejde změnit (použijte výměnu).',
+  active_pickup_time_locked: 'Čas vyzvednutí probíhající výpůjčky nejde změnit.', active_pickup_locked: 'Místo vyzvednutí probíhající výpůjčky nejde změnit.',
+  sub_chain_locked: 'Výpůjčka je součástí výměny motorky — upravte celý řetěz.', no_change: 'Beze změny.', no_diff: 'Beze změny.',
+  moto_not_found: 'Motorka nenalezena.', moto_inactive: 'Motorka není v provozu.', trailer_staffed_only: 'Vozík jen na pobočce s obsluhou.',
+  moto_overlap: 'Motorka není v termínu volná.', invalid_new_moto: 'Vybraná motorka pro výměnu není platná (stejná motorka, nebo není v provozu).',
+  new_moto_unavailable: 'Nová motorka není v termínu volná.', swap_date_out_of_range: 'Den výměny musí ležet uvnitř termínu výpůjčky.',
+  already_split: 'Výpůjčka už jednou rozdělená výměnou motorky je — upravte navazující část.',
+  gear_no_moto: 'Výpůjčka jen výbavy nemá motorku.', gear_no_delivery: 'Výbava se vydává jen na pobočce (bez přistavení).',
+  past_date: 'Termín je v minulosti.', date_passed: 'Termín už uplynul.', term_started: 'Výpůjčka už začala.', length_mismatch: 'Přesun musí zachovat délku výpůjčky.',
+  not_a_shortening: 'Nový termín není zkrácením výpůjčky.', not_paid: 'Rezervace není zaplacená.', not_web_booking: 'Rezervace nevznikla na webu.',
+  not_cancelled: 'Rezervace není zrušená.', not_restorable: 'Zrušenou rezervaci už nejde obnovit.', restore_limit: 'Rezervaci už nejde znovu obnovit (limit obnovení).',
+  price_changed: 'Cena se mezitím změnila — načtěte rezervaci znovu.', promo_unavailable: 'Slevový kód už neplatí.', voucher_unavailable: 'Poukaz už neplatí.',
+  daily_limit_reached: 'Dnešní limit automatických úprav rezervace je vyčerpaný.', full_verification_required: 'Změna vyžaduje plné ověření zákazníka.',
+  email_exists: 'E-mail už v systému existuje.', email_mismatch: 'Přihlášený účet nesouhlasí se zadaným e-mailem.', missing_user_id: 'Chybí zákazník.',
+  subscription_change_only_via_rpc: 'Výpůjčku z předplatného jde upravit jen přes „Upravit výpůjčku z předplatného“.',
+}

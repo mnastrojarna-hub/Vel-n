@@ -4,6 +4,7 @@ import Button from '../../components/ui/Button'
 import { Notice, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
 import { adminUpdate, listPlans } from './subscriptionApi'
 import { errText } from './subscriptionFormat'
+import { RULES, checkNumber } from './subscriptionRules'
 
 // Úprava kopie parametrů předplatného obsluhou (admin_subscription_update): změna tarifu bez platby (zkopíruje
 // parametry nového tarifu), jednotlivé parametry, prodloužení platnosti, „čerpat od“, automatické obnovení, poznámka.
@@ -12,6 +13,7 @@ const NUM = [
   ['max_rental_days', 'Max. délka výpůjčky (dny)'], ['pause_days', 'Pauza mezi výpůjčkami (dny)'],
   ['max_future_bookings', 'Max. budoucích výpůjček'], ['delivery_km_rate', 'Doprava Kč/km'], ['delivery_base_fee', 'Základ dopravy Kč (prázdné = běžný)'],
 ]
+const NUM_LABEL = Object.fromEntries(NUM.map(([k, l]) => [k, l.replace(/ \(.*$/, '')]))
 const L = ({ children }) => <label className="block text-xs font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>{children}</label>
 const str = (v) => (v == null ? '' : String(v))
 
@@ -39,8 +41,10 @@ export default function SubEditModal({ s, onClose, onSaved }) {
       if (k === 'plan_code' || k === 'ends_at' || k === 'usable_from') { if (f[k]) fields[k] = f[k]; continue }
       if (typeof f[k] === 'boolean') { fields[k] = f[k]; continue }
       if (k === 'delivery_base_fee' && f[k] === '') { fields[k] = null; continue }
-      if (f[k] === '' || isNaN(Number(f[k]))) { setError('Zadejte platná čísla.'); return }
-      fields[k] = Number(f[k])
+      // stejné rozsahy jako u tarifu (subscriptionRules) + celá čísla — server hodnoty přetypuje bez kontroly
+      const c = checkNumber(k, f[k], NUM_LABEL[k])
+      if (c.error) { setError(c.error); return }
+      fields[k] = c.value
     }
     if (saving) return
     if (!Object.keys(fields).length && !note.trim()) { onClose(); return }
@@ -55,7 +59,7 @@ export default function SubEditModal({ s, onClose, onSaved }) {
   return (
     <Modal open title={`Upravit předplatné ${s.number}`} onClose={saving ? () => {} : onClose} wide>
       <div className="space-y-4">
-        {error && <Notice tone="bad">{error}</Notice>}
+        {error && <div data-sub-edit-error><Notice tone="bad">{error}</Notice></div>}
         <div className="text-sm" style={{ color: '#475569' }}>Mění se jen toto předplatné (ceník a ostatní zákazníci beze změny). Prodloužení = nové datum konce.</div>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))' }}>
           <div><L>Tarif (bez platby)</L>
@@ -65,7 +69,7 @@ export default function SubEditModal({ s, onClose, onSaved }) {
           <div><L>Platí do (prodloužit)</L><input type="date" value={f.ends_at} onChange={e => set('ends_at', e.target.value)} className={inputCls} style={inputStyle} /></div>
           <div><L>Čerpat lze od</L><input type="date" value={f.usable_from} onChange={e => set('usable_from', e.target.value)} className={inputCls} style={inputStyle} /></div>
           {NUM.map(([k, l]) => (
-            <div key={k}><L>{l}</L><input type="number" value={f[k]} onChange={e => set(k, e.target.value)} className={inputCls} style={inputStyle} disabled={f.plan_code !== init.plan_code} /></div>
+            <div key={k}><L>{l}</L><input type="number" min={RULES[k][0]} max={RULES[k][1]} step={RULES[k][2] ? 1 : 'any'} value={f[k]} onChange={e => set(k, e.target.value)} className={inputCls} style={inputStyle} disabled={f.plan_code !== init.plan_code} /></div>
           ))}
         </div>
         <label className="flex items-center gap-2 text-sm font-bold cursor-pointer">

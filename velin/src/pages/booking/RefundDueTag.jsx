@@ -13,14 +13,18 @@ const KIND_TEXT = {
 
 export function refundAmountText(r) {
   if (r.kind === 'manual_crypto' || (r.kind === 'overpaid' && r.asset)) return fmtCrypto(r.amount_crypto, r.asset)
+  // vratka předplatného zčásti kryptoměnou: k vyřízení zbývá jen část převodem (remainder_czk)
+  if (r.kind === 'subscription' && Number(r.crypto_part_czk) > 0 && r.remainder_czk != null) return `${Number(r.remainder_czk).toLocaleString('cs-CZ')} Kč`
   return Number(r.amount_czk) > 0 ? `${Number(r.amount_czk).toLocaleString('cs-CZ')} Kč` : ''
 }
 const czk = (n) => `${Number(n).toLocaleString('cs-CZ')} Kč`
 /** Popis řádku; u krypto vratky navíc část, kterou kryptem nejde pokrýt (jde převodem), a vypršelý odkaz pro adresu. */
 export function refundKindText(r) {
-  const base = KIND_TEXT[r.kind] || r.kind
+  const base = KIND_TEXT[r.kind] || 'jiná vratka'
   const extra = []
   if (r.kind === 'manual_bank' && Number(r.crypto_part_czk) > 0) extra.push(`zbytek — ${czk(r.crypto_part_czk)} se vrací kryptoměnou`)
+  if (r.kind === 'subscription' && Number(r.crypto_part_czk) > 0) extra.push(`zbytek převodem — ${czk(r.crypto_part_czk)} z celkových ${czk(r.amount_czk)} vráceno kryptoměnou`)
+  if (r.kind === 'manual_crypto' && r.subscription_refund_id) extra.push('vratka předplatného')
   if (r.kind === 'manual_crypto' && Number(r.uncovered_czk) > 0) extra.push(`+ ${czk(r.uncovered_czk)} převodem na účet`)
   if (r.kind === 'manual_crypto' && r.token_expired === true && r.status === 'awaiting_address') extra.push('odkaz pro zadání adresy vypršel')
   return extra.length ? `${base} (${extra.join(', ')})` : base

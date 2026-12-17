@@ -2,8 +2,8 @@ import { useState } from 'react'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { Notice, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
-import { markPaid, resend } from './subscriptionApi'
-import { DEBT_KIND, errText, fmtKc, isLive } from './subscriptionFormat'
+import { markPaid, newPayKey, resend } from './subscriptionApi'
+import { DEBT_KIND, lbl, errText, notSaved, fmtKc, isLive } from './subscriptionFormat'
 
 // Zásahy obsluhy z druhé vlny (P13 C3): „Označit jako zaplacené“ (admin_subscription_mark_paid — stejná cesta jako
 // skutečná platba, vystaví doklad) a „Poslat znovu“ (admin_subscription_resend — jen zapíše událost, e-mail odešle
@@ -17,7 +17,7 @@ export function payOptions(s, debts = []) {
   const o = []
   if (s.status === 'pending') o.push({ what: 'purchase', label: 'První platba (koupě předplatného)', amount: s.billing === 'annual' ? s.price_period : s.monthly_price })
   for (const d of debts) {
-    if (d.status === 'open') o.push({ what: `debt:${d.id}`, label: `Pohledávka — ${DEBT_KIND[d.kind] || d.kind} (${fmtKc(d.amount)})`, amount: d.amount })
+    if (d.status === 'open') o.push({ what: `debt:${d.id}`, label: `Pohledávka — ${lbl(DEBT_KIND, d.kind, 'jiná')} (${fmtKc(d.amount)})`, amount: d.amount })
   }
   if (s.status !== 'pending') {
     if (s.billing === 'monthly' && isLive(s)) o.push({ what: 'installment', label: 'Měsíční splátka', amount: s.monthly_price })
@@ -41,6 +41,8 @@ export function MarkPaidModal({ s, debts, preset = null, only = false, onClose, 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [done, setDone] = useState(null)
+  // Jeden náhodný klíč na OTEVŘENÝ dialog: opakování (dvojklik, ztracená odpověď) zápis nezdvojí, nový dialog = nová platba.
+  const [payKey] = useState(newPayKey)
 
   const pick = (w) => { setWhat(w); const o = opts.find(x => x.what === w); if (o) setAmount(String(Math.round(Number(o.amount) * 100) / 100)) }
   async function go() {
@@ -50,15 +52,14 @@ export function MarkPaidModal({ s, debts, preset = null, only = false, onClose, 
     if (!(n > 0)) { setError('Zadejte přijatou částku v Kč.'); return }
     if (!note.trim()) { setError('Doplňte poznámku (kdo, kdy a jak zaplatil).'); return }
     setBusy(true); setError(null)
-    const r = await markPaid(s.id, what, n, method, note.trim())
+    const r = await markPaid(s.id, what, n, method, note.trim(), payKey)
     setBusy(false)
     if (!r.ok) {
-      // odmítnutá pozdní platba: server ji rovnou zařadil k vrácení — přehled se musí obnovit i při chybě
-      if (r.code === 'sub_not_revived' || r.data?.refund_id) onDone?.()
-      setError(errText(r)); return
+      // Platbu nejde použít (`saved:false`): server vše vrátil zpět — nevznikl zápis, doklad ani vratka.
+      setError(notSaved(r) ? `Nic se nezapsalo — peníze vraťte zákazníkovi ručně. Důvod: ${errText(r)}` : errText(r)); return
     }
     onDone?.()
-    setDone(r.data?.already ? 'Tato platba už byla zapsaná dříve — nic se nezměnilo.'
+    setDone(r.data?.already ? `Tato platba už byla zapsaná dříve${r.data?.order_number ? ` (objednávka ${r.data.order_number})` : ''} — nic se nezměnilo.`
       : `Zapsáno: ${fmtKc(n)}${r.data?.revived ? ' — předplatné se platbou OBNOVILO' : ''}. Doklad se vystaví stejně jako u běžné platby.`)
   }
 
@@ -80,7 +81,7 @@ export function MarkPaidModal({ s, debts, preset = null, only = false, onClose, 
             Použijte, když peníze přišly mimo systém (hotově, převodem bez správného variabilního symbolu, terminálem…). Zápis vede stejnou cestou jako
             skutečná platba: prodlouží „zaplaceno do“, uhradí pohledávku nebo předplatné aktivuje / obnoví a vystaví doklad.
           </div>
-          {error && <Notice tone="bad">{error}</Notice>}
+          {error && <div data-sub-pay-error><Notice tone="bad">{error}</Notice></div>}
           <div><L>Co bylo zaplaceno</L>
             <select value={what} onChange={e => pick(e.target.value)} className={inputCls} style={inputStyle} disabled={busy}>
               {opts.map(o => <option key={o.what} value={o.what}>{o.label}</option>)}

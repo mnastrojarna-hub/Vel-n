@@ -11,6 +11,29 @@ export const SUB_VARIANT_TYPES = [
 ]
 export const isSubTemplate = (type) => String(type || '').startsWith('subscription_') || type === 'rental_contract_subscription_note'
 
+// Proměnné, které server do šablon SKUTEČNĚ dosazuje — opsáno z edge (jediný zdroj pravdy):
+//  • smlouva: _shared/subscription/contract.ts `contractVars`
+//  • dodatek: tytéž + `amendmentFor` (previous_plan_name, upgrade_amount, effective_date, amendment_date, period_end)
+//  • rámeček v nájemní smlouvě / protokolu: generate-document/subscription-note.ts `subNoteVars`
+// Částky dosazuje server BEZ měny („Kč“ je v textu šablony); nevyplněná proměnná se nevytiskne vůbec.
+const CONTRACT_VARS = [
+  'subscription_number', 'customer_name', 'customer_birth_date', 'customer_address', 'customer_email', 'customer_phone',
+  'plan_name', 'max_rental_days', 'pause_days', 'max_future_bookings', 'price_monthly', 'price_period', 'annual_discount_pct',
+  'billing_label', 'branches_label', 'delivery_km_rate', 'contract_date', 'consent_at', 'contract_place',
+]
+export const SUB_TEMPLATE_VARS = {
+  subscription_contract: CONTRACT_VARS,
+  subscription_amendment: ['amendment_date', 'effective_date', 'previous_plan_name', 'upgrade_amount', 'period_end', ...CONTRACT_VARS],
+  rental_contract_subscription_note: ['sub_plan_name', 'sub_number', 'sub_covered_days', 'sub_extra_days', 'sub_extra_price', 'delivery_fee', 'extras_price', 'total_price'],
+}
+for (const v of SUB_VARIANT_TYPES) SUB_TEMPLATE_VARS[v.type] = CONTRACT_VARS
+// údaje, bez kterých dokument nedává smysl (upozornění „v textu chybí“)
+const KEY_VARS = {
+  subscription_amendment: ['subscription_number', 'customer_name', 'plan_name', 'previous_plan_name', 'upgrade_amount', 'effective_date'],
+  rental_contract_subscription_note: ['sub_plan_name', 'sub_number', 'total_price'],
+}
+const KEY_DEFAULT = ['subscription_number', 'customer_name', 'plan_name', 'contract_date']
+
 // proměnná → [co znamená, vzorová hodnota pro náhled]
 export const SUB_VAR_INFO = {
   subscription_number: ['Číslo předplatného (řada PP-RRRR-NNNN)', 'PP-2026-0042'],
@@ -19,19 +42,25 @@ export const SUB_VAR_INFO = {
   customer_address: ['Adresa zákazníka (ulice, město, PSČ, stát)', 'Dlouhá 12, Brno, 602 00, Česká republika'],
   customer_email: ['E-mail zákazníka', 'jan.novak@example.com'],
   customer_phone: ['Telefon zákazníka', '+420 777 123 456'],
-  plan_name: ['Název tarifu (kopie při uzavření)', 'STANDARD'],
+  plan_name: ['Název tarifu (kopie při uzavření; v dodatku NOVÝ tarif)', 'STANDARD'],
   max_rental_days: ['Nejdelší výpůjčka v tarifu (dny)', '4'],
   pause_days: ['Pauza mezi výpůjčkami (dny)', '9'],
   max_future_bookings: ['Nejvyšší počet budoucích rezervací', '3'],
-  price_monthly: ['Cena za měsíc (včetně „Kč“)', '7 790 Kč'],
-  price_period: ['Cena za celé období — u roční platby už po slevě (včetně „Kč“)', '84 132 Kč'],
+  price_monthly: ['Cena za měsíc — jen číslo, „Kč“ pište do textu', '7 790'],
+  price_period: ['Cena za celé období, u roční platby už po slevě — jen číslo', '84 132'],
   annual_discount_pct: ['Sleva při roční platbě v procentech (jen číslo)', '10'],
-  billing_label: ['Způsob úhrady celou větou: „jednorázově — …“ / „ve 12 měsíčních splátkách po …“', 'jednorázově — 84 132 Kč'],
+  billing_label: ['Způsob úhrady celou větou včetně částky a „Kč“: „jednorázově — …“ / „ve 12 měsíčních splátkách po …“', 'jednorázově — 84 132 Kč'],
   branches_label: ['Kde lze půjčovat: „samoobslužné pobočky“ / „všechny pobočky — samoobslužné i s obsluhou“', 'samoobslužné pobočky'],
-  delivery_km_rate: ['Cena přistavení za kilometr pro předplatitele (včetně „Kč“)', '20 Kč'],
-  contract_date: ['Datum uzavření smlouvy', '14. 12. 2026'],
+  delivery_km_rate: ['Cena přistavení za kilometr pro předplatitele — jen číslo', '20'],
+  contract_date: ['Datum uzavření smlouvy o předplatném', '14. 12. 2026'],
   consent_at: ['Datum udělení souhlasu zákazníka (smlouva, podmínky)', '14. 12. 2026'],
   contract_place: ['Místo uzavření smlouvy', 'Mezné'],
+  // dodatek při přechodu na vyšší tarif
+  amendment_date: ['Datum dodatku (= den přijetí doplatku)', '2. 3. 2027'],
+  effective_date: ['Den účinnosti změny tarifu (= den přijetí doplatku)', '2. 3. 2027'],
+  previous_plan_name: ['Dosavadní (nižší) tarif', 'BASIC'],
+  upgrade_amount: ['Doplatek za zbytek období — jen číslo', '12 450'],
+  period_end: ['Konec běžícího období předplatného', '13. 12. 2027'],
   // rámeček v nájemní smlouvě / předávacím protokolu u výpůjčky z předplatného
   sub_plan_name: ['Název tarifu předplatného', 'STANDARD'],
   sub_number: ['Číslo předplatného', 'PP-2026-0042'],
@@ -45,27 +74,30 @@ export const SUB_VAR_INFO = {
 
 const used = (html) => [...new Set((String(html || '').match(/\{\{\s*(\w+)\s*\}\}/g) || []).map(m => m.replace(/[{}\s]/g, '')))]
 
-/** HTML se vzorovými hodnotami místo {{proměnných}} (jen náhled — neukládá se). Neznámé proměnné zůstanou viditelné. */
+/**
+ * HTML se vzorovými hodnotami místo {{proměnných}} (jen náhled — neukládá se). Neznámé proměnné zůstanou viditelné.
+ * Vzor = roční platba: odstavce `data-only="monthly"` se vypustí stejně, jako to dělá server (fillContract).
+ */
 export function fillSampleVars(html, vars) {
   const ok = new Set(vars || Object.keys(SUB_VAR_INFO))
-  return String(html || '').replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => (ok.has(k) && SUB_VAR_INFO[k] ? SUB_VAR_INFO[k][1] : m))
+  return String(html || '').replace(/<(p|div|li|tr)\b[^>]*\bdata-only="monthly"[^>]*>[\s\S]*?<\/\1>\s*/g, '').replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => (ok.has(k) && SUB_VAR_INFO[k] ? SUB_VAR_INFO[k][1] : m))
 }
 
 /** Přepínač náhledu „vzorové údaje / proměnné“. */
 export function SampleToggle({ on, onChange }) {
   return (
     <label className="flex items-center gap-2 text-sm font-bold cursor-pointer mb-2" style={{ color: '#1a2e22' }}>
-      <input type="checkbox" checked={on} onChange={e => onChange(e.target.checked)} /> Náhled se vzorovými údaji (jak smlouvu uvidí zákazník)
+      <input type="checkbox" checked={on} onChange={e => onChange(e.target.checked)} /> Náhled se vzorovými údaji (jak dokument uvidí zákazník; vzor = roční platba)
     </label>
   )
 }
 
 /** Seznam proměnných šablony s popisem + upozornění na neznámé (server je nedosadí) a nepoužité. */
-export function TemplateVarsHelp({ vars, content }) {
+export function TemplateVarsHelp({ vars, content, type = '' }) {
   const [open, setOpen] = useState(false)
   const inText = used(content)
   const unknown = inText.filter(v => !vars.includes(v))
-  const unusedKey = ['subscription_number', 'customer_name', 'plan_name', 'contract_date'].filter(v => vars.includes(v) && !inText.includes(v))
+  const unusedKey = (KEY_VARS[type] || KEY_DEFAULT).filter(v => vars.includes(v) && !inText.includes(v))
   return (
     <div data-sub-template-vars>
       {unknown.length > 0 && (
@@ -75,11 +107,11 @@ export function TemplateVarsHelp({ vars, content }) {
       )}
       {content && unusedKey.length > 0 && (
         <div className="p-2 rounded-card mb-2" style={{ background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: 13 }}>
-          V textu chybí {unusedKey.map(v => `{{${v}}}`).join(', ')} — smlouva by neobsahovala {unusedKey.length === 1 ? 'tento údaj' : 'tyto údaje'}.
+          V textu chybí {unusedKey.map(v => `{{${v}}}`).join(', ')} — dokument by neobsahoval {unusedKey.length === 1 ? 'tento údaj' : 'tyto údaje'}.
         </div>
       )}
       <button type="button" onClick={() => setOpen(o => !o)} className="text-sm font-extrabold cursor-pointer underline" style={{ background: 'none', border: 'none', padding: 0, color: '#1a2e22' }}>
-        {open ? '▾' : '▸'} Proměnné smlouvy ({vars.length}) — co která znamená
+        {open ? '▾' : '▸'} Proměnné dokumentu ({vars.length}) — co která znamená
       </button>
       {open && (
         <div className="mt-2 rounded-card" style={{ border: '1px solid #d4e8e0', maxHeight: 260, overflowY: 'auto' }}>
@@ -92,7 +124,8 @@ export function TemplateVarsHelp({ vars, content }) {
           ))}
           <div style={{ padding: '6px 10px', fontSize: 12, color: '#6b8c7a' }}>
             Zeleně = proměnná je v textu použitá. Vkládají se z menu „+ Proměnná…“ v liště editoru. Provozovatel se ve smlouvě píše doslova (ne proměnnou).
-            Lhůty uvedené v textu musí souhlasit s nastavením předplatného (Předplatné → Tarify a nastavení).
+            Lhůty uvedené v textu musí souhlasit s nastavením předplatného (Předplatné → Tarify a nastavení). Částky server dosazuje bez měny —
+            „Kč“ pište do textu za proměnnou. Odstavec s atributem <code>data-only="annual"</code> / <code>data-only="monthly"</code> se tiskne jen u dané úhrady.
           </div>
         </div>
       )}
