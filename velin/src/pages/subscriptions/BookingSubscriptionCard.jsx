@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { getSubscription } from './subscriptionApi'
-import { conflictLabel, extraDaysText, fmtKc, fmtDT, statusOf } from './subscriptionFormat'
+import { conflictLabel, fmtKc, fmtDT, statusOf } from './subscriptionFormat'
 import { SubscriptionTag } from './subscriptionBookings'
 import { Pill } from '../accounting/crypto/cryptoUi'
+import SubPriceExplain, { freeInSub } from './SubPriceExplain'
 
 // Detail rezervace: výpůjčka z předplatného (štítek, tarif, běžná cena pro informaci, dny navíc, výstraha kolize)
 // a stav předání s přistavením ze samoobslužné pobočky (P9b: předvyplněno na kiosku → podpis ve Velínu).
@@ -30,14 +31,12 @@ export default function BookingSubscriptionCard({ booking }) {
             <SubscriptionTag b={{ ...booking, _sub: sub }} className="text-xs font-extrabold px-2 py-0.5 rounded-btn" />
             {sub && <Link to={`/predplatne?id=${sub.id}`} className="font-extrabold" style={{ color: '#2563eb' }}>{sub.number} ↗</Link>}
             {sub && <Pill s={statusOf(sub.status)} />}
-            <span>Hrazeno předplatným — nájem a výbava 0 Kč{Number(booking.total_price) > 0 ? `, doplaceno ${fmtKc(booking.total_price)} (doprava / dny navíc)` : ''}.</span>
+            <span>Výpůjčka z předplatného — nájem a výbava {freeInSub(sub?.plan_name)}{Number(booking.total_price) > 0 ? `; zákazník doplácí ${fmtKc(booking.total_price)} (přistavení / dny navíc)` : ''}.</span>
           </div>
-          <div className="mt-1" style={{ color: '#475569' }}>
-            Běžná cena (jen pro informaci): <strong>{fmtKc(booking.subscription_list_price)}</strong>
-            {Number(booking.subscription_extra_days) > 0 && <> · nad limit tarifu: <strong>{extraDaysText(booking.subscription_extra_days, booking.subscription_extra_waived)}</strong> (zaplaceno {fmtKc(booking.subscription_extra_paid)})</>}
-            {booking.subscription_pause_counts && <> · <span style={{ color: '#b45309' }}>pozdní změna / storno — pauza běží</span></>}
-            {booking.delivery_km_rate != null && <> · doprava {booking.delivery_km_rate} Kč/km</>}
-          </div>
+          <SubPriceExplain booking={booking} sub={sub} />
+          {booking.subscription_pause_counts && (
+            <div className="mt-1" style={{ color: '#b45309' }}>Pozdní změna / storno — pauza mezi výpůjčkami se počítá, i když se výpůjčka neuskutečnila.</div>
+          )}
           {booking.subscription_conflict && (
             <div className="mt-2 font-bold" style={{ color: '#b91c1c' }}>
               ⚠ {conflictLabel(booking.subscription_conflict)} — zákazník dostal e-mail s volbami (přesunout · zrušit · za běžnou cenu). Úpravu lze provést tlačítkem Upravit.

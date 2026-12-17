@@ -1,7 +1,7 @@
 // Časová osa předplatného: každý druh události ze serveru (SQL `_sub_event`, edge subscription-*) česky + stručný
 // popis jejích údajů. Neznámý druh dostane obecný popisek — syrový kód se obsluze neukazuje.
 import { fmtDate, fmtKc } from './subscriptionFmt'
-import { FIELD, REVIVE_BLOCK, ruleLabel, errText } from './subscriptionErrors'
+import { FIELD, REVIVE_BLOCK, ruleLabel, errText, knownErr } from './subscriptionErrors'
 
 export const BILLING = { monthly: 'Měsíčně (karta)', annual: 'Ročně' }
 export const CHANNEL = { card: 'Karta', bank: 'Převod / QR', crypto: 'Kryptoměna' }
@@ -91,6 +91,6 @@ export function eventDetail(e) {
   if (d.debt != null && Number(d.debt) > 0) parts.push(`pohledávka ${fmtKc(d.debt)}`)
   if (d.ends_at && !d.fields) parts.push(`do ${fmtDate(d.ends_at)}`)
   if (d.subject) parts.push(String(d.subject))
-  if (d.error && e?.type !== 'admin_mark_paid_refused') parts.push(`technická zpráva: ${String(d.error).slice(0, 160)}`)
+  if (d.error && e?.type !== 'admin_mark_paid_refused') parts.push(knownErr(String(d.error).replace(/^no_fallback_.*/, 'no_fallback_')) ? errText({ code: d.error }) : `technická zpráva: ${String(d.error).slice(0, 160)}`)
   return parts.join(' · ')
 }

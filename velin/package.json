@@ -7,7 +7,8 @@
     "start": "vite",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:sub-errors": "node scripts/check-sub-error-coverage.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

@@ -6,6 +6,7 @@ import { Notice, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
 import { changeBooking } from './subscriptionApi'
 import { errText, extraDaysText, fmtKc, fmtDate } from './subscriptionFormat'
 import { useCancelTerms, cancelTermsLabel } from './CancelTerms'
+import { subTotalNote } from './SubPriceExplain'
 
 // Úprava výpůjčky z předplatného obsluhou (P11a 3.8, admin_subscription_change_booking): termín, motorka, čas vyzvednutí.
 // Nejdřív náhled (suchý běh) se stejnými kontrolami jako u zákazníka; pravidla tarifu (ne dostupnost motorky) lze vědomě
@@ -74,7 +75,7 @@ export default function SubBookingChangeModal({ booking, onClose, onSaved, onPla
         {override && <div><L>Poznámka (povinná)</L><input value={note} onChange={e => setNote(e.target.value)} className={inputCls} style={inputStyle} /></div>}
         {quote && (
           <div className="p-3 rounded-card text-sm space-y-0.5" style={{ background: '#f1faf7', color: '#1a2e22' }}>
-            <div><strong>Náhled:</strong> nová cena rezervace {fmtKc(quote.new_total)}{quote.list_price != null ? ` (běžná cena ${fmtKc(quote.list_price)})` : ''}</div>
+            <div><strong>Náhled:</strong> nová cena rezervace {fmtKc(quote.new_total)} — {subTotalNote(quote.new_total, booking._sub?.plan_name)}{quote.list_price != null ? ` (běžná cena ${fmtKc(quote.list_price)} jen pro informaci)` : ''}</div>
             {Number(quote.extra_days) > 0 && <div data-sub-extra-days>Nad limit tarifu: {extraDaysText(quote.extra_days, quote.extra_waived)}{quote.extra_payable_days != null ? ` · k úhradě ${quote.extra_payable_days}` : ''} · {fmtKc(quote.extra_price)}</div>}
             {Number(quote.net_diff) !== 0 && quote.net_diff != null && <div>Rozdíl: {fmtKc(quote.net_diff)}</div>}
             {Number(quote.refund_amount) > 0 && <div>Vratka zákazníkovi: {fmtKc(quote.refund_amount)}{terms ? ` (${cancelTermsLabel(terms)})` : quote.free_cancel ? ' (předplatitel — storno 100 %)' : quote.storno_pct != null ? ` (storno ${quote.storno_pct} %)` : ''}</div>}

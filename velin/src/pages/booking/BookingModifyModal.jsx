@@ -14,6 +14,7 @@ import { latePickupDiscount, kioskReleaseGate, LATE_PICKUP_KIOSK_HINT, fmtPrague
 import { SELF_SERVICE_TYPE } from '../BranchHelpers'
 import { useSaveErrorReveal } from './useSaveErrorReveal'
 import { edgeErrorDetail } from './bookingMessageHelpers'
+import { humanizeSubError } from '../subscriptions/subscriptionErrors'
 import { isChainReserved, CHAIN_RESERVED_TEXT } from './swapRefundCap'
 
 export default function BookingModifyModal({ booking, onClose, onSaved }) {
@@ -425,7 +426,7 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
       // VÝJIMKA: při nezaplaceném doplatku (mod_surcharge_due > 0) trigger mail ODLOŽÍ —
       // odejde až po „Potvrdit doplatek" v detailu rezervace (confirm_booking_surcharge).
       onSaved()
-    } catch (e) { setError(e.message); errReveal.reveal() }
+    } catch (e) { setError(humanizeSubError(e.message)); errReveal.reveal() }
     finally { setSaving(false) }
   }
 
