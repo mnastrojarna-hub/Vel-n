@@ -23,5 +23,7 @@ const Map<String, Map<String, String>> translationsExt75Sub5De = {
     'subFact_plan': 'Dein Tarif: {plan}.',
     'subWhy_sub_not_active': 'Das Abo ist gerade nicht aktiv, deshalb kann der ermäßigte Zustellsatz nicht genutzt werden.',
     'subHow_sub_not_active': 'Den Stand und eine offene Zahlung findest du in der Abo-Verwaltung.',
+    'pdSwapPayFirst': 'Dieser Tausch hat einen Aufpreis, der zuerst bezahlt werden muss. Es hat sich nichts geändert und es wurde nichts abgebucht – bestätige den Tausch erneut und fahre mit der Zahlung fort.',
+    'subEdNoRefund': 'Kürzere Miete — 0 Kč. Es wird nichts erstattet, weil du für die entfallenden Tage nichts zusätzlich bezahlt hast.',
   },
 };

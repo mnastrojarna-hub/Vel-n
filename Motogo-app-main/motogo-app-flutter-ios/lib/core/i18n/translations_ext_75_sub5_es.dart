@@ -23,5 +23,7 @@ const Map<String, Map<String, String>> translationsExt75Sub5Es = {
     'subFact_plan': 'Tu plan: {plan}.',
     'subWhy_sub_not_active': 'La suscripción no está activa ahora, por eso no se puede usar la tarifa reducida de entrega.',
     'subHow_sub_not_active': 'El estado y el pago pendiente están en la gestión de la suscripción.',
+    'pdSwapPayFirst': 'Este cambio tiene un suplemento que hay que pagar primero. No ha cambiado nada y no se ha cargado nada: confirma el cambio de nuevo y continúa al pago.',
+    'subEdNoRefund': 'Alquiler más corto — 0 Kč. No se devuelve nada porque no pagaste nada extra por los días eliminados.',
   },
 };

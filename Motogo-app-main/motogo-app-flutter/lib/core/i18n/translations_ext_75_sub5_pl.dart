@@ -23,5 +23,7 @@ const Map<String, Map<String, String>> translationsExt75Sub5Pl = {
     'subFact_plan': 'Twoja taryfa: {plan}.',
     'subWhy_sub_not_active': 'Abonament nie jest teraz aktywny, dlatego nie można użyć obniżonej stawki dostawy.',
     'subHow_sub_not_active': 'Stan i ewentualną płatność znajdziesz w zarządzaniu abonamentem.',
+    'pdSwapPayFirst': 'Ta wymiana ma dopłatę, którą trzeba najpierw zapłacić. Nic się nie zmieniło i nic nie pobraliśmy – potwierdź wymianę ponownie i przejdź do płatności.',
+    'subEdNoRefund': 'Krótszy wynajem — 0 Kč. Nic nie zwracamy, bo za usuwane dni nic nie dopłacałeś.',
   },
 };

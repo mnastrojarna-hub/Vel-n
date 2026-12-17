@@ -23,5 +23,7 @@ const Map<String, Map<String, String>> translationsExt75Sub5Fr = {
     'subFact_plan': 'Ta formule : {plan}.',
     'subWhy_sub_not_active': 'L’abonnement n’est pas actif pour le moment, le tarif réduit de livraison ne peut donc pas être utilisé.',
     'subHow_sub_not_active': 'L’état et le paiement dû se trouvent dans la gestion de l’abonnement.',
+    'pdSwapPayFirst': 'Cet échange comporte un supplément à payer d’abord. Rien n’a changé et rien n’a été débité – confirme à nouveau l’échange et continue vers le paiement.',
+    'subEdNoRefund': 'Location plus courte — 0 Kč. Rien n’est remboursé, car tu n’as rien payé en plus pour les jours retirés.',
   },
 };

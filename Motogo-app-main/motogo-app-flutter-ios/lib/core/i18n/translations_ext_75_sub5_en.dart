@@ -23,5 +23,7 @@ const Map<String, Map<String, String>> translationsExt75Sub5En = {
     'subFact_plan': 'Your plan: {plan}.',
     'subWhy_sub_not_active': 'The subscription is not active right now, so the discounted delivery rate cannot be used.',
     'subHow_sub_not_active': 'You will find the status and any payment due in subscription management.',
+    'pdSwapPayFirst': 'This swap has a surcharge that has to be paid first. Nothing has changed and nothing was charged – confirm the swap again and continue to payment.',
+    'subEdNoRefund': 'Shorter rental — 0 Kč. Nothing is refunded because you paid nothing extra for the removed days.',
   },
 };

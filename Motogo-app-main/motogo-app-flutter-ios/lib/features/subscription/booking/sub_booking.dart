@@ -16,7 +16,11 @@ class SubBookingState {
   final bool loading;
   final bool optedOut;
   final String? key;
-  const SubBookingState({required this.sub, this.check, this.loading = false, this.optedOut = false, this.key});
+
+  /// Odmítnutí dopravy z předplatného známé předem (b8), jinak null.
+  final SubCheck? delivery;
+  const SubBookingState(
+      {required this.sub, this.check, this.loading = false, this.optedOut = false, this.key, this.delivery});
 
   /// Výpůjčka se uhradí z předplatného (termín prošel pravidly a zákazník
   /// nezvolil běžnou cenu).
@@ -78,12 +82,24 @@ final bookingSubStateProvider = Provider<SubBookingState?>((ref) {
   if (moto == null || s == null || e == null) return SubBookingState(sub: sub);
   final key = subCheckKey(moto.id, s, e);
   final chk = ref.watch(subscriptionCheckProvider(key));
+  final optedOut = ref.watch(bookingSubOptOutProvider) == key;
+  // Doprava se ptá jen u výpůjčky, která se z předplatného opravdu uhradí.
+  final dKey = chk.valueOrNull?.ok == true && !optedOut
+      ? subDeliveryCheckKey(moto.id,
+          pickup: draft.pickupMethod == 'delivery',
+          ret: draft.returnMethod == 'delivery',
+          pLat: draft.pickupLat,
+          pLng: draft.pickupLng,
+          rLat: draft.returnLat,
+          rLng: draft.returnLng)
+      : null;
   return SubBookingState(
     sub: sub,
     check: chk.valueOrNull,
     loading: chk.isLoading,
-    optedOut: ref.watch(bookingSubOptOutProvider) == key,
+    optedOut: optedOut,
     key: key,
+    delivery: dKey == null ? null : ref.watch(subDeliveryCheckProvider(dKey)).valueOrNull,
   );
 });
 

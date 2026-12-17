@@ -6,7 +6,10 @@ import 'subscription_models.dart';
 /// `subscription_change_booking`: doplatek za dny navíc / vratka / zdarma —
 /// vždy s důvodem. Fakta b7 (`plan_name`, `limit_days`, `storno_reason`)
 /// se použijí, když je server pošle; jinak dosavadní věty.
-String subEditPriceLine(AppTranslations tr, SubResult q) {
+/// [shortening] = zákazník jen zkracuje (stejná motorka, méně dní) — jen
+/// tam je `storno_reason: no_refund` jednoznačný (u prodloužení ho server
+/// posílá také).
+String subEditPriceLine(AppTranslations tr, SubResult q, {bool shortening = false}) {
   final plan = q.str('plan_name') ?? '';
   final limit = q.numOf('limit_days').toInt();
   if (q.flag('payment_required')) {
@@ -24,5 +27,6 @@ String subEditPriceLine(AppTranslations tr, SubResult q) {
       _ => tr.trArgs('subEdRefund', args),
     };
   }
+  if (shortening && q.str('storno_reason') == 'no_refund') return tr.tr('subEdNoRefund');
   return plan.isNotEmpty ? tr.trArgs('subEdFreePlan', {'plan': plan}) : tr.tr('subEdFree');
 }
