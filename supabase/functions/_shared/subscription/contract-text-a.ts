@@ -8,7 +8,7 @@ export const CONTRACT_HTML_A = `<h1>SMLOUVA O PŘEDPLATNÉM MotoGo24</h1>
 <p>uzavřená podle § 1746 odst. 2 zákona č. 89/2012 Sb., občanský zákoník, prostředky komunikace na dálku</p>
 <h2>1. Smluvní strany</h2>
 <p><strong>Poskytovatel:</strong> MotoGo24 s.r.o., IČO 29909864, se sídlem Mezná 9, 393 01 Mezná, zapsaná v obchodním rejstříku vedeném Krajským soudem v Českých Budějovicích, oddíl C, vložka 36876; není plátcem DPH; e‑mail info@motogo24.cz, tel. +420 774 256 271, datová schránka 2xfihrd.</p>
-<p><strong>Zákazník:</strong> {{customer_name}}, nar. {{customer_birth_date}}, bytem {{customer_address}}, e‑mail {{customer_email}}, tel. {{customer_phone}}.</p>
+<p><strong>Zákazník:</strong> {{customer_name}}, datum narození {{customer_dob}}, trvalé bydliště {{customer_address}}, e‑mail {{customer_email}}, tel. {{customer_phone}};<br>číslo OP/pasu {{customer_id_number}}, platnost do {{customer_id_expiry}}; číslo ŘP {{customer_license}}, skupina {{customer_license_group}}, platnost do {{customer_license_expiry}}.</p>
 <h2>2. Výklad pojmů</h2>
 <p>2.1 <strong>Předplatné</strong> — oprávnění Zákazníka po dobu trvání této smlouvy opakovaně uzavírat s Poskytovatelem nájemní smlouvy k motocyklům, aniž by za jednotlivou výpůjčku hradil nájemné, v rozsahu a za podmínek sjednaného Tarifu.</p>
 <p>2.2 <strong>Tarif</strong> — {{plan_name}} s parametry podle čl. 4.</p>

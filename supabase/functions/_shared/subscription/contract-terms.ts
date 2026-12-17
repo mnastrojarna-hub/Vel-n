@@ -8,7 +8,7 @@ import type { Row } from './core.ts'
 
 export const TERMS_DEFAULTS: Row = {
   period_months: 12, pending_days: 7, withdrawal_days: 14, late_cancel_hours: 48, self_service_delivery: false,
-  renewal_notice_days: [30, 7], switch_grace_days: 3,
+  renewal_notice_days: [30, 7], renewal_charge_days_before: 3, switch_grace_days: 3,
   dunning: { reminder_days: [0, 10, 30], suspend_day: 30, accelerate_day: 60, accelerated_due_days: 15, cancel_booking_hours_before: 24 },
 }
 
@@ -50,6 +50,8 @@ export function termVars(cfg: Row | null | undefined, sub: Row | null | undefine
     first_use_day: String(wd + 1),
     late_cancel_hours: String(int(c.late_cancel_hours, 48)),
     switch_grace_days: String(int(c.switch_grace_days, 3)),
+    switch_grace_days_label: daysCs(int(c.switch_grace_days, 3)),
+    renewal_charge_days_label: daysCs(int(c.renewal_charge_days_before, 3)),
     renewal_notice_days_label: renewalNoticeLabel(c.renewal_notice_days),
     booking_cancel_hours: String(int(dn.cancel_booking_hours_before, 24)),
     dunning_suspend_day: String(suspend),

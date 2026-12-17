@@ -9,13 +9,14 @@ function subContractCfg($offer) {
     $def = [
         'period_months' => 12, 'pending_days' => 7, 'withdrawal_days' => 14, 'late_cancel_hours' => 48,
         'self_service_delivery' => false, 'renewal_notice_days' => [30, 7], 'switch_grace_days' => 3,
+        'renewal_charge_days_before' => 3,
         'dunning' => ['reminder_days' => [0, 10, 30], 'suspend_day' => 30, 'accelerate_day' => 60,
                       'accelerated_due_days' => 15, 'cancel_booking_hours_before' => 24],
     ];
     $s = null;
     try { $s = (new SupabaseClient())->fetchSetting('subscription'); } catch (\Throwable $e) { $s = null; }
     $c = is_array($s) ? array_merge($def, $s) : $def;
-    foreach (['period_months', 'withdrawal_days', 'late_cancel_hours', 'self_service_delivery', 'renewal_notice_days', 'switch_grace_days'] as $k) {
+    foreach (['period_months', 'withdrawal_days', 'late_cancel_hours', 'self_service_delivery', 'renewal_notice_days', 'switch_grace_days', 'renewal_charge_days_before'] as $k) {
         if (is_array($offer) && array_key_exists($k, $offer) && $offer[$k] !== null) $c[$k] = $offer[$k];
     }
     $c['dunning'] = array_merge($def['dunning'], (is_array($s) && is_array($s['dunning'] ?? null)) ? $s['dunning'] : []);
@@ -67,6 +68,8 @@ function subContractTermVars($offer, $plan) {
         'first_use_day' => (string)($wd + 1),
         'late_cancel_hours' => (string)subContractInt($c['late_cancel_hours'] ?? null, 48),
         'switch_grace_days' => (string)subContractInt($c['switch_grace_days'] ?? null, 3),
+        'switch_grace_days_label' => subContractDays(subContractInt($c['switch_grace_days'] ?? null, 3)),
+        'renewal_charge_days_label' => subContractDays(subContractInt($c['renewal_charge_days_before'] ?? null, 3)),
         'renewal_notice_days_label' => $noticeLabel,
         'booking_cancel_hours' => (string)subContractInt($dn['cancel_booking_hours_before'] ?? null, 24),
         'dunning_suspend_day' => (string)$suspend,
@@ -82,4 +85,6 @@ function subContractTermVars($offer, $plan) {
 }
 
 /** Údaje zákazníka v náhledu: zástupný text, který po přihlášení nahradí js/subscription-contract-me.js údaji z účtu. */
-const SUB_CONTRACT_ME = ['customer_name', 'customer_birth_date', 'customer_address', 'customer_email', 'customer_phone'];
+/** Totožnost a ŘP = stejné proměnné jako nájemní smlouva (generate-document/vars.ts). */
+const SUB_CONTRACT_ME = ['customer_name', 'customer_birth_date', 'customer_address', 'customer_email', 'customer_phone',
+    'customer_dob', 'customer_id_number', 'customer_id_expiry', 'customer_license', 'customer_license_expiry', 'customer_license_group'];

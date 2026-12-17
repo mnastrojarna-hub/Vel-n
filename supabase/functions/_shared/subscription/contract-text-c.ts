@@ -11,10 +11,10 @@ export const CONTRACT_HTML_C = `<h2>11. Ukončení smlouvy</h2>
 <p class="sub">b) obchází pravidla čerpání nebo uvede nepravdivé údaje o své osobě či řidičském oprávnění,</p>
 <p class="sub">c) je déle než 30 dnů po výzvě v prodlení s úhradou škody nebo jiného dluhu z nájemní smlouvy.</p>
 <p>11.4 Odstoupí‑li Poskytovatel podle čl. 11.3, vrátí Zákazníkovi poměrnou část předem zaplacené ceny připadající na dobu po účinnosti odstoupení; je oprávněn započíst proti ní své splatné pohledávky za Zákazníkem.</p>
-<p>11.5 Zákazník může od smlouvy odstoupit, poruší‑li ji Poskytovatel podstatným způsobem, zejména neumožní‑li mu v období od 1. dubna do 31. října z důvodů na své straně po dobu delší než 30 po sobě jdoucích dnů čerpat Předplatné na žádné pobočce zahrnuté v Tarifu. Poskytovatel mu v takovém případě vrátí poměrnou část ceny připadající na dobu po účinnosti odstoupení a Zákazník není povinen hradit další splátky.</p>
+<p>11.5 Zákazník může od smlouvy odstoupit, poruší‑li ji Poskytovatel podstatným způsobem, zejména neumožní‑li mu z důvodů na své straně po dobu delší než 30 po sobě jdoucích dnů čerpat Předplatné na žádné pobočce zahrnuté v Tarifu. Poskytovatel mu v takovém případě vrátí poměrnou část ceny připadající na dobu po účinnosti odstoupení a Zákazník není povinen hradit další splátky.</p>
 <p>11.6 Ukončením smlouvy nezanikají práva a povinnosti z již uskutečněných výpůjček.</p>
 <h2>12. Dostupnost a provoz</h2>
-<p>12.1 Poskytovatel může provoz poboček omezit nebo přerušit z důvodu sezónní uzavírky, údržby, nepříznivého počasí nebo okolností, které nemůže ovlivnit. Termíny plánovaných uzavírek zveřejňuje na webu a v aplikaci.</p>
+<p>12.1 Poskytovatel může provoz poboček omezit nebo přerušit z důvodu údržby, nepříznivého počasí nebo okolností, které nemůže ovlivnit. Plánovaná omezení provozu zveřejňuje na webu a v aplikaci.</p>
 <p>12.2 Zruší‑li Poskytovatel potvrzenou Výpůjčku z předplatného z důvodů na své straně, nabídne Zákazníkovi náhradní motocykl nebo termín; taková rezervace se do povinné pauzy nezapočítává.</p>
 <p>12.3 Poskytovatel neodpovídá za to, že Zákazník Předplatné nevyužije nebo je využije v menším rozsahu, než zamýšlel.</p>
 <h2>13. Změna podmínek</h2>

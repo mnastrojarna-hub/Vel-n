@@ -6,7 +6,7 @@ export const AMENDMENT_HTML = `<h1>DODATEK ke smlouvě o předplatném MotoGo24<
 <p>č. {{subscription_number}} — dodatek ze dne {{amendment_date}}</p>
 <h2>1. Smluvní strany</h2>
 <p><strong>Poskytovatel:</strong> MotoGo24 s.r.o., IČO 29909864, se sídlem Mezná 9, 393 01 Mezná, zapsaná v obchodním rejstříku vedeném Krajským soudem v Českých Budějovicích, oddíl C, vložka 36876; není plátcem DPH; e‑mail info@motogo24.cz, tel. +420 774 256 271.</p>
-<p><strong>Zákazník:</strong> {{customer_name}}, nar. {{customer_birth_date}}, bytem {{customer_address}}, e‑mail {{customer_email}}.</p>
+<p><strong>Zákazník:</strong> {{customer_name}}, datum narození {{customer_dob}}, trvalé bydliště {{customer_address}}, e‑mail {{customer_email}}, tel. {{customer_phone}};<br>číslo OP/pasu {{customer_id_number}}, platnost do {{customer_id_expiry}}; číslo ŘP {{customer_license}}, skupina {{customer_license_group}}, platnost do {{customer_license_expiry}}.</p>
 <h2>2. Změna Tarifu</h2>
 <p>2.1 Zákazník přechází podle čl. 9 smlouvy o předplatném č. {{subscription_number}} z Tarifu {{previous_plan_name}} na vyšší Tarif <strong>{{plan_name}}</strong>. Změna je účinná dnem {{effective_date}}, kdy Poskytovatel obdržel doplatek.</p>
 <p>2.2 Parametry Tarifu od účinnosti změny:</p>

@@ -18,11 +18,14 @@ export const isSubTemplate = (type) => String(type || '').startsWith('subscripti
 // Částky dosazuje server BEZ měny („Kč“ je v textu šablony); nevyplněná proměnná se nevytiskne vůbec.
 const TERM_VARS = [
   'period_months', 'pending_days', 'withdrawal_days', 'first_use_day', 'late_cancel_hours', 'booking_cancel_hours', 'switch_grace_days',
+  'switch_grace_days_label', 'renewal_charge_days_label',
   'renewal_notice_days_label', 'dunning_suspend_day', 'dunning_reminders_label', 'dunning_accelerate_after_days', 'dunning_accelerated_due_days',
   'delivery_base_fee_label', 'self_service_delivery_text', 'self_service_delivery_clause',
 ]
 const CONTRACT_VARS = [
   'subscription_number', 'customer_name', 'customer_birth_date', 'customer_address', 'customer_email', 'customer_phone',
+  // totožnost a řidičský průkaz — stejné proměnné jako nájemní smlouva (generate-document/vars.ts)
+  'customer_dob', 'customer_id_number', 'customer_id_expiry', 'customer_license', 'customer_license_group', 'customer_license_expiry',
   'plan_name', 'max_rental_days', 'pause_days', 'max_future_bookings', 'price_monthly', 'price_period', 'annual_discount_pct',
   'billing_label', 'branches_label', 'delivery_km_rate', 'contract_date', 'consent_at', 'contract_place',
   // lhůty a počty z Předplatné → Nastavení + základ dopravy tarifu (edge _shared/subscription/contract-terms.ts, 2026-12-17)
@@ -39,7 +42,7 @@ const KEY_VARS = {
   subscription_amendment: ['subscription_number', 'customer_name', 'plan_name', 'previous_plan_name', 'upgrade_amount', 'effective_date'],
   rental_contract_subscription_note: ['sub_plan_name', 'sub_number', 'total_price'],
 }
-const KEY_DEFAULT = ['subscription_number', 'customer_name', 'plan_name', 'contract_date']
+const KEY_DEFAULT = ['subscription_number', 'customer_name', 'customer_id_number', 'customer_license', 'plan_name', 'contract_date']
 
 // proměnná → [co znamená, vzorová hodnota pro náhled]
 export const SUB_VAR_INFO = {
@@ -49,6 +52,12 @@ export const SUB_VAR_INFO = {
   customer_address: ['Adresa zákazníka (ulice, město, PSČ, stát)', 'Dlouhá 12, Brno, 602 00, Česká republika'],
   customer_email: ['E-mail zákazníka', 'jan.novak@example.com'],
   customer_phone: ['Telefon zákazníka', '+420 777 123 456'],
+  customer_dob: ['Datum narození zákazníka (jako v nájemní smlouvě; chybí → „—“)', '12. 3. 1988'],
+  customer_id_number: ['Číslo OP / pasu (profil; chybí → „—“)', '123456789'],
+  customer_id_expiry: ['Platnost OP / pasu — jen z ověření dokladu, jako v nájemní smlouvě (jinak „—“)', '3. 2. 2031'],
+  customer_license: ['Číslo řidičského průkazu (profil; chybí → „—“)', 'EK123456'],
+  customer_license_group: ['Skupiny řidičského oprávnění (profil)', 'A2, B'],
+  customer_license_expiry: ['Platnost řidičského průkazu (profil)', '5. 4. 2033'],
   plan_name: ['Název tarifu (kopie při uzavření; v dodatku NOVÝ tarif)', 'STANDARD'],
   max_rental_days: ['Nejdelší výpůjčka v tarifu (dny)', '4'],
   pause_days: ['Pauza mezi výpůjčkami (dny)', '9'],
@@ -70,6 +79,8 @@ export const SUB_VAR_INFO = {
   late_cancel_hours: ['Pozdní storno — kolik hodin před začátkem už pauza běží (Nastavení)', '48'],
   booking_cancel_hours: ['Kolik hodin před začátkem se ruší výpůjčka při dluhu / nevyřešené kolizi (Nastavení: Zrušení výpůjčky při dluhu)', '24'],
   switch_grace_days: ['Obnovení kartou — kolik dní po konci období se čeká na platbu (Nastavení)', '3'],
+  switch_grace_days_label: ['Totéž s jednotkou — „3 dny“ (Nastavení: Obnovení kartou — čekání na první platbu)', '3 dny'],
+  renewal_charge_days_label: ['Kolik dní před koncem období se strhává / posílá výzva k obnovení — „3 dny“ (Nastavení: Stržení obnovení)', '3 dny'],
   renewal_notice_days_label: ['Upozornění na obnovení celou frází (Nastavení: Upozornění na obnovení)', '30 dnů a znovu 7 dnů'],
   dunning_suspend_day: ['Den prodlení, kdy se čerpání pozastaví (Nastavení: Pozastavení)', '30'],
   dunning_reminders_label: ['Kolikrát je zákazník upomenut před pozastavením (počet upomínek do dne pozastavení)', 'třikrát'],
