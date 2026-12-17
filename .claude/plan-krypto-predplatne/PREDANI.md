@@ -65,3 +65,7 @@ neúspěšné platby nejdelší opakování a nechat „po splatnosti“; vypnou
 domény · build appky 5.0.5+123 (Android + iOS) · Apple: nové screenshoty · advokát schválí texty smluv (Velín → Dokumenty) ·
 Velín → CMS → „Přeložit vše“ · zadat veřejné klíče peněženek · přepínače nejdřív pro testovací účty.
 Hned po nasazení platí: kód VRACENI jen pro první 3 dokončené jízdy; ceny tarifů čitelné veřejně.
+
+## Navazující úkol (2026-12-17): sjednocení plateb web × appka
+
+Plán, soupis dopadu a předání: `.claude/plan-sjednoceni-plateb/PREDANI.md` → `PLAN.md` → `SOUPIS_DOPADU.md`.
