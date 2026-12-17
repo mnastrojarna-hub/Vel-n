@@ -70,7 +70,8 @@ BEGIN
     IF x.id IS NOT NULL AND x.status = 'cancelled' AND x.cancel_reason = 'cancelled_by_customer' AND x.activated_at IS NULL THEN
       RETURN jsonb_build_object('success', true, 'already', true, 'subscription_id', x.id, 'number', x.number);
     END IF;
-    RETURN jsonb_build_object('success', false, 'error', CASE WHEN x.status IN ('active','suspended','defaulted') THEN 'already_paid' ELSE 'no_pending' END);
+    IF x.status = ANY (ARRAY['active','suspended','defaulted']) THEN RETURN jsonb_build_object('success', false, 'error', 'already_paid'); END IF;
+    RETURN jsonb_build_object('success', false, 'error', 'no_pending');
   END IF;
   v_block := public._sub_pending_cancel_block(s, v_svc AND COALESCE(p_card_checked, false));
   IF v_block IS NOT NULL THEN

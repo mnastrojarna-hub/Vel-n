@@ -39,7 +39,7 @@ BEGIN
   END LOOP;
   FOREACH v_c IN ARRAY v_codes LOOP
     IF EXISTS (SELECT 1 FROM promo_codes WHERE code = v_c AND source = 'slevomat') THEN
-      v_bad := v_bad || jsonb_build_object('code', v_c, 'error', 'slevomat_not_allowed',
+      v_bad := v_bad || jsonb_build_object('code', v_c::text, 'error', 'slevomat_not_allowed',
         'message', 'Kódy ze Slevomatu se na předplatné uplatnit nedají — platí jen na půjčení motorky.');
     ELSE
       v_ok := v_ok || v_c;

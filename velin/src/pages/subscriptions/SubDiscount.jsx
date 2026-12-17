@@ -2,7 +2,7 @@ import { fmtDT, fmtKc } from './subscriptionFormat'
 
 // Detail předplatného: slevový kód / dárkový poukaz uplatněný při koupi (sloupce subscriptions.discount_* — jen
 // když je databáze má a předplatné kód nese). Sleva platí na první období; u měsíční platby je rozpis po splátkách.
-const KIND = { voucher: 'dárkový poukaz', promo: 'slevový kód' }
+const KIND = { voucher: 'dárkový poukaz', promo_code: 'slevový kód' }
 
 /** Rozpis splátek se slevou: stejné částky po sobě na jeden zápis („3.–12. splátka 4 990 Kč“). */
 export function scheduleText(sch) {
