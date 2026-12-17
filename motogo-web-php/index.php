@@ -56,6 +56,23 @@ if ($_seoEarlyPath === '/.well-known/assetlinks.json') {
     exit;
 }
 
+// iOS Universal Links — Apple stahuje https://<doména>/.well-known/apple-app-site-association (soubor BEZ
+// přípony) a vyžaduje přímou odpověď 200 + Content-Type application/json, bez přesměrování. Fyzický soubor
+// podává Apache (.htaccess mu vnucuje typ application/json); tohle je záloha, kdyby na hostingu chyběl.
+// Appka: Team ID YP7TF3APAV, bundle com.motogo24.rental, cesty /app a /app/*.
+if ($_seoEarlyPath === '/.well-known/apple-app-site-association' || $_seoEarlyPath === '/apple-app-site-association') {
+    header('Content-Type: application/json');
+    header('Cache-Control: public, max-age=3600');
+    header('X-Robots-Tag: noindex, follow');
+    $f = __DIR__ . '/.well-known/apple-app-site-association';
+    if (is_file($f)) {
+        readfile($f);
+        exit;
+    }
+    echo '{"applinks":{"apps":[],"details":[{"appID":"YP7TF3APAV.com.motogo24.rental","paths":["/app","/app/*"],"appIDs":["YP7TF3APAV.com.motogo24.rental"],"components":[{"/":"/app"},{"/":"/app/*"}]}]}}';
+    exit;
+}
+
 require_once __DIR__ . '/i18n.php';
 // Detekuj jazyk co nejdřív (kvůli set-cookie hlavičce při ?lang=xx)
 i18nDetectLanguage();
@@ -414,6 +431,14 @@ if ($path === '/favicon.ico') {
         exit;
     }
     http_response_code(204);
+    exit;
+}
+
+// /app a /app/… — cíl odkazu, který má otevřít mobilní aplikaci (e-mail „nedokončená rezervace“ u rezervace
+// z aplikace: /app/reservations?pay=<id>). Telefon s aplikací odkaz zachytí sám; tady je záložní stránka
+// s postupem a odkazy do obchodů. PŘED mezipamětí stránek (adresa nese parametr konkrétní rezervace).
+if ($path === '/app' || strpos($path, '/app/') === 0) {
+    require __DIR__ . '/pages/app-link.php';
     exit;
 }
 

@@ -3,6 +3,16 @@
 // úpravy rezervace (js/bank-qr.js, css/bank-qr.css). Platební údaje (VS, částka, účet, IBAN, lhůta)
 // vrací vždy server (edge qr-payment / process-payment); na stránce nejsou nikde natvrdo.
 // Texty: lang/*.php, klíče bankqr.*  (PHP 7.4+).
+// Lhůta ve větách bankqr.qrNote* je značka {deadline} — číslo dodává server (pay-hold.php).
+
+require_once __DIR__ . '/pay-hold.php';
+
+// Druh lhůty pro větu bankqr.qrNote*: výbava = rezervace, doplatek úpravy, ostatní = objednávka.
+function bankQrNote($key) {
+    $short = substr($key, strlen('bankqr.'));
+    $kind = $short === 'qrNoteGear' ? 'booking' : ($short === 'qrNoteEdit' ? 'change' : 'order');
+    return payHoldText($key, $kind);
+}
 
 function bankQrTexts() {
     $keys = ['chooseTitle', 'card', 'cardNote', 'qr', 'qrNoteGear', 'qrNoteVoucher', 'qrNoteEdit', 'back', 'title',
@@ -11,7 +21,7 @@ function bankQrTexts() {
         'payCard', 'cancelBtn', 'showBooking', 'error', 'payBtn', 'foreign', 'notStarted', 'subOrder', 'qrNoteOrder'];
     $out = [];
     foreach ($keys as $k) {
-        $out[$k] = t('bankqr.' . $k);
+        $out[$k] = strpos($k, 'qrNote') === 0 ? bankQrNote('bankqr.' . $k) : t('bankqr.' . $k);
     }
     return $out;
 }
@@ -41,6 +51,6 @@ function bankQrChooserHtml($name, $noteKey, $gate = false) {
         . '<label class="rez-pay-opt"><input type="radio" name="' . $n . '" value="card" checked>'
         . '<span class="rez-pay-opt-body"><strong>' . $e('bankqr.card') . '</strong><small>' . $e('bankqr.cardNote') . '</small></span></label>'
         . '<label class="rez-pay-opt"><input type="radio" name="' . $n . '" value="bank">'
-        . '<span class="rez-pay-opt-body"><strong>' . $e('bankqr.qr') . '</strong><small>' . $e($noteKey) . '</small></span></label>'
+        . '<span class="rez-pay-opt-body"><strong>' . $e('bankqr.qr') . '</strong><small>' . htmlspecialchars(bankQrNote($noteKey), ENT_QUOTES, 'UTF-8') . '</small></span></label>'
         . '</div>';
 }

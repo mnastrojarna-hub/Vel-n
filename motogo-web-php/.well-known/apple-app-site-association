@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "YP7TF3APAV.com.motogo24.rental",
+        "paths": ["/app", "/app/*"],
+        "appIDs": ["YP7TF3APAV.com.motogo24.rental"],
+        "components": [
+          { "/": "/app" },
+          { "/": "/app/*" }
+        ]
+      }
+    ]
+  }
+}

@@ -51,6 +51,8 @@ function _pageCacheSkipPath($path) {
         '/rezervace', '/potvrzeni', '/kosik', '/checkout', '/upravit-rezervaci',
         '/cms', '/api/', '/order-confirm', '/.well-known/', '/pujceni-obleceni', '/vratka-krypto',
         '/predplatne', '/moje-predplatne', '/podminky-predplatneho',
+        // Pokladna e-shopu a koupě poukazu: lhůta na zaplacení a nabídka polí (kód, firma) jdou ze serveru (pay-hold.php)
+        '/objednavka', '/koupit-darkovy-poukaz',
     ];
     foreach ($skipPrefixes as $p) {
         if ($path === $p || strpos($path, $p) === 0) return true;
