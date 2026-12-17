@@ -102,26 +102,7 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $function$;
 
--- Appka: create_shop_order — tři úpravy platného znění na místě (zbytek funkce se nemění)
-DO $do$
-DECLARE v_def text;
-  a1 text := E'    ELSIF EXISTS (SELECT 1 FROM vouchers WHERE upper(code) = v_code) THEN\n      RETURN jsonb_build_object(''error'',''voucher_not_allowed'',''code'', v_code,\n        ''message'',''Dárkový poukaz ani poukaz ze Slevomatu nelze uplatnit v e-shopu — platí jen na půjčení motorky.'');';
-  b1 text := E'    ELSIF EXISTS (SELECT 1 FROM vouchers WHERE upper(code) = v_code) THEN\n      -- 2026-12-19: dárkový poukaz v e-shopu (pravidla v _shop_voucher_line; bez přepínače dnešní odmítnutí)\n      v_res := public._shop_voucher_line(v_code, v_has_voucher_line, ''app'');\n      IF v_res ? ''error'' THEN RETURN v_res; END IF;\n      v_fixed := v_fixed || jsonb_build_array(v_res);';
-  a2 text := E'  IF COALESCE(array_length(v_codes, 1), 0) > 0 AND v_has_voucher_line THEN';
-  b2 text := E'  IF COALESCE(array_length(v_codes, 1), 0) > 0 AND v_has_voucher_line\n     AND NOT public._pay_flag(''checkout_parity'', ''app'') THEN   -- 2026-12-19: se zapnutým přepínačem kód u koupě poukazu jako na webu';
-  a3 text := E'  v_total := GREATEST(v_base - v_discount, 0);\n\n  IF p_shipping_address IS NOT NULL THEN';
-  b3 text := E'  v_total := GREATEST(v_base - v_discount, 0);\n  -- 2026-12-19: poukaz zdarma přes kód nevydáváme (jako web: po slevě musí zbýt aspoň 15 Kč)\n  IF v_has_voucher_line AND v_discount > 0 AND v_total < 15 THEN\n    RETURN jsonb_build_object(''error'',''below_minimum'',''min'',15,\n      ''message'',''Po slevě musí zbýt k zaplacení aspoň 15 Kč.'');\n  END IF;\n\n  IF p_shipping_address IS NOT NULL THEN';
-BEGIN
-  SELECT pg_get_functiondef(p.oid) INTO v_def FROM pg_proc p
-   WHERE p.proname = 'create_shop_order' AND p.pronamespace = 'public'::regnamespace;
-  IF v_def IS NULL THEN RAISE EXCEPTION '20261219g: create_shop_order nenalezena'; END IF;
-  IF position('_shop_voucher_line' IN v_def) > 0 THEN RETURN; END IF;             -- už upraveno
-  IF position(a1 IN v_def) = 0 OR position(a2 IN v_def) = 0 OR position(a3 IN v_def) = 0 THEN
-    RAISE EXCEPTION '20261219g: create_shop_order má jiné znění, než návrh čeká (kotvy % % %)',
-      position(a1 IN v_def) > 0, position(a2 IN v_def) > 0, position(a3 IN v_def) > 0;
-  END IF;
-  EXECUTE replace(replace(replace(v_def, a1, b1), a2, b2), a3, b3);
-END $do$;
+-- Appka: create_shop_order — celé znění s poukazem v e-shopu je v 20261219i (samostatný soubor kvůli délce).
 
 -- Web (pokladna e-shopu): vyhodnocení kódů nad částkou — slevové kódy i dárkové poukazy
 CREATE OR REPLACE FUNCTION public._shop_discount_eval(p_codes text[], p_base numeric, p_source text, p_exclude_order uuid DEFAULT NULL)

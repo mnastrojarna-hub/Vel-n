@@ -2,8 +2,9 @@
 -- 20261219e — bank_payment_requests: lhůta z nastavení + zrušení vlastníkem objednávky
 -- =====================================================================
 -- NÁVRH. Vyžaduje 20261219a. Celá znění = dnešní (20261130b2) s úpravami:
---   create_bank_payment_request: výchozí p_hold_minutes NULL; s jednotnou lhůtou platí vždy nastavení
---     (i kdyby edge poslala starou konstantu 60 / 10080), bez nastavení dnešní chování; vrací hold_minutes.
+--   create_bank_payment_request: výchozí p_hold_minutes NULL = lhůta druhu ze serveru (_pay_hold_minutes);
+--     zadaná lhůta se respektuje (edge ji posílá z get_payment_capabilities; výzva k úhradě obnovení
+--     předplatného e-mailem má záměrně 15 dní — subscription-cron); vrací hold_minutes.
 --   cancel_bank_payment_request: požadavek bez rezervace smí zrušit i vlastník objednávky (dnes jen obsluha)
 --     — appka i web tak nabídnou „Zrušit platbu převodem“ u e-shopu, poukazu a předplatného.
 -- Idempotentní.
@@ -15,11 +16,10 @@ CREATE OR REPLACE FUNCTION public.create_bank_payment_request(p_kind text, p_amo
  SET search_path TO 'public'
 AS $function$
 DECLARE v_amount numeric := round(COALESCE(p_amount, 0), 2); v_hash text := CASE WHEN p_chg IS NOT NULL THEN md5(p_chg) END;
-  -- 2026-12-19: s jednotnou lhůtou (app_settings.payment_hold) platí VŽDY ona — parametr se nebere;
-  -- bez ní parametr jako dosud, bez parametru dnešní lhůta druhu (doplatek 60 min, objednávka 7 dní)
+  -- 2026-12-19: bez parametru lhůta druhu ze serveru (jednotná z app_settings.payment_hold, jinak dnešní
+  -- 60 min / 7 dní); zadaný parametr platí (edge ho bere z get_payment_capabilities, cron obnovení 15 dní)
   v_kind text := CASE WHEN p_kind = 'booking_change' THEN 'change' ELSE 'order' END;
-  v_min integer := GREATEST(5, LEAST(CASE WHEN public._pay_hold_unified() THEN public._pay_hold_minutes(v_kind)
-                                          ELSE COALESCE(p_hold_minutes, public._pay_hold_minutes(v_kind)) END, 43200));
+  v_min integer := GREATEST(5, LEAST(COALESCE(p_hold_minutes, public._pay_hold_minutes(v_kind)), 43200));
   r bank_payment_requests%ROWTYPE; v_st text; v_pay text;
 BEGIN
   IF auth.role() IS NOT NULL AND auth.role() <> 'service_role' THEN

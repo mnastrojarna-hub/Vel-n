@@ -6,7 +6,7 @@
 -- (předplatné web + appka, rezervace motorky v appce, e-shop a koupě poukazu v appce) a RPC nad objednávkou
 -- pro nepřihlášený e-shop na webu (shop_orders.customer_company / _ico / _dic už existují).
 -- Smlouvy se nemění — jsou dál na fyzickou osobu. Nabídka předplatného nově hlásí klíč company_invoice
--- (false, dokud není zapnutý přepínač checkout_parity_<kanál>). Idempotentní.
+-- (false, dokud není zapnutý přepínač checkout_parity_<kanál>). Idempotentní; žádná úprava funkce „na místě“.
 
 CREATE OR REPLACE FUNCTION public.get_my_billing_company()
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
@@ -77,18 +77,53 @@ BEGIN
   RETURN jsonb_build_object('success', true, 'company_name', v_name, 'ico', v_ico, 'dic', v_dic);
 END $$;
 
--- Nabídka předplatného: klíč company_invoice (čtou ho web, appka i AI agenti). Úprava platného znění na místě.
-DO $do$
-DECLARE v_def text; v_old text := E'    ''cancel_pending'', true,';
-  v_new text := E'    ''cancel_pending'', true,\n    ''company_invoice'', public._pay_flag(''checkout_parity'', p_source) OR COALESCE(public.is_admin(), false),  -- 2026-12-19: firemní údaje při koupi (set_my_billing_company)\n    ''pay_capabilities'', public.get_payment_capabilities(p_source),';
+-- Nabídka předplatného: klíče company_invoice + pay_capabilities (čtou je web, appka i AI agenti).
+-- CELÉ znění = stav po 20261218e (sub_discount_views) + dva nové klíče. Záměrně ne úprava „na místě“:
+-- odlišné živé znění by migraci shodilo a zablokovalo autodeploy. Kdyby mezi tím vznikla novější migrace,
+-- která get_subscription_offer mění, převezmi před schválením její znění a oba klíče do něj doplň.
+CREATE OR REPLACE FUNCTION public.get_subscription_offer(p_source text DEFAULT 'web'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE c jsonb := public._sub_cfg(); v_disc numeric := COALESCE((c->>'annual_discount_pct')::numeric, 8);
 BEGIN
-  SELECT pg_get_functiondef(p.oid) INTO v_def FROM pg_proc p
-   WHERE p.proname = 'get_subscription_offer' AND p.pronamespace = 'public'::regnamespace;
-  IF v_def IS NULL THEN RAISE EXCEPTION '20261219f: get_subscription_offer nenalezena'; END IF;
-  IF position('''company_invoice''' IN v_def) > 0 THEN RETURN; END IF;          -- už upraveno
-  IF position(v_old IN v_def) = 0 THEN RAISE EXCEPTION '20261219f: v get_subscription_offer chybí kotva cancel_pending'; END IF;
-  EXECUTE replace(v_def, v_old, v_new);
-END $do$;
+  RETURN jsonb_build_object(
+    'sales_open', public._sub_sales_open(p_source, auth.uid()),
+    'annual_discount_pct', v_disc,
+    'period_months', COALESCE((c->>'period_months')::int, 12),
+    'withdrawal_days', COALESCE((c->>'withdrawal_days')::int, 14),
+    'cz_only', COALESCE((c->>'cz_only')::boolean, true),
+    -- 2026-12-17: podmínky, které web / appka / AI agenti dřív psali natvrdo (Velín → Předplatné → Nastavení)
+    'late_cancel_hours', COALESCE((c->>'late_cancel_hours')::int, 48),
+    'self_service_delivery', public._sub_sd_enabled(),
+    'renewal_notice_days', COALESCE(c->'renewal_notice_days', '[30,7]'::jsonb),
+    'renewal_charge_days_before', COALESCE((c->>'renewal_charge_days_before')::int, 3),
+    'overdue_grace_days', COALESCE((c->>'overdue_grace_days')::int, 3),
+    'switch_grace_days', COALESCE((c->>'switch_grace_days')::int, 3),
+    'free_cancel', true,          -- P13 A1 / F-APP4: storno zdarma platí pro všechny tarify
+    'discount_codes', true,       -- 2026-12-18: koupě přijímá slevové kódy a dárkové poukazy (subscription_quote)
+    'cancel_pending', true,       -- 2026-12-18: nezaplacenou koupi zákazník zruší sám (subscription_cancel_pending)
+    -- 2026-12-19: firemní údaje při koupi (set_my_billing_company) + co kanál umí u plateb
+    'company_invoice', public._pay_flag('checkout_parity', p_source) OR COALESCE(public.is_admin(), false),
+    'pay_capabilities', public.get_payment_capabilities(p_source),
+    'currency', 'CZK',
+    'plans', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'code', p.code, 'name', p.name, 'monthly_price', p.monthly_price,
+        'monthly_total', p.monthly_price * 12,
+        'annual_price', round(p.monthly_price * 12 * (1 - v_disc / 100)),
+        'annual_saving', p.monthly_price * 12 - round(p.monthly_price * 12 * (1 - v_disc / 100)),
+        'max_rental_days', p.max_rental_days, 'pause_days', p.pause_days, 'staffed_branches', p.staffed_branches,
+        'max_future_bookings', p.max_future_bookings, 'delivery_km_rate', p.delivery_km_rate,
+        'delivery_base_fee', p.delivery_base_fee, 'translations', p.translations,
+        'sold_out', (p.max_active_count IS NOT NULL AND (SELECT count(*) FROM subscriptions x WHERE x.plan_code = p.code
+                      AND x.status IN ('pending','active','suspended','defaulted')) >= p.max_active_count),
+        'branches', COALESCE((SELECT jsonb_agg(jsonb_build_object('id', br.id, 'name', br.name, 'city', br.city, 'type', br.type)
+                                ORDER BY br.name) FROM branches br
+                               WHERE br.active IS NOT FALSE AND (p.staffed_branches OR br.type = 'samoobslužná')), '[]'::jsonb))
+        ORDER BY p.sort_order) FROM subscription_plans p WHERE p.is_active), '[]'::jsonb));
+END $function$;
 
 REVOKE ALL ON FUNCTION public.get_my_billing_company() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.set_my_billing_company(text, text, text, text, boolean) FROM PUBLIC, anon;
