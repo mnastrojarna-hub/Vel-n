@@ -26,6 +26,7 @@
 - `crypto_wallets`: `key_changed_at` (po změně klíče / adresy nejde minci 24 h zapnout — `enable_after`; první nastavení bez čekání).
 - `crypto_sync_state`: `alerts` (kdy naposledy odešlo které provozní upozornění).
 - `crypto_refunds`: `uncovered_czk` (část vratky, kterou krypto platby nepokryjí → převodem), `token_expires_at` (odkaz pro zadání adresy platí 60 dní, obsluha prodlouží). Jeden dobropis může mít víc vratek (po jedné na zaplacený požadavek).
+- `crypto_refunds.link_expired_notified_at` (**NEW 2026-12-15, `20261215b1_crypto_refund_link_expired_alert`, APLIKUJE AUTO-DEPLOY po merge**): kdy obsluha dostala upozornění, že odkaz pro zadání adresy vypršel — jednou za každé vypršení (značka starší než `token_expires_at` = odkaz byl obnoven a smí se hlásit znovu).
 - `app_settings.crypto_payments` nové klíče: `max_requests_per_hour` (5–1000, výchozí 60), `max_requests_per_target_day` (3–100, 12), `max_requests_per_client_hour` (2–100, 8).
 
 ### bookings — „Přidat kus“ k výpůjčce výbavy (2026-12-04, `20261204a_gear_add_calc.sql`, `20261204b_gear_add_write.sql`, `20261204c_gear_add_rpc.sql`, schváleno majitelem 2026-12-03, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16 s kopií živého schématu + novějšími migracemi: 2× aplikováno, 2. běh beze změny, 78 kontrol)

@@ -8,7 +8,7 @@ import { ASSETS, type AssetCode, isAsset } from '../_shared/crypto/assets.ts'
 import { type ConfirmCtx, processReady, type Outcome } from '../_shared/crypto/confirm.ts'
 import type { Transfer, Verify } from '../_shared/crypto/net.ts'
 import { notifyCryptoReview, notifySync, type OpsEnv } from '../_shared/crypto/ops.ts'
-import { notifyClaimed, notifyRateWarnings, REVIEW_TEXT } from '../_shared/crypto/ops-claim.ts'
+import { notifyClaimed, notifyExpiredRefundLinks, notifyRateWarnings, REVIEW_TEXT } from '../_shared/crypto/ops-claim.ts'
 import { esploraVerify, type Tips } from '../_shared/crypto/provider-esplora.ts'
 import { evmVerify } from '../_shared/crypto/provider-evm.ts'
 import { type Backoff, fetchRates } from '../_shared/crypto/rates.ts'
@@ -190,6 +190,8 @@ export async function runSync(sb: Sb, env: OpsEnv, now = () => Date.now()): Prom
     }
     Object.assign(out, { stats: c.stats, confirmed: results, warnings, ...(left ? { confirm_left: left } : {}) })
     out.notified = await notifyClaimed(sb, env)
+    const links = await notifyExpiredRefundLinks(sb, env)   // vratky s vypršelým odkazem (SQL 20261215b1; bez něj 0)
+    if (links) out.refund_links_expired = links
   } catch (e) { errors.push(msg(e)) }
 
   const { data: end } = await sb.rpc('crypto_sync_end', { p_ok: errors.length === 0, p_error: errors.join(' | ').slice(0, 500) || null,
