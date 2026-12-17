@@ -11,9 +11,6 @@ import 'subscription_breakdown.dart';
 import 'subscription_models.dart';
 import 'subscription_terms.dart';
 
-/// RPC zrušení nezaplacené objednávky předplatného (jediné místo s názvem).
-const kSubCancelPendingRpc = 'subscription_cancel_pending';
-
 /// Volání serveru pro MotoGo24 Předplatné (kontrakt `P12b_sql_api_rpc.md`
 /// + `P13_rozhodnuti_2026-12-14.md`). Dokud SQL / edge neexistují, každá
 /// chyba = „není k dispozici“ a appka se chová jako dnes (nic nového
@@ -165,10 +162,25 @@ class SubscriptionApi {
 
   static Future<SubResult> startNow() => rpc('subscription_start_now');
 
-  /// Zrušení nezaplacené (čekající) objednávky předplatného. Tlačítko se
-  /// ukáže jen když ho server nabízí (`can_cancel_pending`); chybějící RPC =
-  /// [SubResult.missing] (nic se nezmění).
-  static Future<SubResult> cancelPending(String? id) => rpc(kSubCancelPendingRpc, {'p_id': id});
+  /// Cena koupě se slevovými kódy / poukazy (`subscription_quote`, nic
+  /// nezapisuje). Chybí RPC → [SubQuote.missing], síť → [SubQuote.offline].
+  static Future<SubQuote> quote(
+      {required String plan, required String billing, required String channel, required List<String> codes}) async {
+    try {
+      return SubQuote.fromJson(await _call('subscription_quote', {
+        'p_plan': plan,
+        'p_billing': billing,
+        'p_pay_channel': billing == 'monthly' ? 'card' : channel,
+        'p_codes': codes,
+        'p_source': cryptoSource(),
+      }));
+    } on TimeoutException {
+      return SubQuote.offline;
+    } catch (e) {
+      debugPrint('[Sub] quote: $e');
+      return isNetworkError(e) ? SubQuote.offline : SubQuote.missing;
+    }
+  }
 
   static Future<SubResult> upgradeQuote(String plan) => rpc('subscription_upgrade_quote', {'p_plan': plan});
 
@@ -217,6 +229,7 @@ class SubscriptionApi {
     String? asset,
     required String locale,
     required bool earlyStart,
+    List<String> codes = const [],
   }) =>
       edge(_fn, {
         ..._base('buy', locale),
@@ -224,6 +237,8 @@ class SubscriptionApi {
         'billing': billing,
         'pay_method': payMethod,
         if (asset != null) 'asset': asset,
+        // Slevové kódy / poukazy jen když je zákazník zadal (spec §3).
+        if (codes.isNotEmpty) 'codes': codes,
         // Klíče souhlasů sjednocené s webem (R2 12b).
         'consents': {'contract': true, 'terms': true, 'early_start': earlyStart, if (billing == 'monthly') 'monthly_card': true},
       });
@@ -248,6 +263,12 @@ class SubscriptionApi {
         'pay_method': method,
         if (asset != null) 'asset': asset,
       });
+
+  /// Zrušení nezaplacené objednávky (spec §5): edge uklidí i rozdělanou
+  /// platbu ve Stripe (samotné RPC by ji nechalo viset). Tlačítko jen při
+  /// `can_cancel_pending`; starší server → `cancel_unsupported` / `unavailable`.
+  static Future<SubResult> cancelPending(String? id, {required String locale}) =>
+      edge(_fn, {..._base('cancel_pending', locale), 'subscription_id': id});
 
   /// Stripe zákaznický portál (výměna karty) → `url`.
   static Future<SubResult> portal({required String locale}) => edge(_fn, _base('portal', locale));

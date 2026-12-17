@@ -58,6 +58,8 @@ List<String> subCanLines(
     if (o.freeCancel) plain('subFreeCancelText'), // _sub_free_cancel
     if (o.has('annual_discount_pct')) tr(crypto ? 'subIPayCrypto' : 'subIPay', a),
     plain('subIUpgrade'),
+    // 20261218b: koupě přijímá kód / poukaz (sleva na první období).
+    if (o.discountCodes) plain('subIDiscountBuy'),
     if (renew.isNotEmpty) renew.join(' '),
     if (o.has('withdrawal_days')) tr('subIWithdraw', a),
   ].whereType<String>().toList();
@@ -76,13 +78,14 @@ List<String> subCantLines(
     plain('subXLoyalty'), // a33: bez bodů, ranku a dnů / bodů žebříčku
     plain('subXDiscounts'), // a06: kódy, poukazy, věrnostní sleva, sleva od 12:00 = 0
     plain('subXScope'), // apply_subscription_to_booking: ne výbava / SOS / test
+    // _sub_rules: pauza od vrácení (`sub_pause` / `sub_pause_between`) —
+    // další výpůjčka nejdřív den po vrácení předchozí, nikdy souběžně.
     plain('subXOne'),
     if (o.has('late_cancel_hours')) tr('subXNoShow', a),
     if (o.has('period_months')) tr('subXCommit', a),
     plain('subXMonthlyCard'),
     if (o.has('overdue_grace_days')) tr('subXGrace', a),
-    plain('subXWinter'),
-    if (o.has('period_months')) tr('subGood1', a),
+    plain('subXWinter'), // zima jen jednou, bez roku (majitel 2026-12-17)
     plain('subXRules'),
     plain('subXAdult'),
     plain('subGood4'),

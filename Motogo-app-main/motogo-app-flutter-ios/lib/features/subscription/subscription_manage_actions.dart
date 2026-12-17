@@ -97,9 +97,14 @@ bool subQuoteExact(SubResult q) => q.data['exact'] != false;
 
 /// Text potvrzení přechodu na vyšší tarif: přesná částka + zbývající dny,
 /// nebo „přibližně“ s odkazem na platební stránku (bez dnů).
-String subUpgradeBody(AppTranslations tr, SubResult q) => subQuoteExact(q)
-    ? tr.trArgs('subUpgradeText', {'price': Money.czk(q.numOf('amount')), 'days': q.numOf('days_left').toInt()})
-    : tr.trArgs('subUpgradeTextApprox', {'price': Money.czk(q.numOf('amount'))});
+String subUpgradeBody(AppTranslations tr, SubResult q) {
+  final base = subQuoteExact(q)
+      ? tr.trArgs('subUpgradeText', {'price': Money.czk(q.numOf('amount')), 'days': q.numOf('days_left').toInt()})
+      : tr.trArgs('subUpgradeTextApprox', {'price': Money.czk(q.numOf('amount'))});
+  // Zbývající sleva z kódu přechodem zaniká (`discount_lost`, spec §4) — říct předem.
+  final lost = q.numOf('discount_lost');
+  return lost > 0 ? '$base\n\n${tr.trArgs('subDcUpLost', {'price': Money.czk(lost)})}' : base;
+}
 
 /// Přechod na vyšší tarif (platí hned — P13 A3): náhled doplatku →
 /// kartou (Stripe) nebo kryptoměnou, i když předplatné běží na kartě.
