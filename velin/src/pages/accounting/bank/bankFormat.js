@@ -73,6 +73,8 @@ const ERRORS = {
   target_not_found: 'Vybraná rezervace / objednávka už neexistuje.',
   note_required: 'Poznámka je povinná.',
   nothing_to_ack: 'U pohybu není žádný otevřený úkol.',
+  bad_category: 'Vyberte kategorii ze seznamu.',
+  not_categorised: 'Pohyb už zařazený není — obnovte seznam.',
   not_pending: 'Pohyb už je zpracovaný.',
   busy: 'Pohyb právě zpracovává automatická synchronizace — zkuste to za chvíli.',
   claim_failed: 'Pohyb se nepodařilo převzít ke zpracování — zkuste to za chvíli.',

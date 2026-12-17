@@ -8,16 +8,19 @@ import { MovementFields, MovementTarget, MovementHistory, MovementRaw } from './
 import BankSuggestions from './BankSuggestions'
 import BankDetailActions from './BankDetailActions'
 import BankPairDialog from './BankPairDialog'
+import BankOtherDialog from './BankOtherDialog'
+import { displayStatus } from './bankOther'
 
 // Detail bankovního pohybu: všechna pole + surová data, k čemu je přiřazený, historie a akce obsluhy.
 // Nevyřešená příchozí platba: návrhy ke spárování (jedno tlačítko + potvrzení), ruční hledání, ignorovat.
-export default function BankMovementDetail({ fioId, tick, orderNumbers, notify, onClose, onChanged }) {
+export default function BankMovementDetail({ fioId, tick, orderNumbers, notify, onClose, onChanged, otherAvailable = false }) {
   const [tx, setTx] = useState(null)
   const [state, setState] = useState('loading') // loading | ready | error | gone
   const [targets, setTargets] = useState({ booking: null, order: null, request: null })
   const [history, setHistory] = useState([])
   const [resolver, setResolver] = useState('')
   const [pair, setPair] = useState(null) // { target, accept }
+  const [other, setOther] = useState(false) // dialog „Jiná platba“ / „Zařadit výdaj“
   const seq = useRef(0)
 
   const load = useCallback(async () => {
@@ -33,10 +36,10 @@ export default function BankMovementDetail({ fioId, tick, orderNumbers, notify, 
   }, [fioId])
 
   useEffect(() => { load() }, [load])
-  useEffect(() => { if (tick && !pair) load() }, [tick]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (tick && !pair && !other) load() }, [tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const incoming = tx && Number(tx.amount) > 0
-  const st = statusOf(tx?.status)
+  const st = otherAvailable ? displayStatus(tx) : statusOf(tx?.status)
   const canPair = tx && incoming && TODO_STATUSES.includes(tx.status)
 
   function afterAction({ close, text }) {
@@ -82,7 +85,8 @@ export default function BankMovementDetail({ fioId, tick, orderNumbers, notify, 
           )}
 
           <BankDetailActions tx={tx} targets={targets} orderNumbers={orderNumbers}
-            onPair={(target, accept) => setPair({ target, accept })} onDone={afterAction} />
+            onPair={(target, accept) => setPair({ target, accept })} onDone={afterAction}
+            otherAvailable={otherAvailable} onOther={() => setOther(true)} />
 
           <MovementHistory tx={tx} history={history} resolver={resolver} />
           <MovementRaw raw={tx.raw} />
@@ -97,6 +101,10 @@ export default function BankMovementDetail({ fioId, tick, orderNumbers, notify, 
       <BankPairDialog tx={tx} target={pair.target} startAccept={pair.accept}
         onClose={(touched) => { setPair(null); if (touched) { onChanged(); load() } }}
         onDone={({ text }) => { setPair(null); afterAction({ close: true, text }) }} />
+    )}
+    {other && tx && (
+      <BankOtherDialog tx={tx} onClose={() => setOther(false)}
+        onDone={({ text }) => { setOther(false); afterAction({ close: true, text }) }} />
     )}
     </>
   )

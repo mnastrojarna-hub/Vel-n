@@ -8,12 +8,14 @@ import { TAB_ROW } from '../FinanceAStack'
 import { loadMovements, loadOrderNumbers } from './bankApi'
 import { statusOf, reasonText, needsStaff, followupOpen, FOLLOWUP, fmtMoney, fmtDate, shortId } from './bankFormat'
 import BankMovementDetail from './BankMovementDetail'
+import BankOtherDialog from './BankOtherDialog'
+import { probeOther, displayStatus, canCategorise, isIncoming, ALL_CATEGORIES } from './bankOther'
 
 const PER_PAGE = 25
-const FILTERS = [['todo', 'K vyřešení'], ['matched', 'Spárované'], ['ignored', 'Ignorované'], ['outgoing', 'Odchozí'], ['all', 'Vše']]
+const FILTERS = [['todo', 'K vyřešení'], ['matched', 'Spárované'], ['other', 'Jiné platby'], ['ignored', 'Ignorované'], ['outgoing', 'Odchozí'], ['all', 'Vše']]
 const EMPTY = {
   todo: 'Nic k vyřešení — všechny příchozí platby jsou spárované.',
-  matched: 'Žádné spárované pohyby.', ignored: 'Žádné ignorované pohyby.', outgoing: 'Žádné odchozí pohyby.', all: 'Žádné pohyby.',
+  matched: 'Žádné spárované pohyby.', other: 'Žádné pohyby zařazené jako jiná platba / výdaj.', ignored: 'Žádné ignorované pohyby.', outgoing: 'Žádné odchozí pohyby.', all: 'Žádné pohyby.',
 }
 
 /** Odkaz na to, k čemu je pohyb přiřazený (rezervace / objednávka). */
@@ -30,7 +32,9 @@ export function TargetLink({ tx, orderNumbers = {} }) {
 
 // Seznam bankovních pohybů (fio_transactions) — filtry, hledání, období, stránkování, detail.
 export default function BankMovements({ tick, todoCount, notify, onChanged }) {
-  const [f, setF] = useState({ filter: 'todo', search: '', from: '', to: '' })
+  const [f, setF] = useState({ filter: 'todo', search: '', from: '', to: '', category: '' })
+  const [other, setOther] = useState(false)       // server umí zařazení „jiná platba“ (jinak se nic z toho neukazuje)
+  const [otherTx, setOtherTx] = useState(null)    // rychlá akce ze seznamu
   const [page, setPage] = useState(1)
   const [rows, setRows] = useState([])
   const [total, setTotal] = useState(0)
@@ -43,7 +47,7 @@ export default function BankMovements({ tick, todoCount, notify, onChanged }) {
   const load = useCallback(async (quiet) => {
     const my = ++seq.current
     if (!quiet) setLoading(true)
-    const r = await loadMovements({ ...f, page, perPage: PER_PAGE })
+    const r = await loadMovements({ ...f, page, perPage: PER_PAGE, other })
     if (my !== seq.current) return
     if (r.ok) {
       setRows(r.rows); setTotal(r.total); setError(null)
@@ -53,8 +57,9 @@ export default function BankMovements({ tick, todoCount, notify, onChanged }) {
       setError(r.missing ? 'Pohyby budou dostupné po nasazení databázové části.' : 'Pohyby se nepodařilo načíst — zkuste to za chvíli znovu.')
     }
     setLoading(false)
-  }, [f, page])
+  }, [f, page, other])
 
+  useEffect(() => { let on = true; probeOther().then(ok => { if (on && ok) setOther(true) }); return () => { on = false } }, [])
   useEffect(() => { load(false) }, [load])
   // živé obnovení (realtime / 60 s) — potichu, bez točícího kolečka a bez přepsání seznamu chybou
   useEffect(() => { if (tick) load(true) }, [tick]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -67,7 +72,7 @@ export default function BankMovements({ tick, todoCount, notify, onChanged }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        {FILTERS.map(([k, l]) => (
+        {FILTERS.filter(([k]) => other || k !== 'other').map(([k, l]) => (
           <button key={k} onClick={() => set({ filter: k })} className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer max-lg:min-h-[36px]"
             style={{ padding: '6px 14px', border: 'none', background: f.filter === k ? '#74FB71' : '#f1faf7', color: '#1a2e22', boxShadow: f.filter === k ? '0 4px 16px rgba(116,251,113,.35)' : 'none' }}>
             {l}
@@ -90,6 +95,12 @@ export default function BankMovements({ tick, todoCount, notify, onChanged }) {
           <label className="text-xs font-bold max-sm:w-6" style={{ color: '#1a2e22' }} htmlFor="bank-to">Do</label>
           <input id="bank-to" type="date" value={f.to} onChange={e => set({ to: e.target.value })} className="max-sm:flex-1 max-sm:min-w-0" style={inp} />
         </span>
+        {other && f.filter === 'other' && (
+          <select value={f.category} onChange={e => set({ category: e.target.value })} aria-label="Kategorie" className="cursor-pointer max-sm:w-full" style={inp} data-bank="other-filter">
+            <option value="">Všechny kategorie</option>
+            {ALL_CATEGORIES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+          </select>
+        )}
         {(f.search || f.from || f.to) && (
           <button onClick={() => set({ search: '', from: '', to: '' })} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px]"
             style={{ color: '#1a2e22', background: 'none', border: 'none', padding: '4px 6px', textDecoration: 'underline' }}>Zrušit hledání</button>
@@ -105,7 +116,7 @@ export default function BankMovements({ tick, todoCount, notify, onChanged }) {
               <thead><TRow header><TH>Datum</TH><TH>Částka</TH><TH>VS</TH><TH>Plátce / protiúčet</TH><TH>Zpráva</TH><TH>Stav</TH><TH>Spárováno s</TH></TRow></thead>
               <tbody>
                 {rows.map(tx => {
-                  const st = statusOf(tx.status)
+                  const st = other ? displayStatus(tx) : statusOf(tx.status)
                   const todo = needsStaff(tx)
                   return (
                     <tr key={tx.fio_id} onClick={() => setDetailId(tx.fio_id)} className={`cursor-pointer hover:bg-[#f1faf7] transition-colors ${TAB_ROW}`}
@@ -124,6 +135,13 @@ export default function BankMovements({ tick, todoCount, notify, onChanged }) {
                         <Badge label={st.label} color={st.color} bg={st.bg} />
                         {followupOpen(tx) && <div className="mt-1"><Badge label={FOLLOWUP[tx.followup] || 'Úkol'} color="#b45309" bg="#fef3c7" /></div>}
                         {todo && <div className="mt-1 max-lg:ml-auto" style={{ fontSize: 12, color: '#4a6357', maxWidth: 280 }}>{reasonText(tx)}</div>}
+                        {other && tx.other_note && <div className="mt-1 max-lg:ml-auto" style={{ fontSize: 12, color: '#4a6357', maxWidth: 280, overflowWrap: 'anywhere' }}>{tx.other_note}</div>}
+                        {other && !tx.other_category && canCategorise(tx) && tx.status !== 'ignored' && (
+                          <button onClick={e => { e.stopPropagation(); setOtherTx(tx) }} data-bank="other-quick" className="mt-1 block text-xs font-extrabold cursor-pointer max-lg:min-h-[36px] max-lg:ml-auto"
+                            style={{ background: 'none', border: 'none', padding: 0, color: '#2563eb', textDecoration: 'underline' }}>
+                            {isIncoming(tx) ? 'Jiná platba (není za rezervaci)…' : 'Zařadit výdaj…'}
+                          </button>
+                        )}
                       </TD>
                       <TD><TargetLink tx={tx} orderNumbers={orderNumbers} /></TD>
                     </tr>
@@ -138,7 +156,11 @@ export default function BankMovements({ tick, todoCount, notify, onChanged }) {
 
       {detailId !== null && (
         <BankMovementDetail fioId={detailId} tick={tick} orderNumbers={orderNumbers} notify={notify}
-          onClose={() => setDetailId(null)} onChanged={changed} />
+          onClose={() => setDetailId(null)} onChanged={changed} otherAvailable={other} />
+      )}
+      {otherTx && (
+        <BankOtherDialog tx={otherTx} onClose={() => setOtherTx(null)}
+          onDone={({ text }) => { setOtherTx(null); notify('ok', text); changed() }} />
       )}
     </div>
   )
