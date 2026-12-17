@@ -1,6 +1,6 @@
 -- =============================================================================
 -- PŘEDPLATNÉ — slevové kódy a dárkové poukazy při koupi (5/5): odstoupení, vyšší tarif, přehled a nabídka
--- (NÁVRH — mimo migrace). Potřebuje 20261218a–d. Předefinované funkce vychází z POSLEDNÍCH definic:
+-- (schváleno majitelem 2026-12-17). Potřebuje 20261218a–d. Předefinované funkce vychází z POSLEDNÍCH definic:
 -- _sub_upgrade_calc, subscription_apply_upgrade, _sub_withdraw_calc, subscription_withdraw (a24),
 -- get_my_subscription (b7b), get_subscription_offer (20261217a).
 --  • Odstoupení: poměrná část se počítá z ceny PO SLEVĚ (roční = ze zaplacené částky jako dosud, měsíční = z ceny

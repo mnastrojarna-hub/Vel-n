@@ -1,5 +1,5 @@
 -- =============================================================================
--- PŘEDPLATNÉ — slevové kódy a dárkové poukazy při KOUPI předplatného (1/5): sloupce a výpočet (NÁVRH — mimo migrace).
+-- PŘEDPLATNÉ — slevové kódy a dárkové poukazy při KOUPI předplatného (1/5): sloupce a výpočet (schváleno majitelem 2026-12-17).
 -- Zadání majitele 2026-12-17: slevový kód jde uplatnit všude, tedy i na předplatné (kromě kódů ze Slevomatu), stejně tak
 -- dárkový poukaz. Sleva platí JEN na první období: roční platba = odečte se z roční ceny (navíc k roční slevě),
 -- měsíční platba = procentní kód sníží každou splátku prvního období, pevná částka (kód / poukaz) spotřebuje první
@@ -183,7 +183,7 @@ RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
     'price_after', CASE WHEN s.billing = 'annual' THEN s.price_period ELSE s.monthly_price * 12 END - s.discount_total
                    + COALESCE((SELECT sum(COALESCE((e->>'rounding')::numeric, 0)) FROM jsonb_array_elements(s.discount_schedule) e), 0),
     'remaining', public._sub_discount_left(s),
-    -- přechodem na vyšší tarif zbývající sleva zanikla (20261218d)
+    -- přechodem na vyšší tarif zbývající sleva zanikla (20261218e)
     'ended_by_upgrade', EXISTS (SELECT 1 FROM jsonb_array_elements(s.discount_schedule) e WHERE COALESCE((e->>'ended')::boolean, false)),
     'schedule', s.discount_schedule) END
 $$;

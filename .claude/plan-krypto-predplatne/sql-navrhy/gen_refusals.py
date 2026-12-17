@@ -135,6 +135,6 @@ for r in refusals:
 funcs = {n: {'audience': sorted(audience(n)), 'granted_to': [g for g in ('anon', 'authenticated', 'service_role')
              if scope[n][{'anon': 'anon', 'authenticated': 'auth', 'service_role': 'service'}[g]]],
              'trigger': scope[n]['trigger'], 'called_by': sorted(c for c in callers[n] if c in scope)} for n in sorted(scope)}
-print(json.dumps({'generated_from': 'pg_proc (schéma public) — těla funkcí po všech migracích 20261215*',
+print(json.dumps({'generated_from': 'pg_proc (schéma public) — těla funkcí po všech migracích 20261215*–20261218*',
                   'counts': {'functions': len(funcs), 'refusals': len(uniq), 'codes': len({r['code'] for r in uniq if not r['dynamic']})},
                   'functions': funcs, 'refusals': uniq}, ensure_ascii=False, indent=1))

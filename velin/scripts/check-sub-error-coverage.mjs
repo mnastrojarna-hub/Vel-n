@@ -87,7 +87,8 @@ if (existsSync(jsonList)) {
     else if (!INTERNAL_MSG.has(c)) { jsonStats.literal++; literals.add(c) }
   }
 }
-const lists = existsSync(plan) ? readdirSync(plan).filter(f => /(kody|kódy|codes)/i.test(f) && /\.(md|txt)$/.test(f)) : []
+// zadání pro appku (APP_SPEC_*.md) není seznam kódů — názvy polí a RPC v něm by se braly jako kódy odmítnutí
+const lists = existsSync(plan) ? readdirSync(plan).filter(f => /(kody|kódy|codes)/i.test(f) && /\.(md|txt)$/.test(f) && !/^APP_SPEC/i.test(f)) : []
 for (const f of lists) for (const m of read(join(plan, f)).matchAll(new RegExp('`(' + CODE + ')`', 'g'))) if (!NOT_A_CODE.has(m[1])) note(m[1], 'seznam')
 
 // Texty Velína: klíče objektů ERR / ERR_BOOKING / REVIVE_BLOCK / FIELD_REASON (jen řádky map, ne zbytek kódu).

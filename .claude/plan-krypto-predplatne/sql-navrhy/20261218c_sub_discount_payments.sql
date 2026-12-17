@@ -1,5 +1,5 @@
 -- =============================================================================
--- PŘEDPLATNÉ — slevové kódy a dárkové poukazy při koupi (3/5): platby podle rozpisu slevy (NÁVRH — mimo migrace).
+-- PŘEDPLATNÉ — slevové kódy a dárkové poukazy při koupi (3/5): platby podle rozpisu slevy (schváleno majitelem 2026-12-17).
 -- Potřebuje 20261218a, b. Předefinované funkce vychází z POSLEDNÍCH definic: _sub_pay_installments a _sub_pay_debt (a21),
 -- subscription_create_order (a25), _sub_tick_dunning (a28), admin_subscription_mark_paid (a32).
 -- Všude, kde se dosud počítalo „počet splátek × měsíční cena“, se počítá součet splátek podle rozpisu slevy

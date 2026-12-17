@@ -1,5 +1,5 @@
 -- =============================================================================
--- PŘEDPLATNÉ — zákazník sám zruší nezaplacenou koupi (NÁVRH — mimo migrace; zadání majitele 2026-12-17:
+-- PŘEDPLATNÉ — zákazník sám zruší nezaplacenou koupi (schváleno majitelem 2026-12-17; zadání:
 -- „když nedokončím platbu, není tam nikde tlačítko Zrušit a visí mi to tam“).
 -- Nezaplacená koupě (stav `pending`) dnes zmizí jen vypršením po `pending_days` (7 dní, _sub_tick_one) nebo
 -- nahrazením novou koupí. Nově ji zákazník zruší hned:

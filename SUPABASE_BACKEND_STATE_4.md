@@ -5,6 +5,9 @@
 
 ## 5. TRIGGERY
 
+### Předplatné — slevové kódy při koupi, zrušení objednávky; krypto kurzy (2026-12-17 / 2026-12-18, `20261217d`, `20261217e`, `20261218a–e`; schváleno majitelem 2026-12-17, APLIKUJE AUTO-DEPLOY po merge)
+Žádný nový ani změněný trigger. Sloupce `subscriptions.discount_*` zapisují jen serverové funkce (tabulka nemá pro zákazníka ani obsluhu právo zápisu); `trg_zzy_subscription_guard` na `bookings` beze změny.
+
 ### SOS — zrušení odvozu na náhradní rezervaci (2026-12-17, `20261215b8c_sos_return_fee_refund_idempotent.sql`, APLIKUJE AUTO-DEPLOY po merge)
 | Trigger | Tabulka | Kdy | Funkce |
 |---|---|---|---|

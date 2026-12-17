@@ -1,6 +1,6 @@
 -- =============================================================================
 -- PŘEDPLATNÉ — slevové kódy a dárkové poukazy při koupi (2/5): založení koupě s kódem, zápis použití při zaplacení,
--- splátky za 0 Kč, aktivace koupě zcela pokryté slevou (NÁVRH — mimo migrace). Potřebuje 20261218a.
+-- splátky za 0 Kč, aktivace koupě zcela pokryté slevou (schváleno majitelem 2026-12-17). Potřebuje 20261218a.
 -- Předefinované funkce vychází z POSLEDNÍCH definic: subscription_create_pending (a19), _sub_revive a
 -- subscription_activate (a20), admin_subscription_create (a30). Bez kódu se chovají přesně jako dosud.
 -- Kód se při založení koupě JEN uloží k předplatnému; jako použitý se zapíše až při zaplacení (_sub_discount_consume).
