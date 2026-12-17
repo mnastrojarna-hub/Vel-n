@@ -8,7 +8,7 @@ import SOSDetailPanel from './sos/SOSDetailPanel'
 import NewIncidentModal from './sos/NewIncidentModal'
 import SOSMobileBackBar from './sos/SOSMobileBackBar'
 import { useIsMobile } from '../hooks/useIsMobile'
-import { askEndBookingOnResolve } from './sos/SOSDetailHandlers'
+import { askEndBookingOnResolve, sosResolvedMessage } from './sos/SOSDetailHandlers'
 import { IncidentCard, SOSMap } from './SOSIncidentCard'
 import { TYPE_LABELS, SEVERITY_MAP, STATUS_COLORS, LIGHT_AUTO_ACK, TYPE_FILTERS, SUB_FILTERS } from './SOSConstants'
 import { staffErr } from '../lib/staffError'
@@ -219,9 +219,7 @@ export default function SOSPanel() {
         // 5. Send confirmation message to customer
         if (inc?.user_id) {
           const replModel = rd.replacement_model
-          const msgText = replModel
-            ? `Váš SOS incident byl vyřešen. Náhradní motorka: ${replModel}. Původní rezervace ukončena, nová aktivní.`
-            : 'Váš SOS incident byl vyřešen. Děkujeme za trpělivost.'
+          const msgText = sosResolvedMessage(replModel, replBookingId)
           await supabase.from('admin_messages').insert({
             user_id: inc.user_id,
             title: 'SOS vyřešeno',

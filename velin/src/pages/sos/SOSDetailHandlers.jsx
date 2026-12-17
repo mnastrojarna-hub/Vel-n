@@ -7,6 +7,17 @@ import { staffErr } from '../../lib/staffError'
 
 // Ukončit lze jen probíhající rezervaci a jen po výslovném potvrzení operátora;
 // nadcházející (reserved) rezervace se vyřešením SOS nikdy neukončuje.
+/**
+ * Zpráva zákazníkovi po uzavření incidentu. „Původní rezervace ukončena, nová aktivní“ smí zaznít JEN tehdy, když
+ * náhradní rezervace skutečně existuje (server výměnu potvrdil). Když výměna neproběhla (server ji odmítl, nebo k ní
+ * nedošlo), původní rezervace se sama neukončuje — o tom rozhoduje obsluha — a zpráva o rezervacích nic netvrdí.
+ */
+export function sosResolvedMessage(replModel, replBookingId) {
+  if (replModel && replBookingId) return `Váš SOS incident byl vyřešen. Náhradní motorka: ${replModel}. Původní rezervace ukončena, nová aktivní.`
+  if (replModel) return `Váš SOS incident jsme uzavřeli. Náhradní motorku ${replModel} pro vás ještě zařizuje naše obsluha — ozveme se vám s dalším postupem. Děkujeme za trpělivost.`
+  return 'Váš SOS incident byl vyřešen. Děkujeme za trpělivost.'
+}
+
 export async function askEndBookingOnResolve(bookingId, incidentId) {
   const { data: bk } = await supabase.from('bookings').select('id, status').eq('id', bookingId).maybeSingle()
   if (bk?.status !== 'active') return
@@ -86,9 +97,7 @@ export async function handleUpdateIncidentStatus(incident, newStatus, onRefresh)
       // 5. Send confirmation message to customer
       if (incident.user_id) {
         const replModel = rd.replacement_model
-        const msgText = replModel
-          ? `Váš SOS incident byl vyřešen. Náhradní motorka: ${replModel}. Původní rezervace ukončena, nová aktivní.`
-          : 'Váš SOS incident byl vyřešen. Děkujeme za trpělivost.'
+        const msgText = sosResolvedMessage(replModel, replBookingId)
         await supabase.from('admin_messages').insert({
           user_id: incident.user_id,
           title: 'SOS vyřešeno',
