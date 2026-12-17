@@ -3,6 +3,7 @@ import { debugAction } from '../../lib/debugLog'
 import { STATUS_COLORS } from './SOSDetailConstants'
 import { TYPE_LABELS } from '../SOSPanel'
 import { mergeItemsByLabel } from '../../components/fleet/CustomServiceItems'
+import { staffErr } from '../../lib/staffError'
 
 // Ukončit lze jen probíhající rezervaci a jen po výslovném potvrzení operátora;
 // nadcházející (reserved) rezervace se vyřešením SOS nikdy neukončuje.
@@ -51,8 +52,11 @@ export async function handleUpdateIncidentStatus(incident, newStatus, onRefresh)
             rd.replacement_booking_id = sr.replacement_booking_id
             rd.original_booking_id = sr.original_booking_id
             updates.replacement_data = { ...rd, approved_by_admin: true }
+          } else {
+            // odmítnutá výměna: obsluha musí vědět, že náhradní rezervace nevznikla (postup uzavření se nemění)
+            alert('Náhradní rezervace se NEVYTVOŘILA: ' + staffErr(swapResult.error?.message || sr) + '\n\nIncident se uzavírá dál beze změny. Náhradní motorku přiřaďte ručně v detailu incidentu (Náhradní motorka), nebo založte rezervaci zákazníkovi ručně.')
           }
-        } catch (e) { console.error('[SOS] swap on resolve:', e) }
+        } catch (e) { console.error('[SOS] swap on resolve:', e); alert('Náhradní rezervace se NEVYTVOŘILA: ' + staffErr(e) + '\n\nIncident se uzavírá dál beze změny. Náhradní motorku přiřaďte ručně v detailu incidentu (Náhradní motorka), nebo založte rezervaci zákazníkovi ručně.') }
       }
 
       // 2. Mark original booking as completed
@@ -194,7 +198,7 @@ export async function handleEnsureBookingSwap(incident) {
       })
       if (swapResult.error) {
         console.error('[SOS] ensureBookingSwap RPC error:', swapResult.error.message)
-        alert('❌ Swap RPC chyba: ' + swapResult.error.message)
+        alert('❌ Výměna rezervace se neprovedla: ' + staffErr(swapResult.error.message))
         return rd
       }
       const sr = typeof swapResult.data === 'string' ? JSON.parse(swapResult.data) : swapResult.data
@@ -216,13 +220,12 @@ export async function handleEnsureBookingSwap(incident) {
         return updatedRd
       } else {
         const errMsg = sr?.error || 'Neznámá chyba'
-        const errDetail = sr?.step ? ` [krok: ${sr.step}]` : ''
         console.error('[SOS] ensureBookingSwap RPC failed:', sr)
-        alert('❌ Swap selhal: ' + errMsg + errDetail)
+        alert('❌ Výměna rezervace se neprovedla: ' + staffErr(sr?.error ? sr : errMsg))
       }
     } catch (e) {
       console.error('[SOS] ensureBookingSwap exception:', e)
-      alert('❌ Swap výjimka: ' + e.message)
+      alert('❌ Výměna rezervace se neprovedla: ' + staffErr(e))
     }
     return rd
 }
@@ -251,7 +254,7 @@ export async function handleAdminInitiateReplacement(selectedMoto, incident, set
         p_is_free: isFree,
       })
       if (swapResult.error) {
-        alert('❌ Swap selhal: ' + swapResult.error.message)
+        alert('❌ Výměna rezervace se neprovedla: ' + staffErr(swapResult.error.message))
         setSwapping(false)
         return
       }
@@ -287,7 +290,7 @@ export async function handleAdminInitiateReplacement(selectedMoto, incident, set
         setShowMotoSelector(false)
         alert(`✅ Náhradní motorka přiřazena!\n\nNová rezervace: #${sr.replacement_booking_id?.slice(-8).toUpperCase()}`)
       } else {
-        alert('❌ Swap selhal: ' + (sr?.error || 'neznámá chyba'))
+        alert('❌ Výměna rezervace se neprovedla: ' + staffErr(sr))
       }
     } catch (e) {
       console.error('[SOS] adminInitiateReplacement:', e)
