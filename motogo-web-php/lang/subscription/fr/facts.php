@@ -5,7 +5,7 @@ return [
     'sub.ui.e_sub_pause_f' => 'Le forfait {plan_name} prévoit une pause de {pause_l} entre les locations. Votre prochaine location de l’abonnement peut commencer au plus tôt le {date}.',
     'sub.ui.e_sub_pause_between_f' => 'La location se terminerait trop près de votre prochaine réservation, qui commence le {next_booking_start}. Le forfait {plan_name} exige une pause de {pause_l} entre les locations.',
     'sub.ui.e_sub_pause_between_0' => 'Il doit y avoir une pause d’au moins {pause_l} entre les locations de l’abonnement. La période se terminerait trop près de votre prochaine réservation.',
-    'sub.ui.e_sub_max_future_f' => 'Le forfait {plan_name} n’autorise qu’un nombre limité de réservations à venir en même temps (au maximum {max}) et vous les avez déjà. Vous pourrez en créer une autre après le retrait ou l’annulation de l’une d’elles.',
+    'sub.ui.e_sub_max_future_f' => 'Le forfait {plan_name} autorise au maximum {max_l} en même temps et vous les avez déjà. Vous pourrez en créer une autre après le retrait ou l’annulation de l’une d’elles.',
     'sub.ui.e_sub_branch_f' => 'Cette moto se trouve dans une agence avec personnel, que le forfait {plan_name} n’inclut pas.',
     'sub.ui.e_sub_payment_overdue_f' => 'Votre abonnement est suspendu, car un paiement est en attente depuis le {overdue_since} ({debt}). Après le paiement, vous pourrez réserver de nouveau immédiatement.',
     'sub.ui.e_sub_moto_unavailable_f' => 'La moto {motorcycle} n’est pas disponible du {from} au {to}.',

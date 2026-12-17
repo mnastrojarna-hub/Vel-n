@@ -14,7 +14,7 @@ return [
     'sub.ui.buy_already' => 'You already have the {plan} subscription.',
     'sub.ui.buy_pending_note' => 'You have an unfinished subscription order. A new order will replace it.',
     'sub.ui.pc_title' => 'Summary before concluding the contract',
-    'sub.ui.pc_plan' => '{plan} plan: rental up to {days}, break between rentals {pause}, at most {future} future bookings, {branches}, delivery at {km}/km.',
+    'sub.ui.pc_plan' => '{plan} plan: rental up to {days}, break between rentals {pause}, up to {future_l} at once, {branches}, delivery at {km}/km.',
     'sub.ui.pc_price_annual' => 'Price {price} for {months} months in advance ({pct} % off, you save {saving}).',
     'sub.ui.pc_price_monthly' => 'Price {price} a month, {months} instalments (total {total}), charged to your card.',
     'sub.ui.pc_period' => 'The subscription is valid for {months} months, until {end}.',

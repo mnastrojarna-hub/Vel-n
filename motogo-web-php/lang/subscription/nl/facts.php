@@ -5,7 +5,7 @@ return [
     'sub.ui.e_sub_pause_f' => 'In het tarief {plan_name} geldt tussen verhuren een pauze van {pause_l}. Uw volgende verhuur uit het abonnement kan op zijn vroegst op {date} beginnen.',
     'sub.ui.e_sub_pause_between_f' => 'De verhuur zou te dicht bij uw volgende reservering eindigen, die op {next_booking_start} begint. Het tarief {plan_name} vereist tussen verhuren een pauze van {pause_l}.',
     'sub.ui.e_sub_pause_between_0' => 'Tussen verhuren uit het abonnement moet een pauze van minstens {pause_l} zitten. De periode zou te dicht bij uw volgende reservering eindigen.',
-    'sub.ui.e_sub_max_future_f' => 'Het tarief {plan_name} staat maar een beperkt aantal toekomstige reserveringen tegelijk toe (hoogstens {max}) en die hebt u al. Een volgende maakt u na het ophalen of annuleren van een ervan.',
+    'sub.ui.e_sub_max_future_f' => 'Het tarief {plan_name} staat hoogstens {max_l} tegelijk toe en die hebt u al. Een volgende maakt u na het ophalen of annuleren van een ervan.',
     'sub.ui.e_sub_branch_f' => 'Deze motor staat in een bemande vestiging, die niet in het tarief {plan_name} zit.',
     'sub.ui.e_sub_payment_overdue_f' => 'Uw abonnement is gepauzeerd omdat er sinds {overdue_since} een betaling openstaat ({debt}). Na betaling kunt u meteen weer reserveren.',
     'sub.ui.e_sub_moto_unavailable_f' => 'De motor {motorcycle} is van {from} tot {to} niet vrij.',

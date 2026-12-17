@@ -5,7 +5,7 @@ return [
     'sub.ui.e_sub_pause_f' => 'Im Tarif {plan_name} gilt zwischen den Mieten eine Pause von {pause_l}. Ihre nächste Abo-Miete kann frühestens am {date} beginnen.',
     'sub.ui.e_sub_pause_between_f' => 'Die Miete würde zu kurz vor Ihrer nächsten Buchung enden, die am {next_booking_start} beginnt. Der Tarif {plan_name} verlangt zwischen den Mieten eine Pause von {pause_l}.',
     'sub.ui.e_sub_pause_between_0' => 'Zwischen Abo-Mieten muss eine Pause von mindestens {pause_l} liegen. Der Zeitraum würde zu kurz vor Ihrer nächsten Buchung enden.',
-    'sub.ui.e_sub_max_future_f' => 'Im Tarif {plan_name} ist nur eine begrenzte Zahl künftiger Buchungen gleichzeitig möglich (höchstens {max}), und diese haben Sie bereits. Eine weitere können Sie nach Übernahme oder Stornierung einer davon anlegen.',
+    'sub.ui.e_sub_max_future_f' => 'Im Tarif {plan_name} sind höchstens {max_l} gleichzeitig möglich, und so viele haben Sie bereits. Eine weitere können Sie nach Übernahme oder Stornierung einer davon anlegen.',
     'sub.ui.e_sub_branch_f' => 'Dieses Motorrad steht in einer Filiale mit Personal, die der Tarif {plan_name} nicht umfasst.',
     'sub.ui.e_sub_payment_overdue_f' => 'Ihr Abo ist pausiert, weil seit dem {overdue_since} eine Zahlung offen ist ({debt}). Nach der Zahlung können Sie sofort wieder buchen.',
     'sub.ui.e_sub_moto_unavailable_f' => 'Das Motorrad {motorcycle} ist im Zeitraum {from} – {to} nicht frei.',

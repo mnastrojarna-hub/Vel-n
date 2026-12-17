@@ -14,7 +14,7 @@ return [
     'sub.ui.buy_already' => 'Vous avez déjà l’abonnement {plan}.',
     'sub.ui.buy_pending_note' => 'Vous avez une commande d’abonnement non finalisée. Une nouvelle commande la remplacera.',
     'sub.ui.pc_title' => 'Récapitulatif avant la conclusion du contrat',
-    'sub.ui.pc_plan' => 'Formule {plan} : location jusqu’à {days}, pause entre locations de {pause}, au plus {future} réservations futures, {branches}, livraison à {km}/km.',
+    'sub.ui.pc_plan' => 'Formule {plan} : location jusqu’à {days}, pause entre locations de {pause}, jusqu’à {future_l} en même temps, {branches}, livraison à {km}/km.',
     'sub.ui.pc_price_annual' => 'Prix {price} pour {months} mois d’avance ({pct} % de remise, vous économisez {saving}).',
     'sub.ui.pc_price_monthly' => 'Prix {price} par mois, {months} mensualités (total {total}), prélevées sur votre carte.',
     'sub.ui.pc_period' => 'L’abonnement est valable {months} mois, jusqu’au {end}.',

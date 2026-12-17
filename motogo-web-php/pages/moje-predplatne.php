@@ -39,6 +39,6 @@ $js = bankQrAssets() . cryptoPayAssets()
     . subAssets(['/js/subscription-auth.js', '/js/subscription-pay.js', '/js/subscription-manage-more.js', '/js/subscription-manage-card.js', '/js/subscription-manage.js', '/js/subscription-manage-actions.js'], true);
 
 renderPage(subT('ui.manage_title') . ' | MotoGo24', $content . $js, '/moje-predplatne', [
-    'description' => subT('page.seo_desc'),
+    'description' => subT('page.seo_desc', subOfferParams(subOffer())),
     'robots' => 'noindex,nofollow',
 ]);

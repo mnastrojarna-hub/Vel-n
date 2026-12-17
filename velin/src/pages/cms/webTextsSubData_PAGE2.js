@@ -1,6 +1,8 @@
 // GENEROVÁNO skriptem velin/scripts/gen-web-texts-sub.mjs z motogo-web-php/lang/subscription/cs/page.php — neupravovat ručně.
 // [klíč textu na webu, český výchozí text]; ve Velínu se ukládá jako cms_variables.key = 'web.layout.' + klíč.
 export default [
+  ["sub.page.faq6_a", "Měsíčně automaticky z karty, nebo ročně najednou se slevou — kartou, převodem nebo kryptoměnou."],
+  ["sub.page.faq7_q", "Co když platba z karty neprojde?"],
   ["sub.page.faq7_a", "Dáme vám vědět a zkusíme to znovu. Kartu změníte ve správě předplatného. Při delším neplacení předplatné pozastavíme."],
   ["sub.page.faq8_q", "Můžu tarif změnit?"],
   ["sub.page.faq8_a", "Na vyšší kdykoli (doplatíte rozdíl), na nižší od dalšího období."],
@@ -17,7 +19,7 @@ export default [
   ["sub.page.faq14_q", "Potřebuji kauci?"],
   ["sub.page.faq14_a", "Ne, MotoGo24 půjčuje bez kauce — i v předplatném."],
   ["sub.page.faq15_q", "Kolik stojí přistavení motorky na adresu?"],
-  ["sub.page.faq15_a", "Základní poplatek jako u běžné rezervace a zvýhodněná cena za kilometr: {rates} (běžně {km40}). Sleva platí pro všechny vaše výpůjčky, i ze samoobslužné pobočky, po celé České republice."],
+  ["sub.page.faq15_a", "{base_cap} a zvýhodněná cena za kilometr: {rates} (běžně {km40}). Sleva platí pro všechny vaše výpůjčky{self_part}{cz_part}."],
   ["sub.page.faq16_q", "Kdy můžu poprvé vyjet?"],
   ["sub.page.faq16_a", "Hned po zaplacení, pokud při koupi zaškrtnete, že chcete začít čerpat hned. Jinak od {first}. dne — to je doba, po kterou můžete od smlouvy odstoupit a dostat zpět vše. Rezervaci na pozdější den si ale můžete vytvořit hned."],
   ["sub.page.final_title", "Jezdíte rádi a často?"],
