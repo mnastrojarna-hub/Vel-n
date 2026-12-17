@@ -15,15 +15,6 @@
 - `js/subscription-company.js` NEEXISTUJE (zápis přerušen). Návrh: `S.co.html(offer[, manage])` jen při `offer.company_invoice === true`, `mount`, `read`, `save` (`get_my_billing_company` / `set_my_billing_company`, vypnutí = `p_clear`; server prázdnou hodnotou nepřepisuje → smazaný údaj = nejdřív `p_clear`). Háčky v `js/subscription-buy.js` (`render`: za identitu; `submit`: `read` + `save` zřetězit za `pre`), skript do `subAssets` v `pages/predplatne-koupit.php` PŘED `subscription-buy.js`; ve správě obalit `S.mgActionsHtml` / `S.mgBind` a načíst PO `subscription-manage-actions.js`.
 
 ## Zbývá
-- „Zrušit platbu převodem“ pro přihlášeného zákazníka v `B.confirmOrder` (`js/bank-qr.js`; vzor `js/pages-upravit-rezervaci-bank.js`), jen když `payCaps() !== null`.
-- Věta „do 4 hodin“ v `data/dokumenty-content-1.php:59` → bez čísla, pak `php scripts/build_pages_cs.php` a stejná věta v `lang/pages_<jazyk>.php`.
-- Velín: výchozí text `web.layout.confirm.qrdocs.payInfo` v `velin/src/pages/cms/webTextsCheckout.js:210`, nové klíče do `PAGE_OBJEDNAVKA`; `company.php` (+ chybějící `discount.php`, `identity.php`) do `velin/scripts/gen-web-texts-sub.mjs` a `webTextsSubscription.js`.
-- Kontroly: `php motogo-web-php/scripts/php74_scan.php motogo-web-php` (`hits: 0`) — po těchto změnách NEBĚŽEL; `php scripts/sub_codes_check.php`; kontrola, že každý nový klíč je ve všech 8 jazycích.
-- Sepsat `ZMENY_KONTRAKTU_WEB.md` (body níže).
-
-## Pozor
-- `motogo24.cz` bez `www` dává 301 na `www` už na proxy hostingu (i pro `/.well-known/`) → odkaz z e-mailu musí být `https://www.motogo24.cz/app/reservations?pay=…` a iOS appka potřebuje `applinks:www.motogo24.cz` (Android manifest `www` už má).
-- Objednávka potvrzená slevou (`auto_confirmed`): web jen přesměruje; e-mail a doklad musí spustit server (process-payment vrací 409).
-- `confirm.qrdocs.payInfo` změnilo význam („ověříme do 4 hodin“ → lhůta na zaplacení). Po nahrání webu: Velín → „Přeložit vše“ s přepsáním.
-- Minifikované JS upravovat jen přesnou náhradou řetězce; web musí běžet na PHP 7.4.
-- 15 souborů webu z úkolu 1 (kódy u předplatného) majitel ještě nenahrál — patří do stejného balíčku.
+- nic — hotovo 2026-12-17 (commit a9ff2b1e + tento): firma u předplatného, věta o lhůtě, Velín texty, kontroly
+  (`php74_scan` hits 0, `sub_codes_check` bez chyb, 8 jazyků), DOM test `S.co`. Odchylky: `ZMENY_KONTRAKTU_WEB.md`.
+- Balíček: `motogo-web-sjednoceni-plateb.zip` (226 souborů, základ `8dc4b1d7~1`).
