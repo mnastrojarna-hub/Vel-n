@@ -59,9 +59,13 @@
   function render() {
     S.payHide();
     var keep = {}; // rozepsané údaje smluvní strany přežijí změnu tarifu / platby
-    root.querySelectorAll('[data-sub-identity] input').forEach(function (i) { keep[i.name] = i.value; });
-    root.innerHTML = S.userBar(st.ses) + plansHtml() + infoHtml() + (S.identity ? S.identity.html(st.prof, st.ses, st.needDob) : '') + formHtml();
-    root.querySelectorAll('[data-sub-identity] input').forEach(function (i) { if (keep[i.name] != null) i.value = keep[i.name]; });
+    root.querySelectorAll('[data-sub-identity] input,[data-sub-co] input').forEach(function (i) { keep[i.name] = i.type === 'checkbox' ? i.checked : i.value; });
+    root.innerHTML = S.userBar(st.ses) + plansHtml() + infoHtml() + (S.identity ? S.identity.html(st.prof, st.ses, st.needDob) : '') +
+      (S.co ? S.co.html(st.offer) : '') + formHtml(); /* firma na dokladech (js/subscription-company.js) */
+    root.querySelectorAll('[data-sub-identity] input,[data-sub-co] input').forEach(function (i) {
+      if (keep[i.name] == null) return; if (i.type === 'checkbox') i.checked = keep[i.name]; else i.value = keep[i.name];
+    });
+    if (S.co) { var cb = root.querySelector('[name="co_on"]'), cf = root.querySelector('[data-co-fields]'); if (cb && cf) cf.hidden = !cb.checked; S.co.mount(root); }
     var pw = root.querySelector('[data-paywrap]');
     if (pw) S.payBox(pw);
     root.querySelectorAll('input[name="sub-plan"],input[name="sub-bill"]').forEach(function (i) {
@@ -85,6 +89,8 @@
     // smlouva je na jméno zákazníka: jméno, adresa, telefon a datum narození musí být vyplněné (jako u rezervace motorky)
     var idr = S.identity ? S.identity.read(root, st.prof) : { patch: {} };
     if (idr.error) return fail(idr.error);
+    var co = S.co ? S.co.read(root) : { skip: true }, coErr = '';
+    if (co.error) return fail(co.error);
     if (!q('c_contract').checked) return fail(S.t('buy_err_contract'));
     if (!an && !(q('c_card') && q('c_card').checked)) return fail(S.t('buy_err_card'));
     if (S.dc && !S.dc.ready()) return fail(S.t('dc_wait'));
@@ -98,12 +104,16 @@
     }
     var pre = S.identity ? S.identity.save(st.ses.user.id, patch)
       : (st.needDob ? w.sb.from('profiles').update({ date_of_birth: patch.date_of_birth }).eq('id', st.ses.user.id).then(function (r) { return !(r && r.error); }, function () { return false; }) : Promise.resolve(true));
+    if (S.co) pre = pre.then(function (ok) {
+      if (!ok) return false;
+      return S.co.save(co).then(function (r) { if (r !== true) { coErr = r; return false; } return true; });
+    });
     var pick = an ? S.payPicked() : { method: 'card', asset: '' };
     if (btn.disabled) return; // dvojklik
     S._paying = false;
     S.busy(btn, true, S.t('working'));
     pre.then(function (ok) {
-      if (!ok) { S.busy(btn, false); return fail(S.msg({})); }
+      if (!ok) { S.busy(btn, false); return fail(coErr || S.msg({})); }
       st.prof = Object.assign({}, st.prof || {}, patch);
       if (patch.date_of_birth) st.needDob = false;
       return S.edge('subscription-checkout', {
@@ -140,7 +150,8 @@
     return S.auth(authEl, { signup: true, intro: '<p class="sub-note">' + esc(S.t('buy_need_account')) + '</p>' }).then(function (ses) {
       st.ses = ses;
       return Promise.all([S.offer(true), S.mine(true), S.identity ? S.identity.load(ses.user.id) :
-        w.sb.from('profiles').select('date_of_birth').eq('id', ses.user.id).maybeSingle().then(function (r) { return r && r.data; }, function () { return null; })]);
+        w.sb.from('profiles').select('date_of_birth').eq('id', ses.user.id).maybeSingle().then(function (r) { return r && r.data; }, function () { return null; }),
+        S.co ? S.co.load() : null]);
     }).then(function (r) {
       st.offer = r[0] || st.offer;
       var mine = r[1], prof = r[2];

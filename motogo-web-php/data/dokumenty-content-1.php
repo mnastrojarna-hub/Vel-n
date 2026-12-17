@@ -56,7 +56,7 @@ return [
     ],
     'payments' => [
         'title' => 'Platby, storno a poplatky',
-        'lead' => '<strong>Kauce:</strong>&nbsp;<em>nevyžadujeme</em>. Nájem zaplatíš předem online kartou (i přes Apple Pay nebo Google Pay), při rezervaci na webu také QR platbou nebo bankovním převodem. Platba musí dorazit do 4 hodin od odeslání rezervace, jinak můžeme rezervaci zrušit.',
+        'lead' => '<strong>Kauce:</strong>&nbsp;<em>nevyžadujeme</em>. Nájem zaplatíš předem online kartou (i přes Apple Pay nebo Google Pay), při rezervaci na webu také QR platbou nebo bankovním převodem. Platba musí dorazit ve lhůtě, kterou ti ukážeme u platby a v e-mailu, jinak rezervaci zrušíme.',
         'aria' => 'Přehled plateb a poplatků',
         'headers' => ['Položka', 'Podmínky'],
         'rows' => [
