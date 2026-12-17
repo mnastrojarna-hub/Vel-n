@@ -8,6 +8,7 @@ import type { ChannelFlags } from '../_shared/agent-knowledge/channel.ts'
 import { LANG_NAME_CS } from '../_shared/agent-knowledge/customer-language.ts'
 import { webLinksBlock } from '../_shared/agent-knowledge/site-url.ts'
 import { SUB_SALES_CLOSED_CS } from '../_shared/agent-knowledge/topic-subscription.ts'
+import { cryptoOffCs, GEAR_OFF_CS } from '../_shared/agent-knowledge/off-wording.ts'
 import { buildSystemPrompt, type PageContext, type WebAgentConfig } from './prompt.ts'
 
 export type WebSystemBlock = { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }
@@ -31,10 +32,10 @@ export type WebPromptInput = {
 /** Živý stav kanálu WEB (přepínače z Velína) — necachovaný blok, mění se bez nasazení. */
 export function webChannelBlockCs(flags: ChannelFlags, subscriptionSalesOpen: boolean): string {
   const gear = !flags.gear.enabled
-    ? 'služba je ve Velínu VYPNUTÁ — nenabízej ji; na přímý dotaz „zatím nenabízíme“.'
+    ? GEAR_OFF_CS
     : `objednává se na webu (get_gear_rental_offer → order_url).${flags.gear.selfService ? '' : ' Na samoobslužné pobočce se výbava bez motorky zatím nepůjčuje (nástroj takové pobočky nevrací).'}`
   return `ŽIVÝ STAV KANÁLU WEB (přepínače z Velína — mají přednost před obecným textem pravidel):
-- PLATBA NA WEBU: kartou nebo QR / bankovním převodem (převod se páruje sám podle variabilního symbolu). Kryptoměna: ${flags.crypto ? 'ZAPNUTÁ — mince a podmínky jen z get_payment_options' : 'VYPNUTÁ — sám ji nezmiňuj; na přímý dotaz „zatím ne, platit jde kartou nebo QR / převodem“'}.
+- PLATBA NA WEBU: kartou nebo QR / bankovním převodem (převod se páruje sám podle variabilního symbolu). Kryptoměna: ${flags.crypto ? 'ZAPNUTÁ — mince a podmínky jen z get_payment_options' : `VYPNUTÁ — ${cryptoOffCs(true)}`}.
 - PŘEDPLATNÉ: ${subscriptionSalesOpen ? 'prodej na webu BĚŽÍ — tarify a ceny z bloku PŘEDPLATNÉ výše / z get_subscription_info.' : SUB_SALES_CLOSED_CS}
 - VÝPŮJČKA JEN VÝBAVY: ${gear}
 - E-SHOP: ${flags.eshop ? 'na webu viditelný.' : 've Velínu skrytý — neodkazuj na něj a zboží nenabízej.'}`

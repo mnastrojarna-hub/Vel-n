@@ -18,6 +18,7 @@ import { BANK_DEADLINES, paymentsTopicCs } from './topic-payments.ts'
 import { selfServiceTopicCs } from './topic-self-service.ts'
 import { SUB_MAX_FUTURE_TERM, SUB_SALES_CLOSED_CS, subscriptionTopicCs } from './topic-subscription.ts'
 import { subPurchaseCodes } from './topic-subscription-codes.ts'
+import { cryptoOffCs } from './off-wording.ts'
 import { swapSosTopicCs, WINTER_ADVICE_CS } from './topic-swap-sos.ts'
 export { WINTER_ADVICE_CS }
 
@@ -84,11 +85,11 @@ async function subscriptionInfo(ctx: LiveCtx): Promise<unknown> {
   for (const k of ['late_cancel_hours', 'self_service_delivery', 'renewal_notice_days', 'renewal_charge_days_before', 'overdue_grace_days', 'switch_grace_days', 'free_cancel']) {
     if (offer[k] !== undefined && offer[k] !== null) out[k] = offer[k]
   }
-  // Kódy při koupi: jen když je server v nabídce ohlásí (adaptér na jednom místě); jinak „zatím nelze“.
+  // Kódy při koupi: jen když je server v nabídce ohlásí (adaptér na jednom místě); jinak „teď nelze“.
   const codes = subPurchaseCodes(offer)
   out.purchase_discount_codes = codes.supported
     ? { supported: true, gift_vouchers: codes.vouchers, note: 'Všechny slevové kódy kromě Slevomatu; jen první období. Mechanika: get_knowledge("subscription"). Částku po slevě nepočítej — ukáže ji koupě.' }
-    : { supported: false, note: 'U koupě předplatného zatím slevový kód ani dárkový poukaz uplatnit nejde.' }
+    : { supported: false, note: 'U koupě předplatného teď slevový kód ani dárkový poukaz uplatnit nejde.' }
   const dun = cfg && typeof cfg.dunning === 'object' && cfg.dunning ? cfg.dunning as Row : null
   if (dun) out.dunning = { reminder_days: dun.reminder_days, suspend_day: dun.suspend_day, final_notice_day: dun.final_notice_day,
     accelerate_day: dun.accelerate_day, accelerated_due_days: dun.accelerated_due_days, cancel_booking_hours_before: dun.cancel_booking_hours_before,
@@ -147,7 +148,7 @@ async function paymentOptions(ctx: LiveCtx): Promise<unknown> {
     ? { enabled: true, assets: ((crypto.data as Row).assets as Row[]).map((x) => ({ asset: x.asset, min_confirmations: x.min_confirmations })),
         min_czk: (crypto.data as Row).min_czk, quote_minutes_booking: (crypto.data as Row).quote_minutes_booking, quote_minutes_other: (crypto.data as Row).quote_minutes_other,
         note: 'Jmenuj jen tyto mince / sítě. Kurz platí po dobu nabídky (quote_minutes_*: rezervace a doplatky × e-shop, poukaz, předplatné). Adresu peněženky nikdy nepiš.' }
-    : { enabled: false, note: `Kryptoměnou teď v tomto kanálu platit NEJDE — sám ji nezmiňuj; na přímý dotaz řekni, že zatím ne a že platit jde kartou${ch.kind === 'web' ? ' nebo QR kódem / převodem' : ' (na webu i QR kódem / převodem)'}.` }
+    : { enabled: false, note: `Kryptoměnou teď v tomto kanálu platit NEJDE — ${cryptoOffCs(ch.kind === 'web')}` }
   return { channel: ch.source, methods, crypto: c, cash_or_pay_on_site: false, details: 'Mechanika plateb a vratek: get_knowledge("payments").' }
 }
 

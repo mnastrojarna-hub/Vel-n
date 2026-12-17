@@ -40,7 +40,8 @@ Deno.test('živé nástroje: předplatné — bez SQL / vypnutý prodej žádné
     const r = await execLiveTool('get_subscription_info', {}, ctx) as Row
     assertEquals(r.sales_open, false)
     assert(!('plans' in r) && !JSON.stringify(r).includes('4990'))
-    assertStringIncludes(String(r.instruction), 'Předplatné zatím nenabízíme')
+    assertStringIncludes(String(r.instruction), 'Předplatné teď v nabídce nemáme.')
+    assert(!String(r.instruction).includes('připravujeme ho'), 'vypnuté = mlčet, žádné „připravujeme“')
     assert(!(r.links as Row).offer, 'odkaz na nabídku při vypnutém prodeji')
   }
   assertEquals(await subscriptionPromptBlock(noSql, 'web'), '')
@@ -72,7 +73,8 @@ Deno.test('živé nástroje: předplatné — bez SQL / vypnutý prodej žádné
 Deno.test('živé nástroje: platby — krypto jen s RPC i přepínačem, mince z dat; převod jen na webu', async () => {
   const off = await execLiveTool('get_payment_options', {}, web(new FakeDb({}))) as Row
   assertEquals((off.crypto as Row).enabled, false)
-  assertStringIncludes(String((off.crypto as Row).note), 'sám ji nezmiňuj')
+  assertStringIncludes(String((off.crypto as Row).note), 'sám ji NIKDY nezmiňuj')
+  assertStringIncludes(String((off.crypto as Row).note), 'kryptoměnou teď platit nejde')
   const bank = (r: Row) => (r.methods as Row[]).find((m) => m.method === 'bank_transfer_qr') as Row
   assertEquals(bank(off).available, true)
   assertStringIncludes(String(bank(off).note), 'automaticky')
@@ -199,6 +201,7 @@ Deno.test('živé nástroje: kódy při koupi předplatného jen když je ohlás
   assertEquals(subPurchaseCodes(null), { supported: false, vouchers: false })
   assertEquals(subPurchaseCodes(offer()), { supported: false, vouchers: false })
   assertEquals(subPurchaseCodes(offer({ purchase_codes: true })), { supported: true, vouchers: true })
+  assertEquals(subPurchaseCodes(offer({ discount_codes: true })), { supported: true, vouchers: true }) // klíč ze SQL 20261218e
   assertEquals(subPurchaseCodes(offer({ discount_codes: { enabled: true, gift_vouchers: false } })), { supported: true, vouchers: false })
   assertEquals(subPurchaseCodes(offer({ purchase_codes: { enabled: false } })), { supported: false, vouchers: false })
 
@@ -208,14 +211,14 @@ Deno.test('živé nástroje: kódy při koupi předplatného jen když je ohlás
   const off = await execLiveTool('get_subscription_info', {}, web(db)) as Row
   assertEquals((off.purchase_discount_codes as Row).supported, false)
   const tOff = String((await execLiveTool('get_knowledge', { topic: 'subscription' }, web(db)) as Row).text)
-  assertStringIncludes(tOff, 'zatím slevový kód ani poukaz uplatnit nejde')
+  assertStringIncludes(tOff, 'teď slevový kód ani poukaz uplatnit nejde')
   assert(!tOff.includes('KROMĚ kódů ze Slevomatu'), 'mechanika slevy se netvrdí, dokud ji server nehlásí')
   current = offer({ purchase_codes: true })
   const on = await execLiveTool('get_subscription_info', {}, web(db)) as Row
   assertEquals([(on.purchase_discount_codes as Row).supported, (on.purchase_discount_codes as Row).gift_vouchers], [true, true])
   const tOn = String((await execLiveTool('get_knowledge', { topic: 'subscription' }, web(db)) as Row).text)
   for (const frag of ['KROMĚ kódů ze Slevomatu', 'JEN prvního období', 'navíc k roční slevě', 'obnovení na další období je už za plnou cenu', 'na doplatek vyššího tarifu se sleva nepřenáší',
-    'číslo řidičského průkazu', 'STEJNÝCH podmínek jako u běžné rezervace', 'smlouva žádnou sezónu neuvádí', 'renewal_charge_days_before']) assertStringIncludes(tOn, frag)
+    'číslo řidičského průkazu', 'STEJNÝCH podmínek jako u běžné rezervace', 'je v ceně, ale jen na obslužné pobočce', 'KALENDÁŘNÍ DNY', 'koupit jde i před jeho získáním', 'procentní nejvýš jeden', 'smlouva žádnou sezónu neuvádí', 'renewal_charge_days_before']) assertStringIncludes(tOn, frag)
   assertEquals(staleHits(tOff + tOn), [])
 })
 

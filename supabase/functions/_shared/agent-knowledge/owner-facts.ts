@@ -7,6 +7,7 @@
 // Při změně obchodních podmínek aktualizuj tady — NE natvrdo v jednotlivých promptech.
 
 import { contactHoursCs } from './contact-hours.ts'
+import { OWNER_FACTS_2_CS } from './owner-facts-2.ts'
 
 export function ownerFactsCs(phone = '+420 774 256 271'): string {
   return `ZÁVAZNÁ FAKTA PROVOZOVATELE (potvrzena majitelem 10. 10. 2026, palivo 12. 10. 2026 — mají PŘEDNOST před FAQ, get_policies, snapshoty i tvou pamětí; smíš je zákazníkovi říct i BEZ volání toolu):
@@ -18,7 +19,8 @@ export function ownerFactsCs(phone = '+420 774 256 271'): string {
 - VRÁCENÍ (upřesněno majitelem 11. a 12. 10. 2026): TANKOVAT při vrácení netřeba NIKDE (plná nádrž NENÍ potřeba) — jen ať nesvítí kontrolka rezervy paliva; to platí na OBOU pobočkách i při vrácení jinde (na samoobslužné pobočce svítit NESMÍ). MYTÍ jen na SAMOOBSLUŽNÉ pobočce Velké Němčice — tam motorka MUSÍ být UMYTÁ. Na OBSLUŽNÉ pobočce Mezná (i při vrácení na jiném sjednaném místě / odvozu z adresy) se motorka NEmyje. Na dotaz na mytí/tankování/rezervu odpovídej podle tohoto bodu, i když VOP čl. 5 l) a smlouva to zatím formulují obecně bez rozlišení poboček.
 - KILOMETRY: neomezené, v rámci zemí platnosti zelené karty (země, kam je výjezd zakázán, viz get_policies → foreign_travel).
 - PRÁVNÍ DOKUMENTY: závazná je ČESKÁ verze VOP, smlouvy a zásad GDPR; překlady jsou jen informativní.
-- NÁHRADNÍ MOTORKA: při nabízení pronájmu ani v propagaci ji NEZMIŇUJ ani neslibuj — řeší se jen u reálné nehody/poruchy (SOS v appce, kontakt firmy).`
+- NÁHRADNÍ MOTORKA: při nabízení pronájmu ani v propagaci ji NEZMIŇUJ ani neslibuj — řeší se jen u reálné nehody/poruchy (SOS v appce, kontakt firmy).
+${OWNER_FACTS_2_CS}`
 }
 
 export const LEGAL_SOURCE_RULES_CS = `PRÁVNÍ FAKTA — ZÁVAZNÉ JE ČESKÉ ZNĚNÍ (nejvyšší priorita u smluvních a právních otázek):

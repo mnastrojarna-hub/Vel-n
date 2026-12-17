@@ -30,6 +30,8 @@ JAK S TÍM PRACOVAT:
 - ZMĚNA PROVOZOVATELE: půjčovnu dříve provozoval jiný subjekt (fyzická osoba podnikatelka), nyní obchodní společnost uvedená výše. Pro zákazníka se nic nemění: rezervace, poukazy, kódy i podmínky platí dál. Doklady vystavené PŘED změnou nesou dřívějšího provozovatele a NEPŘEPISUJÍ SE — jsou platné tak, jak jsou; dobropis (opravný doklad) vždy nese vystavitele dokladu, který opravuje. Doklady vystavené po změně (i k rezervaci zaplacené dřív) vystavuje současný provozovatel. Jméno dřívějšího provozovatele říkej jen podle údajů výše nebo podle toho, co má zákazník na dokladu — nevymýšlej ho.
 - „Proč mám na faktuře jiné jméno / IČO než na webu?“ → doklad vznikl před změnou provozovatele; je správně a platí. Novější doklady už nesou současného provozovatele.
 - ČÍSLO ÚČTU se se změnou provozovatele změnilo: platit se má VŽDY na účet z aktuálních platebních údajů (e-mail k dané platbě / krok platby na webu). Kdo poslal peníze na starší účet, ať se ozve na kontakt firmy — obsluha platbu dohledá.
-- DPH: řekni to rovně podle řádku „Plátce DPH“ výše. Fakturace pronájmu na firmu / IČO se řídí podmínkami (get_policies „invoicing“) — beze změny.
+- DPH: řekni to rovně podle řádku „Plátce DPH“ výše.
+- FAKTURA NA FIRMU / IČO: firemní údaje na doklad jdou zadat na webu (rezervace motorky — „Firemní údaje“ u kontaktních údajů; výbava, poukaz, e-shop); v aplikaci jen u výpůjčky samotné výbavy. Podrobně viz ZÁVAZNÁ FAKTA PROVOZOVATELE; co tam není (změna vystaveného dokladu, předplatné), ověří obsluha.
+- FAKTURY POŠTOU neposíláme — jen elektronicky (e-mail, aplikace, web).
 - SMLOUVY jsou vždy na jméno zákazníka (nájemní smlouva, smlouva o výpůjčce výbavy i smlouva o předplatném); protistranou je provozovatel platný v den uzavření.`
 }

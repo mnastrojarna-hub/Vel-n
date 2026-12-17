@@ -82,8 +82,9 @@ Deno.test('ai agenti: kanál z požadavku appky (platforma, verze, výbava) a be
 Deno.test('ai agenti: vypnuté přepínače = neprodávat; zapnuté = odkaz na nástroj (žádná čísla v promptu)', () => {
   for (const off of [previewAppAgent({ request: { platform: 'android' } }).systemText, previewWebAgent().systemText]) {
     assertStringIncludes(off, 'PRODEJ PŘEDPLATNÉHO JE V TOMTO KANÁLU TEĎ VYPNUTÝ')
-    assertStringIncludes(off, 'Předplatné zatím nenabízíme, připravujeme ho.')
-    assertStringIncludes(off, 'VYPNUTÁ — sám ji nezmiňuj')
+    assertStringIncludes(off, 'Předplatné teď v nabídce nemáme.')
+    assert(!off.includes('připravujeme ho') && !off.includes('zatím nenabízíme'), 'vypnuté = mlčet (majitel 2026-12-17)')
+    assertStringIncludes(off, 'VYPNUTÁ — sám ji NIKDY nezmiňuj')
     assert(!/motogo24\.cz\/predplatne(?![a-z-])/.test(off) && !off.includes('/predplatne/koupit'), 'odkaz na koupi předplatného při vypnutém prodeji')
     assert(!/\d[\d\s]*Kč měsíčně/.test(off), 'cena předplatného v promptu při vypnutém prodeji')
   }
@@ -115,4 +116,15 @@ Deno.test('ai agenti: prompt webu i aplikace bez zastaralých formulací', () =>
   for (const [name, text] of variants) assertEquals(staleHits(text), [], `zastaralé formulace: ${name}`)
   // postup samoobsluhy: v promptu každého agenta právě jedna úplná kopie
   for (const [name, text] of variants) assertEquals(count(text, '\n' + SELF_SERVICE_TITLE), 1, `kopie postupu samoobsluhy: ${name}`)
+})
+
+Deno.test('ai agenti: odpovědi majitele 2026-12-17 jsou v promptu webu i aplikace (jedno znění)', () => {
+  const web = previewWebAgent({}).systemText
+  const app = previewAppAgent({ request: { platform: 'android', app_version: '5.0.5' } }).systemText
+  const facts = ['VYPNUTÁ SLUŽBA = MLČET', 'zaškrtne „Firemní údaje“', 'PLATBA KARTOU JINÉ OSOBY: jde', 'PŘEVOD ZE ZAHRANIČÍ / V EURECH: přijímáme',
+    'částka PŘIPSANÁ V KČ', 'vyzvednout může kdokoli, kdo má přístupový kód', 'ŘÍDIT motorku ale smí JEN nájemce', 'asistenční službu uvedenou na ZELENÉ KARTĚ',
+    'v tankvaku nebo v kufru (topcase)', 'STORNO KVŮLI NEMOCI: výjimky se NEDĚLAJÍ', 'PŘISTAVENÍ SAMOTNÉ VÝBAVY (bez motorky): NENABÍZÍME',
+    'bez platného řidičáku odpovídající skupiny zákazník motorku nepřevezme', 'FAKTURY POŠTOU NEPOSÍLÁME']
+  for (const f of facts) { assertStringIncludes(web, f); assertStringIncludes(app, f) }
+  for (const t of [web, app]) assert(!/fakturujeme JEN na fyzickou|připravujeme ho/.test(t))
 })

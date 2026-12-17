@@ -14,7 +14,7 @@ insert into app_settings(key, value) values
   'deposit','Kauce 0 Kč, nic neblokujeme. Spoluúčast 0 Kč (VOP čl. 7).',
   'delivery','Přistavení a odvoz jen z pobočky Mezná: základ 1 000 Kč + 40 Kč/km. Do Velkých Němčic ani z nich nepřistavujeme.',
   'foreign_travel','Výjezd do zahraničí je možný v zemích zelené karty; Ukrajina, Rusko a Bělorusko nejsou kryté.',
-  'invoicing','Pronájem motorky fakturujeme na fyzickou osobu (nájemce = řidič).',
+  'invoicing','Nájemní smlouva je vždy na fyzickou osobu (nájemce = řidič). Na doklad lze uvést firemní údaje (IČO) — na webu v rezervaci volba „Firemní údaje“. Doklady posíláme jen elektronicky.',
   'fuel','Stav paliva neřešíme; při vrácení nesmí svítit rezerva (na samoobsluze). Mytí jen na samoobslužné pobočce.',
   'late_pickup_discount','Sleva 50 % na 1. den při vyzvednutí od 12:00 a výpůjčce na 2 a více dní.',
   'vouchers','Dárkový poukaz platí 3 roky, hodnota 100–50 000 Kč.',

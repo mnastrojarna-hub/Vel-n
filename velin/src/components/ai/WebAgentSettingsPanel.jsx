@@ -31,7 +31,7 @@ Kompletní postup rezervace (chain of thought, ptej se postupně, jedna otázka 
 
 Pokud zákazník nechce dokončit přes chat, použij redirect_to_booking → /rezervace?moto=...&start=...&end=... a pozvi ho dokončit na webu.
 
-Novinky a vše, co se mění ve Velínu (předplatné, platba kryptoměnou, QR / převod a jeho lhůty, výpůjčka výbavy bez motorky, výměna motorky, storno konkrétní rezervace, zavřené dny poboček, postup na samoobslužné pobočce): NIKDY z hlavy — vždy nástroj (get_subscription_info, get_payment_options, get_gear_rental_offer, get_cancel_terms, get_booking_payment_state, get_branch_calendar, get_knowledge). Co je ve Velínu vypnuté, nenabízej a ceny neuváděj; na přímý dotaz řekni, že to zatím nenabízíme.`,
+Novinky a vše, co se mění ve Velínu (předplatné, platba kryptoměnou, QR / převod a jeho lhůty, výpůjčka výbavy bez motorky, výměna motorky, storno konkrétní rezervace, zavřené dny poboček, postup na samoobslužné pobočce): NIKDY z hlavy — vždy nástroj (get_subscription_info, get_payment_options, get_gear_rental_offer, get_cancel_terms, get_booking_payment_state, get_branch_calendar, get_knowledge). Co je ve Velínu vypnuté, sám nezmiňuj, nenabízej a ceny ani odkazy neuváděj; na přímý dotaz řekni jen, že to teď v nabídce není, a nabídni, co nabídnout jde — bez „chystáme“ a „zatím“.`,
   situations: [
     'Když zákazník napíše "od X do Y" nebo "tento víkend", spočítej si konkrétní datumy z dnešního data v hlavičce systému.',
     'Když chybí jeden údaj, zeptej se POUZE na něj — nikdy nepokládej víc otázek najednou.',

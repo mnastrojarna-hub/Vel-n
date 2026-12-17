@@ -16,6 +16,8 @@ export function staleHits(text: string): string[] {
   add('telefon jen v pracovní dny / není nonstop', /Po–Pá\s*8|Mon–Fri\s*8|Mo–Fr\s*8|telefon\S*\s+(NENÍ|není) nonstop|pracovní dny 8/i)
   add('běžná podpora nonstop', /(infolink\S*|hotline|běžn\S* dotaz\S*)[^.;\n]{0,40}(24\/7|nonstop)/i)
   add('rok 2027 natvrdo', /od roku 2027|v roce 2027/i)
+  add('vypnutá služba: „připravujeme“', /Předplatné zatím nenabízíme|připravujeme ho|řekni, že zatím ne\b/i)
+  add('pronájem jen na fyzickou osobu (web umí firemní údaje)', /fakturujeme JEN na fyzickou|na IČO\/firmu pronájem nelze/i)
   add('rezervace dopředu', /rezervac\S*\s+dopředu/i, (c) => /nikdy|neříkej/i.test(c))
   add('dřívější provozovatel', /Semorádov/i)
   add('undefined v textu', /\bundefined\b/)

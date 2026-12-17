@@ -4,6 +4,7 @@
 // lhůtu konkrétní platby get_booking_payment_state. Lhůty převodu níže jsou konstanty serveru (ne nastavení).
 
 import type { AgentChannel } from './channel.ts'
+import { cryptoOffCs } from './off-wording.ts'
 
 /** Lhůty platby převodem = konstanty serveru (20261130c qr hold 4 h; bank_payment_requests: doplatek 60 min, e-shop / poukaz 7 dní). */
 export const BANK_DEADLINES = { bookingHours: 4, changeMinutes: 60, shopDays: 7 } as const
@@ -20,7 +21,7 @@ export function paymentsTopicCs(ch: AgentChannel, cryptoOn: boolean): string {
 - Nedoplatek v drobné toleranci server přijme; větší nedoplatek, přeplatek nebo platbu po vypršení nabídky posoudí obsluha (stav „review“) — rezervaci obnoví, je-li termín ještě volný, jinak se platba vrátí. Zákazník nic neposílá znovu, dokud mu to obsluha nepotvrdí.
 - Adresu peněženky NIKDY nepiš, neopakuj ani nepotvrzuj — zákazník ji vidí jen na platební stránce / v e-mailu. Nikdy neraď, kterou burzu nebo peněženku použít, ani neodhaduj poplatky sítě.
 - Vratka platby kryptoměnou: v kryptoměně kurzem původní platby, nejvýš do přijaté částky. Zákazník dostane e-mail s odkazem, kde zadá adresu své peněženky (odkaz má omezenou platnost — datum je v e-mailu; propadlý obnoví obsluha); vratku odesílá obsluha. Část, kterou krypto nepokrylo, jde převodem na účet.`
-    : `KRYPTOMĚNA: v tomto kanálu teď NENÍ zapnutá. Sám ji nezmiňuj; na přímý dotaz („jde platit bitcoinem?“) řekni, že zatím ne a že platit jde kartou${ch.kind === 'web' ? ' nebo QR kódem / převodem' : ' (na webu i QR kódem / převodem)'}. Neslibuj termín spuštění.`
+    : `KRYPTOMĚNA: v tomto kanálu teď NENÍ zapnutá — ${cryptoOffCs(ch.kind === 'web')}`
   return `PLATBY — MECHANIKA (závazné; čísla a zapnutost VŽDY z nástrojů):
 ${where}
 Hotovost, platba na místě, PayPal, platba na fakturu se splatností ani splátky (mimo měsíční předplatné) NEEXISTUJÍ.
@@ -35,7 +36,9 @@ QR KÓD / BANKOVNÍ PŘEVOD (jen web):
 - BEZ VS / ŠPATNÝ VS: sama se nepotvrdí. Nic se neztratí — obsluha platbu dohledá a přiřadí ručně; trvá to déle. Zákazník NIC neposílá znovu; ať napíše / zavolá na kontakt firmy s datem, částkou a účtem odesílatele.
 - NIŽŠÍ ČÁSTKA: nepotvrdí se, dokud nedorazí zbytek (doplatek se stejným VS se sečte). VYŠŠÍ ČÁSTKA nebo DVOJÍ platba: rezervace se potvrdí, přeplatek vrátí obsluha převodem.
 - POZDNÍ PLATBA (po lhůtě): je-li termín stále volný, rezervace se po připsání obnoví a potvrdí; není-li, peníze se vrací převodem (řeší obsluha). Neslibuj výsledek předem — ověř stav nástrojem.
-- Platbu je nutné poslat v Kč na účet uvedený v platebních údajích. Starší platební údaje (jiné číslo účtu z doby dřívějšího provozovatele) už nepoužívat.
+- PŘEVOD ZE ZAHRANIČÍ / V EURECH: přijímáme (SEPA na IBAN z platebních údajů). Rozhoduje správný VS a částka PŘIPSANÁ V KČ na náš účet po přepočtu a poplatcích bank: přijde-li v Kč méně, platba se sama nepotvrdí (zbytek jde doplatit se stejným VS), přeplatek vrací obsluha, platbu připsanou v cizí měně páruje obsluha ručně. Rozdíl vždy dořeší obsluha — kurz ani poplatky neodhaduj. Kdo chce jistotu hned, zaplatí kartou.
+- Platí se na účet uvedený v platebních údajích (účet, IBAN a VS vždy z nástroje / e-mailu, ne z hlavy). Starší platební údaje (jiné číslo účtu z doby dřívějšího provozovatele) už nepoužívat.
+- KARTA JINÉ OSOBY: platit může i někdo jiný než nájemce (karta manželky, firemní karta) — smlouva zůstává na nájemci.
 
 ${crypto}
 

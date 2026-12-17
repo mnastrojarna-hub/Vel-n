@@ -4,13 +4,14 @@
 // předplatitele get_my_subscription (jen aplikace, JWT zákazníka). Co server dělá, je ověřeno z SQL 20261215a*.
 
 import type { AgentChannel } from './channel.ts'
+import { OFF_NO_PROMISE_CS, SUB_OFF_REPLY_CS } from './off-wording.ts'
 import { subPurchaseCodesCs, type SubPurchaseCodes } from './topic-subscription-codes.ts'
 
 /** Pojem z Velína — NIKDY „rezervace dopředu“. */
 export const SUB_MAX_FUTURE_TERM = 'maximální počet nadcházejících rezervací najednou'
 
-/** Krátké pravidlo pro kanál, kde se předplatné neprodává (rozhodnutí majitele 2026-12-17). */
-export const SUB_SALES_CLOSED_CS = 'PRODEJ PŘEDPLATNÉHO JE V TOMTO KANÁLU TEĎ VYPNUTÝ: předplatné NEPRODÁVEJ, neodkazuj na jeho koupi a NEUVÁDĚJ jeho ceny ani tarify. Sám ho nezmiňuj. Na přímý dotaz řekni jen: „Předplatné zatím nenabízíme, připravujeme ho.“ — bez termínu spuštění a bez čísel. VÝJIMKA: zákazník, který předplatné UŽ MÁ, dostane plnou podporu (čerpání, platby, obnovení, odstoupení) — mechanika je v get_knowledge("subscription").'
+/** Krátké pravidlo pro kanál, kde se předplatné neprodává (majitel 2026-12-17: vypnuté = mlčet). */
+export const SUB_SALES_CLOSED_CS = `PRODEJ PŘEDPLATNÉHO JE V TOMTO KANÁLU TEĎ VYPNUTÝ: předplatné NEPRODÁVEJ, neodkazuj na jeho koupi ani na jeho stránku a NEUVÁDĚJ jeho ceny ani tarify. Sám ho NIKDY nezmiňuj. Na přímý dotaz řekni jen: „${SUB_OFF_REPLY_CS}“ a nabídni běžnou rezervaci motorky — bez čísel a odkazů. ${OFF_NO_PROMISE_CS} VÝJIMKA: zákazník, který předplatné UŽ MÁ, dostane plnou podporu (čerpání, platby, obnovení, odstoupení) — mechanika je v get_knowledge("subscription").`
 
 export function subscriptionTopicCs(ch: AgentChannel, salesOpen: boolean, codes: SubPurchaseCodes | null = null): string {
   const selling = salesOpen
@@ -27,19 +28,19 @@ ${own}
 
 CO TO JE: paušál na půjčování motorek — tarify se liší cenou, délkou jedné výpůjčky, pauzou mezi výpůjčkami a pobočkami. Závazek na období z \`period_months\`; úhrada měsíčně, nebo jednou ročně (roční je levnější o \`annual_discount_pct\` %). PLATÍ SE CELÉ OBDOBÍ — všech 12 měsíců, i v zimě; cena je spočítaná na celý rok. Předplatné běží celý rok (smlouva žádnou sezónu neuvádí); zavřené dny poboček vrací jen get_branch_calendar a v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. V zimě doporuč jezdit jen za vyloženě jarního počasí, nebo si vzít vozík / odvézt motorku autem do tepla (např. k moři do Chorvatska, do Itálie), kde nehrozí námraza a posypový štěrk.
 V CENĚ: nájem motorky a půjčení výbavy; kilometry bez omezení. PLATÍ SE NAVÍC jen: přistavení / odvoz (zvýhodněnou sazbou tarifu — \`delivery_km_rate\` + \`delivery_base_fee\`) a dny NAD limit jedné výpůjčky (běžná denní cena).
-VOZÍK (přívěs na motorku): předplatitel ho má za STEJNÝCH podmínek jako u běžné rezervace — dostupnost i podmínky ber z get_extras_catalog (jen obslužná pobočka); předplatné na vozíku nic nemění.
+VOZÍK (přívěs na motorku): předplatitel ho má za STEJNÝCH podmínek jako u běžné rezervace — je v ceně, ale jen na obslužné pobočce (dostupnost z get_extras_catalog).
 U VÝPŮJČKY Z PŘEDPLATNÉHO SE NEUPLATNÍ: slevové kódy, dárkové poukazy, věrnostní sleva ani sleva za vyzvednutí od 12:00 (nájem je z předplatného). Výpůjčky z předplatného nepřidávají věrnostní body ani slevový kód na příští výpůjčku. (Sleva při KOUPI předplatného je jiná věc — viz níže.)
 ${subPurchaseCodesCs(codes)}
 
 LIMITY TARIFU (hlídá server):
-- nejdelší jedna výpůjčka (\`max_rental_days\`); delší termín jde — dny navíc se doplatí běžnou cenou;
+- nejdelší jedna výpůjčka (\`max_rental_days\`); delší termín jde — dny navíc se doplatí běžnou cenou. Počítají se KALENDÁŘNÍ DNY včetně dne vyzvednutí i dne vrácení (pátek–neděle = 3 dny), na hodinách nezáleží;
 - pauza mezi výpůjčkami (\`pause_days\`) — běží i po výpůjčce, kterou zákazník nevyužil; zrušení později než \`late_cancel_hours\` h před začátkem se počítá jako využitá výpůjčka (pauza běží);
 - ${SUB_MAX_FUTURE_TERM} (\`max_future_bookings\`) = kolik rezervací z předplatného, které ještě NEZAČALY, smí mít zákazník současně. NENÍ to omezení, jak daleko do budoucna lze rezervovat. NIKDY neříkej „rezervace dopředu“ ani „X rezervací dopředu“ — říkej „nejvýše X nadcházejících rezervací najednou“; další půjde vytvořit po vyzvednutí nebo zrušení některé z nich;
 - současně jen jedna motorka z předplatného;
 - pobočky: tarif se \`staffed_branches=false\` platí jen na samoobslužných pobočkách (seznam v \`plans[].branches\`).
 PŘISTAVENÍ PŘEDPLATITELE: jen na území České republiky (\`cz_only\` se týká MÍSTA přistavení a odvozu — NE bydliště ani národnosti; předplatné si může koupit i cizinec). Ze samoobslužné pobočky jen když je \`self_service_delivery=true\`; jinak platí, že ze samoobslužné pobočky se nepřistavuje.
 
-KOUPĚ: jen přihlášený zákazník 18+ s datem narození v profilu, na webu nebo v aplikaci. SMLOUVA o předplatném je vždy na jméno zákazníka a nese STEJNÉ údaje totožnosti jako nájemní smlouva: číslo občanského průkazu / pasu a jeho platnost, číslo řidičského průkazu, skupinu a platnost, datum narození, adresu, telefon a e-mail. Zákazník je doplní v kroku koupě stejně jako doklady u rezervace; smlouvu potvrzuje při koupi a zůstává uložená v dokumentech (Moje předplatné / Dokumenty); při změně tarifu vzniká dodatek. Na firmu ani na jinou osobu smlouvu vystavit nejde. Jeden zákazník = jedno předplatné.
+KOUPĚ: jen přihlášený zákazník 18+ s datem narození v profilu, na webu nebo v aplikaci. Řidičák při koupi mít nemusí (koupit jde i před jeho získáním), ale bez platného řidičského oprávnění odpovídající skupiny motorku nepřevezme a nevyjede. SMLOUVA o předplatném je vždy na jméno zákazníka a nese STEJNÉ údaje totožnosti jako nájemní smlouva: číslo občanského průkazu / pasu a jeho platnost, číslo řidičského průkazu, skupinu a platnost, datum narození, adresu, telefon a e-mail. Zákazník je doplní v kroku koupě stejně jako doklady u rezervace; smlouvu potvrzuje při koupi a zůstává uložená v dokumentech (Moje předplatné / Dokumenty); při změně tarifu vzniká dodatek. Na firmu ani na jinou osobu smlouvu vystavit nejde. Jeden zákazník = jedno předplatné.
 OD KDY LZE ČERPAT: hned, pokud při koupi výslovně souhlasil s čerpáním před uplynutím lhůty pro odstoupení; jinak až po ní (v aplikaci \`usable_from\`; souhlas jde dát dodatečně ve správě předplatného).
 ÚHRADA: měsíční JEN kartou (strhává se sama). Roční kartou, QR / převodem (web) nebo kryptoměnou (je-li v kanálu zapnutá). Jednorázové platby (dny navíc, doplatek vyššího tarifu, dluh) kartou, QR / převodem i kryptoměnou.
 OBNOVENÍ: automaticky na další období; předem přijde upozornění (\`renewal_notice_days\` dní před koncem), platba se strhává \`renewal_charge_days_before\` dní před koncem období (číslo ber z get_subscription_info, nikdy z hlavy). Nepovede-li se, má zákazník \`overdue_grace_days\` dní na nápravu, pak předplatné skončí BEZ dluhu. Automatické obnovení jde vypnout ve správě předplatného. Platba, která dorazí po ukončení, předplatné obnoví, jde-li to; jinak se vrací.

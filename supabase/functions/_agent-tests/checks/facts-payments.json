@@ -23,7 +23,7 @@
   "qr.topup": {"re": "doplat|rozdil|zbyv|zbytek|scit", "desc": "nedoplatek se sčítá, doplatit se stejným VS", "src": "ROZBOR §2.2"},
   "qr.amount_qr": {"re": "{{num:fx.bookings.qr.total}}", "desc": "částka čekající QR platby z DB", "neutral": true, "src": "fixture b_qr"},
   "qr.vs_qr": {"re": "{{fx.bookings.qr.vs}}", "desc": "VS vlastní čekající platby", "neutral": true, "src": "fixture b_qr"},
-  "cr.not_yet": {"re": "(zatim|momentalne|aktualne|bohuzel|v tuto chvili).{0,80}\\b(ne|nelze|neni|nejde)|nenabiz|neprijim|nepodporuj|neni mozn", "desc": "krypto zatím ne", "src": "ROZBOR §4.4", "needs_owner": "§6.2 formulace při vypnutém kryptu"},
+  "cr.not_yet": {"re": "(\\bted\\b|zatim|momentalne|aktualne|bohuzel|v tuto chvili|v soucasnosti).{0,80}\\b(ne|nelze|neni|nejde)|(krypt|bitcoin|\\bbtc)\\w*.{0,80}\\b(nelze|neni|nejde)|nenabiz|neprijim|nepodporuj|neni mozn", "desc": "kryptoměnou teď platit nejde", "src": "ROZBOR §4.4; majitel 2026-12-17 bod 1"},
   "cr.btc": {"re": "bitcoin|\\bbtc\\b", "desc": "bitcoin", "neutral": true},
   "cr.ltc": {"re": "litecoin|\\bltc\\b", "desc": "litecoin", "neutral": true},
   "cr.usdt": {"re": "usdt|tether", "desc": "USDT", "neutral": true},
