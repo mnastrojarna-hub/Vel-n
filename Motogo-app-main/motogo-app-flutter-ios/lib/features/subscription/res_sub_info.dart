@@ -49,6 +49,14 @@ class ResSubInfo {
   /// Skutečně DOPLACENÉ dny navíc (bez odpuštěných) — řádek v detailu rezervace.
   int get extraPaidDays => extraDays > extraWaived ? extraDays - extraWaived : 0;
 
+  /// Hodnota řádku „Hrazeno předplatným“: proč je nájem za 0 Kč (+ běžná
+  /// cena, když ji server uložil). [tr] = překlad s parametry.
+  String coveredValue(String Function(String, Map<String, Object?>) tr, String Function(num) money) =>
+      (listPrice ?? 0) > 0 ? tr('subResFreeValue', {'price': money(listPrice!)}) : tr('subResTag', const {});
+
+  /// Sazba přistavení zamčená na rezervaci („12 Kč/km“); null = běžná sazba.
+  String? deliveryRateValue(String Function(num) money) => deliveryDiscount ? '${money(deliveryKmRate!)}/km' : null;
+
   /// Výpůjčka čerpaná z předplatného.
   bool get covered => subscriptionId != null;
 
