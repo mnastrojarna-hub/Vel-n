@@ -113,7 +113,8 @@ function subAssets($scripts, $withSdk = false, $extra = []) {
             . '<script src="' . assetUrl('/js/supabase-sdk.js') . '"></script><script src="' . assetUrl('/js/supabase-init.js') . '"></script>';
     }
     $h .= '<script>window.MG_SUB=' . json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . ';</script>'
-        . '<script src="' . assetUrl('/js/subscription-core.js') . '"></script>';
+        . '<script src="' . assetUrl('/js/subscription-core.js') . '"></script>'
+        . '<script src="' . assetUrl('/js/subscription-why.js') . '"></script>';
     foreach ((array)$scripts as $s) $h .= '<script src="' . assetUrl($s) . '"></script>';
     return $h;
 }

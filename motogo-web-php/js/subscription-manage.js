@@ -18,7 +18,7 @@
         '<button type="button" class="btn btndark" data-conflict-cancel="' + esc(x.id) + '">' + esc(S.t('b_cancel_free')) + '</button>' +
         '<button type="button" class="btn btndark" data-conflict-regular="' + esc(x.id) + '">' + esc(S.t('b_regular0')) + '</button></div></div>' : '';
       return '<li><a href="/upravit-rezervaci?edit_booking=' + esc(x.id) + '"><strong>' + esc(S.date(x.start_date)) + ' – ' + esc(S.date(x.end_date)) + '</strong> · ' +
-        esc(S.t('bs_' + x.status)) + '</a>' + ' · ' + esc(S.t('w_booking_free')) + (x.extra_days ? ' · ' + esc(S.t('m_extra_days', { n: S.days(x.extra_days) })) : '') +
+        esc(S.t('bs_' + x.status)) + '</a>' + ' · ' + esc((S.rowWhy && S.rowWhy(x)) || S.t('w_booking_free')) + (x.extra_days ? ' · ' + esc(S.t('m_extra_days', { n: S.days(x.extra_days) })) : '') +
         (Number(x.extra_waived) > 0 ? ' · ' + esc(S.t('w_extra_waived', { n: S.days(x.extra_waived) })) : '') +
         (x.conditional ? '<br><small>' + esc(S.t('m_conditional', { date: S.date(m.ends_at) })) + '</small>' : '') + conf + '</li>';
     }).join('') + '</ul>';
@@ -67,7 +67,7 @@
       row(S.t('m_value'), usage.list_value_period ? S.money(usage.list_value_period) : '') +
       row(S.t('m_debt'), Number(m.debt_open) > 0 ? S.money(m.debt_open) : '') +
       '</table>' + (m.admin_suspended === true ? '<p class="sub-note sub-warnline" id="sub-admin-suspended" role="status">' + esc(S.t('m_admin_suspended', S.cfg.contact || {})) + '</p>'
-        : m.overdue_since ? '<p class="sub-err">' + esc(S.t('e_sub_payment_overdue')) + ' <a href="#sub-debt">' + esc(S.t('b_pay_now')) + '</a></p>' : '') + contract +
+        : m.overdue_since ? '<p class="sub-err">' + esc(S.msg({ code: 'sub_payment_overdue', params: { overdue_since: m.overdue_since, debt_open: m.debt_open } })) + ' <a href="#sub-debt">' + esc(S.t('b_pay_now')) + '</a></p>' : '') + contract +
       '<p><a class="btn btngreen-small" href="/rezervace">' + esc(S.t('b_book')) + '</a></p></section>' +
       '<section class="sub-card"><h2>' + esc(S.t('m_bookings')) + '</h2>' + bookingsHtml(m) + '</section>' +
       ordersHtml(m) + (S.mgActionsHtml ? S.mgActionsHtml(m, offer) : '') + paymentsHtml(m);

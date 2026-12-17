@@ -14,13 +14,32 @@
   function on() { return !!(st.mine && st.mine.has_subscription && st.use && st.check && st.check.ok); }
   function benefits() { var b = st.mine && st.mine.benefits; return b && b.active ? b : null; }
   function delivOn() { var a = d.getElementById('rez-delivery'), b = d.getElementById('rez-return-other'); return !!((a && a.checked) || (b && b.checked)); }
+  /* Závazná cena dopravy ze serveru (b7): u existující rezervace z kontroly (delivery.amount), jinak
+     subscription_delivery_quote ze standardní ceny každé strany. Starší server → odhad jako dřív. */
+  var quote = { key: '', data: null };
+  function fees() { var r = MG._rez || {}; return { p: Number(r.deliveryFee) || 0, r: Number(r.returnFee) || 0 }; }
+  function askQuote() {
+    var f = fees(), k = f.p + '|' + f.r;
+    if (!S.dlvQuote || !benefits() || !delivOn() || f.p + f.r <= 0 || quote.key === k) return;
+    quote = { key: k, data: null };
+    S.dlvQuote(f.p, f.r).then(function (q) { if (quote.key !== k || !q) return; quote.data = q; render(); price(); });
+  }
   function deliv() {
     var b = benefits(), r = MG._rez || {};
     if (!b || !delivOn()) return null;
     var base = Number(b.delivery_base_fee) || 1000, rate = Number(b.delivery_km_rate) || S.cfg.km40;
     var side = function (f) { f = Number(f) || 0; return f > 0 ? Math.round(base + Math.max(0, f - 1000) * rate / (S.cfg.km40 || 40)) : 0; };
-    var reg = (Number(r.deliveryFee) || 0) + (Number(r.returnFee) || 0);
+    var reg = (Number(r.deliveryFee) || 0) + (Number(r.returnFee) || 0), f = fees();
+    var cd = st.check && st.check.delivery, q = quote.key === f.p + '|' + f.r ? quote.data : null;
+    if (cd && cd.amount != null && MG._rez.bookingId) return { reg: Number(cd.standard_amount) || reg, sub: Number(cd.amount) || 0, rate: Number(cd.km_rate) || rate, bound: true };
+    if (q) return { reg: Number(q.standard_amount) || reg, sub: Number(q.amount) || 0, rate: Number(q.km_rate) || rate, bound: true };
     return { reg: reg, sub: side(r.deliveryFee) + side(r.returnFee), rate: rate };
+  }
+  /* Proč by doprava s předplatným neprošla (server to ví předem — delivery_refusal). */
+  function dlvRefusal() {
+    var c = st.check, k = c && typeof c.delivery_refusal === 'string' ? c.delivery_refusal : '';
+    if (!k || S.T['e_' + k] == null || !delivOn()) return '';
+    return '<p class="sub-note sub-warnline sub-dlv-refusal" role="status">' + esc(S.msg({ code: k })) + (S.T['h_' + k] != null ? ' ' + esc(S.t('h_' + k)) : '') + '</p>';
   }
   function box() {
     var el = d.getElementById('sub-rez-box'), pv = d.getElementById('rez-price-preview');
@@ -55,7 +74,7 @@
     if (c.ok && st.use) {
       h = '<div class="sub-rez sub-rez--ok"><p class="sub-rez-pill">' + esc(S.t('rz_paid_by', { plan: c.plan_name || m.plan_name })) + ' — ' + esc(S.money(0)) + '</p>' +
         why(c.plan_name || m.plan_name) + '<p class="sub-note">' + esc(S.t('rz_included')) + '</p>' +
-        (c.conditional ? '<p class="sub-note">' + esc(S.t('rz_conditional', { date: S.date(c.conditional_until || m.ends_at) })) + '</p>' : '') + dlHtml +
+        (c.conditional ? '<p class="sub-note">' + esc(S.t('rz_conditional', { date: S.date(c.conditional_until || m.ends_at) })) + '</p>' : '') + dlHtml + dlvRefusal() +
         '<label class="sub-check"><input type="checkbox" data-sub-use checked> <span>' + esc(S.t('rz_use')) + '</span></label></div>';
     } else if (c.ok) {
       h = '<div class="sub-rez">' + dlHtml + '<label class="sub-check"><input type="checkbox" data-sub-use> <span>' + esc(S.t('rz_use')) + '</span></label></div>';
@@ -97,7 +116,7 @@
         MG._rez.appliedCodes = [];
         if (typeof MG._renderAppliedCodes === 'function') try { MG._renderAppliedCodes(); } catch (e) {}
       }
-      render(); price();
+      render(); price(); askQuote();
     });
   }
   function price() {
@@ -112,7 +131,7 @@
   if (typeof upd === 'function') {
     MG._rezUpdatePrice = function () {
       var r = upd.apply(this, arguments);
-      try { price(); render(); clearTimeout(timer); timer = setTimeout(check, 350); } catch (e) {}
+      try { price(); render(); askQuote(); clearTimeout(timer); timer = setTimeout(check, 350); } catch (e) {}
       return r;
     };
   }
@@ -133,7 +152,8 @@
     if (ib && !ib.querySelector('.sub-rez-pill')) ib.insertAdjacentHTML('afterbegin', '<p class="sub-rez-pill">' + esc(S.t('rz_paid_by', { plan: a.plan_name || '' })) + '</p>');
     if (ib && !ib.querySelector('.sub-why-step2')) {
       var pill = ib.querySelector('.sub-rez-pill');
-      if (pill) pill.insertAdjacentHTML('afterend', '<p class="sub-note sub-why-step2">' + esc(S.t(Number(a.total) > 0 ? 'w_total_delivery' : 'w_total_free', { price: S.money(a.total), plan: a.plan_name || '' })) + '</p>');
+      if (pill) pill.insertAdjacentHTML('afterend', '<p class="sub-note sub-why-step2">' + esc(S.t(Number(a.total) > 0 ? 'w_total_delivery' : 'w_total_free', { price: S.money(a.total), plan: a.plan_name || '' })) + '</p>' +
+        (a.breakdown && S.bdHtml ? S.bdHtml(a.breakdown) : ''));
     }
     if (am) am.textContent = S.money((Number(a.total) || 0) + shop);
     if (Number(a.total) <= 0 && !shop) {
@@ -158,7 +178,7 @@
         return S.rpc('apply_subscription_to_booking', { p_booking_id: id }).then(function (r) {
           var x = r.data || {};
           if (r.ok && x.success && x.ok !== false) {
-            st.applied = { total: Number(x.total) || 0, plan_name: x.plan_name, confirmed: !!x.confirmed };
+            st.applied = { total: Number(x.total) || 0, plan_name: x.plan_name, confirmed: !!x.confirmed, breakdown: x.breakdown || null };
             MG._rez.bookingAmount = st.applied.total;
             return go();
           }

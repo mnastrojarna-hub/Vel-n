@@ -106,7 +106,8 @@
         var n = Number(x.extra_payable_days != null ? x.extra_payable_days : x.extra_days) || 0, pay = Number(x.net_diff != null ? x.net_diff : x.net) || 0, ref = Number(x.refund_amount) || 0;
         var h = '';
         if (x.mode === 'split') h += '<p class="sub-note">' + S.esc(S.t('ed_swap_split', { date: S.date(x.b_start || v.swap) })) + '</p>';
-        var mn = S.edit && S.edit.mine ? S.edit.mine() : null, mx = Number(mn && mn.params && mn.params.max_rental_days) || 0, pln = (mn && mn.plan_name) || '';
+        var mn = S.edit && S.edit.mine ? S.edit.mine() : null, mx = Number(x.limit_days) || Number(mn && mn.params && mn.params.max_rental_days) || 0, pln = x.plan_name || (mn && mn.plan_name) || '';
+        var sw = S.stornoWhy ? S.stornoWhy(x) : '';
         var wv = Number(x.extra_waived) || 0, lp = Number(x.list_price) || 0;
         var more = (mx > 0 && n > 0 ? '<p class="sub-note">' + S.esc(S.t('w_limit', { plan: pln, days: S.days(mx) })) + '</p>' : '') +
           (wv > 0 ? '<p class="sub-note">' + S.esc(S.t('w_extra_waived', { n: S.days(wv) })) + '</p>' : '');
@@ -116,7 +117,7 @@
             (n > 0 && S.cfg.sales ? '<a class="btn btngreen-small" href="/moje-predplatne#sub-upgrade">' + S.esc(S.t('b_upgrade')) + '</a>' : '') +
             '<button type="button" class="btn btndark" data-sub-act="back">' + S.esc(S.t('b_back')) + '</button></div>';
         } else {
-          h += '<p class="sub-ok">' + S.esc(S.t('ed_free')) + '</p>' + (lp > 0 && pln && !x.mode ? '<p class="sub-note">' + S.esc(S.t('w_list', { price: S.money(lp), plan: pln })) + '</p>' : '') + more + (ref > 0 ? '<p>' + S.esc(S.t('ed_refund', { price: S.money(ref) })) + '</p>' : '') +
+          h += '<p class="sub-ok">' + S.esc(S.t('ed_free')) + '</p>' + (lp > 0 && pln && !x.mode ? '<p class="sub-note">' + S.esc(S.t('w_list', { price: S.money(lp), plan: pln })) + '</p>' : '') + more + (ref > 0 ? '<p>' + S.esc(S.t('ed_refund', { price: S.money(ref) })) + (sw ? ' ' + S.esc(sw) : '') + '</p>' : (sw && x.storno_reason === 'no_refund' && Number(x.extra_price_old) > 0 ? '<p class="sub-note">' + S.esc(sw) + '</p>' : '')) +
             (x.conditional ? '<p class="sub-note">' + S.esc(S.t('m_conditional', { date: S.date(x.conditional_until || '') })) + '</p>' : '') +
             '<div class="sub-btns"><button type="button" class="btn btngreen-small" data-a="save">' + S.esc(S.t('ed_save')) + '</button>' +
             '<button type="button" class="btn btndark" data-sub-act="back">' + S.esc(S.t('b_back')) + '</button></div>';

@@ -41,7 +41,7 @@
     S._signup = !!opts.signup;
     return S.session().then(function (s) {
       if (s) return s;
-      if (!w.sb || !w.sb.auth) { el.innerHTML = '<p class="sub-err">' + esc(S.t('e_generic')) + '</p>'; return new Promise(function () {}); }
+      if (!w.sb || !w.sb.auth) { el.innerHTML = '<p class="sub-err">' + esc(S.msg({})) + '</p>'; return new Promise(function () {}); }
       return new Promise(function (resolve) {
         function render(mode) {
           el.innerHTML = (opts.intro || '') + view(mode);
@@ -73,7 +73,7 @@
               if (!ses) return err(box, S.t('auth_confirm_mail'));
               S.mine(true); S.offer(true);
               resolve(ses);
-            }, function () { S.busy(btn, false); err(box, S.t('e_generic')); });
+            }, function () { S.busy(btn, false); err(box, S.msg({ error: 'network' })); });
           });
         }
         render(opts.mode || 'login');

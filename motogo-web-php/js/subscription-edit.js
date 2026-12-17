@@ -7,7 +7,7 @@
 (function (w, d) {
   var S = w.MGSub, MG = w.MG;
   if (!S || !MG || !MG._editRez) return;
-  var E = MG._editRez, ids = {}, info = {}, loaded = null, mine = null;
+  var E = MG._editRez, ids = {}, info = {}, bds = {}, loaded = null, ready = false, mine = null;
   var HIDE = ['move', 'extend', 'shorten', 'moto', 'swap'];
   var TERM = ['p_new_start', 'p_new_end', 'p_new_moto_id', 'p_new_pickup_time'];
   var LOC = ['p_new_pickup_method', 'p_new_pickup_address', 'p_new_pickup_lat', 'p_new_pickup_lng', 'p_new_pickup_fee',
@@ -28,7 +28,7 @@
         Promise.resolve(q2).then(function (r) { (r && r.data || []).forEach(function (x) { info[x.id] = x; }); }, function () {}),
         Promise.resolve(q).then(function (r) { (r && r.data || []).forEach(function (x) { ids[x.id] = x.subscription_id; }); }, function () {}),
         S.mine().then(function (m) { mine = m; }, function () {})
-      ]).then(function () { return true; });
+      ]).then(function () { ready = true; return true; });
     }, function () { return false; });
     return loaded;
   }
@@ -116,6 +116,9 @@
 
   /* Rozpis výpůjčky z předplatného: každá položka říká, proč je zdarma / proč se platí (částky z řádku rezervace). */
   function whyHtml(b) {
+    /* rozpis ze serveru (každý řádek s důvodem a tarifem); starší server → složení z řádku rezervace jako dřív */
+    var bd = bds[b.id] && S.bdHtml ? S.bdHtml(bds[b.id]) : '';
+    if (bd) return bd + (mine && mine.has_subscription && ids[b.id] === mine.id && mine.free_cancel === true && ['pending', 'reserved'].indexOf(b.status) >= 0 ? '<p class="sub-note">' + S.esc(S.t('w_cancel')) + '</p>' : '');
     var i = info[b.id] || {}, own = mine && mine.has_subscription && ids[b.id] === mine.id, plan = own ? (mine.plan_name || '') : '';
     var x = Number(i.subscription_extra_days) || 0, wv = Math.min(Number(i.subscription_extra_waived) || 0, x), paid = Number(i.subscription_extra_paid) || 0, dl = Number(i.delivery_fee) || 0;
     var h = '<ul class="sub-why-list"><li>' + S.esc(S.t('w_rent', { plan: plan })) + '</li><li>' + S.esc(S.t('w_gear')) + '</li>';
@@ -139,10 +142,13 @@
     wrapRpc();
     var b = E.selectedBooking;
     /* tarif a položky rozpisu se načítají jednou; po načtení se detail (jen záložka Detail) dokreslí */
-    if (b && S.isSubBooking(b) && !loaded) {
-      load().then(function (ok) {
+    if (b && S.isSubBooking(b) && (!ready || bds[b.id] === undefined)) {
+      var first = !ready;
+      bds[b.id] = bds[b.id] || null;
+      Promise.all([load(), S.breakdown ? S.breakdown(b.id) : null]).then(function (r) {
         var c = E.selectedBooking;
-        if (ok && c && c.id === b.id && (!E.tab || E.tab === 'detail')) try { E._renderDetail(); } catch (e) {}
+        if (r[1]) bds[b.id] = r[1];
+        if ((first ? r[0] : r[1]) && c && c.id === b.id && (!E.tab || E.tab === 'detail')) try { E._renderDetail(); } catch (e) {}
       });
     }
     if (!b || !S.isSubBooking(b)) {
@@ -190,7 +196,7 @@
   })();
 
   if (w.sb && w.sb.auth && w.sb.auth.onAuthStateChange) {
-    try { w.sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') { loaded = null; mine = null; Object.keys(ids).forEach(function (k) { delete ids[k]; }); } }); } catch (e) {}
+    try { w.sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT') { loaded = null; ready = false; mine = null; Object.keys(ids).forEach(function (k) { delete ids[k]; }); } }); } catch (e) {}
   }
   wrapRpc();
 })(window, document);

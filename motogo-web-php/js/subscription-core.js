@@ -77,16 +77,16 @@
     ['server', 'internal_error invalid_json stripe_customer_failed validation_unavailable payment_uncertain free_confirm_failed'],
     ['payment_in_progress', 'duplicate_request'], ['not_found', 'order_not_found booking_not_found'],
     ['stale', 'stale_booking amount_mismatch price_outdated change_not_applicable free_mismatch invalid_amount rounding_unavailable invalid_input invalid_type invalid_currency missing_order_id missing_booking_id paid_mismatch amount_too_low upgrade_amount_mismatch already_annual'],
-    ['already_paid', 'no_payment_needed renewal_already_paid duplicate'], ['wrong_status', 'not_active not_applicable'],
-    ['no_card', 'no_card_subscription stripe_subscription_missing no_stripe_customer'], ['sub_ended', 'cancelled_by_staff'],
+    ['already_paid', 'no_payment_needed duplicate'], ['wrong_status', 'not_active'],
+    ['no_card', 'no_card_subscription stripe_subscription_missing no_stripe_customer'],
     ['method_unavailable', 'bank_unavailable bank_not_allowed crypto_unavailable'],
-    ['sub_not_revived', 'withdrawn other_subscription plan_gone blocked already_rejected'],
+    ['sub_not_revived', 'withdrawn other_subscription plan_gone already_rejected'],
     /* kódy obecných RPC rezervací a obsluhy, které se k zákazníkovi dostanou jen výjimečně — vždy srozumitelná věta */
-    ['stale', 'no_diff length_mismatch price_changed missing_inputs order_changed not_a_shortening invalid_location location_requires_route promo_unavailable voucher_unavailable gear_no_delivery gear_no_moto note_required'],
-    ['server', 'server_error apply_failed cancel_failed method_not_allowed'], ['not_found', 'not_owner not_authorized missing_user_id crypto_refund_not_found'],
-    ['wrong_status', 'not_in_conflict not_cancelled not_restorable already_split already_linked not_web_booking not_paid booking_rejected active_bookings daily_limit_reached restore_limit full_verification_required'],
-    ['sub_moto_unavailable', 'moto_overlap overlap new_moto_unavailable'], ['sub_license', 'license_insufficient'], ['invalid_range', 'date_passed past_date term_started'],
-    ['active_pickup_time_locked', 'active_pickup_locked'], ['auth_required', 'email_exists email_mismatch']
+    ['stale', 'missing_inputs order_changed note_required not_pending'],
+    ['server', 'server_error apply_failed cancel_failed method_not_allowed'], ['not_found', 'missing_user_id crypto_refund_not_found'],
+    ['forbidden', 'not_owner not_authorized'],
+    ['wrong_status', 'already_linked not_web_booking booking_rejected daily_limit_reached full_verification_required'],
+    ['sub_moto_unavailable', 'moto_overlap overlap new_moto_unavailable'], ['sub_license', 'license_insufficient']
   ].forEach(function (a) { a[1].split(' ').forEach(function (k) { ALIAS[k] = a[0]; }); });
   S.edge = function (fn, body) {
     return S.token().then(function (tok) {
@@ -144,18 +144,33 @@
     var np = x && x.next_possible_date;
     if (np && !p.date) p.date = np;
     Object.keys(p).forEach(function (k) {
-      if (/(^date$|_at$|until$|^ends_at$)/.test(k) && p[k]) p[k] = S.date(p[k]);
+      if (typeof p[k] === 'string' && /^\d{4}-\d{2}-\d{2}/.test(p[k])) p[k] = S.date(p[k]);
     });
     if (p.extra_price != null) p.extra_price = S.money(p.extra_price);
     if (p.max_days != null) p.max_days_l = S.days(p.max_days);
     if (p.pause_days != null) p.pause_l = S.days(p.pause_days);
     if (p.extra_days != null) p.extra_l = S.days(p.extra_days);
+    if (p.days != null) p.days_l = S.days(p.days);
+    if (!p.plan_name && p.plan) p.plan_name = p.plan;
+    if (Number(p.debt_open) > 0) p.debt = S.money(p.debt_open);
     return p;
   };
+  /* První text ze seznamu klíčů, pro který server poslal všechna fakta ({klíče}); jinak '' . */
+  S.pick = function (keys, p) {
+    for (var i = 0; i < keys.length; i++) {
+      var s = T[keys[i]], ok = s != null;
+      if (ok) (String(s).match(/\{[a-z_0-9]+\}/gi) || []).forEach(function (m) { var v = p[m.slice(1, -1)]; if (v == null || v === '') ok = false; });
+      if (ok) return tpl(s, p);
+    }
+    return '';
+  };
   S.msg = function (x) {
-    var c = S.code(x), k = 'e_' + c, r = c === 'sub_not_revived' ? S.nrReason(x) : '';
+    var c = S.code(x), k = 'e_' + c, r = c === 'sub_not_revived' ? S.nrReason(x) : '', p = S.params(x);
+    /* věta s fakty ze serveru (tarif, limit, datum, částka) → dnešní věta → věta bez údaje, který server neposlal */
+    var s = S.pick([k + '_' + (typeof p.reason === 'string' ? p.reason : '-'), k + '_f', k, k + '_0'], p);
+    if (!s && T[k] != null) s = S.t(k, p).replace(/\s*\{[a-z_0-9]+\}/gi, '');
     /* neznámý / nový kód: nikdy holý kód ani prázdno — co se nestalo a co dál (znovu, kontakt) */
-    return (T[k] != null ? S.t(k, S.params(x)) : S.t('e_unknown', CFG.contact || {})) + (r ? ' ' + r : '');
+    return (s || S.t('e_unknown', CFG.contact || {})) + (r ? ' ' + r : '');
   };
   /* Tlačítka podle kódu. ctx: booking | edit | manage. */
   var BTN = {
@@ -172,7 +187,9 @@
     booking_cancelled: ['mybookings'], sub_change_not_allowed: ['change'], sub_use_subscription_change: ['change'], method_unavailable: ['retry'], below_minimum: ['retry'],
     not_monthly: ['reload'], rebind_wrong_status: ['reload'], rebind_unavailable: ['retry'],
     early_start_blocked: ['manage'], customer_overlap: ['change'], active_subscription: ['manage'], card_active: ['reload'],
-    needs_card: ['rebind_card'], auto_renew_off: ['renew'], delivery_payment_required: ['mybookings'], upgrade_not_charged: ['retry']
+    needs_card: ['rebind_card'], auto_renew_off: ['renew'], delivery_payment_required: ['mybookings'], upgrade_not_charged: ['retry'],
+    email_exists: ['login'], email_mismatch: ['login'], not_paid: ['mybookings'], renewal_already_paid: ['reload'], price_changed: ['reload'], not_in_conflict: ['reload'],
+    length_mismatch: ['change'], not_a_shortening: ['change'], past_date: ['change'], term_started: ['change'], invalid_location: ['change'], location_requires_route: ['change']
   };
   var LINK = { mybookings: '/upravit-rezervaci', upgrade: '/moje-predplatne#sub-upgrade', pay: '/moje-predplatne#sub-debt', renew: '/moje-predplatne#sub-renew',
     buy: '/predplatne', manage: '/moje-predplatne', tomonthly: '/moje-predplatne#sub-monthly', rebind_card: '/moje-predplatne#sub-card' };

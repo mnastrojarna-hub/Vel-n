@@ -88,7 +88,7 @@
     S._paying = false;
     S.busy(btn, true, S.t('working'));
     pre.then(function (ok) {
-      if (!ok) { S.busy(btn, false); return fail(S.t('e_generic')); }
+      if (!ok) { S.busy(btn, false); return fail(S.msg({})); }
       return S.edge('subscription-checkout', {
         action: 'buy', plan: st.plan, billing: st.billing, pay_method: pick.method, asset: pick.asset || undefined, source: 'web', locale: S.cfg.lang || 'cs',
         consents: { contract: true, terms: true, early_start: !!q('c_early').checked, monthly_card: !an },
