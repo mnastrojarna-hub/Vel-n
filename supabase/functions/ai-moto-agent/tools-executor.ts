@@ -1,8 +1,11 @@
 // ===== ai-moto-agent/tools-executor.ts =====
 // Tool execution logic — database queries for each tool
 
+import { contactHoursCs } from '../_shared/agent-knowledge/contact-hours.ts'
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { execPublicReadTool, PUBLIC_READ_TOOL_NAMES } from './public-tools.ts'
+import { appChannel, type AgentChannel } from '../_shared/agent-knowledge/channel.ts'
+import { execLiveTool } from '../_shared/agent-knowledge/live-tools-exec.ts'
 import { kioskReleaseNote, pickupTimeLabel, pragueDateLabel, ssTime } from './booking-context.ts'
 import { BOOKING_BRANCH_SELECT, preferBookingBranch } from './customer-branch.ts'
 import { branchHasGate, markBookingsGate } from '../_shared/agent-knowledge/branch-gate.ts'
@@ -66,7 +69,12 @@ export async function executeTool(
   supabaseAdmin: SupabaseClient,
   userId: string,
   lang = 'cs',
+  // Kanál (platforma / verze appky) a klient s JWT zákazníka — nepovinné: agent zpráv ve Velínu je nemá.
+  live: { ch?: AgentChannel; userSb?: SupabaseClient | null } = {},
 ): Promise<unknown> {
+  // Živé nástroje sdílené s webem (get_knowledge, předplatné, platby, storno, kalendář poboček, Přidat kus)
+  const liveRes = await execLiveTool(toolName, input, { sb: supabaseAdmin, ch: live.ch ?? appChannel(null), lang, userSb: live.userSb ?? null, userId: userId || null })
+  if (liveRes !== undefined) return liveRes
   // Informační tooly převzaté z veřejného agenta (search/cena/FAQ/policies/…)
   if (PUBLIC_READ_TOOL_NAMES.has(toolName)) {
     const res = await execPublicReadTool(toolName, input, supabaseAdmin, lang)
@@ -335,7 +343,7 @@ export async function executeTool(
           battery_low: 'Pod 12V omezte spotřebu. Jumpstart: + na +, - na kostru. -> SOS',
           fuel_reserve: 'Rezerva 2-4 L, dojezd cca 30-80 km. Tankujte Natural 95/98.',
           rain_riding: 'Rain mód, snížená rychlost, zvětšené rozestupy, pozor na kanály a listy.',
-          emergency_contact: 'MotoGo24: SOS tlačítko v aplikaci (24/7); telefon +420 774 256 271 (Po–Pá 8:00–17:00), info@motogo24.cz',
+          emergency_contact: `MotoGo24: SOS tlačítko v aplikaci (kdykoli); ${contactHoursCs('+420 774 256 271')}; info@motogo24.cz`,
         },
       }
     }

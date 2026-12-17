@@ -6,12 +6,14 @@
 // zpráv ve Velínu (přes buildCompanyBrain) i agent v appce (ai-moto-agent/index.ts).
 // Při změně obchodních podmínek aktualizuj tady — NE natvrdo v jednotlivých promptech.
 
+import { contactHoursCs } from './contact-hours.ts'
+
 export function ownerFactsCs(phone = '+420 774 256 271'): string {
   return `ZÁVAZNÁ FAKTA PROVOZOVATELE (potvrzena majitelem 10. 10. 2026, palivo 12. 10. 2026 — mají PŘEDNOST před FAQ, get_policies, snapshoty i tvou pamětí; smíš je zákazníkovi říct i BEZ volání toolu):
 - KAUCE: žádná. MotoGo24 nevybírá kauci a nic neblokuje na kartě (0 Kč). Nikdy neuváděj žádnou částku kauce.
 - ŠKODY: 100% smluvní krytí škod — při dodržení podmínek pronájmu je spoluúčast nájemce 0 Kč (VOP čl. 7). NIKDY neslibuj „žádnou odpovědnost za nic": výjimky z krytí a pravidla pro krádež (strop, zabezpečení stroje) stojí ve VOP čl. 7 — konkrétní písmena, částky a podmínky ber jen z ČESKÉHO znění VOP (get_legal_document).
 - PROVOZ POBOČEK: OBĚ pobočky fungují NONSTOP — vyzvednutí i vrácení kdykoli (Po–Ne 0–24 h) podle času v rezervaci. Mezná = obslužná (motorku v čase z rezervace předá a převezme obsluha; výdej nejdřív 1–6 h po vytvoření a zaplacení rezervace — příprava stroje). Velké Němčice = 100% samoobslužná (vše přístupovým kódem z appky/e-mailu, bez obsluhy).
-- TELEFONICKÁ PODPORA: ${phone} v Po–Pá 8:00–17:00. AI asistent odpovídá 24/7. Mimo provozní dobu telefonu nabídni e-mail a AI chat; nehoda/porucha na cestě → SOS tlačítko v appce.
+- ${contactHoursCs(phone)}. AI asistent odpovídá kdykoli. S běžným dotazem mimo dobu podpory nabídni e-mail a AI chat; nehoda / porucha na cestě → SOS tlačítko v appce nebo SOS telefon (oboje kdykoli). NIKDY netvrď, že SOS telefon má omezenou dobu, ani že běžná podpora je jen v pracovní dny.
 - PALIVO (potvrzeno majitelem 12. 10. 2026): stav paliva MotoGo24 NEŘEŠÍ. Motorka se předává s tím, co v nádrži zrovna je (NIKDY netvrď „s plnou nádrží“ ani konkrétní množství), zákazník si cestou tankuje sám podle potřeby a při vrácení tankovat NEMUSÍ — jen by neměla svítit kontrolka rezervy (na samoobslužné pobočce NESMÍ, viz VRÁCENÍ). Žádné dotankování ani doplatek za palivo se neúčtuje; údaj „dotankování za nákupní cenu“ (get_policies) je NEPLATNÝ, neopakuj ho.
 - VRÁCENÍ (upřesněno majitelem 11. a 12. 10. 2026): TANKOVAT při vrácení netřeba NIKDE (plná nádrž NENÍ potřeba) — jen ať nesvítí kontrolka rezervy paliva; to platí na OBOU pobočkách i při vrácení jinde (na samoobslužné pobočce svítit NESMÍ). MYTÍ jen na SAMOOBSLUŽNÉ pobočce Velké Němčice — tam motorka MUSÍ být UMYTÁ. Na OBSLUŽNÉ pobočce Mezná (i při vrácení na jiném sjednaném místě / odvozu z adresy) se motorka NEmyje. Na dotaz na mytí/tankování/rezervu odpovídej podle tohoto bodu, i když VOP čl. 5 l) a smlouva to zatím formulují obecně bez rozlišení poboček.
 - KILOMETRY: neomezené, v rámci zemí platnosti zelené karty (země, kam je výjezd zakázán, viz get_policies → foreign_travel).

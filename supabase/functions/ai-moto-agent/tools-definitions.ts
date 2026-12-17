@@ -2,6 +2,7 @@
 // Tool definitions for Anthropic tool_use format
 
 import { PUBLIC_READ_TOOLS } from './public-tools.ts'
+import { liveToolDefs } from '../_shared/agent-knowledge/live-tools.ts'
 
 const APP_TOOLS = [
   {
@@ -93,4 +94,5 @@ const APP_TOOLS = [
 // dostupnost/FAQ/policies/právní dokumenty/příslušenství/pobočky/promo) — jen
 // netvoří ani neupravuje rezervace a není prodejce. App tooly (booking kontext +
 // návod + troubleshooting) + převzaté informační tooly z ai-public-agent.
-export const TOOLS = [...APP_TOOLS, ...PUBLIC_READ_TOOLS]
+// + živé nástroje sdílené s webem (get_knowledge, předplatné, platby, storno, kalendář poboček, Přidat kus)
+export const TOOLS = [...APP_TOOLS, ...PUBLIC_READ_TOOLS, ...liveToolDefs('app')]

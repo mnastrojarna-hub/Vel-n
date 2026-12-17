@@ -19,6 +19,12 @@ export function normLang(v: unknown, fallback: AgentLang = 'cs'): AgentLang {
 // Pořadí jazyků v kompaktních záznamech níže: en|de|es|fr|nl|pl|uk
 const ORDER = ['en', 'de', 'es', 'fr', 'nl', 'pl', 'uk'] as const
 const ROUTES: Record<string, string> = {
+  // Předplatné a krypto vratka (i18n_slugs.php, 2026-12-15) — pořadí en|de|es|fr|nl|pl|uk
+  '/predplatne': '/subscription|/abo|/suscripcion|/abonnement|/abonnement|/subskrypcja|/subscription',
+  '/predplatne/koupit': '/subscription/buy|/abo/kaufen|/suscripcion/comprar|/abonnement/acheter|/abonnement/kopen|/subskrypcja/kup|/subscription/buy',
+  '/moje-predplatne': '/my-subscription|/mein-abo|/mi-suscripcion|/mon-abonnement|/mijn-abonnement|/moja-subskrypcja|/my-subscription',
+  '/podminky-predplatneho': '/subscription-terms|/abo-bedingungen|/condiciones-suscripcion|/conditions-abonnement|/abonnementsvoorwaarden|/warunki-subskrypcji|/subscription-terms',
+  '/vratka-krypto': '/crypto-refund|/krypto-rueckzahlung|/reembolso-cripto|/remboursement-crypto|/crypto-terugbetaling|/zwrot-krypto|/crypto-refund',
   '/katalog': '/catalog|/katalog|/catalogo|/catalogue|/catalogus|/katalog|/catalog',
   '/pujcovna-motorek': '/motorcycle-rental|/motorradverleih|/alquiler-de-motos|/location-de-motos|/motorverhuur|/wypozyczalnia-motocykli|/motorcycle-rental',
   '/jak-pujcit': '/how-to-rent|/mietanleitung|/como-alquilar|/comment-louer|/hoe-huren|/jak-wypozyczyc|/how-to-rent',
@@ -94,7 +100,8 @@ export const TEMPLATE_DOC_SLUG: Record<string, string> = {
 }
 
 /** Blok do promptu: hotové odkazy v jazyce zákazníka (nahrazují české cesty z pravidel). */
-export function webLinksBlock(lang: unknown): string {
+/** `subscriptionSales` = předplatné se v kanálu prodává → přidá odkaz na nabídku (jinak jen správa pro stávající předplatitele). */
+export function webLinksBlock(lang: unknown, opts: { subscriptionSales?: boolean } = {}): string {
   const L = normLang(lang)
   const u = (p: string) => siteUrl(L, p)
   return `ODKAZY NA WEB V JAZYCE ZÁKAZNÍKA (${L}) — kde pravidla zmiňují motogo24.cz/… nebo https://www.motogo24.cz/…, dej zákazníkovi VÝHRADNĚ tyto (nebo URL vrácené toolem); české cesty jsou jen interní označení stránek:
@@ -106,5 +113,7 @@ export function webLinksBlock(lang: unknown): string {
 - ochrana osobních údajů (GDPR): ${u('/dokumenty/zasady-ochrany-osobnich-udaju')}
 - pobočky: ${u('/pobocky')} · kontakt: ${u('/kontakt')} · časté dotazy: ${u('/jak-pujcit/faq')}
 - dárkové poukazy: ${u('/poukazy')} · e-shop: ${u('/eshop')}
-- půjčení výbavy BEZ motorky (helma, bunda, kalhoty, rukavice, boty): ${u('/pujceni-obleceni')} (s pobočkou/termínem = pole \`order_url\` z \`get_gear_rental_offer\`)`
+- půjčení výbavy BEZ motorky (helma, bunda, kalhoty, rukavice, boty): ${u('/pujceni-obleceni')} (s pobočkou/termínem = pole \`order_url\` z \`get_gear_rental_offer\`)
+- předplatné: ${opts.subscriptionSales ? `nabídka a koupě ${u('/predplatne')} · ` : ''}Moje předplatné (správa, platby, odstoupení — po přihlášení): ${u('/moje-predplatne')} · podmínky předplatného: ${u('/podminky-predplatneho')}${opts.subscriptionSales ? '' : ' (nabídku předplatného NEPOSÍLEJ — v tomto kanálu se teď neprodává)'}
+- vratka platby kryptoměnou: zákazník použije VÝHRADNĚ svůj osobní odkaz z e-mailu (obecný odkaz neexistuje — žádný mu neposílej)`
 }
