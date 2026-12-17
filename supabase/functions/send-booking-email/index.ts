@@ -10,7 +10,8 @@ import { gearFallbackRender, prepareGearMail, type GearMail } from './gear-booki
 import { GEAR_DEFAULT_ATTACHMENTS } from '../_shared/email-gear.ts'
 import { logGearTemplateFallback } from '../_shared/email-gear-fallback.ts'
 // Oprava i3 (2026-11-07): mail úpravy s vratkou bez dobropisu neslibuje přílohu ani kartu + mail obsluze (modified-refund.ts).
-import { isReturnMoved, RETURN_MOVED_MARK, returnMovedNote, SWAP_MOVED_MARK, swapMovedNote } from './return-moved.ts'
+import { isReturnMoved, RETURN_MOVED_MARK, returnMovedNote, SWAP_MOVED_MARK, swapMovedNote, SWAP_UNPAID_MARK, swapUnpaidAmount, swapUnpaidNote } from './return-moved.ts'
+import { swapEditOf } from '../_shared/swap-edit.ts'
 import { DEFERRED_MARK, modifiedRefundCovered, modifiedRefundDeferredNote, modifiedRefundMissingMail, newestModificationMs } from './modified-refund.ts'
 // Patička e-mailu + patička záložního HTML poukazu: provozovatel z app_settings.company_info (_shared/company.ts).
 import { companyFooterLine, companyNow, emailFooterCompanyHtml, loadCompany } from '../_shared/company.ts'
@@ -980,6 +981,16 @@ serve(async (req) => {
     // Oprava i3 (2026-11-07, verify:ux): vratka úpravy bez dobropisu (vratka se neprovedla / jen zčásti / čeká na obsluhu)
     // → text „vratku dokončuje obsluha“ (i18n refund_state 'deferred'; DB šablona dostane větu na konec) + mail obsluze.
     // Ověření stejnou čekací / recovery smyčkou jako příloha dobropisu (process-refund booking_modified_retry).
+    // Výměna motorky s doplatkem, který nebyl zaplacen (záznam výměny bez payment_ref — výměnu zapsala obsluha bez platby):
+    // mail řekne, že doplatek zbývá uhradit a jak; doklad o platbě se nevystavuje (generate-invoice/edit-swap.ts).
+    let swapUnpaid = false
+    if (type === 'booking_modified' && Number(price_difference || 0) > 1 && booking_id) {
+      try {
+        const { data: mh } = await supabase.from('bookings').select('modification_history').eq('id', booking_id).maybeSingle()
+        const sw = swapEditOf(mh?.modification_history, Number(price_difference))
+        swapUnpaid = !!sw && !sw.paid
+      } catch { /* nezjištěno → dnešní text */ }
+    }
     let modRefundMissing = false
     if (type === 'booking_modified' && Number(price_difference || 0) < 0 && booking_id) {
       const refundCzk = Math.abs(Number(price_difference))
@@ -1396,7 +1407,8 @@ ${vars.door_codes_block || `<p style="color:#dc2626">K\u00f3dy se zobraz\u00ed p
 
         const pd = Number((price_difference || 0).toString().replace(/\s/g, '').replace(',', '.')) || 0
         let priceMessage = ''
-        if (pd > 0)      priceMessage = `<p>K úpravě se vztahuje <strong>doplatek ${vars.price_difference}</strong>. Po platbě dorazí doklad k přijaté platbě.</p>`
+        if (pd > 0 && swapUnpaid) priceMessage = `<p>${swapUnpaidNote('cs', swapUnpaidAmount(vars.price_difference))}</p>`
+        else if (pd > 0) priceMessage = `<p>K úpravě se vztahuje <strong>doplatek ${vars.price_difference}</strong>. Po platbě dorazí doklad k přijaté platbě.</p>`
         else if (pd < 0 && modRefundMissing) priceMessage = `<p>${modifiedRefundDeferredNote('cs', vars.price_difference)}</p>`
         else if (pd < 0) priceMessage = `<p>K úpravě se vztahuje <strong>vrácení ${vars.price_difference}</strong> formou dobropisu, který najdete v příloze. ${vars.refund_manual === 'true' ? 'Částku vrátíme převodem na váš účet do 14 dnů.' : 'Refund jde zpět na původní platební kartu.'}</p>`
 
@@ -1477,6 +1489,9 @@ ${vars.tracking_number ? `<table style="width:100%;border-collapse:collapse;marg
     }
     if (renderType === 'booking_modified' && vars.swap_split === 'true' && vars.swap_moved_amount && templateHtml && !templateHtml.includes(SWAP_MOVED_MARK)) {
       templateHtml += `<p>${swapMovedNote(custLang, vars)}</p>`
+    }
+    if (swapUnpaid && templateHtml && !templateHtml.includes(SWAP_UNPAID_MARK)) {
+      templateHtml += `<p><strong>${swapUnpaidNote(custLang, swapUnpaidAmount(vars.price_difference))}</strong></p>`
     }
     if (modRefundMissing && templateHtml && !templateHtml.includes(DEFERRED_MARK)) {
       templateHtml += `<p><strong>${modifiedRefundDeferredNote(custLang, vars.price_difference, { informal: !!gearMail })}</strong></p>`

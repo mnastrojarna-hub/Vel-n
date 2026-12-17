@@ -272,3 +272,15 @@ Deno.test('paid change failure: bez Stripe klienta / s přibalenou objednávkou 
     eq(f.created.length, 0)
   } finally { globalThis.fetch = orig }
 })
+
+Deno.test('swap: payment_required (platební hradlo) po zaplacení = trvalé selhání s vratkou, ne nekonečné opakování', async () => {
+  const d = db()
+  d.rpcs.split_booking_moto_swap = () => ({ data: { success: false, error: 'payment_required' }, error: null })
+  const r = await applyPaidExtension(d, swapArgs())
+  eq(r.state, 'failed'); eq((r as { reason: string }).reason, 'payment_required'); eq((r as { manual?: boolean }).manual, undefined)
+  // RPC jen nacenilo (success + payment_required, nic nezapsalo) → není to „provedeno“
+  const d2 = db()
+  d2.rpcs.split_booking_moto_swap = () => ({ data: { success: true, payment_required: true, mode: 'split', net: 600 }, error: null })
+  const r2 = await applyPaidExtension(d2, swapArgs())
+  eq(r2.state, 'failed'); eq((r2 as { reason: string }).reason, 'payment_required')
+})

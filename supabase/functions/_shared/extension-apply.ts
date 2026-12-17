@@ -19,7 +19,10 @@ export { chgDigest, chgFromMetadata, placeFingerprint, round2 } from './extensio
 
 /** Kódy split_booking_moto_swap, které znamenají, že výměnu už nejde provést. */
 const SWAP_PERMANENT = new Set(['new_moto_unavailable', 'wrong_status', 'not_paid', 'swap_date_out_of_range',
-  'not_found', 'forbidden', 'license_insufficient', 'trailer_staffed_only'])
+  'not_found', 'forbidden', 'license_insufficient', 'trailer_staffed_only',
+  // `payment_required` (platební hradlo výměny): sem by přijít nemělo — zápis běží pod service role se značkou platby
+  // a zaplacenou částkou. Kdyby přesto přišlo, opakování vrátí totéž (platba by uvízla) → trvalé selhání s vratkou.
+  'payment_required'])
 /** Rezervace už jezdí na nové motorce / už rozdělená, ale bez důkazu z TÉTO platby
  *  → nejednoznačné (výměnu mohla udělat obsluha) → bez automatické vratky. */
 const SWAP_AMBIGUOUS = new Set(['invalid_new_moto', 'already_split'])
@@ -132,6 +135,9 @@ async function commitSwap(sb: Sb, args: ApplyArgs, swap: { m: string; d: string;
     out = !legacy && isMissingFunction(error)
       ? { state: 'retry', code: 'rounding_unavailable', detail: error.message }
       : { state: 'retry', code: 'apply_failed', detail: error.message }
+  } else if (data?.success === true && data.payment_required === true && !data.new_booking_id && !(await swapEvidence(sb, bookingId, swap, args.payRef, args.since))) {
+    // RPC jen nacenilo (success + payment_required, nic nezapsalo — např. výměna u předplatného bez p_paid) → NEní provedeno
+    out = { state: 'failed', code: 'change_failed', reason: 'payment_required' }
   } else if (data?.success === true) {
     out = { state: data.already_applied === true ? 'already_applied' : 'applied', bookingId,
       newBookingId: data.new_booking_id && String(data.new_booking_id) !== bookingId ? String(data.new_booking_id) : undefined }

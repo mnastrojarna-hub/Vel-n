@@ -1,5 +1,6 @@
 // ===== _shared/reasons/customer-pl-uk.ts — texty odmítnutí pro zákazníka (rodiny textů), polština + ukrajinština =====
 export const PL: Record<string, string> = {
+  swap_pay_first: 'Wymiana motocykla wymaga najpierw opłacenia dopłaty. Na razie nic się nie zmieniło — przejdź do kroku płatności.',
   tech: 'Nie udało się przetworzyć żądania. Spróbuj ponownie; jeśli problem się powtarza, skontaktuj się z nami.',
   auth: 'Aby wykonać tę czynność, zaloguj się.',
   forbidden: 'Nie masz uprawnień do tej czynności — dotyczy innego konta albo może ją wykonać tylko obsługa.',
@@ -60,6 +61,7 @@ export const PL: Record<string, string> = {
   internal: 'Po naszej stronie wystąpił błąd. Nic nie zostało wykonane dwukrotnie — spróbuj ponownie za chwilę albo skontaktuj się z nami.',
 }
 export const UK: Record<string, string> = {
+  swap_pay_first: 'Для заміни мотоцикла спершу потрібно сплатити доплату. Поки що нічого не змінено — перейдіть до кроку оплати.',
   tech: 'Не вдалося обробити запит. Спробуйте ще раз; якщо проблема повторюється, зв’яжіться з нами.',
   auth: 'Щоб виконати цю дію, увійдіть до облікового запису.',
   forbidden: 'У вас немає прав на цю дію — вона стосується іншого облікового запису або її може виконати лише персонал.',

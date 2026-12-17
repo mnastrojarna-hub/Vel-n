@@ -55,3 +55,24 @@ export function swapMovedNote(lang: string, v: { swap_split?: unknown; swap_move
   if (!x || /^0([.,]0+)?(\s|$)/.test(x)) return ''
   return SWAP_MOVED_MARK + (SWAP[lang] || SWAP.cs)(x, esc(String(v.swap_new_motorcycle ?? '').trim()))
 }
+
+// ── Výměna motorky s doplatkem, který NEBYL zaplacen (výměnu zapsala obsluha bez platby; záznam výměny nemá payment_ref) ──
+// Mail nesmí znít, jako by doplatek byl uhrazen: říká částku, že zbývá uhradit, a jak (obsluha / na pobočce).
+export const SWAP_UNPAID_MARK = '<!--mg-swap-unpaid-->'
+const UNPAID: Record<string, (x: string) => string> = {
+  cs: (x) => `Doplatek za výměnu motorky <strong>${x}</strong> zatím <strong>není uhrazen</strong>. Zbývá ho zaplatit — domluvíte se s obsluhou, nebo ho uhradíte na pobočce při převzetí motorky. Doklad o platbě dostanete až po zaplacení.`,
+  en: (x) => `The surcharge for the motorcycle swap, <strong>${x}</strong>, has <strong>not been paid yet</strong>. It is still due — arrange payment with our staff or pay at the branch when you pick up the motorcycle. You will receive the payment receipt once it is paid.`,
+  de: (x) => `Der Aufpreis für den Motorradtausch, <strong>${x}</strong>, ist <strong>noch nicht bezahlt</strong>. Er ist noch zu zahlen — vereinbaren Sie die Zahlung mit unserem Team oder zahlen Sie in der Filiale bei der Übernahme des Motorrads. Den Zahlungsbeleg erhalten Sie erst nach der Zahlung.`,
+  es: (x) => `El suplemento por el cambio de moto, <strong>${x}</strong>, <strong>aún no está pagado</strong>. Queda por pagar: acuérdalo con nuestro personal o págalo en la sucursal al recoger la moto. Recibirás el justificante de pago una vez pagado.`,
+  fr: (x) => `Le supplément pour le changement de moto, <strong>${x}</strong>, <strong>n'est pas encore payé</strong>. Il reste à régler — convenez du paiement avec notre équipe ou payez à la succursale lors de la prise en charge de la moto. Vous recevrez le justificatif de paiement après le règlement.`,
+  nl: (x) => `De toeslag voor de motorwissel, <strong>${x}</strong>, is <strong>nog niet betaald</strong>. Dit bedrag staat nog open — spreek de betaling af met ons team of betaal bij het filiaal bij het ophalen van de motor. Het betaalbewijs ontvang je pas na betaling.`,
+  pl: (x) => `Dopłata za wymianę motocykla, <strong>${x}</strong>, <strong>nie została jeszcze opłacona</strong>. Pozostaje do zapłaty — uzgodnij płatność z obsługą albo zapłać w oddziale przy odbiorze motocykla. Potwierdzenie płatności otrzymasz dopiero po zapłacie.`,
+  uk: (x) => `Доплату за заміну мотоцикла, <strong>${x}</strong>, <strong>ще не сплачено</strong>. Її потрібно сплатити — домовтеся з персоналом або сплатіть у філії під час отримання мотоцикла. Підтвердження оплати ви отримаєте лише після сплати.`,
+}
+/** Věta o nezaplaceném doplatku výměny (se značkou); `amount` = už naformátovaná částka s měnou. */
+export function swapUnpaidNote(lang: string, amount: string): string {
+  return SWAP_UNPAID_MARK + (UNPAID[lang] || UNPAID.cs)(esc(String(amount || '').trim()))
+}
+export const SWAP_UNPAID_LANGS = Object.keys(UNPAID)
+/** Částka s měnou: „1 200“ → „1 200 Kč“ (už označenou měnu nechá být). */
+export const swapUnpaidAmount = (v: unknown) => { const t = String(v ?? '').trim(); return !t || /Kč|CZK/i.test(t) ? t : `${t} Kč` }

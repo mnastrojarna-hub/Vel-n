@@ -49,6 +49,7 @@ export const CODES_C: Record<string, [string, string]> = {
   'own_address': ['address', 'Jako adresa pro vratku byla zadána vlastní adresa peněženky MotoGo24. Zadejte adresu zákazníka.'],
   'paid_mismatch': ['price_changed', 'Zaplacená částka neodpovídá aktuální ceně změny. Ověřte doplatek; rozdíl vraťte nebo doúčtujte.'],
   'past_date': ['dates', 'Datum je v minulosti. Zvolte dnešní nebo pozdější.'],
+  'payment_required': ['swap_pay_first', 'Výměna motorky má doplatek a volající není obsluha — zápis bez platby server odmítl, nic se nezměnilo. Zákazník má dokončit platbu (web / appka); výměnu bez platby smí zapsat jen obsluha a doplatek pak vybere na pobočce.'],
   'payment_in_progress': ['in_progress', 'K rezervaci běží jiná platba. Počkejte na její dokončení (nebo vypršení), pak zopakujte.'],
   'plan_unavailable': ['plan_unavailable', 'Tarif neexistuje nebo není aktivní.'],
   'price_changed': ['price_changed', 'Cena se od nacenění změnila. Naceňte znovu a zákazníkovi ukažte novou částku.'],
