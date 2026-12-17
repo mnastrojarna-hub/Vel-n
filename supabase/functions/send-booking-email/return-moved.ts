@@ -33,3 +33,25 @@ export function returnMovedNote(lang: string, v: { return_moved?: unknown; retur
 }
 
 export const RETURN_MOVED_LANGS = Object.keys(NOTE)
+
+// ── Výměna motorky rozdělením: část ceny přešla do navazující rezervace (SQL 20261215b6) ─────────────────────────
+// Tabulka změn u části se starou motorkou ukáže nižší cenu; bez vysvětlení to vypadá jako vratka. Payload:
+// swap_split, swap_moved_amount (Kč, už naformátované volajícím), swap_new_motorcycle. Bez částky vrací ''.
+export const SWAP_MOVED_MARK = '<!--mg-swap-moved-->'
+const SWAP: Record<string, Txt> = {
+  cs: (x, m) => `Cena této rezervace je nižší, protože zbytek pronájmu je teď veden v navazující rezervaci s novou motorkou${m ? ` <strong>${m}</strong>` : ''} — část ceny <strong>${x}</strong> přešla tam. Nejde o vratku, nic se nevrací ani nedoplácí navíc.`,
+  en: (x, m) => `The price of this booking is lower because the rest of the rental now runs under the follow-up booking with the new motorcycle${m ? ` <strong>${m}</strong>` : ''} — <strong>${x}</strong> of the price moved there. This is not a refund; nothing is returned or charged on top.`,
+  de: (x, m) => `Der Preis dieser Buchung ist niedriger, weil der Rest der Miete jetzt in der Anschlussbuchung mit dem neuen Motorrad${m ? ` <strong>${m}</strong>` : ''} geführt wird — <strong>${x}</strong> des Preises wurden dorthin übertragen. Das ist keine Erstattung; es wird nichts zurückgezahlt und nichts zusätzlich berechnet.`,
+  nl: (x, m) => `De prijs van deze boeking is lager omdat de rest van de huur nu onder de aansluitende boeking met de nieuwe motor${m ? ` <strong>${m}</strong>` : ''} valt — <strong>${x}</strong> van de prijs is daarheen verplaatst. Dit is geen terugbetaling; er wordt niets teruggestort en niets extra berekend.`,
+  es: (x, m) => `El precio de esta reserva es menor porque el resto del alquiler pasa a la reserva de continuación con la nueva moto${m ? ` <strong>${m}</strong>` : ''}: <strong>${x}</strong> del precio se ha trasladado allí. No es un reembolso; no se devuelve ni se cobra nada adicional.`,
+  fr: (x, m) => `Le prix de cette réservation est plus bas, car le reste de la location est désormais géré dans la réservation suivante avec la nouvelle moto${m ? ` <strong>${m}</strong>` : ''} — <strong>${x}</strong> du prix y ont été transférés. Il ne s'agit pas d'un remboursement ; rien n'est remboursé ni facturé en plus.`,
+  pl: (x, m) => `Cena tej rezerwacji jest niższa, ponieważ pozostała część najmu jest teraz prowadzona w kolejnej rezerwacji z nowym motocyklem${m ? ` <strong>${m}</strong>` : ''} — <strong>${x}</strong> ceny przeszło tam. To nie jest zwrot; nic nie jest zwracane ani dodatkowo naliczane.`,
+  uk: (x, m) => `Ціна цього бронювання нижча, бо решта оренди тепер ведеться в наступному бронюванні з новим мотоциклом${m ? ` <strong>${m}</strong>` : ''} — <strong>${x}</strong> ціни перейшло туди. Це не повернення коштів; нічого не повертається і додатково не стягується.`,
+}
+/** Věta „část ceny přešla do navazující rezervace, nejde o vratku“; '' bez příznaku nebo bez částky. */
+export function swapMovedNote(lang: string, v: { swap_split?: unknown; swap_moved_amount?: unknown; swap_new_motorcycle?: unknown }): string {
+  if (!v || !isReturnMoved(v.swap_split)) return ''
+  const x = esc(String(v.swap_moved_amount ?? '').trim())
+  if (!x || /^0([.,]0+)?(\s|$)/.test(x)) return ''
+  return SWAP_MOVED_MARK + (SWAP[lang] || SWAP.cs)(x, esc(String(v.swap_new_motorcycle ?? '').trim()))
+}

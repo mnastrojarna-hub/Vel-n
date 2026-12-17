@@ -223,3 +223,16 @@ Celkem **332 OK / 0 FAIL** (322 + 10 nových); bez b4 zůstává 322 OK (nové s
 - T457 mail běžné výměny s odvozem: `return_moved*`, rozdíl ceny bez přesunutého poplatku — OK
 - T458 mail běžné výměny bez odvozu: jako dosud — OK
 - T459 mail výměny u předplatného: rozdíl ceny 0, žádná „vratka“ poplatku — OK
+
+## Dodatek 2026-12-17 (3) — kolo 3: „Jiná platba“ (b3), mail výměny a SOS odvoz (`20261215b6_swap_mail_net_sos_fee_credit.sql`)
+Čerstvá kopie `mg_live_d` + všech 44 souborů `supabase/migrations/20261215*` v pořadí `LC_ALL=C sort`, 2× bez chyby.
+Celkem **338 OK / 0 FAIL** (332 + 6 nových); krypto kontroly 8 + 7 + 7 = 22 / 22; Deno `return_moved_mail_test.ts` 4 / 4.
+- T457 / T458 (upraveno): mail části A po výměně za stejně drahou motorku — rozdíl ceny 0, `swap_moved_amount` 4800 / 3000, zpráva bez „Vracíme“ — OK
+- T460 dražší motorka: rozdíl ceny +1200 (doplatek), přesunuto 3000 — OK
+- T461 levnější motorka s vratkou: rozdíl ceny −1200, přesunuto 1800, `process-refund` dostal 1200 — OK
+- T462 běžné zkrácení bez výměny: beze změny (−2000, bez klíčů `swap_*`) — OK
+- T463 SOS náhradní: přesun adresy odvozu doplácí jen rozdíl proti poplatku zaplacenému na původní (5029 − 1800 = 3229; před opravou 5029) — OK
+- T464 SOS náhradní: zrušení odvozu nic nevrací, ceny beze změny — OK
+- T465 běžná rezervace: přesun adresy jako dosud — OK
+Srovnání s databází bez b6 (3 scénáře běžné výměny + SOS scénáře): ceny A + B, KF, dobropisy i DP shodné (9000 / 7200 / 7800; KF + dobropisy + DP = součet cen); těla funkcí se liší jen u `_booking_extras_delivery` a `trg_send_booking_modified_email`.
+`_cap_refund_to_paid` záměrně beze změny (strop přes řetěz z dokladů by ořezával oprávněné dobropisy — DP k doplatkům starších výměn neexistují, `final_overpay` na části A zrcadlí cenu B; strop z plateb drží edge `process-refund/chain.ts`).
