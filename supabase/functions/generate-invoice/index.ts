@@ -8,6 +8,7 @@ import { issuerOf, loadCompany } from '../_shared/company.ts'
 // Výpůjčka výbavy (2026-10-23): položky dokladu gear rezervace z bookings.gear_lines (gear-lines.ts).
 import { isGearBooking, gearInvoiceItems, gearDaySource, GEAR_DAY_LABEL, GEAR_SUBJECT } from './gear-lines.ts'
 import { cryptoPaymentFor } from './crypto-block.ts'
+import { subDeliveryLabel, subEditItem, subFreeExtraLabel, subPlanOf, subRentalItems } from './subscription-lines.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -501,12 +502,17 @@ serve(async (req) => {
         const toLate = Math.round(Number(last?.to_late_pickup ?? 0))
         const lateChanged = !!last && last.from_late_pickup != null && last.to_late_pickup != null && fromLate !== toLate
         const hmS = (v: unknown) => (v == null ? '' : String(v).slice(0, 5))
+        const editSubPlan = gear ? null : await subPlanOf(supabase, booking)
         const fromT = hmS(last?.from_pickup_time), toT = hmS(last?.to_pickup_time)
 
         if (Math.abs(itemDiff) < 0.01 && Math.abs(editRounding) >= 0.01) {
           // D1 (oprava 2026-10-16): samostatně zapsané dorovnání na minimální platbu kartou
           // (změnu zapsal web sám, dorovnání dopsal webhook) — doklad nese jen řádek dorovnání.
           editLabel = 'ÚPRAVA — dorovnání na minimální platbu kartou'
+        } else if (editSubPlan) {
+          // Výpůjčka z předplatného: doplatek = dny navíc nad limit tarifu / přistavení (denní rozpis dle ceníku by lhal)
+          editLabel = 'ÚPRAVA — doplatek k výpůjčce z předplatného'
+          items.push(subEditItem(editSubPlan, { motoLabel, from: fmtD(booking.start_date), to: fmtD(booking.end_date), amount: itemDiff }))
         } else if (lastFresh && (datesChanged || lateChanged)) {
           // Compute delta days (to_end - from_end for prodloužení)
           const fromEnd = last.from_end ? new Date(last.from_end).getTime() : 0
@@ -600,9 +606,13 @@ serve(async (req) => {
         const motoLabelStd = `${booking.motorcycles?.model || 'motorky'}${booking.motorcycles?.spz ? ' (' + booking.motorcycles.spz + ')' : ''}`
         const bd = calcPriceBreakdown(booking.motorcycles, booking.start_date, booking.end_date)
 
+        // Výpůjčka z předplatného: řádky říkají, co je zdarma v rámci tarifu a proč se zbytek platí (subscription-lines.ts)
+        const subPlan = await subPlanOf(supabase, booking)
         if (gear) {
           // Výpůjčka výbavy (2026-10-23): řádky gear_lines × dny (+ korekce na cenu rezervace), žádná motorka.
           items.push(...gearInvoiceItems(booking, { startDate, endDate, expectedRental: baseRental }))
+        } else if (subPlan) {
+          items.push(...subRentalItems(booking, subPlan, { motoLabel: motoLabelStd, startDate, endDate, baseRental }))
         } else if (!bd.uniform && bd.days.length > 1 && bd.total > 0) {
           // Hlavička + per-day rozpis (každý den ≠ stejná cena → vlastní řádek).
           // `── ... ──` značí section header — template ho vyrenderuje přes colspan.
@@ -638,7 +648,7 @@ serve(async (req) => {
         // Itemize accessories with sizes from booking gear columns
         for (const ex of extras) {
           items.push({
-            description: extraLabel(ex.name || 'Příslušenství', booking),
+            description: subFreeExtraLabel(extraLabel(ex.name || 'Příslušenství', booking), Number(ex.unit_price || 0), subPlan),
             qty: Number(ex.quantity || 1),
             unit_price: Number(ex.unit_price || 0),
           })
@@ -648,7 +658,7 @@ serve(async (req) => {
           extra_items.forEach((ei: any) => items.push({ description: ei.description || 'Položka', qty: ei.qty || 1, unit_price: ei.unit_price || 0 }))
         }
         // Výpůjčka výbavy (2026-10-23): bez přistavení (`!gear`).
-        if (!gear && booking.delivery_fee && Number(booking.delivery_fee) > 0) items.push({ description: 'Přistavení / odvoz motorky', qty: 1, unit_price: Number(booking.delivery_fee) })
+        if (!gear && booking.delivery_fee && Number(booking.delivery_fee) > 0) items.push({ description: subDeliveryLabel('Přistavení / odvoz motorky', subPlan), qty: 1, unit_price: Number(booking.delivery_fee) })
         // SOS náhrada: bez kauce (rozhodnutí majitele 2026-10-10) — řádek „Záloha na poškození motorky 30 000 Kč“ zrušen.
         // Slevy — KAŽDÝ promo kód i voucher samostatný řádek (z booking_discounts).
         // Fallback: legacy rezervace bez booking_discounts → jeden souhrnný řádek.

@@ -15,6 +15,7 @@ import { DEFERRED_MARK, modifiedRefundCovered, modifiedRefundDeferredNote, modif
 // Patička e-mailu + patička záložního HTML poukazu: provozovatel z app_settings.company_info (_shared/company.ts).
 import { companyFooterLine, companyNow, emailFooterCompanyHtml, loadCompany } from '../_shared/company.ts'
 import { isCompletedType, stripDiscountBlock, subscriptionCompletedHtml } from './completed-mail.ts'
+import { placeSubMailNote, subscriptionBookingNote, SUB_NOTE_TYPES } from '../_shared/subscription/booking-mail-note.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || ''
 const PDFSHIFT_API_KEY = Deno.env.get('PDFSHIFT_API_KEY') || ''
@@ -1473,6 +1474,7 @@ ${vars.tracking_number ? `<table style="width:100%;border-collapse:collapse;marg
     // Zdoménuj odkazy v těle mailu na zákazníkovu doménu (jen non-cs; e-mail
     // info@motogo24.cz se nemění). Pokrývá DB šablonu, i18n překlad i CZ fallback.
     // Předplatné (P11b 4.1): výpůjčka hrazená předplatným — bez věty o faktuře, s poznámkou (jen s `subscription: true`)
+    let subNoteSkip = false
     if (isCompletedType(type) && (body as Record<string, unknown>).subscription === true && booking_id) {
       let hasKf = false
       try {
@@ -1480,7 +1482,11 @@ ${vars.tracking_number ? `<table style="width:100%;border-collapse:collapse;marg
         hasKf = !!kf?.length
       } catch { /* bez KF */ }
       templateHtml = subscriptionCompletedHtml(templateHtml, custLang, String((body as Record<string, unknown>).subscription_plan || ''), hasKf)
+      subNoteSkip = !hasKf   // dokončení bez faktury má vlastní poznámku „hrazeno předplatným“
     }
+    // Výpůjčka z předplatného: u každé částky proč je zdarma / proč se platí (booking-mail-note.ts; jinak beze změny)
+    const subMailNote = booking_id && !subNoteSkip && !gearMail && SUB_NOTE_TYPES.has(renderType) ? await subscriptionBookingNote(supabase, booking_id, custLang) : ''
+    if (subMailNote) templateHtml = placeSubMailNote(templateHtml, subMailNote)
     templateHtml = localizeBodyLinks(templateHtml, custLang)
     const html = wrapInBrandedLayout(templateHtml, custLang)
 
@@ -1525,6 +1531,7 @@ ${vars.tracking_number ? `<table style="width:100%;border-collapse:collapse;marg
         const fallbackFn = FALLBACK_SUBJECTS[renderType]
         csSubject = fallbackFn ? fallbackFn(varsCs) : `Oznámení — MOTO GO 24`
       }
+      if (csTemplateHtml && subMailNote) csTemplateHtml = placeSubMailNote(csTemplateHtml, await subscriptionBookingNote(supabase, booking_id, 'cs'))
       if (csTemplateHtml && gateAppend && varsCs.door_codes_block && !csTemplateHtml.includes(varsCs.door_codes_block)) {
         csTemplateHtml += varsCs.door_codes_block
       }
