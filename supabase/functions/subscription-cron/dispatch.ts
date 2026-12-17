@@ -10,7 +10,7 @@ export async function dispatch(h: H, e: Row): Promise<Res> {
   const d = (e.data || {}) as Row
   switch (String(e.type)) {
     case 'activated': return await activated(h)
-    case 'replaced': case 'pending_expired': return await replaced(h, e)
+    case 'replaced': case 'pending_expired': case 'pending_cancelled': return await replaced(h, e)
     case 'payment_installment': return await installment(h)
     case 'payment_debt': case 'payment_accelerated': return await debtPaid(h, e)
     case 'payment_failed': return await paymentFailed(h, e)
@@ -47,6 +47,7 @@ export async function dispatch(h: H, e: Row): Promise<Res> {
     case 'renewal_shortfall': return await renewalShortfall(h, e)
     case 'switch_unbound': return await switchUnbound(h, e)
     case 'stripe_void_invoice': return await stripeVoid(h, e)
+    case 'discount_conflict': return await staffOnly(h, e, 'Slevový kód / poukaz předplatného nešel zapsat jako použitý (mezitím uplatněn jinde) — zkontrolujte')
     // vědomě bez kroku: kroky ve Stripe dělá webhook hned při vazbě karty (switch_bound, card_bound), stav vidí zákazník
     // ve správě (early_start), ostatní jsou jen záznam (SQL je posílá bez `notify`, sem běžně nedojdou)
     case 'switch_bound': case 'card_bound': case 'early_start': case 'payment_reversed': case 'not_revived':

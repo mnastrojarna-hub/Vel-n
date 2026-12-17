@@ -299,7 +299,7 @@ BEGIN
   PERFORM public._sub_lock(s.user_id);
   SELECT * INTO s FROM subscriptions WHERE id = p_id FOR UPDATE;
   IF s.status <> 'pending' THEN RETURN jsonb_build_object('success', false, 'error', 'wrong_status'); END IF;
-  IF s.billing <> 'annual' OR public._sub_first_due(s) > 0 THEN RETURN jsonb_build_object('success', false, 'error', 'payment_required'); END IF;
+  IF s.billing <> 'annual' OR public._sub_first_due(s) > 0 THEN RETURN jsonb_build_object('success', false, 'error', 'not_free'); END IF;
   IF s.pay_channel = 'card' THEN UPDATE subscriptions SET pay_channel = 'bank' WHERE id = s.id; END IF;
   RETURN public.subscription_activate(p_id, 'discount', 0, NULL, NULL, NULL, now()) || jsonb_build_object('free', true);
 END $$;

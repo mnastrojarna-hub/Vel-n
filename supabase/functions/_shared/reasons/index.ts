@@ -10,14 +10,18 @@ import { CODES_A } from './codes-a.ts'
 import { CODES_B } from './codes-b.ts'
 import { CODES_C } from './codes-c.ts'
 import { CODES_D } from './codes-d.ts'
+import { CODES_E } from './codes-e.ts'
+import { DISCOUNT_FAMILIES as DF } from './customer-discount.ts'
 import { SPEC_CS_A } from './specific-cs-a.ts'
 import { SPEC_CS_B } from './specific-cs-b.ts'
+import { SPEC_CS_C } from './specific-cs-c.ts'
 
 export const REASON_LANGS = ['cs', 'en', 'de', 'es', 'fr', 'nl', 'pl', 'uk'] as const
 export type ReasonLang = typeof REASON_LANGS[number]
-export const FAMILY_TEXTS: Record<ReasonLang, Record<string, string>> = { cs: CS, en: EN, de: DE, es: ES, fr: FR, nl: NL, pl: PL, uk: UK }
-export const REASON_CODES: Record<string, [string, string]> = { ...CODES_A, ...CODES_B, ...CODES_C, ...CODES_D }
-export const SPECIFIC_CS: Record<string, string> = { ...SPEC_CS_A, ...SPEC_CS_B }
+export const FAMILY_TEXTS: Record<ReasonLang, Record<string, string>> = { cs: { ...CS, ...DF.cs }, en: { ...EN, ...DF.en }, de: { ...DE, ...DF.de },
+  es: { ...ES, ...DF.es }, fr: { ...FR, ...DF.fr }, nl: { ...NL, ...DF.nl }, pl: { ...PL, ...DF.pl }, uk: { ...UK, ...DF.uk } }
+export const REASON_CODES: Record<string, [string, string]> = { ...CODES_A, ...CODES_B, ...CODES_C, ...CODES_D, ...CODES_E }
+export const SPECIFIC_CS: Record<string, string> = { ...SPEC_CS_A, ...SPEC_CS_B, ...SPEC_CS_C }
 
 export function reasonLang(v: unknown): ReasonLang {
   const s = String(v || '').toLowerCase().slice(0, 2)

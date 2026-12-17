@@ -296,7 +296,7 @@ BEGIN
     AND (SELECT amount FROM subscription_payments WHERE subscription_id = sid) = 0, o::text || r::text);
   v := public.subscription_create_pending(u2, 'start', 'annual', 'bank', 'web', 'cs', '{}');
   r := public.subscription_activate_free((v->>'subscription_id')::uuid);
-  PERFORM pg_temp.ok('T618b koupě bez slevy bez platby aktivovat nejde', r->>'error' = 'payment_required', r::text);
+  PERFORM pg_temp.ok('T618b koupě bez slevy bez platby aktivovat nejde', r->>'error' = 'not_free', r::text);
   -- obsluha zakládá s kódem a rovnou zaplacené
   PERFORM pg_temp.as_('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'authenticated');
   v := public.admin_subscription_create(u3, 'start', 'annual', 'bank', true, NULL, 'bank', false, 'test', ARRAY['SUBFIX2000']);
