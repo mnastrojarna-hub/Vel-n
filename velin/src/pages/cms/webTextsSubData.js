@@ -1,10 +1,12 @@
-// GENEROVÁNO skriptem velin/scripts/gen-web-texts-sub.mjs — neupravovat ručně. Celkem 583 klíčů.
+// GENEROVÁNO skriptem velin/scripts/gen-web-texts-sub.mjs — neupravovat ručně. Celkem 623 klíčů.
 import dP13 from './webTextsSubData_P13'
 import dPAGE1 from './webTextsSubData_PAGE1'
 import dPAGE2 from './webTextsSubData_PAGE2'
 import dBUTTONS from './webTextsSubData_BUTTONS'
 import dFLOWS from './webTextsSubData_FLOWS'
 import dUI from './webTextsSubData_UI'
+import dCARD from './webTextsSubData_CARD'
+import dCODES from './webTextsSubData_CODES'
 import dCRYPTO from './webTextsSubData_CRYPTO'
 
 /** subscription/cs/p13.php — 61 klíčů */
@@ -17,5 +19,9 @@ export const BUTTONS = [...dBUTTONS]
 export const FLOWS = [...dFLOWS]
 /** subscription/cs/ui.php — 97 klíčů */
 export const UI = [...dUI]
-/** cryptopay/cs.php — 73 klíčů */
+/** subscription/cs/card.php — 11 klíčů */
+export const CARD = [...dCARD]
+/** subscription/cs/codes.php — 19 klíčů */
+export const CODES = [...dCODES]
+/** cryptopay/cs.php — 83 klíčů */
 export const CRYPTO = [...dCRYPTO]
