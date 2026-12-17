@@ -23,6 +23,7 @@
  *   { reply, tool_uses?: [...], booking_url?: string }
  */
 
+import { motoNameMatches } from '../_shared/agent-knowledge/text-match.ts'
 import { subscriberDeliveryAfterCreate, subscriptionPromptBlock } from '../_shared/subscription/public-info.ts'
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -318,10 +319,9 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
       if (licAllowed) q = q.in('license_required', licAllowed)
       if (args.kw_min) q = q.gte('power_kw', Number(args.kw_min))
       if (args.kw_max) q = q.lte('power_kw', Number(args.kw_max))
-      if (args.brand) q = q.ilike('brand', `%${String(args.brand)}%`)
-      if (args.model_query) q = q.ilike('model', `%${String(args.model_query)}%`)
       const { data } = await q
-      let result = data || []
+      // značka a model bez ohledu na diakritiku / mezery („Tenere“ najde „Ténéré 700“)
+      let result = (data || []).filter((m: Record<string, unknown>) => motoNameMatches(m, args.brand, args.model_query))
       // Kus na TRVALE zavřené pobočce (is_open=false) se nenabízí — pobočku
       // zákazník nevidí a rezervovat tam nelze nic (DB `branch_is_closed`).
       result = result.filter((m: Record<string, unknown>) =>
@@ -380,11 +380,10 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
       if (result.length === 0 && bookedInWindow.length === 0 && serviceInWindow.length === 0 && (args.category || args.brand || args.model_query)) {
         let q2 = sb.from('motorcycles').select('brand, model, status, category, license_required').in('status', ['maintenance', 'unavailable'])
         if (args.category) q2 = q2.ilike('category', `%${args.category}%`)
-        if (args.brand) q2 = q2.ilike('brand', `%${String(args.brand)}%`)
-        if (args.model_query) q2 = q2.ilike('model', `%${String(args.model_query)}%`)
         if (licAllowed) q2 = q2.in('license_required', licAllowed)
         const { data: d2 } = await q2
         outOfService = ((d2 || []) as Array<Record<string, unknown>>)
+          .filter((m) => motoNameMatches(m, args.brand, args.model_query))
           .filter((m) => licGroup !== 'B' || m.license_required !== 'A1' || isAutomatic(m))
           .map((m) => ({
             name: motoDisplayName(m.brand as string | null, m.model as string | null),
