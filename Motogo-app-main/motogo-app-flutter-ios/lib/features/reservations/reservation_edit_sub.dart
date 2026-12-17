@@ -66,6 +66,14 @@ extension _EditSub on _EditState {
         _passengerGlovesSize != b.passengerGlovesSize;
   }
 
+  /// Jen zkrácení: stejná motorka a méně dní než dosud.
+  bool get _subShortening {
+    final b = _booking;
+    if (b == null || _newStart == null || _newEnd == null) return false;
+    if (_newMotoId != null && _newMotoId != b.motoId) return false;
+    return _newEnd!.difference(_newStart!).inDays < b.endDate.difference(b.startDate).inDays;
+  }
+
   String get _subKey =>
       '${subDay(_newStart!)}|${subDay(_newEnd!)}|${_newMotoId ?? ''}|${_subPickupTimeChanged ? _hm(_pickupTime) : ''}';
 
@@ -190,7 +198,7 @@ extension _EditSub on _EditState {
           onBack: _subResetRental));
     }
     final lines = <String>[
-      subEditPriceLine(tr, q),
+      subEditPriceLine(tr, q, shortening: _subShortening),
       if (q.dateOf('conditional_until') != null)
         tr.trArgs('subBkConditional', {'date': _fmt(q.dateOf('conditional_until'))}),
     ];

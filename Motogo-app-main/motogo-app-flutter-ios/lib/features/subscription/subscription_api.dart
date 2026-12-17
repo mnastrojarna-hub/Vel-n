@@ -94,6 +94,21 @@ class SubscriptionApi {
     }
   }
 
+  /// Důvod, proč by doprava v rámci předplatného neprošla, ještě před
+  /// založením rezervace (b8 `subscription_delivery_check`). null = projde,
+  /// RPC chybí nebo síť → formulář se chová jako dřív (odmítne až zápis).
+  static Future<SubCheck?> deliveryCheck(Map<String, dynamic> params) async {
+    try {
+      final j = await _call('subscription_delivery_check', params);
+      if (j is! Map) return null;
+      final c = SubCheck.fromJson(Map<String, dynamic>.from(j));
+      return c.deliveryRefusal == null ? null : c;
+    } catch (e) {
+      debugPrint('[Sub] deliveryCheck: $e');
+      return null;
+    }
+  }
+
   /// Podmínky storna / zkrácení rezervace (P13 B2). null = RPC chybí / síť
   /// → appka počítá procento jako dnes (`StornoCalc`).
   static Future<CancelTerms?> cancelTerms(String bookingId) async {
