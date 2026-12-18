@@ -1,20 +1,23 @@
 # Plán: rezervace přímo v chatu AI (za vypínači) + historie chatu pro přihlášené
 
 Stav 2026-12-18 (rozhodnutí majitele): výchozí chování = AI na webu rezervace **nezakládá**, doptá se a pošle
-odkaz na předvyplněný formulář (`redirect_to_booking`). Zakládání v chatu je hotové za vypínači (část A).
-Část B (historie chatu) čeká na pokyn majitele.
+odkaz na předvyplněný formulář (`redirect_to_booking`). Části A (zakládání v chatu) i B (historie chatu) jsou odložené a čekají na pokyn majitele.
 
-## A. Zakládání v chatu za vypínači — HOTOVO 2026-12-18 (vše vypnuté)
+## A. Zakládání v chatu za vypínači — ODLOŽENO (majitel 2026-12-18: „zatím nedělat, až po obnovení limitu“)
 
-Vypínače ve Velínu → CMS → Feature flags: `ai_chat_booking_moto`, `ai_chat_booking_gear`,
-`ai_chat_booking_subscription` (SQL `20261219p`). Popis v `SUPABASE_BACKEND_STATE_6.md` (2026-12-18).
+Kód je připravený a nečinný (ověřeno testy `_tests/ai_public_chat_create_test.ts`, bez skutečného modelu):
+`ai-public-agent/chat-create-moto.ts`, `chat-create-gear.ts`, `chat-create-sub.ts`, `tools-defs-create*.ts`,
+pravidla `_shared/agent-knowledge/rules-web-create-*.ts`, přepínače v `channel.ts` → `chatBooking`.
+Řádky přepínačů v databázi NEEXISTUJÍ, takže to nejde zapnout ani omylem.
 
-Před zapnutím:
-1. Reálné modelové testy v GitHub Actions (`_agent-tests`, secret `ANTHROPIC_API_KEY`) se zapnutými vypínači.
-2. Předplatné: advokát schválí, že souhlasy (smlouva, obchodní podmínky, opakovaná platba) jdou dát v chatu.
-3. Zapínat po jednom: výbava → motorka → předplatné; po každém projít pár konverzací ve Velínu → Analýza → AI konverzace.
-
-Zbývá (nedělá se bez pokynu): přistavení a faktura na firmu u motorky v chatu (dnes jen formulářem).
+Co zbývá, až majitel řekne:
+1. SQL (po jeho „ano“): 3 řádky `feature_flags` s `enabled = false` — `ai_chat_booking_moto`,
+   `ai_chat_booking_gear`, `ai_chat_booking_subscription` (`ON CONFLICT (key) DO NOTHING`).
+2. Widget webu (`js/ai-widget.js`): posílat přihlášení zákazníka v `customer_token` (potřebuje jen předplatné).
+3. Reálné modelové testy v GitHub Actions (`_agent-tests`, secret `ANTHROPIC_API_KEY`) se zapnutými vypínači.
+4. Předplatné: advokát schválí, že souhlasy (smlouva, obchodní podmínky, opakovaná platba) jdou dát v chatu.
+5. Zapínat po jednom: výbava → motorka → předplatné.
+6. Volitelně: přistavení a faktura na firmu u motorky v chatu (dnes jen formulářem).
 
 ## B. Historie chatu pro přihlášeného zákazníka (web i aplikace)
 
