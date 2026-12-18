@@ -16,14 +16,13 @@
  *   GET  /api/v1/extras                         katalog příslušenství
  *   GET  /api/v1/faq                            strukturovaná FAQ
  *   POST /api/v1/quotes                         kalkulace ceny (bez vytvoření)
- *   POST /api/v1/bookings                       vytvoří rezervaci přes create_web_booking
+ *   POST /api/v1/bookings                       JEN ODKAZ na rezervační formulář (API je jen pro čtení, 403 + booking_url)
  *   POST /api/v1/promo/validate                 validuje promo kód
  *   POST /api/v1/voucher/validate               validuje voucher
  *
  * Logging: každý request → ai_traffic_log (source='rest_api').
  */
 
-import { subscriberDeliveryAfterCreate } from '../_shared/subscription/public-info.ts'
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { normLang, siteUrl } from '../_shared/agent-knowledge/site-url.ts'
@@ -284,75 +283,21 @@ async function handleQuote(req: Request): Promise<Response> {
   })
 }
 
+// Veřejné API je JEN PRO ČTENÍ (rozhodnutí majitele 2026-12-18): rezervaci nezakládá. Vrátí odkaz na rezervační
+// formulář s předvyplněnou motorkou a termínem — zákazník ji dokončí a zaplatí sám na webu.
 async function handleCreateBooking(req: Request): Promise<Response> {
-  const body = await req.json() as Record<string, unknown>
-  // Souhlasy + datum narození (audit i18n AI-09): bez p_consent_* create_web_booking uložil do
-  // profilu souhlasy (i marketing) jako true bez reálného souhlasu zákazníka.
-  if (body.consent_vop !== true || body.consent_gdpr !== true) {
-    return jsonResponse({ error: 'Explicit customer consent required: consent_vop=true (General Terms + rental contract, Czech version binding) and consent_gdpr=true (personal data processing).' }, 400)
-  }
-  const dob = String(body.date_of_birth || '').slice(0, 10)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || isNaN(new Date(dob).getTime())) {
-    return jsonResponse({ error: 'date_of_birth (YYYY-MM-DD) is required — the renter must be 18+.' }, 400)
-  }
-  // Jazyk zákazníka: body.language → Accept-Language → cs (dosavadní chování). Řídí smlouvu,
-  // VOP, e-maily (bookings.language) i jazyk platební stránky.
-  const acceptLang = (req.headers.get('accept-language') || '').slice(0, 2)
-  const bookLang = normLang(body.language, normLang(acceptLang, 'cs'))
-  // Mapuj API parametry na create_web_booking signature
-  const { data, error } = await sb.rpc('create_web_booking', {
-    p_moto_id: body.moto_id,
-    p_start_date: body.start_date,
-    p_end_date: body.end_date,
-    p_name: body.customer_name ?? body.name,
-    p_email: body.customer_email ?? body.email,
-    p_phone: body.customer_phone ?? body.phone,
-    p_street: body.street ?? '',
-    p_city: body.city ?? '',
-    p_zip: body.zip ?? '',
-    p_country: body.country ?? 'CZ',
-    p_note: body.note ?? null,
-    // Výchozí 10:00 (2026-10-01): 12:00 by dalo slevu za vyzvednutí od 12:00
-    // a u samoobslužné pobočky výdej kioskem až od 12:00.
-    p_pickup_time: body.pickup_time ?? '10:00',
-    p_delivery_address: body.delivery_address ?? null,
-    p_return_address: body.return_address ?? null,
-    p_extras: body.extras ?? [],
-    p_discount_amount: body.discount_amount ?? 0,
-    p_discount_code: body.discount_code ?? null,
-    p_promo_code: body.promo_code ?? null,
-    p_voucher_id: body.voucher_id ?? null,
-    p_license_group: body.license_group ?? null,
-    p_password: body.password ?? null,
-    p_helmet_size: body.helmet_size ?? null,
-    p_jacket_size: body.jacket_size ?? null,
-    p_pants_size: body.pants_size ?? null,
-    p_boots_size: body.boots_size ?? null,
-    p_gloves_size: body.gloves_size ?? null,
-    p_passenger_helmet_size: body.passenger_helmet_size ?? null,
-    p_passenger_jacket_size: body.passenger_jacket_size ?? null,
-    p_passenger_gloves_size: body.passenger_gloves_size ?? null,
-    p_passenger_boots_size: body.passenger_boots_size ?? null,
-    p_return_time: body.return_time ?? null,
-    p_date_of_birth: dob,
-    p_consent_vop: true,
-    p_consent_gdpr: true,
-    p_marketing_consent: body.marketing_consent === true,
-  })
-  if (error) return jsonResponse({ error: error.message }, 400)
-  const bookingId = (data as Record<string, unknown>)?.booking_id
-  const { error: langErr } = await sb.rpc('set_booking_language', { p_booking_id: bookingId, p_language: bookLang })
-  if (langErr) console.warn('[public-api] set_booking_language failed:', langErr.message)
-  // Předplatné (P11a 2.9): zákazník s aktivním předplatným → přistavení sazbou tarifu; výpůjčku z předplatného API nezakládá
-  const subDlv = await subscriberDeliveryAfterCreate(sb, bookingId)
+  const body = await req.json().catch(() => ({})) as Record<string, unknown>
+  const lang = normLang(body.language, normLang((req.headers.get('accept-language') || '').slice(0, 2), 'cs'))
+  const q = new URLSearchParams()
+  if (/^[0-9a-f-]{36}$/i.test(String(body.moto_id || ''))) q.set('moto', String(body.moto_id).toLowerCase())
+  const iso = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
+  const st = iso(body.start_date), en = iso(body.end_date)
+  if (st) { q.set('start', st); q.set('end', en && en >= st ? en : st) }
   return jsonResponse({
-    ...((data as Record<string, unknown>) || {}),
-    ...(subDlv.applied && subDlv.total != null ? { amount: subDlv.total, total_price: subDlv.total, subscriber_delivery_rate: true } : {}),
-    language: bookLang,
-    // ?resume= (web /rezervace čte jen resume; dřívější ?id= vedl na prázdný formulář) v jazyce zákazníka
-    payment_url: siteUrl(bookLang, `/rezervace?resume=${bookingId}`),
-    next_step: 'Open payment_url to complete the payment (card / Apple Pay / Google Pay, or QR / bank transfer). Then upload ID and driving licence photos in the booking.',
-  })
+    error: 'read_only',
+    message: 'This API is read-only and does not create bookings. Send the customer to booking_url — the booking form opens with the motorcycle and dates prefilled; the customer completes and pays there.',
+    booking_url: siteUrl(lang, `/rezervace${q.toString() ? `?${q}` : ''}`),
+  }, 403)
 }
 
 async function handleValidatePromo(req: Request): Promise<Response> {
@@ -480,7 +425,6 @@ serve(async (req) => {
           'GET  /api/v1/branches',
           'GET  /api/v1/extras',
           'POST /api/v1/quotes',
-          'POST /api/v1/bookings',
           'POST /api/v1/promo/validate',
           'POST /api/v1/voucher/validate',
         ],
@@ -586,50 +530,12 @@ function buildOpenApiSpec() {
       },
       '/api/v1/bookings': {
         post: {
-          summary: 'Create booking (returns payment URL)',
-          security: [{ ApiKeyAuth: [] }, {}],
-          requestBody: {
-            required: true,
-            content: { 'application/json': { schema: {
-              type: 'object',
-              required: ['moto_id', 'start_date', 'end_date', 'customer_name', 'customer_email', 'customer_phone', 'date_of_birth', 'consent_vop', 'consent_gdpr'],
-              properties: {
-                moto_id: { type: 'string', format: 'uuid' },
-                date_of_birth: { type: 'string', format: 'date', description: 'Renter date of birth (18+).' },
-                language: { type: 'string', enum: ['cs', 'en', 'de', 'es', 'fr', 'nl', 'pl', 'uk'], description: 'Customer language — contract, General Terms, e-mails and payment page. Default: Accept-Language, else cs.' },
-                consent_vop: { type: 'boolean', description: 'Must be true — explicit consent to the General Terms and rental contract (Czech version binding).' },
-                consent_gdpr: { type: 'boolean', description: 'Must be true — explicit consent to personal data processing.' },
-                marketing_consent: { type: 'boolean', default: false },
-                start_date: { type: 'string', format: 'date' },
-                end_date: { type: 'string', format: 'date' },
-                customer_name: { type: 'string' },
-                customer_email: { type: 'string', format: 'email' },
-                customer_phone: { type: 'string' },
-                street: { type: 'string' },
-                city: { type: 'string' },
-                zip: { type: 'string' },
-                country: { type: 'string', default: 'CZ' },
-                license_group: { type: 'string', enum: ['AM','A1','A2','A','B','N'] },
-                pickup_time: { type: 'string', example: '10:00', description: 'HH:MM, default 10:00. Pickup from 12:00 on a 2+ day rental = 50 % off the 1st day; at a self-service branch the kiosk then releases the booking only from 12:00 on the start day.' },
-                delivery_address: { type: 'string' },
-                return_address: { type: 'string' },
-                extras: { type: 'array', items: { type: 'object' } },
-                promo_code: { type: 'string' },
-                voucher_id: { type: 'string', format: 'uuid' },
-                helmet_size: { type: 'string' },
-                jacket_size: { type: 'string' },
-                pants_size: { type: 'string' },
-                gloves_size: { type: 'string' },
-                boots_size: { type: 'string' },
-                note: { type: 'string' },
-              },
-            } } },
-          },
-          responses: {
-            '200': { description: 'Booking created, payment URL returned' },
-            '400': { description: 'Validation error' },
-            '429': { description: 'Rate limit exceeded' },
-          },
+          summary: 'Read-only API: does not create bookings. Returns 403 with booking_url (booking form prefilled with motorcycle and dates).',
+          requestBody: { content: { 'application/json': { schema: { type: 'object', properties: {
+            moto_id: { type: 'string', format: 'uuid' }, start_date: { type: 'string', format: 'date' }, end_date: { type: 'string', format: 'date' },
+            language: { type: 'string', enum: ['cs', 'en', 'de', 'es', 'fr', 'nl', 'pl', 'uk'] },
+          } } } } },
+          responses: { '403': { description: 'read_only — use booking_url' } },
         },
       },
       '/api/v1/promo/validate': {
