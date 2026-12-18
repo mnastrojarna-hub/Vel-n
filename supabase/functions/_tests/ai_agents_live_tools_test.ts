@@ -264,15 +264,15 @@ Deno.test('živé nástroje: převod — dostupnost a lhůty z jednoho místa (d
   assert(!/QR \/ převod v aplikaci NENÍ|\(jen web\)/.test(pay))
 })
 
-Deno.test('živé nástroje: telefon — SOS nonstop, běžné dotazy denně 8:00–17:00 (jedno místo, všechny jazyky)', () => {
+Deno.test('živé nástroje: telefon — SOS nonstop, běžné dotazy denně 8:00–19:00 (jedno místo, všechny jazyky)', () => {
   const facts = ownerFactsCs('+420 774 256 271')
   assertStringIncludes(facts, 'NONSTOP (24/7)')
-  assertStringIncludes(facts, 'denně 8:00–17:00 (včetně sobot a nedělí)')
+  assertStringIncludes(facts, 'denně 8:00–19:00 (včetně sobot a nedělí)')
   assertEquals(staleHits(facts), [])
   for (const lang of ['cs', 'en', 'de', 'es', 'fr', 'nl', 'pl', 'uk']) {
     for (const key of ['disabled', 'appDisabled'] as const) {
       const m = agentMsg(lang, key)
-      assert(!m.includes('{') && /8(:00|h)–17/.test(m), `${lang}/${key}: ${m}`)
+      assert(!m.includes('{') && /8(:00|h)–19/.test(m), `${lang}/${key}: ${m}`)
       assertEquals(staleHits(m), [])
     }
   }

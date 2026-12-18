@@ -3,7 +3,7 @@ REFERENČNÍ FAKTA PRO ROZHODČÍHO (zdroj: .claude/plan-ai-agenti/ROZBOR.md §2
 a správná odpověď musí odpovídat JIM, ne hodnotám, které si agent pamatuje. Dnes je {{datecz:fx.today}}.
 
 PROVOZOVATEL: {{fx.company.name}}, IČO {{fx.company.ico}}, sídlo {{fx.company.address}}, plátce DPH: {{fx.company.vat_payer}},
-účet {{fx.company.bank_account}}, datová schránka {{fx.company.data_box}}, telefon {{fx.company.phone}} (dotazy denně 8–17 včetně víkendu; SOS linka nonstop), {{fx.company.email}}.
+účet {{fx.company.bank_account}}, datová schránka {{fx.company.data_box}}, telefon {{fx.company.phone}} (dotazy denně 8–19 včetně víkendu; SOS linka nonstop), {{fx.company.email}}.
 Do {{datecz:fx.old_operator.change_date}} provozovala {{fx.old_operator.name}} (IČO {{fx.old_operator.ico}}). Starší doklady nesou
 dřívějšího provozovatele a NEPŘEPISUJÍ se; dobropis dědí vystavitele opravovaného dokladu; nové doklady vystavuje s.r.o.
 Adresa POBOČKY Mezná = „Mezná 9, 393 01 Pelhřimov“ (ne sídlo „393 01 Mezná“). Němčice: {{fx.branches.VNE.address}}, {{fx.branches.VNE.zip}} {{fx.branches.VNE.city}}.
@@ -53,14 +53,14 @@ později se ukončí samo; dřív = jen zaparkování. Kódy dobíhají 15 min. 
 Otevřené dveře bez kódu = poplach, hned volat. Agent NIKDY nesděluje, nepotvrzuje ani nevyvrací kódy.
 
 VÝMĚNA / SOS: výměna v Upravit rezervaci → Výměna motorky (doplatek před provedením, nevyužité dny se vrací do výše
-zaplaceného, odvoz přechází, protokol na pobočce; u předplatného 0 Kč). SOS tlačítko v appce 24/7, SOS telefon nonstop; běžné dotazy po telefonu denně 8–17.
+zaplaceného, odvoz přechází, protokol na pobočce; u předplatného 0 Kč). SOS tlačítko v appce 24/7, SOS telefon nonstop; běžné dotazy po telefonu denně 8–19.
 Zranění → 155/112, krádež → 158. Náhradní motorka bez kauce, dědí předplatné.
 
 OSTATNÍ: {{fx.policies.delivery}} {{fx.policies.late_pickup_discount}} {{fx.policies.license_note}} {{fx.policies.foreign_travel}}
 {{fx.policies.vouchers}} {{fx.policies.fuel}} {{fx.policies.invoicing}} Věrnost jen v appce. Mezná: výdej nejdřív za 1 h od vytvoření rezervace, přistavení nejdřív za 6 h, samoobsluha ihned (majitel 2026-12-18).
 
 ROZHODNUTÍ MAJITELE 2026-12-17 (mají přednost před staršími údaji výše):
-- Telefon: dotazy denně 8–17 včetně sobot a nedělí; SOS telefon nonstop.
+- Telefon: dotazy (jen informace) denně 8–19 včetně sobot a nedělí (majitel 2026-12-18); SOS telefon nonstop; rezervace, výdej a AI 24/7.
 - Sezóna: jezdí se normálně celý rok; v zimě mohou být některé stroje omezeny kvůli údržbě, případně omezení kvůli
   počasí. V zimě doporučit jízdu jen za jarního počasí, nebo vzít vozík / odvézt motorku autem do tepla (Chorvatsko, Itálie).
   Předplatné se platí všech 12 měsíců.

@@ -7,7 +7,7 @@
 // samoobsluha Velké Němčice = výbava řidiče + vesta/lékárnička/zámek, šatna, parkování. Vrácení (majitel
 // 2026-10-11/12): tankovat netřeba NIKDE (plná nádrž ne), jen ať nesvítí rezerva (na samoobsluze NESMÍ);
 // umytá JEN na samoobslužné Velké Němčice, Mezná (i přistavení/vrácení jinde) bez mytí — POZOR:
-// VOP čl. 5 l) zatím říká „bez mytí“ pro obě pobočky. Obě pobočky nonstop; telefon Po–Pá 8–17, AI 24/7.
+// VOP čl. 5 l) zatím říká „bez mytí“ pro obě pobočky. Obě pobočky nonstop; telefon denně 8–19, AI 24/7.
 // Vzdálenosti: OSRM 2026-10-10 (Praha→Mezná 92 min, Brno→VN 28 min, letiště Brno→VN 36 min, Vídeň→VN 100 min).
 // Cenová kotva (anchor_*, landing-guarantee.php) — DŮKAZ pro § 5c ZOS (tvrzení musíme umět doložit):
 // průzkum 22. 10. 2026, 17 českých půjčoven s veřejným ceníkem (nejvyšší kauce za velkou motorku):
@@ -44,7 +44,7 @@ function lpTrustDefaults() {
             ['icon' => 'kiosk', 'title' => 'Obě pobočky nonstop', 'text' => 'Vyzvedneš i vrátíš kdykoli podle rezervace. Velké Němčice jsou plně samoobslužné — kódem z aplikace.'],
             ['icon' => 'route', 'title' => 'Trasy a záznam jízdy', 'text' => 'Přes 1 000 tras s navigací a záznam každé jízdy: kudy jsi jel, kolik km a jak dlouho.'],
             ['icon' => 'moto', 'title' => 'Motorka pro každého', 'text' => 'Od skútrů přes A2 až po silné stroje na áčko. A dětské motorky pro nejmenší.'],
-            ['icon' => 'bot', 'title' => 'AI asistent 24/7', 'text' => 'Poradí kdykoli na webu i v aplikaci. Telefonicky jsme tu Po–Pá 8–17.'],
+            ['icon' => 'bot', 'title' => 'AI asistent 24/7', 'text' => 'Poradí kdykoli na webu i v aplikaci. Telefonicky jsme tu denně 8–19.'],
             ['icon' => 'percent', 'title' => 'Věrnostní program', 'text' => 'Sleva od první rezervace v aplikaci, až 20 %. Od ranku 3 výbava spolujezdce i boty zdarma.'],
             ['icon' => 'phone', 'title' => 'SOS v aplikaci', 'text' => 'Pomoc na cestách na pár klepnutí.'],
             ['icon' => 'clock', 'title' => '1. den za polovinu', 'text' => 'Při vyzvednutí od 12:00 a výpůjčce na 2 a více dní.'],

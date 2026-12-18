@@ -928,7 +928,7 @@ return [
                 'address_label' => 'Adres:',
                 'address' => 'Mezná 9, 393 01 Pelhřimov',
                 'hours_label' => 'Godziny otwarcia:',
-                'hours' => 'PN – ND: 00:00 – 24:00 (odbiór i zwrot zgodnie z rezerwacją), także w weekendy i święta<br>Telefon: PN – PT 8:00 – 17:00',
+                'hours' => 'PN – ND: 00:00 – 24:00 (odbiór i zwrot zgodnie z rezerwacją), także w weekendy i święta<br>Telefon: PN – ND 8:00 – 19:00',
                 'billing_title' => 'Dane do faktury',
                 'billing_name' => 'MotoGo24 s.r.o.',
                 'billing_address' => 'Mezná 9, 393 01 Mezná',

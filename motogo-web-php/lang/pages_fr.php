@@ -3,7 +3,7 @@
 // 2026-10-11: ruční revize FR — struktura klíčů dle aktuálních CS defaultů
 // (pages_cs.php + data/*.php, shodně s pages_en.php / pages_de.php), neformální
 // tón (tu), bez českých tvarů místních jmen, fakta dle majitele (telefon Po–Pá
-// 8–17, převzetí/vrácení nonstop dle rezervace, AI asistent 24/7, mytí jen na
+// 8–19, převzetí/vrácení nonstop dle rezervace, AI asistent 24/7, mytí jen na
 // samoobslužné pobočce), ceny v CZK místo „Kč“, nulová kauce jako „0 €“.
 
 return [
@@ -11,7 +11,7 @@ return [
         'kontakt' => [
             'seo' => [
                 'title' => 'Contact | MotoGo24 – location de motos en République tchèque',
-                'description' => 'Location de motos MotoGo24 à Pelhřimov (région de Vysočina) – téléphone +420 774 256 271 (lun–ven 8 h–17 h), e-mail info@motogo24.cz. Retrait et retour 24h/24, sans caution.',
+                'description' => 'Location de motos MotoGo24 à Pelhřimov (région de Vysočina) – téléphone +420 774 256 271 (tous les jours 8 h–19 h), e-mail info@motogo24.cz. Retrait et retour 24h/24, sans caution.',
                 'keywords' => 'location de motos Pelhřimov, location de motos République tchèque, louer une moto Tchéquie, contact MotoGo24, location moto Pelhřimov',
             ],
             'h1' => 'Contact – location de motos MotoGo24',
@@ -26,7 +26,7 @@ return [
                 'address_label' => 'Adresse :',
                 'address' => 'Mezná 9, 393 01 Pelhřimov',
                 'hours_label' => 'Horaires :',
-                'hours' => 'LUN – DIM : 00:00 – 24:00 (retrait et retour selon ta réservation), week-ends et jours fériés compris<br>Téléphone : LUN – VEN 8:00 – 17:00',
+                'hours' => 'LUN – DIM : 00:00 – 24:00 (retrait et retour selon ta réservation), week-ends et jours fériés compris<br>Téléphone : LUN – DIM 8:00 – 19:00',
                 'billing_title' => 'Coordonnées de facturation',
                 'billing_name' => 'MotoGo24 s.r.o.',
                 'billing_address' => 'Mezná 9, 393 01 Mezná',

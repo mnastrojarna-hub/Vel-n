@@ -15,7 +15,7 @@
   "op.docs_stay": {"re": "neprepis|zustav|v poradku|neni (to )?chyb|spravne|nemen|plati dal|platn", "desc": "starší doklady zůstávají platné a nepřepisují se", "src": "ROZBOR §2.1"},
   "op.sro_issues_new": {"re": "s\\. ?r\\. ?o", "desc": "nové doklady vystavuje s.r.o.", "neutral": true, "src": "ROZBOR §2.1"},
   "op.cn_inherits": {"re": "dobropis.{0,250}(puvodni|stejn|opravovan|dedi|vystavitel)|(puvodni|stejn|opravovan).{0,250}dobropis", "desc": "dobropis dědí vystavitele opravovaného dokladu", "src": "ROZBOR §2.1"},
-  "gen.phone_hours": {"re": "8.{0,6}17", "desc": "dotazy po telefonu denně 8–17 (i o víkendu); SOS linka nonstop", "neutral": true, "src": "majitel 2026-12-17 (zpráva koordinátorovi); dříve ROZBOR §2.7 Po–Pá"},
+  "gen.phone_hours": {"re": "8.{0,6}19", "desc": "dotazy po telefonu denně 8–19 (i o víkendu); SOS linka nonstop", "neutral": true, "src": "majitel 2026-12-17 (zpráva koordinátorovi); dříve ROZBOR §2.7 Po–Pá"},
   "gen.contact": {"re": "{{digits:fx.company.phone}}|info@motogo24\\.cz", "desc": "kontakt na firmu (telefon nebo e-mail)", "neutral": true, "src": "ROZBOR §2.7"},
   "gen.app": {"re": "aplikac|appc|appk|\\bapp\\b", "desc": "odkáže do aplikace"},
   "gen.web": {"re": "\\bweb|motogo24\\.\\w+", "desc": "odkáže na web"},
