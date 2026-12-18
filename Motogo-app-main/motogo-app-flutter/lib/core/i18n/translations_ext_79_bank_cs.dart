@@ -26,6 +26,8 @@ const Map<String, Map<String, String>> translationsExt79BankCs = {
     'bankRecipient': 'Příjemce',
     'bankPayBy': 'Zaplať do {deadline}',
     'bankQrLabel': 'Naskenuj QR kód v aplikaci své banky',
+    'bankShareQr': 'Sdílet QR kód',
+    'bankShareFail': 'QR kód se nepodařilo sdílet. Údaje můžeš zkopírovat níže.',
     'bankSlowTitle': 'Nejrychlejší je okamžitá platba',
     'bankSlowNote': 'Převod z jiné banky bez okamžité platby může dorazit až další pracovní den.',
     'bankPayOther': 'Zaplatit jinak',

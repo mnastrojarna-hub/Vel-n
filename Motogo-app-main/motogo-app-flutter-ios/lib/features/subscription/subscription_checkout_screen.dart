@@ -6,6 +6,7 @@ import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../../core/router.dart' show MotoGoBackNav;
 import '../auth/auth_provider.dart' show profileProvider;
+import '../documents/legal_sample.dart';
 import '../../core/v2/icons/mg_icon.dart';
 import '../../core/v2/tokens/mg_colors.dart';
 import '../payment/bank/billing_company.dart';
@@ -32,7 +33,8 @@ import 'subscription_routes.dart';
 /// souhlasy (smlouva povinně; začít čerpat hned NEPOVINNĚ s vysvětlením;
 /// u měsíčních splátek souhlas se strháváním z karty) → platba kartou na
 /// zabezpečené stránce Stripe, ročně i kryptem; převod v appce, když ho
-/// server hlásí (`bank_transfer.subscription_annual`), jinak na webu.
+/// server hlásí (`bank_transfer.subscription_annual`). Na web se z koupě
+/// neodchází (zadání majitele 2026-12-18) — ani pro znění smlouvy.
 class SubscriptionCheckoutScreen extends ConsumerStatefulWidget {
   final SubCheckoutArgs? args;
   const SubscriptionCheckoutScreen({super.key, this.args});
@@ -312,8 +314,10 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> with SubD
             SubText(tr.trArgs('subPreWithdraw', {'days': offer.withdrawalDays})),
             const SizedBox(height: 8),
             SubSecondaryButton(
+              key: const ValueKey('sub-contract-full'),
               label: tr.tr('subPreContract'),
-              onTap: () => subOpenUrl(subWebUrl(context, kSubWebOfferPath)),
+              // Plné znění přímo v appce (zadání majitele 2026-12-18).
+              onTap: () => showLegalSample(context, 'subscription_contract', tr.tr('docSubscriptionContract')),
             ),
           ]),
         ),
@@ -330,13 +334,6 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> with SubD
                   dcRequote();
                 },
               ),
-              if (!bank) ...[
-                const SizedBox(height: 8),
-                SubSecondaryButton(
-                  label: tr.tr('subPayBankWeb'),
-                  onTap: () => subOpenUrl(subWebUrl(context, kSubWebOfferPath)),
-                ),
-              ],
             ]),
           ),
         if (subCompanyOffered(ref, offer))

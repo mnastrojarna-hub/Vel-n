@@ -12,6 +12,7 @@ import 'package:motogo_app/core/i18n/i18n_provider.dart';
 import 'package:motogo_app/features/routes/ride_model.dart';
 import 'package:motogo_app/features/routes/ride_provider.dart';
 import 'package:motogo_app/features/routes/ride_recorder.dart';
+import '../../v2/support/v2_harness.dart' show settleFontsChange;
 
 const kRpLangs = ['cs', 'en', 'de', 'es', 'fr', 'nl', 'pl', 'uk'];
 const kRpWidths = [320.0, 412.0];
@@ -35,7 +36,10 @@ Future<void> loadRidesFont() async {
     loader.addFont(Future.value(ByteData.view(Uint8List.fromList(f.readAsBytesSync()).buffer)));
     n++;
   }
-  if (n > 0) await loader.load();
+  if (n > 0) {
+    await loader.load();
+    await settleFontsChange();
+  }
 }
 
 /// Záznamník s pevným stavem; akce jen zapíše a stav posune jako appka.

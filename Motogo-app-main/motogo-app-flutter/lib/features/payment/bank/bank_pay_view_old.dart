@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/i18n/i18n_provider.dart';
 import '../../../core/theme.dart';
 import '../crypto/crypto_qr.dart';
+import 'bank_qr_share.dart';
 import '../widgets/payment_header_widgets.dart' show PaymentHeader, PaymentCountdown;
 import 'bank_models.dart';
 import 'bank_pay_vm.dart';
@@ -90,7 +91,8 @@ class BankPayViewOld extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(tr.tr('bankQrLabel'),
                             textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: MotoGoColors.g500)),
-                        const SizedBox(height: 12),
+                        BankShareQrButton(vm: vm),
+                        const SizedBox(height: 4),
                       ],
                       for (var i = 0; i < rows.length; i++) _copyRow(tr, rows[i], big: i == 0),
                       if (deadline != null)

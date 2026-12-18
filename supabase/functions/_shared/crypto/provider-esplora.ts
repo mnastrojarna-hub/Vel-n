@@ -9,15 +9,13 @@
 //   • ověření druhým zdrojem = shoda DVOU RŮZNÝCH zdrojů (nikdy ten samý dvakrát; jeden zdroj → 'none' / 'unavailable').
 import { sameAddress } from './address-validate.ts'
 import { ASSETS, type AssetCode } from './assets.ts'
-import { getJson, http, type Transfer, unitsToDecimal, type Verify } from './net.ts'
+import { getJson, hostOf, http, HttpError, type Transfer, unitsToDecimal, type Verify } from './net.ts'
+import { blockbookAddressTxs, blockbookTx, type UtxoTx } from './provider-blockbook.ts'
 
-type EsploraTx = {
-  txid: string
-  vin?: Array<{ prevout?: { scriptpubkey_address?: string } | null }>
-  vout?: Array<{ scriptpubkey_address?: string; value?: number }>
-  status?: { confirmed?: boolean; block_height?: number; block_time?: number }
-}
+type EsploraTx = UtxoTx
 export type Tips = Map<string, number>
+/** značka „zdroj v tomto běhu neodpovídá“ v mapě výšek (klíč nikdy nekoliduje s adresou zdroje) */
+const DOWN = '!down:'
 export const PAGE = 25
 export const MAX_PAGES = 12
 
@@ -67,6 +65,9 @@ export async function esploraTransfers(asset: AssetCode, addr: string, o: { tips
   const bases = ASSETS[asset].esplora || []
   let last: unknown = null
   for (const base of bases) {
+    // zdroj, který v tomto běhu neodpověděl (limit / 5xx), se u dalších adres přeskočí — jinak by každá adresa
+    // čekala celý časový limit a běh by nestihl ostatní mince
+    if (o.tips?.has(DOWN + base)) { last = last ?? new Error(`unavailable ${hostOf(base)}`); continue }
     try {
       const tip = await esploraTip(base, o.tips)
       const enc = encodeURIComponent(addr)
@@ -79,7 +80,17 @@ export async function esploraTransfers(asset: AssetCode, addr: string, o: { tips
         out.push(...parseEsploraTxs(txs, addr, tip, ASSETS[asset].chainDecimals))
       }
       return out
-    } catch (e) { last = e }
+    } catch (e) {
+      last = e
+      if (e instanceof HttpError && (e.status === 0 || e.status >= 500)) o.tips?.set(DOWN + base, 1)
+    }
+  }
+  // záloha: servery Blockbook (jen mince, které je mají — Litecoin); chyba hlavního zdroje se hlásí, až selže i záloha
+  for (const base of ASSETS[asset].blockbook || []) {
+    try {
+      const r = await blockbookAddressTxs(base, addr, o)
+      return parseEsploraTxs(r.txs, addr, r.tip, ASSETS[asset].chainDecimals)
+    } catch { /* další záloha */ }
   }
   throw last instanceof Error ? last : new Error('esplora_unavailable')
 }
@@ -96,6 +107,14 @@ export async function esploraTxTransfers(asset: AssetCode, txid: string, mine: s
       for (const a of mine) out.push(...parseEsploraTxs([tx], a, tip, ASSETS[asset].chainDecimals))
       return out
     } catch (e) { last = e }
+  }
+  for (const base of ASSETS[asset].blockbook || []) {
+    try {
+      const r = await blockbookTx(base, txid, tips)
+      const out: Transfer[] = []
+      for (const a of mine) out.push(...parseEsploraTxs([r.tx], a, r.tip, ASSETS[asset].chainDecimals))
+      return out
+    } catch { /* další záloha */ }
   }
   throw last instanceof Error ? last : new Error('esplora_unavailable')
 }

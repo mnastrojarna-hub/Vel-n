@@ -156,6 +156,24 @@ class SubRow extends StatelessWidget {
       );
 }
 
+/// Údaj pod sebou: malý popisek, pod ním hodnota zarovnaná vlevo (smluvní
+/// strana — dlouhé popisky a hodnoty se vedle sebe lámaly nečitelně).
+class SubField extends StatelessWidget {
+  final String label;
+  final String value;
+  const SubField(this.label, this.value, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SubText.meta(label),
+          const SizedBox(height: 1),
+          Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+        ]),
+      );
+}
+
 /// Hlavní tlačítko (v2 = MgCta, starý = zelené ElevatedButton). Prodejní
 /// akce svítí VŽDY značkovou MotoGo zelenou (majitel 2026-12-17: tlačítko
 /// v barvě ranku — např. šedozelený rank 1 — vypadalo matně, neaktivně).

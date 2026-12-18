@@ -35,6 +35,7 @@ import 'widgets/settings_sheets.dart';
 import '../../core/v2/flag/v2_scope.dart';
 import 'v2/profile_booking_fix_v2.dart';
 import 'v2/profile_hub_v2.dart';
+import 'profile_company_card.dart';
 import 'v2/profile_personal_v2.dart' show PfFormData;
 import 'v2/profile_groups_v2.dart' show PfGroupActions;
 import 'v2/sheets/profile_dialogs_v2.dart';
@@ -377,6 +378,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ProfileSectionTitle(title: t(context).tr('myAccount')),
               ProfileMenuItem(icon: '👤', label: t(context).tr('personalInfo'), onTap: onPersonal),
               if (_personalExpanded && ready) _buildPersonalForm(),
+              const ProfileCompanyCard(),
+              const SizedBox(height: 8),
               ProfileMenuItem(icon: '📩', label: t(context).tr('messages'), badge: ref.watch(adminUnreadCountProvider), onTap: () => context.push(Routes.messages)),
               ProfileMenuItem(icon: '📋', label: t(context).tr('documents'), onTap: () => context.push(Routes.docs)),
               ProfileMenuItem(icon: '🧾', label: t(context).tr('invoices'), badge: ref.watch(freshMarksProvider).invoices, onTap: () => context.push(Routes.invoices)),

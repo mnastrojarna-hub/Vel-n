@@ -25,6 +25,8 @@ class ContractsViewV2 extends StatelessWidget {
   final VoidCallback onVop;
   final VoidCallback onGdpr;
   final VoidCallback onDamageSample;
+  final VoidCallback onGearContract;
+  final VoidCallback onSubContract;
   final ValueChanged<UserDocument> onOpenDoc;
   final VoidCallback onRetry;
 
@@ -36,6 +38,8 @@ class ContractsViewV2 extends StatelessWidget {
     required this.onVop,
     required this.onGdpr,
     required this.onDamageSample,
+    required this.onGearContract,
+    required this.onSubContract,
     required this.onOpenDoc,
     required this.onRetry,
   });
@@ -104,6 +108,8 @@ class ContractsViewV2 extends StatelessWidget {
             PfRow(icon: MgIcons.docs, title: tr.tr('termsOfService'), value: tr.tr('vopSubtitle'), onTap: onVop),
             PfRow(icon: MgIcons.lock, title: tr.tr('dataProcessing'), value: tr.tr('gdprSubtitle'), onTap: onGdpr),
             PfRow(icon: MgIcons.warn, title: tr.tr('damageProtocol'), value: tr.tr('damageProtocolSubtitle'), onTap: onDamageSample),
+            PfRow(icon: MgIcons.doc, title: tr.tr('docGearRentalContract'), value: tr.tr('docContractSample'), onTap: onGearContract),
+            PfRow(icon: MgIcons.doc, title: tr.tr('docSubscriptionContract'), value: tr.tr('docContractSample'), onTap: onSubContract),
           ]),
         ),
         PfSectionLabel(tr.tr('v2DocGroupMine'), icon: MgIcons.doc),

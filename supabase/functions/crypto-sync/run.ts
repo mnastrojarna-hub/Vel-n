@@ -7,7 +7,7 @@
 import { ASSETS, type AssetCode, isAsset } from '../_shared/crypto/assets.ts'
 import { type ConfirmCtx, processReady, type Outcome } from '../_shared/crypto/confirm.ts'
 import type { Transfer, Verify } from '../_shared/crypto/net.ts'
-import { notifyCryptoReview, notifySync, type OpsEnv } from '../_shared/crypto/ops.ts'
+import { notifyCryptoReview, type OpsEnv } from '../_shared/crypto/ops.ts'
 import { notifyClaimed, notifyExpiredRefundLinks, notifyRateWarnings, REVIEW_TEXT } from '../_shared/crypto/ops-claim.ts'
 import { esploraVerify, type Tips } from '../_shared/crypto/provider-esplora.ts'
 import { evmVerify } from '../_shared/crypto/provider-evm.ts'
@@ -197,9 +197,9 @@ export async function runSync(sb: Sb, env: OpsEnv, now = () => Date.now()): Prom
   const { data: end } = await sb.rpc('crypto_sync_end', { p_ok: errors.length === 0, p_error: errors.join(' | ').slice(0, 500) || null,
     p_cursors: c.newCursors })
   const e = (end || {}) as Row
-  if (e.alert === true) await notifySync(env, 'failing', { error: errors.join(' | '), failures: Number(e.failures) || 0 })
-  if (e.recovered === true) await notifySync(env, 'recovered', {})
-  if (e.rates_alert === true) await notifySync(env, 'rates', { stale: (e.stale_assets as string[]) || [] })
+  // E-maily o stavu synchronizace / kurzů se NEposílají (majitel 2026-12-18: chodily po minutách tam a zpět,
+  // k ničemu) — stav je vidět ve Velínu → Finance → Krypto. E-maily o platbě k vyřízení zůstávají.
+  void e
   if (errors.length) {
     try { await sb.from('debug_log').insert({ source: 'crypto-sync', action: 'sync', component: 'crypto', status: 'error', error_message: errors.join(' | ').slice(0, 1000) }) } catch { /* ignore */ }
   }

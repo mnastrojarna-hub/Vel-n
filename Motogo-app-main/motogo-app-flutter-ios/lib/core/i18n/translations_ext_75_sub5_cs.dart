@@ -48,5 +48,6 @@ const Map<String, Map<String, String>> translationsExt75Sub5Cs = {
     'docSubscriptionContract': 'Smlouva o předplatném',
     'docSubscriptionAmendment': 'Dodatek ke smlouvě o předplatném',
     'docGearRentalContract': 'Smlouva o nájmu výbavy',
+    'docContractSample': 'Vzor smlouvy — plné znění',
   },
 };

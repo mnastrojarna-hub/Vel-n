@@ -301,7 +301,7 @@ void main() {
       expect(_k('sub-manage-status'), findsNothing);
     });
 
-    testWidgets('$look: volba způsobu platby — karta, krypto, převod na webu, Zpět', (t) async {
+    testWidgets('$look: volba způsobu platby — karta, krypto, převod jen v appce, Zpět', (t) async {
       String? picked = '-';
       Future<void> open(bool card) async {
         await pumpV2(t, Builder(builder: (c) => TextButton(
@@ -314,10 +314,21 @@ void main() {
       await open(true);
       expect(_k('sub-method-sheet'), findsOneWidget);
       expect(_k('sub-method-card'), findsOneWidget);
-      expect(_k('sub-method-bank'), findsOneWidget);
+      // Převod server pro appku nehlásí → řádek není (na web se neodchází).
+      expect(_k('sub-method-bank'), findsNothing);
       await t.tap(_k('sub-method-crypto'));
       await _settle(t);
       expect(picked, 'crypto');
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(const SizedBox());
+      await pumpV2(t, Builder(builder: (c) => TextButton(
+          onPressed: () async => picked = await showSubMethodSheet(c, 2990, bank: true),
+          child: const Text('OPEN'))), v2: v2);
+      await t.tap(find.text('OPEN'));
+      await _settle(t);
+      await t.tap(_k('sub-method-bank'));
+      await _settle(t);
+      expect(picked, 'bank');
       await t.pumpWidget(const SizedBox());
       await open(false);
       expect(_k('sub-method-card'), findsNothing);

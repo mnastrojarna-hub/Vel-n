@@ -79,6 +79,16 @@ Cíl: žádný uživatel nesmí zůstat na staré verzi. Mechanismus má 3 vrstv
   `b26340f`) — NEVYDÁVAT. Před budoucím iOS vydáním: doplnit Apple ID
   (placeholdery níže), vydat iOS ≥ min_app_version dřív, než se min zvedne.
 
+## Vydání 5.0.7+125 — vše v appce, bez odchodu na web (záznam 18. 12. 2026)
+
+- Nahrazuje 5.0.6 (ta se do obchodů nevydává): k obsahu 5.0.6 přidává firemní údaje v Profil → Můj účet,
+  plné znění smluv v appce (vzory smlouvy o předplatném a o nájmu výbavy v Dokumenty a smlouvy),
+  „Sdílet QR kód“ na obrazovce platby převodem (nová knihovna `share_plus`: Android ^13, iOS ^10)
+  a přehledný výpis smluvní strany; z koupě a správy předplatného se neodchází na web.
+- Vše, co je níže psáno o 5.0.6 (pořadí kroků, povinnost, `min_app_version`), platí pro **5.0.7**.
+- Převod v appce se ukáže až s nastavenou „Lhůtou na zaplacení“ (Velín → Finance → Banka) a přepínači
+  `bank_payments_app` / `bank_payments_app_ios`.
+
 ## Vydání 5.0.6+124 — sjednocení plateb s webem (POVINNÉ, záznam 17. 12. 2026)
 
 - Platba převodem / QR, fakturace na firmu, poukazy a slevové kódy všude jako na webu, odkaz „Dokončit

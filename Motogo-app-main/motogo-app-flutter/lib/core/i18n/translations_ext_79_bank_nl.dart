@@ -26,6 +26,8 @@ const Map<String, Map<String, String>> translationsExt79BankNl = {
     'bankRecipient': 'Ontvanger',
     'bankPayBy': 'Betaal vóór {deadline}',
     'bankQrLabel': 'Scan de QR-code in je bankapp',
+    'bankShareQr': 'QR-code delen',
+    'bankShareFail': 'De QR-code kon niet worden gedeeld. Je kunt de gegevens hieronder kopiëren.',
     'bankSlowTitle': 'Een directe overschrijving is het snelst',
     'bankSlowNote': 'Een overschrijving vanaf een andere bank zonder directe betaling kan pas de volgende werkdag binnenkomen.',
     'bankPayOther': 'Anders betalen',

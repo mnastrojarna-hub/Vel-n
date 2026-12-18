@@ -4,12 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../payment/crypto/crypto_provider.dart' show cryptoOffered;
-import 'sub_pay.dart';
 import 'sub_pay_methods.dart';
 import 'sub_ui.dart';
 import 'subscription_manage_actions.dart';
 import 'subscription_models.dart';
-import 'subscription_routes.dart';
 
 // Části obrazovky „Spravovat předplatné“ (oba vzhledy — karty a tlačítka
 // jsou ze stavebnice `sub_ui.dart`): čekající platba, obnovené předplatné,
@@ -162,6 +160,6 @@ List<Widget> subManageButtons(BuildContext context, WidgetRef ref, MySubscriptio
           key: const ValueKey('sub-withdraw'),
           label: tr.trArgs('subWithdrawBtn', {'date': subDate(s.withdrawalUntil)}),
           onTap: () => subWithdraw(context, ref)),
-    SubSecondaryButton(label: tr.tr('subBtn_web'), onTap: () => subOpenUrl(subWebUrl(context, kSubWebManagePath))),
+    // „Otevřít na webu“ zrušeno (majitel 2026-12-18: zákazník zůstává v appce).
   ];
 }
