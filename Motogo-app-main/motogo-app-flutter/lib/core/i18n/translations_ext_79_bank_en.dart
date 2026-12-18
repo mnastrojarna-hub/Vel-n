@@ -26,6 +26,8 @@ const Map<String, Map<String, String>> translationsExt79BankEn = {
     'bankRecipient': 'Recipient',
     'bankPayBy': 'Pay by {deadline}',
     'bankQrLabel': 'Scan the QR code in your banking app',
+    'bankShareQr': 'Share QR code',
+    'bankShareFail': 'The QR code could not be shared. You can copy the details below.',
     'bankSlowTitle': 'An instant payment is fastest',
     'bankSlowNote': 'A transfer from another bank without instant payment may only arrive on the next business day.',
     'bankPayOther': 'Pay another way',

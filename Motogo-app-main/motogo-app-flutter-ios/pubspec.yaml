@@ -59,6 +59,9 @@ dependencies:
 
   # URL launcher (Stripe checkout)
   url_launcher: ^6.2.2
+  # Sdílení QR platby do aplikace banky (majitel 2026-12-18). Řada 10.x =
+  # stejné API v obou stromech, snese iOS piny (package_info_plus ^8).
+  share_plus: ^10.1.4
 
   # Stripe native Payment Sheet (in-app payments)
   flutter_stripe: ^11.3.0

@@ -11,6 +11,7 @@ import '../../../../core/v2/tokens/mg_space.dart';
 import '../../../../core/v2/tokens/mg_type.dart';
 import '../../../../core/v2/widgets/mg_buttons.dart';
 import '../../crypto/crypto_qr.dart';
+import '../bank_qr_share.dart';
 import '../../v2/countdown_chip_v2.dart';
 import '../../v2/pay_header_v2.dart';
 import '../../v2/pay_parts_v2.dart';
@@ -73,7 +74,8 @@ class BankPayViewV2 extends StatelessWidget {
           const SizedBox(height: MgSpace.s8),
           Text(tr.tr('bankQrLabel'),
               textAlign: TextAlign.center, style: MgType.small.copyWith(color: MgColors.meta)),
-          const SizedBox(height: MgSpace.s16),
+          BankShareQrButton(vm: vm),
+          const SizedBox(height: MgSpace.s8),
         ],
         for (var i = 0; i < rows.length; i++) _copyRow(tr, rows[i], big: i == 0),
         if (deadline != null)

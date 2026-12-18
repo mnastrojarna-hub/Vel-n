@@ -26,6 +26,8 @@ const Map<String, Map<String, String>> translationsExt79BankFr = {
     'bankRecipient': 'Bénéficiaire',
     'bankPayBy': 'Paie avant le {deadline}',
     'bankQrLabel': 'Scanne le QR code dans l’appli de ta banque',
+    'bankShareQr': 'Partager le QR code',
+    'bankShareFail': 'Le QR code n’a pas pu être partagé. Tu peux copier les données ci-dessous.',
     'bankSlowTitle': 'Le virement instantané est le plus rapide',
     'bankSlowNote': 'Un virement depuis une autre banque sans paiement instantané peut n’arriver que le jour ouvré suivant.',
     'bankPayOther': 'Payer autrement',
