@@ -48,5 +48,6 @@ const Map<String, Map<String, String>> translationsExt75Sub5Uk = {
     'docSubscriptionContract': 'Договір передплати',
     'docSubscriptionAmendment': 'Додаток до договору передплати',
     'docGearRentalContract': 'Договір оренди спорядження',
+    'docContractSample': 'Зразок договору — повний текст',
   },
 };

@@ -9,6 +9,7 @@ import '../../../core/v2/icons/mg_icon.dart';
 import '../../../core/v2/motion/mg_motion.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/auth_provider.dart' show profileProvider;
+import '../profile_company_card.dart';
 import 'profile_booking_fix_v2.dart';
 import 'profile_groups_v2.dart';
 import 'profile_header_v2.dart';
@@ -169,6 +170,7 @@ class _ProfileHubV2ViewState extends ConsumerState<ProfileHubV2View> {
           addressKey: _addressKey,
           docsKey: _docsKey,
         ),
+        const ProfileCompanyCard(),
         ProfileTilesV2(onPaymentMethods: w.onPaymentMethods),
         ProfileGroupsV2(actions: w.actions, settingsKey: _settingsKey, version: w.version),
       ],

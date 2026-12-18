@@ -16,6 +16,7 @@ import '../../core/offline_guard.dart';
 import '../../core/operator_info.dart';
 import '../../core/widgets/state_views.dart';
 import 'legal_doc_loader.dart';
+import 'legal_sample.dart';
 import 'booking_doc_viewer.dart';
 import '../auth/widgets/toast_helper.dart';
 import 'document_models.dart';
@@ -53,6 +54,8 @@ class ContractsScreen extends ConsumerWidget {
         onVop: () => _showVop(context),
         onGdpr: () => _showGdpr(context),
         onDamageSample: () => _showTemplateSample(context, 'damage_protocol', t(context).tr('damageProtocol')),
+        onGearContract: () => _showTemplateSample(context, 'gear_rental_contract', t(context).tr('docGearRentalContract')),
+        onSubContract: () => _showTemplateSample(context, 'subscription_contract', t(context).tr('docSubscriptionContract')),
         onOpenDoc: (d) => _openDoc(context, d),
         onRetry: () => ref.invalidate(contractsProvider),
       );
@@ -98,6 +101,19 @@ class ContractsScreen extends ConsumerWidget {
             title: t(context).tr('damageProtocol'),
             subtitle: t(context).tr('damageProtocolSubtitle'),
             onTap: () => _showTemplateSample(context, 'damage_protocol', t(context).tr('damageProtocol')),
+          ),
+          // Vzory smluv přímo v appce (zadání majitele 2026-12-18).
+          _DocTile(
+            icon: '📄',
+            title: t(context).tr('docGearRentalContract'),
+            subtitle: t(context).tr('docContractSample'),
+            onTap: () => _showTemplateSample(context, 'gear_rental_contract', t(context).tr('docGearRentalContract')),
+          ),
+          _DocTile(
+            icon: '📄',
+            title: t(context).tr('docSubscriptionContract'),
+            subtitle: t(context).tr('docContractSample'),
+            onTap: () => _showTemplateSample(context, 'subscription_contract', t(context).tr('docSubscriptionContract')),
           ),
           ...docsAsync.when(
             data: (docs) {
@@ -156,23 +172,8 @@ class ContractsScreen extends ConsumerWidget {
   /// Show a translated document-template *sample* (vzor) — damage protocol.
   /// Text přes [loadLegalDoc]: čerstvý překlad, jinak závazná čeština s
   /// poznámkou; nadpis vždy z lokalizovaného UI (DB názvy bývají česky).
-  Future<void> _showTemplateSample(BuildContext ctx, String type, String title) async {
-    final lang = Localizations.localeOf(ctx).languageCode;
-    final tr = t(ctx);
-    final doc = await loadLegalDoc(type, lang);
-    final bodyHtml = doc == null
-        ? legalMessageHtml(tr.tr('legalLoadFailed'))
-        // Nevyplněné {{placeholdery}} (vzor nemá data rezervace) nahraď
-        // prázdným polem — ať se nezobrazují syrové značky „{{customer_name}}".
-        : legalNoticeHtml(tr, doc.kind) + _stripPlaceholders(doc.html);
-
-    if (!ctx.mounted) return;
-    final html = wrapDocHtml(title, bodyHtml);
-    final dataUri = 'data:text/html;charset=utf-8;base64,${base64Encode(utf8.encode(html))}';
-    Navigator.of(ctx).push(MaterialPageRoute(
-      builder: (_) => DocWebViewScreen(url: dataUri, title: title),
-    ));
-  }
+  Future<void> _showTemplateSample(BuildContext ctx, String type, String title) =>
+      showLegalSample(ctx, type, title);
 
   /// Open contract/protocol — REÁLNÝ dokument 1:1 (podepsané HTML z
   /// generated_documents / soubor z bucketu). Položka historie otevře PŘESNĚ
@@ -368,15 +369,6 @@ class ContractsScreen extends ConsumerWidget {
       'technical_state': '',
     };
   }
-
-  /// Pro „vzor" (bez rezervace) nahradí nevyplněné `{{placeholdery}}` prázdným
-  /// polem, ať se v náhledu nezobrazují syrové značky. Bezpečně bere jen
-  /// dvojité složené závorky (`{{key}}`), takže se nedotkne případného CSS
-  /// `{ }` ve `<style>` šablony.
-  String _stripPlaceholders(String html) => html.replaceAll(
-        RegExp(r'\{\{\s*[\w.]+\s*\}\}'),
-        '<span style="color:#9aa6a0">—</span>',
-      );
 
   /// Replace both {{key}} and {key} placeholders in template HTML.
   String _replacePlaceholders(String html, Map<String, String> vars) {

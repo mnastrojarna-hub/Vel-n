@@ -39,8 +39,8 @@ class SubPayChoice {
 }
 
 /// List „Jak chceš zaplatit?“ — karta / kryptoměna / převod (v appce, když
-/// ho server hlásí [bank], jinak na webu) / Zpět. Vrací `card` | `crypto` |
-/// `bank` | null (zavřeno nebo odchod na web). [card] = false u rozpracované
+/// ho server hlásí [bank]) / Zpět. Vrací `card` | `crypto` | `bank` | null
+/// (zavřeno). [card] = false u rozpracované
 /// objednávky (ta se platí kryptem nebo převodem).
 Future<String?> showSubMethodSheet(BuildContext context, num amount,
     {bool card = true, bool crypto = true, bool bank = false}) {
@@ -72,14 +72,13 @@ Future<String?> showSubMethodSheet(BuildContext context, num amount,
               onTap: () => Navigator.of(sheet).pop('crypto')),
           const SizedBox(height: 8),
         ],
-        SubSecondaryButton(
-            key: const ValueKey('sub-method-bank'),
-            label: tr.tr(bank ? 'bankPayRow' : 'subPayBankWeb'),
-            onTap: () {
-              if (bank) return Navigator.of(sheet).pop('bank');
-              Navigator.of(sheet).pop();
-              subOpenUrl(subWebUrl(context, kSubWebManagePath));
-            }),
+        // Převod jen v appce (zadání majitele 2026-12-18: z platby se na web
+        // neodchází) — řádek je vidět, když ho server pro appku hlásí.
+        if (bank)
+          SubSecondaryButton(
+              key: const ValueKey('sub-method-bank'),
+              label: tr.tr('bankPayRow'),
+              onTap: () => Navigator.of(sheet).pop('bank')),
         TextButton(onPressed: () => Navigator.of(sheet).pop(), child: Text(tr.tr('subBtn_back'))),
       ],
     ),

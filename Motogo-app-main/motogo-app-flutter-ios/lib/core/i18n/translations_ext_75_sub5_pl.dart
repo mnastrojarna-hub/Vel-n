@@ -48,5 +48,6 @@ const Map<String, Map<String, String>> translationsExt75Sub5Pl = {
     'docSubscriptionContract': 'Umowa subskrypcji',
     'docSubscriptionAmendment': 'Aneks do umowy subskrypcji',
     'docGearRentalContract': 'Umowa najmu wyposażenia',
+    'docContractSample': 'Wzór umowy — pełna treść',
   },
 };
