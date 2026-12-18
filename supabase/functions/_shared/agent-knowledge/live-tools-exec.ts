@@ -22,6 +22,7 @@ import { subPurchaseCodes } from './topic-subscription-codes.ts'
 import { SUB_COMPANY_OFF_NOTE, SUB_COMPANY_ON_NOTE, subCompanyInvoice } from './topic-subscription-company.ts'
 import { cryptoOffCs } from './off-wording.ts'
 import { swapSosTopicCs, WINTER_ADVICE_CS } from './topic-swap-sos.ts'
+import { loyaltyTopicCs } from './topic-loyalty.ts'
 export { WINTER_ADVICE_CS }
 
 // deno-lint-ignore no-explicit-any
@@ -212,6 +213,7 @@ export async function getKnowledge(ctx: LiveCtx, topicRaw: unknown): Promise<unk
         const f = (await loadChannelFlags(ctx.sb, ctx.ch.source)).gear
         return `${GEAR_RENTAL_RULES_CS}\n\nŽIVÝ STAV (Velín): služba ${f.enabled ? 'ZAPNUTÁ' : 'VYPNUTÁ — nenabízej ji'}; objednání v aplikaci ${f.appVisible ? 'ZAPNUTÉ' : 'VYPNUTÉ (jen web)'}; samoobslužná pobočka ${f.selfService ? 'ZAPNUTÁ' : 'VYPNUTÁ (jen obslužná pobočka)'}.`
       }
+      case 'loyalty': return await loyaltyTopicCs(ctx)
       default: return EMAILS_TOPIC_CS
     }
   }
