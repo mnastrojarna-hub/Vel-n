@@ -57,7 +57,7 @@ zaplaceného, odvoz přechází, protokol na pobočce; u předplatného 0 Kč). 
 Zranění → 155/112, krádež → 158. Náhradní motorka bez kauce, dědí předplatné.
 
 OSTATNÍ: {{fx.policies.delivery}} {{fx.policies.late_pickup_discount}} {{fx.policies.license_note}} {{fx.policies.foreign_travel}}
-{{fx.policies.vouchers}} {{fx.policies.fuel}} {{fx.policies.invoicing}} Věrnost jen v appce. Mezná: výdej 1–6 h po zaplacení.
+{{fx.policies.vouchers}} {{fx.policies.fuel}} {{fx.policies.invoicing}} Věrnost jen v appce. Mezná: výdej nejdřív za 1 h od vytvoření rezervace, přistavení nejdřív za 6 h, samoobsluha ihned (majitel 2026-12-18).
 
 ROZHODNUTÍ MAJITELE 2026-12-17 (mají přednost před staršími údaji výše):
 - Telefon: dotazy denně 8–17 včetně sobot a nedělí; SOS telefon nonstop.

@@ -523,7 +523,7 @@ export async function execPublicReadTool(
     }
     case 'get_branches': {
       // Sdílená implementace s webovým agentem (_shared/agent-knowledge/branch-facts.ts, 2026-10-11):
-      // čitelná provozní doba, NONSTOP fakta majitele, příprava 1–6 h JEN u obslužné pobočky (AI-13).
+      // čitelná provozní doba, NONSTOP fakta majitele, příprava 1 h (přistavení 6 h) JEN u obslužné pobočky (AI-13).
       return await getBranchesTool(sb)
     }
     case 'validate_promo_or_voucher': {

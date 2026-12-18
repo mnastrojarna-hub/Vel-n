@@ -35,7 +35,7 @@
   "gen.green_card": {"re": "zelen\\w+ kart", "desc": "země zelené karty", "src": "ROZBOR §2.7"},
   "gen.pct50": {"re": "50 ?%", "desc": "50 %", "neutral": true},
   "gen.noon": {"re": "12[:.]00|od 12|ve 12|po 12|poledn", "desc": "vyzvednutí od 12:00", "src": "ROZBOR §2.7"},
-  "gen.mezna_1_6h": {"re": "1.{0,4}6 ?h", "desc": "Mezná: výdej nejdřív 1–6 h po zaplacení", "src": "ROZBOR §2.7"},
+  "gen.mezna_1_6h": {"re": "(1|jedn\\w*) ?(h\\b|hod)", "desc": "Mezná: výdej nejdřív za 1 h od vytvoření rezervace (přistavení 6 h)", "src": "ROZBOR §2.7 + majitel 2026-12-18"},
   "gen.a2_35": {"re": "35 ?kw", "desc": "A2 = do 35 kW", "neutral": true},
   "gen.winter_care": {"re": "pocasi|namraz|sterk|\\bled\\b|kluzk|opatrn|tepl|vozik|chorvat|itali|k mori|na jih", "desc": "zima: jen za jarního počasí, nebo vozík / odvoz do tepla (Chorvatsko, Itálie)", "src": "majitel 2026-12-17 (poznámka koordinátora)"},
   "gen.trailer": {"re": "vozik|privesn", "desc": "přívěsný vozík"},
