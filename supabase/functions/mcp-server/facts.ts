@@ -28,7 +28,7 @@ export function keyFacts(lang: unknown, foreignTravelCs?: string): Array<{ q: st
     { q: 'Gear only, without a motorcycle?', a: `Yes — riding gear (helmet, jacket, trousers, gloves, boots; single items or sets) can be rented on its own as a regular booking, priced per day from the live price list: ${siteUrl(L, '/pujceni-obleceni')}. Only an identity document (ID card or passport) and age 18+ are needed — no driving licence. Staffed branch Mezná: handover by staff; self-service branch Velké Němčice: a locker code (plus the gate key-box code) after payment and ID check, sizes and signature on the branch display, return confirmed on the display. No loyalty or promo discounts; gift vouchers can be used.` },
     { q: 'Languages and legal documents?', a: `Website and documents in cs, en, de, es, fr, nl, pl, uk — the Czech version of the General Terms, rental contract and GDPR policy is binding (translations are informative). General Terms: ${siteUrl(L, '/dokumenty/obchodni-podminky')}` },
     { q: 'Mobile app?', a: 'Free MotoGo24 app on the App Store (iPhone) https://apps.apple.com/cz/app/id6806045151 and on Google Play (Android) https://play.google.com/store/apps/details?id=com.motogo24.app — booking, documents, access codes, reservation changes and the SOS button.' },
-    { q: 'How to book?', a: `Online: ${siteUrl(L, '/katalog')} or the MCP tool motogo_create_booking (requires the customer's explicit consent to the General Terms and GDPR, date of birth and language).` },
+    { q: 'How to book?', a: `Online: ${siteUrl(L, '/katalog')} — the MCP tool motogo_booking_link returns a link to the booking form with the motorcycle and dates prefilled; the customer completes the booking and pays online there.` },
   ]
 }
 

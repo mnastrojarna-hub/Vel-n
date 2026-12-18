@@ -9,6 +9,9 @@ import { LANG_NAME_CS } from '../_shared/agent-knowledge/customer-language.ts'
 import { webLinksBlock } from '../_shared/agent-knowledge/site-url.ts'
 import { SUB_SALES_CLOSED_CS } from '../_shared/agent-knowledge/topic-subscription.ts'
 import { cryptoOffCs, GEAR_OFF_CS } from '../_shared/agent-knowledge/off-wording.ts'
+import { CHAT_CREATE_MOTO_1_CS } from '../_shared/agent-knowledge/rules-web-create-moto.ts'
+import { CHAT_CREATE_MOTO_2_CS } from '../_shared/agent-knowledge/rules-web-create-moto-2.ts'
+import { CHAT_CREATE_GEAR_CS, CHAT_CREATE_SUB_CS } from '../_shared/agent-knowledge/rules-web-create-other.ts'
 import { buildSystemPrompt, type PageContext, type WebAgentConfig } from './prompt.ts'
 
 export type WebSystemBlock = { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }
@@ -41,11 +44,23 @@ export function webChannelBlockCs(flags: ChannelFlags, subscriptionSalesOpen: bo
 - E-SHOP: ${flags.eshop ? 'na webu viditelný.' : 've Velínu skrytý — neodkazuj na něj a zboží nenabízej.'}`
 }
 
+/** Pravidla zakládání přímo v chatu — jen pro to, co je ve Velínu zapnuté (jinak '' a platí bod 6 = předvyplněný formulář). */
+export function chatCreateBlockCs(flags: ChannelFlags, subscriptionSalesOpen: boolean): string {
+  const cb = flags.chatBooking
+  const parts: string[] = []
+  if (cb?.moto) parts.push(`${CHAT_CREATE_MOTO_1_CS}\n${CHAT_CREATE_MOTO_2_CS}`)
+  if (cb?.gear && flags.gear.enabled) parts.push(CHAT_CREATE_GEAR_CS)
+  if (cb?.subscription && subscriptionSalesOpen) parts.push(CHAT_CREATE_SUB_CS)
+  return parts.join('\n\n')
+}
+
 export function buildWebSystemBlocks(i: WebPromptInput): WebSystemBlock[] {
   const blocks: WebSystemBlock[] = buildSystemPrompt(i.lang, i.cfg, i.company, i.fleet, i.branches, i.pageCtx, i.kb)
   const subOpen = !!i.subBlock
   if (i.subBlock) blocks.push({ type: 'text', text: i.subBlock })
   blocks.push({ type: 'text', text: webChannelBlockCs(i.flags, subOpen) })
+  const createBlock = chatCreateBlockCs(i.flags, subOpen)
+  if (createBlock) blocks.push({ type: 'text', text: createBlock })
   // Jazyk zákazníka + odkazy v jeho jazyce (mění se per request).
   blocks.push({
     type: 'text',

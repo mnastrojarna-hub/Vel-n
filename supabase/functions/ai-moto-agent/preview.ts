@@ -18,7 +18,7 @@ import { TOOLS } from './tools-definitions.ts'
 export type AppPreviewInput = {
   /** Tělo požadavku z appky — čte se jen platform / app_version / supports_gear (nic = starší appka). */
   request?: Record<string, unknown>
-  flags?: Partial<Omit<ChannelFlags, 'gear'>> & { gear?: Partial<ChannelFlags['gear']> }
+  flags?: Partial<Omit<ChannelFlags, 'gear' | 'chatBooking'>> & { gear?: Partial<ChannelFlags['gear']> }
   subscriptionSalesOpen?: boolean
   ownSubscriptionNote?: string
   config?: AgentConfig | null

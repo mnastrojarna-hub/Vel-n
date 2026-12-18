@@ -155,11 +155,14 @@ async function persistConversation(
 // ============================================================================
 import type { WebAgentConfig, PageContext } from './prompt.ts'
 import { buildWebSystemBlocks } from './system-blocks.ts'
-import { PUBLIC_TOOLS } from './tools-defs.ts'
+import { publicTools } from './tools-defs.ts'
+import { createMotoBooking } from './chat-create-moto.ts'
+import { createGearRental } from './chat-create-gear.ts'
+import { createSubscriptionOrder } from './chat-create-sub.ts'
 import { buildPrefillLink } from './prefill-link.ts'
 import { execLiveTool } from '../_shared/agent-knowledge/live-tools-exec.ts'
 import type { BookingAccess } from '../_shared/agent-knowledge/live-tools.ts'
-import { loadChannelFlags, WEB_CHANNEL } from '../_shared/agent-knowledge/channel.ts'
+import { type ChannelFlags, FLAGS_OFF, loadChannelFlags, WEB_CHANNEL } from '../_shared/agent-knowledge/channel.ts'
 
 
 async function loadConfig(): Promise<{ cfg: WebAgentConfig; company: CompanyInfo; fleet: FleetMoto[]; branches: BranchRow[] }> {
@@ -293,7 +296,21 @@ function withEditHint(data: unknown): unknown {
 }
 
 // `lang` = jazyk ZÁKAZNÍKA (customerLanguage) — odkazy, FAQ, jazyk rezervace.
-async function execPublicTool(name: string, args: Record<string, unknown>, lang: string = 'cs'): Promise<unknown> {
+// Zakládání přímo v chatu (motorka / výbava / předplatné) — jen se zapnutým vypínačem ve Velínu (ai_chat_booking_*).
+// `customerToken` = přihlášení zákazníka na webu (jen pro koupi předplatného; nikam se neukládá ani neloguje).
+type ReqCtx = { flags: ChannelFlags; customerToken: string | null }
+const NO_CTX: ReqCtx = { flags: FLAGS_OFF, customerToken: null }
+const CREATE_TOOL_NAMES = ['create_booking_request', 'create_gear_rental_request', 'create_subscription_order']
+const CREATE_OFF = { error: 'chat_booking_off', message: 'Tohle se v chatu nezakládá. Připrav zákazníkovi předvyplněný formulář přes redirect_to_booking — tam to dokončí a zaplatí.' }
+
+async function execPublicTool(name: string, args: Record<string, unknown>, lang: string = 'cs', rc: ReqCtx = NO_CTX): Promise<unknown> {
+  if (CREATE_TOOL_NAMES.includes(name)) {
+    const cb = rc.flags.chatBooking
+    const env = { url: SUPABASE_URL, key: SUPABASE_SERVICE_KEY }
+    if (name === 'create_booking_request') return cb?.moto ? await createMotoBooking(sb, args, lang, env) : CREATE_OFF
+    if (name === 'create_gear_rental_request') return cb?.gear && rc.flags.gear.enabled ? await createGearRental(sb, args, lang) : CREATE_OFF
+    return cb?.subscription && rc.flags.subscription ? await createSubscriptionOrder(args, lang, env, rc.customerToken) : CREATE_OFF
+  }
   // Živé nástroje sdílené s aplikací (get_knowledge, předplatné, platby, storno, kalendář poboček).
   const live = await execLiveTool(name, args, { sb, ch: WEB_CHANNEL, lang: normLang(args.customer_language, normLang(lang)), resolveBooking: webBookingAccess })
   if (live !== undefined) return live
@@ -941,6 +958,7 @@ async function runClaudeLoop(
   system: unknown,
   maxTokens: number,
   lang: string = 'cs',
+  rc: ReqCtx = NO_CTX,
   maxIters = 6,
 ): Promise<{ reply: string; toolUses: Array<{ name: string; input: Record<string, unknown>; result: unknown }> }> {
   const toolUses: Array<{ name: string; input: Record<string, unknown>; result: unknown }> = []
@@ -982,7 +1000,7 @@ async function runClaudeLoop(
             // → výrazně nižší latence a spolehlivost (default 'high' chat zpomaloval do timeoutů).
             output_config: { effort: 'medium' },
             system: system,
-            tools: PUBLIC_TOOLS,
+            tools: publicTools(rc.flags),
             messages: apiMessages,
           }),
           signal: ctrl.signal,
@@ -1034,10 +1052,10 @@ async function runClaudeLoop(
       apiMessages.push({ role: 'assistant', content: data.content })
       const toolResults: Array<Record<string, unknown>> = []
       for (const tb of toolBlocks) {
-        const raw = await execPublicTool(String(tb.name), tb.input as Record<string, unknown>, lang)
+        const raw = await execPublicTool(String(tb.name), tb.input as Record<string, unknown>, lang, rc)
         // 2026-10-11 bezpečnost: plné UUID rezervace = klíč k osobním údajům (resume odkaz) —
         // modelu ani klientovi ho nedáváme (kromě vlastní právě vytvořené rezervace).
-        const result = String(tb.name) === 'redirect_to_booking' ? raw : redactBookingIds(raw)
+        const result = String(tb.name) === 'redirect_to_booking' || CREATE_TOOL_NAMES.includes(String(tb.name)) ? raw : redactBookingIds(raw)
         toolUses.push({ name: String(tb.name), input: tb.input as Record<string, unknown>, result })
         toolResults.push({
           type: 'tool_result', tool_use_id: tb.id,
@@ -1183,15 +1201,27 @@ serve(async (req) => {
     // Default 5000 (dřív 2048): thinking tokeny se počítají do max_tokens, takže nízký strop
     // usekával tabulky uprostřed řádku. Floor 2048 chrání i před příliš nízkou hodnotou z Velínu.
     const maxTokens = Math.min(Math.max(Number(cfg.max_tokens) || 5000, 2048), 8000)
-    const { reply, toolUses } = await runClaudeLoop(apiRecent, systemBlocks, maxTokens, lang)
+    // Přihlášení zákazníka z widgetu — potřeba jen pro koupi předplatného v chatu (ověřuje ho až subscription-checkout).
+    const rawToken = typeof body.customer_token === 'string' ? body.customer_token.trim() : ''
+    const customerToken = flags.chatBooking?.subscription && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(rawToken) && rawToken.length < 4096 ? rawToken : null
+    const { reply, toolUses } = await runClaudeLoop(apiRecent, systemBlocks, maxTokens, lang, { flags, customerToken })
 
     const latency = Date.now() - startedAt
-    const bookingCreated: string | undefined = undefined
+    let bookingCreated: string | undefined
+    let bookingUrl: string | undefined
+    let createdSomething = false
     let prefill: Record<string, unknown> | undefined
     for (const tu of toolUses) {
       const r = tu.result as Record<string, unknown> | null
       if (tu.name === 'redirect_to_booking' && r?.url) prefill = (r.prefill as Record<string, unknown>) || undefined
-      void logTraffic(tu.name, 200, latency, tu.name === 'redirect_to_booking' ? 'quote' : 'view', ip, ua)
+      // Založeno přímo v chatu (jen se zapnutým vypínačem): widget ukáže tlačítko „Pokračovat k platbě“.
+      const created = CREATE_TOOL_NAMES.includes(tu.name) && r?.success === true
+      if (created) {
+        createdSomething = true
+        if (r?.booking_id) bookingCreated = String(r.booking_id)
+        if (r?.payment_url) bookingUrl = String(r.payment_url)
+      }
+      void logTraffic(tu.name, 200, latency, created ? 'booking_created' : tu.name === 'redirect_to_booking' ? 'quote' : 'view', ip, ua, created ? bookingCreated : undefined)
     }
     void logTraffic(null, 200, latency, 'view', ip, ua)
 
@@ -1199,7 +1229,7 @@ serve(async (req) => {
     const fullConv = recent.concat([{ role: 'assistant', content: reply }])
     void persistConversation(
       sessionId, fullConv, lang, pageCtx, ip, ua,
-      bookingCreated ? 'booking_created' : 'view',
+      createdSomething ? 'booking_created' : 'view',
       bookingCreated,
     )
 
@@ -1209,7 +1239,7 @@ serve(async (req) => {
       result: tu.name === 'redirect_to_booking' && (tu.result as Record<string, unknown>)?.url
         ? { url: (tu.result as Record<string, unknown>).url } : undefined,
     }))
-    return new Response(JSON.stringify({ reply, tool_uses: publicToolUses, prefill, session_id: sessionId }), {
+    return new Response(JSON.stringify({ reply, tool_uses: publicToolUses, prefill, ...(bookingUrl ? { booking_url: bookingUrl } : {}), session_id: sessionId }), {
       headers: { ...CORS, 'Content-Type': 'application/json' },
     })
   } catch (e) {

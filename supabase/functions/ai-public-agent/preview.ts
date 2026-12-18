@@ -14,7 +14,7 @@ import { type ChannelFlags, FLAGS_OFF } from '../_shared/agent-knowledge/channel
 import type { BranchRow, CompanyInfo, FleetMoto } from '../_shared/agent-knowledge/snapshots.ts'
 import type { PageContext, WebAgentConfig } from './prompt.ts'
 import { buildWebSystemBlocks, type WebSystemBlock } from './system-blocks.ts'
-import { PUBLIC_TOOLS } from './tools-defs.ts'
+import { PUBLIC_TOOLS, publicTools } from './tools-defs.ts'
 
 export type WebPreviewInput = {
   lang?: string
@@ -27,16 +27,17 @@ export type WebPreviewInput = {
   kb?: string
   /** Výstup subscriptionPromptBlock (živá nabídka); '' = předplatné se na webu neprodává. */
   subBlock?: string
-  flags?: Partial<Omit<ChannelFlags, 'gear'>> & { gear?: Partial<ChannelFlags['gear']> }
+  flags?: Partial<Omit<ChannelFlags, 'gear' | 'chatBooking'>> & { gear?: Partial<ChannelFlags['gear']>; chatBooking?: Partial<ChannelFlags['chatBooking']> }
   supportsImages?: boolean
 }
 
 export function previewWebAgent(i: WebPreviewInput = {}): { system: WebSystemBlock[]; systemText: string; tools: typeof PUBLIC_TOOLS } {
-  const flags: ChannelFlags = { ...FLAGS_OFF, ...(i.flags || {}), gear: { ...FLAGS_OFF.gear, ...(i.flags?.gear || {}) } }
+  const flags: ChannelFlags = { ...FLAGS_OFF, ...(i.flags || {}), gear: { ...FLAGS_OFF.gear, ...(i.flags?.gear || {}) },
+    chatBooking: { ...FLAGS_OFF.chatBooking, ...(i.flags?.chatBooking || {}) } }
   const lang = i.lang || 'cs'
   const system = buildWebSystemBlocks({
     lang, hintLang: i.hintLang || lang, cfg: i.cfg || {}, company: i.company || {}, fleet: i.fleet || [], branches: i.branches || [],
     pageCtx: i.pageCtx ?? null, kb: i.kb || '', subBlock: i.subBlock || '', flags, supportsImages: i.supportsImages === true,
   })
-  return { system, systemText: system.map((b) => b.text).join('\n\n'), tools: PUBLIC_TOOLS }
+  return { system, systemText: system.map((b) => b.text).join('\n\n'), tools: publicTools(flags) as typeof PUBLIC_TOOLS }
 }
