@@ -61,7 +61,7 @@ export const MASTER_CS_BUNDLED = {
                     {
                         "icon": "gfx/potvrzeni-rezervace.svg",
                         "title": "9. Potvrzení e-mailem",
-                        "text": "Po zaplacení ti přijde e-mail s potvrzením rezervace, dokladem o platbě, nájemní smlouvou a instrukcemi k vyzvednutí. U samoobslužné pobočky ve Velkých Němčicích dostaneš po ověření dokladů i přístupové kódy – v aplikaci, e-mailem a SMS."
+                        "text": "Po zaplacení ti přijde e-mail s dokladem o platbě. Pak v rezervaci nahraješ doklady (OP nebo pas a řidičský průkaz) – jakmile jsou kompletní, přijde potvrzení rezervace s nájemní smlouvou a instrukcemi k vyzvednutí. U samoobslužné pobočky ve Velkých Němčicích dostaneš po ověření dokladů i přístupové kódy – v aplikaci, e-mailem a SMS."
                     },
                     {
                         "icon": "gfx/predani-motorky.svg",
