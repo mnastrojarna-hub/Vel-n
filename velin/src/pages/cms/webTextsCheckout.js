@@ -33,6 +33,8 @@ export const PAGE_KOSIK = {
   ]
 }
 
+import { OBJEDNAVKA_CODES_SECTIONS } from './webTextsCheckoutCodes'
+
 export const PAGE_OBJEDNAVKA = {
   id: 'objednavka', label: 'Pokladna (objednávka)', icon: '💳', url: '/objednavka',
   description: 'E-shop pokladna: kontakt → doprava → souhrn → platba (Stripe).',
@@ -94,6 +96,7 @@ export const PAGE_OBJEDNAVKA = {
         { key: 'web.layout.checkout.pay', label: 'Tlačítko „Zaplatit"', default: 'Zaplatit a dokončit' },
       ]
     },
+    ...OBJEDNAVKA_CODES_SECTIONS,
   ]
 }
 
@@ -207,7 +210,7 @@ export const PAGE_POTVRZENI = {
       fields: [
         { key: 'web.layout.confirm.qrdocs.title', label: 'Nadpis', default: 'Doklady nahrány, děkujeme!' },
         { key: 'web.layout.confirm.qrdocs.lead', label: 'Úvod', type: 'textarea', default: 'Moc děkujeme za nahrání dokladů. Rezervaci dokončíme, jakmile dorazí vaše platba.' },
-        { key: 'web.layout.confirm.qrdocs.payInfo', label: 'Info o platbě QR/převodem', type: 'textarea', default: 'Platíte QR kódem / bankovním převodem. Jakmile platbu odešlete, ověříme ji obvykle do 4 hodin (v pracovní době) a rezervaci potvrdíme.' },
+        { key: 'web.layout.confirm.qrdocs.payInfo', label: 'Info o platbě QR/převodem ({deadline} = lhůta na zaplacení ze serveru — značku ponechte)', type: 'textarea', default: 'Platíte QR kódem / bankovním převodem. Platbu prosím odešlete do {deadline} od vytvoření rezervace — jakmile se připíše, rezervaci potvrdíme.' },
         { key: 'web.layout.confirm.qrdocs.emailInfo', label: 'Info o e-mailu s platebními údaji', type: 'textarea', default: 'Platební údaje (QR kód, číslo účtu a variabilní symbol) i zálohovou fakturu najdete v e-mailu, který jsme vám poslali.' },
         { key: 'web.layout.confirm.qrdocs.codesInfo', label: 'Info o kódech po platbě', type: 'textarea', default: 'Po připsání platby vám e-mailem, SMS i WhatsAppem pošleme potvrzení rezervace a smlouvu. Přístupový kód k motorce (máte-li zapůjčenou výbavu, i kód šatny) pošleme, jakmile budou doklady kompletní a v pořádku.' },
       ]

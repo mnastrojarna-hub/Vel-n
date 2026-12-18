@@ -205,7 +205,9 @@
     var sum = 0;
     cart.forEach(function (it) { sum += (Number(it.price) || 0) * (Number(it.qty) || 0); });
     var m = document.querySelector('[data-ship-method]:checked');
-    return r2(sum + (SHIP[m ? m.value : 'pickup'] || 0));
+    // sleva z kódu / poukazu v pokladně (js/checkout-extras.js; bez něj 0 = dnešní výpočet)
+    var x = window.MGCheckoutExtras, disc = x && typeof x.discount === 'function' ? Number(x.discount()) || 0 : 0;
+    return r2(Math.max(sum + (SHIP[m ? m.value : 'pickup'] || 0) - disc, 0));
   }
   function refreshShop() {
     var tot = document.querySelector('[data-checkout-total]');

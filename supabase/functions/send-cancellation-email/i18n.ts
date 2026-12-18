@@ -460,7 +460,7 @@ ${v.discount_code ? `<div style="background:#dcfce7;border-radius:12px;padding:1
 <p>Vypadá to, že jste nedokončili svou rezervaci č. <strong>${v.booking_number}</strong> motocyklu.</p>
 <p>Pro snadné dokončení rezervace stačí kliknout na následující odkaz:</p>
 ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.resume_link}" style="background:#74FB71;color:#1a2e22;padding:14px 28px;border-radius:25px;text-decoration:none;font-weight:800;font-size:15px;display:inline-block">Dokončit rezervaci</a></div>` : ''}
-<p style="color:#dc2626;font-weight:700;font-style:italic">Pozor: odkaz je platný pouze 4 hodiny. Po uplynutí této doby se motocykl uvolní pro další zákazníky.</p>
+<p style="color:#dc2626;font-weight:700;font-style:italic">Pozor: odkaz je platný pouze ${v.hold_span || '4 hodiny'}. Po uplynutí této doby se motocykl uvolní pro další zákazníky.</p>
 <p>Děkujeme a těšíme se na vás.</p>
 <p>${SIGN.cs}</p>`,
     en: v => `<p>${HELLO.en}</p>
@@ -468,7 +468,7 @@ ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.res
 <p>It looks like you didn't complete your booking <strong>#${v.booking_number}</strong>.</p>
 <p>To finish, just click the link below:</p>
 ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.resume_link}" style="background:#74FB71;color:#1a2e22;padding:14px 28px;border-radius:25px;text-decoration:none;font-weight:800;font-size:15px;display:inline-block">Finish booking</a></div>` : ''}
-<p style="color:#dc2626;font-weight:700;font-style:italic">Heads up: the link is valid for 4 hours. After that, the motorcycle is released to other customers.</p>
+<p style="color:#dc2626;font-weight:700;font-style:italic">Heads up: the link is valid for ${v.hold_span || '4 hours'}. After that, the motorcycle is released to other customers.</p>
 <p>We look forward to seeing you.</p>
 <p>${SIGN.en}</p>`,
     de: v => `<p>${HELLO.de}</p>
@@ -476,7 +476,7 @@ ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.res
 <p>Es sieht aus, als hätten Sie Ihre Buchung Nr. <strong>${v.booking_number}</strong> nicht abgeschlossen.</p>
 <p>Klicken Sie einfach auf den folgenden Link, um sie abzuschließen:</p>
 ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.resume_link}" style="background:#74FB71;color:#1a2e22;padding:14px 28px;border-radius:25px;text-decoration:none;font-weight:800;font-size:15px;display:inline-block">Buchung abschließen</a></div>` : ''}
-<p style="color:#dc2626;font-weight:700;font-style:italic">Achtung: Der Link ist nur 4 Stunden gültig. Danach wird das Motorrad für andere Kunden freigegeben.</p>
+<p style="color:#dc2626;font-weight:700;font-style:italic">Achtung: Der Link ist nur ${v.hold_span || '4 Stunden'} gültig. Danach wird das Motorrad für andere Kunden freigegeben.</p>
 <p>Wir freuen uns auf Sie.</p>
 <p>${SIGN.de}</p>`,
     nl: v => `<p>${HELLO.nl}</p>
@@ -484,7 +484,7 @@ ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.res
 <p>Het lijkt erop dat je je boeking nr. <strong>${v.booking_number}</strong> niet hebt afgerond.</p>
 <p>Klik op de link hieronder om af te ronden:</p>
 ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.resume_link}" style="background:#74FB71;color:#1a2e22;padding:14px 28px;border-radius:25px;text-decoration:none;font-weight:800;font-size:15px;display:inline-block">Boeking afronden</a></div>` : ''}
-<p style="color:#dc2626;font-weight:700;font-style:italic">Let op: de link is 4 uur geldig. Daarna wordt de motor vrijgegeven voor andere klanten.</p>
+<p style="color:#dc2626;font-weight:700;font-style:italic">Let op: de link is ${v.hold_span || '4 uur'} geldig. Daarna wordt de motor vrijgegeven voor andere klanten.</p>
 <p>Tot ziens.</p>
 <p>${SIGN.nl}</p>`,
     es: v => `<p>${HELLO.es}</p>
@@ -492,7 +492,7 @@ ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.res
 <p>Parece que no completaste tu reserva nº <strong>${v.booking_number}</strong>.</p>
 <p>Para terminarla basta con hacer clic en el siguiente enlace:</p>
 ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.resume_link}" style="background:#74FB71;color:#1a2e22;padding:14px 28px;border-radius:25px;text-decoration:none;font-weight:800;font-size:15px;display:inline-block">Finalizar reserva</a></div>` : ''}
-<p style="color:#dc2626;font-weight:700;font-style:italic">Atención: el enlace es válido durante 4 horas. Después la moto se libera para otros clientes.</p>
+<p style="color:#dc2626;font-weight:700;font-style:italic">Atención: el enlace es válido durante ${v.hold_span || '4 horas'}. Después la moto se libera para otros clientes.</p>
 <p>¡Te esperamos!</p>
 <p>${SIGN.es}</p>`,
     fr: v => `<p>${HELLO.fr}</p>
@@ -500,7 +500,7 @@ ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.res
 <p>Il semble que vous n'ayez pas finalisé votre réservation n° <strong>${v.booking_number}</strong>.</p>
 <p>Pour la finaliser, cliquez simplement sur le lien ci-dessous :</p>
 ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.resume_link}" style="background:#74FB71;color:#1a2e22;padding:14px 28px;border-radius:25px;text-decoration:none;font-weight:800;font-size:15px;display:inline-block">Finaliser la réservation</a></div>` : ''}
-<p style="color:#dc2626;font-weight:700;font-style:italic">Attention : le lien est valable 4 heures. Passé ce délai, la moto est libérée pour d'autres clients.</p>
+<p style="color:#dc2626;font-weight:700;font-style:italic">Attention : le lien est valable ${v.hold_span || '4 heures'}. Passé ce délai, la moto est libérée pour d'autres clients.</p>
 <p>À très bientôt.</p>
 <p>${SIGN.fr}</p>`,
     pl: v => `<p>${HELLO.pl}</p>
@@ -508,7 +508,7 @@ ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.res
 <p>Wygląda na to, że nie dokończyłeś rezerwacji nr <strong>${v.booking_number}</strong>.</p>
 <p>Aby ją sfinalizować, kliknij w poniższy link:</p>
 ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.resume_link}" style="background:#74FB71;color:#1a2e22;padding:14px 28px;border-radius:25px;text-decoration:none;font-weight:800;font-size:15px;display:inline-block">Dokończ rezerwację</a></div>` : ''}
-<p style="color:#dc2626;font-weight:700;font-style:italic">Uwaga: link jest ważny 4 godziny. Po tym czasie motocykl wraca do dostępnej puli.</p>
+<p style="color:#dc2626;font-weight:700;font-style:italic">Uwaga: link jest ważny ${v.hold_span || '4 godziny'}. Po tym czasie motocykl wraca do dostępnej puli.</p>
 <p>Czekamy na Ciebie.</p>
 <p>${SIGN.pl}</p>`,
     uk: v => `<p>${HELLO.uk}</p>
@@ -516,7 +516,7 @@ ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.res
 <p>Схоже, що бронювання № <strong>${v.booking_number}</strong> ви не завершили.</p>
 <p>Щоб його завершити, натисніть посилання нижче:</p>
 ${v.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${v.resume_link}" style="background:#74FB71;color:#1a2e22;padding:14px 28px;border-radius:25px;text-decoration:none;font-weight:800;font-size:15px;display:inline-block">Завершити бронювання</a></div>` : ''}
-<p style="color:#dc2626;font-weight:700;font-style:italic">Увага: посилання дійсне 4 години. Після цього мотоцикл повертається у вільний доступ.</p>
+<p style="color:#dc2626;font-weight:700;font-style:italic">Увага: посилання дійсне ${v.hold_span || '4 години'}. Після цього мотоцикл повертається у вільний доступ.</p>
 <p>Чекаємо на вас.</p>
 <p>${SIGN.uk}</p>`,
   },

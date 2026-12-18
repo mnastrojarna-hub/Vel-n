@@ -6,6 +6,7 @@
 //  • Převod / krypto: doklad vystaví potvrzení objednávky (trg_sub_order_paid → delivered → shop_final) — tady se jen najde.
 //  • Smlouva a dodatek: contract.ts (šablona document_templates, jinak vestavěná kopie téhož textu — P13 A6).
 import { fmtDate, FN_URL, round2, type Row, type Sb, type SubLang, svcHeaders } from './core.ts'
+import { loadDiscountRow } from './discount-sync.ts'
 
 const KIND_CS: Record<string, string> = {
   installment: 'splátka', annual: 'roční platba', renewal: 'další období', upgrade: 'přechod na vyšší tarif',
@@ -29,6 +30,18 @@ async function genShopFinal(orderId: string, lang: SubLang, fetchImpl: typeof fe
   return { number: null, path: null, id: null }
 }
 
+/** Platba prvního období snížená slevovým kódem / poukazem: doklad ukáže běžnou cenu a slevu s kódem (jako doklad
+ *  objednávky u převodu). Bez slevy / bez SQL slev = běžná částka bez řádku slevy (dnešní doklad). */
+export async function discountLine(sb: Sb, sub: Row, p: Row, amount: number): Promise<{ list: number; discount: number; codes: unknown[] | null }> {
+  const none = { list: amount, discount: 0, codes: null }
+  const kind = String(p.kind || '')
+  if (kind !== 'installment' && kind !== 'annual') return none
+  const d = await loadDiscountRow(sb, String(sub.id))
+  if (!d || Number(d.discount_period_no || 1) !== Number(p.period_no || 1)) return none
+  const list = round2(Number(kind === 'annual' ? d.price_period : d.monthly_price) || 0)
+  return list > amount ? { list, discount: round2(list - amount), codes: d.discount_codes as unknown[] } : none
+}
+
 /** Doklad k platbě předplatného. `p` = řádek subscription_payments (kind, seq, amount, stripe_invoice_id, order_id). */
 export async function receiptFor(sb: Sb, sub: Row, p: Row, profile: Row | null, lang: SubLang, fetchImpl: typeof fetch = fetch):
   Promise<{ number: string | null; path: string | null } | null> {
@@ -42,18 +55,20 @@ export async function receiptFor(sb: Sb, sub: Row, p: Row, profile: Row | null, 
     if (!orderId) {
       const amount = round2(Number(p.amount || 0))
       if (amount <= 0) return null
+      const dl = await discountLine(sb, sub, p, amount)
       const now = new Date().toISOString()
       const { data: o, error } = await sb.from('shop_orders').insert({
         customer_id: sub.user_id, customer_name: profile?.full_name ?? null, customer_email: profile?.email ?? null,
         customer_phone: profile?.phone ?? null, status: 'delivered', payment_status: 'paid', payment_method: 'card',
-        subtotal: amount, shipping_cost: 0, discount: 0, total: amount, language: lang, confirmed_at: now, delivered_at: now,
-        subscription_id: sub.id, subscription_meta: { stripe_invoice_id: inv, kind: p.kind ?? null, seq: p.seq ?? null, period_no: p.period_no ?? null },
+        subtotal: dl.list, shipping_cost: 0, discount: dl.discount, total: amount, language: lang, confirmed_at: now, delivered_at: now,
+        subscription_id: sub.id, subscription_meta: { stripe_invoice_id: inv, kind: p.kind ?? null, seq: p.seq ?? null, period_no: p.period_no ?? null,
+          ...(dl.codes ? { discount_codes: dl.codes } : {}) },
       }).select('id').single()
       if (error || !o?.id) return null
       orderId = String(o.id)
       try {
         await sb.from('shop_order_items').insert({ order_id: orderId, product_name: receiptLabel(sub, p),
-          product_sku: `predplatne-${String(sub.plan_code || 'x')}-${String(p.kind || 'platba')}`, quantity: 1, unit_price: amount, total_price: amount })
+          product_sku: `predplatne-${String(sub.plan_code || 'x')}-${String(p.kind || 'platba')}`, quantity: 1, unit_price: dl.list, total_price: dl.list })
       } catch { /* doklad se vystaví i z hlavičky */ }
     }
   }

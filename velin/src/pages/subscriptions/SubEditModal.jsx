@@ -11,7 +11,7 @@ import { RULES, checkNumber } from './subscriptionRules'
 // Posílají se jen změněné hodnoty; každá změna je v časové ose.
 const NUM = [
   ['max_rental_days', 'Max. délka výpůjčky (dny)'], ['pause_days', 'Pauza mezi výpůjčkami (dny)'],
-  ['max_future_bookings', 'Max. budoucích výpůjček'], ['delivery_km_rate', 'Doprava Kč/km'], ['delivery_base_fee', 'Základ dopravy Kč (prázdné = běžný)'],
+  ['max_future_bookings', 'Nadcházejících rezervací najednou (max.)'], ['delivery_km_rate', 'Doprava Kč/km'], ['delivery_base_fee', 'Základ dopravy Kč (prázdné = běžný)'],
 ]
 const NUM_LABEL = Object.fromEntries(NUM.map(([k, l]) => [k, l.replace(/ \(.*$/, '')]))
 const L = ({ children }) => <label className="block text-xs font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>{children}</label>

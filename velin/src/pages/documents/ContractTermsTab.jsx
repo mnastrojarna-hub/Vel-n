@@ -11,6 +11,7 @@ import { TR_LANGS, useSourceHashes, pickLangs, runDocTranslation, translateAllRo
 import TranslationStatusChips from './TranslationStatusChips'
 import { convertPdfToHtml } from '../../lib/pdfImport'
 import { useSubscriptionState } from '../subscriptions/subscriptionProbe'
+import { purgeWebAndAgentCache } from '../../lib/webCache'
 import { SUB_VARIANT_TYPES, SUB_TEMPLATE_VARS, isSubTemplate, fillSampleVars, SampleToggle, TemplateVarsHelp } from './subscriptionTemplates'
 
 const BASE_CONTRACT_TYPES = [
@@ -24,7 +25,7 @@ const BASE_CONTRACT_TYPES = [
 ]
 // Předplatné (P5, P2b): smlouva o předplatném + dodatek při přechodu na vyšší tarif — karty jen po nasazení SQL předplatného
 const SUBSCRIPTION_CONTRACT_TYPES = [
-  { type: 'subscription_contract', label: 'Smlouva o předplatném', icon: '🎫', description: 'Smlouva o předplatném MotoGo24 (P5) — příloha potvrzení předplatného; parametry tarifu se doplní z kopie na předplatném. Lhůty v textu musí souhlasit s Předplatné → Tarify a nastavení.' },
+  { type: 'subscription_contract', label: 'Smlouva o předplatném', icon: '🎫', description: 'Smlouva o předplatném MotoGo24 (P5) — příloha potvrzení předplatného; parametry tarifu se doplní z kopie na předplatném. Lhůty a počty z Předplatné → Nastavení jsou v textu jako proměnné (server dosadí hodnotu platnou při vystavení) — nepište je číslem.' },
   { type: 'subscription_amendment', label: 'Dodatek ke smlouvě o předplatném', icon: '🧾', description: 'Dodatek při přechodu na vyšší tarif: nový tarif, parametry, doplatek, datum účinnosti.' },
   { type: 'rental_contract_subscription_note', label: 'Nájemní smlouva — úprava u výpůjčky z předplatného', icon: '📋', description: 'Rámeček, který se u výpůjčky z předplatného vloží do nájemní smlouvy a předávacího protokolu: nájem hrazený předplatným (0 Kč), dny navíc, přistavení, celkem k úhradě.' },
 ]
@@ -392,6 +393,8 @@ function EditContractModal({ template, onClose, onSaved }) {
         }
         await safeAudit('contract_template_updated', { template_id: template.id, type: template.type, version: newVersion })
       }
+      // web (dokumenty, náhled smlouvy o předplatném) a AI agenti ukážou nové znění hned, ne po vypršení mezipaměti
+      purgeWebAndAgentCache()
       onSaved()
     } catch (e) { setErr(e.message || String(e)) } finally { setSaving(false) }
   }

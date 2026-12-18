@@ -5,7 +5,7 @@ export default [
   ["sub.ui.e_sub_pause_f", "V tarifu {plan_name} je mezi výpůjčkami pauza {pause_l}. Další výpůjčka z předplatného může začít nejdřív {date}."],
   ["sub.ui.e_sub_pause_between_f", "Výpůjčka by skončila příliš blízko vaší další rezervace, která začíná {next_booking_start}. Tarif {plan_name} vyžaduje mezi výpůjčkami pauzu {pause_l}."],
   ["sub.ui.e_sub_pause_between_0", "Mezi výpůjčkami z předplatného musí být pauza nejméně {pause_l}. Termín by skončil příliš blízko vaší další rezervace."],
-  ["sub.ui.e_sub_max_future_f", "V tarifu {plan_name} můžete mít najednou jen omezený počet budoucích rezervací (nejvýše {max}) a ten už máte. Další vytvoříte po vyzvednutí nebo zrušení některé z nich."],
+  ["sub.ui.e_sub_max_future_f", "V tarifu {plan_name} můžete mít najednou nejvýš {max_l} a tolik už máte. Další vytvoříte po vyzvednutí nebo zrušení některé z nich."],
   ["sub.ui.e_sub_branch_f", "Tato motorka je na pobočce s obsluhou, kterou tarif {plan_name} nezahrnuje."],
   ["sub.ui.e_sub_payment_overdue_f", "Předplatné je pozastavené, protože od {overdue_since} evidujeme neuhrazenou platbu ({debt}). Po úhradě můžete hned zase rezervovat."],
   ["sub.ui.e_sub_moto_unavailable_f", "Motorka {motorcycle} není v termínu {from} – {to} volná."],

@@ -58,6 +58,9 @@ class Reservation {
   final String? bookingSource; // 'app' | 'web' | null (legacy)
   /// Zvolený kanál nezaplacené rezervace (`qr`, `crypto`, null = karta).
   final String? payChannel;
+  /// Okno na zaplacení vyžádané appkou (5.0.6, `pay_hold_until`, zapisuje
+  /// jen server). Je-li, o zrušení rozhoduje VÝHRADNĚ server.
+  final DateTime? payHoldUntil;
   final String? discountCode;
   final bool sosReplacement;
   final bool endedBySos;
@@ -155,6 +158,7 @@ class Reservation {
     this.loyaltyDiscountAmount,
     this.bookingSource,
     this.payChannel,
+    this.payHoldUntil,
     this.discountCode,
     this.sosReplacement = false,
     this.endedBySos = false,
@@ -259,6 +263,7 @@ class Reservation {
       loyaltyDiscountAmount: (json['loyalty_discount_amount'] as num?)?.toDouble(),
       bookingSource: json['booking_source'] as String?,
       payChannel: json['pay_channel'] as String?,
+      payHoldUntil: DateTime.tryParse('${json['pay_hold_until'] ?? ''}')?.toLocal(),
       discountCode: json['discount_code'] as String?,
       sosReplacement: json['sos_replacement'] as bool? ?? false,
       endedBySos: json['ended_by_sos'] as bool? ?? false,
@@ -436,6 +441,11 @@ class Reservation {
   /// Nezaplacená rezervace čeká na platbu kryptoměnou (`pay_channel`).
   bool get isCryptoPending => status == 'pending' && paymentStatus == 'unpaid' && payChannel == 'crypto';
 
+  /// Nezaplacená rezervace čeká na převod (QR) nebo má okno serveru —
+  /// zrušenou ji appka neukáže, dokud ji nezruší server (5.0.6).
+  bool get isServerHeld =>
+      status == 'pending' && paymentStatus == 'unpaid' && (payChannel == 'qr' || payHoldUntil != null);
+
   /// Kalendářní stav — mirrors _mapStatus() from reservations-ui.js.
   ResStatus get _calendarStatus {
     if (status == 'cancelled') return ResStatus.cancelled;
@@ -449,7 +459,7 @@ class Reservation {
       final age = DateTime.now().difference(createdAt);
       // Webová výpůjčka výbavy: server ji drží 4 h (auto_cancel web).
       final window = isGearOnly && bookingSource == 'web' ? gearWebPaymentWindow : paymentTimeoutDuration;
-      if (age >= window && !isCryptoPending) return ResStatus.cancelled;
+      if (age >= window && !isCryptoPending && !isServerHeld) return ResStatus.cancelled;
     }
     if (status == 'completed' || endedBySos) return ResStatus.dokoncene;
     final now = DateTime.now();

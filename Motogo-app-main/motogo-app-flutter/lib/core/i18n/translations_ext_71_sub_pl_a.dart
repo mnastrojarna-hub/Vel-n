@@ -7,7 +7,7 @@ const Map<String, Map<String, String>> translationsExt71SubPlA = {
     'subHow_sub_pause': 'Wybierz termin od {date} albo kontynuuj w zwykłej cenie.',
     'subWhy_sub_pause_between': 'Między wypożyczeniami w ramach subskrypcji musi być co najmniej {pause} dni przerwy. Najbliższy możliwy termin: {next}.',
     'subHow_sub_pause_between': 'Przesuń termin na {next} lub później albo kontynuuj w zwykłej cenie.',
-    'subWhy_sub_max_future': 'Masz już zaplanowaną maksymalną liczbę przyszłych wypożyczeń w ramach subskrypcji.',
+    'subWhy_sub_max_future': 'Masz już maksymalną liczbę nadchodzących rezerwacji w ramach subskrypcji.',
     'subHow_sub_max_future': 'Nowe utworzysz po zakończeniu jednego z nich albo anuluj któreś w Rezerwacjach. To możesz zarezerwować też w zwykłej cenie.',
     'subWhy_sub_too_long': 'Twoja subskrypcja pozwala na wypożyczenie do {max} dni.',
     'subHow_sub_too_long': 'Skróć do {max} dni, dopłać dodatkowe dni w zwykłej cenie albo przejdź na wyższy plan.',
@@ -115,7 +115,7 @@ const Map<String, Map<String, String>> translationsExt71SubPlA = {
     'subAnnualSaving': 'Oszczędzasz {price} w porównaniu z płatnością miesięczną',
     'subParamMaxDays': 'Wypożyczenie do',
     'subParamPause': 'Przerwa między wypożyczeniami',
-    'subParamFuture': 'Przyszłe wypożyczenia naraz',
+    'subParamFuture': 'Nadchodzące rezerwacje naraz',
     'subParamBranches': 'Oddziały',
   },
 };

@@ -5,12 +5,13 @@ import { Notice, Spinner, inputCls, inputStyle } from '../accounting/crypto/cryp
 import { listPlans, savePlan } from './subscriptionApi'
 import { errText, fmtKc } from './subscriptionFormat'
 import { checkNumber } from './subscriptionRules'
+import { purgeWebAndAgentCache } from '../../lib/webCache'
 
 // Tarify (subscription_plans) — admin_subscription_save_plan. Změna ceníku platí jen pro NOVÁ a obnovená předplatná
 // (každé předplatné má vlastní kopii parametrů). Ceny bez DPH (firma není plátce).
 const FIELDS = [
   ['name', 'Název', 'text'], ['monthly_price', 'Cena / měsíc (Kč)', 'number'], ['max_rental_days', 'Max. délka výpůjčky (dny)', 'number'],
-  ['pause_days', 'Pauza mezi výpůjčkami (dny)', 'number'], ['max_future_bookings', 'Max. budoucích výpůjček', 'number'],
+  ['pause_days', 'Pauza mezi výpůjčkami (dny)', 'number'], ['max_future_bookings', 'Nadcházejících rezervací najednou (max.)', 'number'],
   ['max_active_count', 'Strop počtu předplatných (prázdné = bez)', 'number'], ['delivery_km_rate', 'Doprava Kč/km', 'number'],
   ['delivery_base_fee', 'Základ dopravy Kč (prázdné = běžný)', 'number'], ['sort_order', 'Pořadí', 'number'],
 ]
@@ -60,6 +61,8 @@ function PlanCard({ plan, isNew, onSaved, annualPct }) {
     const r = await savePlan(code, fields)
     setBusy(false)
     if (!r.ok) { setMsg({ bad: true, t: errText(r) }); return }
+    // web (nabídka v mezipaměti ~10 min) a AI agenti ukážou změnu hned
+    purgeWebAndAgentCache()
     setMsg({ t: 'Uloženo — platí pro nová a obnovená předplatná.' }); onSaved()
   }
 

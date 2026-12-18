@@ -17,6 +17,7 @@ import { DEFERRED_MARK, modifiedRefundCovered, modifiedRefundDeferredNote, modif
 import { companyFooterLine, companyNow, emailFooterCompanyHtml, loadCompany } from '../_shared/company.ts'
 import { isCompletedType, stripDiscountBlock, subscriptionCompletedHtml } from './completed-mail.ts'
 import { placeSubMailNote, subscriptionBookingNote, SUB_NOTE_TYPES } from '../_shared/subscription/booking-mail-note.ts'
+import { holdMinutesFrom, holdSpan, loadPayCaps } from '../_shared/pay-hold.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || ''
 const PDFSHIFT_API_KEY = Deno.env.get('PDFSHIFT_API_KEY') || ''
@@ -1174,7 +1175,15 @@ serve(async (req) => {
     // bez defaultu by CTA tlačítka šablon abandoned/missing_docs mířila na prázdný href.
     // Stejné cíle, jaké plní cron send_abandoned_booking_emails.
     if ((type === 'booking_abandoned' || type === 'booking_abandoned_full') && !vars.pay_url && booking_id) {
-      vars.pay_url = `${siteForLang(custLang)}/rezervace?resume=${booking_id}`
+      // rezervace z appky se dokončuje v appce (App Link; web má pro tuhle cestu stránku s návodem)
+      vars.pay_url = source === 'app' ? `https://www.motogo24.cz/app/reservations?pay=${booking_id}`
+        : `${siteForLang(custLang)}/rezervace?resume=${booking_id}`
+    }
+    // 2026-12-19: jak dlouho rezervace na platbu čeká — ze serveru (SQL 20261219a, jednotná lhůta);
+    // bez něj dnešní 4 hodiny (šablony {{hold_span}}, záložní texty v i18n.ts)
+    if (type === 'booking_abandoned' || type === 'booking_abandoned_full') {
+      const caps = await loadPayCaps(supabase, source === 'app' ? 'app' : 'web')
+      ;(vars as Record<string, unknown>).hold_span = holdSpan(custLang, holdMinutesFrom(caps, 'booking'))
     }
     if ((type === 'booking_missing_docs' || type === 'booking_abandoned_full') && !vars.docs_url && booking_id) {
       vars.docs_url = `${siteForLang(custLang)}/rezervace?resume=${booking_id}`
@@ -1281,7 +1290,7 @@ serve(async (req) => {
 <p>Vypad\u00e1 to, \u017ee jste nedokon\u010dili svou rezervaci \u010d. <strong>${vars.booking_number}</strong> motocyklu.</p>
 <p>Pro snadn\u00e9 dokon\u010den\u00ed rezervace sta\u010d\u00ed kliknout na n\u00e1sleduj\u00edc\u00ed odkaz:</p>
 ${vars.resume_link ? `<div style="text-align:center;margin:24px 0"><a href="${vars.resume_link}" style="background:#74FB71;color:#1a2e22;padding:14px 28px;border-radius:25px;text-decoration:none;font-weight:800;font-size:15px;display:inline-block">Dokon\u010dit rezervaci</a></div>` : ''}
-<p style="color:#dc2626;font-weight:700;font-style:italic">Pozor: odkaz je platn\u00fd pouze 4 hodiny. Po uplynut\u00ed t\u00e9to doby se motocykl uvoln\u00ed pro dal\u0161\u00ed z\u00e1kazn\u00edky.</p>
+<p style="color:#dc2626;font-weight:700;font-style:italic">Pozor: odkaz je platn\u00fd pouze ${vars.hold_span || '4 hodiny'}. Po uplynut\u00ed t\u00e9to doby se motocykl uvoln\u00ed pro dal\u0161\u00ed z\u00e1kazn\u00edky.</p>
 <p>D\u011bkujeme a t\u011b\u0161\u00edme se na v\u00e1s.</p>
 <p>T\u00fdm MotoGo24</p>`
       } else if (type === 'booking_abandoned_full') {

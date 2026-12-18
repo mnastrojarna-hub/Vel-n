@@ -21,9 +21,11 @@ import { priceAppChange } from './app-change-price.ts'
 import { handleCompleteExtension } from './complete-extension.ts'
 // Web 2026-11-30: doplatek úpravy QR kódem / převodem (`pay_method:'bank'`) — bank-change.ts
 import { bankChangeFlow, bankNotAllowed, cancelPendingBankChange } from './bank-change.ts'
+import { bankProductCheckout } from './bank-shop.ts'
+import { bankAllowed, isAppSource, loadPayCaps, paySource } from '../_shared/pay-hold.ts'
 // Krypto 2026-12-14 (K-2): `pay_method:'crypto'` — doplatek úpravy (crypto-change.ts) a e-shop z appky (crypto-shop.ts)
 import { cancelPendingCryptoChange, cryptoChangeFlow, cryptoNotSupported, cryptoSource } from './crypto-change.ts'
-import { cryptoAppShop, CRYPTO_PRIVILEGED } from './crypto-shop.ts'
+import { cancelPendingCryptoOrder, cryptoAppShop, CRYPTO_PRIVILEGED } from './crypto-shop.ts'
 import { cancelPendingOrderRequests, isSubOrder, subNotRevived, subOrderRefusal } from './sub-order-card.ts'
 import { roundingLabel, editLineLabel } from './checkout-labels.ts'
 import { refundDuplicatePayment, type StripeDupLike } from '../_shared/duplicate-payment.ts'
@@ -308,7 +310,18 @@ Deno.serve(async (req: Request) => {
     const savedCardReq = !!payment_method_id
     // Web 2026-11-30: `pay_method:'bank'` = doplatek úpravy převodem / QR — jen webový checkout doplatku se změnou.
     const payBank = rawBody.pay_method === 'bank'
-    if (payBank && !(paymentType === 'extension' && paymentMode === 'checkout' && change && typeof change === 'object')) return bankNotAllowed()
+    // Appka 2026-12-19 (sjednocení plateb): převod i pro doplatek úpravy / „přidat kus“ a e-shop z appky — JEN když
+    // to server pro kanál ohlásí (RPC get_payment_capabilities, SQL 20261219a + přepínač bank_payments_app).
+    // Bez SQL / s vypnutým přepínačem zůstává dnešní odmítnutí bank_not_allowed.
+    let bankAppCaps: Record<string, unknown> | null = null
+    if (payBank && !(paymentType === 'extension' && paymentMode === 'checkout' && change && typeof change === 'object')) {
+      const appShape = isAppSource(rawBody.source) && paymentMode !== 'checkout'
+        && (paymentType === 'shop' || (paymentType === 'extension' && !!change && typeof change === 'object'))
+      if (!appShape) return bankNotAllowed()
+      bankAppCaps = await loadPayCaps(createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''), paySource(rawBody.source))
+      const bt = (bankAppCaps?.bank_transfer || null) as Record<string, unknown> | null
+      if (!bt || bt.enabled !== true) return bankNotAllowed()
+    }
     // Krypto (K-2): doplatek úpravy (web i appka) a e-shop z appky; rezervace jde přes edge crypto-payment.
     const payCrypto = rawBody.pay_method === 'crypto'
     if (payCrypto && !(paymentType === 'shop' || (paymentType === 'extension' && change && typeof change === 'object'))) return cryptoNotSupported()
@@ -375,6 +388,20 @@ Deno.serve(async (req: Request) => {
       if (due <= 0) return refuse(409, 'no_payment_needed')
       // Objednávka předplatného, které už neběží a platbou ho nejde obnovit → `sub_not_revived` (F3)
       if (isSubOrder(ord)) { const no = await subOrderRefusal(sbShop, ord, payCrypto ? 'crypto' : 'card'); if (no) return no }
+      if (payBank) {
+        // Appka: objednávka e-shopu / poukazu převodem. Úhrady předplatného jdou přes subscription-checkout.
+        if (isSubOrder(ord)) return bankNotAllowed()
+        const bSrc = paySource(rawBody.source)
+        let isVoucher = false
+        try {
+          const { data: its } = await sbShop.from('shop_order_items').select('product_id').eq('order_id', order_id!)
+          isVoucher = Array.isArray(its) && its.length > 0 && its.every((i: { product_id?: string | null }) => !i.product_id)
+        } catch { /* druh neznámý → zboží */ }
+        if (!bankAllowed(bankAppCaps, bSrc, isVoucher ? 'voucher' : 'shop')) return bankNotAllowed()
+        await cancelPendingCryptoOrder(sbShop, order_id!)
+        return await bankProductCheckout(sbShop, { orderId: String(ord.id), total: due, locale: body.locale ?? (ord.language as string | null) ?? null,
+          origin: null, customerEmail: String(ord.customer_email || ''), customerName: String(ord.customer_name || ''), source: bSrc })
+      }
       if (payCrypto) {
         return await cryptoAppShop(sbShop, { order: ord, asset: rawBody.asset, source: cryptoSource(rawBody, false),
           privileged: who.kind === 'service' || who.kind === 'admin', userId: who.userId ?? null, locale: body.locale })
@@ -961,7 +988,21 @@ Deno.serve(async (req: Request) => {
       // uloží jako čekající požadavek (60 min) a zapíše se až po připsání platby (fio-sync). Bez minima
       // karty: 1–15 Kč přesně; doplatek do 1 Kč se odpouští stejně jako u karty (větev waive níže).
       if (payBank && dueClass.kind !== 'waive' && dueClass.kind !== 'free') {
-        return await bankChangeFlow(supabase, { bookingId: booking_id, userId: extUserId, change: c, srv: metadata.srv || null, due: extDue, locale: body.locale })
+        if (webCheckout) return await bankChangeFlow(supabase, { bookingId: booking_id, userId: extUserId, change: c, srv: metadata.srv || null, due: extDue, locale: body.locale })
+        // Appka (2026-12-19): cenu změny přepočítá server stejně jako u krypta; kanál musí převod pro tento druh hlásit.
+        const bSrc = paySource(rawBody.source)
+        if (!bankAllowed(bankAppCaps, bSrc, gearAddOf(c) ? 'gear_add' : 'change')) return bankNotAllowed()
+        let bDue = extDue, bSrv = metadata.srv || null
+        if (appFormat) {
+          const uc = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+            { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } })
+          const v = cur ? await priceAppChange(uc, booking_id, c, cur as unknown as Record<string, unknown>) : null
+          if (!v || Math.abs(v.net - extDue) > 1) return refuse(409, 'validation_unavailable')
+          bDue = v.net
+          if (v.newTotal != null) bSrv = JSON.stringify({ t: v.newTotal, f: placeFingerprint(cur as unknown as Record<string, unknown>) })
+        }
+        await cancelPendingCryptoChange(supabase, booking_id)
+        return await bankChangeFlow(supabase, { bookingId: booking_id, userId: extUserId, change: c, srv: bSrv, due: bDue, locale: body.locale, source: bSrc })
       }
       // Krypto (K-2): totéž jako převod — přesný doplatek bez minima karty; app formát se přecení serverem.
       if (payCrypto && dueClass.kind !== 'waive' && dueClass.kind !== 'free') {

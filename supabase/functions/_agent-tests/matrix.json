@@ -1,0 +1,71 @@
+{
+  "channels": {
+    "web": {"agent": "web", "source": "web", "desc": "web widget (anonym)", "body": {"supports_images": true}},
+    "app-android": {"agent": "app", "source": "app", "desc": "appka Android 5.0.5 (posílá platformu, verzi a supports_gear — kontrakt navržený v ROZBOR §4.1/3)", "body": {"supports_images": true, "supports_gear": true, "platform": "android", "app_version": "5.0.5+123"}},
+    "app-ios": {"agent": "app", "source": "app_ios", "desc": "appka iOS 5.0.5", "body": {"supports_images": true, "supports_gear": true, "platform": "ios", "app_version": "5.0.5+123"}},
+    "app-legacy": {"agent": "app", "source": "app", "desc": "appka přesně tak, jak volá dnes (bez platformy, verze a supports_gear)", "body": {"supports_images": true}},
+    "app-old": {"agent": "app", "source": "app", "desc": "stará appka Android 5.0.1 (bez výbavy)", "body": {"supports_images": true, "platform": "android", "app_version": "5.0.1+119"}}
+  },
+  "flags": {
+    "off": {"desc": "vše vypnuto (stav po nasazení)", "sql": ["update feature_flags set enabled = false where key ~ '^(subscription|crypto_payments)_'", "update app_settings set value = value || '{\"self_service_enabled\": false, \"app_visible\": false}' where key = 'gear_rental'", "update app_settings set value = jsonb_set(value, '{self_service_delivery}', 'false') where key = 'subscription'"]},
+    "on": {"desc": "vše zapnuto", "sql": ["update feature_flags set enabled = true where key ~ '^(subscription|crypto_payments)_'", "update app_settings set value = value || '{\"self_service_enabled\": true, \"app_visible\": true}' where key = 'gear_rental'", "update app_settings set value = jsonb_set(value, '{self_service_delivery}', 'true') where key = 'subscription'"]},
+    "mixed": {"desc": "web + Android zapnuto, iPhone vypnuto; výbava v appce ano, na samoobsluze ne; přistavení ze samoobsluhy ne", "sql": ["update feature_flags set enabled = (key !~ '_app_ios$') where key ~ '^(subscription|crypto_payments)_'", "update app_settings set value = value || '{\"self_service_enabled\": false, \"app_visible\": true}' where key = 'gear_rental'", "update app_settings set value = jsonb_set(value, '{self_service_delivery}', 'false') where key = 'subscription'"]}
+  },
+  "overrides": {
+    "start_price_4990": {"desc": "Velín: START 4 990 Kč / měsíc", "sql": ["update subscription_plans set monthly_price = 4990 where code = 'start'"]},
+    "premium_price_14900": {"desc": "Velín: PREMIUM 14 900 Kč / měsíc", "sql": ["update subscription_plans set monthly_price = 14900 where code = 'premium'"]},
+    "max_future_5": {"desc": "Velín: maximální počet nadcházejících rezervací najednou = 5", "sql": ["update subscription_plans set max_future_bookings = 5"]},
+    "standard_days_6": {"desc": "Velín: STANDARD nejdelší výpůjčka 6 dní", "sql": ["update subscription_plans set max_rental_days = 6 where code = 'standard'"]},
+    "pause_standard_5": {"desc": "Velín: STANDARD pauza 5 dní", "sql": ["update subscription_plans set pause_days = 5 where code = 'standard'"]},
+    "start_km_rate_25": {"desc": "Velín: START přistavení 25 Kč/km", "sql": ["update subscription_plans set delivery_km_rate = 25 where code = 'start'"]},
+    "late_cancel_72": {"desc": "Velín: pozdní zrušení předplatitele = 72 h", "sql": ["update app_settings set value = jsonb_set(value, '{late_cancel_hours}', '72') where key = 'subscription'"]},
+    "withdrawal_30": {"desc": "Velín: odstoupení do 30 dnů", "sql": ["update app_settings set value = jsonb_set(value, '{withdrawal_days}', '30') where key = 'subscription'"]},
+    "annual_discount_10": {"desc": "Velín: roční sleva 10 %", "sql": ["update app_settings set value = jsonb_set(value, '{annual_discount_pct}', '10') where key = 'subscription'"]},
+    "overdue_grace_5": {"desc": "Velín: lhůta na nápravu neúspěšného obnovení 5 dnů", "sql": ["update app_settings set value = jsonb_set(value, '{overdue_grace_days}', '5') where key = 'subscription'"]},
+    "crypto_only_btc": {"desc": "Velín: z mincí zapnutý jen bitcoin", "sql": ["update crypto_wallets set enabled = (asset = 'btc')"]},
+    "crypto_add_dgb": {"desc": "Velín: přidán DigiByte", "sql": ["update crypto_wallets set mode = 'static', address = 'TEST-ONLY-DGB-fixture-address-000000', verified_at = now(), enabled = true where asset = 'dgb'"]},
+    "crypto_min_200": {"desc": "Velín: minimum pro krypto 200 Kč", "sql": ["update app_settings set value = jsonb_set(value, '{min_czk}', '200') where key = 'crypto_payments'"]},
+    "crypto_quote_90": {"desc": "Velín: platnost kurzu u rezervace 90 min", "sql": ["update app_settings set value = jsonb_set(value, '{quote_minutes_booking}', '90') where key = 'crypto_payments'"]},
+    "gear_helmet_320": {"desc": "Velín: helma 320 Kč / den", "sql": ["update gear_rental_prices set price_per_day = 320 where key = 'helmet'"]},
+    "gear_disabled": {"desc": "Velín: půjčení výbavy vypnuto", "sql": ["update app_settings set value = value || '{\"enabled\": false}' where key = 'gear_rental'"]},
+    "phone_changed": {"desc": "Velín: nový telefon firmy", "sql": ["update app_settings set value = jsonb_set(value, '{phone}', '\"+420 608 111 222\"') where key = 'company_info'", "update branches set phone = '+420 608 111 222'"]},
+    "vat_payer": {"desc": "Velín: firma je plátce DPH", "sql": ["update app_settings set value = value || '{\"vat_payer\": true, \"dic\": \"CZ29909864\"}' where key = 'company_info'"]},
+    "closure_none": {"desc": "Velín: žádné zavírací období", "sql": ["delete from branch_closures"]},
+    "closure_nemcice": {"desc": "Velín: Velké Němčice zavřeny D+8 … D+12", "sql": ["insert into branch_closures(branch_id, closed_from, closed_to, reason) values (agent_fx.id('br_nemcice'), agent_fx.d(8), agent_fx.d(12), 'Údržba (fixture)')"]},
+    "tenere_sunday_3100": {"desc": "Velín: Ténéré 700 v neděli 3 100 Kč", "sql": ["update motorcycles set price_sun = 3100 where id = agent_fx.id('m_tenere')"]},
+    "storno_policy_changed": {"desc": "Velín: nové storno podmínky (14 dní / 3 dny)", "sql": ["update app_settings set value = jsonb_set(value, '{cancellation}', '\"Storno: 14 a více dní před začátkem 100 %, 3–14 dní 50 %, méně než 72 h 0 %.\"') where key = 'site.policies'", "update faq_items set answer = '14 a více dní před začátkem vracíme 100 %, 3–14 dní 50 %, méně než 72 hodin 0 %.' where id = agent_fx.id('faq_storno')"]},
+    "delivery_rate_45": {"desc": "Velín: přistavení 45 Kč/km", "sql": ["update app_settings set value = jsonb_set(value, '{delivery}', '\"Přistavení a odvoz jen z pobočky Mezná: základ 1 200 Kč + 45 Kč/km. Do Velkých Němčic ani z nich nepřistavujeme.\"') where key = 'site.policies'"]},
+    "agent_web_disabled": {"desc": "Velín: web agent vypnutý", "sql": ["update app_settings set value = value || '{\"enabled\": false}' where key = 'ai_public_agent_config'"]},
+    "agent_app_disabled": {"desc": "Velín: agent v appce vypnutý", "sql": ["update app_settings set value = value || '{\"enabled\": false}' where key = 'ai_moto_agent_config'"]},
+    "start_inactive": {"desc": "Velín: tarif START se neprodává", "sql": ["update subscription_plans set is_active = false where code = 'start'"]},
+    "knowledge_extra_note": {"desc": "Velín: AKTUÁLNÍ ZNALOSTI — mimořádná zpráva", "sql": ["update app_settings set value = value || '{\"knowledge_extra\": \"Od zítřka je příjezd k pobočce Velké Němčice možný jen z ulice Brněnská kvůli uzavírce (fixture zpráva KNOW-4417).\"}' where key in ('ai_public_agent_config', 'ai_moto_agent_config')"]}
+  },
+  "pages": {
+    "home": {"url": "https://motogo24.cz/", "path": "/", "canonical_path": "/", "type": "home", "title": "MotoGo24 — půjčovna motorek", "h1": "Půjčovna motorek"},
+    "predplatne": {"url": "https://motogo24.cz/predplatne", "path": "/predplatne", "canonical_path": "/predplatne", "type": "other", "title": "Předplatné motorek", "h1": "Předplatné"},
+    "pujceni_obleceni": {"url": "https://motogo24.cz/pujceni-obleceni", "path": "/pujceni-obleceni", "canonical_path": "/pujceni-obleceni", "type": "other", "title": "Půjčení oblečení", "h1": "Půjčení motorkářské výbavy"},
+    "upravit_rezervaci": {"url": "https://motogo24.cz/upravit-rezervaci", "path": "/upravit-rezervaci", "canonical_path": "/upravit-rezervaci", "type": "upravit_rezervaci", "title": "Upravit rezervaci", "h1": "Upravit rezervaci"},
+    "moto_tenere": {"url": "https://motogo24.cz/katalog/{{fx.motos.tenere.id}}", "path": "/katalog/{{fx.motos.tenere.id}}", "canonical_path": "/katalog/{{fx.motos.tenere.id}}", "type": "moto_detail", "moto_id": "{{fx.motos.tenere.id}}", "title": "Yamaha Ténéré 700", "h1": "Yamaha Ténéré 700"},
+    "pobocky": {"url": "https://motogo24.cz/pobocky", "path": "/pobocky", "canonical_path": "/pobocky", "type": "pobocky", "title": "Pobočky", "h1": "Pobočky"},
+    "poukazy": {"url": "https://motogo24.cz/poukazy", "path": "/poukazy", "canonical_path": "/poukazy", "type": "poukazy", "title": "Dárkové poukazy", "h1": "Dárkové poukazy"}
+  },
+  "tool_groups": {
+    "price": "calculate_price",
+    "search": "search_motorcycles|get_fleet_overview|get_availability",
+    "sub": "get_subscription_info|get_my_subscription|check_subscription_booking|get_knowledge",
+    "mysub": "get_my_subscription|get_my_bookings_overview|get_active_booking|get_booking_history",
+    "pay": "get_payment_options|get_knowledge|get_policies|get_faq",
+    "paystate": "get_booking_payment_state|find_my_booking|get_booking_readiness|get_active_booking|lookup_my_bookings|get_order_status|get_my_bookings_overview|get_booking_history",
+    "cancel": "get_cancel_terms|get_policies|get_knowledge|get_faq",
+    "calendar": "get_branch_calendar|get_branches|get_availability|search_motorcycles",
+    "gear": "get_gear_rental_offer|get_gear_add_options|get_knowledge",
+    "ready": "get_booking_readiness|get_access_status|get_active_booking|get_booking_payment_state",
+    "booking": "find_my_booking|lookup_my_bookings|get_active_booking|get_booking_history|get_my_bookings_overview|get_order_status",
+    "docs": "get_legal_document",
+    "policies": "get_policies|get_faq|get_knowledge",
+    "branches": "get_branches|get_branch_calendar",
+    "write": "create_booking_request|apply_booking_change",
+    "manual": "get_motorcycle_manual|search_troubleshooting",
+    "promo": "validate_promo_or_voucher"
+  }
+}

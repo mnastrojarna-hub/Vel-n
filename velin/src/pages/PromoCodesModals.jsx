@@ -83,7 +83,7 @@ export function PromoDetailModal({ code, owner, onClose, onEdit }) {
         <h4 className="text-sm font-extrabold uppercase tracking-widest mb-3" style={{ color: '#1a2e22' }}>Historie pouziti</h4>
         {loadingUsage ? <div className="text-sm" style={{ color: '#1a2e22' }}>Nacitam...</div> : usage.length === 0 ? <div className="text-sm" style={{ color: '#1a2e22' }}>Zatim nepouzito</div> : (
           <div className="space-y-2 max-h-48 overflow-auto">
-            {usage.map(u => <div key={u.id} className="flex items-center gap-3 p-2 rounded-lg text-sm max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1" style={{ background: '#f1faf7' }}><span className="font-bold max-sm:min-w-0 max-sm:[overflow-wrap:anywhere]">{u.profiles?.full_name || u.profiles?.email || 'Neznámý'}</span><span style={{ color: '#1a2e22' }}>{u.used_at ? new Date(u.used_at).toLocaleString('cs-CZ') : ''}</span><span className="ml-auto font-bold" style={{ color: '#1a8a18' }}>-{u.discount_applied?.toLocaleString('cs-CZ')} Kč</span></div>)}
+            {usage.map(u => <div key={u.id} className="flex items-center gap-3 p-2 rounded-lg text-sm max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1" style={{ background: '#f1faf7' }}><span className="font-bold max-sm:min-w-0 max-sm:[overflow-wrap:anywhere]">{u.profiles?.full_name || u.profiles?.email || 'Neznámý'}</span><span style={{ color: '#1a2e22' }}>{u.used_at ? new Date(u.used_at).toLocaleString('cs-CZ') : ''}</span>{u.subscription_id && <span className="font-bold" style={{ color: '#2563eb' }}>předplatné</span>}<span className="ml-auto font-bold" style={{ color: '#1a8a18' }}>-{u.discount_applied?.toLocaleString('cs-CZ')} Kč</span></div>)}
           </div>
         )}
       </div>

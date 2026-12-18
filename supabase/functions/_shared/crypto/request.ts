@@ -6,6 +6,7 @@
 //   requestDetails    veřejné údaje pro web / appku (+ QR matice, odkaz pro peněženku) — nikdy xpub
 // Bez nasazeného SQL vrací { ok:false, code:'crypto_unavailable' } — volající nabídne kartu; nic nevznikne.
 import { ASSETS, type AssetCode, assetOf, isAsset } from './assets.ts'
+import { holdMinutesFrom, holdUnified, loadPayCaps } from '../pay-hold.ts'
 import { fromUnits, toUnits } from './math.ts'
 import { qrFor } from './qr.ts'
 
@@ -39,6 +40,13 @@ export async function cryptoSettings(sb: Sb): Promise<CryptoSettings> {
       if (v?.[k] != null && v[k] !== '' && Number.isFinite(n)) out[k] = n
     }
   } catch { /* výchozí */ }
+  // Sjednocení plateb (SQL 20261219a/h): se zapnutou jednotnou lhůtou platí pro krypto stejná lhůta jako
+  // pro QR / převod (Velín → Finance → Banka). Bez SQL / bez nastavení = hodnoty krypta jako dosud.
+  const caps = await loadPayCaps(sb)
+  if (holdUnified(caps)) {
+    out.quote_minutes_booking = holdMinutesFrom(caps, 'booking')
+    out.quote_minutes_other = holdMinutesFrom(caps, 'order')
+  }
   return out
 }
 

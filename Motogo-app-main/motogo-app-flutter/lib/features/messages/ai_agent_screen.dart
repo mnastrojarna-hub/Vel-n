@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/theme.dart';
 import '../../core/router.dart';
@@ -131,6 +133,7 @@ class _AiAgentState extends State<AiAgentScreen> {
     }
 
     try {
+      final version = await aiAgentAppVersion();
       final res = await MotoGoSupabase.client.functions.invoke(
         'ai-moto-agent',
         body: {
@@ -139,6 +142,11 @@ class _AiAgentState extends State<AiAgentScreen> {
           'lang': lang,
           'conversation_history': history,
           'supports_images': true,
+          // Kanál pro agenta (2026-12-17): platforma, verze appky a že tahle
+          // verze umí půjčení samotné výbavy — server neznámá pole toleruje.
+          'platform': aiAgentPlatform(),
+          'app_version': version,
+          'supports_gear': true,
           if (msg.images.isNotEmpty)
             'images': [
               for (final img in msg.images)
@@ -499,4 +507,21 @@ class _ChatMsg {
   /// Chybová / SOS bublina patřící k neodeslané zprávě (při opakování zmizí).
   final _ChatMsg? errorFor;
   _ChatMsg({required this.text, required this.isBot, this.isSosHint = false, this.images = const [], this.errorFor});
+}
+
+/// Platforma pro agenta podle běžícího zařízení (oba stromy stejný kód).
+String aiAgentPlatform() => defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
+
+String? _aiAppVersion;
+
+/// Verze appky `verze+build` (stejně jako hlášení chyb); bez pluginu
+/// (testy) `unknown`.
+Future<String> aiAgentAppVersion() async {
+  if (_aiAppVersion != null) return _aiAppVersion!;
+  try {
+    final info = await PackageInfo.fromPlatform().timeout(const Duration(seconds: 2));
+    return _aiAppVersion = '${info.version}+${info.buildNumber}';
+  } catch (_) {
+    return 'unknown';
+  }
 }

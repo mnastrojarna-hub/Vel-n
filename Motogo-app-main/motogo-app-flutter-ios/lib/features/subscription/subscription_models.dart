@@ -2,8 +2,10 @@
 // `P12b_sql_api_rpc.md`. Čisté třídy bez Flutteru (testy). Rozbor je
 // tolerantní: chybějící pole = výchozí hodnota, nikdy výjimka.
 
+import 'sub_discount_models.dart';
 import 'subscription_last.dart';
 
+export 'sub_discount_models.dart';
 export 'subscription_last.dart';
 
 num? _num(Object? v) => v is num ? v : (v is String ? num.tryParse(v) : null);
@@ -42,6 +44,10 @@ class SubPlan {
   final List<SubBranch> branches;
   final Map<String, dynamic> translations;
 
+  /// Klíče, které server u tarifu skutečně poslal (věta s chybějící
+  /// hodnotou se v textech vynechá — žádné výchozí číslo).
+  final Set<String> keys;
+
   const SubPlan({
     required this.code,
     required this.name,
@@ -58,7 +64,10 @@ class SubPlan {
     this.soldOut = false,
     this.branches = const [],
     this.translations = const {},
+    this.keys = const {},
   });
+
+  bool has(String key) => keys.contains(key);
 
   static SubPlan? fromJson(Object? raw) {
     final j = _map(raw);
@@ -80,6 +89,7 @@ class SubPlan {
       deliveryBaseFee: _num(j['delivery_base_fee']),
       soldOut: _bool(j['sold_out']),
       translations: _map(j['translations']),
+      keys: j.keys.toSet(),
       branches: [
         for (final b in (j['branches'] is List ? j['branches'] as List : const []))
           if (b is Map) SubBranch('${b['id']}', '${b['name'] ?? ''}', '${b['city'] ?? ''}', '${b['type'] ?? ''}'),
@@ -105,6 +115,24 @@ class SubOffer {
   /// Výhoda „storno zdarma“ (P13 A1) — skrytá jen když server pošle false.
   final bool freeCancel;
   final List<SubPlan> plans;
+  // Podmínky z Velína do textů (migrace 20261217a; bez nich dnešní hodnoty).
+  final int lateCancelHours;
+  final bool selfServiceDelivery;
+  final List<int> renewalNoticeDays;
+  final int renewalChargeDaysBefore;
+  final int overdueGraceDays;
+  final int switchGraceDays;
+
+  /// Koupě přijímá slevový kód / dárkový poukaz (`discount_codes`, 20261218e);
+  /// bez něj se pole pro kód neukáže (starší server).
+  final bool discountCodes;
+
+  /// „Fakturovat na firmu“ u předplatného (`company_invoice`, KONTRAKT_2 §7);
+  /// null = server nic neposlal (rozhodnou schopnosti plateb).
+  final bool? companyInvoice;
+
+  /// Klíče, které server v nabídce skutečně poslal ([has]).
+  final Set<String> keys;
   const SubOffer({
     this.salesOpen = false,
     this.annualDiscountPct = 8,
@@ -113,9 +141,25 @@ class SubOffer {
     this.czOnly = true,
     this.freeCancel = true,
     this.plans = const [],
+    this.lateCancelHours = 48,
+    this.selfServiceDelivery = false,
+    this.renewalNoticeDays = const [30, 7],
+    this.renewalChargeDaysBefore = 3,
+    this.overdueGraceDays = 3,
+    this.switchGraceDays = 3,
+    this.discountCodes = false,
+    this.companyInvoice,
+    this.keys = const {},
   });
 
   static const empty = SubOffer();
+
+  /// Hodnota [key] přišla ze serveru (ne výchozí z appky).
+  bool has(String key) => keys.contains(key);
+
+  /// Poslední načtená nabídka (texty mimo obrazovku nabídky, např. hlášky
+  /// odmítnutí); null = zatím nic → výchozí hodnoty.
+  static SubOffer? lastLoaded;
 
   factory SubOffer.fromJson(Object? raw) {
     final j = _map(raw);
@@ -127,6 +171,17 @@ class SubOffer {
       withdrawalDays: _int(j['withdrawal_days'], 14),
       czOnly: j['cz_only'] != false,
       freeCancel: j['free_cancel'] != false,
+      lateCancelHours: _int(j['late_cancel_hours'], 48),
+      selfServiceDelivery: _bool(j['self_service_delivery']),
+      renewalNoticeDays: j['renewal_notice_days'] is List
+          ? [for (final d in j['renewal_notice_days'] as List) if (_num(d) case final num n) n.round()]
+          : const [30, 7],
+      renewalChargeDaysBefore: _int(j['renewal_charge_days_before'], 3),
+      overdueGraceDays: _int(j['overdue_grace_days'], 3),
+      switchGraceDays: _int(j['switch_grace_days'], 3),
+      discountCodes: j['discount_codes'] == true,
+      companyInvoice: j['company_invoice'] is bool ? j['company_invoice'] as bool : null,
+      keys: j.keys.toSet(),
       plans: [
         for (final p in (j['plans'] is List ? j['plans'] as List : const []))
           if (SubPlan.fromJson(p) case final SubPlan plan) plan,
@@ -207,6 +262,16 @@ class MySubscription {
   final bool needsCard;
   /// Pozastaveno obsluhou (`admin_suspended`) — platbou se nerozběhne.
   final bool adminSuspended;
+
+  /// Nezaplacenou objednávku jde zrušit (server ji nabízí
+  /// `can_cancel_pending`; bez něj se tlačítko neukáže).
+  final bool canCancelPending;
+  /// Sleva z kódu / poukazu z koupě (`discount`); null = bez slevy / starší server.
+  final SubMyDiscount? discount;
+  /// Skutečná částka příští splátky (`next_installment_amount`, po slevě).
+  final num? nextInstallmentAmount;
+  /// Kolik se platí při dokončení nezaplacené objednávky (`first_due`).
+  final num? firstDue;
   /// Poslední neběžící předplatné a co s ním jde udělat (`last{…}`).
   final SubLast? last;
 
@@ -260,6 +325,10 @@ class MySubscription {
     this.revivedAt,
     this.needsCard = false,
     this.adminSuspended = false,
+    this.canCancelPending = false,
+    this.discount,
+    this.nextInstallmentAmount,
+    this.firstDue,
     this.last,
   });
 
@@ -330,6 +399,10 @@ class MySubscription {
       revivedAt: _date(j['revived_at']),
       needsCard: j['needs_card'] == true,
       adminSuspended: j['admin_suspended'] == true,
+      canCancelPending: j['can_cancel_pending'] == true,
+      discount: SubMyDiscount.fromJson(j['discount']),
+      nextInstallmentAmount: _num(j['next_installment_amount']),
+      firstDue: _num(j['first_due']),
     );
   }
 

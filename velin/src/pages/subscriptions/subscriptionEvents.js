@@ -16,7 +16,8 @@ export const conflictLabel = (c) => CONFLICT[c] || 'Kolize s pravidly předplatn
 
 export const EVENT = {
   created: 'Založeno', checkout_created: 'Zákazník otevřel platbu kartou', activated: 'Aktivováno', replaced: 'Nahrazeno novým / zrušeno',
-  pending_expired: 'Nezaplaceno — vypršelo', payment_installment: 'Splátka přijata', payment_debt: 'Dluh uhrazen',
+  pending_expired: 'Nezaplaceno — vypršelo', pending_cancelled: 'Nezaplacenou objednávku zrušil zákazník',
+  discount_installments: 'Splátky pokryté slevou z kódu', discount_conflict: 'Poukaz ze slevy byl mezitím uplatněn jinde — zkontrolujte', payment_installment: 'Splátka přijata', payment_debt: 'Dluh uhrazen',
   payment_accelerated: 'Zesplatněný zbytek uhrazen', payment_failed: 'Platba neprošla', payment_reversed: 'Platba vrácena bankou / stornována',
   dunning_reminder: 'Upomínka', suspended: 'Pozastaveno pro neplacení', final_notice: 'Poslední výzva před zesplatněním', accelerated: 'Zesplatněno',
   renewal_notice: 'Upozornění na obnovení', renewal_stop: 'Stržení dalšího období zastaveno', renewal_unstop: 'Stržení dalšího období znovu povoleno',
@@ -72,6 +73,8 @@ export function eventDetail(e) {
   if (d.mode) parts.push(MODE[d.mode] || 'obnoveno')
   if (d.revived) parts.push('předplatné obnoveno')
   if (d.needs_card) parts.push('zákazník nemá uloženou kartu')
+  if (Array.isArray(d.codes) && d.codes.length) parts.push(`kód ${d.codes.map(c => c?.code || c).join(', ')}`)
+  if (d.installments != null) parts.push(`splátek: ${d.installments}`)
   if (d.day != null) parts.push(`${d.day}. den`)
   if (d.due != null && d.paid != null) parts.push(`mělo být ${fmtKc(d.due)}, přišlo ${fmtKc(d.paid)}`)
   if (d.uncovered_czk != null) parts.push(`kryptoměnou ${fmtKc(d.covered_czk)}, zbývá převodem ${fmtKc(d.uncovered_czk)}`)

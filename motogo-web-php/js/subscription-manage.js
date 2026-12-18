@@ -56,7 +56,8 @@
       row(S.t('m_number'), m.number) + row(S.t('m_billing'), bill) +
       row(S.t('m_period'), m.starts_at ? S.date(m.starts_at) + ' – ' + S.date(m.ends_at) : '') +
       row(S.t('m_paid_until'), m.paid_until ? S.date(m.paid_until) : '') +
-      row(S.t('m_next_installment'), m.next_installment_date ? S.date(m.next_installment_date) + ' · ' + S.money(m.monthly_price) : '') +
+      row(S.t('m_next_installment'), m.next_installment_date ? S.date(m.next_installment_date) + ' · ' + S.money(m.next_installment_amount != null ? m.next_installment_amount : m.monthly_price) : '') +
+      (S.dcMineRows ? S.dcMineRows(m) : '') +
       row(S.t('m_usable_from'), m.usable_from && m.usable_from > today ? S.date(m.usable_from) : '') +
       row(S.t('m_next_ride'), nextLbl) +
       row(S.t('m_auto_renew'), S.t(m.auto_renew ? 'yes' : 'no')) +
@@ -68,7 +69,9 @@
       row(S.t('m_debt'), Number(m.debt_open) > 0 ? S.money(m.debt_open) : '') +
       '</table>' + (m.admin_suspended === true ? '<p class="sub-note sub-warnline" id="sub-admin-suspended" role="status">' + esc(S.t('m_admin_suspended', S.cfg.contact || {})) + '</p>'
         : m.overdue_since ? '<p class="sub-err">' + esc(S.msg({ code: 'sub_payment_overdue', params: { overdue_since: m.overdue_since, debt_open: m.debt_open } })) + ' <a href="#sub-debt">' + esc(S.t('b_pay_now')) + '</a></p>' : '') + contract +
-      '<p><a class="btn btngreen-small" href="/rezervace">' + esc(S.t('b_book')) + '</a></p></section>' +
+      '<p><a class="btn btngreen-small" href="/rezervace">' + esc(S.t('b_book')) + '</a></p>' +
+      /* nezaplacená objednávka: zákazník ji může sám zrušit a objednat znovu (js/subscription-discount.js) */
+      (S.cancelPendingHtml && S.cancelPendingHtml(m) ? '<p class="sub-note">' + esc(S.t('cp_note')) + '</p><p>' + S.cancelPendingHtml(m) + '</p>' : '') + '</section>' +
       '<section class="sub-card"><h2>' + esc(S.t('m_bookings')) + '</h2>' + bookingsHtml(m) + '</section>' +
       ordersHtml(m) + (S.mgActionsHtml ? S.mgActionsHtml(m, offer) : '') + paymentsHtml(m);
   }
@@ -110,6 +113,7 @@
   S.onShow(function () { S.mgRender(); });
   w.addEventListener('hashchange', function () { var t = d.getElementById(location.hash.slice(1)); if (t) try { t.scrollIntoView({ block: 'center' }); } catch (e) {} });
   function bindCommon(m) {
+    if (S.cancelPendingBind && m && m.has_subscription) S.cancelPendingBind(root, m, function () { w.location.href = '/predplatne'; });
     root.querySelectorAll('[data-pay-order]').forEach(function (b) {
       b.addEventListener('click', function () {
         var box = root.querySelector('[data-order-pay]');

@@ -1,7 +1,7 @@
 // ===== _shared/subscription/contract-text-c.ts =====
 // Smlouva o předplatném MotoGo24 — VESTAVĚNÁ kopie textu (čl. 11–16 a příloha) pro případ, že v document_templates chybí řádek
 // `subscription_contract` (potvrzení koupě nikdy neodchází bez smlouvy — P13 A6). Text = P5a + P5b, shodný se šablonou
-// v sql-navrhy/p17_smlouvy.sql (generováno jedním skriptem; test hlídá shodu). Provozovatel je v textu DOSLOVA.
+// v sql-navrhy/p17_smlouvy.sql po úpravě 20261217b_sub_contract_template_vars.sql (test hlídá shodu). Provozovatel je v textu DOSLOVA.
 // Odstavce s `data-only="annual|monthly"` se tisknou jen u dané úhrady (docs.ts). NEUPRAVOVAT ručně jen na jednom místě.
 export const CONTRACT_HTML_C = `<h2>11. Ukončení smlouvy</h2>
 <p>11.1 Smlouva končí uplynutím Období, pokud se podle čl. 8 neobnoví.</p>
@@ -11,10 +11,10 @@ export const CONTRACT_HTML_C = `<h2>11. Ukončení smlouvy</h2>
 <p class="sub">b) obchází pravidla čerpání nebo uvede nepravdivé údaje o své osobě či řidičském oprávnění,</p>
 <p class="sub">c) je déle než 30 dnů po výzvě v prodlení s úhradou škody nebo jiného dluhu z nájemní smlouvy.</p>
 <p>11.4 Odstoupí‑li Poskytovatel podle čl. 11.3, vrátí Zákazníkovi poměrnou část předem zaplacené ceny připadající na dobu po účinnosti odstoupení; je oprávněn započíst proti ní své splatné pohledávky za Zákazníkem.</p>
-<p>11.5 Zákazník může od smlouvy odstoupit, poruší‑li ji Poskytovatel podstatným způsobem, zejména neumožní‑li mu v období od 1. dubna do 31. října z důvodů na své straně po dobu delší než 30 po sobě jdoucích dnů čerpat Předplatné na žádné pobočce zahrnuté v Tarifu. Poskytovatel mu v takovém případě vrátí poměrnou část ceny připadající na dobu po účinnosti odstoupení a Zákazník není povinen hradit další splátky.</p>
+<p>11.5 Zákazník může od smlouvy odstoupit, poruší‑li ji Poskytovatel podstatným způsobem, zejména neumožní‑li mu z důvodů na své straně po dobu delší než 30 po sobě jdoucích dnů čerpat Předplatné na žádné pobočce zahrnuté v Tarifu. Poskytovatel mu v takovém případě vrátí poměrnou část ceny připadající na dobu po účinnosti odstoupení a Zákazník není povinen hradit další splátky.</p>
 <p>11.6 Ukončením smlouvy nezanikají práva a povinnosti z již uskutečněných výpůjček.</p>
 <h2>12. Dostupnost a provoz</h2>
-<p>12.1 Poskytovatel může provoz poboček omezit nebo přerušit z důvodu sezónní uzavírky, údržby, nepříznivého počasí nebo okolností, které nemůže ovlivnit. Termíny plánovaných uzavírek zveřejňuje na webu a v aplikaci.</p>
+<p>12.1 Poskytovatel může provoz poboček omezit nebo přerušit z důvodu údržby, nepříznivého počasí nebo okolností, které nemůže ovlivnit. Plánovaná omezení provozu zveřejňuje na webu a v aplikaci.</p>
 <p>12.2 Zruší‑li Poskytovatel potvrzenou Výpůjčku z předplatného z důvodů na své straně, nabídne Zákazníkovi náhradní motocykl nebo termín; taková rezervace se do povinné pauzy nezapočítává.</p>
 <p>12.3 Poskytovatel neodpovídá za to, že Zákazník Předplatné nevyužije nebo je využije v menším rozsahu, než zamýšlel.</p>
 <h2>13. Změna podmínek</h2>
@@ -34,5 +34,5 @@ export const CONTRACT_HTML_C = `<h2>11. Ukončení smlouvy</h2>
 <p>16.6 Strany si doručují e‑mailem na adresy uvedené v čl. 1; Zákazník je povinen udržovat své kontaktní údaje v Zákaznickém účtu aktuální.</p>
 <p>V {{contract_place}} dne {{contract_date}} · MotoGo24 s.r.o. · {{customer_name}} (souhlas udělen elektronicky {{consent_at}})</p>
 <h2>Příloha — Poučení o právu odstoupit a vzorový formulář</h2>
-<p><strong>Poučení.</strong> Do 14 dnů ode dne uzavření smlouvy máte právo od ní odstoupit bez udání důvodu. O odstoupení nás informujte jednoznačným prohlášením — v Zákaznickém účtu, e‑mailem na info@motogo24.cz nebo dopisem na adresu MotoGo24 s.r.o., Mezná 9, 393 01 Mezná. Stačí, když je odešlete před uplynutím lhůty. Po odstoupení vám bez zbytečného odkladu, nejpozději do 14 dnů, vrátíme všechny přijaté platby stejným způsobem, jakým jste je uhradili. Pokud jste výslovně požádali o čerpání už během této lhůty, snížíme vracenou částku o poměrnou část ceny za dobu od vaší žádosti do odstoupení.</p>
+<p><strong>Poučení.</strong> Do {{withdrawal_days}} dnů ode dne uzavření smlouvy máte právo od ní odstoupit bez udání důvodu. O odstoupení nás informujte jednoznačným prohlášením — v Zákaznickém účtu, e‑mailem na info@motogo24.cz nebo dopisem na adresu MotoGo24 s.r.o., Mezná 9, 393 01 Mezná. Stačí, když je odešlete před uplynutím lhůty. Po odstoupení vám bez zbytečného odkladu, nejpozději do 14 dnů, vrátíme všechny přijaté platby stejným způsobem, jakým jste je uhradili. Pokud jste výslovně požádali o čerpání už během této lhůty, snížíme vracenou částku o poměrnou část ceny za dobu od vaší žádosti do odstoupení.</p>
 <p><strong>Vzorový formulář.</strong> „Adresát: MotoGo24 s.r.o., Mezná 9, 393 01 Mezná, info@motogo24.cz. Oznamuji, že tímto odstupuji od smlouvy o předplatném MotoGo24 č. … uzavřené dne … . Jméno a příjmení: … Adresa: … Datum: … Podpis (jen při zaslání v listinné podobě): …“</p>`

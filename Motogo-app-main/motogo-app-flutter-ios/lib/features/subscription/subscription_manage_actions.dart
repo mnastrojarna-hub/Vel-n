@@ -5,7 +5,9 @@ import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../auth/widgets/toast_helper.dart';
 import 'sub_pay.dart';
+import 'sub_pay_bank.dart';
 import 'sub_pay_methods.dart';
+import 'sub_terms_text.dart';
 import 'subscription_api.dart';
 import 'subscription_models.dart';
 import 'subscription_provider.dart';
@@ -53,7 +55,9 @@ String _bookingsLine(BuildContext context, SubResult r) {
 
 Future<void> subStartNow(BuildContext context, WidgetRef ref) async {
   final tr = t(context);
-  if (!await _confirm(context, tr.tr('subStartNowTitle'), tr.tr('subStartNowText'), tr.tr('subBtn_startNow'))) return;
+  // Lhůta pro odstoupení z nabídky Velína (předplatitel ji v přehledu nemá).
+  final text = tr.trArgs('subStartNowText', subTermArgs(offer: ref.read(subscriptionOfferProvider).valueOrNull));
+  if (!await _confirm(context, tr.tr('subStartNowTitle'), text, tr.tr('subBtn_startNow'))) return;
   final r = await subOnce(ref, SubscriptionApi.startNow);
   if (r == null || !context.mounted) return;
   r.success ? _done(context, ref) : subShowRefusal(context, r, onRetry: () => subStartNow(context, ref));
@@ -94,9 +98,14 @@ bool subQuoteExact(SubResult q) => q.data['exact'] != false;
 
 /// Text potvrzení přechodu na vyšší tarif: přesná částka + zbývající dny,
 /// nebo „přibližně“ s odkazem na platební stránku (bez dnů).
-String subUpgradeBody(AppTranslations tr, SubResult q) => subQuoteExact(q)
-    ? tr.trArgs('subUpgradeText', {'price': Money.czk(q.numOf('amount')), 'days': q.numOf('days_left').toInt()})
-    : tr.trArgs('subUpgradeTextApprox', {'price': Money.czk(q.numOf('amount'))});
+String subUpgradeBody(AppTranslations tr, SubResult q) {
+  final base = subQuoteExact(q)
+      ? tr.trArgs('subUpgradeText', {'price': Money.czk(q.numOf('amount')), 'days': q.numOf('days_left').toInt()})
+      : tr.trArgs('subUpgradeTextApprox', {'price': Money.czk(q.numOf('amount'))});
+  // Zbývající sleva z kódu přechodem zaniká (`discount_lost`, spec §4) — říct předem.
+  final lost = q.numOf('discount_lost');
+  return lost > 0 ? '$base\n\n${tr.trArgs('subDcUpLost', {'price': Money.czk(lost)})}' : base;
+}
 
 /// Přechod na vyšší tarif (platí hned — P13 A3): náhled doplatku →
 /// kartou (Stripe) nebo kryptoměnou, i když předplatné běží na kartě.
@@ -123,7 +132,12 @@ Future<void> subUpgrade(BuildContext context, WidgetRef ref, MySubscription s, S
   final r = await subOnce(
       ref, () => SubscriptionApi.upgrade(plan.code, method: c.method, asset: c.asset?.code, locale: tr.lang));
   if (r == null || !context.mounted) return;
-  if (c.asset != null) {
+  if (c.bank) {
+    await subPayBank(context, ref, r,
+        title: tr.trArgs('subUpgradeTitle', {'plan': name}),
+        again: () => SubscriptionApi.upgrade(plan.code, method: 'bank', locale: tr.lang),
+        onRetry: retry);
+  } else if (c.asset != null) {
     await subPayCrypto(context, ref, r, c.asset!, title: tr.trArgs('subUpgradeTitle', {'plan': name}), onRetry: retry);
   } else {
     await subFinishCard(context, ref, r, onRetry: retry);

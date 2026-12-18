@@ -55,6 +55,9 @@ class PaymentViewV2 extends StatelessWidget {
   /// Další způsob platby pod kartou (K6: „Zaplatit kryptoměnou“), null = nic.
   final Widget? extraMethod;
 
+  /// „Fakturovat na firmu“ nad volbou karty (5.0.6), null = nic.
+  final Widget? companySection;
+
   const PaymentViewV2({
     super.key,
     required this.ctx,
@@ -77,6 +80,7 @@ class PaymentViewV2 extends StatelessWidget {
     required this.onBack,
     required this.onPay,
     this.extraMethod,
+    this.companySection,
   });
 
   bool get _isNew => ctx == null;
@@ -182,6 +186,7 @@ class PaymentViewV2 extends StatelessWidget {
               const SizedBox(height: MgSpace.s12),
               UpsellSection(showProducts: upsellProducts),
             ],
+            if (companySection != null) companySection!,
             if (!charge.noCharge) ...[
               const SizedBox(height: MgSpace.s12),
               PayMethodCardV2(card: defaultCard),

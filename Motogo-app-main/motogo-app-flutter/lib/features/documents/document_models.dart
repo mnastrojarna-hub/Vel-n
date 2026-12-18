@@ -16,6 +16,11 @@ class UserDocument {
   /// daného typu.
   final String? generatedDocId;
 
+  /// Typ šablony / `_doc_type` vygenerovaného dokumentu (např.
+  /// `subscription_contract`) — smlouva o předplatném, dodatek a smlouva
+  /// o nájmu výbavy mají v `documents` typ `contract`, ale vlastní nadpis.
+  final String? kind;
+
   const UserDocument({
     required this.id,
     required this.type,
@@ -25,6 +30,7 @@ class UserDocument {
     this.bookingId,
     required this.createdAt,
     this.generatedDocId,
+    this.kind,
   });
 
   factory UserDocument.fromJson(Map<String, dynamic> json) => UserDocument(
@@ -44,7 +50,7 @@ class UserDocument {
   /// i18n klíč nadpisu podle typu dokumentu (UI: `t(context).tr(typeKey)`).
   /// null = neznámý typ → UI ukáže název souboru.
   String? get typeKey => switch (type) {
-    'contract' => 'rentalContract',
+    'contract' => contractKindKey(kind) ?? 'rentalContract',
     'vop' => 'termsOfService',
     'invoice_advance' => 'docProformaInvoice',
     'payment_receipt' => 'docPaymentReceipt',
@@ -56,6 +62,16 @@ class UserDocument {
     'passport' => 'passport',
     _ => null,
   };
+}
+
+/// Nadpis smlouvy, která není nájemní smlouvou motorky (podle typu šablony
+/// / `_doc_type`); null = nájemní smlouva.
+String? contractKindKey(String? kind) {
+  final k = kind ?? '';
+  if (k.startsWith('subscription_contract')) return 'docSubscriptionContract';
+  if (k == 'subscription_amendment') return 'docSubscriptionAmendment';
+  if (k == 'gear_rental_contract') return 'docGearRentalContract';
+  return null;
 }
 
 /// Invoice from Supabase invoices table.

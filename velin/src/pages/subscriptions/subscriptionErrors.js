@@ -24,7 +24,7 @@ const ERR = {
   sub_not_started: 'Čerpání ještě nezačalo', sub_outside_validity: 'Termín přesahuje platnost předplatného',
   sub_moto_unavailable: 'Motorka není v termínu volná.', sub_license: 'Zákazník nemá potřebné řidičské oprávnění',
   license_insufficient: 'Zákazník nemá potřebné řidičské oprávnění.', sub_branch: 'Pobočka motorky není v tarifu.',
-  sub_too_long: 'Výpůjčka je delší, než tarif dovoluje', sub_max_future: 'Zákazník už má maximální počet budoucích výpůjček z předplatného.',
+  sub_too_long: 'Výpůjčka je delší, než tarif dovoluje', sub_max_future: 'Zákazník už má maximální počet nadcházejících rezervací z předplatného najednou.',
   sub_pause: 'Nedodržená pauza mezi výpůjčkami', sub_pause_between: 'Nedodržená pauza mezi výpůjčkami', invalid_range: 'Neplatný termín.',
   ...ERR_BOOKING, ...ERR_EDGE,
   network: 'Spojení selhalo — zkuste to znovu.', missing: 'Tato akce bude dostupná po nasazení aktualizace databáze předplatného.',
@@ -95,7 +95,7 @@ export const REVIVE_BLOCK = {
 /** Pole tarifu / předplatného v odpovědi `invalid_input` (`field`) a v časové ose (`admin_update.fields`). */
 export const FIELD = {
   plan_code: 'tarif', name: 'název', monthly_price: 'cena za měsíc', max_rental_days: 'max. délka výpůjčky', pause_days: 'pauza mezi výpůjčkami',
-  max_future_bookings: 'max. budoucích výpůjček', max_active_count: 'strop počtu předplatných', delivery_km_rate: 'doprava Kč/km',
+  max_future_bookings: 'nadcházejících rezervací najednou', max_active_count: 'strop počtu předplatných', delivery_km_rate: 'doprava Kč/km',
   delivery_base_fee: 'základ dopravy', staffed_branches: 'pobočky s obsluhou', ends_at: 'platí do', usable_from: 'čerpat od',
   auto_renew: 'automatické obnovení', sort_order: 'pořadí', is_active: 'v nabídce', translations: 'překlady',
 }
@@ -115,7 +115,7 @@ export function ruleLabel(x) {
 const SUB_STATUS = { pending: 'čeká na první platbu', active: 'aktivní', suspended: 'pozastavené pro neplacení', defaulted: 'zesplatněné pro neplacení', ended: 'skončilo', cancelled: 'zrušené' }
 /** Důvod konce (`subscriptions.cancel_reason`, událost `ended.reason`); volný text obsluhy se vrací tak, jak je. */
 const END_REASON = {
-  account_deleted: 'smazaný účet zákazníka', auto_renew_off: 'zákazník vypnul obnovení', pending_expired: 'nezaplaceno včas',
+  account_deleted: 'smazaný účet zákazníka', auto_renew_off: 'zákazník vypnul obnovení', pending_expired: 'nezaplaceno včas', cancelled_by_customer: 'nezaplacenou objednávku zrušil zákazník',
   replaced: 'nahrazeno novým předplatným', suspended_by_staff: 'skončilo pozastavené obsluhou', withdrawal: 'odstoupení od smlouvy',
   defaulted: 'zesplatněno — neuhrazeno', payment_overdue: 'neuhrazená platba', renewal_failed: 'obnovení se nepodařilo zaplatit',
   not_renewed: 'neobnoveno', admin: 'ukončila obsluha', admin_end: 'ukončila obsluha', admin_cancel: 'zrušila obsluha',

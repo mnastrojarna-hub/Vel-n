@@ -41,8 +41,15 @@ import '../payment/crypto/crypto_method_row.dart';
 import '../payment/crypto/crypto_models.dart';
 import '../payment/crypto/crypto_pay_vm.dart';
 import '../payment/crypto/crypto_provider.dart';
+import '../payment/bank/bank_api.dart';
+import '../payment/bank/bank_method_row.dart';
+import '../payment/bank/bank_pay_vm.dart';
+import '../payment/bank/billing_company.dart';
+import '../payment/bank/billing_company_section.dart';
+import '../payment/bank/pay_caps.dart';
 
 part 'shop_checkout_crypto.dart';
+part 'shop_checkout_bank.dart';
 
 /// Shop checkout — mirrors s-checkout from cart-checkout.js.
 /// Address, shipping method, promo code, stock validation, payment.
@@ -79,6 +86,8 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
   // Zachycené v initState — v dispose se `ref` použít nesmí.
   StateController<bool>? _processingNotifier;
   StateController<void Function()?>? _leaveNotifier;
+  /// Firemní údaje pro doklady (5.0.6) — jen když je server nabízí.
+  final _company = BillingCompanyCtrl();
 
   @override
   void initState() {
@@ -86,6 +95,10 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
     _processingNotifier = ref.read(paymentProcessingProvider.notifier);
     _leaveNotifier = ref.read(paymentLeaveActionProvider.notifier);
     _autofill();
+    // 5.0.6: schopnosti kanálu znovu (převod, kódy, firma).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) refreshPayCaps(ref);
+    });
   }
 
   /// Běží platba → zamkne tlačítko i odchod; záložky AppShellu se zeptají
@@ -138,6 +151,7 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
     _zipCtrl.dispose();
     _cityCtrl.dispose();
     _promoCtrl.dispose();
+    _company.dispose();
     final processingNotifier = _processingNotifier;
     final leaveNotifier = _leaveNotifier;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -163,7 +177,10 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
       });
       return;
     }
-    if (ref.read(cartProvider).any((i) => i.id.startsWith('voucher'))) {
+    final caps = readPayCaps(ref);
+    final hasVoucher = ref.read(cartProvider).any((i) => i.id.startsWith('voucher'));
+    // Koupě poukazu: kód jen, když ho server pro appku hlásí (5.0.6).
+    if (hasVoucher && !caps.code('voucher_order').promo) {
       setState(() {
         _promoMsg = t(context).tr('shopCodeNotForVoucher');
         _promoOk = false;
@@ -173,7 +190,8 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
 
     setState(() { _promoLoading = true; _promoMsg = null; });
 
-    final check = await validateShopPromoCode(code);
+    final check = await validateShopPromoCode(code,
+        allowVoucher: caps.code(hasVoucher ? 'voucher_order' : 'shop').voucher);
     if (!mounted) return;
     setState(() => _promoLoading = false);
 
@@ -226,7 +244,16 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
         return tr.tr('promoNoCombinePercent');
       case 'network':
         return tr.tr('psOrderNet');
+      // 5.0.6 (KONTRAKT_2 §6): kódy a poukazy v e-shopu / u koupě poukazu.
+      case 'voucher_in_use':
+        return tr.tr('shopVoucherInUse');
+      case 'slevomat_not_allowed':
+        return tr.tr('shopSlevomatNotAllowed');
+      case 'below_minimum':
+        return tr.tr('shopCodeBelowMin');
     }
+    final m = o.message;
+    if (m != null && m.isNotEmpty && tr.lang == 'cs') return m;
     return tr.tr('pdOrderFail');
   }
 
@@ -343,6 +370,9 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
       case 'voucher_not_allowed':
       case 'code_not_allowed_for_voucher':
       case 'multiple_percent':
+      case 'voucher_in_use':
+      case 'slevomat_not_allowed':
+      case 'below_minimum':
         label = tr.tr('psRemoveCode');
         onTap = () {
           final bad = o.code;
@@ -420,7 +450,7 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
 
   /// [crypto] = platba kryptoměnou (K6): objednávka vzniká stejně, pak
   /// `_payCrypto` místo karty. Bez něj beze změny.
-  Future<void> _finalize({CryptoAsset? crypto}) async {
+  Future<void> _finalize({CryptoAsset? crypto, bool bank = false}) async {
     if (_processing) return;
     final cart = ref.read(cartProvider);
     final shipMode = ref.read(shipModeProvider);
@@ -454,6 +484,9 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
         return;
       }
     }
+
+    // 5.0.6: firemní údaje pro doklady (jen když je server nabízí).
+    if (!await _commitCompany() || !mounted) return;
 
     final subtotal = ref.read(cartProvider.notifier).subtotal;
     final shipping =
@@ -492,7 +525,7 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
                 .join(',')
             : null,
         language: ref.read(localeProvider).languageCode,
-        paymentMethod: crypto != null ? 'crypto' : 'card',
+        paymentMethod: crypto != null ? 'crypto' : (bank ? 'bank' : 'card'),
       );
       if (!mounted) return;
       final id = order.orderId;
@@ -517,6 +550,10 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
 
     if (crypto != null) {
       await _payCrypto(orderId, total, crypto);
+      return;
+    }
+    if (bank) {
+      await _payBank(orderId, total);
       return;
     }
 
@@ -726,6 +763,15 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
                   onPick: (a) => _finalize(crypto: a),
                   padding: const EdgeInsets.only(bottom: 12),
                 ),
+                if (total > 0)
+                  BankMethodRow(
+                    kind: _shopKind,
+                    enabled: !_processing,
+                    onTap: () => _finalize(bank: true),
+                    padding: const EdgeInsets.only(bottom: 12),
+                  ),
+                if (watchPayCaps(ref).companyFor(_shopKind))
+                  Padding(padding: const EdgeInsets.only(bottom: 12), child: BillingCompanySection(ctrl: _company)),
                 _buildPromoCard(appliedCodes),
                 CheckoutSummarySection(
                   cart: cart,
@@ -806,6 +852,16 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
                       onPick: (a) => _finalize(crypto: a),
                       padding: const EdgeInsets.only(bottom: 12),
                     ),
+                    // Převod / QR (5.0.6) — jen když ho server nabízí.
+                    if (total > 0)
+                      BankMethodRow(
+                        kind: _shopKind,
+                        enabled: !_processing,
+                        onTap: () => _finalize(bank: true),
+                        padding: const EdgeInsets.only(bottom: 12),
+                      ),
+                    if (watchPayCaps(ref).companyFor(_shopKind))
+                      Padding(padding: const EdgeInsets.only(bottom: 12), child: BillingCompanySection(ctrl: _company)),
 
                     // ── Promo / voucher code card ──
                     _buildPromoCard(appliedCodes),
@@ -896,6 +952,7 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
         ok: _promoOk,
         applied: appliedCodes,
         onRemove: _removeCode,
+        label: _codesTakeVoucher ? t(context).tr('pcCodeOrVoucher') : null,
       );
     }
     return Container(
@@ -912,7 +969,7 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
-            '🏷️ ${t(context).tr('discountCode').toUpperCase()}',
+            '🏷️ ${(_codesTakeVoucher ? t(context).tr('pcCodeOrVoucher') : t(context).tr('discountCode')).toUpperCase()}',
             style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
@@ -934,7 +991,7 @@ class _CheckoutState extends ConsumerState<ShopCheckoutScreen> {
                 Icon(Icons.add_circle_outline,
                     size: 16, color: MotoGoColors.g400),
                 const SizedBox(width: 8),
-                Text(t(context).tr('discountCode'),
+                Text(_codesTakeVoucher ? t(context).tr('pcCodeOrVoucher') : t(context).tr('discountCode'),
                     style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

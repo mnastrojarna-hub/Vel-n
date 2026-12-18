@@ -14,6 +14,8 @@ export type CompanyInfo = {
   email?: string
   web?: string
   bank_account?: string
+  /** plátce DPH (company_info.vat_payer) — agent ho čte živě, nikdy z hlavy */
+  vat_payer?: boolean
 }
 
 export type FleetMoto = {

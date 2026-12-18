@@ -16,16 +16,20 @@ import { bankRequestsAvailable, createBankRequest, sendBankRequestMail } from '.
 import { resolveReturnOrigin, resolveSiteLang, withLangParam } from './stripe-customer.ts'
 import { respond } from './refusals.ts'
 import { insertVoucherOrder, type VoucherOrderInput } from './voucher-order.ts'
+import { dueNote, holdMinutesFrom, LEGACY_HOLD, loadPayCaps, type PaySource } from '../_shared/pay-hold.ts'
 
 // deno-lint-ignore no-explicit-any
 type Sb = any
 
-export const BANK_ORDER_HOLD_DAYS = 7
+/** Dnešní lhůta objednávky (7 dní) — platí, dokud server neohlásí jednotnou lhůtu (SQL 20261219a, _shared/pay-hold.ts). */
+export const BANK_ORDER_HOLD_DAYS = LEGACY_HOLD.order / 1440
 const UNAVAILABLE = 'Platba převodem teď není dostupná – zvolte prosím platbu kartou. Objednávka nevznikla.'
 const UNAVAILABLE_KEPT = 'Platba převodem teď není dostupná – zvolte prosím platbu kartou.'
 
 type OrderReq = { orderId: string; amountCzk: number; locale?: string | null; origin: string | null | undefined
-  customerEmail: string; customerName: string; component: string }
+  customerEmail: string; customerName: string; component: string
+  /** kanál (appka 2026-12-19); výchozí web */
+  source?: PaySource }
 
 /** Požadavek na platbu + zálohová faktura s jeho VS + e-mail + odpověď webu. null = požadavek nevznikl. */
 async function requestForOrder(sb: Sb, a: OrderReq): Promise<Response | null> {
@@ -36,8 +40,11 @@ async function requestForOrder(sb: Sb, a: OrderReq): Promise<Response | null> {
     if (data?.order_number) orderNumber = String(data.order_number)
   } catch { /* číslo objednávky doplní trigger; bez něj krátké id */ }
 
-  const req = await createBankRequest(sb, { kind: 'shop_order', orderId: a.orderId, amount: a.amountCzk, holdMinutes: BANK_ORDER_HOLD_DAYS * 24 * 60, lang, number: orderNumber })
+  // lhůta ze serveru (jednotná z nastavení); bez SQL 20261219 dnešních 7 dní
+  const askMin = holdMinutesFrom(await loadPayCaps(sb, a.source ?? 'web'), 'order')
+  const req = await createBankRequest(sb, { kind: 'shop_order', orderId: a.orderId, amount: a.amountCzk, holdMinutes: askMin, lang, number: orderNumber })
   if (!req.ok) return null
+  const holdMin = req.holdMinutes ?? askMin
 
   // Zálohová faktura s VS požadavku (účetní doklad + příloha e-mailu); selhání platbu neblokuje.
   let invoice: { number: string | null; path: string | null } | null = null
@@ -46,7 +53,7 @@ async function requestForOrder(sb: Sb, a: OrderReq): Promise<Response | null> {
     const gi = await fetch(`${url}/functions/v1/generate-invoice`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, apikey: key },
       body: JSON.stringify({ type: 'shop_proforma', order_id: a.orderId, send_email: false, language: lang,
-        variable_symbol: req.details.vs, due_note: `do ${BANK_ORDER_HOLD_DAYS} dnů od vystavení` }),
+        variable_symbol: req.details.vs, due_note: dueNote(holdMin) }),
     })
     const gj = await gi.json().catch(() => ({}))
     if (gj?.success) invoice = { number: gj.number ?? null, path: gj.pdf_path ?? null }
@@ -65,7 +72,7 @@ async function requestForOrder(sb: Sb, a: OrderReq): Promise<Response | null> {
   const origin = resolveReturnOrigin(a.origin, a.locale)
   return respond(200, {
     success: true, pay_method: 'bank', status: 'pending', reused: req.reused, order_id: a.orderId, order_number: orderNumber,
-    request_id: req.requestId, hold_days: BANK_ORDER_HOLD_DAYS, ...req.details,
+    request_id: req.requestId, hold_days: holdMin >= 1440 ? Math.round(holdMin / 1440) : 0, hold_minutes: holdMin, ...req.details,
     invoice_number: invoice?.number ?? null, deadline_text: req.deadlineText,
     confirm_url: withLangParam(`${origin}/potvrzeni?order_id=${a.orderId}&flow=qr`, a.locale),
   })
@@ -89,10 +96,10 @@ export async function bankVoucherCheckout(sb: Sb, v: Omit<VoucherOrderInput, 'pa
 
 /** ZBOŽÍ z košíku: existující nezaplacená objednávka (ověřenou ji předává handleWebProductCheckout). */
 export async function bankProductCheckout(sb: Sb, a: { orderId: string; total: number; locale?: string | null; origin: string | null | undefined
-  customerEmail: string; customerName: string }): Promise<Response> {
+  customerEmail: string; customerName: string; source?: PaySource }): Promise<Response> {
   if (!(await bankRequestsAvailable(sb))) return respond(503, { success: false, code: 'bank_unavailable', error: UNAVAILABLE_KEPT })
   const out = await requestForOrder(sb, { orderId: a.orderId, amountCzk: a.total, locale: a.locale, origin: a.origin,
-    customerEmail: a.customerEmail, customerName: a.customerName, component: 'product_checkout' })
+    customerEmail: a.customerEmail, customerName: a.customerName, component: a.source && a.source !== 'web' ? 'app_shop' : 'product_checkout', source: a.source })
   if (!out) return respond(503, { success: false, code: 'bank_unavailable', error: UNAVAILABLE_KEPT })
   // způsob platby na objednávce (Velín; fio-sync podle něj pozná opakované potvrzení téže platby)
   try { await sb.from('shop_orders').update({ payment_method: 'bank_transfer' }).eq('id', a.orderId).eq('payment_status', 'pending') } catch { /* ignore */ }

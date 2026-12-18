@@ -109,11 +109,11 @@ export const BANK_TEXTS: Record<QrLang, BankRequestTexts> = {
 const LOCALE: Record<QrLang, string> = { cs: 'cs-CZ', en: 'en-GB', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', nl: 'nl-NL', pl: 'pl-PL', uk: 'uk-UA' }
 
 /** Konec lhůty v pražském čase a zvyklostech jazyka: „14:35“ (doplatek) / „8. 12. 2026“ (objednávka). */
-export function deadlineLabel(lang: QrLang, iso: string, kind: 'time' | 'date'): string {
+export function deadlineLabel(lang: QrLang, iso: string, kind: 'time' | 'date' | 'datetime'): string {
   const d = new Date(iso)
   if (!Number.isFinite(d.getTime())) return ''
-  const opts: Intl.DateTimeFormatOptions = kind === 'time'
-    ? { timeZone: 'Europe/Prague', hour: '2-digit', minute: '2-digit', hour12: false }
-    : { timeZone: 'Europe/Prague', day: 'numeric', month: 'numeric', year: 'numeric' }
+  const time: Intl.DateTimeFormatOptions = { timeZone: 'Europe/Prague', hour: '2-digit', minute: '2-digit', hour12: false }
+  const date: Intl.DateTimeFormatOptions = { timeZone: 'Europe/Prague', day: 'numeric', month: 'numeric', year: 'numeric' }
+  const opts: Intl.DateTimeFormatOptions = kind === 'time' ? time : kind === 'date' ? date : { ...date, ...time }
   try { return new Intl.DateTimeFormat(LOCALE[lang], opts).format(d) } catch { return d.toISOString().slice(0, kind === 'time' ? 16 : 10) }
 }

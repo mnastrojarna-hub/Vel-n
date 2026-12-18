@@ -5,6 +5,7 @@
 // (_shared/agent-knowledge/owner-facts.ts), site.policies (foreign_travel) a FAQ z DB v jazyce
 // klienta. Anglicky (MCP klient je mezinárodní); závazné je české znění VOP.
 
+import { SUPPORT_HOURS_EN } from '../_shared/agent-knowledge/contact-hours.ts'
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { normLang, siteUrl } from '../_shared/agent-knowledge/site-url.ts'
 
@@ -16,7 +17,7 @@ export function keyFacts(lang: unknown, foreignTravelCs?: string): Array<{ q: st
     { q: 'Deposit?', a: 'None — MotoGo24 takes no deposit and blocks nothing on the card (0 CZK).' },
     { q: 'Damage / excess?', a: '100 % contractual damage cover: the renter\'s excess is 0 CZK when the rental conditions are kept (General Terms art. 7). Exceptions and theft rules are in art. 7 of the binding Czech General Terms — never promise "no liability whatsoever".' },
     { q: 'Branches and opening hours?', a: 'Two branches, both NONSTOP (pick-up and return any time 0–24 h according to the booking): Mezná 9, Pelhřimov — staffed (handover by staff at the booked time; earliest 1–6 h after booking and payment); Velké Němčice — 100 % self-service with access codes from the app/e-mail, 24/7. Delivery/collection to an address anywhere in Czechia only for motorcycles from Mezná; Velké Němčice motorcycles are picked up and returned only at that branch.' },
-    { q: 'Phone support?', a: '+420 774 256 271, Mon–Fri 8:00–17:00 (CET). The AI assistant on the website answers 24/7. Breakdown/accident during a rental: SOS button in the MotoGo24 app.' },
+    { q: 'Phone support?', a: `+420 774 256 271 — general enquiries ${SUPPORT_HOURS_EN}; SOS line (breakdown, accident, theft during a rental) 24/7. The AI assistant on the website answers 24/7. During a rental you can also use the SOS button in the MotoGo24 app.` },
     { q: 'Return conditions?', a: 'No refuelling needed anywhere (a full tank is not required) — just do not return the motorcycle with the fuel reserve warning light on (at the self-service branch Velké Němčice it must not be on). Washing: only at the self-service branch Velké Němčice must the motorcycle be returned washed; at the staffed branch Mezná (also when returning at another agreed place) no washing is needed.' },
     { q: 'Fuel?', a: 'MotoGo24 does not manage the fuel level: the motorcycle is handed over with whatever is in the tank (never promise a full tank or a specific amount), the customer refuels on the way as needed. There is no refuelling fee or fuel charge.' },
     { q: 'Mileage / travel abroad?', a: `Unlimited kilometres within the Green Card countries. Binding Czech rule: ${foreignTravelCs || 'travel to Russia, Ukraine and Kosovo is forbidden.'}` },

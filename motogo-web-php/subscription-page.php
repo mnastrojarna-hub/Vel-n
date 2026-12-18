@@ -2,12 +2,6 @@
 // MotoGo24 Předplatné — bloky stránky /predplatne (texty P7, data VÝHRADNĚ z get_subscription_offer).
 // Tisková podoba téže stránky = informační leták (css/predplatne.css @media print).
 
-function subDaysLabel($n) {
-    $n = (int)$n;
-    $k = $n === 1 ? 'd1' : (($n >= 2 && $n <= 4) ? 'd2' : 'd5');
-    return subT('page.' . $k, ['n' => $n]);
-}
-
 function subPlanCards($offer, $sales) {
     $plans = $offer['plans'];
     $pop = count($plans) >= 3 ? $plans[1]['code'] : '';
@@ -25,11 +19,11 @@ function subPlanCards($offer, $sales) {
         if ($sales) {
             $btn = !empty($p['sold_out'])
                 ? '<span class="sub-soldout">' . subE('page.sold_out') . '</span>'
-                : '<a class="btn btngreen sub-buy" data-sub-buy="' . subH($code) . '" href="' . BASE_URL . '/predplatne/koupit?tarif=' . rawurlencode($code) . '&amp;platba=monthly">' . subE('page.cta_plan', ['plan' => $p['name']]) . '</a>';
+                : '<a class="btn btngreen sub-buy" data-sub-buy="' . subH($code) . '" href="' . BASE_URL . '/predplatne/koupit?tarif=' . rawurlencode($code) . '&amp;platba=monthly">' . subE('page.cta_plan', ['plan' => subPlanName($p)]) . '</a>';
         }
         $h .= '<article class="sub-plan' . ($isPop ? ' sub-plan--pop' : '') . '" data-plan="' . subH($code) . '">'
             . ($isPop ? '<span class="sub-pop">' . subE('page.popular') . '</span>' : '')
-            . '<h3>' . subH($p['name']) . '</h3><p class="sub-tag">' . subH(subPlanText($p, 'tagline')) . '</p>'
+            . '<h3>' . subH(subPlanName($p)) . '</h3><p class="sub-tag">' . subH(subFill(subPlanText($p, 'tagline'), subPlanParams($p))) . '</p>'
             . '<p class="sub-price"><span data-b="monthly"><strong>' . subH(subMoney($p['monthly_price'])) . '</strong> ' . subE('page.per_month') . '</span>'
             . '<span data-b="annual" hidden><strong>' . subH(subMoney($p['annual_price'])) . '</strong> ' . subE('page.per_year')
             . '<small>' . subE('page.annual_save', ['saving' => subMoney($p['annual_saving'])]) . '</small></span></p>'
@@ -41,10 +35,11 @@ function subPlanCards($offer, $sales) {
 function subCompareTable($offer) {
     $pl = $offer['plans'];
     $th = '<th></th>';
-    foreach ($pl as $p) $th .= '<th scope="col">' . subH($p['name']) . '</th>';
+    foreach ($pl as $p) $th .= '<th scope="col">' . subH(subPlanName($p)) . '</th>';
     $yes = '<span class="sub-yes" aria-label="✔">✔</span>';
     $no = '<span class="sub-no" aria-label="—">—</span>';
     $pct = 0 + ($offer['annual_discount_pct'] ?? 0);
+    $sd = !empty($offer['self_service_delivery']) ? 1 : 0; // přistavení ze samoobslužné pobočky (Velín, app_settings.subscription)
     $rows = [
         [subT('page.cmp_monthly'), function ($p) { return subMoney($p['monthly_price']); }],
         [subT('page.cmp_annual', ['pct' => $pct]), function ($p) { return subMoney($p['annual_price']); }],
@@ -53,10 +48,10 @@ function subCompareTable($offer) {
         [subT('page.cmp_cycle'), function ($p) {
             return subT('page.cycle_tpl', ['days' => subDaysLabel($p['max_rental_days']), 'cycle' => subDaysLabel((int)$p['max_rental_days'] + (int)$p['pause_days'])]);
         }],
-        [subT('page.cmp_self'), function ($p) { return 1; }],
+        [subT('page.cmp_self'), function ($p) { return subPlanHasSelf($p); }],
         [subT('page.cmp_staffed'), function ($p) { return !empty($p['staffed_branches']) ? 1 : 0; }],
         [subT('page.cmp_km', ['rate' => subMoney(SUB_REGULAR_KM_RATE)]), function ($p) { return subT('page.per_km', ['price' => subMoney($p['delivery_km_rate'])]); }],
-        [subT('page.cmp_sd'), function ($p) { return 1; }],
+        [subT('page.cmp_sd'), function ($p) use ($sd) { return $sd; }],
         [subT('page.cmp_motos'), function ($p) { return 1; }],
         [subT('page.cmp_rides'), function ($p) { return subT('page.unlimited'); }],
         [subT('page.cmp_kmlimit'), function ($p) { return subT('page.no_limit'); }],
@@ -85,7 +80,8 @@ function subVsTable($offer) {
     $tb = '';
     for ($i = 1; $i <= 8; $i++) {
         $pp = ['km40' => subMoney(SUB_REGULAR_KM_RATE), 'rates' => implode(' / ', $rates), 'months' => (int)($offer['period_months'] ?? 12)];
-        $tb .= '<tr><th scope="row">' . subC('page.vs' . $i . '_l') . '</th><td>' . subC('page.vs' . $i . '_a', $pp) . '</td><td>' . subC('page.vs' . $i . '_b', $pp) . '</td></tr>';
+        $kb = 'page.vs' . $i . '_b' . ($i === 4 && !empty($offer['self_service_delivery']) ? '_self' : '');
+        $tb .= '<tr><th scope="row">' . subC('page.vs' . $i . '_l') . '</th><td>' . subC('page.vs' . $i . '_a', $pp) . '</td><td>' . subC($kb, $pp) . '</td></tr>';
     }
     return '<div class="sub-tablewrap"><table class="sub-table sub-table--vs"><thead><tr><th></th><th scope="col">' . subE('page.vs_single')
         . '</th><th scope="col">' . subE('page.vs_sub') . '</th></tr></thead><tbody>' . $tb . '</tbody></table></div>';
@@ -101,7 +97,7 @@ function subPauseStrips($offer) {
         for ($i = 0; $i < $n; $i++) $cells .= '<i class="r"></i>';
         for ($i = 0; $i < $pa; $i++) $cells .= '<i class="p"></i>';
         $cells .= '<i class="a"></i>';
-        $h .= '<div class="sub-strip"><strong>' . subH($p['name']) . '</strong><div class="sub-cells" role="img" aria-label="'
+        $h .= '<div class="sub-strip"><strong>' . subH(subPlanName($p)) . '</strong><div class="sub-cells" role="img" aria-label="'
             . subE('page.pause_aria', ['days' => subDaysLabel($n), 'pause' => subDaysLabel($pa)]) . '">' . $cells . '</div></div>';
     }
     return $h . '<p class="sub-legend"><i class="r"></i>' . subE('page.leg_ride') . ' <i class="p"></i>' . subE('page.leg_pause')
@@ -137,8 +133,15 @@ function subFaq($offer, &$schema) {
 }
 
 function subFaqParams($offer) {
-    $r = [];
-    foreach ($offer['plans'] as $p) $r[] = $p['name'] . ' ' . subMoney($p['delivery_km_rate']);
-    return ['months' => (int)($offer['period_months'] ?? 12), 'withdraw' => (int)($offer['withdrawal_days'] ?? 14),
-        'first' => (int)($offer['withdrawal_days'] ?? 14) + 1, 'rates' => implode(', ', $r), 'km40' => subMoney(SUB_REGULAR_KM_RATE)];
+    $pp = subOfferParams($offer);
+    $pp['rates'] = $pp['rates_named']; // v FAQ sazby s názvem tarifu („START 30 Kč, …“)
+    return $pp;
+}
+
+/** Tarif smí na samoobslužné pobočky (seznam poboček tarifu je obsahuje; bez seznamu = ano). */
+function subPlanHasSelf($p) {
+    $br = (array)($p['branches'] ?? []);
+    if (!$br) return 1;
+    foreach ($br as $b) if (($b['type'] ?? '') === 'samoobslužná') return 1;
+    return 0;
 }

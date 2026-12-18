@@ -6,6 +6,7 @@ import { getSubscription, loadSubscriptionDetail } from './subscriptionApi'
 import { statusOf, BILLING, CHANNEL, SOURCE, lbl, langLabel, endReasonLabel, needsCard, switchNeedsCard, NEEDS_CARD_TEXT, MANAGE_LINK, errText, fmtDate, fmtDT, fmtKc } from './subscriptionFormat'
 import { PaymentsTable, BookingsTable, DebtsTable, RefundsTable, EventsList, Section } from './SubDetailParts'
 import SubActions from './SubActions'
+import SubDiscount from './SubDiscount'
 
 // Detail předplatitele: parametry (kopie tarifu), období, čerpání, splátky, výpůjčky, pohledávky, vratky,
 // časová osa událostí a zásahy obsluhy (admin_subscription_*).
@@ -71,7 +72,7 @@ export default function SubDetail({ id, onClose, onChanged, tick }) {
             <Row k="Souhlas čerpat hned" v={s.early_start_at ? fmtDT(s.early_start_at) : 'ne'} />
             <Row k="Max. délka / pauza" v={`${s.max_rental_days} dní / ${s.pause_days} dní`} />
             <Row k="Pobočky" v={s.staffed_branches ? 'samoobslužné i s obsluhou' : 'jen samoobslužné'} />
-            <Row k="Budoucích výpůjček" v={`max. ${s.max_future_bookings}`} />
+            <Row k="Nadcházejících rezervací najednou" v={`max. ${s.max_future_bookings}`} />
             <Row k="Doprava" v={`${s.delivery_km_rate} Kč/km${s.delivery_base_fee != null ? ` · základ ${fmtKc(s.delivery_base_fee)}` : ''}`} />
             <Row k="Automatické obnovení" v={s.auto_renew ? 'zapnuto' : 'vypnuto'} />
             <Row k="Další období" v={`${s.next_plan_code ? String(s.next_plan_code).toUpperCase() : 'stejný tarif'}${s.next_billing ? ` · ${lbl(BILLING, s.next_billing)}` : ''}${s.next_pay_channel ? ` · ${lbl(CHANNEL, s.next_pay_channel)}` : ''}${s.next_price_monthly ? ` · ${fmtKc(s.next_price_monthly)}/měs.` : ''}`} />
@@ -83,6 +84,7 @@ export default function SubDetail({ id, onClose, onChanged, tick }) {
             {s.ended_at && <Row k="Konec" v={`${fmtDT(s.ended_at)}${s.cancel_reason ? ` · ${endReasonLabel(s.cancel_reason)}` : ''}`} />}
             {s.note && <Row k="Poznámka" v={s.note} />}
           </div>
+          <SubDiscount s={s} />
           <SubActions s={s} debts={d?.debts || []} onChanged={changed} />
           {!d ? <Spinner /> : (
             <>

@@ -5,7 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../../core/router.dart' show MotoGoBackNav, Routes;
+import 'sub_company_card.dart';
+import 'sub_discount_section.dart';
+import 'sub_info_blocks.dart';
 import 'sub_pay.dart';
+import 'sub_pending.dart';
 import 'sub_ui.dart';
 import 'subscription_manage_actions.dart';
 import 'subscription_manage_none.dart';
@@ -67,6 +71,8 @@ class SubscriptionManageScreen extends ConsumerWidget {
         // Karta už není připojená (P13 FK1) — nahoře, ať ji nejde přehlédnout.
         if (s.needsCard) IgnorePointer(ignoring: busy, child: SubNeedsCardCard(s: s)),
         if (s.adminSuspended) const SubAdminSuspendedCard(),
+        // Nezaplacená objednávka: nahoře, co je objednané a jak dokončit.
+        if (s.isPending) SubManagePending(s: s, offer: offer),
         SubCard(
           key: const ValueKey('sub-manage-status'),
           highlight: s.isActive,
@@ -75,19 +81,29 @@ class SubscriptionManageScreen extends ConsumerWidget {
             SubText.meta(
                 '${tr.tr(s.adminSuspended ? 'subAdminSuspStatus' : 'subStatus_${subStatusKey(s.status)}')} · ${s.number ?? ''}'),
             const SizedBox(height: 8),
-            SubRow(tr.tr('subPeriod'), '${subDate(s.startsAt)} – ${subDate(s.endsAt)}'),
+            // Nezaplacené předplatné ještě nemá období ani čerpání (jen „–“).
+            if (!s.isPending || s.startsAt != null) SubRow(tr.tr('subPeriod'), '${subDate(s.startsAt)} – ${subDate(s.endsAt)}'),
             SubRow(
                 tr.tr('subPrice'),
                 s.isAnnual
                     ? tr.trArgs('subPerYear', {'price': Money.czk(s.pricePeriod)})
                     : tr.trArgs('subPerMonth', {'price': Money.czk(s.monthlyPrice)})),
-            SubRow(tr.tr('subPaidUntil'), subDate(s.paidUntil)),
-            if (s.nextInstallmentDate != null) SubRow(tr.tr('subNextInstallment'), subDate(s.nextInstallmentDate)),
+            if (!s.isPending || s.paidUntil != null) SubRow(tr.tr('subPaidUntil'), subDate(s.paidUntil)),
+            // Skutečná příští splátka (po slevě z kódu) — `next_installment_amount`.
+            if (s.nextInstallmentDate != null)
+              SubRow(
+                  tr.tr('subNextInstallment'),
+                  s.nextInstallmentAmount == null
+                      ? subDate(s.nextInstallmentDate)
+                      : '${subDate(s.nextInstallmentDate)} · ${Money.czk(s.nextInstallmentAmount!)}'),
+            if (s.discount case final SubMyDiscount d when d.label.isNotEmpty) SubMyDiscountLines(d),
             if (s.usableFrom != null) SubRow(tr.tr('subUsableFrom'), subDate(s.usableFrom)),
             if (s.nextPossible != null) SubRow(tr.tr('subNextPossible'), subDate(s.nextPossible)),
             if (s.hasDebt) SubRow(tr.tr('subDebt'), Money.czk(s.debtOpen)),
-            SubRow(tr.tr('subRides'), '${s.ridesPeriod}'),
-            SubRow(tr.tr('subListValue'), Money.czk(s.listValuePeriod)),
+            if (!s.isPending) ...[
+              SubRow(tr.tr('subRides'), '${s.ridesPeriod}'),
+              SubRow(tr.tr('subListValue'), Money.czk(s.listValuePeriod)),
+            ],
             if (s.switchedMonthly) ...[
               const SizedBox(height: 6),
               SubText.meta(tr.tr('subSwitchedNote'), key: const ValueKey('sub-switched-note')),
@@ -99,7 +115,6 @@ class SubscriptionManageScreen extends ConsumerWidget {
           ]),
         ),
         if (s.revivedRecently()) SubManageRevived(s: s),
-        if (s.isPending) SubManagePending(s: s, offer: offer),
         if (s.freeCancel && s.isActive) const SubFreeCancelCard(),
         if (s.isActive || s.isSuspended)
           SubCard(
@@ -137,7 +152,10 @@ class SubscriptionManageScreen extends ConsumerWidget {
             ]),
           ),
         ),
+        SubCompanyCard(offer: offer),
         SubSecondaryButton(label: tr.tr('subBtn_myReservations'), onTap: () => context.go(Routes.reservations)),
+        // Co předplatné umí / na co si dát pozor (zadání majitele 2026-12-17).
+        if (offer.plans.isNotEmpty) SubInfoBlocks(offer: offer, faq: false, expanded: false),
       ],
     );
   }

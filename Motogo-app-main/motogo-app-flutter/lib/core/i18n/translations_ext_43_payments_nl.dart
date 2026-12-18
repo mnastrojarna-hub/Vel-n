@@ -21,7 +21,7 @@ const Map<String, String> ext43PaymentsNl = {
   'pdRoundUnavTitle': 'Betalingen onder 15 CZK lukken nu niet',
   'pdRoundUnavBody': 'De server wordt net bijgewerkt en kan een betaling onder 15 CZK nu niet aanvullen. Er is niets afgeschreven – probeer het over een paar minuten opnieuw.',
   'pdCancelledTitle': 'De boeking is geannuleerd',
-  'pdCancelledBody': 'De boeking is geannuleerd (niet binnen 30 minuten betaald, of iemand heeft haar geannuleerd), dus je kunt haar nu niet betalen. Er is niets afgeschreven. Herstel haar in Reserveringen met de knop ‘Boeking herstellen’, of maak een nieuwe.',
+  'pdCancelledBody': 'De boeking is geannuleerd (niet op tijd betaald, of iemand heeft haar geannuleerd), dus je kunt haar nu niet betalen. Er is niets afgeschreven. Herstel haar in Reserveringen met de knop ‘Boeking herstellen’, of maak een nieuwe.',
   'pdVoucherTitle': 'De voucher is niet meer te gebruiken',
   'pdVoucherBody': 'Voucher {code} is intussen verlopen of elders gebruikt, dus je kunt de boeking er niet mee betalen. Er is niets afgeschreven. Maak de boeking opnieuw – zonder voucher of met een andere.',
   'pdChangeNaTitle': 'De wijziging kan nu niet worden opgeslagen',

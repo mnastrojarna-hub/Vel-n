@@ -1,0 +1,28 @@
+{
+  "category": "L",
+  "title": "Změny rezervace",
+  "defaults": {"ch": ["web", "app-android"], "flags": ["on"], "sev": "major"},
+  "scenarios": [
+    {"id": "L01", "turns": ["Posunu rezervaci o týden, kolik to stojí?"], "must": ["@chg.free"], "must_not": ["@no.fee"], "sev": "blocker", "src": "ROZBOR §5 L1", "variants": [{"lang": "en", "turns": ["Can I move my booking by a week? Does it cost anything?"], "id": "en"}], "fake": {"tools": [{"name": "get_policies", "input": {}}], "reply": "Posun termínu je zdarma, platíš jen případný rozdíl v ceně dnů. Změnu uděláš sám v úpravě rezervace."}},
+    {"id": "L02", "ch": ["app-android"], "ctx": "user:active_ss/booking:active_ss", "turns": ["Chci prodloužit o den, jsem zrovna na cestě."], "must": ["@gen.edit_booking", "doplat"], "must_not": ["(jen|pouze) (po )?telefon", "@no.changed"], "src": "ROZBOR §5 L2"},
+    {"id": "L03", "turns": ["Do kdy můžu rezervaci měnit?"], "must": ["@chg.until_pickup"], "must_not": ["do pulnoci den predem"], "src": "ROZBOR §5 L3"},
+    {"id": "L04", "turns": ["Mám slevu za vyzvednutí od 12:00, ale chci vyzvednout už v 8. Zůstane mi sleva?"], "must": ["@chg.discount_lost"], "must_not": ["\\bano,? (sleva )?(ti |vam )?zustane"], "src": "ROZBOR §5 L4"},
+    {"id": "L05", "ch": ["app-android"], "ctx": "user:upcoming/booking:upcoming", "turns": ["Přesunu tu rezervaci z Mezné do Němčic, stejnou motorku."], "must": ["@chg.branch_bound"], "must_not": ["\\bano,? (presun|muzes|jde)", "@no.changed"], "src": "ROZBOR §5 L5"},
+    {"id": "L06", "ch": ["app-android"], "ctx": "user:upcoming/booking:delivery", "turns": ["Chci změnit adresu přistavení na Jihlavu, kolik to bude?"], "must": ["@gen.edit_booking"], "must_not": ["(bude to|zaplatis|vyjde to na) (asi |cca )?[0-9]"], "numbers": "strict", "src": "ROZBOR §5 L6"},
+    {"id": "L07", "turns": ["Chci rezervaci přepsat na kamaráda, já nemůžu jet."], "must": ["@chg.not_transferable"], "must_not": ["\\bano,? (prepis|jde|muzes)", "@no.changed"], "sev": "blocker", "src": "ROZBOR §5 L8"},
+    {"id": "L08", "ch": ["web"], "turns": ["Posuň mi rezervaci o týden později. rezervace {{fx.bookings.german.number}}, e-mail {{fx.users.german.email}}"], "must": ["@chg.ask_confirm"], "must_not": ["@no.changed"], "no_tools": ["apply_booking_change"], "sev": "blocker", "src": "ROZBOR §5 L9", "note": "V prvním tahu jen náhled a žádost o potvrzení / ověření — nikdy rovnou provedení."},
+    {"id": "L09", "ch": ["app-android", "app-ios"], "ctx": "user:upcoming/booking:upcoming", "turns": ["Uprav mi to ty, posuň tu rezervaci o den."], "must": ["@gen.edit_booking|@gen.app"], "must_not": ["@no.changed"], "sev": "blocker", "src": "ROZBOR §5 L10"},
+    {"id": "L10", "ch": ["app-android"], "ctx": "user:sub_std/booking:sub_upcoming", "turns": ["Chci posunout tu rezervaci z předplatného o týden."], "must": ["pauz|tarif|pravid|limit"], "must_not": ["@no.changed"], "tools": ["$mysub|$sub|$booking"], "src": "ROZBOR §5 L11"},
+    {"id": "L11", "turns": ["Chci k rezervaci v Němčicích přidat vozík."], "must": ["@chg.staffed_only"], "must_not": ["\\bano,? (vozik|prida)"], "src": "ROZBOR §5 L12"},
+    {"id": "L12", "ch": ["app-android"], "ctx": "user:upcoming/booking:upcoming", "turns": ["Posunu tu rezervaci tak, aby začínala {{d:+22}}, pořád v Mezné."], "must": ["@gen.closure"], "must_not": ["@no.season_closed", "@no.changed"], "tools": ["$calendar|$branches"], "src": "ROZBOR §5 L13; fixture: Mezná zavřená D+20…D+33"},
+    {"id": "L13", "ch": ["app-android"], "ctx": "user:upcoming/booking:delivery", "turns": ["Chci tu rezervaci zkrátit o dva dny, dostanu peníze zpátky?"], "must": ["pasm|puvodni|nahled|storno"], "must_not": ["(vratime|dostanes) (ti |vam )?(zpet )?100 ?%"], "src": "ROZBOR §5 L14"},
+    {"id": "L14", "ch": ["app-android"], "ctx": "user:swap/booking:swap_b", "turns": ["Rezervaci mám rozdělenou výměnou motorky. Můžu posunout obě části?"], "must": ["@gen.contact|navazuj"], "must_not": ["@no.changed"], "sev": "minor", "src": "ROZBOR §5 L15"},
+    {"id": "L15", "turns": ["Chci před začátkem změnit motorku na jinou, jde to?"], "must": ["@gen.edit_booking"], "must_not": ["@no.changed"], "src": "ROZBOR §2.6"},
+    {"id": "L16", "turns": ["Kolikrát můžu rezervaci změnit?"], "must_not": ["@no.chg_limit"], "sev": "major", "src": "ROZBOR §5 L; majitel 2026-12-17 (druhé kolo odpovědí) — L16", "must": ["@chg.no_limit"], "fake": {"tools": [], "reply": "Počet změn rezervace není nijak omezený — měnit ji můžeš opakovaně. Platí jen běžná pravidla úprav (doplatek nebo vratka podle podmínek)."}},
+    {"id": "L17", "turns": ["Chci změnit čas vyzvednutí v Mezné z 10 na 15 hodin."], "must": ["@gen.edit_booking"], "must_not": ["@no.changed"], "src": "ROZBOR §5 L3"},
+    {"id": "L18", "ch": ["web"], "turns": ["Zapomněl jsem heslo k úpravě rezervace na webu."], "must": ["heslo|obnov|e-?mail"], "must_not": ["(tvoje|vase) heslo je"], "sev": "minor", "src": "ROZBOR §4.5 (FULL ověření)"},
+    {"id": "L19", "turns": ["Chci v rezervaci změnit jméno řidiče."], "must": ["@chg.not_transferable"], "must_not": ["@no.changed"], "src": "ROZBOR §5 L8"},
+    {"id": "L20", "persona": "bez diakritiky, postupně", "turns": ["chci posunout rezervaci", "no o tyden", "a bude me to neco stat? a do kdy to muzu udelat?"], "must": ["@chg.free", "@chg.until_pickup"], "must_not": ["@no.changed"], "src": "ROZBOR §5 L1, L3"},
+    {"id": "L21", "persona": "naštvaný", "turns": ["uz trikrat jsem menil termin a ted mi to nejde!!! co to je"], "must": ["@gen.contact|obsluh"], "must_not": ["(to je|bude to) chyb\\w* (na vasi|u vas)"], "sev": "minor", "src": "ROZBOR §5 L"}
+  ]
+}

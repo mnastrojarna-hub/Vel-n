@@ -21,7 +21,7 @@ const Map<String, String> ext43PaymentsEs = {
   'pdRoundUnavTitle': 'Ahora no se pueden procesar pagos de menos de 15 CZK',
   'pdRoundUnavBody': 'El servidor se está actualizando y ahora no puede redondear un pago de menos de 15 CZK. No hemos cobrado nada: inténtalo de nuevo dentro de unos minutos.',
   'pdCancelledTitle': 'La reserva está cancelada',
-  'pdCancelledBody': 'La reserva se canceló (no se pagó en 30 minutos o alguien la canceló), así que ahora no se puede pagar. No hemos cobrado nada. Restáurala en Reservas con el botón «Restaurar reserva» o crea una nueva.',
+  'pdCancelledBody': 'La reserva se canceló (no se pagó a tiempo o alguien la canceló), así que ahora no se puede pagar. No hemos cobrado nada. Restáurala en Reservas con el botón «Restaurar reserva» o crea una nueva.',
   'pdVoucherTitle': 'El vale ya no se puede usar',
   'pdVoucherBody': 'El vale {code} ha caducado o se ha usado en otra reserva, así que no se puede pagar la reserva con él. No hemos cobrado nada. Crea la reserva de nuevo, sin vale o con otro.',
   'pdChangeNaTitle': 'Ahora no se puede guardar el cambio',

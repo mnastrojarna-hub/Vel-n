@@ -2,7 +2,7 @@ part of 'shop_checkout_screen.dart';
 
 /// Platba objednávky e-shopu / poukazu kryptoměnou (K6, 5.0.5). Objednávka
 /// vzniká stejně jako u karty (`_finalize`); pak `process-payment`
-/// s `pay_method: crypto` a obrazovka krypta. Objednávka čeká 24 h a nic
+/// s `pay_method: crypto` a obrazovka krypta. Objednávka čeká (lhůta ze serveru) a nic
 /// neblokuje; potvrzení, doklady i poukazy posílá server po zaplacení.
 extension _CheckoutCrypto on _CheckoutState {
   Future<void> _payCrypto(String orderId, double total, CryptoAsset asset) async {

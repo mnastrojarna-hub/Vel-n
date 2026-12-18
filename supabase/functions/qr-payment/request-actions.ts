@@ -59,9 +59,13 @@ export async function handleRequestAction(req: Request, body: Row, sb: Sb, json:
   }
   const lang = pickQrLang(body.locale, rowLang)
   const details = await bankDetails(sb, { vs: String(r.vs), amount: Number(r.amount), message: bankSpdMessage(kind, lang, number), expiresAt: (r.expires_at as string) || null })
+  // skutečná lhůta požadavku = konec − založení (jednotná lhůta ze serveru; dnešní 60 min / 7 dní → dnešní text)
+  const span = (Date.parse(String(r.expires_at || '')) - Date.parse(String(r.created_at || ''))) / 60000
+  const holdMin = Number.isFinite(span) && span > 0 ? Math.round(span) : null
   return json({
     success: true, request_id: r.request_id, kind, status: r.status, booking_id: r.booking_id ?? null, order_id: r.order_id ?? null,
     change_kind: r.change_kind ?? null, reason: r.reason ?? null, paid_at: r.paid_at ?? null, created_at: r.created_at ?? null,
-    ...details, deadline_text: r.status === 'pending' ? deadlineText(kind, lang, details.expires_at) : '',
+    ...details, ...(holdMin ? { hold_minutes: holdMin } : {}),
+    deadline_text: r.status === 'pending' ? deadlineText(kind, lang, details.expires_at, holdMin) : '',
   })
 }

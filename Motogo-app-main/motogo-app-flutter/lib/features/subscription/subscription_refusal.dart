@@ -2,6 +2,7 @@
 // (P10 §5, R28: nikdy jen „zavolejte nám“; vždy i „Zpět“). Čisté funkce
 // bez Flutteru — texty jdou přes [tr] (klíče `sub*` v translations_ext_71).
 
+import 'sub_terms_text.dart';
 import 'subscription_models.dart';
 
 /// Další samoobslužný krok po zamítnutí.
@@ -53,6 +54,8 @@ SubRefusalInfo subRefusal(
   final c = (code == null || code.isEmpty) ? 'unavailable' : code;
   final date = DateTime.tryParse('${params['date'] ?? params['usable_from'] ?? ''}') ?? nextPossible;
   final args = <String, Object?>{
+    // Lhůty a období z nabídky Velína (`{wd}`, `{months}` …), ne natvrdo.
+    ...subTermArgs(),
     'date': _d(date),
     'next': _d(nextPossible ?? date),
     'pause': params['pause_days'] ?? '',
@@ -207,6 +210,9 @@ SubRefusalInfo subRefusal(
     case 'use_card':
       key = c;
       next = [SubNext.retry, SubNext.manage];
+    case 'bank_not_allowed': // 5.0.6: převod v appce vypnutý → kartou (věta „use_card“)
+      key = 'use_card';
+      next = [SubNext.retry, SubNext.manage];
     case 'nothing_to_pay':
     case 'no_debt':
     case 'renewal_already_paid':
@@ -340,7 +346,8 @@ List<String> _facts(String c, Map<String, dynamic> p, String Function(String, Ma
     if (c == 'sub_pause' && p['pause_days'] is num) {
       out.add(tr('subFact_pause', {'plan': plan, 'n': p['pause_days']}));
     } else if (c == 'sub_max_future' && p['max_future'] is num) {
-      out.add(tr('subFact_max_future', {'plan': plan, 'n': p['max_future']}));
+      final n = (p['max_future'] as num).round();
+      out.add(tr('subFact_max_future', {'plan': plan, 'n': n, 'what': tr('subUpcomingN_${_plural(tr, n)}', const {})}));
     } else if (const {'sub_too_long', 'sub_branch', 'sub_pause_between', 'sub_outside_validity'}.contains(c)) {
       out.add(tr('subFact_plan', {'plan': plan}));
     }
@@ -352,6 +359,10 @@ List<String> _facts(String c, Map<String, dynamic> p, String Function(String, Ma
   }
   return out;
 }
+
+/// Tvar množného čísla v jazyce překladu (klíč `subPluralLang` = kód jazyka).
+String _plural(String Function(String, Map<String, Object?>) tr, int n) =>
+    subPluralForm(tr('subPluralLang', const {}), n);
 
 /// Kódy serveru, které hláška zná (testy: každý má PROČ, JAK a krok).
 const kSubKnownCodes = <String>{
@@ -366,7 +377,7 @@ const kSubKnownCodes = <String>{
   'not_applicable', 'consents_required', 'bank_account_required', 'use_card', 'nothing_to_pay', 'no_debt',
   'renewal_already_paid', 'no_card_subscription', 'not_upgrade', 'already_started', 'withdrawal_expired',
   'not_annual', 'already_monthly', 'stripe_customer_failed', 'no_stripe_customer', 'stripe_subscription_missing',
-  'stripe_unavailable', 'crypto_unavailable', 'crypto_not_allowed', 'crypto_flow_unsupported', 'asset_disabled',
+  'stripe_unavailable', 'bank_not_allowed', 'crypto_unavailable', 'crypto_not_allowed', 'crypto_flow_unsupported', 'asset_disabled',
   'rate_stale', 'below_minimum', 'no_free_amount', 'no_free_address', 'sub_use_subscription_change',
   'sub_change_not_allowed', 'stale_booking', 'cancelled_by_staff', 'internal_error', 'subscription_unavailable',
   'unknown_action', 'validation_unavailable', 'invalid_input', 'invalid_json', 'order_not_found', 'failed',

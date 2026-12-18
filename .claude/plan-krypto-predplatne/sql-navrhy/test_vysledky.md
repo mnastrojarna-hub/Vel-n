@@ -256,3 +256,15 @@ Celkem **376 OK / 0 FAIL** (356 + 20 nových, T490–T509); bez b8 zůstává 35
 - T501–T503 zrušení odvozu na náhradní: vratka 1800 z původní jednou (7800 → 6000), po vratce se znovu platí celá cena; poplatek ve webové položce se nevrací a zůstává kreditem — OK
 - T505–T509 `subscription_delivery_check` — OK
 Srovnání s databází bez b8: běžná výměna i SOS scénáře (cmp skripty) shodné; po průchodu zkouškami 01–21 doklady shodné (14 ks, 58 100), ceny rezervací se liší přesně o 1 800 Kč = záměrná vratka poplatku v T464 (208 798 → 206 998) s jedním voláním `process-refund` na 1 800. Těla funkcí se liší jen u 5 záměrně změněných + 3 nových.
+
+## Dodatek 2026-12-17 (6) — slevové kódy a poukazy při koupi, zrušení nezaplacené objednávky (`20261218a–e`, návrh)
+Čerstvá kopie `mg_live_d` + `supabase/migrations/20261215*` a `20261217*` + návrhy `20261217b`, `20261217c`, pak `20261218a–e` 2× bez chyby.
+Celkem **440 OK / 0 FAIL** (376 + 64 nových); bez `20261218*` zůstává 376 OK.
+- T600–T625b slevy: procento z každé splátky, pevná částka a poukaz postupně od první splátky (i přes více splátek, splátka 0 Kč), roční platba navíc k roční slevě, karta 1–15 Kč → 15 Kč, Slevomat (kód i poukaz) odmítnut, vypršelý / vyčerpaný / ještě neplatný kód a použitý poukaz s přesným důvodem, dva procentní kódy, použití kódu zapsané až zaplacením a jen jednou, poukaz uplatněný mezitím jinde → upozornění obsluze, obnovení za plnou cenu, vyšší tarif (zbývající sleva zaniká), odstoupení, aktivace zdarma, ruční založení a ruční zápis platby se slevou — OK
+- T640–T648 zrušení: nabídka hlásí podporu, cizí / nepřihlášený odmítnut, zrušení uzavře objednávku i VS, opakované volání nic nerozbije, hned jde koupit znovu, rozjetá platba kartou / zachycená krypto platba → `payment_in_progress`, zaplacená → `already_paid`, poukaz zůstává volný, pozdní platba po zrušení předplatné obnoví (nebo jde k vrácení, když zákazník mezitím má jiné) — OK
+
+## Dodatek 2026-12-17 (7) — přesun do migrací (`20261217d`, `20261217e`, `20261218a–e`; schváleno majitelem 2026-12-17)
+Čerstvá kopie `mg_live_d` + všech 61 souborů `supabase/migrations/2026121[5-8]*` v pořadí `LC_ALL=C sort` bez chyby, sedm nových souborů podruhé bez chyby (jen NOTICE „already exists“).
+`test_run.sh` **440 OK / 0 FAIL**. `crypto_upsert_rates`: dva ze čtyř zdrojů ve shodě → uloženo; rozptyl nad 5 %, kurz mimo rozpětí zdrojů, jediný zdroj bez čerstvého kurzu → neuloženo.
+`20261217e`: místní kopie nemá řádek `app_settings.site.policies` → jen NOTICE (účinek jde ověřit až na živé DB; mění se jen při shodě md5).
+Seznam `odmitnuti_kody.json` přegenerován (170 funkcí, 363 odmítnutí, 140 kódů); kontroly pokrytí: web 0 bez textu (8 jazyků), Velín 146 / 146, Deno 7 / 7.

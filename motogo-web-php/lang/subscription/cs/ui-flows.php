@@ -14,7 +14,7 @@ return [
     'sub.ui.buy_already' => 'Předplatné {plan} už máte.',
     'sub.ui.buy_pending_note' => 'Máte rozpracovanou objednávku předplatného. Novou objednávkou ji nahradíte.',
     'sub.ui.pc_title' => 'Shrnutí před uzavřením smlouvy',
-    'sub.ui.pc_plan' => 'Tarif {plan}: výpůjčka až na {days}, pauza mezi výpůjčkami {pause}, nejvýš {future} budoucí rezervace, {branches}, přistavení za {km}/km.',
+    'sub.ui.pc_plan' => 'Tarif {plan}: výpůjčka až na {days}, pauza mezi výpůjčkami {pause}, najednou až {future_l}, {branches}, přistavení za {km}/km.',
     'sub.ui.pc_price_annual' => 'Cena {price} za {months} měsíců předem (sleva {pct} %, ušetříte {saving}).',
     'sub.ui.pc_price_monthly' => 'Cena {price} měsíčně, {months} splátek (celkem {total}), strhávané z karty.',
     'sub.ui.pc_period' => 'Předplatné platí {months} měsíců, do {end}.',

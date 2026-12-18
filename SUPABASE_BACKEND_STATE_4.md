@@ -5,6 +5,12 @@
 
 ## 5. TRIGGERY
 
+### Sjednocení plateb (2026-12-19, `20261219a–k` (10 souborů: a, b, c, d, e, f, g, h, i, k; schváleno majitelem 2026-12-18, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16 nad kopií živého schématu s `20261215*`–`20261218*`: každý soubor 2× bez chyby, zkoušky `zkouska_20261219.sql` 74 OK / 0 FAIL, zkoušky předplatného 439 OK))
+- **`trg_zzx_pay_hold_guard`** — `BEFORE INSERT OR UPDATE ON bookings`, funkce `_guard_pay_hold_until()`: `pay_hold_until` smí zapsat jen server (service_role / bez JWT / admin); zákaznický JWT změnu vrátí na původní hodnotu.
+
+### Předplatné — slevové kódy při koupi, zrušení objednávky; krypto kurzy (2026-12-17 / 2026-12-18, `20261217d`, `20261217e`, `20261218a–e`; schváleno majitelem 2026-12-17, APLIKUJE AUTO-DEPLOY po merge)
+Žádný nový ani změněný trigger. Sloupce `subscriptions.discount_*` zapisují jen serverové funkce (tabulka nemá pro zákazníka ani obsluhu právo zápisu); `trg_zzy_subscription_guard` na `bookings` beze změny.
+
 ### SOS — zrušení odvozu na náhradní rezervaci (2026-12-17, `20261215b8c_sos_return_fee_refund_idempotent.sql`, APLIKUJE AUTO-DEPLOY po merge)
 | Trigger | Tabulka | Kdy | Funkce |
 |---|---|---|---|
@@ -156,7 +162,7 @@ Beze změny definic. Doplnit k poznámce o stopách v `debug_log` (source `trg_b
 | `trg_sync_invoice_to_documents` | invoices (INSERT) | sync_invoice_to_documents() |
 | `trg_sync_invoice_pdf_update` | invoices (UPDATE pdf_path) | sync_invoice_pdf_update() |
 | `trg_cap_refund_to_paid` | invoices (BEFORE INSERT) | **NEW 2026-05-10** — `_cap_refund_to_paid()` pojistka, že žádný credit_note dobropis nepřekročí `bookings.total_price`. Doplňuje Stripe-side clamp v `process-refund` edge fn pro UI/účetní stranu. |
-| `trg_sync_generated_doc_to_documents` | generated_documents (INSERT) | sync_generated_doc_to_documents() |
+| `trg_sync_generated_doc_to_documents` | generated_documents (INSERT) | sync_generated_doc_to_documents() **2026-12-17 (`20261217c_sub_contract_documents_name.sql`):** název souboru v `documents` podle šablony — `subscription_contract*` → „Smlouva o předplatném.pdf“, `subscription_amendment` → „Dodatek ke smlouvě o předplatném.pdf“, `gear_rental_contract` → „Smlouva o nájmu výbavy.pdf“ (dřív vše „Smlouva o pronájmu.pdf“); typ zůstává `contract`; migrace opravila i názvy už vzniklých řádků. |
 | `trg_activate_on_handover_protocol_doc` | generated_documents (AFTER INSERT) | **NEW 2026-07-24 (`20260724_activate_on_handover_protocol_doc.sql`)** — `_activate_on_handover_protocol_doc()`. Vznikne-li elektronický PŘEDÁVACÍ protokol (`filled_data->>'_doc_type'='handover_protocol'`) na **obslužné** pobočce (motorcycles→branches.type), nastaví rezervaci `handover_protocol_filled_at` PŘÍMO (projde strážcem `trg_gate_obsluzna_activation`) a zaplacenou `reserved` překlopí na `active` (+`picked_up_at`). Sjednocuje aktivaci napříč VŠEMI cestami podpisu protokolu (Odbavit / Výměna / karta Doklady) — dřív karta Doklady rezervaci neaktivovala. Idempotentní (COALESCE), nepřepisuje completed/cancelled, netýká se damage/contract/vop/gdpr ani samoobslužné (kód v appce) / svozu. SECURITY DEFINER, `SET search_path=public`. |
 | `trg_sync_moto_day_prices` | moto_day_prices (INSERT/UPDATE) | sync_moto_day_prices_to_motorcycles() |
 | `trg_generate_final_invoice` | bookings (AFTER UPDATE OF status, WHEN active→completed) | generate_final_invoice_on_complete() — SECURITY DEFINER, EXCEPTION safe. **UPDATE 2026-11-12 (`20261112a01_card_rounding.sql`, D1):** KF má samostatný řádek dorovnání na minimální platbu kartou 15 Kč (+) / odpuštěné částky do 1 Kč (−) z `bookings.card_rounding` (je součástí `total_price`, pronájem se počítá bez něj → součet KF sedí na stržené částky); gear větev z `20261023db` beze změny. |

@@ -5,6 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../../core/router.dart' show MotoGoBackNav, Routes;
+import '../../core/v2/icons/mg_icon.dart';
+import 'sub_info_blocks.dart';
+import 'sub_pending.dart' show SubCancelPendingButton;
+import 'sub_plan_card.dart';
+import 'sub_premium.dart';
+import 'sub_terms_text.dart';
 import 'sub_ui.dart';
 import 'subscription_models.dart';
 import 'subscription_provider.dart';
@@ -17,12 +23,19 @@ class SubCheckoutArgs {
   const SubCheckoutArgs(this.plan, this.billing);
 }
 
-/// Počet častých dotazů (`subFaqQ1..`, `subFaqA1..`).
-const kSubFaqCount = 8;
+/// „{n} dní“ ve správném tvaru (délka výpůjčky, pauza — čísla z Velína).
+String subDaysLabel(AppTranslations tr, int n) => '$n ${tr.daysWord(n)}';
 
-/// Nabídka MotoGo24 Předplatné (P3 §2, P7 §4–5): tarify s přepínačem
-/// Měsíčně / Ročně, parametry tarifů, jak funguje pauza, co je dobré
-/// vědět, časté dotazy. Ceny VÝHRADNĚ ze serveru (`get_subscription_offer`).
+/// Přistavení tarifu: základní poplatek (je-li v tarifu) + sazba za km.
+String subDeliveryLabel(AppTranslations tr, SubPlan p) => p.deliveryBaseFee == null
+    ? tr.trArgs('subKmRate', {'rate': p.deliveryKmRate})
+    : tr.trArgs('subKmRateFee', {'fee': Money.czk(p.deliveryBaseFee!), 'rate': p.deliveryKmRate});
+
+/// Nabídka MotoGo24 Předplatné (P3 §2, P7 §4–5; prémiový vzhled 2026-12-17):
+/// tmavá hlavička s cenou „od“, přepínač Měsíčně / Ročně, karty tarifů
+/// k výběru (doporučený STANDARD), srovnání tarifů, co předplatné umí /
+/// na co si dát pozor, jak to funguje, pauza a časté dotazy; dole pevné
+/// „Vybrat {tarif}“. Ceny a čísla VÝHRADNĚ ze serveru (`get_subscription_offer`).
 class SubscriptionOfferScreen extends ConsumerStatefulWidget {
   const SubscriptionOfferScreen({super.key});
 
@@ -30,8 +43,30 @@ class SubscriptionOfferScreen extends ConsumerStatefulWidget {
   ConsumerState<SubscriptionOfferScreen> createState() => _OfferState();
 }
 
+/// Doporučený tarif (štítek, předvýběr).
+const kSubRecommendedPlan = 'standard';
+
 class _OfferState extends ConsumerState<SubscriptionOfferScreen> {
   String _billing = 'monthly';
+  String? _picked;
+
+  @override
+  void initState() {
+    super.initState();
+    subRefreshOffer(ref, () => mounted);
+  }
+
+  /// Vybraný tarif: klepnutý, jinak doporučený, jinak první dostupný.
+  SubPlan? _selected(SubOffer o) {
+    final open = [for (final p in o.plans) if (!p.soldOut) p];
+    if (open.isEmpty) return null;
+    for (final c in [_picked, kSubRecommendedPlan]) {
+      for (final p in open) {
+        if (p.code == c) return p;
+      }
+    }
+    return open.first;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,14 +81,18 @@ class _OfferState extends ConsumerState<SubscriptionOfferScreen> {
       await ref.read(subscriptionOfferProvider.future);
     }
 
+    final terms = offer ?? SubOffer.lastLoaded ?? SubOffer.empty;
+    final from = terms.plans.where((p) => !p.soldOut).map((p) => p.monthlyPrice).fold<num?>(null, (a, b) => a == null || b < a ? b : a);
     final children = <Widget>[
-      SubCard(
-        highlight: true,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SubText.big(tr.tr('subOfferTitle')),
-          const SizedBox(height: 6),
-          SubText(tr.tr('subOfferLead')),
-        ]),
+      SubHero(
+        title: tr.tr('subOfferTitle'),
+        lead: tr.tr('subOfferLead'),
+        priceFrom: from == null || !(offer?.salesOpen ?? false) ? null : tr.trArgs('subFromPrice', {'price': Money.czk(from)}),
+        perks: [
+          (tr.tr('subParamGear'), tr.tr('subGearIncluded')),
+          if (terms.freeCancel) (tr.tr('subParamCancel'), tr.tr('subCancelFree')),
+          (tr.tr('subInEveryPlan'), tr.tr('subIKm').replaceAll(RegExp(r'\.$'), '')),
+        ],
       ),
       if (mine.has)
         SubCard(
@@ -62,9 +101,18 @@ class _OfferState extends ConsumerState<SubscriptionOfferScreen> {
             SubText.title(tr.trArgs('subOfferMine', {'plan': mine.planName})),
             const SizedBox(height: 10),
             SubSecondaryButton(label: tr.tr('subManageTitle'), onTap: () => context.push(kSubManageRoute)),
+            // Rozpracovaná objednávka jde zrušit i odtud (spec §5).
+            if (mine.isPending && mine.canCancelPending) ...[
+              const SizedBox(height: 8),
+              SubCancelPendingButton(s: mine),
+            ],
           ]),
         ),
     ];
+    // Čekající (nezaplacené) předplatné nákup neblokuje — nová objednávka ho
+    // na serveru nahradí (žádná slepá ulička).
+    final canPick = offer != null && offer.salesOpen && !(mine.has && !mine.isPending);
+    final sel = offer == null ? null : _selected(offer);
     if (offer == null) {
       children.add(offerA.isLoading
           ? const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
@@ -88,100 +136,56 @@ class _OfferState extends ConsumerState<SubscriptionOfferScreen> {
         onChanged: (v) => setState(() => _billing = v),
       ));
       for (final p in offer.plans) {
-        children.add(_PlanCard(
+        children.add(SubPlanCard(
           plan: p,
           billing: _billing,
-          highlight: p.code == 'standard',
-          // Čekající (nezaplacené) předplatné nákup neblokuje — nová
-          // objednávka ho na serveru nahradí (žádná slepá ulička).
-          freeCancel: offer.freeCancel,
-          onPick: p.soldOut || (mine.has && !mine.isPending)
-              ? null
-              : () => context.push(kSubCheckoutRoute, extra: SubCheckoutArgs(p.code, _billing)),
+          selected: p.code == sel?.code,
+          recommended: p.code == kSubRecommendedPlan,
+          onSelect: () => setState(() => _picked = p.code),
+        ));
+      }
+      if (offer.plans.length > 1) {
+        children.add(SubAccordion(
+          key: const ValueKey('sub-offer-compare'),
+          title: tr.tr('subCompareTitle'),
+          icon: MgIcons.list,
+          initiallyExpanded: true,
+          child: SubCompareTable(plans: offer.plans, recommended: kSubRecommendedPlan),
         ));
       }
     }
+    final a = subTermArgs(offer: terms, and: tr.tr('subListAnd'), daysWord: tr.daysWord);
+    Widget lines(List<String> l) => SubCheckList(lines: l);
     children.addAll([
-      _Fold(title: tr.tr('subHowTitle'), lines: [tr.tr('subHow1'), tr.tr('subHow2'), tr.tr('subHow3')]),
-      _Fold(title: tr.tr('subPauseTitle'), lines: [tr.tr('subPauseText')]),
-      _Fold(title: tr.tr('subGoodTitle'), lines: [
-        tr.tr('subGood1'),
-        tr.tr('subGood2'),
-        tr.tr('subGood3'),
-        tr.tr('subGood4'),
-        if (offer?.freeCancel ?? true) tr.tr('subFreeCancelText'),
-      ]),
-      _Fold(
-        title: tr.tr('subFaqTitle'),
-        lines: [for (var i = 1; i <= kSubFaqCount; i++) '${tr.tr('subFaqQ$i')}\n${tr.tr('subFaqA$i')}'],
-      ),
+      SubInfoBlocks(offer: terms),
+      SubAccordion(
+          title: tr.tr('subHowTitle'),
+          icon: MgIcons.moto,
+          child: lines([tr.tr('subHow1'), tr.tr('subHow2'), tr.tr('subHow3')])),
+      SubAccordion(
+          title: tr.tr('subPauseTitle'),
+          icon: MgIcons.pause,
+          child: lines([tr.tr('subPauseText'), tr.trArgs('subPauseLate', a)])),
     ]);
-    return SubScaffold(title: tr.tr('subOfferTitle'), onBack: back, onRefresh: refresh, children: children);
-  }
-}
-
-class _PlanCard extends StatelessWidget {
-  final SubPlan plan;
-  final String billing;
-  final bool highlight;
-  final VoidCallback? onPick;
-  final bool freeCancel;
-  const _PlanCard(
-      {required this.plan, required this.billing, required this.highlight, required this.onPick, this.freeCancel = true});
-
-  @override
-  Widget build(BuildContext context) {
-    final tr = t(context);
-    final annual = billing == 'annual';
-    final branches = plan.staffedBranches ? tr.tr('subBranchesStaffed') : tr.tr('subBranchesAll');
-    return SubCard(
-      key: ValueKey('sub-plan-${plan.code}'),
-      highlight: highlight,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SubText.title(plan.nameFor(tr.lang)),
-        const SizedBox(height: 4),
-        SubText.big(annual
-            ? tr.trArgs('subPerYear', {'price': Money.czk(plan.annualPrice)})
-            : tr.trArgs('subPerMonth', {'price': Money.czk(plan.monthlyPrice)})),
-        if (annual && plan.annualSaving > 0)
-          SubText.meta(tr.trArgs('subAnnualSaving', {'price': Money.czk(plan.annualSaving)})),
-        const SizedBox(height: 8),
-        SubRow(tr.tr('subParamMaxDays'), tr.trArgs('subDaysN', {'n': plan.maxRentalDays})),
-        SubRow(tr.tr('subParamPause'), tr.trArgs('subDaysN', {'n': plan.pauseDays})),
-        SubRow(tr.tr('subParamFuture'), '${plan.maxFutureBookings}'),
-        SubRow(tr.tr('subParamBranches'), branches),
-        SubRow(tr.tr('subParamDelivery'), tr.trArgs('subKmRate', {'rate': plan.deliveryKmRate})),
-        SubRow(tr.tr('subParamGear'), tr.tr('subGearIncluded')),
-        if (freeCancel) SubRow(tr.tr('subParamCancel'), tr.tr('subCancelFree')),
-        const SizedBox(height: 10),
-        if (plan.soldOut)
-          SubText.meta(tr.tr('subSoldOut'))
-        else if (onPick != null)
-          SubPrimaryButton(label: tr.trArgs('subPickPlan', {'plan': plan.nameFor(tr.lang)}), onTap: onPick),
-      ]),
+    final price = sel == null
+        ? null
+        : _billing == 'annual'
+            ? tr.trArgs('subPerYear', {'price': Money.czk(sel.annualPrice)})
+            : tr.trArgs('subPerMonth', {'price': Money.czk(sel.monthlyPrice)});
+    return SubScaffold(
+      title: tr.tr('subOfferTitle'),
+      onBack: back,
+      onRefresh: refresh,
+      dock: canPick && sel != null
+          ? SubPrimaryButton(
+              key: const ValueKey('sub-offer-pick'),
+              label: tr.trArgs('subPickPlan', {'plan': sel.nameFor(tr.lang)}),
+              price: price,
+              onDark: true,
+              onTap: () => context.push(kSubCheckoutRoute, extra: SubCheckoutArgs(sel.code, _billing)),
+            )
+          : null,
+      children: children,
     );
   }
-}
-
-/// Rozbalovací blok textů (stejný v obou vzhledech, karta dle vzhledu).
-class _Fold extends StatelessWidget {
-  final String title;
-  final List<String> lines;
-  const _Fold({required this.title, required this.lines});
-
-  @override
-  Widget build(BuildContext context) => SubCard(
-        child: Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.only(bottom: 8),
-            title: SubText.title(title),
-            children: [
-              for (final l in lines)
-                Padding(padding: const EdgeInsets.only(top: 8), child: Align(alignment: Alignment.centerLeft, child: SubText(l))),
-            ],
-          ),
-        ),
-      );
 }

@@ -7,7 +7,7 @@ const Map<String, Map<String, String>> translationsExt71SubDeA = {
     'subHow_sub_pause': 'Wähle einen Termin ab {date} oder fahre zum regulären Preis fort.',
     'subWhy_sub_pause_between': 'Zwischen Abo-Mieten muss eine Pause von mindestens {pause} Tagen liegen. Frühester Termin: {next}.',
     'subHow_sub_pause_between': 'Verschiebe den Termin auf {next} oder später oder fahre zum regulären Preis fort.',
-    'subWhy_sub_max_future': 'Du hast bereits die maximale Anzahl künftiger Abo-Mieten geplant.',
+    'subWhy_sub_max_future': 'Du hast bereits die maximale Anzahl bevorstehender Abo-Reservierungen.',
     'subHow_sub_max_future': 'Eine weitere kannst du anlegen, sobald eine abgeschlossen ist, oder storniere eine unter Reservierungen. Diese kannst du auch zum regulären Preis buchen.',
     'subWhy_sub_too_long': 'Dein Tarif erlaubt eine Miete von höchstens {max} Tagen.',
     'subHow_sub_too_long': 'Kürze auf {max} Tage, zahle die Zusatztage zum regulären Preis nach oder wechsle in einen höheren Tarif.',
@@ -115,7 +115,7 @@ const Map<String, Map<String, String>> translationsExt71SubDeA = {
     'subAnnualSaving': 'Du sparst {price} gegenüber monatlicher Zahlung',
     'subParamMaxDays': 'Miete bis zu',
     'subParamPause': 'Pause zwischen Mieten',
-    'subParamFuture': 'Künftige Mieten gleichzeitig',
+    'subParamFuture': 'Bevorstehende Reservierungen gleichzeitig',
     'subParamBranches': 'Filialen',
   },
 };

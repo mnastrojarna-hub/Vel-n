@@ -14,7 +14,7 @@ return [
     'sub.ui.buy_already' => 'U hebt al het abonnement {plan}.',
     'sub.ui.buy_pending_note' => 'U hebt een onafgeronde abonnementsbestelling. Een nieuwe bestelling vervangt die.',
     'sub.ui.pc_title' => 'Samenvatting vóór het sluiten van het contract',
-    'sub.ui.pc_plan' => 'Abonnement {plan}: huur tot {days}, pauze tussen huurperiodes {pause}, maximaal {future} toekomstige reserveringen, {branches}, bezorging voor {km}/km.',
+    'sub.ui.pc_plan' => 'Abonnement {plan}: huur tot {days}, pauze tussen huurperiodes {pause}, tot {future_l} tegelijk, {branches}, bezorging voor {km}/km.',
     'sub.ui.pc_price_annual' => 'Prijs {price} voor {months} maanden vooruit ({pct} % korting, u bespaart {saving}).',
     'sub.ui.pc_price_monthly' => 'Prijs {price} per maand, {months} termijnen (totaal {total}), afgeschreven van uw kaart.',
     'sub.ui.pc_period' => 'Het abonnement geldt {months} maanden, tot {end}.',

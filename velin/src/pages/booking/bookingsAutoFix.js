@@ -18,6 +18,11 @@ function _once(key, fn) {
 export async function autoCancelStale() { return _once('cancel', _autoCancelStale) }
 async function _autoCancelStale() {
   try {
+    // Sjednocení plateb (SQL 20261219a/c): s nasazenou jednotnou lhůtou ruší nezaplacené rezervace VÝHRADNĚ
+    // server (auto_cancel_expired_pending respektuje vyžádané okno appky i zvolený QR). Velín by je jinak
+    // rušil dřív (appka po 10 min, web 4 h od vytvoření) — proto tu nic nedělá. Bez SQL dnešní chování.
+    const caps = await supabase.rpc('get_payment_capabilities', { p_source: 'web' })
+    if (!caps.error && caps.data && caps.data.hold) return
     const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString()
     const fourHoursAgo = new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString()
 

@@ -79,7 +79,9 @@ async function cardUpgrade(ctx: Ctx, s: Row, st: Row, plan: string, q: Row): Pro
     // klíč na pokus (minuta): dvojklik nevytvoří dva doklady, pozdější pokus není starou odpovědí
     const key = `sub-upg-${s.id}-${plan}-${cents}-${Math.floor(Date.now() / 60000)}`
     const draft = await api.invoices.create({ customer, subscription: subId, auto_advance: false, collection_method: 'charge_automatically',
-      pending_invoice_items_behavior: 'exclude', description: `MotoGo24 Předplatné ${String(s.number || '')} — přechod na tarif ${String(q.plan_name || plan)}`,
+      pending_invoice_items_behavior: 'exclude',
+      ...(Number(q.discount_lost || 0) > 0 ? { discounts: '' } : {}),     // doplatek jde z běžných cen — kupón splátky se na něj nesmí použít
+      description: `MotoGo24 Předplatné ${String(s.number || '')} — přechod na tarif ${String(q.plan_name || plan)}`,
       metadata: { mg_upgrade: plan, mg_sub_id: String(s.id), mg_amount: String(amount) } }, { idempotencyKey: key + '-inv' })
     try {
       await api.invoiceItems.create({ customer, invoice: draft.id, amount: cents, currency: 'czk',

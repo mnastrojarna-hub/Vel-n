@@ -23,6 +23,7 @@
  *   }
  */
 
+import { SUPPORT_HOURS_EN } from '../_shared/agent-knowledge/contact-hours.ts'
 import { subscriberDeliveryAfterCreate, subscriptionFaq } from '../_shared/subscription/public-info.ts'
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -394,7 +395,7 @@ async function readResource(uri: string): Promise<{ uri: string; mimeType: strin
     return {
       uri, mimeType: 'text/markdown',
       text: factsMarkdown('MotoGo24 — motorcycle rental, Czech Republic (Vysočina)', facts)
-        + `\nContact: +420 774 256 271 (Mon–Fri 8:00–17:00) · info@motogo24.cz · Mezná 9, 393 01 Pelhřimov, CZ\nWeb: https://www.motogo24.cz (cs) · ${siteUrl('en', '/')} (en, de, es, fr, nl, pl, uk via ?lang=)\n`,
+        + `\nContact: +420 774 256 271 (general enquiries ${SUPPORT_HOURS_EN}; SOS line 24/7) · info@motogo24.cz · Mezná 9, 393 01 Pelhřimov, CZ\nWeb: https://www.motogo24.cz (cs) · ${siteUrl('en', '/')} (en, de, es, fr, nl, pl, uk via ?lang=)\n`,
     }
   }
   if (uri === 'motogo://motorcycles') {

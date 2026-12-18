@@ -14,7 +14,7 @@ return [
     'sub.ui.buy_already' => 'Ya tienes la suscripción {plan}.',
     'sub.ui.buy_pending_note' => 'Tienes un pedido de suscripción sin terminar. Un nuevo pedido lo sustituirá.',
     'sub.ui.pc_title' => 'Resumen antes de celebrar el contrato',
-    'sub.ui.pc_plan' => 'Plan {plan}: alquiler de hasta {days}, pausa entre alquileres de {pause}, como máximo {future} reservas futuras, {branches}, entrega a {km}/km.',
+    'sub.ui.pc_plan' => 'Plan {plan}: alquiler de hasta {days}, pausa entre alquileres de {pause}, hasta {future_l} a la vez, {branches}, entrega a {km}/km.',
     'sub.ui.pc_price_annual' => 'Precio {price} por {months} meses por adelantado ({pct} % de descuento, ahorras {saving}).',
     'sub.ui.pc_price_monthly' => 'Precio {price} al mes, {months} cuotas (total {total}), cargadas en tu tarjeta.',
     'sub.ui.pc_period' => 'La suscripción es válida {months} meses, hasta el {end}.',

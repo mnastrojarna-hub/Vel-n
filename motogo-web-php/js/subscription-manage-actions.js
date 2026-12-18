@@ -15,7 +15,7 @@
   }
   function btn(act, label, cls) { return '<button type="button" class="btn ' + (cls || 'btngreen-small') + '" data-a="' + act + '">' + esc(label) + '</button>'; }
   function planOpts(list, sel) {
-    return list.map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === sel ? ' selected' : '') + '>' + esc(p.name) + ' · ' + esc(S.money(p.monthly_price)) + ' ' + esc(S.t('per_month')) + '</option>'; }).join('');
+    return list.map(function (p) { return '<option value="' + esc(p.code) + '"' + (p.code === sel ? ' selected' : '') + '>' + esc(S.planName(p)) + ' · ' + esc(S.money(p.monthly_price)) + ' ' + esc(S.t('per_month')) + '</option>'; }).join('');
   }
   function nextPrice(m, offer) {
     var pm = Number(m.next_price_monthly || m.monthly_price) || 0, months = (offer && offer.period_months) || 12, pct = Number(offer && offer.annual_discount_pct) || 0;
@@ -141,6 +141,7 @@
           if (!r.ok || !x.success) { p.innerHTML = S.refusalHtml(r.missing ? { error: 'unavailable' } : x, 'manage'); S.bindActs(p, x, { back: function () { p.innerHTML = ''; }, retry: function () { b.click(); } }); return; }
           /* exact:false (předplatné na kartě): částka je odhad, skutečnou určí server až při platbě — bez počtu dní */
           var txt = S.t(x.exact === false ? 'a_up_quote_est' : 'a_up_quote', { plan: x.plan_name, price: S.money(x.amount), days: S.days(x.days_left), monthly: S.money(x.monthly_price) });
+          if (Number(x.discount_lost) > 0 && S.T.dc_up_lost != null) txt += ' ' + S.t('dc_up_lost', { price: S.money(x.discount_lost) });
           oneOff(sec, { action: 'upgrade', plan: plan }, b, txt);
         });
       }

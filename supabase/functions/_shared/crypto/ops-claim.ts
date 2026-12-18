@@ -79,7 +79,7 @@ export async function notifyRateWarnings(sb: Sb, env: OpsEnv, warnings: string[]
      <p style="margin:0 0 12px;color:#374151;font-size:14px">Zdroje kurzů se rozcházejí nebo vrátily hodnotu mimo rozumné pásmo. Kurz se proto
      nepřevzal; dokud se zdroje nesrovnají, zákazníkům se platba touto mincí nenabídne (starý kurz přestane platit po 15 minutách).</p>
      <ul style="margin:0 0 12px;padding-left:18px;color:#0f1a14;font-size:13px">${warnings.slice(0, 12).map((w) => `<li>${w}</li>`).join('')}</ul>
-     <p style="margin:0;color:#6b7280;font-size:12px">Velín → Finance → Krypto. Pokud to trvá déle, ověřte kurzy na coingecko.com a coinpaprika.com.</p>`)
+     <p style="margin:0;color:#6b7280;font-size:12px">Velín → Finance → Krypto. Pokud to trvá déle, ověřte kurzy na coingecko.com, coinpaprika.com, coinbase.com a coinmate.io.</p>`)
   return true
 }
 

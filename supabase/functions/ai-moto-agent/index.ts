@@ -2,20 +2,25 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { TOOLS } from './tools-definitions.ts'
 import { executeTool } from './tools-executor.ts'
-import { loadAgentConfig, buildSystemPrompt, buildDateHeader, formatBookingContext, formatMultipleBookingsContext, SEASON_NOTE, APP_PAY_NOTE } from './booking-context.ts'
-import { BRANCH_GATE_RULES_CS, GATE_BRANCH_NOTE_CS, markBookingsGate, markGateBranches } from '../_shared/agent-knowledge/branch-gate.ts'
-import { normLang, webLinksBlock } from '../_shared/agent-knowledge/site-url.ts'
-import { customerLanguage, replyLanguageRule } from '../_shared/agent-knowledge/customer-language.ts'
+import { loadAgentConfig, formatBookingContext, formatMultipleBookingsContext } from './booking-context.ts'
+import { buildAppSystemBlocks } from './prompt-build.ts'
+import { bookingPayNote, ownSubscriptionNote } from './live-context.ts'
+import { loadCompany } from '../_shared/company.ts'
+import { appChannel, loadChannelFlags } from '../_shared/agent-knowledge/channel.ts'
+import { loadKnowledgeBase } from '../_shared/agent-knowledge/knowledge-base.ts'
+import { loadSubscriptionOffer, offerOpen } from '../_shared/agent-knowledge/live-tools-exec.ts'
+import { GATE_BRANCH_NOTE_CS, markBookingsGate, markGateBranches } from '../_shared/agent-knowledge/branch-gate.ts'
+import { normLang } from '../_shared/agent-knowledge/site-url.ts'
+import { customerLanguage } from '../_shared/agent-knowledge/customer-language.ts'
 import { agentMsg } from '../_shared/agent-knowledge/agent-messages.ts'
-import { LEGAL_SOURCE_RULES_CS, ownerFactsCs } from '../_shared/agent-knowledge/owner-facts.ts'
 import { branchModeCs } from '../_shared/agent-knowledge/branch-facts.ts'
 import { BOOKING_BRANCH_SELECT, customerBranchFallback, preferBookingBranch } from './customer-branch.ts'
-import { GEAR_RENTAL_RULES_CS } from '../_shared/agent-knowledge/gear-rental.ts'
 import { GEAR_BOOKING_COLS, isGearBooking, selectGearSafe } from '../_shared/agent-knowledge/gear-booking.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') || ''
+const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') || ''
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -29,7 +34,11 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
 
   try {
-    const { message, booking_id, conversation_history, images, lang, conversation_id, supports_images, supports_gear } = await req.json()
+    const body = await req.json()
+    const { message, booking_id, conversation_history, images, lang, conversation_id, supports_images } = body
+    // Kanál (nepovinné `platform` 'android'|'ios', `app_version`, `supports_gear`): starší appka je neposílá →
+    // source 'app', platforma neznámá a agent o věcech závislých na zařízení mluví obecně (bezpečné chování).
+    const channel = appChannel(body)
     // conversation_id (volitelné, UUID): appka jím může adresovat KONKRÉTNÍ vlákno logu.
     // Bez něj platí dosavadní heuristika „update poslední konverzace uživatele" — ta se
     // ale při dvou souběžných konverzacích slévá; appka by měla id začít posílat.
@@ -81,7 +90,6 @@ serve(async (req) => {
         suggest_sos: false,
       }), { headers: { ...CORS, 'Content-Type': 'application/json' } })
     }
-    const dynamicSystemPrompt = buildSystemPrompt(agentConfig)
     let maxTokens = Math.min(Math.max(Number(agentConfig?.max_tokens) || 2048, 1024), 8000)
 
     // -- Build messages from conversation history --
@@ -245,35 +253,26 @@ ${brLines.join('\n')}
       }
     } catch { /* snapshot je best-effort — pravidla + get_branches to jistí */ }
 
-    // Fotky: novější buildy appky umí přiložit fotky budíků (posílají supports_images=true)
-    // — agent o ně smí AKTIVNĚ požádat. Starší buildy tlačítko nemají, tam žádost o fotku
-    // zákazníka jen frustruje.
-    const photoRules = supports_images === true
-      ? `\n\n## FOTKY OD ZÁKAZNÍKA:
-Appka umí k zprávě přiložit až 3 fotky (tlačítko fotoaparátu v chatu). Když si nejsi jistý, kterou kontrolku zákazník vidí nebo jak přesně vypadá problém, AKTIVNĚ ho popros o fotku budíků / přístrojové desky — je to rychlejší a přesnější než slovní popis. Došlou fotku vyhodnoť: popiš, které kontrolky/údaje na ní vidíš, a jejich význam VŽDY ověř v návodu té konkrétní motorky (get_motorcycle_manual) — nikdy jen „od oka".`
-      : `\n\n## FOTKY OD ZÁKAZNÍKA:
-Tato verze appky přílohy NEUMÍ — o fotku NEŽÁDEJ, doptávej se slovně. Když fotka přesto přijde, vyhodnoť ji.`
-    // Provozní sezóna (info od provozovatele 2026-08-05) — statický fakt do promptu,
-    // aby agent na „do kterého měsíce v roce půjčovna funguje" neodpovídal
-    // „v naší databázi o sezóně nic není" (reálná konverzace v appce 05.08.).
-    // Přidává se v index.ts, takže platí pro config i FALLBACK prompt (text: SEASON_NOTE v booking-context.ts).
-    // Aplikace + platby (fakta provozovatele 2026-09-23). Incident: agent podle
-    // zastaralé FAQ tvrdil zákazníkovi na iPhonu „Apple Pay nepodporujeme"
-    // a „appka je jen pro Android". Stejně jako SEASON_NOTE platí pro config
-    // i FALLBACK prompt a má přednost před výsledky nástrojů (get_faq…) — text: APP_PAY_NOTE.
-    // Pobočka s vjezdovou branou (2026-10-04): tři kódy, postup, „kód schránky nikdy
-    // nesdělovat“, Mezná → Němčice nepřistavujeme — pro config i FALLBACK prompt.
-    // Závazná fakta provozovatele + „právní fakta jen z českého znění" + odkazy na web v jazyce
-    // zákazníka + pravidlo jazyka odpovědi (dřív „výchozí jazyk čeština", app jazyk se ignoroval).
-    // Výpůjčka výbavy bez motorky (2026-10-23): pravidla + zda TATO verze appky výpůjčku výbavy
-    // umí (posílá supports_gear=true) — starší appka gear rezervace nezobrazuje.
-    const gearAppNote = supports_gear === true
-      ? '\n- Tahle verze appky výpůjčku výbavy UMÍ: zákazník ji vidí v Rezervacích (detail, kódy, úpravy) a může ji v appce i objednat, když to get_gear_rental_offer povoluje (app_available=true); jinak se zatím objednává na webu (order_url) a objednání bude brzy i v aplikaci — netvrď, že v appce už objednat jde.'
-      : '\n- Tahle verze appky výpůjčku výbavy zatím NEZOBRAZUJE — výpůjčku výbavy zákazník objedná (order_url), vidí a upravuje na webu (Upravit rezervaci, odkaz v ODKAZY NA WEB). Řekni, že bude brzy i v aplikaci; při app_available=true ji umí už nová verze appky → doporuč aktualizaci. Netvrď, že ji umí tahle verze.'
-    const systemPrompt = dynamicSystemPrompt + buildDateHeader() + photoRules + bookingContext + branchesContext + SEASON_NOTE + APP_PAY_NOTE + '\n\n## ' + BRANCH_GATE_RULES_CS
-      + '\n\n## ' + GEAR_RENTAL_RULES_CS + gearAppNote
-      + '\n\n## ' + ownerFactsCs() + '\n\n## ' + LEGAL_SOURCE_RULES_CS
-      + '\n\n## ' + webLinksBlock(custLang) + '\n\n' + replyLanguageRule(custLang, userLang)
+    // -- Živý stav kanálu (přepínače z Velína), provozovatel, znalostní báze, vlastní předplatné --
+    // Klient s JWT zákazníka: RPC vázané na auth.uid() (get_my_subscription, kontrola termínu, storno) a
+    // nabídka předplatného z pohledu zákazníka (tester ji vidí i při vypnutém přepínači).
+    const userSb = SUPABASE_ANON_KEY
+      ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } })
+      : null
+    const liveCtx = { sb: supabaseAdmin, ch: channel, lang: custLang, userSb, userId: user.id }
+    const [flags, company, kb, offer, ownSub, payNote] = await Promise.all([
+      loadChannelFlags(supabaseAdmin, channel.source),
+      loadCompany(supabaseAdmin).catch(() => null),
+      loadKnowledgeBase(supabaseAdmin, custLang).catch(() => ''),
+      loadSubscriptionOffer(liveCtx),
+      ownSubscriptionNote(supabaseAdmin, user.id),
+      bookingPayNote(supabaseAdmin, user.id),
+    ])
+    const systemBlocks = buildAppSystemBlocks({
+      config: agentConfig, channel, flags, subscriptionSalesOpen: offerOpen(offer), ownSubscriptionNote: ownSub,
+      company, kb, supportsImages: supports_images === true,
+      bookingContext: bookingContext + payNote, branchesContext, custLang, userLang,
+    })
 
     // -- Agentic loop --
     let finalText = ''
@@ -296,7 +295,7 @@ Tato verze appky přílohy NEUMÍ — o fotku NEŽÁDEJ, doptávej se slovně. K
             body: JSON.stringify({
               model: 'claude-sonnet-4-6',
               max_tokens: maxTokens,
-              system: systemPrompt,
+              system: systemBlocks,
               tools: TOOLS,
               messages: apiMessages,
             }),
@@ -353,7 +352,7 @@ Tato verze appky přílohy NEUMÍ — o fotku NEŽÁDEJ, doptávej se slovně. K
 
         for (const toolCall of toolCalls) {
           console.log(`ai-moto-agent: tool call [${i}] ${toolCall.name}`, JSON.stringify(toolCall.input))
-          const result = await executeTool(toolCall.name, toolCall.input || {}, supabaseAdmin, user.id, custLang)
+          const result = await executeTool(toolCall.name, toolCall.input || {}, supabaseAdmin, user.id, custLang, { ch: channel, userSb })
           toolResults.push({
             type: 'tool_result',
             tool_use_id: toolCall.id,

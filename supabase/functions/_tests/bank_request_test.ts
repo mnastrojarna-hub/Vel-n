@@ -42,7 +42,11 @@ Deno.test('texty požadavku na platbu: 8 jazyků, žádný prázdný text, lhůt
 Deno.test('platební údaje a QR (SPD) jdou z company_info; bez nastavení výchozí provozovatel; nikdy jiný IBAN než vypsaný účet', async () => {
   const d = await bankDetails(dbWith(undefined, company({ name: 'MotoGo24 s.r.o.', ico: '29909864', bank_account: '2303580494/2010', bank_iban: 'CZ8320100000002303580494', bank_name: 'Fio banka' })),
     { vs: '10000777', amount: 1062.5, message: 'MotoGo24 objednavka MG-1', expiresAt: '2026-12-08T09:00:00+00:00' })
-  eq(d, { vs: '10000777', amount: 1062.5, currency: 'czk', account: '2303580494/2010', iban: 'CZ8320100000002303580494', bank: 'Fio banka',
+  // 2026-12-19: nová pole pro appku (matice QR, příjemce, zpráva, čas serveru) — dnešní pole beze změny
+  const { qr, recipient, message, server_time, ...core } = d
+  eq([recipient, message, qr.length > 20 && qr.every((r) => r.length === qr.length && /^[01]+$/.test(r)), Number.isFinite(Date.parse(server_time))],
+    ['MotoGo24 s.r.o.', 'MotoGo24 objednavka MG-1', true, true])
+  eq(core, { vs: '10000777', amount: 1062.5, currency: 'czk', account: '2303580494/2010', iban: 'CZ8320100000002303580494', bank: 'Fio banka',
     spd: 'SPD*1.0*ACC:CZ8320100000002303580494*AM:1062.50*CC:CZK*X-VS:10000777*MSG:MotoGo24 objednavka MG-1',
     qr_url: 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=' + encodeURIComponent('SPD*1.0*ACC:CZ8320100000002303580494*AM:1062.50*CC:CZK*X-VS:10000777*MSG:MotoGo24 objednavka MG-1'),
     expires_at: '2026-12-08T09:00:00+00:00' })

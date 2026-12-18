@@ -17,6 +17,7 @@ extension _PaymentCrypto on _PaymentScreenState {
 
   Future<void> _startCryptoPayment(CryptoAsset asset) async {
     if (_processing || _expired || _completed) return;
+    if (!await _commitCompany() || !mounted) return;
     final locale = t(context).lang;
     _setProcessing(true);
     if (_isNewBooking) {
@@ -145,7 +146,12 @@ extension _PaymentCrypto on _PaymentScreenState {
   /// Síť platbu potvrdila. Úprava: server změnu zapsal sám (žádné
   /// `complete_extension`). Rezervace / e-shop: dokončení jako u karty, jen
   /// bez e-mailu a dokladů z appky (poslal je server).
-  Future<void> _onCryptoPaid(CryptoRequest req) async {
+  Future<void> _onCryptoPaid(CryptoRequest req) => _onServerPaid(
+      '${_ctx?.label ?? ''}: ${Money.czk(req.amountCzk)} (${req.amountText} ${req.info.ticker})');
+
+  /// Platbu potvrdil server (krypto / převod): dokončení bez e-mailu a
+  /// dokladů z appky; u úpravy změnu zapsal server sám.
+  Future<void> _onServerPaid(String paidLine) async {
     _cryptoPaid = true;
     if (_ctx?.flowType != PaymentFlowType.extension) {
       await _onPaymentSuccess();
@@ -159,7 +165,6 @@ extension _PaymentCrypto on _PaymentScreenState {
     ref.invalidate(reservationsProvider);
     if (bid != null) ref.invalidate(reservationByIdProvider(bid));
     final add = _isGearAdd ? gearAddItemOf(_ctx?.pendingEditChanges) : null;
-    final paidLine = '${_ctx?.label ?? ''}: ${Money.czk(req.amountCzk)} (${req.amountText} ${req.info.ticker})';
     ref.read(paymentContextProvider.notifier).state = null;
     _goResult(PaymentOutcome(
       title: tr.tr(add != null ? 'gearAddPaidDoneTitle' : 'paid'),
@@ -176,7 +181,7 @@ extension _PaymentCrypto on _PaymentScreenState {
   /// Zákazník odešel před zaplacením ([failed] = peníze přišly, ale cíl už
   /// nešel potvrdit → vratka v kryptoměně). Rezervace / objednávka dál čeká
   /// (drží ji krypto požadavek), stav uvidí v Rezervacích.
-  void _onCryptoEnded({required bool failed}) {
+  void _onCryptoEnded({required bool failed, bool bank = false}) {
     if (_completed) return;
     _completed = true;
     _countdownTimer?.cancel();
@@ -198,7 +203,10 @@ extension _PaymentCrypto on _PaymentScreenState {
       ));
       return;
     }
-    showMotoGoToast(context, icon: '⌛', title: tr.tr('cryptoAwaiting'), message: tr.tr('cryptoLaterToast'));
+    showMotoGoToast(context,
+        icon: '⌛',
+        title: tr.tr(bank ? 'bankAwaiting' : 'cryptoAwaiting'),
+        message: tr.tr(bank ? (shop ? 'bankLaterShop' : 'bankLaterToast') : 'cryptoLaterToast'));
     context.go(route);
   }
 }

@@ -4,6 +4,8 @@ import { adminNotice } from '../_shared/subscription/mail.ts'
 import { amendmentFor, contractFor, receiptFor } from '../_shared/subscription/docs.ts'
 import { chargeRenewal, nextPeriodPrice } from '../_shared/subscription/stripe.ts'
 import { stopAllStripeSubs } from '../_shared/subscription/stripe-sync.ts'
+import { discountLabel, instalment } from '../_shared/subscription/discount.ts'
+import { loadDiscountRow, syncDiscount } from '../_shared/subscription/discount-sync.ts'
 import { htmlToPdf, wrapDocument } from '../generate-document/render.ts'
 import { type Att, attemptOf, bankOrder, dunningDates, type H, lineOf, type Res, stripeSubs } from './ctx.ts'
 import { plans, switchRequest, syncAfterPayment } from './sync-events.ts'
@@ -13,7 +15,8 @@ const renderPdf = (html: string, title: string) => htmlToPdf(wrapDocument(html, 
 async function payment(h: H, kinds: string[]): Promise<Row | null> {
   try {
     const { data } = await h.sb.from('subscription_payments').select('id, kind, seq, amount, period_no, stripe_invoice_id, order_id, paid_at')
-      .eq('subscription_id', h.sub.id).eq('status', 'paid').in('kind', kinds).order('paid_at', { ascending: false }).limit(1)
+      .eq('subscription_id', h.sub.id).eq('status', 'paid').in('kind', kinds).gt('amount', 0)   // ne splátky za 0 Kč pokryté slevou
+      .order('paid_at', { ascending: false }).limit(1)
     return (data?.[0] as Row | undefined) ?? null
   } catch { return null }
 }
@@ -25,15 +28,18 @@ async function receiptAtt(h: H, p: Row | null): Promise<Att> {
 
 /** Smlouva jako příloha. Potvrzení koupě NIKDY neodchází bez smlouvy (P13 A6) → null = zkusit znovu. */
 async function contractAtt(h: H): Promise<Att | null> {
-  const c = await contractFor(h.sb, h.sub, h.profile, renderPdf)
+  const c = await contractFor(h.sb, h.sub, h.profile, renderPdf, h.cfg)
   return c ? [{ filename: `Smlouva-${h.sub.number}.${c.path.endsWith('.pdf') ? 'pdf' : 'html'}`, path: c.path }] : null
 }
 
-function confirmVars(h: H): Record<string, string> {
+/** `dr` = řádek se slevou z kódu / poukazu (jinak null): e-mail řekne, jaká sleva se uplatnila a kolik bude další splátka. */
+function confirmVars(h: H, dr: Row | null = null): Record<string, string> {
   const monthly = h.sub.billing === 'monthly'
+  const next = monthly ? lineOf(h, '_next_monthly', { next_payment_date: fmtDate(addDays(String(h.sub.paid_until || h.sub.starts_at), 1), h.lang),
+    ...(dr ? { price_monthly: fmtCzk(instalment(dr, Number(dr.installments_paid || 1) + 1).amount, h.lang) } : {}) }) : lineOf(h, '_paid_full')
+  const disc = dr ? lineOf(h, '_discount_line', { discount_codes: discountLabel(dr.discount_codes), discount_total: fmtCzk(dr.discount_total, h.lang) }) : ''
   return {
-    next_payment_line: monthly ? lineOf(h, '_next_monthly', { next_payment_date: fmtDate(addDays(String(h.sub.paid_until || h.sub.starts_at), 1), h.lang) })
-      : lineOf(h, '_paid_full'),
+    next_payment_line: [disc, next].filter(Boolean).join('<br>'),
     start_note: h.sub.usable_from && h.sub.usable_from !== h.sub.starts_at ? lineOf(h, '_start_later') : '',
   }
 }
@@ -42,7 +48,9 @@ export async function activated(h: H): Promise<Res> {
   const contract = await contractAtt(h)
   if (!contract) return { error: 'contract_failed' }
   const att = [...contract, ...(await receiptAtt(h, await payment(h, ['annual', 'installment'])))]
-  const res = await h.mail('subscription_confirmed', confirmVars(h), att)
+  const dr = await loadDiscountRow(h.sb, String(h.sub.id))
+  if (dr) await syncDiscount(h.sb, h.stripe, String(h.sub.id))     // pojistka k webhooku: kupón další splátky
+  const res = await h.mail('subscription_confirmed', confirmVars(h, dr), att)
   if (res !== 'ok') return res
   await adminNotice('Nové předplatné', [['Číslo', String(h.sub.number)], ['Tarif', String(h.sub.plan_name)],
     ['Platba', `${String(h.sub.billing)} / ${String(h.sub.pay_channel)}`], ['Zákazník', String(h.profile?.full_name || '')]])
@@ -72,6 +80,7 @@ export async function installment(h: H): Promise<Res> {
   if (!p) return 'ok'
   const s = await syncAfterPayment(h, 'installment', p)
   if (s !== 'ok') return s
+  await syncDiscount(h.sb, h.stripe, String(h.sub.id))     // sleva z kódu: kupón další splátky / konec slevy (nečinné bez kódu)
   return await h.mail('subscription_payment_receipt', { seq: String(p.seq ?? ''), amount: fmtCzk(p.amount, h.lang) }, await receiptAtt(h, p))
 }
 
@@ -174,10 +183,11 @@ export async function upgraded(h: H, e: Row): Promise<Res> {
   const p = await payment(h, ['upgrade'])
   const s = await syncAfterPayment(h, 'upgrade', p)
   if (s !== 'ok') return s
+  await syncDiscount(h.sb, h.stripe, String(h.sub.id))     // vyšší tarif slevu z kódu nepřenáší → ve Stripe ji smazat
   const att = p?.stripe_invoice_id ? await receiptAtt(h, p) : []
   // dodatek ke smlouvě (nový tarif, parametry, doplatek) — když se nevystaví, e-mail odejde bez něj
   const d = (e.data || {}) as Row
-  const am = p ? await amendmentFor(h.sb, h.sub, h.profile, p, String(d.from_name || d.from || ''), renderPdf) : null
+  const am = p ? await amendmentFor(h.sb, h.sub, h.profile, p, String(d.from_name || d.from || ''), renderPdf, h.cfg) : null
   if (am) att.unshift({ filename: `Dodatek-${h.sub.number}.${am.path.endsWith('.pdf') ? 'pdf' : 'html'}`, path: am.path })
   return await h.mail('subscription_upgraded', { amount: fmtCzk(((e.data || {}) as Row).amount ?? p?.amount ?? 0, h.lang) }, att)
 }

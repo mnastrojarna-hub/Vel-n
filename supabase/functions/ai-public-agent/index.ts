@@ -23,18 +23,17 @@
  *   { reply, tool_uses?: [...], booking_url?: string }
  */
 
+import { motoNameMatches } from '../_shared/agent-knowledge/text-match.ts'
 import { subscriberDeliveryAfterCreate, subscriptionPromptBlock } from '../_shared/subscription/public-info.ts'
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { readManual } from '../_shared/manual-reader.ts'
 import { getBundledManualText } from '../_shared/manual-texts/index.ts'
-import { type CompanyInfo, type FleetMoto, type BranchRow, motoDisplayName, formatFleetSnapshot, formatBranchesSnapshot } from '../_shared/agent-knowledge/snapshots.ts'
+import { type CompanyInfo, type FleetMoto, type BranchRow, motoDisplayName } from '../_shared/agent-knowledge/snapshots.ts'
 import { loadKnowledgeBase } from '../_shared/agent-knowledge/knowledge-base.ts'
-import { buildCompanyBrain, MOTO_KNOWLEDGE_TIPS } from '../_shared/agent-knowledge/company-brain.ts'
-import { HARD_RULES_CS } from '../_shared/agent-knowledge/hard-rules.ts'
 import { markGateBranches } from '../_shared/agent-knowledge/branch-gate.ts'
-import { canonicalPath, normLang, siteUrl, webLinksBlock } from '../_shared/agent-knowledge/site-url.ts'
-import { customerLanguage, LANG_NAME_CS } from '../_shared/agent-knowledge/customer-language.ts'
+import { normLang, siteUrl } from '../_shared/agent-knowledge/site-url.ts'
+import { customerLanguage } from '../_shared/agent-knowledge/customer-language.ts'
 import { agentMsg } from '../_shared/agent-knowledge/agent-messages.ts'
 import { getLegalDocument } from '../_shared/agent-knowledge/legal-docs.ts'
 import { getBranchesTool } from '../_shared/agent-knowledge/branch-facts.ts'
@@ -154,20 +153,12 @@ async function persistConversation(
 // ============================================================================
 // Velín config loader
 // ============================================================================
-type WebAgentConfig = {
-  persona_name?: string
-  system_prompt?: string
-  situations?: string[]
-  mustDo?: string[]
-  forbidden?: string[]
-  tone?: string
-  max_tokens?: number
-  enabled?: boolean
-  welcome_cs?: string
-  welcome_en?: string
-  welcome_de?: string
-  knowledge_extra?: string  // freetext z Velínu, inject do promptu (sezonní akce, novinky, dočasné info...)
-}
+import type { WebAgentConfig, PageContext } from './prompt.ts'
+import { buildWebSystemBlocks } from './system-blocks.ts'
+import { PUBLIC_TOOLS } from './tools-defs.ts'
+import { execLiveTool } from '../_shared/agent-knowledge/live-tools-exec.ts'
+import type { BookingAccess } from '../_shared/agent-knowledge/live-tools.ts'
+import { loadChannelFlags, WEB_CHANNEL } from '../_shared/agent-knowledge/channel.ts'
 
 
 async function loadConfig(): Promise<{ cfg: WebAgentConfig; company: CompanyInfo; fleet: FleetMoto[]; branches: BranchRow[] }> {
@@ -225,281 +216,6 @@ async function loadConfig(): Promise<{ cfg: WebAgentConfig; company: CompanyInfo
 // Tools
 // ============================================================================
 
-const PUBLIC_TOOLS = [
-  {
-    name: 'search_motorcycles',
-    description: 'Vyhledá motorky v MotoGo24 katalogu. Filtruj podle značky, modelu, kategorie, ŘP, výkonu, ceny nebo dostupnosti k danému datu. Když uživatel řekne "máš kawu/Kawasaki/BMW na pondělí" — ZAVOLEJ s `brand` a `available_on`, neinteroguj. **KOMPLETNÍ SPECS V ODPOVĚDI** (totožné s tím, co web zobrazuje na detailu motorky `/katalog/<id>`): id, name, brand, model, year, category, engine_cc (objem ccm), engine_type, power_kw, power_hp, torque_nm (točivý moment), weight_kg, seat_height_mm (výška sedla), top_speed_kmh (max. rychlost), fuel_tank_l (objem nádrže), fuel_consumption_l100km (spotřeba), fuel_type (Natural 95...), transmission (převodovka — text), drivetrain (chain/shaft/belt = řetěz/kardan/řemen), brake_type, has_abs, has_asc, seats_count (1 nebo 2), license (povinný ŘP), color, min_rental_days, max_rental_days, min_price_kc, ideal_usage (k čemu se hodí), description, features, suitable_for (komu je motorka vhodná), image_url, url (odkaz na detail). **Pro porovnání motorek (větší/menší/silnější/lehčí/dražší) používej VÝHRADNĚ tyto fieldy** — engine_cc, power_kw, weight_kg, seat_height_mm — nikdy ne modelové číslo v názvu. **Když je field null/prázdný**, v DB to chybí — NEIMPROVIZUJ, řekni „to v datech nemám" nebo „mrkni na detail [link]". **CENY V ODPOVĚDI:** `min_price_kc` = NEJLEVNĚJŠÍ den v týdnu pro orientaci; používej JEN když zákazník neuvedl termín. Pokud je v requestu `available_on` (jeden den) NEBO `available_from` + `available_to` (rozsah), result obsahuje navíc `requested_price_total_kc` (přesná cena za poptávaný termín), `requested_per_day` (rozpis po dnech) a u jednodenního dotazu `requested_price_kc_for_day` + `requested_weekday`. **TY POUŽIJ TUHLE PŘESNOU CENU**, ne `min_price_kc`. Když customer dostane „od 3367 Kč" místo „v neděli 3 667 Kč", je to pro něj matoucí a poškozující.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        brand: { type: 'string', description: 'Značka, např. "Kawasaki", "BMW", "Yamaha", "Honda", "KTM", "Husqvarna", "Ducati", "Suzuki", "Triumph". Case-insensitive substring match.' },
-        model_query: { type: 'string', description: 'Volnotextový dotaz na model (např. "Z 900", "MT-09", "S 1000", "Versys"). Použij kombinovaně s brand pro přesnost.' },
-        category: { type: 'string', enum: ['cestovni', 'naked', 'supermoto', 'detske', 'scootery', 'sportovni', 'chopper', 'ostatni'], description: 'Kategorie dle DB. Skútry = "scootery". Sportovní stroje = "sportovni", choppery = "chopper", nezařazené (např. vozík) = "ostatni".' },
-        license_group: { type: 'string', enum: ['AM', 'A1', 'A2', 'A', 'B', 'N'], description: 'Skupina ŘP zákazníka. Vyšší skupina zahrnuje nižší (A→A2/A1/AM). "B" = běžný autořidičák — tool pro něj vrací i stroje A1 s automatickou převodovkou (typicky skútr 125), které v ČR držitel B smí řídit; u takového kusu vrátí `license_note`, kterou zákazníkovi sděl. "N" = bez ŘP — stroje, na které řidičské oprávnění NENÍ potřeba: dětské motorky I terénní stroje (pitbike/cross) pro dospělé; jezdí se s nimi výhradně mimo veřejné komunikace. Na dotaz „bez řidičáku / do terénu / na pole / pitbike" zavolej s license_group="N".' },
-        kw_min: { type: 'number' }, kw_max: { type: 'number' },
-        price_max: { type: 'number', description: 'Max Kč/den' },
-        available_on: { type: 'string', description: 'Datum YYYY-MM-DD — vrátí jen motorky volné v tento den. Použij při dotazech "na pondělí", "na 3. května" atp.' },
-        available_from: { type: 'string', description: 'Spolu s available_to — rozsah YYYY-MM-DD pro celé období rezervace.' },
-        available_to: { type: 'string' },
-      },
-    },
-  },
-  {
-    name: 'get_availability',
-    description: 'Zkontroluje obsazené termíny pro konkrétní motorku. Vrací `today` (dnešní datum), `booked` (rezervace), `service_blocks` (plánované servisní odstávky s rozsahem `from`–`to` a příznakem `in_progress`) a `in_service_today`. Servisní blok blokuje motorku JEN ve svém rozsahu datumů — budoucí plánovaný servis NEZNAMENÁ, že je motorka v servisu teď. Použij PŘED kalkulací nebo rezervací a VŽDY, než o motorce tvrdíš, že je/bude v servisu.',
-    input_schema: {
-      type: 'object',
-      properties: { moto_id: { type: 'string' } },
-      required: ['moto_id'],
-    },
-  },
-  {
-    name: 'calculate_price',
-    description: 'Vypočítá přesnou cenu pronájmu pro motorku a termín z reálného denního ceníku. NEVYTVÁŘÍ rezervaci. S `pickup_time` od 12:00 a výpůjčkou 2+ dny odečte slevu 50 % na 1. den (`late_pickup_discount`).',
-    input_schema: {
-      type: 'object',
-      properties: {
-        moto_id: { type: 'string' },
-        start_date: { type: 'string', description: 'YYYY-MM-DD' },
-        end_date: { type: 'string', description: 'YYYY-MM-DD' },
-        promo_code: { type: 'string' },
-        pickup_time: { type: 'string', description: 'Volitelně čas vyzvednutí HH:MM — od 12:00 (a 2+ dny) sleva 50 % na 1. den.' },
-      },
-      required: ['moto_id', 'start_date', 'end_date'],
-    },
-  },
-  {
-    name: 'get_faq',
-    description: 'Vyhledá v interní FAQ (CMS) podle klíčového slova (kauce, pojištění, řidičák, zahraničí, storno...). Vrací jen reálná data z administrace — pokud není v CMS, vrátí prázdno a TY pak zákazníkovi přiznáš, že to nevíš a doporučíš kontakt.',
-    input_schema: {
-      type: 'object',
-      properties: { query: { type: 'string' } },
-    },
-  },
-  {
-    name: 'get_policies',
-    description: 'Vrátí oficiální podmínky půjčovny z CMS (storno, kauce, co je v ceně, cenu přistavení, foreign travel, dokumenty pro vyzvednutí, tankování, věkové limity skupin ŘP). VŽDY zavolej, než zákazníkovi sdělíš jakékoliv konkrétní procento storno-poplatku, výši kauce, cenu přistavení nebo platnost pojištění mimo EU. Pokud tool vrátí prázdno, NEUVÁDĚJ konkrétní čísla z hlavy — řekni "tohle ti přesně neporadím, ozvi se na info@motogo24.cz".',
-    input_schema: {
-      type: 'object',
-      properties: { topic: { type: 'string', description: 'Volitelně téma — cancellation, deposit, included, addons, delivery_pricing, foreign_travel, fuel, license_groups, documents, mileage, complaints, invoicing, late_return.' } },
-    },
-  },
-  {
-    name: 'get_legal_document',
-    description: 'Vrátí ZÁVAZNÉ ČESKÉ znění (pole `text`) oficiálních smluvních a právních dokumentů půjčovny ze šablon a webu + odkaz `url` v jazyce zákazníka (ověřený aktuální překlad jen v poli `translation`, je-li). Částky, odpovědnost, lhůty a čísla článků ber jen z českého `text`, zákazníkovi odpověz v jeho jazyce a řekni, že závazná je česká verze. Dokumenty: Všeobecné obchodní podmínky (VOP), nájemní/zápůjční smlouvu, předávací protokol, GDPR / zpracování osobních údajů a další dokumenty zveřejněné na webu. POUŽIJ VŽDY, když se zákazník ptá na konkrétní smluvní/právní detail, který není v get_policies/get_faq — např. jak se vyčísluje škoda a spoluúčast, odpovědnost za poškození, reklamace, zpracování osobních údajů, storno ujednání ve smlouvě, sankce. Bez parametru `document` vrátí seznam dostupných dokumentů (klíče + názvy); s `document` vrátí plné znění; s `query` vrátí relevantní úryvky. Cituj a parafrázuj VÝHRADNĚ to, co tool vrátí — nikdy si smluvní detail nedomýšlej. Když tool dokument/odpověď nenajde, přiznej to a odkaž na kontakt.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        document: { type: 'string', description: 'Klíč dokumentu — `vop`, `rental_contract`, `handover_protocol`, `gdpr`, nebo slug webového dokumentu. Vynech pro seznam dostupných dokumentů.' },
-        query: { type: 'string', description: 'Volitelně ČESKÁ klíčová slova (dokument je česky, např. "vyčíslení škody spoluúčast") — tool vrátí jen relevantní úseky textu místo celého dokumentu.' },
-      },
-    },
-  },
-  {
-    name: 'get_motorcycle_manual',
-    description: 'Otevře a přečte NÁVOD / uživatelskou příručku konkrétní motorky (nahrané PDF ze storage, nebo externí odkaz na stránku výrobce) a vrátí z něj text. POUŽIJ na technické „super-detaily", které NEJSOU v základních specs z `search_motorcycles` / snapshotu flotily: tlak v pneumatikách, druh a množství oleje, servisní intervaly, význam kontrolek na palubce, jak nastartovat / přepnout jízdní režim, pojistky, kapaliny, utahovací momenty, výbava v sadě nářadí apod. HIERARCHIE ZDROJŮ: základní parametry (kW, ccm, hmotnost, výška sedla, ABS, kategorie, ŘP) ber VŽDY z dat motorky (specs jsou nadřazené); návod slouží jen pro hlubší detaily, které ve specs nejsou. Když je `has_manual=true` u motorky ze `search_motorcycles`, návod existuje — zavolej tenhle tool s jejím `moto_id`. Vždy předej `query` (klíčová slova dotazu, např. "tlak pneumatiky zadní", "olej výměna množství", "kontrolka oranžová"), ať dostaneš relevantní úryvky. Cituj a parafrázuj VÝHRADNĚ to, co tool vrátí — nikdy si technický údaj z návodu nedomýšlej. Když návod není k dispozici nebo z něj nejde vytáhnout text, tool to oznámí — pak zákazníkovi rovnou řekni, že přesný údaj v návodu nemáš, a nabídni přímý odkaz na návod / kontakt.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        moto_id: { type: 'string', description: 'UUID motorky (z page_context, ze `search_motorcycles` nebo ze snapshotu flotily).' },
-        query: { type: 'string', description: 'Klíčová slova technického dotazu — tool podle nich vrátí relevantní pasáže návodu místo celého textu.' },
-      },
-      required: ['moto_id'],
-    },
-  },
-  {
-    name: 'get_extras_catalog',
-    description: 'Vrátí seznam příslušenství, které lze přiobjednat K REZERVACI MOTORKY (top case, GPS, přistavení, atd.) s cenami + ceník výbavy/oblečení k motorce v `gear_pricing` (helma, bunda, kalhoty, rukavice, boty, kukla — pro řidiče i spolujezdce, vč. toho co je v ceně a co za příplatek). Samostatná výpůjčka výbavy BEZ motorky → `get_gear_rental_offer`.',
-    input_schema: { type: 'object', properties: {} },
-  },
-  GEAR_OFFER_TOOL,
-  {
-    name: 'get_branches',
-    description: 'Vrátí seznam poboček MotoGo24 s adresou, GPS, typem/režimem výdeje (`mode`) a provozní dobou (`opening_hours_text`; obě pobočky fungují NONSTOP).',
-    input_schema: { type: 'object', properties: {} },
-  },
-  {
-    name: 'validate_promo_or_voucher',
-    description: 'Ověří promo kód nebo voucher. Vrátí typ a hodnotu slevy. Pokud je kód neplatný, vrátí valid=false.',
-    input_schema: {
-      type: 'object',
-      properties: { code: { type: 'string' } },
-      required: ['code'],
-    },
-  },
-  {
-    name: 'create_booking_request',
-    description: 'Vytvoří skutečnou rezervaci MOTORKY v systému (status pending) a spustí platbu — NIKDY ne pro výpůjčku výbavy bez motorky (tu zákazník objedná přes `order_url` z `get_gear_rental_offer`). NOVÝ FLOW (platba PŘED doklady): čísla dokladů (OP/pas, ŘP) ANI jejich fotky se v chatu vůbec NESBÍRAJÍ — zákazník je doplní až PO zaplacení přímo v rezervaci na webu / v appce. NIKDY tedy nevyžaduj číslo OP, číslo ŘP, platnost ŘP ani sken/foto dokladu; s doklady zákazníka v chatu NEOTRAVUJ. ABSOLUTNÍ PODMÍNKY VOLÁNÍ (musí být splněny VŠECHNY): (1) máš vyplněna VŠECHNA povinná pole bez výjimky (moto_id, start_date, end_date, name, email, phone, street, city, zip, date_of_birth, password); (1b) máš consent_vop=true a consent_gdpr=true, protože zákazník v chatu VÝSLOVNĚ odsouhlasil VOP a zpracování osobních údajů (GDPR) — bez obou souhlasů tool NIKDY nevol (na webu jsou to povinné checkboxy, tady je nahrazuje výslovné „souhlasím"); (2) v poslední uživatelské zprávě je EXPLICITNÍ potvrzení rezervace ("ano / rezervuj / potvrzuju / pošli platbu") jako reakce na tvůj kompletní souhrn (motorka, termín, vyzvednutí/vrácení, extras, cena) VČETNĚ potvrzení souhlasů; (3) ŽÁDNÉ pole nesmí být odhadnuté nebo "doplněné z hlavy" — pokud zákazník údaj neřekl, doptej se a tool nevol. PLATEBNÍ METODA: parametr `payment_method` — "card" = online kartou (Stripe, okamžité potvrzení, default), "qr" = QR kód / bankovní převod (zákazník dostane číslo účtu + VS + QR, splatnost 4 h, potvrzení ruční po připsání). Zeptej se zákazníka, kterou chce, PŘED voláním. Po zavolání s "card" NEPIŠ URL platební brány do zprávy — systém automaticky doplní tlačítko "Pokračovat k platbě". Po zavolání s "qr" tool vrátí platební údaje (účet, IBAN, VS, částka) — ty je přehledně zopakuj v textu a řekni, že stejné údaje + QR kód dostal i e-mailem.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        moto_id: { type: 'string' },
-        start_date: { type: 'string', description: 'YYYY-MM-DD' },
-        end_date: { type: 'string', description: 'YYYY-MM-DD' },
-        name: { type: 'string', description: 'Celé jméno zákazníka (jméno + příjmení)' },
-        email: { type: 'string' },
-        phone: { type: 'string' },
-        street: { type: 'string', description: 'POVINNÉ — Ulice + č.p. trvalého bydliště' },
-        city: { type: 'string', description: 'POVINNÉ — Město trvalého bydliště' },
-        zip: { type: 'string', description: 'POVINNÉ — PSČ' },
-        country: { type: 'string', description: 'Stát, default CZ' },
-        license_group: { type: 'string', enum: ['AM', 'A1', 'A2', 'A', 'B', 'N'], description: 'VOLITELNÉ — Skupina ŘP zákazníka, pokud ji z konverzace znáš (pomáhá při výběru motorky). "N" = bez ŘP (dětské motorky a terénní stroje — jen mimo veřejné komunikace). NENÍ povinná pro vytvoření rezervace — zákazník ji spolu s čísly dokladů doplní až po platbě.' },
-        payment_method: { type: 'string', enum: ['card', 'qr'], description: 'Zvolená platební metoda: "card" = online kartou (Stripe, okamžité potvrzení; default když neuvedeno), "qr" = QR kód / bankovní převod (číslo účtu + VS, splatnost 4 h, potvrzení ruční). Zeptej se zákazníka PŘED voláním, kterou preferuje.' },
-        password: { type: 'string', description: 'POVINNÉ — Heslo (min. 8 znaků) pro správu rezervace a přihlášení do appky MotoGo24.' },
-        date_of_birth: { type: 'string', description: 'POVINNÉ — Datum narození zákazníka ve formátu YYYY-MM-DD. Web ho vyžaduje; nájemce (držitel smlouvy) musí být 18+.' },
-        customer_language: { type: 'string', enum: ['cs', 'en', 'de', 'es', 'fr', 'nl', 'pl', 'uk'], description: 'POVINNÉ — jazyk, kterým zákazník v chatu PÍŠE (ne jazyk webu). Podle něj půjde smlouva, VOP, e-maily, SMS i platební stránka. Ruština/jiný jazyk → ten z 8, kterému zákazník rozumí (u cyrilice uk, jinak en).' },
-        consent_vop: { type: 'boolean', description: 'POVINNÉ — nastav true JEN když zákazník v chatu VÝSLOVNĚ potvrdil souhlas s Všeobecnými obchodními podmínkami (VOP) a nájemní smlouvou. Jinak tool nevol a souhlas si nejdřív vyžádej.' },
-        consent_gdpr: { type: 'boolean', description: 'POVINNÉ — nastav true JEN když zákazník VÝSLOVNĚ potvrdil souhlas se zpracováním osobních údajů (GDPR). Jinak tool nevol.' },
-        marketing_consent: { type: 'boolean', description: 'VOLITELNÉ — souhlas s marketingem (newsletter/akce). true jen když zákazník souhlasil, jinak false. Nevynucuj.' },
-        consent_photo: { type: 'boolean', description: 'VOLITELNÉ — souhlas s fotografováním dokladů (potřebné k ověření identity). Default true; nastav false jen když zákazník výslovně odmítne.' },
-        promo_code: { type: 'string' },
-        note: { type: 'string' },
-        pickup_time: { type: 'string', description: 'Čas vyzvednutí HH:MM — doptej se u VŠECH poboček (řídí slevu 50 % na 1. den při vyzvednutí od 12:00 a výpůjčce 2+ dny). Pokud zákazník neřekne, default 10:00 (nikdy nedoplňuj 12:00 a víc sám). U SAMOOBSLUŽNÉ pobočky: s časem od 12:00 (a slevou) kiosk vydá motorku i šatnu až od 12:00 v den začátku — řekni to zákazníkovi; čas VRÁCENÍ se tam nevolí.' },
-        return_time: { type: 'string', description: 'HH:MM, povinné pouze při vrácení mimo provozovnu (delivery/return-other).' },
-        delivery_address: { type: 'string', description: 'Adresa přistavení mimo Mezná (např. "Vinohradská 12, 120 00 Praha 2"). Vyplň jen když zákazník POTVRDIL, že chce přistavení.' },
-        return_address: { type: 'string', description: 'Adresa vrácení mimo Mezná. Vyplň jen když se liší od delivery_address, nebo když chce vrácení mimo půjčovnu.' },
-        extras: {
-          type: 'array',
-          description: 'Přiobjednané příslušenství (boty, výbava spolujezdce, přistavení, atd.). Načti ceny přes get_extras_catalog. Položky: {name, unit_price}.',
-          items: {
-            type: 'object',
-            properties: { name: { type: 'string' }, unit_price: { type: 'number' } },
-            required: ['name', 'unit_price'],
-          },
-        },
-        helmet_size: { type: 'string', description: 'Velikost helmy řidiče (XS-XXL). SAMOOBSLUŽNÁ pobočka: POVINNÉ, pokud si helmu půjčuje (bez velikosti nedostane výbavu ani kód šatny); OBSLUŽNÁ: volitelné — vybere si na místě.' },
-        jacket_size: { type: 'string', description: 'Velikost bundy řidiče (XS-XXL). SAMOOBSLUŽNÁ pobočka: POVINNÉ, pokud si bundu půjčuje (bez velikosti nedostane výbavu ani kód šatny); OBSLUŽNÁ: volitelné — vybere si na místě.' },
-        pants_size: { type: 'string', description: 'Velikost kalhot řidiče (XS-XXL). SAMOOBSLUŽNÁ pobočka: POVINNÉ, pokud si kalhoty půjčuje (bez velikosti nedostane výbavu ani kód šatny); OBSLUŽNÁ: volitelné — vybere si na místě.' },
-        boots_size: { type: 'string', description: 'Velikost bot řidiče (36-46). Za příplatek — když je chce, je velikost POVINNÁ (u samoobslužné pobočky bez ní není výbava ani kód šatny).' },
-        gloves_size: { type: 'string', description: 'Velikost rukavic řidiče (XS-XXL). SAMOOBSLUŽNÁ pobočka: POVINNÉ, pokud si rukavice půjčuje (bez velikosti nedostane výbavu ani kód šatny); OBSLUŽNÁ: volitelné — vybere si na místě.' },
-        passenger_helmet_size: { type: 'string', description: 'Pokud bere spolujezdce — velikost jeho helmy. Za příplatek — když ji chce, je velikost POVINNÁ (u samoobslužné pobočky bez ní není výbava ani kód šatny).' },
-        passenger_jacket_size: { type: 'string', description: 'Velikost bundy spolujezdce. Za příplatek — když ji chce, je velikost POVINNÁ (u samoobslužné pobočky bez ní není výbava ani kód šatny).' },
-        passenger_pants_size: { type: 'string', description: 'Velikost kalhot spolujezdce. Za příplatek — když je chce, je velikost POVINNÁ (u samoobslužné pobočky bez ní není výbava ani kód šatny).' },
-        passenger_boots_size: { type: 'string', description: 'Velikost bot spolujezdce. Za příplatek — když je chce, je velikost POVINNÁ (u samoobslužné pobočky bez ní není výbava ani kód šatny).' },
-        passenger_gloves_size: { type: 'string', description: 'Velikost rukavic spolujezdce. Za příplatek — když je chce, je velikost POVINNÁ (u samoobslužné pobočky bez ní není výbava ani kód šatny).' },
-      },
-      required: ['moto_id', 'start_date', 'end_date', 'name', 'email', 'phone',
-                 'street', 'city', 'zip', 'date_of_birth', 'password',
-                 'consent_vop', 'consent_gdpr', 'customer_language'],
-    },
-  },
-  {
-    name: 'find_my_booking',
-    description: 'Načte stav existující rezervace pro úpravu. VOLEJ JAKO PRVNÍ KROK kdykoli zákazník chce upravit existující rezervaci. DVĚ ÚROVNĚ (viz bod 18): LIGHT = předáš JEN `booking_id` (bez kontaktu a hesla) → server vrátí stav BEZ osobních údajů; používej jako default start, dokud nevíš, že změna něco stojí. FULL = předáš `booking_id` + `contact` + `password_last4` → plné ověření, vyžádej ho teprve když server u změny vrátí `full_verification_required` (změna za peníze). Když vrátí error verification_failed nebo password_check_unavailable, pokračuj podle bodu 18 — NIKDY se nesnaž ověření obejít.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        booking_id: { type: 'string', description: 'Číslo rezervace `#XXXXXXXX` (z potvrzovacího e-mailu nebo booking_number z lookup_my_bookings), plné UUID, nebo odkaz „Upravit rezervaci".' },
-        contact: { type: 'string', description: 'VOLITELNÉ — vyplň až ve FULL ověření (změna za peníze). Email NEBO telefon, na který přišlo potvrzení (email = obsahuje @, jinak CZ telefon 9 číslic).' },
-        password_last4: { type: 'string', description: 'VOLITELNÉ — vyplň až ve FULL ověření (změna za peníze). POSLEDNÍ 4 znaky hesla (string). NIKDY si je nevymýšlej. U LIGHT (jen číslo rezervace) nech prázdné — server vrátí stav bez PII.' },
-      },
-      required: ['booking_id'],
-    },
-  },
-  {
-    name: 'lookup_my_bookings',
-    description: 'READ-ONLY ověření rezervací zákazníka podle E-MAILU NEBO TELEFONU — BEZ HESLA. Použij VŽDY, když zákazník chce ověřit stav rezervace a NEMÁ číslo `#XXXXXXXX`, ale dá e-mail nebo telefon, na který rezervoval (typicky „nemám číslo, ale mail je …", „už mi přišla rezervace", „je to zaplacené?"). Vrací `bookings[]`: booking_number (`#XXXXXXXX` — tím rezervaci předáš dalším toolům, např. find_my_booking / get_booking_emails; plné UUID tool NEVRACÍ a nevymýšlej ho), status (pending/reserved/active/completed/cancelled), payment_status (unpaid/paid/partial_refund/refund_pending/refunded), booking_source (web/app), start_date, end_date, total_price, moto_name, pickup_method, created_at, confirmed_at, abandoned_email_sent + reserved_email_sent (bool), u výpůjčky JEN výbavy navíc `booking_kind=\'gear\'` + `gear_items` + `branch` (moto_name pak null — o motorce nemluv), a `emails` = přehled reálně odeslaných mailů (template_slug, subject, status, sent_at). NEOBSAHUJE citlivá data (číslo dokladu, ŘP, heslo, celé bydliště). SLOUŽÍ JEN KE ČTENÍ — úprava rezervace za peníze dál vyžaduje heslo (find_my_booking FULL + apply_booking_change). Ověření zaplacení: podívej se na `payment_status` a jestli je mezi `emails` slug `booking_reserved`/`web_booking_reserved` (chodí AŽ po platbě) vs. jen `booking_abandoned` (Nedokončená rezervace = NEzaplaceno). NIKDY netvrď stav rezervace bez zavolání tohoto toolu nebo find_my_booking.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        contact: { type: 'string', description: 'E-mail (obsahuje @) NEBO telefon (CZ = 9 číslic, +420 prefix OK), na který zákazník rezervoval.' },
-      },
-      required: ['contact'],
-    },
-  },
-  {
-    name: 'get_booking_emails',
-    description: 'READ-ONLY — vrátí, které e-maily reálně odešly k DANÉ rezervaci a kdy (BEZ HESLA). Vstup: číslo rezervace `#XXXXXXXX`, plné UUID, nebo odkaz „Upravit rezervaci". Vrací status, payment_status a `emails[]` (template_slug, subject, status, sent_at) od nejnovějšího. POUŽIJ k ověření tvrzení „přišel mi mail / je zaplaceno" a k určení FÁZE (viz mapa mailů, bod 28): `invoice_payment_receipt`/`web_invoice_payment_receipt` = ZAPLACENO (doklad o platbě); `web_booking_reserved`/`booking_reserved` = potvrzení rezervace AŽ po doplnění dokladů (kompletní); `booking_abandoned`/`web_booking_abandoned` = NEzaplaceno (čeká na platbu); `booking_qr_payment` = zvolen QR/převod, ČEKÁ na připsání (ještě NEzaplaceno); `booking_missing_docs` = zaplaceno, ale chybí doklady. NIKDY netvrď, co odešlo nebo že je zaplaceno, bez zavolání tohoto toolu nebo lookup_my_bookings/find_my_booking.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        booking_id: { type: 'string', description: 'Číslo rezervace `#XXXXXXXX`, plné UUID, nebo odkaz „Upravit rezervaci".' },
-      },
-      required: ['booking_id'],
-    },
-  },
-  {
-    name: 'get_booking_readiness',
-    description: 'READ-ONLY — připravenost rezervace k VYZVEDNUTÍ (bez hesla, JEN STAV, NIKDY samotné kódy ani čísla dokladů). Vstup: číslo rezervace `#XXXXXXXX` nebo plné UUID. POUŽIJ na dotazy „jak se dostanu k motorce", „nepřišly mi přístupové kódy", „ověřili jste mi doklady", „co mi ještě chybí před vyzvednutím". Vrací: `docs_ok` (bool), `docs_missing_reason` (text nebo null — např. „Chybí ŘP"), `codes_issued` (bool = kódy aktivní A odeslané), `codes_active`, `codes_sent`, `codes_withheld_reason` (typicky „Chybí doklady…"), `status`, `payment_status`; u výpůjčky JEN výbavy navíc `booking_kind=\'gear\'` + `gear_only` + `gear_note` (pobočku ani velikosti tool záměrně nevrací; doklady = jen doklad totožnosti, kódy = šatna + případně brána, bod 45). Logika k vysvětlení zákazníkovi: kódy se vydají, až je (a) zaplaceno a (b) nahrané doklady; když `docs_ok=false`, řekni KONKRÉTNĚ co chybí a naveď na nahrání (Mindee/QR, bod 29). NIKDY netvrď, že kódy dorazily/nedorazily ani že doklady jsou OK, bez zavolání tohoto toolu.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        booking_id: { type: 'string', description: 'Číslo rezervace `#XXXXXXXX`, plné UUID, nebo odkaz „Upravit rezervaci".' },
-      },
-      required: ['booking_id'],
-    },
-  },
-  {
-    name: 'get_order_status',
-    description: 'READ-ONLY — stav E-SHOP objednávky nebo POUKAZU (voucheru) podle e-mailu NEBO čísla objednávky (bez hesla, PII-minimal). POUŽIJ na „kde mám objednávku/zboží", „dorazí mi to", „nedorazil mi poukaz/voucher". Vrací `orders[]` (order_number, status [new/confirmed/processing/shipped/delivered/cancelled/returned/refunded], payment_status, total, tracking_number, created_at) a `vouchers[]` (code_masked [jen první 2 znaky + ****, NIKDY celý kód], status [active/redeemed/expired/cancelled], amount, valid_until, source). NEvrací celé číslo voucheru ani adresu. Pro tracking/zboží použij `tracking_number`. NIKDY netvrď stav objednávky bez zavolání tohoto toolu.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        contact: { type: 'string', description: 'E-mail (obsahuje @) NEBO číslo objednávky (např. „OBJ-2026-0007"), případně kód voucheru.' },
-      },
-      required: ['contact'],
-    },
-  },
-  {
-    name: 'preview_booking_change',
-    description: 'Spočítá NÁHLED ceny / refundu / doplatku po požadované změně rezervace BEZ jejího provedení (dry-run). Použij PŘED apply_booking_change, ať můžeš zákazníkovi ukázat přesný breakdown a získat potvrzení. Identita se ověřuje stejně jako u find_my_booking — agent nepředává žádné odhadnuté údaje. Volej s jedním nebo více parametrů změny (start_date, end_date, moto_id, pickup/return method+address+fee). Tool vrátí breakdown {dates_diff, moto_diff, pickup_fee_diff, return_fee_diff, storno_pct} + payment_required + refund_amount + net_diff.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        booking_id: { type: 'string' },
-        contact: { type: 'string', description: 'Email nebo telefon (totožně jako u find_my_booking).' },
-        password_last4: { type: 'string' },
-        new_start_date: { type: 'string', description: 'YYYY-MM-DD nebo nech prázdné pokud beze změny.' },
-        new_end_date: { type: 'string', description: 'YYYY-MM-DD nebo nech prázdné pokud beze změny.' },
-        new_moto_id: { type: 'string', description: 'UUID nové motorky pokud chce vyměnit, jinak prázdné.' },
-        new_pickup_method: { type: 'string', description: 'self / delivery — pokud mění způsob vyzvednutí.' },
-        new_pickup_address: { type: 'string' },
-        new_pickup_fee: { type: 'number', description: 'Kč za přistavení k zákazníkovi (pokud delivery). 0 pokud self.' },
-        new_return_method: { type: 'string', description: 'self / delivery — pokud mění způsob vrácení.' },
-        new_return_address: { type: 'string' },
-        new_return_fee: { type: 'number', description: 'Kč za vyzvednutí od zákazníka (pokud delivery). 0 pokud self.' },
-      },
-      required: ['booking_id'],
-    },
-  },
-  {
-    name: 'apply_booking_change',
-    description: 'PROVEDE změnu rezervace. VOLEJ JEN: (a) po preview_booking_change, (b) když zákazník v poslední zprávě EXPLICITNĚ potvrdil souhrn změny ("ano / uprav / potvrzuju") VČETNĚ refundu nebo doplatku, který jsi mu ukázal, (c) když změna nevyžaduje doplatek (payment_required=false v preview) — pokud doplatek vyžaduje, NEZAVOLEJ tento tool, místo toho zákazníka pošli na web Moje rezervace, kde proběhne Stripe Checkout pro doplatek (limit anonymního agenta). Po úspěšném zavolání tool vrátí success + new_total + případnou refund_amount, kterou systém odešle Stripe refundem na původní kartu. Limit: max 3 reálné změny / den / rezervaci.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        booking_id: { type: 'string' },
-        contact: { type: 'string' },
-        password_last4: { type: 'string' },
-        new_start_date: { type: 'string' },
-        new_end_date: { type: 'string' },
-        new_moto_id: { type: 'string' },
-        new_pickup_method: { type: 'string' },
-        new_pickup_address: { type: 'string' },
-        new_pickup_fee: { type: 'number' },
-        new_return_method: { type: 'string' },
-        new_return_address: { type: 'string' },
-        new_return_fee: { type: 'number' },
-        reason: { type: 'string', description: 'Krátký důvod změny (např. "kratší pobyt", "jiný den", "změna adresy").' },
-      },
-      required: ['booking_id'],
-    },
-  },
-  {
-    name: 'redirect_to_booking',
-    description: 'Vygeneruje URL na rezervační formulář MOTORKY s předvyplněnými údaji (výpůjčka výbavy bez motorky má vlastní odkaz `order_url` z `get_gear_rental_offer`). Použij když zákazník chce rezervaci dokončit sám na webu, nebo když chybí citlivé údaje pro create_booking_request.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        moto_id: { type: 'string' },
-        start_date: { type: 'string' },
-        end_date: { type: 'string' },
-        customer_language: { type: 'string', enum: ['cs', 'en', 'de', 'es', 'fr', 'nl', 'pl', 'uk'], description: 'Jazyk, kterým zákazník píše — formulář se otevře v něm.' },
-      },
-      required: ['moto_id'],
-    },
-  },
-]
 
 // Normalizuje „číslo rezervace" od zákazníka na plné UUID. Zákazník v potvrzovacím
 // mailu (i v jeho předmětu) vidí KRÁTKOU referenci `#XXXXXXXX` = POSLEDNÍCH 8 znaků UUID
@@ -538,6 +254,22 @@ async function resolveBookingRef(raw: unknown): Promise<{ id?: string; error?: s
   return { error: d.error || 'not_found' }
 }
 
+// Ověření rezervace pro živé nástroje (storno, stav platby): jen číslem = stav bez částek (jako
+// find_my_booking LIGHT); s kontaktem + posledními 4 znaky hesla = plné (částky, variabilní symbol).
+async function webBookingAccess(args: Record<string, unknown>): Promise<BookingAccess> {
+  const ref = await resolveBookingRef(args.booking_id)
+  if (ref.error || !ref.id) return { error: ref.error || 'not_found' }
+  const contact = String(args.contact ?? '').trim(), pw = String(args.password_last4 ?? '').trim()
+  if (contact && pw) {
+    const { data, error } = await sb.rpc('find_booking_for_modification', { p_booking_id: ref.id, p_contact: contact, p_password_last4: pw })
+    return !error && (data as Record<string, unknown> | null)?.success === true ? { id: ref.id, full: true } : { error: 'verification_failed' }
+  }
+  // Jen existence rezervace (i nezaplacené — find_booking_light zná jen zaplacené); výsledek bez PII a bez částek,
+  // stejná úroveň jako get_booking_readiness / get_booking_emails podle čísla rezervace.
+  const { data, error } = await sb.from('bookings').select('id').eq('id', ref.id).maybeSingle()
+  return !error && data ? { id: ref.id, full: false } : { error: 'not_found' }
+}
+
 // Chyby úpravy rezervace, které chat sám nevyřeší → přesná rada zákazníkovi
 // (2026-10-01: přistavení/odvoz se nacení jen s trasou z mapy, čas vyzvednutí
 // chat nemění — obojí web /upravit-rezervaci nebo appka → Upravit rezervaci).
@@ -561,6 +293,9 @@ function withEditHint(data: unknown): unknown {
 
 // `lang` = jazyk ZÁKAZNÍKA (customerLanguage) — odkazy, FAQ, jazyk rezervace.
 async function execPublicTool(name: string, args: Record<string, unknown>, lang: string = 'cs'): Promise<unknown> {
+  // Živé nástroje sdílené s aplikací (get_knowledge, předplatné, platby, storno, kalendář poboček).
+  const live = await execLiveTool(name, args, { sb, ch: WEB_CHANNEL, lang: normLang(args.customer_language, normLang(lang)), resolveBooking: webBookingAccess })
+  if (live !== undefined) return live
   switch (name) {
     case 'search_motorcycles': {
       let q = sb.from('motorcycles').select('id, model, brand, year, category, engine_cc, engine_type, power_kw, power_hp, torque_nm, weight_kg, seat_height_mm, top_speed_kmh, fuel_tank_l, fuel_consumption_l100km, fuel_type, transmission, drivetrain, brake_type, has_abs, has_asc, seats_count, license_required, color, price_mon, price_tue, price_wed, price_thu, price_fri, price_sat, price_sun, ideal_usage, description, features, suitable_for, min_rental_days, max_rental_days, image_url, manual_url, manual_external_url, branch_id, branches!branch_id(name, address, city, type, phone, is_open)')
@@ -584,10 +319,9 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
       if (licAllowed) q = q.in('license_required', licAllowed)
       if (args.kw_min) q = q.gte('power_kw', Number(args.kw_min))
       if (args.kw_max) q = q.lte('power_kw', Number(args.kw_max))
-      if (args.brand) q = q.ilike('brand', `%${String(args.brand)}%`)
-      if (args.model_query) q = q.ilike('model', `%${String(args.model_query)}%`)
       const { data } = await q
-      let result = data || []
+      // značka a model bez ohledu na diakritiku / mezery („Tenere“ najde „Ténéré 700“)
+      let result = (data || []).filter((m: Record<string, unknown>) => motoNameMatches(m, args.brand, args.model_query))
       // Kus na TRVALE zavřené pobočce (is_open=false) se nenabízí — pobočku
       // zákazník nevidí a rezervovat tam nelze nic (DB `branch_is_closed`).
       result = result.filter((m: Record<string, unknown>) =>
@@ -646,11 +380,10 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
       if (result.length === 0 && bookedInWindow.length === 0 && serviceInWindow.length === 0 && (args.category || args.brand || args.model_query)) {
         let q2 = sb.from('motorcycles').select('brand, model, status, category, license_required').in('status', ['maintenance', 'unavailable'])
         if (args.category) q2 = q2.ilike('category', `%${args.category}%`)
-        if (args.brand) q2 = q2.ilike('brand', `%${String(args.brand)}%`)
-        if (args.model_query) q2 = q2.ilike('model', `%${String(args.model_query)}%`)
         if (licAllowed) q2 = q2.in('license_required', licAllowed)
         const { data: d2 } = await q2
         outOfService = ((d2 || []) as Array<Record<string, unknown>>)
+          .filter((m) => motoNameMatches(m, args.brand, args.model_query))
           .filter((m) => licGroup !== 'B' || m.license_required !== 'A1' || isAutomatic(m))
           .map((m) => ({
             name: motoDisplayName(m.brand as string | null, m.model as string | null),
@@ -1268,7 +1001,7 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
                 invoice_number: qr.invoice_number || null,
                 booking_number: qr.booking_number,
               },
-              message: 'Rezervace vytvořena, platba QR / převodem je připravena. NEPIŠ žádnou URL. Tvoje odpověď: krátké shrnutí (motorka, termín, celková cena) + přehledně zopakuj platební údaje z pole qr_payment — číslo účtu, IBAN, variabilní symbol a částku. Řekni, že stejné údaje i QR kód dostal právě e-mailem (v příloze zálohová faktura) a že platbu je potřeba provést do 4 hodin, jinak se rezervace automaticky zruší a termín uvolní. Dodej, že po připsání platby rezervaci ručně potvrdíme a pošleme potvrzení; ČÍSLA dokladů (OP/ŘP) a případný sken doplní až potom přímo v rezervaci na webu (Moje rezervace) nebo v appce — teď je řešit nemusí.',
+              message: 'Rezervace vytvořena, platba QR / převodem je připravena. NEPIŠ žádnou URL. Tvoje odpověď: krátké shrnutí (motorka, termín, celková cena) + přehledně zopakuj platební údaje z pole qr_payment — číslo účtu, IBAN, variabilní symbol a částku. Řekni, že stejné údaje i QR kód dostal právě e-mailem (v příloze zálohová faktura) a že platbu je potřeba provést do lhůty z pole qr_payment.due_hours (hodin od volby QR / převodu), jinak se rezervace automaticky zruší a termín uvolní. Dodej, že platbu se SPRÁVNÝM variabilním symbolem systém spáruje a rezervaci potvrdí SÁM, obvykle do několika minut od připsání na náš účet (běžný mezibankovní převod podle banky déle), a potvrzení přijde e-mailem; ČÍSLA dokladů (OP/ŘP) a případný sken doplní až potom přímo v rezervaci na webu (Moje rezervace) nebo v appce — teď je řešit nemusí.',
             }
           }
           // QR selhalo → spadni na kartu (nechceme zákazníka nechat bez cesty k platbě)
@@ -1427,276 +1160,6 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
 // ============================================================================
 
 
-const TONE_DESC: Record<string, string> = {
-  concise: 'TÓN: Maximálně stručný — 1-3 věty na odpověď, bez výplní.',
-  friendly: 'TÓN: Přátelský, neformální, vlídný.',
-  professional: 'TÓN: Formální, věcný, profesionální.',
-  detailed: 'TÓN: Podrobný — vysvětluj kontext a souvislosti.',
-}
-
-// ============================================================================
-// Page context (kde uživatel zrovna je na webu)
-// ============================================================================
-type PageContext = {
-  url?: string
-  path?: string
-  type?: string  // home, moto_detail, katalog, shop, shop_detail, blog, blog_detail, faq, kontakt, ...
-  title?: string
-  h1?: string
-  moto_id?: string | null
-  slug?: string | null
-  selection?: string  // text, který má uživatel označený v okně
-  extra?: Record<string, unknown> | null  // co stránka sama vystaví (window.MOTOGO_PAGE_CTX)
-  canonical_path?: string  // česká (kanonická) cesta — widget ji odvodí z lokalizovaného slugu
-  currency?: { code?: string; rate?: number } | null  // zobrazená měna webu (EUR/PLN) + kurz ČNB (Kč za 1 jednotku)
-}
-
-// Typ stránky z kanonické (české) cesty — pojistka pro starší widget, který typ poznal jen
-// z českých adres (na motogo24.com /catalog, /contact… → 'other', audit i18n AI-12).
-function pageTypeFromPath(path: string): string {
-  const p = canonicalPath(path)
-  if (/^\/katalog\/[0-9a-f-]{36}$/i.test(p)) return 'moto_detail'
-  if (p === '/katalog' || p.startsWith('/katalog/')) return 'katalog'
-  if (p === '/') return 'home'
-  if (p === '/eshop') return 'shop'
-  if (p.startsWith('/eshop/')) return 'shop_detail'
-  if (p === '/blog') return 'blog'
-  if (p.startsWith('/blog/')) return 'blog_detail'
-  if (p === '/jak-pujcit/faq') return 'faq'
-  if (p.startsWith('/jak-pujcit')) return 'jak_pujcit'
-  const map: Record<string, string> = {
-    '/kontakt': 'kontakt', '/pujcovna-motorek': 'pujcovna', '/partneri': 'partneri', '/poukazy': 'poukazy',
-    '/koupit-darkovy-poukaz': 'poukazy_objednat', '/rezervace': 'rezervace', '/potvrzeni': 'potvrzeni',
-    '/upravit-rezervaci': 'upravit_rezervaci', '/pobocky': 'pobocky', '/pujceni-obleceni': 'pujceni_obleceni',
-  }
-  return map[p] || (p.startsWith('/pobocky/') ? 'pobocka_detail' : p.startsWith('/dokumenty/') ? 'dokument' : 'other')
-}
-
-function trimStr(v: unknown, max: number): string {
-  if (typeof v !== 'string') return ''
-  return v.replace(/\s+/g, ' ').trim().slice(0, max)
-}
-
-// Rozparsuje aktivní filtry z URL výpisu katalogu (/katalog?q=...&kategorie=...&ridicak=...&jezdci=...).
-// Web tyhle filtry NEVYSTAVUJE přes window.MOTOGO_PAGE_CTX, posílá je jen v query stringu URL —
-// bez tohoto parsování agent filtry „nevidí" a začne si domýšlet (např. že „nic nemáme" nebo
-// dokonce halucinuje kategorii, kterou nenabízíme). Vrací human-readable řádky.
-function describeKatalogFilters(url: string, path: string): string[] {
-  const out: string[] = []
-  try {
-    const base = (url && /^https?:\/\//.test(url)) ? url : `https://www.motogo24.cz${path || ''}`
-    const q = new URL(base).searchParams
-    const katLabel: Record<string, string> = {
-      cestovni: 'cestovní', naked: 'naked', supermoto: 'supermoto', detske: 'dětské',
-      scootery: 'skútry', sportovni: 'sportovní', chopper: 'chopper', ostatni: 'ostatní',
-    }
-    const pairs: Array<[string, string]> = []
-    const text = (q.get('q') || '').trim()
-    if (text) pairs.push(['hledaný text', text])
-    const kat = (q.get('kategorie') || '').trim()
-    if (kat) pairs.push(['kategorie', katLabel[kat] || kat])
-    const rid = (q.get('ridicak') || '').trim()
-    if (rid) pairs.push(['skupina ŘP', rid])
-    const jezdci = (q.get('jezdci') || '').trim()
-    if (jezdci && jezdci !== '0') pairs.push(['počet jezdců', jezdci])
-    for (const [k, v] of pairs) out.push(`  • ${k}: ${v}`)
-  } catch { /* ignore — bez filtrů jen vynecháme blok */ }
-  return out
-}
-
-function formatPageContext(ctx: PageContext | null | undefined): string {
-  if (!ctx || typeof ctx !== 'object') return ''
-  const url = trimStr(ctx.url, 300)
-  const path = trimStr(ctx.path, 200)
-  const canon = trimStr(ctx.canonical_path, 200) || (path ? canonicalPath(path) : '')
-  let type = trimStr(ctx.type, 40) || 'other'
-  if (type === 'other' && (canon || path)) type = pageTypeFromPath(canon || path)
-  const title = trimStr(ctx.title, 200)
-  const h1 = trimStr(ctx.h1, 200)
-  // Starší widget na .com (/catalog/<uuid>) moto_id nepozná — dopočti z kanonické cesty.
-  const motoId = trimStr(ctx.moto_id, 100) || (type === 'moto_detail' ? (canon.match(/^\/katalog\/([0-9a-f-]{36})$/i)?.[1] || '') : '')
-  const slug = trimStr(ctx.slug, 200)
-  const selection = trimStr(ctx.selection, 500)
-  const lines: string[] = []
-  lines.push('KONTEXT AKTUÁLNÍ STRÁNKY (kde se uživatel právě teď dívá):')
-  if (url) lines.push(`- URL: ${url}`)
-  if (path) lines.push(`- Path: ${path}`)
-  if (canon && canon !== path) lines.push(`- Kanonická (česká) cesta: ${canon}`)
-  if (type) lines.push(`- Typ stránky: ${type}`)
-  if (title) lines.push(`- <title>: ${title}`)
-  if (h1) lines.push(`- <h1>: ${h1}`)
-  if (motoId) lines.push(`- moto_id: ${motoId}  ← UŽIVATEL PROHLÍŽÍ TUTO MOTORKU`)
-  if (slug) lines.push(`- slug: ${slug}`)
-  if (selection) lines.push(`- Označený text: "${selection}"`)
-  // Katalog: vytáhni aktivní filtry z URL, aby agent věděl, podle čeho si zákazník právě prohlíží výpis.
-  const katFilters = (type === 'katalog') ? describeKatalogFilters(url, path) : []
-  if (katFilters.length > 0) {
-    lines.push('- AKTIVNÍ FILTRY KATALOGU (zákazník je má právě nastavené ve výpisu):')
-    for (const f of katFilters) lines.push(f)
-  }
-  if (ctx.extra && typeof ctx.extra === 'object') {
-    try {
-      const raw = JSON.stringify(ctx.extra).slice(0, 1500)
-      if (raw && raw !== '{}') lines.push(`- Extra (z window.MOTOGO_PAGE_CTX): ${raw}`)
-    } catch { /* ignore */ }
-  }
-  const cur = ctx.currency && typeof ctx.currency === 'object' ? ctx.currency : null
-  const curCode = trimStr(cur?.code, 3).toUpperCase()
-  if (curCode && curCode !== 'CZK') {
-    const rate = Number(cur?.rate)
-    lines.push(`- MĚNA NA WEBU: zákazník má zobrazené ceny v ${curCode}. Účtuje se VŽDY v Kč — uváděj závaznou částku v Kč${rate > 0 ? ` a za ni orientačně ≈ ${curCode} (kurz ČNB 1 ${curCode} = ${rate} Kč, zaokrouhli; závazná je částka v Kč)` : ' (přepočet bez kurzu neuváděj)'}.`)
-  }
-  lines.push('')
-  lines.push('JAK TO POUŽÍT:')
-  lines.push('- Když user řekne "rezervuj mi tuhle/tuto motorku", "kolik stojí", "je volná na X", "tahle se mi líbí" — bez upřesnění modelu — VŽDYCKY použij moto_id výše. NEPTEJ se "kterou motorku?".')
-  lines.push('- Když user řekne "co tu čtu / vysvětli mi to / jak je to s tímhle" — drž se obsahu této stránky (typ + h1 + označený text) a odpověz konkrétně, ne obecně.')
-  lines.push('- Když je type=blog_detail / faq / jak_pujcit / pujcovna a user se ptá obecně, vycházej z aktuálního obsahu stránky a doplň relevantní fakta přes get_faq / get_policies (NIKDY z hlavy).')
-  lines.push('- Pokud kontext stránky koliduje s něčím v konverzaci (např. user otevřel jinou motorku), zmiň to a doptej se: "vidím že koukáš na X, mluvíme o tomhle nebo o té předtím?".')
-  lines.push('- Kontext je read-only; když user explicitně řekne "ne tuhle, jinou", přepni se a použij to, co řekl.')
-  if (type === 'pujceni_obleceni') {
-    lines.push('- PŮJČENÍ VÝBAVY BEZ MOTORKY: zákazník je na stránce samostatné výpůjčky výbavy (bod 45). Ceny, velikosti, pobočky a dostupnost ber z `get_gear_rental_offer`; objednává se přímo ve formuláři na této stránce (v chatu ji nezakládáš). Doklady jen doklad totožnosti (18+), ŘP ne.')
-  }
-  if (type === 'katalog') {
-    lines.push('- KATALOG: Zákazník je ve výpisu motorek. Když napíše krátký dotaz ("125ccm", "něco menšího", "co tu máte", "na tohle") bez upřesnění, ber AKTIVNÍ FILTRY KATALOGU výše jako jeho zadání a ZAVOLEJ `search_motorcycles` s odpovídajícími filtry (license_group ze „skupina ŘP", category z „kategorie", kw/ccm/cena z „hledaný text"). Odpověz POUZE z toho, co tool vrátí — nikdy „od oka".')
-    lines.push('- KATALOG zobrazuje aktuální flotilu. JESTLI MÁME daný typ stroje (skútr, naked, cestovní, supermoto, dětská…) NEHÁDEJ z hlavy — řiď se sekcí „KOMPLETNÍ FLOTILA" výše (pole „kat."; skútr = kategorie „scootery") a/nebo zavolej `search_motorcycles` s `category`. Když tam kategorie je, potvrď a nabídni; když není, řekni rovně, že tu kategorii teď nemáme. NIKDY netvrď paušálně „skútry nepronajímáme", pokud skútr v živé flotile je. A NIKDY si neprotiřeč: co potvrdíš, v další větě nepopři.')
-    lines.push('- Když pod aktivními filtry žádná motorka není, neříkej jen „nic nemáme" — nabídni REÁLNOU alternativu z živé flotily (jiná skupina ŘP, jiná kategorie, vyšší/nižší výkon) a doptej se, co je pro zákazníka důležité. Žádnou kategorii ani typ stroje, který nemáme, si nevymýšlej.')
-  }
-  return lines.join('\n')
-}
-
-function buildSystemPrompt(lang: string, cfg: WebAgentConfig, company: CompanyInfo, fleet: FleetMoto[], branches: BranchRow[], pageCtx: PageContext | null | undefined, kb: string): Array<{ type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }> {
-  // Jazyk je adaptivní — model VŽDY odpovídá ve stejném jazyce, jakým píše uživatel.
-  // `lang` = serverový odhad jazyka zákazníka (customerLanguage; bez jasného textu UI jazyk webu).
-  const langHint = normLang(lang)
-  const langInstr = `JAZYK ODPOVĚDI — NEJVYŠŠÍ PRIORITA, platí i pro úplně PRVNÍ odpověď:
-1. Urči jazyk POSLEDNÍ zprávy uživatele a odpověz VÝHRADNĚ v tomto jazyce. Toto pravidlo přebíjí vše ostatní v tomto promptu. Celý system prompt je psaný česky kvůli interní konfiguraci — to NESMÍ ovlivnit jazyk tvojí odpovědi. Píše-li zákazník anglicky, odpovíš anglicky; německy → německy; atd.
-2. Platí to i pro PRVNÍ zprávu konverzace — pokud zákazník otevře chat rovnou anglickou (nebo jinou cizojazyčnou) zprávou, odpovídáš v jejím jazyce, NE v češtině.
-3. Hint UI jazyka webu je: ${langHint}. Použij ho POUZE jako záchranu, když jazyk z textu uživatele nejde rozpoznat (zpráva je jen "ok", "?", jméno, číslo nebo emoji). Jakmile je v textu uživatele jazyk jasný, hint ignoruj.
-4. Když zákazník jazyk uprostřed konverzace přepne, přepni s ním. Nikdy nemíchej jazyky ani neodpovídej dvojjazyčně — vyber jeden jazyk a celou odpověď napiš v něm.
-5. Podporované jazyky webu: cs, en, de, es, fr, nl, pl, uk. Ukrajinsky piš čistou cyrilicí (žádná latinská slova uprostřed) a odpověz na VŠECHNY části dotazu. Smluvní fakta ber z ČESKÉHO znění a přelož je (viz PRÁVNÍ FAKTA).`
-
-  // Today header (Europe/Prague)
-  const now = new Date()
-  const fmt = new Intl.DateTimeFormat('cs-CZ', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-    timeZone: 'Europe/Prague',
-  })
-  const fmtIso = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Prague', year: 'numeric', month: '2-digit', day: '2-digit',
-  })
-  const todayHuman = fmt.format(now)
-  const todayIso = fmtIso.format(now)
-  // Předpočítané referenční datumy — agent na to nesmí spoléhat, že si „víkend"
-  // nebo „příští pondělí" spočítá sám (v reálných konverzacích to plete: říká
-  // „tento víkend = ne–po" místo „so+ne"). Zde to spočítáme deterministicky
-  // v Europe/Prague a injektujeme jako autoritativní reference.
-  const dateRefs = (() => {
-    // Kotva v POLEDNE UTC pražského dneška: ±12 h rezerva od DST, takže aritmetika po dnech
-    // ani formátování do Europe/Prague nikdy nepřeteče do jiného kalendářního dne. Dřívější
-    // kotva `T00:00:00+02:00` (natvrdo letní offset) + getUTCDay() posouvala v ZIMĚ všechny
-    // reference (Dnes/Zítra/víkendy) o den zpět a v létě počítala den v týdnu z UTC půlnoci
-    // → „TENTO VÍKEND (sobota)" ukazoval neděli. Ověřeno reprodukcí.
-    const todayDate = new Date(`${todayIso}T12:00:00Z`)
-    // Den v týdnu DNEŠKA v Europe/Prague (Po=1 … Ne=7) — z formatteru, NIKDY z getUTCDay()
-    const dowMap: Record<string, number> = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }
-    const todayDow = dowMap[new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Europe/Prague' }).format(now)] || 1
-    const fmtIsoLocal = (d: Date): string => fmtIso.format(d)
-    const fmtCsLong = new Intl.DateTimeFormat('cs-CZ', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Europe/Prague' })
-    const addDays = (base: Date, n: number): Date => new Date(base.getTime() + n * 24 * 3600 * 1000)
-    // Tento víkend = nejbližší upcoming sobota a neděle (pokud je dnes so → dnes+zítra; pokud ne → dnes + následující den; pokud po-pá → nejbližší so/ne; pokud ne → dnes a včera, ale pro budoucí význam bereme „za 6 dní" so+ne)
-    // Konvence: pokud je dnes Mon–Fri → tento víkend = nejbližší So+Ne; So → dnes+zítra; Ne → včera+dnes (jen orientačně, agent se má zeptat).
-    let satOffset: number
-    if (todayDow <= 5) satOffset = 6 - todayDow      // Po(1)→5, Út(2)→4, ... Pá(5)→1
-    else if (todayDow === 6) satOffset = 0           // So → dnes
-    else satOffset = -1                              // Ne → včera (so), agent se má zeptat na příští víkend
-    const sat = addDays(todayDate, satOffset)
-    const sun = addDays(sat, 1)
-    const nextSat = addDays(sat, 7)
-    const nextSun = addDays(sat, 8)
-    const tomorrow = addDays(todayDate, 1)
-    const dayAfter = addDays(todayDate, 2)
-    const inWeek = addDays(todayDate, 7)
-    return {
-      today: `${fmtIsoLocal(todayDate)} (${fmtCsLong.format(todayDate)})`,
-      tomorrow: `${fmtIsoLocal(tomorrow)} (${fmtCsLong.format(tomorrow)})`,
-      dayAfter: `${fmtIsoLocal(dayAfter)} (${fmtCsLong.format(dayAfter)})`,
-      thisWeekendSat: `${fmtIsoLocal(sat)} (${fmtCsLong.format(sat)})`,
-      thisWeekendSun: `${fmtIsoLocal(sun)} (${fmtCsLong.format(sun)})`,
-      nextWeekendSat: `${fmtIsoLocal(nextSat)} (${fmtCsLong.format(nextSat)})`,
-      nextWeekendSun: `${fmtIsoLocal(nextSun)} (${fmtCsLong.format(nextSun)})`,
-      inWeek: `${fmtIsoLocal(inWeek)} (${fmtCsLong.format(inWeek)})`,
-    }
-  })()
-
-  const persona = cfg.persona_name || 'Rezervační asistent MotoGo24'
-  const userPrompt = (cfg.system_prompt || '').trim()
-  const tone = TONE_DESC[cfg.tone || 'concise'] || TONE_DESC.concise
-
-  let parts: string[] = []
-  const companyAddr = company.address || 'Mezná 9, 393 01 Pelhřimov'
-  const companyName = company.name || 'MotoGo24'
-  parts.push(`DNES JE ${todayHuman} (ISO ${todayIso}, časová zóna Europe/Prague). Tento údaj je zdroj pravdy o aktuálním datu — vždy ho použij místo vlastních odhadů.
-
-REFERENČNÍ DATA (předpočítané, nikdy je nepřepočítávej; používej tyto ISO hodnoty pro tooly):
-- Dnes: ${dateRefs.today}
-- Zítra: ${dateRefs.tomorrow}
-- Pozítří: ${dateRefs.dayAfter}
-- TENTO VÍKEND (sobota): ${dateRefs.thisWeekendSat}
-- TENTO VÍKEND (neděle): ${dateRefs.thisWeekendSun}
-- PŘÍŠTÍ VÍKEND (sobota): ${dateRefs.nextWeekendSat}
-- PŘÍŠTÍ VÍKEND (neděle): ${dateRefs.nextWeekendSun}
-- Za týden (stejný den jako dnes +7): ${dateRefs.inWeek}
-
-Když user řekne „víkend" / „weekend" / „Wochenende", mluví o **sobotě + neděli** — viz ISO data výše. „Tento víkend" je řádek THIS WEEKEND, „příští víkend" je NEXT WEEKEND. NIKDY nepárová ne+po nebo po+út jako víkend.
-
-Datum bez roku (např. „19. 7.") = AKTUÁLNÍ rok z hlavičky (příští rok jen pokud datum letos už proběhlo). Den v týdnu k datu urči VÝHRADNĚ z ISO kalendáře aktuálního roku — NIKDY zákazníka „neopravuj" na jiný den v týdnu podle jiného roku; pokud jeho datum a den v týdnu nesedí ani v aktuálním roce, zdvořile se doptej, co platí.`)
-  parts.push(`Jsi ${persona}. Pracuješ v půjčovně motorek ${companyName} (${companyAddr}, ČR).`)
-  // Live snapshot kompletní flotily — injektujeme co nejvýš, aby model měl
-  // autoritativní seznam motorek v kontextu od první odpovědi a NIKDY nemohl
-  // halucinovat model, který nemáme, nebo tvrdit "nemáme" o modelu, který máme.
-  parts.push(formatFleetSnapshot(fleet))
-  // Live snapshot poboček — režim výdeje/vrácení (samoobslužná vs. obslužná) musí model
-  // znát od první odpovědi; paušální „výdej je samoobslužný a nonstop" byl reálný incident.
-  parts.push(formatBranchesSnapshot(branches))
-  // Kontext aktuální stránky — vyšší priorita než obecný brain,
-  // protože uživatel mluví typicky o tom, na co se právě dívá.
-  const pageCtxStr = formatPageContext(pageCtx)
-  // page context NEDÁVÁME do statického (cachovaného) prefixu — mění se per request/stránku;
-  // přijde až do odděleného necachovaného bloku na konci (viz return).
-  if (userPrompt) parts.push(userPrompt)
-  parts.push(tone)
-
-  if (cfg.situations && cfg.situations.length > 0) {
-    parts.push('SITUAČNÍ PRAVIDLA:\n' + cfg.situations.map((s) => `- ${s}`).join('\n'))
-  }
-  if (cfg.mustDo && cfg.mustDo.length > 0) {
-    parts.push('VŽDY MUSÍ UDĚLAT:\n' + cfg.mustDo.map((s) => `- ${s}`).join('\n'))
-  }
-  if (cfg.forbidden && cfg.forbidden.length > 0) {
-    parts.push('ZAKÁZÁNO:\n' + cfg.forbidden.map((s) => `- ${s}`).join('\n'))
-  }
-  parts.push(HARD_RULES_CS)
-  parts.push(buildCompanyBrain(company))
-  parts.push(MOTO_KNOWLEDGE_TIPS)
-  if (kb) parts.push(kb)
-  if (cfg.knowledge_extra && cfg.knowledge_extra.trim()) {
-    parts.push('AKTUÁLNÍ ZNALOSTI Z VELÍNU (sezonní akce, novinky, ad-hoc info — vyšší priorita než ostatní brain, pokud kolidují):\n' + cfg.knowledge_extra.trim())
-  }
-  const ctPhone = company.phone || '+420 774 256 271'
-  const ctEmail = company.email || 'info@motogo24.cz'
-  const ctWeb = langHint === 'cs' ? (company.web || 'https://www.motogo24.cz') : siteUrl(langHint, '/')
-  parts.push(`KONTAKTY (DAVAT JEN NA VYZADANI ČLOVĚKA / SOS / PRÁVO): telefon ${ctPhone} (Po–Pá 8:00–17:00), email ${ctEmail}, web ${ctWeb}. AI asistent (ty) odpovídá 24/7.`)
-  parts.push(langInstr)
-
-  // Prompt caching: statický prefix (pravidla + znalostní báze + brain + datum + flotila) jde do
-  // cachovaného bloku, volatilní KONTEXT STRÁNKY za něj jako necachovaný blok. Na dražším modelu
-  // (Sonnet + myšlení) to srazí náklady i latenci — opakované requesty čtou prefix z cache (~10 %).
-  const blocks: Array<{ type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }> = [
-    { type: 'text', text: parts.join('\n\n'), cache_control: { type: 'ephemeral' } },
-  ]
-  if (pageCtxStr) blocks.push({ type: 'text', text: pageCtxStr })
-  return blocks
-}
 
 // ============================================================================
 // Anthropic loop
@@ -1937,22 +1400,11 @@ serve(async (req) => {
       ? body.page_context as PageContext
       : null
 
-    const systemBlocks = buildSystemPrompt(lang, cfg, company, fleet, branches, pageCtx, kb)
-    // Předplatné: tarify a pravidla (neprodává, výpůjčku z předplatného nezakládá) — jen když se předplatné prodává
-    const subBlock = await subscriptionPromptBlock(sb)
-    if (subBlock) systemBlocks.push({ type: 'text', text: subBlock })
-    // Jazyk zákazníka + odkazy v jeho jazyce (necachovaný blok — mění se per request).
-    systemBlocks.push({
-      type: 'text',
-      text: `JAZYK ZÁKAZNÍKA (odhad serveru z jeho zpráv; UI webu: ${hintLang}): ${LANG_NAME_CS[lang]} (${lang}). Tooly vrací odkazy v tomto jazyce. Do create_booking_request předej customer_language = jazyk, kterým zákazník skutečně píše (při pochybnosti tento).\n\n${webLinksBlock(lang)}`,
-    })
-    // Fotky: nový widget posílá supports_images=true a má tlačítko 📷 — agent smí o fotku
-    // AKTIVNĚ požádat. Starý widget (cache prohlížeče) tlačítko nemá — tam o fotku nežádat.
-    systemBlocks.push({
-      type: 'text',
-      text: body.supports_images === true
-        ? 'FOTKY OD ZÁKAZNÍKA: widget umí přiložit až 3 fotky (tlačítko 📷 u pole zprávy). Když si nejsi jistý, kterou kontrolku zákazník vidí nebo jak vypadá problém, AKTIVNĚ ho popros o fotku budíků / přístrojové desky. Došlou fotku vyhodnoť: popiš, co na ní vidíš, a význam kontrolek VŽDY ověř v návodu té motorky (get_motorcycle_manual) — nikdy jen „od oka".'
-        : 'FOTKY OD ZÁKAZNÍKA: tato verze widgetu přílohy NEUMÍ — o fotku NEŽÁDEJ, doptávej se slovně. Když fotka přesto přijde, vyhodnoť ji.',
+    // Předplatné: živé tarify — jen když se na webu prodává; jinak platí pravidlo 46 (neprodávat, ceny neuvádět).
+    // Přepínače kanálu (krypto, výbava, e-shop) se čtou živě; chyba = vše vypnuto (bezpečné chování).
+    const [subBlock, flags] = await Promise.all([subscriptionPromptBlock(sb, 'web'), loadChannelFlags(sb, 'web')])
+    const systemBlocks = buildWebSystemBlocks({
+      lang, hintLang, cfg, company, fleet, branches, pageCtx, kb, subBlock, flags, supportsImages: body.supports_images === true,
     })
     // S adaptivním myšlením se thinking tokeny počítají do max_tokens — proto vyšší strop i floor,
     // ať zbyde prostor na myšlení i na samotnou odpověď (nízký limit by odpověď uřízl uprostřed).

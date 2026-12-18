@@ -136,7 +136,7 @@ class GearVoucherV2 extends StatelessWidget {
           if (!v) fields.voucher.clear();
           ctrl.setVoucherOn(v);
         },
-        label: tr.tr('groVoucherToggle'),
+        label: tr.tr(ctrl.codesOn ? 'gearCodeToggle' : 'groVoucherToggle'),
       ),
       if (state.voucherOn) ...[
         const SizedBox(height: 4),
@@ -150,7 +150,7 @@ class GearVoucherV2 extends StatelessWidget {
               enableSuggestions: false,
               inputFormatters: [LengthLimitingTextInputFormatter(40)],
               style: MgType.body.copyWith(color: MgColors.ink),
-              decoration: mgInputDecoration(context, label: tr.tr('groVoucherPh')),
+              decoration: mgInputDecoration(context, label: tr.tr(ctrl.codesOn ? 'gearCodePh' : 'groVoucherPh')),
               onSubmitted: (_) => apply(),
             ),
           ),
@@ -178,7 +178,7 @@ class GearVoucherV2 extends StatelessWidget {
                     ),
                   ])
                 : Text(
-                    tr.tr(switch (vs) { 'bad' => 'groVoucherBad', 'wait' => 'groVoucherWait', _ => 'groVoucherNeed' }),
+                    tr.tr(switch (vs) { 'bad' => ctrl.codesOn ? 'gearCodeBad' : 'groVoucherBad', 'wait' => 'groVoucherWait', _ => 'groVoucherNeed' }),
                     style: MgType.small.copyWith(
                         fontWeight: FontWeight.w700, color: vs == 'bad' ? MgColors.err : MgColors.lead),
                   ),

@@ -11,14 +11,16 @@ import { loadBookingLanguage, pickQrLang } from '../qr-payment/texts.ts'
 import { bankSqlMissing, createBankRequest, sendBankRequestMail } from '../_shared/bank-request.ts'
 import { refuse, respond } from './refusals.ts'
 import { gearAddOf } from '../_shared/extension-apply-gear-add.ts'
+import { holdMinutesFrom, LEGACY_HOLD, loadPayCaps, type PaySource } from '../_shared/pay-hold.ts'
 
 // deno-lint-ignore no-explicit-any
 type Sb = any
 
-export const BANK_CHANGE_HOLD_MIN = 60
+/** Dnešní lhůta doplatku (60 min) — platí, dokud server neohlásí jednotnou lhůtu (SQL 20261219a). */
+export const BANK_CHANGE_HOLD_MIN = LEGACY_HOLD.change
 const TXT = {
   bank_unavailable: 'Platba převodem teď není dostupná – zaplať prosím kartou. Nic jsme nezměnili.',
-  bank_not_allowed: 'Platbu převodem lze zvolit jen při úpravě rezervace na webu. Nic jsme nezměnili.',
+  bank_not_allowed: 'Platbu převodem tady teď zvolit nejde – zaplať prosím kartou. Nic jsme nezměnili.',
   wrong_status: 'Rezervaci v tomto stavu už nelze upravit (stornovaná nebo ukončená). Nic jsme nezměnili.',
 }
 
@@ -40,11 +42,14 @@ export async function bankChangeFlow(sb: Sb, a: {
   /** přesný doplatek v Kč (server) */
   due: number
   locale: unknown
+  /** kanál (appka 2026-12-19); výchozí web */
+  source?: PaySource
 }): Promise<Response> {
   const number = a.bookingId.slice(-8).toUpperCase()
   const lang = pickQrLang(a.locale, await loadBookingLanguage(sb, a.bookingId))
+  const askMin = holdMinutesFrom(await loadPayCaps(sb, a.source ?? 'web'), 'change')   // lhůta ze serveru; bez SQL 60 min
   const res = await createBankRequest(sb, {
-    kind: 'booking_change', bookingId: a.bookingId, amount: a.due, holdMinutes: BANK_CHANGE_HOLD_MIN,
+    kind: 'booking_change', bookingId: a.bookingId, amount: a.due, holdMinutes: askMin,
     chg: JSON.stringify(a.change), srv: a.srv, changeKind: bankChangeKind(a.change), lang, createdBy: a.userId, number,
   })
   if (!res.ok) {
@@ -67,7 +72,7 @@ export async function bankChangeFlow(sb: Sb, a: {
   }
   return respond(200, {
     success: true, pay_method: 'bank', status: 'pending', reused: res.reused,
-    request_id: res.requestId, booking_id: a.bookingId, booking_number: number, hold_minutes: BANK_CHANGE_HOLD_MIN,
+    request_id: res.requestId, booking_id: a.bookingId, booking_number: number, hold_minutes: res.holdMinutes ?? askMin,
     ...res.details, deadline_text: res.deadlineText,
   })
 }

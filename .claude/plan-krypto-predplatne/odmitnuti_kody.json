@@ -1,9 +1,9 @@
 {
- "generated_from": "pg_proc (schéma public) — těla funkcí po všech migracích 20261215*",
+ "generated_from": "pg_proc (schéma public) — těla funkcí po všech migracích 20261215*–20261218*",
  "counts": {
-  "functions": 155,
-  "refusals": 345,
-  "codes": 136
+  "functions": 170,
+  "refusals": 363,
+  "codes": 140
  },
  "functions": {
   "_apply_booking_changes_core": {
@@ -140,7 +140,8 @@
     "_sub_upgrade_amounts",
     "subscription_apply_upgrade",
     "subscription_create_order",
-    "subscription_create_pending"
+    "subscription_create_pending",
+    "subscription_quote"
    ]
   },
   "_sub_apply_changes_route": {
@@ -295,6 +296,7 @@
    "called_by": [
     "_sub_apply_to_booking",
     "_sub_last_info",
+    "_sub_pending_cancel_block",
     "_sub_revive",
     "_sub_rollover",
     "_sub_rules",
@@ -314,11 +316,13 @@
     "get_my_subscription",
     "get_subscription_offer",
     "subscription_activate",
+    "subscription_cancel_pending",
     "subscription_check_booking",
     "subscription_create_order",
     "subscription_create_pending",
     "subscription_delivery_check",
     "subscription_delivery_quote",
+    "subscription_quote",
     "subscription_tick"
    ]
   },
@@ -515,6 +519,120 @@
     "create_web_booking"
    ]
   },
+  "_sub_discount_autopay": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_pay_installments",
+    "_sub_revive",
+    "subscription_activate"
+   ]
+  },
+  "_sub_discount_consume": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_revive",
+    "subscription_activate"
+   ]
+  },
+  "_sub_discount_eval": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "subscription_create_pending",
+    "subscription_quote"
+   ]
+  },
+  "_sub_discount_info": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "get_my_subscription",
+    "subscription_activate"
+   ]
+  },
+  "_sub_discount_left": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_discount_info",
+    "_sub_upgrade_calc",
+    "subscription_apply_upgrade"
+   ]
+  },
+  "_sub_discount_on": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_discount_autopay",
+    "_sub_discount_info",
+    "_sub_discount_left",
+    "_sub_first_due",
+    "_sub_inst_amount",
+    "_sub_pay_installments",
+    "_sub_revive",
+    "_sub_withdraw_calc",
+    "subscription_create_order"
+   ]
+  },
+  "_sub_discount_plan": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "subscription_create_pending",
+    "subscription_quote"
+   ]
+  },
   "_sub_dlv_std": {
    "audience": [
     "customer",
@@ -548,6 +666,8 @@
     "_sub_apply_to_booking",
     "_sub_crypto_refund_sync",
     "_sub_detach_account",
+    "_sub_discount_autopay",
+    "_sub_discount_consume",
     "_sub_order_paid_after",
     "_sub_pay_debt",
     "_sub_pay_installments",
@@ -576,6 +696,7 @@
     "subscription_activate",
     "subscription_apply_upgrade",
     "subscription_bind_card",
+    "subscription_cancel_pending",
     "subscription_card_lost",
     "subscription_create_pending",
     "subscription_payment_failed",
@@ -640,6 +761,23 @@
     "_subscription_change_core"
    ]
   },
+  "_sub_first_due": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_revive",
+    "get_my_subscription",
+    "subscription_activate_free",
+    "subscription_create_order"
+   ]
+  },
   "_sub_flag": {
    "audience": [
     "customer",
@@ -690,6 +828,58 @@
     "subscription_delivery_check"
    ]
   },
+  "_sub_inst_amount": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_discount_autopay",
+    "_sub_first_due",
+    "_sub_inst_count",
+    "_sub_inst_sum",
+    "_sub_pay_installments",
+    "_sub_tick_dunning",
+    "get_my_subscription"
+   ]
+  },
+  "_sub_inst_count": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_pay_debt",
+    "_sub_pay_installments",
+    "admin_subscription_mark_paid"
+   ]
+  },
+  "_sub_inst_sum": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "_sub_pay_installments",
+    "_sub_tick_dunning",
+    "subscription_create_order"
+   ]
+  },
   "_sub_is_service": {
    "audience": [
     "customer",
@@ -702,13 +892,16 @@
    "trigger": false,
    "called_by": [
     "subscription_activate",
+    "subscription_activate_free",
     "subscription_apply_upgrade",
     "subscription_bind_card",
+    "subscription_cancel_pending",
     "subscription_card_lost",
     "subscription_create_order",
     "subscription_create_pending",
     "subscription_payment_failed",
     "subscription_payment_reversed",
+    "subscription_quote",
     "subscription_record_payment",
     "subscription_refund_set_crypto"
    ]
@@ -835,8 +1028,10 @@
     "admin_subscription_update",
     "apply_subscriber_delivery",
     "subscription_activate",
+    "subscription_activate_free",
     "subscription_apply_upgrade",
     "subscription_bind_card",
+    "subscription_cancel_pending",
     "subscription_card_lost",
     "subscription_conflict_to_commercial",
     "subscription_create_order",
@@ -971,6 +1166,21 @@
     "subscription_apply_upgrade"
    ]
   },
+  "_sub_pending_cancel_block": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": [
+    "get_my_subscription",
+    "subscription_cancel_pending"
+   ]
+  },
   "_sub_recalc_overdue": {
    "audience": [
     "customer",
@@ -982,6 +1192,7 @@
    ],
    "trigger": false,
    "called_by": [
+    "_sub_discount_autopay",
     "_sub_pay_debt",
     "_sub_pay_installments",
     "subscription_payment_reversed"
@@ -1259,6 +1470,7 @@
     "apply_subscriber_delivery",
     "auto_activate_reserved_bookings",
     "get_my_subscription",
+    "get_subscription_offer",
     "subscription_check_booking",
     "subscription_delivery_check",
     "subscription_delivery_quote"
@@ -1995,8 +2207,19 @@
    "called_by": [
     "_sub_order_apply",
     "admin_subscription_create",
+    "subscription_activate_free",
     "subscription_record_payment"
    ]
+  },
+  "subscription_activate_free": {
+   "audience": [
+    "server"
+   ],
+   "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
   },
   "subscription_apply_upgrade": {
    "audience": [
@@ -2017,6 +2240,19 @@
     "server"
    ],
    "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_cancel_pending": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
     "service_role"
    ],
    "trigger": false,
@@ -2168,6 +2404,19 @@
     "server"
    ],
    "granted_to": [
+    "service_role"
+   ],
+   "trigger": false,
+   "called_by": []
+  },
+  "subscription_quote": {
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ],
+   "granted_to": [
+    "authenticated",
     "service_role"
    ],
    "trigger": false,
@@ -2926,6 +3175,69 @@
     "params"
    ],
    "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_discount_eval",
+   "kind": "return",
+   "key": "error",
+   "code": "slevomat_not_allowed",
+   "fields": [
+    "code",
+    "message"
+   ],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_discount_eval",
+   "kind": "return",
+   "key": "code",
+   "code": "v_c::text",
+   "fields": [
+    "error",
+    "message"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_discount_eval",
+   "kind": "return",
+   "key": "code",
+   "code": "l->>'code'",
+   "fields": [
+    "error",
+    "message"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "_sub_discount_eval",
+   "kind": "return",
+   "key": "error",
+   "code": "v_err",
+   "fields": [
+    "message"
+   ],
+   "dynamic": true,
    "audience": [
     "customer",
     "server",
@@ -5642,6 +5954,50 @@
    ]
   },
   {
+   "function": "subscription_activate_free",
+   "kind": "return",
+   "key": "error",
+   "code": "forbidden",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_activate_free",
+   "kind": "return",
+   "key": "error",
+   "code": "not_found",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_activate_free",
+   "kind": "return",
+   "key": "error",
+   "code": "wrong_status",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
+   "function": "subscription_activate_free",
+   "kind": "return",
+   "key": "error",
+   "code": "not_free",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "server"
+   ]
+  },
+  {
    "function": "subscription_apply_upgrade",
    "kind": "return",
    "key": "error",
@@ -5789,6 +6145,61 @@
    "dynamic": false,
    "audience": [
     "server"
+   ]
+  },
+  {
+   "function": "subscription_cancel_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "CASE WHEN v_svc THEN 'invalid_input' ELSE 'unauthenticated' END",
+   "fields": [],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_cancel_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "already_paid",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_cancel_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "no_pending",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_cancel_pending",
+   "kind": "return",
+   "key": "error",
+   "code": "split_part(v_block, ':', 1)",
+   "fields": [
+    "params",
+    "subscription_id"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
    ]
   },
   {
@@ -5960,6 +6371,21 @@
    "key": "error",
    "code": "wrong_status",
    "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_order",
+   "kind": "return",
+   "key": "error",
+   "code": "nothing_to_pay",
+   "fields": [
+    "free"
+   ],
    "dynamic": false,
    "audience": [
     "customer",
@@ -6198,6 +6624,23 @@
    "function": "subscription_create_pending",
    "kind": "return",
    "key": "error",
+   "code": "v_e->'invalid'->0->>'error'",
+   "fields": [
+    "+…",
+    "bad_code",
+    "invalid",
+    "message"
+   ],
+   "dynamic": true,
+   "audience": [
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_create_pending",
+   "kind": "return",
+   "key": "error",
    "code": "sold_out",
    "fields": [],
    "dynamic": false,
@@ -6331,6 +6774,61 @@
    "dynamic": false,
    "audience": [
     "server"
+   ]
+  },
+  {
+   "function": "subscription_quote",
+   "kind": "return",
+   "key": "error",
+   "code": "unauthenticated",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_quote",
+   "kind": "return",
+   "key": "error",
+   "code": "plan_unavailable",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_quote",
+   "kind": "return",
+   "key": "error",
+   "code": "invalid_input",
+   "fields": [],
+   "dynamic": false,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
+   ]
+  },
+  {
+   "function": "subscription_quote",
+   "kind": "return",
+   "key": "error",
+   "code": "b->>'error'",
+   "fields": [
+    "bad_code",
+    "message"
+   ],
+   "dynamic": true,
+   "audience": [
+    "customer",
+    "server",
+    "staff"
    ]
   },
   {

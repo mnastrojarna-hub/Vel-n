@@ -79,6 +79,19 @@ Cíl: žádný uživatel nesmí zůstat na staré verzi. Mechanismus má 3 vrstv
   `b26340f`) — NEVYDÁVAT. Před budoucím iOS vydáním: doplnit Apple ID
   (placeholdery níže), vydat iOS ≥ min_app_version dřív, než se min zvedne.
 
+## Vydání 5.0.6+124 — sjednocení plateb s webem (POVINNÉ, záznam 17. 12. 2026)
+
+- Platba převodem / QR, fakturace na firmu, poukazy a slevové kódy všude jako na webu, odkaz „Dokončit
+  rezervaci“ z e-mailu (DESIGN_V22.md „5.0.6“). Vše skryté, dokud to server neohlásí
+  (`get_payment_capabilities`; chybějící RPC / chyba = chování 5.0.5).
+- Pořadí: SQL `20261219*` + edge na `main` → vydat 5.0.6 v obou obchodech (Xcode zůstává 26.6, iOS
+  vyzkoušet z TestFlightu) → **zvednout `min_app_version` na 5.0.6** (checklist krok 5) → teprve potom
+  zapnout `bank_payments_app` / `checkout_parity_app` a pro iPhone `bank_payments_app_ios` /
+  `checkout_parity_app_ios` + spustit texty B (`.claude/plan-sjednoceni-plateb/sql-navrhy/texty_B_app.sql`).
+- Proč povinná: e-mail „nedokončená rezervace“ a 3hodinová lhůta platí i pro rezervace z appky; starší
+  verze rezervaci po 30 min ruší sama a převod neumí, takže by zákazník dostal odkaz na platbu, kterou
+  nemůže dokončit.
+
 ## Vydání 5.0.5+123 — platba kryptoměnou (NEPOVINNÉ, záznam 14. 12. 2026)
 
 - Nová volitelná platba kryptoměnou (K6) — rezervace, doplatek úpravy,
