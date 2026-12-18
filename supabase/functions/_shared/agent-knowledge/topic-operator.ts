@@ -2,25 +2,22 @@
 // Téma „provozovatel“ pro get_knowledge (2026-12-17): kdo půjčovnu provozuje, sídlo × pobočka, DPH, starší doklady.
 // Údaje firmy jsou ŽIVĚ z app_settings.company_info (Velín) — tady je jen mechanika. Dřívějšího provozovatele
 // v kódu nedržíme natvrdo (starší doklady ho nesou v invoices.issuer_snapshot); datum platnosti = company_info.valid_from.
-
-import type { Company } from '../company.ts'
-
-/** Řádky s údaji provozovatele (Company z _shared/company.ts = app_settings.company_info). */
-export function operatorFactsCs(c: Company | null): string {
-  if (!c) return 'ÚDAJE PROVOZOVATELE se teď nepodařilo načíst — neuváděj je z hlavy, odkaž na stránku Kontakt / patičku webu.'
+/** Řádky s údaji provozovatele (Company z _shared/company.ts = app_settings.company_info). */ export function operatorFactsCs(c) {
+  if (!c) return 'ÚDAJE PROVOZOVATELE se teď nepodařilo načíst — neuváděj je z hlavy, odkaž na stránku Kontakt / patičku webu.';
   const lines = [
     `- Provozovatel: ${c.name}${c.ico ? `, IČO ${c.ico}` : ''}${c.dic ? `, DIČ ${c.dic}` : ''}`,
     c.address ? `- SÍDLO FIRMY (fakturační adresa — NENÍ to adresa pobočky): ${c.address}` : '',
     c.registerShort ? `- Zápis v obchodním rejstříku: ${c.registerShort}` : '',
     `- Plátce DPH: ${c.vatPayer ? 'ANO — plátce DPH' : 'NE — neplátce DPH (doklady jsou bez DPH)'}`,
     c.dataBox ? `- Datová schránka: ${c.dataBox}` : '',
-    c.phone ? `- Telefon: ${c.phone}` : '', c.email ? `- E-mail: ${c.email}` : '', c.web ? `- Web: ${c.web}` : '',
-    c.validFrom ? `- Současný provozovatel platí od: ${c.validFrom}` : '',
-  ]
-  return lines.filter(Boolean).join('\n')
+    c.phone ? `- Telefon: ${c.phone}` : '',
+    c.email ? `- E-mail: ${c.email}` : '',
+    c.web ? `- Web: ${c.web}` : '',
+    c.validFrom ? `- Současný provozovatel platí od: ${c.validFrom}` : ''
+  ];
+  return lines.filter(Boolean).join('\n');
 }
-
-export function operatorTopicCs(c: Company | null): string {
+export function operatorTopicCs(c) {
   return `PROVOZOVATEL MotoGo24 — ŽIVÉ ÚDAJE Z VELÍNU:
 ${operatorFactsCs(c)}
 
@@ -33,5 +30,5 @@ JAK S TÍM PRACOVAT:
 - DPH: řekni to rovně podle řádku „Plátce DPH“ výše.
 - FAKTURA NA FIRMU / IČO: firemní údaje na doklad jdou zadat na webu (rezervace motorky — „Firemní údaje“ u kontaktních údajů; výbava, poukaz, e-shop); v aplikaci jen u výpůjčky samotné výbavy. Podrobně viz ZÁVAZNÁ FAKTA PROVOZOVATELE; co tam není (změna vystaveného dokladu, předplatné), ověří obsluha.
 - FAKTURY POŠTOU neposíláme — jen elektronicky (e-mail, aplikace, web).
-- SMLOUVY jsou vždy na jméno zákazníka (nájemní smlouva, smlouva o výpůjčce výbavy i smlouva o předplatném); protistranou je provozovatel platný v den uzavření.`
+- SMLOUVY jsou vždy na jméno zákazníka (nájemní smlouva, smlouva o výpůjčce výbavy i smlouva o předplatném); protistranou je provozovatel platný v den uzavření.`;
 }

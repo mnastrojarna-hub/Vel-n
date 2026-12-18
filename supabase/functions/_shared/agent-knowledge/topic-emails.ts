@@ -2,7 +2,6 @@
 // Téma „e-maily a zprávy“ pro get_knowledge (2026-12-17): mapa zpráv k rezervaci, platbám (QR / převod,
 // kryptoměna), předplatnému a výbavě. Vyčleněno z hard-rules bod 28 a doplněno o šablony subscription_*,
 // crypto_* a QR mimo rezervaci motorky. Slouží k VÝKLADU — co reálně odešlo, ověřuje nástroj.
-
 export const EMAILS_TOPIC_CS = `E-MAILY A ZPRÁVY MOTOGO24 — MAPA (pořadí, předmět, kdy přijde, v jaké fázi zákazník je, co má udělat). Konkrétní rezervaci vždy ověř nástroji; mapa neříká, že něco odešlo. Zprávy k rezervaci chodí e-mailem a přihlášenému zákazníkovi i do aplikace (Zprávy); kódy navíc SMS / WhatsApp. Webové varianty šablon mají předponu \`web_\`.
 
 FÁZE 1 — REZERVACE VYTVOŘENA, NEZAPLACENO:
@@ -41,4 +40,4 @@ PŘEDPLATNÉ (šablony \`subscription_*\`; chodí e-mailem a do aplikace):
 
 VÝPŮJČKA VÝBAVY BEZ MOTORKY: stejné fáze a typy zpráv s texty o výbavě — po platbě výzva k nahrání DOKLADU TOTOŽNOSTI, zpráva s kódy má jen kód šatny (+ případně kód schránky brány), po vrácení konečná faktura bez slevového kódu.
 
-ŽELEZNÉ PRAVIDLO: příchod e-mailu ≠ zaplaceno. Zaplaceno dokazuje jen doklad o přijaté platbě nebo stav „paid“ z nástroje — NE výzva k dokončení ani e-mail s platebními údaji.`
+ŽELEZNÉ PRAVIDLO: příchod e-mailu ≠ zaplaceno. Zaplaceno dokazuje jen doklad o přijaté platbě nebo stav „paid“ z nástroje — NE výzva k dokončení ani e-mail s platebními údaji.`;

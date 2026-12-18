@@ -2,17 +2,10 @@
 // Téma „výměna motorky, SOS, vozík, zima“ pro get_knowledge (2026-12-17). Mechanika dle SQL
 // split_booking_moto_swap / subscription_swap_moto a textů webu (lang/cs.php, záložka „Výměna motorky“).
 // Částky NIKDY — doplatek i vratku počítá server a ukáže je náhled v Upravit rezervaci.
-
-import type { AgentChannel } from './channel.ts'
-import { bankTransferFor } from './payment-facts.ts'
-
-/** Doporučení pro zimní termíny (majitel 2026-12-17) — jedna kopie pro nástroje i prompt. */
-export const WINTER_ADVICE_CS = 'ZIMNÍ TERMÍNY: sezónní uzavírku nepředpokládej — zavřeno je jen ve dnech, které vrátí get_branch_calendar. Půjčuje se celý rok; v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. Na zimní termín doporuč jezdit jen za vyloženě jarního počasí (sucho, bez mrazu), jinak si motorku odvézt na vozíku nebo autem do tepla — např. k moři do Chorvatska nebo do Itálie — kde nehrozí námraza ani posypový štěrk. Je to doporučení kvůli bezpečnosti, ne zákaz.'
-
-export function swapSosTopicCs(ch: AgentChannel, cryptoOn: boolean): string {
-  const pay = bankTransferFor(ch).available
-    ? `kartou, QR kódem / převodem${cryptoOn ? ' nebo kryptoměnou' : ''}`
-    : `kartou${cryptoOn ? ' nebo kryptoměnou' : ''} (QR / převodem tam, kde ho nabízí get_payment_options — dnes na webu)`
+import { bankTransferFor } from './payment-facts.ts';
+/** Doporučení pro zimní termíny (majitel 2026-12-17) — jedna kopie pro nástroje i prompt. */ export const WINTER_ADVICE_CS = 'ZIMNÍ TERMÍNY: sezónní uzavírku nepředpokládej — zavřeno je jen ve dnech, které vrátí get_branch_calendar. Půjčuje se celý rok; v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. Na zimní termín doporuč jezdit jen za vyloženě jarního počasí (sucho, bez mrazu), jinak si motorku odvézt na vozíku nebo autem do tepla — např. k moři do Chorvatska nebo do Itálie — kde nehrozí námraza ani posypový štěrk. Je to doporučení kvůli bezpečnosti, ne zákaz.';
+export function swapSosTopicCs(ch, cryptoOn) {
+  const pay = bankTransferFor(ch).available ? `kartou, QR kódem / převodem${cryptoOn ? ' nebo kryptoměnou' : ''}` : `kartou${cryptoOn ? ' nebo kryptoměnou' : ''} (QR / převodem tam, kde ho nabízí get_payment_options — dnes na webu)`;
   return `VÝMĚNA MOTORKY UPROSTŘED REZERVACE (existuje — NIKDY netvrď, že po převzetí motorku změnit nejde):
 - KDE: web → Upravit rezervaci → záložka „Výměna motorky“; aplikace → detail rezervace → „Upravit rezervaci“ → „Výměna motorky“. Zákazník ji dělá SÁM; ty ji neprovádíš, jen vysvětlíš a navedeš.
 - KDY: rezervace je zaplacená a ještě běží nebo teprve začne; den výměny musí ležet v termínu rezervace (i první den). U jedné rezervace jde výměna jen jednou; další změnu řeš s obsluhou.
@@ -32,5 +25,5 @@ SOS — NEHODA, PORUCHA, KRÁDEŽ:
 
 VOZÍK (přívěs na motorku): nabízí se jako doplněk rezervace jen tam, kde ho vrací get_extras_catalog (obslužná pobočka). Dostupnost a podmínky ber z nástroje, ne z hlavy. Předplatitel má vozík za stejných podmínek jako u běžné rezervace — je v ceně, jen na obslužné pobočce.
 
-ZIMA: sezónní uzavírku NEPŘEDPOKLÁDEJ — zavřené dny poboček vrací jen get_branch_calendar (zavírací období si majitel spravuje ve Velínu). Půjčuje se celý rok; v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. Na zimní termín doporuč: jezdit jen za vyloženě jarního počasí (sucho, bez mrazu), jinak si motorku odvézt na vozíku nebo autem do tepla — typicky k moři do Chorvatska nebo do Itálie — kde nehrozí námraza ani posypový štěrk. Je to doporučení kvůli bezpečnosti, ne zákaz.`
+ZIMA: sezónní uzavírku NEPŘEDPOKLÁDEJ — zavřené dny poboček vrací jen get_branch_calendar (zavírací období si majitel spravuje ve Velínu). Půjčuje se celý rok; v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. Na zimní termín doporuč: jezdit jen za vyloženě jarního počasí (sucho, bez mrazu), jinak si motorku odvézt na vozíku nebo autem do tepla — typicky k moři do Chorvatska nebo do Itálie — kde nehrozí námraza ani posypový štěrk. Je to doporučení kvůli bezpečnosti, ne zákaz.`;
 }

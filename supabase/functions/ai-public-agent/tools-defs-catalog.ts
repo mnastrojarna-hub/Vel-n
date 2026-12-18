@@ -1,9 +1,7 @@
 // ===== ai-public-agent/tools-defs-catalog.ts =====
 // Definice nástrojů webového agenta — katalog, ceny, dostupnost, znalosti a doplňky. Vyčleněno z index.ts (2026-12-17) beze změny obsahu;
 // úplný seznam skládá tools-defs.ts.
-
-import { GEAR_OFFER_TOOL } from '../_shared/agent-knowledge/gear-offer.ts'
-
+import { GEAR_OFFER_TOOL } from '../_shared/agent-knowledge/gear-offer.ts';
 export const CATALOG_TOOLS = [
   {
     name: 'search_motorcycles',
@@ -11,26 +9,78 @@ export const CATALOG_TOOLS = [
     input_schema: {
       type: 'object',
       properties: {
-        brand: { type: 'string', description: 'Značka, např. "Kawasaki", "BMW", "Yamaha", "Honda", "KTM", "Husqvarna", "Ducati", "Suzuki", "Triumph". Case-insensitive substring match.' },
-        model_query: { type: 'string', description: 'Volnotextový dotaz na model (např. "Z 900", "MT-09", "S 1000", "Versys"). Použij kombinovaně s brand pro přesnost.' },
-        category: { type: 'string', enum: ['cestovni', 'naked', 'supermoto', 'detske', 'scootery', 'sportovni', 'chopper', 'ostatni'], description: 'Kategorie dle DB. Skútry = "scootery". Sportovní stroje = "sportovni", choppery = "chopper", nezařazené (např. vozík) = "ostatni".' },
-        license_group: { type: 'string', enum: ['AM', 'A1', 'A2', 'A', 'B', 'N'], description: 'Skupina ŘP zákazníka. Vyšší skupina zahrnuje nižší (A→A2/A1/AM). "B" = běžný autořidičák — tool pro něj vrací i stroje A1 s automatickou převodovkou (typicky skútr 125), které v ČR držitel B smí řídit; u takového kusu vrátí `license_note`, kterou zákazníkovi sděl. "N" = bez ŘP — stroje, na které řidičské oprávnění NENÍ potřeba: dětské motorky I terénní stroje (pitbike/cross) pro dospělé; jezdí se s nimi výhradně mimo veřejné komunikace. Na dotaz „bez řidičáku / do terénu / na pole / pitbike" zavolej s license_group="N".' },
-        kw_min: { type: 'number' }, kw_max: { type: 'number' },
-        price_max: { type: 'number', description: 'Max Kč/den' },
-        available_on: { type: 'string', description: 'Datum YYYY-MM-DD — vrátí jen motorky volné v tento den. Použij při dotazech "na pondělí", "na 3. května" atp.' },
-        available_from: { type: 'string', description: 'Spolu s available_to — rozsah YYYY-MM-DD pro celé období rezervace.' },
-        available_to: { type: 'string' },
-      },
-    },
+        brand: {
+          type: 'string',
+          description: 'Značka, např. "Kawasaki", "BMW", "Yamaha", "Honda", "KTM", "Husqvarna", "Ducati", "Suzuki", "Triumph". Case-insensitive substring match.'
+        },
+        model_query: {
+          type: 'string',
+          description: 'Volnotextový dotaz na model (např. "Z 900", "MT-09", "S 1000", "Versys"). Použij kombinovaně s brand pro přesnost.'
+        },
+        category: {
+          type: 'string',
+          enum: [
+            'cestovni',
+            'naked',
+            'supermoto',
+            'detske',
+            'scootery',
+            'sportovni',
+            'chopper',
+            'ostatni'
+          ],
+          description: 'Kategorie dle DB. Skútry = "scootery". Sportovní stroje = "sportovni", choppery = "chopper", nezařazené (např. vozík) = "ostatni".'
+        },
+        license_group: {
+          type: 'string',
+          enum: [
+            'AM',
+            'A1',
+            'A2',
+            'A',
+            'B',
+            'N'
+          ],
+          description: 'Skupina ŘP zákazníka. Vyšší skupina zahrnuje nižší (A→A2/A1/AM). "B" = běžný autořidičák — tool pro něj vrací i stroje A1 s automatickou převodovkou (typicky skútr 125), které v ČR držitel B smí řídit; u takového kusu vrátí `license_note`, kterou zákazníkovi sděl. "N" = bez ŘP — stroje, na které řidičské oprávnění NENÍ potřeba: dětské motorky I terénní stroje (pitbike/cross) pro dospělé; jezdí se s nimi výhradně mimo veřejné komunikace. Na dotaz „bez řidičáku / do terénu / na pole / pitbike" zavolej s license_group="N".'
+        },
+        kw_min: {
+          type: 'number'
+        },
+        kw_max: {
+          type: 'number'
+        },
+        price_max: {
+          type: 'number',
+          description: 'Max Kč/den'
+        },
+        available_on: {
+          type: 'string',
+          description: 'Datum YYYY-MM-DD — vrátí jen motorky volné v tento den. Použij při dotazech "na pondělí", "na 3. května" atp.'
+        },
+        available_from: {
+          type: 'string',
+          description: 'Spolu s available_to — rozsah YYYY-MM-DD pro celé období rezervace.'
+        },
+        available_to: {
+          type: 'string'
+        }
+      }
+    }
   },
   {
     name: 'get_availability',
     description: 'Zkontroluje obsazené termíny pro konkrétní motorku. Vrací `today` (dnešní datum), `booked` (rezervace), `service_blocks` (plánované servisní odstávky s rozsahem `from`–`to` a příznakem `in_progress`) a `in_service_today`. Servisní blok blokuje motorku JEN ve svém rozsahu datumů — budoucí plánovaný servis NEZNAMENÁ, že je motorka v servisu teď. Použij PŘED kalkulací nebo rezervací a VŽDY, než o motorce tvrdíš, že je/bude v servisu.',
     input_schema: {
       type: 'object',
-      properties: { moto_id: { type: 'string' } },
-      required: ['moto_id'],
-    },
+      properties: {
+        moto_id: {
+          type: 'string'
+        }
+      },
+      required: [
+        'moto_id'
+      ]
+    }
   },
   {
     name: 'calculate_price',
@@ -38,30 +88,56 @@ export const CATALOG_TOOLS = [
     input_schema: {
       type: 'object',
       properties: {
-        moto_id: { type: 'string' },
-        start_date: { type: 'string', description: 'YYYY-MM-DD' },
-        end_date: { type: 'string', description: 'YYYY-MM-DD' },
-        promo_code: { type: 'string' },
-        pickup_time: { type: 'string', description: 'Volitelně čas vyzvednutí HH:MM — od 12:00 (a 2+ dny) sleva 50 % na 1. den.' },
+        moto_id: {
+          type: 'string'
+        },
+        start_date: {
+          type: 'string',
+          description: 'YYYY-MM-DD'
+        },
+        end_date: {
+          type: 'string',
+          description: 'YYYY-MM-DD'
+        },
+        promo_code: {
+          type: 'string'
+        },
+        pickup_time: {
+          type: 'string',
+          description: 'Volitelně čas vyzvednutí HH:MM — od 12:00 (a 2+ dny) sleva 50 % na 1. den.'
+        }
       },
-      required: ['moto_id', 'start_date', 'end_date'],
-    },
+      required: [
+        'moto_id',
+        'start_date',
+        'end_date'
+      ]
+    }
   },
   {
     name: 'get_faq',
     description: 'Vyhledá v interní FAQ (CMS) podle klíčového slova (kauce, pojištění, řidičák, zahraničí, storno...). Vrací jen reálná data z administrace — pokud není v CMS, vrátí prázdno a TY pak zákazníkovi přiznáš, že to nevíš a doporučíš kontakt.',
     input_schema: {
       type: 'object',
-      properties: { query: { type: 'string' } },
-    },
+      properties: {
+        query: {
+          type: 'string'
+        }
+      }
+    }
   },
   {
     name: 'get_policies',
     description: 'Vrátí oficiální podmínky půjčovny z CMS (storno, kauce, co je v ceně, cenu přistavení, foreign travel, dokumenty pro vyzvednutí, tankování, věkové limity skupin ŘP). VŽDY zavolej, než zákazníkovi sdělíš jakékoliv konkrétní procento storno-poplatku, výši kauce, cenu přistavení nebo platnost pojištění mimo EU. Pokud tool vrátí prázdno, NEUVÁDĚJ konkrétní čísla z hlavy — řekni "tohle ti přesně neporadím, ozvi se na info@motogo24.cz".',
     input_schema: {
       type: 'object',
-      properties: { topic: { type: 'string', description: 'Volitelně téma — cancellation, deposit, included, addons, delivery_pricing, foreign_travel, fuel, license_groups, documents, mileage, complaints, invoicing, late_return.' } },
-    },
+      properties: {
+        topic: {
+          type: 'string',
+          description: 'Volitelně téma — cancellation, deposit, included, addons, delivery_pricing, foreign_travel, fuel, license_groups, documents, mileage, complaints, invoicing, late_return.'
+        }
+      }
+    }
   },
   {
     name: 'get_legal_document',
@@ -69,10 +145,16 @@ export const CATALOG_TOOLS = [
     input_schema: {
       type: 'object',
       properties: {
-        document: { type: 'string', description: 'Klíč dokumentu — `vop`, `rental_contract`, `handover_protocol`, `gdpr`, nebo slug webového dokumentu. Vynech pro seznam dostupných dokumentů.' },
-        query: { type: 'string', description: 'Volitelně ČESKÁ klíčová slova (dokument je česky, např. "vyčíslení škody spoluúčast") — tool vrátí jen relevantní úseky textu místo celého dokumentu.' },
-      },
-    },
+        document: {
+          type: 'string',
+          description: 'Klíč dokumentu — `vop`, `rental_contract`, `handover_protocol`, `gdpr`, nebo slug webového dokumentu. Vynech pro seznam dostupných dokumentů.'
+        },
+        query: {
+          type: 'string',
+          description: 'Volitelně ČESKÁ klíčová slova (dokument je česky, např. "vyčíslení škody spoluúčast") — tool vrátí jen relevantní úseky textu místo celého dokumentu.'
+        }
+      }
+    }
   },
   {
     name: 'get_motorcycle_manual',
@@ -80,30 +162,50 @@ export const CATALOG_TOOLS = [
     input_schema: {
       type: 'object',
       properties: {
-        moto_id: { type: 'string', description: 'UUID motorky (z page_context, ze `search_motorcycles` nebo ze snapshotu flotily).' },
-        query: { type: 'string', description: 'Klíčová slova technického dotazu — tool podle nich vrátí relevantní pasáže návodu místo celého textu.' },
+        moto_id: {
+          type: 'string',
+          description: 'UUID motorky (z page_context, ze `search_motorcycles` nebo ze snapshotu flotily).'
+        },
+        query: {
+          type: 'string',
+          description: 'Klíčová slova technického dotazu — tool podle nich vrátí relevantní pasáže návodu místo celého textu.'
+        }
       },
-      required: ['moto_id'],
-    },
+      required: [
+        'moto_id'
+      ]
+    }
   },
   {
     name: 'get_extras_catalog',
     description: 'Vrátí seznam příslušenství, které lze přiobjednat K REZERVACI MOTORKY (top case, GPS, přistavení, atd.) s cenami + ceník výbavy/oblečení k motorce v `gear_pricing` (helma, bunda, kalhoty, rukavice, boty, kukla — pro řidiče i spolujezdce, vč. toho co je v ceně a co za příplatek). Samostatná výpůjčka výbavy BEZ motorky → `get_gear_rental_offer`.',
-    input_schema: { type: 'object', properties: {} },
+    input_schema: {
+      type: 'object',
+      properties: {}
+    }
   },
   GEAR_OFFER_TOOL,
   {
     name: 'get_branches',
     description: 'Vrátí seznam poboček MotoGo24 s adresou, GPS, typem/režimem výdeje (`mode`) a provozní dobou (`opening_hours_text`; obě pobočky fungují NONSTOP).',
-    input_schema: { type: 'object', properties: {} },
+    input_schema: {
+      type: 'object',
+      properties: {}
+    }
   },
   {
     name: 'validate_promo_or_voucher',
     description: 'Ověří promo kód nebo voucher. Vrátí typ a hodnotu slevy. Pokud je kód neplatný, vrátí valid=false.',
     input_schema: {
       type: 'object',
-      properties: { code: { type: 'string' } },
-      required: ['code'],
-    },
-  },
-]
+      properties: {
+        code: {
+          type: 'string'
+        }
+      },
+      required: [
+        'code'
+      ]
+    }
+  }
+];
