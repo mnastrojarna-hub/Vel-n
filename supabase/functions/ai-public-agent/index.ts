@@ -156,6 +156,7 @@ async function persistConversation(
 import type { WebAgentConfig, PageContext } from './prompt.ts'
 import { buildWebSystemBlocks } from './system-blocks.ts'
 import { PUBLIC_TOOLS } from './tools-defs.ts'
+import { bookingRefusal, buildDiscounts, DELIVERY_NOT_IN_CHAT, normalizeExtras, pickupLeadError } from './booking-guard.ts'
 import { execLiveTool } from '../_shared/agent-knowledge/live-tools-exec.ts'
 import type { BookingAccess } from '../_shared/agent-knowledge/live-tools.ts'
 import { loadChannelFlags, WEB_CHANNEL } from '../_shared/agent-knowledge/channel.ts'
@@ -759,18 +760,14 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
       // Dva zdroje: `extras_catalog` (top case, GPS, přistavení…) + `accessory_types` (ceník
       // OBLEČENÍ/výbavy — helma, bunda, kalhoty, rukavice, boty, kukla; stejný zdroj jako
       // rezervační formulář na webu). Bez druhého zdroje agent neuměl říct cenu výbavy spolujezdce.
-      const [{ data }, { data: acc }] = await Promise.all([
-        sb.from('extras_catalog')
-          .select('id, name, description, price, unit, category, is_active')
-          .eq('is_active', true).order('sort_order', { ascending: true }).order('name'),
-        sb.from('accessory_types')
-          .select('key, label, sizes, price_czk, pricing_unit, is_active')
-          .eq('is_active', true).order('sort_order', { ascending: true }),
-      ])
+      // `extras_catalog` (top case, GPS…) se už nečte: tabulka má jiné sloupce (dotaz padal na 42703
+      // → vždy prázdný seznam) a obsahuje jen ukázková data. Přistavení, vozík a doplňky = formulář.
+      const { data: acc } = await sb.from('accessory_types')
+        .select('key, label, sizes, price_czk, pricing_unit, is_active')
+        .eq('is_active', true).order('sort_order', { ascending: true })
       return {
-        extras: (data || []).map((e: Record<string, unknown>) => ({
-          id: e.id, name: e.name, price_kc: e.price, unit: e.unit || 'ks', category: e.category, description: e.description,
-        })),
+        extras: [],
+        extras_notice: 'Přistavení / vrácení na adrese, přívěsný vozík a další doplňky si zákazník zvolí v rezervačním formuláři (redirect_to_booking) — cenu přistavení spočítá formulář podle adresy. Ceny z hlavy neuváděj.',
         gear_pricing: (acc || []).map((a: Record<string, unknown>) => ({
           type: a.key, label: a.label, sizes: a.sizes,
           price_kc: a.pricing_unit === 'free' ? 0 : Number(a.price_czk || 0),
@@ -838,11 +835,22 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
         const bs = new Date(String(b.start_date)).getTime()
         const be = new Date(String(b.end_date)).getTime()
         if (startMs <= be && endMs >= bs) {
-          return { error: 'Termín je obsazený. Vyber jiný termín.' }
+          return { error: b.status === 'branch_closed' ? 'V tomto termínu má pobočka zavřeno. Vyber termín mimo zavírací období (get_branch_calendar).' : 'Termín je obsazený. Vyber jiný termín.' }
         }
       }
       const ax = args as Record<string, unknown>
-      const extrasArr = Array.isArray(ax.extras) ? (ax.extras as Array<Record<string, unknown>>) : []
+      // Pojistky (booking-guard.ts): přistavení/vozík jen formulářem, cena výbavy ze serveru,
+      // ověřený kód → p_discounts, předstih vyzvednutí jako web.
+      if (a.delivery_address || a.return_address) return DELIVERY_NOT_IN_CHAT
+      if (!a.pickup_time) return { error: 'Chybí čas vyzvednutí (HH:MM). Doptej se zákazníka — u obslužné pobočky nejdřív za 1 hodinu od teď.' }
+      const branchType = String(((motoLimits as Record<string, unknown> | null)?.branches as Record<string, unknown> | null)?.type || '') || null
+      const leadErr = pickupLeadError(a.start_date, a.pickup_time, branchType)
+      if (leadErr) return { error: leadErr }
+      const ex = await normalizeExtras(sb, ax.extras, rentalDays)
+      if ('error' in ex) return { error: ex.error }
+      const extrasArr = ex.extras
+      const disc = await buildDiscounts(sb, a.promo_code)
+      if ('error' in disc) return { error: disc.error }
       // Jazyk rezervace = jazyk, kterým zákazník PÍŠE (model ho předá v customer_language; jinak
       // serverový odhad z jeho zpráv). Řídí smlouvu, VOP, e-maily, SMS i platební stránku.
       const bookLang = normLang(ax.customer_language, normLang(lang))
@@ -874,14 +882,15 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
         p_zip: a.zip || null,
         p_country: a.country || 'CZ',
         p_note: a.note || 'Rezervace z AI asistenta',
-        p_pickup_time: a.pickup_time || '10:00',
+        p_pickup_time: a.pickup_time,
         p_delivery_address: a.delivery_address || null,
         p_return_address: a.return_address || null,
         p_extras: extrasArr,
         p_discount_amount: 0,
         p_discount_code: null,
-        p_promo_code: a.promo_code || null,
+        p_promo_code: null,
         p_voucher_id: null,
+        p_discounts: disc.discounts,
         p_license_group: a.license_group || null,
         p_password: null,
         p_helmet_size: a.helmet_size || null,
@@ -906,6 +915,8 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
         return { error: `Rezervaci se nepodařilo vytvořit: ${error.message}` }
       }
       const result = data as Record<string, unknown>
+      const refused = bookingRefusal(result)
+      if (refused) return refused
       const bookingId = String(result?.booking_id || '')
       const userId = String(result?.user_id || '')
       let amount = Number(result?.amount || 0)
@@ -1001,7 +1012,7 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
                 invoice_number: qr.invoice_number || null,
                 booking_number: qr.booking_number,
               },
-              message: 'Rezervace vytvořena, platba QR / převodem je připravena. NEPIŠ žádnou URL. Tvoje odpověď: krátké shrnutí (motorka, termín, celková cena) + přehledně zopakuj platební údaje z pole qr_payment — číslo účtu, IBAN, variabilní symbol a částku. Řekni, že stejné údaje i QR kód dostal právě e-mailem (v příloze zálohová faktura) a že platbu je potřeba provést do lhůty z pole qr_payment.due_hours (hodin od volby QR / převodu), jinak se rezervace automaticky zruší a termín uvolní. Dodej, že platbu se SPRÁVNÝM variabilním symbolem systém spáruje a rezervaci potvrdí SÁM, obvykle do několika minut od připsání na náš účet (běžný mezibankovní převod podle banky déle), a potvrzení přijde e-mailem; ČÍSLA dokladů (OP/ŘP) a případný sken doplní až potom přímo v rezervaci na webu (Moje rezervace) nebo v appce — teď je řešit nemusí.',
+              message: 'Rezervace vytvořena, platba QR / převodem je připravena. NEPIŠ žádnou URL. Tvoje odpověď: krátké shrnutí (motorka, termín, celková cena) + přehledně zopakuj platební údaje z pole qr_payment — číslo účtu, IBAN, variabilní symbol a částku. Řekni, že stejné údaje i QR kód dostal právě e-mailem (v příloze zálohová faktura) a že platbu je potřeba provést do lhůty z pole qr_payment.due_hours (hodin od volby QR / převodu), jinak se rezervace automaticky zruší a termín uvolní. Dodej, že platbu se SPRÁVNÝM variabilním symbolem systém spáruje a rezervaci potvrdí SÁM, obvykle do několika minut od připsání na náš účet (běžný mezibankovní převod podle banky déle), a potvrzení přijde e-mailem; ČÍSLA dokladů (OP/ŘP) a případný sken doplní až potom přímo v rezervaci na webu (Upravit rezervaci) nebo v appce — teď je řešit nemusí.',
             }
           }
           // QR selhalo → spadni na kartu (nechceme zákazníka nechat bez cesty k platbě)

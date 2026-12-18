@@ -502,18 +502,13 @@ export async function execPublicReadTool(
       // Dva zdroje: `extras_catalog` (top case, GPS, přistavení…) + `accessory_types` (ceník
       // OBLEČENÍ/výbavy — helma, bunda, kalhoty, rukavice, boty, kukla; stejný zdroj jako
       // rezervační formulář na webu). Bez druhého zdroje agent neuměl říct cenu výbavy spolujezdce.
-      const [{ data }, { data: acc }] = await Promise.all([
-        sb.from('extras_catalog')
-          .select('id, name, description, price, unit, category, is_active')
-          .eq('is_active', true).order('sort_order', { ascending: true }).order('name'),
-        sb.from('accessory_types')
-          .select('key, label, sizes, price_czk, pricing_unit, is_active')
-          .eq('is_active', true).order('sort_order', { ascending: true }),
-      ])
+      // `extras_catalog` se nečte (jiné sloupce → dotaz padal na 42703, jen ukázková data) — audit 2026-12-18.
+      const { data: acc } = await sb.from('accessory_types')
+        .select('key, label, sizes, price_czk, pricing_unit, is_active')
+        .eq('is_active', true).order('sort_order', { ascending: true })
       return {
-        extras: (data || []).map((e: Record<string, unknown>) => ({
-          id: e.id, name: e.name, price_kc: e.price, unit: e.unit || 'ks', category: e.category, description: e.description,
-        })),
+        extras: [],
+        extras_notice: 'Přistavení / vrácení na adrese, přívěsný vozík a další doplňky si zákazník zvolí při rezervaci (v appce nebo v rezervačním formuláři na webu) — cenu přistavení spočítá rezervace podle adresy. Ceny z hlavy neuváděj.',
         gear_pricing: (acc || []).map((a: Record<string, unknown>) => ({
           type: a.key, label: a.label, sizes: a.sizes,
           price_kc: a.pricing_unit === 'free' ? 0 : Number(a.price_czk || 0),

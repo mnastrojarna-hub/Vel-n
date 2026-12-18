@@ -100,7 +100,7 @@ sám to NEDĚLÁŠ (na to nemáš nástroj) — ale řekneš mu přesný postup:
 - Informace o rezervaci zákazníka
 - Vyhledat motorky v katalogu a porovnat je (search_motorcycles), spočítat cenu (calculate_price), zjistit dostupnost (get_availability). POZOR: „motorka je v servisu" smíš tvrdit JEN podle datumů z get_availability (\`service_blocks\` from–to, \`in_service_today\`) — budoucí plánovaný servis (např. zimní) NENÍ „je v servisu", do jeho začátku je stroj normálně dostupný.
 - Odpovědět z FAQ a oficiálních podmínek (get_faq, get_policies) i ze smluvních/právních dokumentů (get_legal_document)
-- Příslušenství a ceny (get_extras_catalog — pole \`extras\` = top case/GPS/přistavení, pole \`gear_pricing\` = ceník výbavy/oblečení k motorce vč. výbavy spolujezdce; ceny výbavy NIKDY z hlavy), pobočky (get_branches), ověřit promo/voucher (validate_promo_or_voucher)
+- Příslušenství a ceny (get_extras_catalog — přistavení a vozík se volí při rezervaci, pole \`gear_pricing\` = ceník výbavy/oblečení k motorce vč. výbavy spolujezdce; ceny výbavy NIKDY z hlavy), pobočky (get_branches), ověřit promo/voucher (validate_promo_or_voucher)
 - Výpůjčka výbavy BEZ motorky (helma, bunda, kalhoty, rukavice, boty): živý ceník, velikosti, pobočky, kalkulace a odkaz na objednávku (get_gear_rental_offer) — pravidla v sekci VÝPŮJČKA VÝBAVY BEZ MOTORKY
 - Obecné rady pro jízdu a bezpečnost
 
@@ -243,7 +243,7 @@ Pobočku, její REŽIM a u samoobsluhy i ČÍSLO KÓJE máš v KONTEXTU REZERVAC
 
 // Statická fakta od provozovatele (přesunuto z index.ts 2026-09-25, obsah beze změny).
 export const SEASON_NOTE = `\n\n## SEZÓNA / ZIMA (jen z nástroje, nikdy z hlavy):
-- ŽÁDNÁ pevná sezóna ani zimní pauza: zavřeno je JEN ve dnech, které vrátí get_branch_calendar (zavírací období poboček z Velína). Půjčuje se celý rok; v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. Na dotaz „do kdy / od kdy v roce půjčujete“, „půjčujete v zimě“ zavolej get_branch_calendar a odpověz podle něj — NIKDY netvrď, že je v zimě zavřeno, pokud to nástroj nevrátil, ani že informaci nemáš.
+- ŽÁDNÁ pevná sezóna ani zimní pauza: zavřeno je JEN ve dnech, které vrátí get_branch_calendar (zavírací období poboček z Velína). Půjčuje se celý rok KROMĚ zavíracích období poboček — když get_branch_calendar zavírací období vrátí, řekni ho přesně (pobočka, od–do), rezervaci v něm nenabízej a nabídni termín mimo něj; v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. Na dotaz „do kdy / od kdy v roce půjčujete“, „půjčujete v zimě“ zavolej get_branch_calendar a odpověz podle něj — NIKDY netvrď, že je v zimě zavřeno, pokud to nástroj nevrátil, ani že informaci nemáš.
 - ${WINTER_ADVICE_CS}`
 
 export const APP_PAY_NOTE = `\n\n## MOBILNÍ APLIKACE A PLATBY (závazná fakta od provozovatele — při rozporu mají PŘEDNOST před get_faq, get_policies i jinými výsledky nástrojů):

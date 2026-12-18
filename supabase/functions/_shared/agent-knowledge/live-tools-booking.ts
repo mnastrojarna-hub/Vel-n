@@ -38,7 +38,7 @@ async function cancelTerms(ctx: LiveCtx, args: Row): Promise<unknown> {
   if (!acc.id) return NOT_VERIFIED
   if (!acc.full) {
     return { verified: false, needs_full_verification: true,
-      note: 'Přesné storno konkrétní rezervace sdělíš až po plném ověření (kontakt + poslední 4 znaky hesla). Do té doby použij obecná pásma z get_policies("cancellation") / VOP a řekni, že přesnou částku ukáže storno v Moje rezervace. Předplatitel má u rezervace motorky storno 100 % do převzetí.' }
+      note: 'Přesné storno konkrétní rezervace sdělíš až po plném ověření (kontakt + poslední 4 znaky hesla). Do té doby použij obecná pásma z get_policies("cancellation") / VOP a řekni, že přesnou částku ukáže storno v Upravit rezervaci. Předplatitel má u rezervace motorky storno 100 % do převzetí.' }
   }
   try {
     // Aplikace: pod JWT zákazníka (vlastnictví hlídá i server); jinak service role po ověření výše.

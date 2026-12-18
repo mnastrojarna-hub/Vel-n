@@ -107,7 +107,7 @@ export function webLinksBlock(lang: unknown, opts: { subscriptionSales?: boolean
   return `ODKAZY NA WEB V JAZYCE ZÁKAZNÍKA (${L}) — kde pravidla zmiňují motogo24.cz/… nebo https://www.motogo24.cz/…, dej zákazníkovi VÝHRADNĚ tyto (nebo URL vrácené toolem); české cesty jsou jen interní označení stránek:
 - web: ${u('/')}
 - katalog motorek: ${u('/katalog')} (detail motorky = pole \`url\` ze \`search_motorcycles\`)
-- Moje rezervace / Upravit rezervaci (doklady, posun termínu, storno, faktury, zapomenuté heslo): ${u('/upravit-rezervaci')}
+- Upravit rezervaci (doklady, posun termínu, storno, faktury, zapomenuté heslo): ${u('/upravit-rezervaci')}
 - obchodní podmínky (VOP): ${u('/dokumenty/obchodni-podminky')}
 - smlouva o pronájmu: ${u('/dokumenty/smlouva-o-pronajmu')}
 - ochrana osobních údajů (GDPR): ${u('/dokumenty/zasady-ochrany-osobnich-udaju')}

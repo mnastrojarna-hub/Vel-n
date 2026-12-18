@@ -84,7 +84,7 @@ export const MANAGE_TOOLS = [
   },
   {
     name: 'apply_booking_change',
-    description: 'PROVEDE změnu rezervace. VOLEJ JEN: (a) po preview_booking_change, (b) když zákazník v poslední zprávě EXPLICITNĚ potvrdil souhrn změny ("ano / uprav / potvrzuju") VČETNĚ refundu nebo doplatku, který jsi mu ukázal, (c) když změna nevyžaduje doplatek (payment_required=false v preview) — pokud doplatek vyžaduje, NEZAVOLEJ tento tool, místo toho zákazníka pošli na web Moje rezervace / Upravit rezervaci, kde změnu potvrdí a doplatek zaplatí kartou nebo QR kódem / převodem (případně kryptoměnou, vrací-li ji get_payment_options) — limit anonymního agenta. Po úspěšném zavolání tool vrátí success + new_total + případnou refund_amount, kterou systém vrátí cestou původní platby (karta → na kartu; převod → na účet; kryptoměna → přes odkaz z e-mailu). Limit: max 3 reálné změny / den / rezervaci.',
+    description: 'PROVEDE změnu rezervace. VOLEJ JEN: (a) po preview_booking_change, (b) když zákazník v poslední zprávě EXPLICITNĚ potvrdil souhrn změny ("ano / uprav / potvrzuju") VČETNĚ refundu nebo doplatku, který jsi mu ukázal, (c) když změna nevyžaduje doplatek (payment_required=false v preview) — pokud doplatek vyžaduje, NEZAVOLEJ tento tool, místo toho zákazníka pošli na web Upravit rezervaci, kde změnu potvrdí a doplatek zaplatí kartou nebo QR kódem / převodem (případně kryptoměnou, vrací-li ji get_payment_options) — limit anonymního agenta. Po úspěšném zavolání tool vrátí success + new_total + případnou refund_amount, kterou systém vrátí cestou původní platby (karta → na kartu; převod → na účet; kryptoměna → přes odkaz z e-mailu). Limit: max 3 reálné změny / den / rezervaci.',
     input_schema: {
       type: 'object',
       properties: {
