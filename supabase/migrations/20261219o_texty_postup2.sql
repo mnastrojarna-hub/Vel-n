@@ -2,7 +2,7 @@
 -- Texty D — web: platba jen předem online, smlouva až s doklady, věrnostní program a sleva po vrácení,
 -- zahraničí, telefon denně 8–19, vratka stejnou cestou jako platba, kódy až po dokladech
 -- =====================================================================
--- NÁVRH TEXTŮ (do supabase/migrations až po „ano“ majitele). Hlídané otiskem (md5) živého textu
+-- Schváleno majitelem 2026-12-18. Hlídané otiskem (md5) živého textu
 -- (stav 2026-12-18): upravený řádek se nezmění. Změněné řádky mají smazané překlady → Velín → CMS →
 -- Texty webu → „Přeložit vše“ (bez přepsání existujících). Idempotentní.
 -- Fakta: kód VRACENI 200 Kč jen za první 3 dokončené výpůjčky motorky (generate_final_invoice_on_complete),

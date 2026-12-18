@@ -67,8 +67,8 @@
     },
     "booking": {
       "available": true,
-      "directApi": true,
-      "description": "Programové rezervace jsou možné dvěma kanály. (1) REST API: 9 endpointů, OpenAPI 3.1 spec, hybrid auth (anon = nízký rate-limit, X-Api-Key = per-partner limit). (2) MCP server: Model Context Protocol pro Claude Desktop, Cursor, Cline. Plus interim URL šablona pro otevření web formuláře s předvyplněnými parametry.",
+      "directApi": false,
+      "description": "REST API i MCP server jsou jen pro čtení (katalog, dostupnost, kalkulace ceny, ověření kódu) a rezervaci NEZAKLÁDAJÍ. Rezervaci dokončí a zaplatí zákazník sám ve webovém formuláři — otevři mu ho přes bookingUrlTemplate s předvyplněnou motorkou a termínem. (1) REST API: 8 endpointů, OpenAPI 3.1 spec, hybrid auth (anon = nízký rate-limit, X-Api-Key = per-partner limit). (2) MCP server: Model Context Protocol pro Claude Desktop, Cursor, Cline (nástroj motogo_booking_link vrací odkaz na formulář).",
       "endpoints": {
         "rest": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api",
         "openapi": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api/api/v1/openapi.json",
@@ -79,8 +79,9 @@
         "type": "ApiKey",
         "header": "X-Api-Key",
         "obtainAt": "mailto:info@motogo24.cz?subject=API%20kl%C3%AD%C4%8D",
-        "anonymousAccess": "Read endpointy + omezený POST jsou dostupné bez klíče (rate-limit 60 req/min/IP, 30 create_booking/h/IP)."
+        "anonymousAccess": "Všechny endpointy (jen pro čtení) jsou dostupné bez klíče (rate-limit 60 req/min/IP)."
       },
+      "bookingUrlTemplate": "https://www.motogo24.cz/rezervace?moto={moto_id}&start={start_date}&end={end_date}",
       "interimUrlTemplate": "https://www.motogo24.cz/rezervace?moto={moto_id}&start={start_date}&end={end_date}"
     }
   },
@@ -105,7 +106,7 @@
     "primary": {
       "type": "phone",
       "value": "+420 774 256 271",
-      "availability": "Po–Pá 8:00–17:00 (AI asistent na webu a v aplikaci 24/7)"
+      "availability": "Telefon pro dotazy denně 8:00–19:00; rezervace, výdej motorek a AI asistent na webu a v aplikaci 24/7"
     },
     "email": "info@motogo24.cz",
     "messaging": ["whatsapp:+420774256271", "sms:+420774256271"],
@@ -142,9 +143,9 @@
       "Online platba kartou (Stripe), Apple/Google Pay.",
       "Cancellation 7+ dní zdarma.",
       "Multi-language: cs, en, de, es, fr, nl, pl, uk.",
-      "REST API + MCP server pro AI agenty — programové rezervace s real Stripe Checkout URL."
+      "REST API + MCP server pro AI agenty — katalog, dostupnost a ceny; rezervaci dokončí zákazník ve webovém formuláři s předvyplněnými údaji."
     ],
-    "preferredFlow": "(1) search_motorcycles → (2) get_availability → (3) calculate_price/quote → (4) create_booking_request → (5) předat user Stripe Checkout URL z odpovědi. Vždy dodat: telefon půjčovny +420 774 256 271 a info@motogo24.cz pro lidskou podporu."
+    "preferredFlow": "(1) search_motorcycles → (2) get_availability → (3) calculate_price/quote → (4) předat uživateli odkaz na rezervační formulář (bookingUrlTemplate) — rezervaci tam dokončí a zaplatí online sám. Vždy dodat: telefon půjčovny +420 774 256 271 a info@motogo24.cz pro lidskou podporu."
   },
-  "lastUpdated": "2026-10-15"
+  "lastUpdated": "2026-12-18"
 }

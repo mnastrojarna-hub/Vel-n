@@ -6,12 +6,12 @@
 
 $T = [
     'title' => 'Pro partnery a vývojáře | MotoGo24',
-    'desc' => 'Veřejné REST API, MCP server, llms.txt a JSON-LD pro AI agenty a integrátory MotoGo24. Hybrid auth, 9 endpointů, OpenAPI 3.1 spec.',
+    'desc' => 'Veřejné REST API, MCP server, llms.txt a JSON-LD pro AI agenty a integrátory MotoGo24. Hybrid auth, 8 endpointů, OpenAPI 3.1 spec.',
     'keywords' => 'motopůjčovna, půjčovna motorek, REST API, MCP server, llms.txt, AI agenti, integrace MotoGo24',
     'crumb' => 'Pro partnery a vývojáře',
     'h1' => 'Pro partnery, vývojáře a AI agenty',
     'lead' => 'Otevřená integrační vrstva půjčovny MotoGo24 — REST API, MCP server pro AI agenty, strukturované metadata pro LLM a sitemap. Bez registrace pro čtení, s API klíčem pro vyšší rate-limity.',
-    'api_text' => 'Veřejné REST API pro programovou rezervaci motorek. Hybrid auth: <strong>bez klíče</strong> nízký rate-limit per IP (60/min read, 30/h create_booking), <strong>s X-Api-Key</strong> per-partner rate-limit dle smlouvy.',
+    'api_text' => 'Veřejné REST API pro čtení katalogu, dostupnosti a cen. Rezervaci API nezakládá — vrátí odkaz na rezervační formulář s předvyplněnou motorkou a termínem, kde ji zákazník dokončí a zaplatí. Hybrid auth: <strong>bez klíče</strong> nízký rate-limit per IP (60/min), <strong>s X-Api-Key</strong> per-partner rate-limit dle smlouvy.',
     'th_purpose' => 'Účel',
     'ep' => [
         'Katalog motorek (filtry: category, license_group, kw_min/max, price_max)',
@@ -20,7 +20,6 @@ $T = [
         'Seznam poboček (s GPS)',
         'Katalog příslušenství',
         'Kalkulace ceny (bez vytvoření rezervace)',
-        'Vytvoří rezervaci a vrátí Stripe payment URL',
         'Validace promo kódu',
         'Validace voucher kódu',
         'Kompletní OpenAPI 3.1 spec — agentní frameworky (LangChain, CrewAI, Claude Agent SDK) si načtou auto-tools',
@@ -56,7 +55,7 @@ $T = [
         'Název projektu / firmy',
         'URL nebo popis použití',
         'Očekávaný objem requestů',
-        'Které scopes potřebuješ: <code>read</code> (motorky, pobočky, FAQ), <code>quote</code> (kalkulace), <code>book</code> (vytvoření rezervace)',
+        'Které scopes potřebuješ: <code>read</code> (motorky, pobočky, FAQ), <code>quote</code> (kalkulace)',
     ],
     'key_note' => 'Klíč obvykle vystavíme do 24 hodin. Klíč se posílá v hlavičce <code>X-Api-Key</code>.',
     'contact_title' => '6. Kontakt',
@@ -67,7 +66,6 @@ $T = [
         '<strong>GDPR:</strong> všechny IP adresy v logu jsou hashované (sha256+salt). Viz {a}Zásady ochrany osobních údajů{/a}.',
         '<strong>Stripe LIVE:</strong> platby jsou PCI DSS compliant.',
         '<strong>Rate limits:</strong> 429 status code + <code>Retry-After</code> header při překročení.',
-        '<strong>Idempotency:</strong> POST <code>/bookings</code> přijímá <code>Idempotency-Key</code> header.',
     ],
 ];
 $tr = function_exists('i18nDetectLanguage') && i18nDetectLanguage() !== 'cs' ? t('pages.partneri') : null;
@@ -93,7 +91,7 @@ $li = function ($items, $prefix = []) use ($fill) {
 };
 
 $endpoints = ['GET /api/v1/motorcycles', 'GET /api/v1/motorcycles/{id}', 'GET /api/v1/motorcycles/{id}/availability', 'GET /api/v1/branches',
-    'GET /api/v1/extras', 'POST /api/v1/quotes', 'POST /api/v1/bookings', 'POST /api/v1/promo/validate', 'POST /api/v1/voucher/validate', 'GET /api/v1/openapi.json'];
+    'GET /api/v1/extras', 'POST /api/v1/quotes', 'POST /api/v1/promo/validate', 'POST /api/v1/voucher/validate', 'GET /api/v1/openapi.json'];
 $rows = '';
 foreach ($endpoints as $i => $ep) {
     $rows .= '<tr><td style="padding:8px"><code>' . $ep . '</code></td><td style="padding:8px">' . $h($T['ep'][$i] ?? '') . '</td></tr>' . "\n";
@@ -144,7 +142,7 @@ curl https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api/api/v1/mot
 }
 </pre>
 
-<p><strong>' . $h($T['tools']) . '</strong> <code>motogo_search_motorcycles</code>, <code>motogo_get_motorcycle</code>, <code>motogo_get_availability</code>, <code>motogo_quote</code>, <code>motogo_create_booking</code>, <code>motogo_get_branches</code>, <code>motogo_get_faq</code>, <code>motogo_validate_promo</code>, <code>motogo_validate_voucher</code>.</p>
+<p><strong>' . $h($T['tools']) . '</strong> <code>motogo_search_motorcycles</code>, <code>motogo_get_motorcycle</code>, <code>motogo_get_availability</code>, <code>motogo_quote</code>, <code>motogo_booking_link</code>, <code>motogo_get_branches</code>, <code>motogo_get_faq</code>, <code>motogo_validate_promo</code>, <code>motogo_validate_voucher</code>.</p>
 
 <p><strong>Resources:</strong> <code>motogo://about</code>, <code>motogo://motorcycles</code>, <code>motogo://branches</code>, <code>motogo://faq</code>, <code>motogo://policies</code>.</p>
 
