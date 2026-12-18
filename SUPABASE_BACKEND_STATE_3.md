@@ -1,6 +1,28 @@
 # SUPABASE BACKEND STATE — MotoGo24 (Část 3: RPC funkce)
 > **Soubory:** 1/6 (Tabulky) | 2/6 (Sloupce) | **3/6 (RPC funkce)** | 4/6 (Triggery) | 5/6 (RLS, Realtime, Edge, Storage, Secrets) | 6/6 (Changelog)
 
+### Sjednocení plateb web × appka (2026-12-19, `20261219a–k` (10 souborů: a, b, c, d, e, f, g, h, i, k; schváleno majitelem 2026-12-18, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16 nad kopií živého schématu s `20261215*`–`20261218*`: každý soubor 2× bez chyby, zkoušky `zkouska_20261219.sql` 74 OK / 0 FAIL, zkoušky předplatného 439 OK))
+| Funkce | Popis |
+|---|---|
+| `get_payment_capabilities(p_source text)` | anon/authenticated. Co kanál (`web`/`app`/`app_ios`) umí: `hold{unified, booking_minutes, change_minutes, order_minutes}`, `bank_transfer{enabled, booking, gear, change, gear_add, shop, voucher, subscription_annual, subscription_payment}`, `abandoned_email`, `company_invoice{…}`, `codes{booking, gear, shop, voucher_order, subscription, change}` (`voucher_order.voucher=false`, předplatné bez Slevomatu). Řídí přepínače + `payment_hold`. |
+| `admin_set_payment_hold(p_minutes int)` | admin. 30–2880 = jednotná lhůta, NULL = zpět na dnešní lhůty; audit `payment_hold_set`. |
+| `_pay_hold_unified()`, `_pay_hold_minutes(kind)`, `_pay_hold_label(min)`, `_pay_flag(key, source)` | service_role. Lhůta podle druhu (`booking`, `booking_app`, `change`, `order`); text lhůty do e-mailů. |
+| `booking_pay_window(p_booking_id uuid, p_source text)` | authenticated (vlastník). Appka si vyžádá okno (`claimed`), vrací `status`, `payment_status`, `expires_at`, `server_time`, `hold_minutes`, `expired`. Bez zapnutého kanálu jen čte (dnešních 30 min). |
+| `_booking_pay_expires_at(bookings)` | service_role. Skutečný konec okna (NULL = server rezervaci neruší). |
+| `set_booking_qr_payment(uuid, p_app boolean default false)` | service_role (edge `qr-payment`). `p_app=true` = QR z appky. |
+| `auto_cancel_expired_pending()` | cron. Lhůta z nastavení, rezervaci s platným `pay_hold_until` neruší; důvod storna nese skutečnou lhůtu. |
+| `send_abandoned_booking_emails()` | cron. Nově i rezervace z appky (když kanál zapnutý); odkaz `https://www.motogo24.cz/app/reservations?pay=<id>`; text lhůty v e-mailu doplňuje edge (`hold_span`). |
+| `create_bank_payment_request(...)` | service_role. Lhůta `_pay_hold_minutes`, vrací `hold_minutes`. |
+| `cancel_bank_payment_request(p_request_id, p_note)` | Nově i přihlášený vlastník objednávky (e-shop, poukaz, předplatné); objednávku neruší. |
+| `get_my_billing_company()` / `set_my_billing_company(p_company_name, p_ico, p_dic, p_company_address, p_clear)` | authenticated. Firma k účtu (doklady bere `generate-invoice`); chyby `bad_ico`, `bad_dic`, `empty`, `login_required`. |
+| `set_shop_order_company(p_order_id, …)` | anon/authenticated. Firma na nezaplacenou objednávku e-shopu. |
+| `get_subscription_offer()` | + `company_invoice`. |
+| `quote_shop_discount(p_subtotal, p_codes text[], p_source)`, `set_shop_order_codes(p_order_id, p_codes text[])`, `_shop_discount_eval`, `_shop_voucher_line`, `_shop_voucher_in_use` | Kódy a dárkové poukazy v e-shopu (poukaz se spotřebuje celý, ne na nákup poukazu, Slevomat ne). `record_shop_promo_usage_on_paid` zapíše i poukaz. |
+| `create_shop_order(...)` (appka) | Poukaz v e-shopu, slevový kód u koupě poukazu (dle `codes`). |
+| `_crypto_setting(key)`, `create_crypto_payment_request(...)` | Krypto: platnost kurzu = jednotná lhůta; u rezervace z appky do `pay_hold_until`. |
+| `auto_cancel_unpaid_shop_orders()` | cron `shop-auto-cancel`. Zruší `new`/`pending` objednávku (ne předplatné) starší než lhůta + rezerva bez platby / otevřeného krypta, vrátí zboží na sklad, zruší VS. Jen při `shop_auto_cancel.enabled`. |
+| `admin_set_shop_auto_cancel(p_enabled, p_grace_hours default 24)` | admin (Velín → Finance → Banka). |
+
 ### Předplatné — slevové kódy a dárkové poukazy při koupi, zrušení nezaplacené objednávky (2026-12-18, `20261218a_sub_discount_core` … `20261218e_sub_discount_views`, 5 souborů; schváleno majitelem 2026-12-17, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16 nad kopií živého schématu: celý řetězec + nové soubory 2× bez chyby, zkoušky předplatného 440 OK / 0 FAIL)
 
 Pravidla (majitel 2026-12-17): slevový kód (`promo_codes`, procento i pevná částka) i dárkový poukaz (`vouchers`) jdou uplatnit při KOUPI předplatného; **Slevomat ne** (`promo_codes.source='slevomat'`, `vouchers.source='slevomat'` → `slevomat_not_allowed`). Sleva platí JEN na první období: roční platba = odečte se z roční ceny (navíc k roční slevě); měsíční = procento z každé splátky, pevná částka / poukaz spotřebuje první splátku, pak druhou… (splátka může být 0 Kč). Nejvýš jeden procentní kód (`multiple_percent`), víc pevných / poukazů lze. Karta: splátka 1–15 Kč se dorovná na 15 Kč, zbytek do 1 Kč se odpouští (převod bez minima). Kód se jako použitý zapíše AŽ ZAPLACENÍM (jednou); nezaplacená / zrušená / vypršelá objednávka kód ani poukaz neblokuje. Obnovení = plná cena; vyšší tarif = doplatek z běžných cen a zbývající sleva zaniká. Bez kódu se všechny funkce chovají přesně jako dosud.
