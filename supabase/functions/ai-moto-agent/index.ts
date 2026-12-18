@@ -8,6 +8,7 @@ import { bookingPayNote, ownSubscriptionNote } from './live-context.ts'
 import { loadCompany } from '../_shared/company.ts'
 import { appChannel, loadChannelFlags } from '../_shared/agent-knowledge/channel.ts'
 import { loadKnowledgeBase } from '../_shared/agent-knowledge/knowledge-base.ts'
+import { loadBankTransfer } from '../_shared/agent-knowledge/payment-facts.ts'
 import { loadSubscriptionOffer, offerOpen } from '../_shared/agent-knowledge/live-tools-exec.ts'
 import { GATE_BRANCH_NOTE_CS, markBookingsGate, markGateBranches } from '../_shared/agent-knowledge/branch-gate.ts'
 import { normLang } from '../_shared/agent-knowledge/site-url.ts'
@@ -260,16 +261,17 @@ ${brLines.join('\n')}
       ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } })
       : null
     const liveCtx = { sb: supabaseAdmin, ch: channel, lang: custLang, userSb, userId: user.id }
-    const [flags, company, kb, offer, ownSub, payNote] = await Promise.all([
+    const [flags, company, kb, offer, ownSub, payNote, bank] = await Promise.all([
       loadChannelFlags(supabaseAdmin, channel.source),
       loadCompany(supabaseAdmin).catch(() => null),
       loadKnowledgeBase(supabaseAdmin, custLang).catch(() => ''),
       loadSubscriptionOffer(liveCtx),
       ownSubscriptionNote(supabaseAdmin, user.id),
       bookingPayNote(supabaseAdmin, user.id),
+      loadBankTransfer(supabaseAdmin, channel),
     ])
     const systemBlocks = buildAppSystemBlocks({
-      config: agentConfig, channel, flags, subscriptionSalesOpen: offerOpen(offer), ownSubscriptionNote: ownSub,
+      config: agentConfig, channel, flags, subscriptionSalesOpen: offerOpen(offer), ownSubscriptionNote: ownSub, bank,
       company, kb, supportsImages: supports_images === true,
       bookingContext: bookingContext + payNote, branchesContext, custLang, userLang,
     })

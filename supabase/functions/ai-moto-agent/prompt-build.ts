@@ -15,7 +15,7 @@ import { webLinksBlock } from '../_shared/agent-knowledge/site-url.ts'
 import { operatorFactsCs } from '../_shared/agent-knowledge/topic-operator.ts'
 import { SUB_SALES_CLOSED_CS } from '../_shared/agent-knowledge/topic-subscription.ts'
 import { cryptoOffCs, GEAR_OFF_CS } from '../_shared/agent-knowledge/off-wording.ts'
-import { bankHereCs, bankTransferFor } from '../_shared/agent-knowledge/payment-facts.ts'
+import { type BankTransfer, bankHereCs, bankTransferFor } from '../_shared/agent-knowledge/payment-facts.ts'
 import { type AgentConfig, APP_PAY_NOTE, buildDateHeader, buildSystemPrompt, SEASON_NOTE, SERVICE_OPS_KNOWLEDGE } from './booking-context.ts'
 
 export type SystemBlock = { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }
@@ -37,6 +37,8 @@ export type AppPromptInput = {
   subscriptionSalesOpen?: boolean
   /** Řádek o vlastním předplatném zákazníka ('' = žádné / neznámo). */
   ownSubscriptionNote?: string
+  /** Převod / QR v kanálu ze serveru (get_payment_capabilities); chybí = výchozí (aplikace bez převodu). */
+  bank?: BankTransfer
   company: Company | null
   kb: string
   supportsImages: boolean
@@ -67,11 +69,11 @@ Tato verze appky přílohy NEUMÍ — o fotku NEŽÁDEJ, doptávej se slovně. K
 }
 
 /** Kanál + živé přepínače (mění se ve Velínu → necachovaný blok). */
-export function channelBlockCs(i: Pick<AppPromptInput, 'channel' | 'flags' | 'subscriptionSalesOpen' | 'ownSubscriptionNote'>): string {
+export function channelBlockCs(i: Pick<AppPromptInput, 'channel' | 'flags' | 'subscriptionSalesOpen' | 'ownSubscriptionNote' | 'bank'>): string {
   const ch = i.channel
   const pay = ch.platform === 'ios' ? 'platební kartou a Apple Pay' : ch.platform === 'android' ? 'platební kartou a Google Pay' : 'platební kartou (na iPhonu i Apple Pay, na Androidu Google Pay)'
   const subOpen = i.subscriptionSalesOpen ?? i.flags.subscription
-  const bank = bankTransferFor(ch)
+  const bank = i.bank ?? bankTransferFor(ch)
   const gear = ch.supportsGear === true
     ? `tato verze aplikace výpůjčku výbavy UMÍ — zákazník ji vidí v Rezervacích (detail, kódy, úpravy, „Přidat kus“) a ${i.flags.gear.appVisible ? 'může ji v aplikaci i objednat (Domů → „Půjčit samotnou výbavu“)' : 'objednává ji zatím na webu (order_url z get_gear_rental_offer); neslibuj, kdy půjde objednat v aplikaci'}.`
     : 'tato verze aplikace výpůjčku výbavy zatím NEZOBRAZUJE (nebo verzi neznáš) — zákazník ji objedná, vidí a upravuje na webu (Upravit rezervaci, odkaz v ODKAZY NA WEB); poraď aktualizaci aplikace, termín neslibuj.'

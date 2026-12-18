@@ -8,7 +8,8 @@ import { KNOWLEDGE_TOPICS, liveToolDefs } from '../_shared/agent-knowledge/live-
 import { execLiveTool } from '../_shared/agent-knowledge/live-tools-exec.ts'
 import { subPurchaseCodes } from '../_shared/agent-knowledge/topic-subscription-codes.ts'
 import { subCompanyInvoice } from '../_shared/agent-knowledge/topic-subscription-company.ts'
-import { bankHereCs, bankTransferFor, deadlinesOf } from '../_shared/agent-knowledge/payment-facts.ts'
+import { bankHereCs, bankKindsOf, bankTransferFor, codesOf, companyKindsOf, deadlinesOf } from '../_shared/agent-knowledge/payment-facts.ts'
+import { paymentsTopicCs } from '../_shared/agent-knowledge/topic-payments.ts'
 import { ownerFactsCs } from '../_shared/agent-knowledge/owner-facts.ts'
 import { agentMsg } from '../_shared/agent-knowledge/agent-messages.ts'
 import { subscriptionPromptBlock } from '../_shared/subscription/public-info.ts'
@@ -286,4 +287,23 @@ Deno.test('živé nástroje: převod — odpověď get_payment_capabilities (SQL
   const d = deadlinesOf(on)
   assertEquals([d.booking, d.booking_change, d.shop_voucher_subscription, d.booking_hours], ['3 hodiny', '3 hodiny', '3 hodiny', 3])
   assertEquals(deadlinesOf(bankTransferFor(WEB_CHANNEL)).shop_voucher_subscription, '7 dní')
+})
+
+Deno.test('platby: druhy převodu, firma a kódy ze serveru; bez RPC dnešní stav', () => {
+  const app = appChannel({ platform: 'android', app_version: '5.0.6' })
+  const off = bankTransferFor(app)
+  assertEquals(bankKindsOf(off, app), [])
+  assertEquals(companyKindsOf(off, app), ['gear'])
+  assertEquals(codesOf(off), null)
+  assertEquals(bankKindsOf(bankTransferFor(WEB_CHANNEL), WEB_CHANNEL).includes('shop'), true)
+  const caps = { hold: { unified: true, booking_minutes: 180, change_minutes: 180, order_minutes: 180 },
+    bank_transfer: { enabled: true, booking: true, gear: true, shop: true, subscription_annual: true, subscription_payment: false },
+    company_invoice: { booking: true, gear: true, subscription: true, shop: false }, codes: { voucher_order: { promo: true, voucher: false } } }
+  const on = { ...bankTransferFor(app, caps), caps }
+  assertEquals(bankKindsOf(on, app), ['booking', 'gear', 'shop', 'subscription_annual'])
+  assertEquals(companyKindsOf(on, app), ['booking', 'gear', 'subscription'])
+  assertEquals((codesOf(on)!.voucher_order as Record<string, unknown>).voucher, false)
+  assertStringIncludes(paymentsTopicCs(app, false, on), 'V TOMTO kanálu jen u: rezervace motorky, výpůjčka výbavy, objednávka e-shopu, roční předplatné')
+  assertStringIncludes(paymentsTopicCs(app, false), 'nikde — převodem se platí na webu')
+  assertEquals(bankKindsOf({ ...on, caps: { ...caps, bank_transfer: { enabled: false, booking: true } } }, app), [])
 })

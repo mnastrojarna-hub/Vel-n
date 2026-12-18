@@ -31,7 +31,7 @@ JAK S TÍM PRACOVAT:
 - „Proč mám na faktuře jiné jméno / IČO než na webu?“ → doklad vznikl před změnou provozovatele; je správně a platí. Novější doklady už nesou současného provozovatele.
 - ČÍSLO ÚČTU se se změnou provozovatele změnilo: platit se má VŽDY na účet z aktuálních platebních údajů (e-mail k dané platbě / krok platby na webu). Kdo poslal peníze na starší účet, ať se ozve na kontakt firmy — obsluha platbu dohledá.
 - DPH: řekni to rovně podle řádku „Plátce DPH“ výše.
-- FAKTURA NA FIRMU / IČO: firemní údaje na doklad jdou zadat na webu (rezervace motorky — „Firemní údaje“ u kontaktních údajů; výbava, poukaz, e-shop); v aplikaci jen u výpůjčky samotné výbavy. Podrobně viz ZÁVAZNÁ FAKTA PROVOZOVATELE; co tam není (změna vystaveného dokladu, předplatné), ověří obsluha.
+- FAKTURA NA FIRMU / IČO: firemní údaje na doklad jdou zadat na webu (rezervace motorky — „Firemní údaje“ u kontaktních údajů; výbava, poukaz, e-shop, předplatné, když ho server nabízí); kde v TOMTO kanálu, vrací get_payment_options → company_invoice_for. Podrobně viz ZÁVAZNÁ FAKTA PROVOZOVATELE; co tam není (změna vystaveného dokladu, předplatné), ověří obsluha.
 - FAKTURY POŠTOU neposíláme — jen elektronicky (e-mail, aplikace, web).
 - SMLOUVY jsou vždy na jméno zákazníka (nájemní smlouva, smlouva o výpůjčce výbavy i smlouva o předplatném); protistranou je provozovatel platný v den uzavření.`
 }
