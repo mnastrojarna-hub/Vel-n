@@ -223,7 +223,7 @@ RewriteRule ^(.*)$ index.php [QSA,L]
 
   # Permissions Policy — zakazane zbytecne API (geolocation pres feature flag,
   # ne globalne, takze povoleno; zbytek vypnuto).
-  Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=(self), payment=(self), interest-cohort=()"
+  Header always set Permissions-Policy "camera=(self), microphone=(self), geolocation=(self), payment=(self), interest-cohort=()"
 </IfModule>
 
 # === 7. Cache lifetimes (vykon: Lighthouse "Use efficient cache lifetimes") =====
