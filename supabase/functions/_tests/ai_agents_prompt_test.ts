@@ -21,8 +21,8 @@ Deno.test('ai agenti: pravidla — každý bod právě jednou, jádro je podmno�
     assertStringIncludes(HARD_RULES_CS, marker)
   }
   // webová část (rezervační checklist) v jádru není
-  assert(!CORE_RULES_CS.includes('6. POVINNÝ CHECKLIST PŘED'), 'bod 6 (rezervační flow webu) nepatří do jádra')
-  assertStringIncludes(HARD_RULES_CS, '6. POVINNÝ CHECKLIST PŘED')
+  assert(!CORE_RULES_CS.includes('6. REZERVACI V CHATU NEZAKLÁDÁŠ'), 'bod 6 (rezervační flow webu) nepatří do jádra')
+  assertStringIncludes(HARD_RULES_CS, '6. REZERVACI V CHATU NEZAKLÁDÁŠ')
   assertEquals(count(HARD_RULES_CS, '\n' + SELF_SERVICE_TITLE), 1, 'postup samoobsluhy má být v pravidlech jednou')
 })
 

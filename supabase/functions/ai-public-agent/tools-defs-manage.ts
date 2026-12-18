@@ -105,18 +105,4 @@ export const MANAGE_TOOLS = [
       required: ['booking_id'],
     },
   },
-  {
-    name: 'redirect_to_booking',
-    description: 'Vygeneruje URL na rezervační formulář MOTORKY s předvyplněnými údaji (výpůjčka výbavy bez motorky má vlastní odkaz `order_url` z `get_gear_rental_offer`). Použij když zákazník chce rezervaci dokončit sám na webu, nebo když chybí citlivé údaje pro create_booking_request.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        moto_id: { type: 'string' },
-        start_date: { type: 'string' },
-        end_date: { type: 'string' },
-        customer_language: { type: 'string', enum: ['cs', 'en', 'de', 'es', 'fr', 'nl', 'pl', 'uk'], description: 'Jazyk, kterým zákazník píše — formulář se otevře v něm.' },
-      },
-      required: ['moto_id'],
-    },
-  },
 ]

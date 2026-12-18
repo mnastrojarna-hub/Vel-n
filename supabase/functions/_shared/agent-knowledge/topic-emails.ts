@@ -41,4 +41,20 @@ PŘEDPLATNÉ (šablony \`subscription_*\`; chodí e-mailem a do aplikace):
 
 VÝPŮJČKA VÝBAVY BEZ MOTORKY: stejné fáze a typy zpráv s texty o výbavě — po platbě výzva k nahrání DOKLADU TOTOŽNOSTI, zpráva s kódy má jen kód šatny (+ případně kód schránky brány), po vrácení konečná faktura bez slevového kódu.
 
-ŽELEZNÉ PRAVIDLO: příchod e-mailu ≠ zaplaceno. Zaplaceno dokazuje jen doklad o přijaté platbě nebo stav „paid“ z nástroje — NE výzva k dokončení ani e-mail s platebními údaji.`
+ŽELEZNÉ PRAVIDLO: příchod e-mailu ≠ zaplaceno. Zaplaceno dokazuje jen doklad o přijaté platbě nebo stav „paid“ z nástroje — NE výzva k dokončení ani e-mail s platebními údaji.
+
+PŘESNÉ PŘEDMĚTY E-MAILŮ (výchozí znění; obsluha je může ve Velínu upravit — když zákazník vidí jiný předmět, neznamená to chybu). Odesílatel je vždy noreply@motogo24.cz; odpověď na e-mail dojde na info@motogo24.cz:
+- Nedokončená rezervace: „Dokončete svou rezervaci č. … motocyklu u MotoGo24“ (chybí-li platba i doklady: „Dokončete rezervaci č. … — chybí platba a doklady“).
+- Platební údaje pro převod: „Platební údaje k rezervaci #… — QR / bankovní převod“; doplatek úpravy: „Doplatek k rezervaci #… — QR / bankovní převod“; výbava: „Platební údaje k výpůjčce výbavy #… — QR / bankovní převod“; e-shop / poukaz / předplatné: „Platební údaje k objednávce … — QR / bankovní převod“.
+- Zaplaceno: „Platba přijata — rezervace č. …, nahrajte doklady — MotoGo24“.
+- Připomínka dokladů: „Nahrajte doklady k rezervaci č. … — MotoGo24“.
+- Potvrzení: „Vaše rezervace č. … motocyklu u MotoGo24 je potvrzena“ (v příloze smlouva a obchodní podmínky).
+- Kódy: „Přístupové kódy k pobočce — rezervace č. …“.
+- Změna: „Změna rezervace č. … — MOTO GO 24“ (s doplatkem „Úprava rezervace č. … — doplatek … Kč — MOTO GO 24“, s vratkou „Úprava rezervace č. … — vrácení platby — MOTO GO 24“).
+- Storno: „Vaše rezervace č. … motocyklu u MotoGo24 byla úspěšně stornována“.
+- Po vrácení: „Děkujeme za využití služeb MotoGo24“ (konečná faktura).
+- Zapomenuté heslo: „Obnovení hesla — ověřovací kód“.
+- Poukaz: „Váš dárkový poukaz od MotoGo24“. Objednávka e-shopu: „Objednávka č. … přijata — MOTO GO 24“, „Objednávka č. … odeslána — MOTO GO 24“.
+- Výbava bez motorky: „Platba za výpůjčku výbavy č. … přijata — MotoGo24“ → „Nahraj doklad totožnosti k výpůjčce výbavy č. … — MotoGo24“ → „Výpůjčka výbavy č. … je potvrzená — MotoGo24“ (smlouva v příloze) → „Přístupové kódy k výpůjčce výbavy č. … — MotoGo24“ → „Díky za výpůjčku výbavy č. … — MotoGo24“; nedokončená: „Dokonči výpůjčku výbavy č. … — MotoGo24“.
+- Předplatné: „Vítejte v MotoGo24 Předplatném — tarif … je aktivní“ (smlouva + doklad v příloze), „Platba za předplatné … — …“, „Splátka …/12 zaplacena — MotoGo24 Předplatné“, „Platbu za předplatné se nepodařilo provést“, „Vaše předplatné se … obnoví na další rok“, „Předplatné obnoveno do …“, „Vaše předplatné končí …“, „Potvrzení odstoupení od smlouvy“.
+- POTVRZENÍ SMLOUVY: smlouvu zákazník nepodepisuje zvlášť — uzavírá ji zaškrtnutím souhlasu ve formuláři a zaplacením; znění mu přijde e-mailem v příloze potvrzení (motorka i výbava až po nahrání dokladů, předplatné po zaplacení). Při převzetí pak podepisuje jen předávací protokol (samoobslužná pobočka: prstem na displeji; obslužná: s obsluhou).`

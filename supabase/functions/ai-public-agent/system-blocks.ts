@@ -49,7 +49,7 @@ export function buildWebSystemBlocks(i: WebPromptInput): WebSystemBlock[] {
   // Jazyk zákazníka + odkazy v jeho jazyce (mění se per request).
   blocks.push({
     type: 'text',
-    text: `JAZYK ZÁKAZNÍKA (odhad serveru z jeho zpráv; UI webu: ${i.hintLang}): ${LANG_NAME_CS[i.lang as keyof typeof LANG_NAME_CS] ?? i.lang} (${i.lang}). Tooly vrací odkazy v tomto jazyce. Do create_booking_request předej customer_language = jazyk, kterým zákazník skutečně píše (při pochybnosti tento).\n\n${webLinksBlock(i.lang, { subscriptionSales: subOpen })}`,
+    text: `JAZYK ZÁKAZNÍKA (odhad serveru z jeho zpráv; UI webu: ${i.hintLang}): ${LANG_NAME_CS[i.lang as keyof typeof LANG_NAME_CS] ?? i.lang} (${i.lang}). Tooly vrací odkazy v tomto jazyce. Do redirect_to_booking předej customer_language = jazyk, kterým zákazník skutečně píše (při pochybnosti tento).\n\n${webLinksBlock(i.lang, { subscriptionSales: subOpen })}`,
   })
   // Fotky: nový widget posílá supports_images=true a má tlačítko 📷 — agent smí o fotku AKTIVNĚ požádat.
   // Starý widget (cache prohlížeče) tlačítko nemá — tam o fotku nežádat.

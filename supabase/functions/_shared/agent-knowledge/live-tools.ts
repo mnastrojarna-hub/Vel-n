@@ -26,12 +26,12 @@ export type LiveCtx = {
   resolveBooking?: (args: Row) => Promise<BookingAccess>
 }
 
-export const KNOWLEDGE_TOPICS = ['payments', 'subscription', 'operator', 'swap_sos', 'self_service', 'gear_rental', 'emails', 'loyalty'] as const
+export const KNOWLEDGE_TOPICS = ['payments', 'subscription', 'operator', 'swap_sos', 'self_service', 'gear_rental', 'emails', 'loyalty', 'guide_web', 'guide_app'] as const
 export type KnowledgeTopic = typeof KNOWLEDGE_TOPICS[number]
 
 export const GET_KNOWLEDGE_TOOL = {
   name: 'get_knowledge',
-  description: 'ZNALOST K TÉMATU — závazný text „jak to funguje“ + živý stav přepínačů pro tento kanál. Zavolej VŽDY, než zákazníkovi vysvětlíš některé z témat: payments (karta, QR / převod, kryptoměna, lhůty, špatný VS, vratky), subscription (předplatné — pravidla, čerpání, platby, obnovení, odstoupení), operator (kdo půjčovnu provozuje, IČO, sídlo × pobočka, DPH, starší doklady), swap_sos (výměna motorky uprostřed rezervace, SOS, náhradní motorka, vozík, zima), self_service (samoobslužná pobočka krok za krokem + výjimky + brána), gear_rental (výpůjčka jen výbavy, Přidat kus, slevy), emails (mapa e-mailů a zpráv), loyalty (věrnostní program / rank — úrovně, slevy, body, žebříček). Čísla (ceny, limity, lhůty z Velína) v textu NEJSOU — ta vrací živé nástroje.',
+  description: 'ZNALOST K TÉMATU — závazný text „jak to funguje“ + živý stav přepínačů pro tento kanál. Zavolej VŽDY, než zákazníkovi vysvětlíš některé z témat: payments (karta, QR / převod, kryptoměna, lhůty, špatný VS, vratky), subscription (předplatné — pravidla, čerpání, platby, obnovení, odstoupení), operator (kdo půjčovnu provozuje, IČO, sídlo × pobočka, DPH, starší doklady), swap_sos (výměna motorky uprostřed rezervace, SOS, náhradní motorka, vozík, zima), self_service (samoobslužná pobočka krok za krokem + výjimky + brána), gear_rental (výpůjčka jen výbavy, Přidat kus, slevy), emails (mapa e-mailů a zpráv), loyalty (věrnostní program / rank — úrovně, slevy, body, žebříček), guide_web (průvodce webem krok za krokem — přesné názvy tlačítek a stránek: rezervace, Upravit rezervaci, půjčení oblečení, poukaz, předplatné), guide_app (průvodce aplikací — kde jsou kódy, doklady, platba, faktury, zprávy, SOS, rank). Čísla (ceny, limity, lhůty z Velína) v textu NEJSOU — ta vrací živé nástroje.',
   input_schema: {
     type: 'object' as const,
     properties: { topic: { type: 'string', enum: [...KNOWLEDGE_TOPICS], description: 'Téma.' } },

@@ -2,7 +2,7 @@
 // Pevná pravidla zákaznických agentů. Od 2026-12-17 rozdělená na:
 //   • JÁDRO (kanálově neutrální: data, styl, kontakty, bezpečnost, soukromí, platby, storno, faktury, provozní
 //     fakta) — rules-core-1…4.ts; dostává ho web, aplikace i agent zpráv ve Velínu (CORE_RULES_CS),
-//   • WEBOVOU ČÁST (rezervační checklist, create_booking_request, page_context, úpravy rezervace) —
+//   • WEBOVOU ČÁST (příprava rezervace + odkaz na předvyplněný formulář redirect_to_booking, page_context, úpravy rezervace) —
 //     rules-web-1…4.ts; jen webový chat a agent zpráv (HARD_RULES_CS = jádro + web, v původním pořadí bodů).
 // Čísla bodů se nemění (křížové odkazy). Bod 44 = ./branch-gate.ts, 45 = ./gear-rental.ts, 46 = ./rules-topics.ts.
 // Postup samoobslužné pobočky žije v jediné kopii v ./topic-self-service.ts, mapa e-mailů v ./topic-emails.ts.
