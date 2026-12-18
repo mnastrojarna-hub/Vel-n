@@ -24,7 +24,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fakes_home.dart' show mockPathProvider;
 import '../support/shot_images.dart' show installShotImages, warmShotImages;
-import '../support/v2_harness.dart' show loadMontserrat, v2TestTheme;
+import '../support/v2_harness.dart' show loadMontserrat, settleFontsChange, v2TestTheme;
 import 'journey_backend.dart';
 import 'journey_media.dart';
 import 'journey_overrides.dart';
@@ -56,6 +56,7 @@ Future<void> _loadIcons() async {
     final loader = FontLoader('MaterialIcons')
       ..addFont(Future.value(ByteData.view(Uint8List.fromList(f.readAsBytesSync()).buffer)));
     await loader.load();
+    await settleFontsChange();
   } catch (_) {}
 }
 

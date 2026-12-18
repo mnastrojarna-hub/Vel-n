@@ -35,7 +35,7 @@ import 'package:motogo_app/features/routes/v2/route_nav_skin_v2.dart' show NavCi
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/shot_images.dart' show installShotImages, shotImagesOn, warmShotImages;
-import '../support/v2_harness.dart' show kV2Langs, loadMontserrat, v2TestTheme;
+import '../support/v2_harness.dart' show kV2Langs, loadMontserrat, settleFontsChange, v2TestTheme;
 import 'render_inspect.dart';
 
 const kRenderSizes = [Size(320, 690), Size(360, 780), Size(412, 915)];
@@ -93,6 +93,7 @@ Future<void> loadRenderFonts() async {
     if (f.existsSync()) loader.addFont(Future.value(ByteData.view(Uint8List.fromList(f.readAsBytesSync()).buffer)));
   }
   await loader.load();
+  await settleFontsChange();
 }
 
 Widget _app(RenderCase c, String lang, GlobalKey key, {double? scale}) {

@@ -49,6 +49,22 @@ Future<void> loadMontserrat() async {
   if (n == 0) return;
   await loader.load();
   montserratLoaded = true;
+  await settleFontsChange();
+}
+
+/// After a font is registered the engine sends "fontsChange" a moment later
+/// (real time). When it lands after the test's last pump, every text render
+/// object schedules a relayout frame that nobody pumps and the FIRST test of
+/// a file fails with "An animation is still running…". Waiting for it here,
+/// before any widget exists, makes the message a no-op.
+Future<void> settleFontsChange() async {
+  Future<void> wait() => Future<void>.delayed(const Duration(milliseconds: 60));
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  try {
+    await binding.runAsync(wait);
+  } catch (_) {
+    await wait(); // outside a test body (setUpAll) or already inside runAsync
+  }
 }
 
 final Map<TargetPlatform, ThemeData> _appBase = {};
