@@ -32,6 +32,8 @@ export interface AssetDef {
   contract?: string
   /** API typu Esplora (UTXO) — první je hlavní, další záloha / druhý zdroj */
   esplora?: string[]
+  /** servery typu Blockbook (UTXO) — ZÁLOHA, jen když selžou všechny zdroje Esplora (provider-blockbook.ts) */
+  blockbook?: string[]
   /** prohlížeč transakcí pro odkaz v e-mailu / Velínu */
   explorerTx: string
   coingeckoId: string
@@ -53,6 +55,7 @@ export const ASSETS: Record<AssetCode, AssetDef> = {
     code: 'ltc', name: 'Litecoin', symbol: 'LTC', network: 'Litecoin', chain: 'utxo', decimals: 5, chainDecimals: 8,
     hrp: 'ltc', p2pkh: 0x30, p2sh: [0x32], uriScheme: 'litecoin',
     esplora: ['https://litecoinspace.org/api'],
+    blockbook: ['https://litecoin.atomicwallet.io', 'https://blockbook.ltc.zelcore.io'],
     explorerTx: 'https://litecoinspace.org/tx/', coingeckoId: 'litecoin', coinpaprikaId: 'ltc-litecoin',
   },
   dgb: {
