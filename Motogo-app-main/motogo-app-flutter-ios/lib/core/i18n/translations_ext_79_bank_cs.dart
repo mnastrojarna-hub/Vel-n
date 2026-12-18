@@ -12,7 +12,7 @@ const Map<String, Map<String, String>> translationsExt79BankCs = {
     'bankStatePaidHold': 'Platba dorazila, rezervace je potvrzená.',
     'bankStatePaidSub': 'Platba dorazila, je hotovo.',
     'bankStateExpired': 'Lhůta pro platbu vypršela',
-    'bankStateExpiredHold': 'Platba nedorazila včas, takže rezervaci rušíme. Pokud už platba odešla, ozvi se nám — dohledáme ji.',
+    'bankStateExpiredHold': 'Platba nedorazila včas, takže rezervaci rušíme. Pokud platba už odešla, nepropadne — obsluha ji dohledá a dá ti vědět e-mailem.',
     'bankStateExpiredSub': 'Tyto platební údaje už neplatí. Vystav si nové, nebo zaplať jinak — objednávka zůstává.',
     'bankStateCancelled': 'Platba převodem zrušena',
     'bankStateCancelledSub': 'Tyto platební údaje už neplatí. Můžeš zaplatit jiným způsobem.',

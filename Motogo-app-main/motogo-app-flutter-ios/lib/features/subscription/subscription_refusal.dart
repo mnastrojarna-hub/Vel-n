@@ -210,6 +210,9 @@ SubRefusalInfo subRefusal(
     case 'use_card':
       key = c;
       next = [SubNext.retry, SubNext.manage];
+    case 'bank_not_allowed': // 5.0.6: převod v appce vypnutý → kartou (věta „use_card“)
+      key = 'use_card';
+      next = [SubNext.retry, SubNext.manage];
     case 'nothing_to_pay':
     case 'no_debt':
     case 'renewal_already_paid':
@@ -374,7 +377,7 @@ const kSubKnownCodes = <String>{
   'not_applicable', 'consents_required', 'bank_account_required', 'use_card', 'nothing_to_pay', 'no_debt',
   'renewal_already_paid', 'no_card_subscription', 'not_upgrade', 'already_started', 'withdrawal_expired',
   'not_annual', 'already_monthly', 'stripe_customer_failed', 'no_stripe_customer', 'stripe_subscription_missing',
-  'stripe_unavailable', 'crypto_unavailable', 'crypto_not_allowed', 'crypto_flow_unsupported', 'asset_disabled',
+  'stripe_unavailable', 'bank_not_allowed', 'crypto_unavailable', 'crypto_not_allowed', 'crypto_flow_unsupported', 'asset_disabled',
   'rate_stale', 'below_minimum', 'no_free_amount', 'no_free_address', 'sub_use_subscription_change',
   'sub_change_not_allowed', 'stale_booking', 'cancelled_by_staff', 'internal_error', 'subscription_unavailable',
   'unknown_action', 'validation_unavailable', 'invalid_input', 'invalid_json', 'order_not_found', 'failed',

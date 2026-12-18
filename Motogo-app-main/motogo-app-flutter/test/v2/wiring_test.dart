@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:motogo_app/core/pay_link_gate.dart';
 import 'package:motogo_app/core/app_shell.dart';
 import 'package:motogo_app/core/feature_flags.dart';
 import 'package:motogo_app/core/router.dart';
@@ -79,7 +80,9 @@ void main() {
       expect(s.v2, isA<AppShellV2>());
 
       void expectSwitch<A, B>(String p) {
-        final w = pageChild(ctx, p);
+        var w = pageChild(ctx, p);
+        // 5.0.6: Rezervace obaluje PayLinkGate (odkaz „Dokončit rezervaci“ z e-mailu)
+        if (w is PayLinkGate) w = w.child;
         expect(w, isA<V2Switch>(), reason: p);
         expect((w as V2Switch).v1, isA<A>(), reason: p);
         expect(w.v2, isA<B>(), reason: p);

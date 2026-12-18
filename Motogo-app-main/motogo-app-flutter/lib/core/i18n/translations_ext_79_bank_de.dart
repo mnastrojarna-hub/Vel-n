@@ -12,7 +12,7 @@ const Map<String, Map<String, String>> translationsExt79BankDe = {
     'bankStatePaidHold': 'Deine Zahlung ist eingegangen, die Reservierung ist bestätigt.',
     'bankStatePaidSub': 'Deine Zahlung ist eingegangen, alles erledigt.',
     'bankStateExpired': 'Die Zahlungsfrist ist abgelaufen',
-    'bankStateExpiredHold': 'Die Zahlung kam nicht rechtzeitig an, daher wird die Reservierung storniert. Falls du schon überwiesen hast, melde dich bei uns — wir finden sie.',
+    'bankStateExpiredHold': 'Die Zahlung kam nicht rechtzeitig an, daher wird die Reservierung storniert. Falls du schon überwiesen hast, geht nichts verloren — unser Team ordnet die Zahlung zu und informiert dich per E-Mail.',
     'bankStateExpiredSub': 'Diese Zahlungsdaten gelten nicht mehr. Lass dir neue ausstellen oder zahle anders — die Bestellung bleibt bestehen.',
     'bankStateCancelled': 'Banküberweisung storniert',
     'bankStateCancelledSub': 'Diese Zahlungsdaten gelten nicht mehr. Du kannst anders bezahlen.',

@@ -12,7 +12,7 @@ const Map<String, Map<String, String>> translationsExt79BankNl = {
     'bankStatePaidHold': 'Je betaling is binnen, de reservering is bevestigd.',
     'bankStatePaidSub': 'Je betaling is binnen, alles geregeld.',
     'bankStateExpired': 'De betaaltermijn is verlopen',
-    'bankStateExpiredHold': 'De betaling kwam niet op tijd binnen, dus de reservering wordt geannuleerd. Heb je al betaald? Neem contact op — we zoeken het uit.',
+    'bankStateExpiredHold': 'De betaling kwam niet op tijd binnen, dus de reservering wordt geannuleerd. Heb je al betaald? Dan gaat het niet verloren — ons team koppelt de betaling en laat het je per e-mail weten.',
     'bankStateExpiredSub': 'Deze betaalgegevens zijn niet meer geldig. Vraag nieuwe aan of betaal anders — de bestelling blijft staan.',
     'bankStateCancelled': 'Overschrijving geannuleerd',
     'bankStateCancelledSub': 'Deze betaalgegevens zijn niet meer geldig. Je kunt anders betalen.',
