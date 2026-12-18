@@ -609,7 +609,7 @@ return [
                     [
                         'icon' => 'gfx/potvrzeni-rezervace.svg',
                         'title' => '9. Potvrzení e-mailem',
-                        'text' => 'Po zaplacení ti přijde e-mail s potvrzením rezervace, dokladem o platbě, nájemní smlouvou a instrukcemi k vyzvednutí. U samoobslužné pobočky ve Velkých Němčicích dostaneš po ověření dokladů i přístupové kódy – v aplikaci, e-mailem a SMS.',
+                        'text' => 'Po zaplacení ti přijde e-mail s dokladem o platbě. Pak v rezervaci nahraješ doklady (OP nebo pas a řidičský průkaz) – jakmile jsou kompletní, přijde potvrzení rezervace s nájemní smlouvou a instrukcemi k vyzvednutí. U samoobslužné pobočky ve Velkých Němčicích dostaneš po ověření dokladů i přístupové kódy – v aplikaci, e-mailem a SMS.',
                     ],
                     [
                         'icon' => 'gfx/predani-motorky.svg',
@@ -1226,7 +1226,7 @@ return [
                 'address_label' => 'Adresa:',
                 'address' => 'Mezná 9, 393 01 Pelhřimov',
                 'hours_label' => 'Provozní doba:',
-                'hours' => 'PO – NE: 00:00 – 24:00 (výdej a příjem motorek dle rezervace), včetně víkendů a svátků<br>Telefon: PO – PÁ 8:00 – 17:00',
+                'hours' => 'PO – NE: 00:00 – 24:00 (výdej a příjem motorek dle rezervace), včetně víkendů a svátků<br>Telefon: PO – NE 8:00 – 19:00',
                 'billing_title' => 'Fakturační údaje',
                 'billing_name' => 'MotoGo24 s.r.o.',
                 'billing_address' => 'Mezná 9, 393 01 Mezná',

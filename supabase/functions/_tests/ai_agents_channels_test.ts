@@ -51,7 +51,7 @@ Deno.test('agent zpráv (Velín): má stejné živé nástroje a prompt se stejn
   const sys = buildSystem({}, any(k), any(ctx))
   const text = sys.map((b) => b.text).join('\n\n')
   assert(sys[0].cache_control, 'stabilní část agenta zpráv zůstává cachovaná')
-  for (const m of ['38. BEZPEČNOST — ANTI-INJECTION', '46. MAPA TÉMAT', '6. POVINNÝ CHECKLIST PŘED', 'get_branch_calendar', 'SÍDLO']) assertStringIncludes(text, m)
+  for (const m of ['38. BEZPEČNOST — ANTI-INJECTION', '46. MAPA TÉMAT', '6. REZERVACI V CHATU NEZAKLÁDÁŠ', 'get_branch_calendar', 'SÍDLO']) assertStringIncludes(text, m)
   assertEquals(text.split('\n' + SELF_SERVICE_TITLE).length - 1, 1, 'postup samoobsluhy jednou')
   assertEquals(staleHits(text), [])
 })

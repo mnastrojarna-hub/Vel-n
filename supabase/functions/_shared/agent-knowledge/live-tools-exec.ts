@@ -15,13 +15,15 @@ import { siteUrl } from './site-url.ts'
 import { EMAILS_TOPIC_CS } from './topic-emails.ts'
 import { operatorTopicCs } from './topic-operator.ts'
 import { paymentsTopicCs } from './topic-payments.ts'
-import { deadlinesOf, loadBankTransfer } from './payment-facts.ts'
+import { bankKindsOf, codesOf, companyKindsOf, deadlinesOf, loadBankTransfer } from './payment-facts.ts'
 import { selfServiceTopicCs } from './topic-self-service.ts'
 import { SUB_MAX_FUTURE_TERM, SUB_SALES_CLOSED_CS, subscriptionTopicCs } from './topic-subscription.ts'
 import { subPurchaseCodes } from './topic-subscription-codes.ts'
 import { SUB_COMPANY_OFF_NOTE, SUB_COMPANY_ON_NOTE, subCompanyInvoice } from './topic-subscription-company.ts'
 import { cryptoOffCs } from './off-wording.ts'
 import { swapSosTopicCs, WINTER_ADVICE_CS } from './topic-swap-sos.ts'
+import { loyaltyTopicCs } from './topic-loyalty.ts'
+import { GUIDE_APP_CS, GUIDE_WEB_CS } from './topic-guide.ts'
 export { WINTER_ADVICE_CS }
 
 // deno-lint-ignore no-explicit-any
@@ -158,7 +160,14 @@ async function paymentOptions(ctx: LiveCtx): Promise<unknown> {
         min_czk: (crypto.data as Row).min_czk, quote_minutes_booking: (crypto.data as Row).quote_minutes_booking, quote_minutes_other: (crypto.data as Row).quote_minutes_other,
         note: 'Jmenuj jen tyto mince / sítě. Kurz platí po dobu nabídky (quote_minutes_*: rezervace a doplatky × e-shop, poukaz, předplatné). Adresu peněženky nikdy nepiš.' }
     : { enabled: false, note: `Kryptoměnou teď v tomto kanálu platit NEJDE — ${cryptoOffCs(bank.available)}` }
-  return { channel: ch.source, methods, crypto: c, cash_or_pay_on_site: false, details: 'Mechanika plateb a vratek: get_knowledge("payments").' }
+  const codes = codesOf(bank)
+  return { channel: ch.source, methods, crypto: c, cash_or_pay_on_site: false,
+    // co v TOMTO kanálu jde: druhy nákupu (booking = motorka, gear = výbava, change = doplatek úpravy, gear_add = přidat kus,
+    // shop = e-shop, voucher = dárkový poukaz, subscription_annual = roční předplatné, subscription_payment = úhrady předplatného)
+    bank_transfer_for: bankKindsOf(bank, ch),
+    company_invoice_for: companyKindsOf(bank, ch),
+    ...(codes ? { code_fields: codes, code_fields_note: 'Pro každý druh nákupu: promo = slevový kód, voucher = dárkový poukaz, slevomat = kód ze Slevomatu. Co je false, v tom poli nejde.' } : {}),
+    details: 'Mechanika plateb a vratek: get_knowledge("payments").' }
 }
 
 async function branchCalendar(ctx: LiveCtx, a: Row): Promise<unknown> {
@@ -193,7 +202,7 @@ export async function getKnowledge(ctx: LiveCtx, topicRaw: unknown): Promise<unk
   if (!(KNOWLEDGE_TOPICS as readonly string[]).includes(topic)) return { error: 'unknown_topic', topics: KNOWLEDGE_TOPICS }
   const text = async (): Promise<string> => {
     switch (topic) {
-      case 'payments': return paymentsTopicCs(ctx.ch, (await loadCryptoOptions(ctx)).enabled)
+      case 'payments': return paymentsTopicCs(ctx.ch, (await loadCryptoOptions(ctx)).enabled, await loadBankTransfer(ctx.sb, ctx.ch))
       case 'subscription': { const o = await loadSubscriptionOffer(ctx); return subscriptionTopicCs(ctx.ch, offerOpen(o), subPurchaseCodes(o), subCompanyInvoice(o)) }
       case 'operator': { let c = null; try { c = await loadCompany(ctx.sb) } catch { /* bez údajů */ } return operatorTopicCs(c) }
       case 'swap_sos': return swapSosTopicCs(ctx.ch, (await loadCryptoOptions(ctx)).enabled)
@@ -205,6 +214,9 @@ export async function getKnowledge(ctx: LiveCtx, topicRaw: unknown): Promise<unk
         const f = (await loadChannelFlags(ctx.sb, ctx.ch.source)).gear
         return `${GEAR_RENTAL_RULES_CS}\n\nŽIVÝ STAV (Velín): služba ${f.enabled ? 'ZAPNUTÁ' : 'VYPNUTÁ — nenabízej ji'}; objednání v aplikaci ${f.appVisible ? 'ZAPNUTÉ' : 'VYPNUTÉ (jen web)'}; samoobslužná pobočka ${f.selfService ? 'ZAPNUTÁ' : 'VYPNUTÁ (jen obslužná pobočka)'}.`
       }
+      case 'loyalty': return await loyaltyTopicCs(ctx)
+      case 'guide_web': return GUIDE_WEB_CS
+      case 'guide_app': return GUIDE_APP_CS
       default: return EMAILS_TOPIC_CS
     }
   }

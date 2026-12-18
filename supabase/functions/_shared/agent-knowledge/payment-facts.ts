@@ -17,6 +17,8 @@ export interface BankTransfer {
   available: boolean; bookingHours: number; changeMinutes: number; shopDays: number; fromServer: boolean
   /** lhůty v minutách (rezervace motorky / výbavy, doplatek úpravy, e-shop / poukaz / předplatné) a zda je jednotná */
   bookingMinutes: number; orderMinutes: number; unified: boolean
+  /** surová odpověď get_payment_capabilities (null = RPC chybí) — druhy převodu, firma, kódy */
+  caps?: Row | null
 }
 
 const pos = (v: unknown, d: number): number => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : d }
@@ -46,7 +48,7 @@ export async function loadBankTransfer(sb: any, ch: AgentChannel): Promise<BankT
   try {
     const src = ch.kind === 'web' ? 'web' : ch.platform === 'ios' ? 'app_ios' : 'app'
     const { data, error } = await sb.rpc('get_payment_capabilities', { p_source: src })
-    if (!error && data && typeof data === 'object' && data.hold) return bankTransferFor(ch, data as Row)
+    if (!error && data && typeof data === 'object' && data.hold) return { ...bankTransferFor(ch, data as Row), caps: data as Row }
   } catch { /* RPC ještě není */ }
   return bankTransferFor(ch)
 }
@@ -85,4 +87,22 @@ export function gearCodesCs(): string {
   return APP_GEAR_PROMO_CODES
     ? 'Dárkový poukaz i slevový kód jdou uplatnit na webu i v aplikaci.'
     : 'Dárkový poukaz jde uplatnit na webu i v aplikaci; slevový kód dnes bere jen objednávka na webu (pole v aplikaci ho zatím nepřijímá — kdo ho chce uplatnit, objedná na webu; neslibuj, odkdy to v aplikaci půjde).'
+}
+
+const BANK_KINDS = ['booking', 'gear', 'change', 'gear_add', 'shop', 'voucher', 'subscription_annual', 'subscription_payment']
+/** Na co jde v kanálu platit převodem (jen ohlášené serverem; bez RPC: web všude kromě předplatného v appce = dnes). */
+export function bankKindsOf(b: BankTransfer, ch: AgentChannel): string[] {
+  const bt = b.caps && typeof b.caps.bank_transfer === 'object' ? b.caps.bank_transfer as Row : null
+  if (bt) return bt.enabled === true ? BANK_KINDS.filter((k) => bt[k] === true) : []
+  return ch.kind === 'web' ? BANK_KINDS : []
+}
+/** Kde jde zadat firmu na doklad (bez RPC = dnes: web rezervace / výbava / poukaz / e-shop, appka jen výbava). */
+export function companyKindsOf(b: BankTransfer, ch: AgentChannel): string[] {
+  const ci = b.caps && typeof b.caps.company_invoice === 'object' ? b.caps.company_invoice as Row : null
+  if (ci) return Object.keys(ci).filter((k) => ci[k] === true)
+  return ch.kind === 'web' ? ['booking', 'gear', 'voucher', 'shop'] : ['gear']
+}
+/** Co berou pole pro kódy (promo / dárkový poukaz / Slevomat) podle druhu nákupu; null = server neohlásil. */
+export function codesOf(b: BankTransfer): Row | null {
+  return b.caps && typeof b.caps.codes === 'object' ? b.caps.codes as Row : null
 }

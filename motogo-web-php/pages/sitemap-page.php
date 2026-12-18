@@ -10,8 +10,8 @@ $smDefaults = [
     'outro' => [
         'title' => 'Hledáš něco konkrétního?',
         'body1' => 'Pokud nemůžeš najít to, co hledáš, zkus začít na <strong>domovské stránce</strong> nebo si projdi sekci <a href="/jak-pujcit">Jak si půjčit motorku</a>, kde jsou všechny informace ke způsobu rezervace, převzetí, vrácení i co je v ceně nájmu. Pro rychlou orientaci nabízíme také <a href="/jak-pujcit/faq">časté dotazy</a> a podrobný popis u každé motorky v <a href="/katalog">katalogu</a>.',
-        // telefon a e-mail Po–Pá 8–17 (kontakt, patička); nonstop je jen výdej motorek a AI asistent
-        'body2' => 'Stále se neorientuješ? Ozvi se nám telefonicky, e-mailem nebo přes naše sociální sítě — najdeš je v sekci <a href="/kontakt">Kontakt</a>. Telefon a e-mail vyřizujeme Po–Pá 8–17, AI asistent na webu ti poradí kdykoli — s výběrem motorky, termínem i s objednávkou dárkového poukazu.',
+        // telefon a e-mail denně 8–19 (kontakt, patička); nonstop je jen výdej motorek a AI asistent
+        'body2' => 'Stále se neorientuješ? Ozvi se nám telefonicky, e-mailem nebo přes naše sociální sítě — najdeš je v sekci <a href="/kontakt">Kontakt</a>. Telefon a e-mail vyřizujeme denně 8–19, AI asistent na webu ti poradí kdykoli — s výběrem motorky, termínem i s objednávkou dárkového poukazu.',
     ],
 ];
 $SMC = $sb->siteContent('mapa_stranek', $smDefaults);

@@ -21,7 +21,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/
 
 export const GEAR_OFFER_TOOL = {
   name: 'get_gear_rental_offer',
-  description: 'VÝPŮJČKA VÝBAVY BEZ MOTORKY (helma, bunda, kalhoty, rukavice, boty — kusy i komplety): živý ceník Kč/den z Velína, zda je služba zapnutá, max. délka a jak daleko dopředu, pobočky k vyzvednutí (typ, brána), velikosti (na samoobslužné pobočce jen `sizes_self_service`), `app_available` (true = lze objednat i v appce; false = zatím jen web, v appce bude brzy) a `order_url` = odkaz na objednávku na webu v jazyce zákazníka. S `branch_id` + `start_date` + `end_date` ověří, že je pobočka otevřená, a s `items` vrátí PŘESNOU kalkulaci serveru (`quote`) a volné kusy (`stock`, je-li zapnutá kontrola skladu). Volej VŽDY na dotazy o půjčení výbavy/oblečení BEZ motorky. Výbava K rezervaci motorky je jiná věc → `get_extras_catalog` (`gear_pricing`).',
+  description: 'VÝPŮJČKA VÝBAVY BEZ MOTORKY (helma, bunda, kalhoty, rukavice, boty — kusy i komplety): živý ceník Kč/den z Velína, zda je služba zapnutá, max. délka a jak daleko dopředu, pobočky k vyzvednutí (typ, brána), velikosti (na samoobslužné pobočce jen `sizes_self_service`), `app_available` (true = lze objednat i v appce; false = zatím jen web; netvrď, kdy bude v appce) a `order_url` = odkaz na objednávku na webu v jazyce zákazníka. S `branch_id` + `start_date` + `end_date` ověří, že je pobočka otevřená, a s `items` vrátí PŘESNOU kalkulaci serveru (`quote`) a volné kusy (`stock`, je-li zapnutá kontrola skladu). Volej VŽDY na dotazy o půjčení výbavy/oblečení BEZ motorky. Výbava K rezervaci motorky je jiná věc → `get_extras_catalog` (`gear_pricing`).',
   input_schema: {
     type: 'object' as const,
     properties: {

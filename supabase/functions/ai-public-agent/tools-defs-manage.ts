@@ -84,7 +84,7 @@ export const MANAGE_TOOLS = [
   },
   {
     name: 'apply_booking_change',
-    description: 'PROVEDE změnu rezervace. VOLEJ JEN: (a) po preview_booking_change, (b) když zákazník v poslední zprávě EXPLICITNĚ potvrdil souhrn změny ("ano / uprav / potvrzuju") VČETNĚ refundu nebo doplatku, který jsi mu ukázal, (c) když změna nevyžaduje doplatek (payment_required=false v preview) — pokud doplatek vyžaduje, NEZAVOLEJ tento tool, místo toho zákazníka pošli na web Moje rezervace / Upravit rezervaci, kde změnu potvrdí a doplatek zaplatí kartou nebo QR kódem / převodem (případně kryptoměnou, vrací-li ji get_payment_options) — limit anonymního agenta. Po úspěšném zavolání tool vrátí success + new_total + případnou refund_amount, kterou systém vrátí cestou původní platby (karta → na kartu; převod → na účet; kryptoměna → přes odkaz z e-mailu). Limit: max 3 reálné změny / den / rezervaci.',
+    description: 'PROVEDE změnu rezervace. VOLEJ JEN: (a) po preview_booking_change, (b) když zákazník v poslední zprávě EXPLICITNĚ potvrdil souhrn změny ("ano / uprav / potvrzuju") VČETNĚ refundu nebo doplatku, který jsi mu ukázal, (c) když změna nevyžaduje doplatek (payment_required=false v preview) — pokud doplatek vyžaduje, NEZAVOLEJ tento tool, místo toho zákazníka pošli na web Upravit rezervaci, kde změnu potvrdí a doplatek zaplatí kartou nebo QR kódem / převodem (případně kryptoměnou, vrací-li ji get_payment_options) — limit anonymního agenta. Po úspěšném zavolání tool vrátí success + new_total + případnou refund_amount, kterou systém vrátí cestou původní platby (karta → na kartu; převod → na účet; kryptoměna → přes odkaz z e-mailu). Limit: max 3 reálné změny / den / rezervaci.',
     input_schema: {
       type: 'object',
       properties: {
@@ -103,20 +103,6 @@ export const MANAGE_TOOLS = [
         reason: { type: 'string', description: 'Krátký důvod změny (např. "kratší pobyt", "jiný den", "změna adresy").' },
       },
       required: ['booking_id'],
-    },
-  },
-  {
-    name: 'redirect_to_booking',
-    description: 'Vygeneruje URL na rezervační formulář MOTORKY s předvyplněnými údaji (výpůjčka výbavy bez motorky má vlastní odkaz `order_url` z `get_gear_rental_offer`). Použij když zákazník chce rezervaci dokončit sám na webu, nebo když chybí citlivé údaje pro create_booking_request.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        moto_id: { type: 'string' },
-        start_date: { type: 'string' },
-        end_date: { type: 'string' },
-        customer_language: { type: 'string', enum: ['cs', 'en', 'de', 'es', 'fr', 'nl', 'pl', 'uk'], description: 'Jazyk, kterým zákazník píše — formulář se otevře v něm.' },
-      },
-      required: ['moto_id'],
     },
   },
 ]

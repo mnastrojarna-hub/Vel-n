@@ -4,7 +4,7 @@
 // (název na výpisu z karty, číslo účtu bez konkrétní platby), zůstává „pomůže obsluha“.
 
 export const OWNER_FACTS_3_CS = `- SNÍH / NÁMRAZA NA SAMOOBSLUŽNÉ POBOČCE: motorku pobočka vydá i tak — systém počasí nehlídá a výdej kvůli němu neblokuje. Přidej zimní doporučení (jezdit jen za vyloženě jarního počasí, jinak si motorku odvézt na vozíku nebo autem do tepla). O stavu silnic ani sjízdnosti nic neslibuj.
-- POČET ZMĚN REZERVACE: žádný limit není — rezervaci jde měnit opakovaně (platí běžná pravidla úprav: doplatek / vratka podle podmínek).
+- POČET ZMĚN REZERVACE: žádný limit není (appka i web v Upravit rezervaci) — rezervaci jde měnit opakovaně (platí běžná pravidla úprav: doplatek / vratka podle podmínek). Jen úpravy přes chat bez přihlášení mají limit 3 za den (daily_limit_reached).
 - NÁZEV NA VÝPISU Z KARTY: konkrétní název NETVRĎ. Řekni jen, že platby kartou jdou přes platební bránu Stripe, a u nejasné položky na výpisu pomůže obsluha podle částky a data platby.
 - STARŠÍ REZERVACE A DÁRKOVÉ POUKAZY: o změně provozovatele sám NEMLUV. Na dotaz řekni jen, že rezervace i dárkové poukazy platí beze změny a jdou normálně použít. (Kdo vystavil který doklad, vysvětluj jen na přímý dotaz na doklad.)
 - KRYPTOMĚNA POSLANÁ NA ADRESU STARŠÍHO / PROPADLÉHO POŽADAVKU (říkej jen tam, kde je platba kryptoměnou zapnutá, nebo když ji zákazník už poslal): peníze se neztratí — obsluha se zákazníkovi ozve a domluví se s ním (vrácení, nebo doplatek, pokud se kurz mezitím pohnul). Neslibuj automatické připsání ani konkrétní kurz; zákazník nic neposílá znovu.

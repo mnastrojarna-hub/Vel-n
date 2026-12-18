@@ -5,12 +5,12 @@
 
 import type { AgentChannel } from './channel.ts'
 import { cryptoOffCs } from './off-wording.ts'
-import { BANK_TOOL_RULE_CS, bankHereCs, bankTransferFor } from './payment-facts.ts'
+import { BANK_TOOL_RULE_CS, type BankTransfer, bankHereCs, bankKindsOf, bankTransferFor } from './payment-facts.ts'
 
 export { BANK_DEADLINES } from './payment-facts.ts'
 
-export function paymentsTopicCs(ch: AgentChannel, cryptoOn: boolean): string {
-  const d = bankTransferFor(ch)
+export function paymentsTopicCs(ch: AgentChannel, cryptoOn: boolean, live?: BankTransfer): string {
+  const d = live ?? bankTransferFor(ch)
   const where = ch.kind === 'web'
     ? 'TENTO KANÁL = WEB: karta (Apple Pay / Google Pay)' + (d.available ? ', QR kód / bankovní převod' : '') + (cryptoOn ? ', kryptoměna' : '') + '.' + (d.available ? '' : ' ' + bankHereCs(ch, d))
     : `TENTO KANÁL = APLIKACE: platební karta${ch.platform === 'ios' ? ', Apple Pay (na iPhonu se karta ručně nezadává při ukládání — uloží se při první platbě)' : ch.platform === 'android' ? ', Google Pay' : ', na iPhonu Apple Pay, na Androidu Google Pay'}${cryptoOn ? ', kryptoměna' : ''}. ${bankHereCs(ch, d)}`
@@ -29,7 +29,7 @@ Hotovost, platba na místě, PayPal, platba na fakturu se splatností ani splát
 KARTA: okamžité potvrzení. Nejmenší částka, kterou jde kartou strhnout, je technicky omezená — velmi malý doplatek může server zaokrouhlit nebo odpustit (částku vždy ukáže platební krok, nehádej ji).
 
 QR KÓD / BANKOVNÍ PŘEVOD (${d.available ? 'tento kanál ho nabízí' : 'tento kanál ho teď nenabízí — platí se jím na webu'}; ${BANK_TOOL_RULE_CS}):
-- Kde: rezervace motorky, výpůjčka výbavy, doplatek úpravy rezervace, dárkový poukaz, objednávka e-shopu, roční předplatné a jeho jednorázové úhrady.
+- Kde (na webu): rezervace motorky, výpůjčka výbavy, doplatek úpravy rezervace, „přidat kus“ výbavy, dárkový poukaz, objednávka e-shopu, roční předplatné a jeho jednorázové úhrady (měsíční předplatné jen kartou).${ch.kind === 'web' ? '' : ` V TOMTO kanálu jen u: ${kindsCs(bankKindsOf(d, ch))} (get_payment_options → bank_transfer_for).`}
 - Zákazník dostane číslo účtu, IBAN, variabilní symbol (VS), částku a QR — na webu a e-mailem. Údaje jsou vždy ze serveru; ty je sděluješ jen z výsledku nástroje u vlastní ověřené rezervace, jinak odkaž na e-mail.
 - POTVRZENÍ JE AUTOMATICKÉ: banka se kontroluje průběžně; platba se SPRÁVNÝM VS a dostatečnou částkou se spáruje sama a potvrdí stejně jako karta — obvykle do několika minut od PŘIPSÁNÍ na náš účet. Okamžitá platba = minuty; běžný mezibankovní převod podle banky (i další pracovní den) — čas neslibuj, řekni „po připsání“.
 - LHŮTY: VÝHRADNĚ z get_payment_options → \`deadlines\` (rezervace motorky / výbavy od první volby QR / převodu — pak se nezaplacená rezervace zruší a termín uvolní; doplatek úpravy; e-shop, dárkový poukaz a předplatné; \`unified: true\` = všude stejná lhůta). U konkrétní platby vždy lhůtu z nástroje nad rezervací (expires_at / due_hours). Bez nástroje číslo lhůty neříkej.
@@ -45,4 +45,12 @@ ${crypto}
 VRATKY: vždy cestou původní platby — karta → na kartu (typicky 5–10 dní), převod → převodem na účet (zadává obsluha; může si vyžádat číslo účtu), kryptoměna → viz výše. Výši určuje storno / změna rezervace na serveru (get_cancel_terms, náhled úpravy) — nehádej ji.
 
 CO NEDĚLÁŠ: nevystavuješ platební údaje pro už založenou rezervaci, nepotvrzuješ přijetí platby jinak než ze stavu v nástroji, nepřijímáš čísla karet, neposíláš odkazy na platbu mimo ty, které vrátil nástroj.`
+}
+
+const KIND_CS: Record<string, string> = { booking: 'rezervace motorky', gear: 'výpůjčka výbavy', change: 'doplatek úpravy rezervace',
+  gear_add: '„přidat kus“ výbavy', shop: 'objednávka e-shopu', voucher: 'dárkový poukaz', subscription_annual: 'roční předplatné',
+  subscription_payment: 'úhrady předplatného' }
+/** „rezervace motorky, e-shop…“ / „nikde (jen web)“ */
+export function kindsCs(k: string[]): string {
+  return k.length ? k.map((x) => KIND_CS[x] ?? x).join(', ') : 'nikde — převodem se platí na webu'
 }

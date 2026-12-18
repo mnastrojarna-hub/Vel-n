@@ -12,7 +12,7 @@ export function staleHits(text: string): string[] {
   }
   add('ruční potvrzení převodu', /ručně potvrd|potvrdíme ručně|ruční potvrzení platby/i)
   add('zimní uzavírka natvrdo', /listopad/i)
-  // Majitel 2026-12-17: SOS telefon je nonstop, běžné dotazy denně 8:00–17:00 (i o víkendu); žádná „zimní uzavírka 2027“.
+  // Majitel 2026-12-17: SOS telefon je nonstop, běžné dotazy denně 8:00–19:00 (i o víkendu); žádná „zimní uzavírka 2027“.
   add('telefon jen v pracovní dny / není nonstop', /Po–Pá\s*8|Mon–Fri\s*8|Mo–Fr\s*8|telefon\S*\s+(NENÍ|není) nonstop|pracovní dny 8/i)
   add('běžná podpora nonstop', /(infolink\S*|hotline|běžn\S* dotaz\S*)[^.;\n]{0,40}(24\/7|nonstop)/i)
   add('rok 2027 natvrdo', /od roku 2027|v roce 2027/i)

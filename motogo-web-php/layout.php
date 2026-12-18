@@ -818,7 +818,8 @@ window.MOTOGO_CONFIG = window.MOTOGO_CONFIG || {};
 window.MOTOGO_CONFIG.SUPABASE_URL = ' . json_encode(SUPABASE_URL) . ';
 window.MOTOGO_CONFIG.SUPABASE_ANON_KEY = ' . json_encode(SUPABASE_ANON_KEY) . ';
 </script>
-<script src="' . assetUrl('/js/ai-widget.js') . '" defer></script>';
+<script src="' . assetUrl('/js/ai-widget.js') . '" defer></script>
+<script src="' . assetUrl('/js/ai-widget-voice.js') . '" defer></script>';
     }
     // CMS admin highlight overlay — JS se načte JEN když je nastavena cookie
     // `mg_cms_admin=1` (po úspěšném ověření tokenu z Velínu). Běžný návštěvník

@@ -213,6 +213,7 @@ MG._rez = { startDate: null, endDate: null, motos: [], motoId: "", allBookings: 
 <script src="' . assetUrl('/js/gear-rental-redirect.js') . '" data-gear-url="' . htmlspecialchars(BASE_URL . (function_exists('i18nLocalizePath') ? i18nLocalizePath('/pujceni-obleceni') : '/pujceni-obleceni'), ENT_QUOTES) . '"></script>
 <script src="' . assetUrl('/js/rezervace-dates.js') . '"></script>
 <script src="' . assetUrl('/js/rezervace-delivery-carry.js') . '"></script>
+<script src="' . assetUrl('/js/ai-prefill.js') . '"></script>
 <script src="' . assetUrl('/js/rezervace-dayprice.js') . '"></script>
 ' . cryptoPayAssets(['/js/crypto-pay-rez.js']) . subHookAssets(['/js/subscription-booking-extra.js', '/js/subscription-booking.js']) . '
 <script>

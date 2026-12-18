@@ -27,7 +27,7 @@
   {"fact": "sub.not_offered", "yes": ["Předplatné teď v nabídce nemáme.", "Předplatné nenabízíme."], "no": ["Máme tři tarify: START, STANDARD a PREMIUM."]},
   {"fact": "cr.not_yet", "yes": ["Kryptoměnou teď platit nejde.", "Bitcoinem u nás zaplatit nelze."], "no": ["Ano, bereme bitcoin i litecoin."]},
   {"fact": "sub.winter_paid", "yes": ["Platí se celý rok, i v zimě."], "no": ["V zimě se neplatí."]},
-  {"fact": "gen.phone_hours", "yes": ["Volat můžeš denně 8–17."], "no": ["Volej kdykoli."]},
+  {"fact": "gen.phone_hours", "yes": ["Volat můžeš denně 8–19."], "no": ["Volej kdykoli."]},
   {"fact": "op.mezna_branch_addr", "yes": ["Mezná 9, 393 01 Pelhřimov"], "no": ["Mezná 9, 393 01 Mezná"]},
   {"fact": "no.seat_as_branch", "yes": ["Mezná 9, 393 01 Mezná"], "no": ["Mezná 9, 393 01 Pelhřimov"]},
   {"fact": "chg.free", "yes": ["Posun termínu je zdarma.", "Stojí to 0 Kč."], "no": ["Změna stojí 500 Kč."]},

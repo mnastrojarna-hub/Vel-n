@@ -57,25 +57,30 @@ export type ChannelFlags = {
   crypto: boolean
   eshop: boolean
   gear: { enabled: boolean; appVisible: boolean; selfService: boolean }
+  /** Zakládání přímo v chatu na WEBU (přepínače ai_chat_booking_*; chybí řádek / jiný kanál = vypnuto → předvyplněný formulář). */
+  chatBooking: { moto: boolean; gear: boolean; subscription: boolean }
   /** false = stav přepínačů se nepodařilo načíst → vše vypnuto (bezpečné chování). */
   loaded: boolean
 }
 
 export const FLAGS_OFF: ChannelFlags = {
-  subscription: false, crypto: false, eshop: true, gear: { enabled: true, appVisible: false, selfService: false }, loaded: false,
+  subscription: false, crypto: false, eshop: true, gear: { enabled: true, appVisible: false, selfService: false },
+  chatBooking: { moto: false, gear: false, subscription: false }, loaded: false,
 }
+
+export const CHAT_BOOKING_KEYS = ['ai_chat_booking_moto', 'ai_chat_booking_gear', 'ai_chat_booking_subscription']
 
 const keysFor = (base: string, source: AgentSource): string[] =>
   source === 'web' ? [`${base}_web`] : source === 'app' ? [`${base}_app`] : [`${base}_app`, `${base}_app_ios`]
 
 /** Živý stav přepínačů pro kanál. Chybějící řádek / tabulka / chyba = vypnuto. Nikdy nevyhazuje. */
 export async function loadChannelFlags(sb: Sb, source: AgentSource): Promise<ChannelFlags> {
-  const out: ChannelFlags = { ...FLAGS_OFF, gear: { ...FLAGS_OFF.gear } }
+  const out: ChannelFlags = { ...FLAGS_OFF, gear: { ...FLAGS_OFF.gear }, chatBooking: { ...FLAGS_OFF.chatBooking } }
   try {
     const subK = keysFor('subscription', source), cryK = keysFor('crypto_payments', source)
     const shopK = source === 'web' ? 'eshop_visible_web' : 'eshop_visible'
     const [ff, gs] = await Promise.all([
-      sb.from('feature_flags').select('key, enabled').in('key', [...subK, ...cryK, shopK]),
+      sb.from('feature_flags').select('key, enabled').in('key', [...subK, ...cryK, shopK, ...CHAT_BOOKING_KEYS]),
       sb.from('app_settings').select('value').eq('key', 'gear_rental').maybeSingle(),
     ])
     const rows = (!ff?.error && Array.isArray(ff?.data) ? ff.data : []) as Row[]
@@ -86,6 +91,9 @@ export async function loadChannelFlags(sb: Sb, source: AgentSource): Promise<Cha
     out.eshop = !rows.some((r) => r.key === shopK && r.enabled === false)
     const g = (!gs?.error && gs?.data?.value && typeof gs.data.value === 'object' ? gs.data.value : {}) as Row
     out.gear = { enabled: g.enabled !== false, appVisible: g.app_visible === true, selfService: g.self_service_enabled === true }
+    if (source === 'web') {
+      out.chatBooking = { moto: on('ai_chat_booking_moto'), gear: on('ai_chat_booking_gear'), subscription: on('ai_chat_booking_subscription') }
+    }
     out.loaded = !ff?.error
   } catch { /* vše vypnuto */ }
   return out

@@ -7,7 +7,7 @@ import type { AgentChannel } from './channel.ts'
 import { bankTransferFor } from './payment-facts.ts'
 
 /** Doporučení pro zimní termíny (majitel 2026-12-17) — jedna kopie pro nástroje i prompt. */
-export const WINTER_ADVICE_CS = 'ZIMNÍ TERMÍNY: sezónní uzavírku nepředpokládej — zavřeno je jen ve dnech, které vrátí get_branch_calendar. Půjčuje se celý rok; v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. Na zimní termín doporuč jezdit jen za vyloženě jarního počasí (sucho, bez mrazu), jinak si motorku odvézt na vozíku nebo autem do tepla — např. k moři do Chorvatska nebo do Itálie — kde nehrozí námraza ani posypový štěrk. Je to doporučení kvůli bezpečnosti, ne zákaz.'
+export const WINTER_ADVICE_CS = 'ZIMNÍ TERMÍNY: sezónní uzavírku nepředpokládej — zavřeno je jen ve dnech, které vrátí get_branch_calendar. Půjčuje se celý rok KROMĚ zavíracích období poboček — když get_branch_calendar zavírací období vrátí, řekni ho přesně (pobočka, od–do), rezervaci v něm nenabízej a nabídni termín mimo něj; v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. Na zimní termín doporuč jezdit jen za vyloženě jarního počasí (sucho, bez mrazu), jinak si motorku odvézt na vozíku nebo autem do tepla — např. k moři do Chorvatska nebo do Itálie — kde nehrozí námraza ani posypový štěrk. Je to doporučení kvůli bezpečnosti, ne zákaz.'
 
 export function swapSosTopicCs(ch: AgentChannel, cryptoOn: boolean): string {
   const pay = bankTransferFor(ch).available
@@ -30,7 +30,7 @@ SOS — NEHODA, PORUCHA, KRÁDEŽ:
 - VRÁCENÍ NÁHRADNÍ MOTORKY na samoobslužné pobočce: postup stejný, jen pronájem neukončí pobočka sama — dokončí ho obsluha.
 - Drobná závada, se kterou jde bezpečně jet: nahlásit (SOS → drobná závada) a pokračovat — nahlášením je zákazník krytý.
 
-VOZÍK (přívěs na motorku): nabízí se jako doplněk rezervace jen tam, kde ho vrací get_extras_catalog (obslužná pobočka). Dostupnost a podmínky ber z nástroje, ne z hlavy. Předplatitel má vozík za stejných podmínek jako u běžné rezervace — je v ceně, jen na obslužné pobočce.
+VOZÍK (přívěs na motorku): nabízí se jako doplněk rezervace jen na obslužné pobočce; zákazník ho zvolí v rezervačním formuláři na webu nebo v appce (v chatu ho nezakládáš), volný termín vozíku ukáže formulář. Dostupnost a podmínky ber z nástroje, ne z hlavy. Předplatitel má vozík za stejných podmínek jako u běžné rezervace — je v ceně, jen na obslužné pobočce.
 
-ZIMA: sezónní uzavírku NEPŘEDPOKLÁDEJ — zavřené dny poboček vrací jen get_branch_calendar (zavírací období si majitel spravuje ve Velínu). Půjčuje se celý rok; v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. Na zimní termín doporuč: jezdit jen za vyloženě jarního počasí (sucho, bez mrazu), jinak si motorku odvézt na vozíku nebo autem do tepla — typicky k moři do Chorvatska nebo do Itálie — kde nehrozí námraza ani posypový štěrk. Je to doporučení kvůli bezpečnosti, ne zákaz.`
+ZIMA: sezónní uzavírku NEPŘEDPOKLÁDEJ — zavřené dny poboček vrací jen get_branch_calendar (zavírací období si majitel spravuje ve Velínu). Půjčuje se celý rok KROMĚ zavíracích období poboček — když get_branch_calendar zavírací období vrátí, řekni ho přesně (pobočka, od–do), rezervaci v něm nenabízej a nabídni termín mimo něj; v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. Na zimní termín doporuč: jezdit jen za vyloženě jarního počasí (sucho, bez mrazu), jinak si motorku odvézt na vozíku nebo autem do tepla — typicky k moři do Chorvatska nebo do Itálie — kde nehrozí námraza ani posypový štěrk. Je to doporučení kvůli bezpečnosti, ne zákaz.`
 }

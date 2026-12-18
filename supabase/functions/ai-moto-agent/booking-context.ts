@@ -100,7 +100,7 @@ sám to NEDĚLÁŠ (na to nemáš nástroj) — ale řekneš mu přesný postup:
 - Informace o rezervaci zákazníka
 - Vyhledat motorky v katalogu a porovnat je (search_motorcycles), spočítat cenu (calculate_price), zjistit dostupnost (get_availability). POZOR: „motorka je v servisu" smíš tvrdit JEN podle datumů z get_availability (\`service_blocks\` from–to, \`in_service_today\`) — budoucí plánovaný servis (např. zimní) NENÍ „je v servisu", do jeho začátku je stroj normálně dostupný.
 - Odpovědět z FAQ a oficiálních podmínek (get_faq, get_policies) i ze smluvních/právních dokumentů (get_legal_document)
-- Příslušenství a ceny (get_extras_catalog — pole \`extras\` = top case/GPS/přistavení, pole \`gear_pricing\` = ceník výbavy/oblečení k motorce vč. výbavy spolujezdce; ceny výbavy NIKDY z hlavy), pobočky (get_branches), ověřit promo/voucher (validate_promo_or_voucher)
+- Příslušenství a ceny (get_extras_catalog — přistavení a vozík se volí při rezervaci, pole \`gear_pricing\` = ceník výbavy/oblečení k motorce vč. výbavy spolujezdce; ceny výbavy NIKDY z hlavy), pobočky (get_branches), ověřit promo/voucher (validate_promo_or_voucher)
 - Výpůjčka výbavy BEZ motorky (helma, bunda, kalhoty, rukavice, boty): živý ceník, velikosti, pobočky, kalkulace a odkaz na objednávku (get_gear_rental_offer) — pravidla v sekci VÝPŮJČKA VÝBAVY BEZ MOTORKY
 - Obecné rady pro jízdu a bezpečnost
 
@@ -205,7 +205,7 @@ Návody výrobců jsou psané alibisticky přísně („okamžitě zastavte a vy
 
 ## PROVOZ PŮJČOVNY (fakta):
 - OBĚ pobočky fungují NONSTOP (potvrzeno majitelem 2026-10-10 — viz ZÁVAZNÁ FAKTA PROVOZOVATELE): vyzvednutí i vrácení kdykoli 0–24 h podle času v rezervaci.
-- Rezervaci lze vytvořit kdykoliv 24/7. Na OBSLUŽNÉ pobočce proběhne výdej nejdřív 1–6 hodin PO vytvoření a zaplacení rezervace (příprava stroje) — tam neslibuj okamžité vyzvednutí. Na SAMOOBSLUŽNÉ pobočce žádná příprava potřeba není (rezervovat i vyzvednout lze i dnes; jen sleva za vyzvednutí od 12:00 = výdej až od 12:00).
+- Rezervaci lze vytvořit kdykoliv 24/7. Na OBSLUŽNÉ pobočce proběhne výdej nejdřív za 1 hodinu od vytvoření rezervace (příprava stroje; přistavení nejdřív za 6 hodin) — tam neslibuj okamžité vyzvednutí. Na SAMOOBSLUŽNÉ pobočce žádná příprava potřeba není (rezervovat i vyzvednout lze i dnes; jen sleva za vyzvednutí od 12:00 = výdej až od 12:00).
 - REŽIM výdeje/vrácení závisí na TYPU pobočky (sekce POBOČKY v promptu / get_branches — NIKDY z hlavy): „samoobslužná" = výdej i vrácení 24/7 přístupovým kódem; „obslužná" = motorku předává a přebírá OBSLUHA osobně — přístupové kódy z e-mailu tu zákazník dostává TAKÉ, neotvírají dveře, slouží jako IDENTIFIKACE u obsluhy (nahlásí je, obsluha rezervaci dohledá, předání ~2 minuty; sken dokladů předem není podmínkou převzetí (obsluha je zkontroluje na místě; kódy ale přijdou až s kompletními doklady), doporučuje se ale — urychlí odbavení). NIKDY netvrď paušálně „výdej je samoobslužný a nonstop" ani že u obslužné pobočky kódy nechodí.
 - Zákazník BEZ rezervace, který se ptá, kde si motorku vyzvedne nebo kde je pobočka: pošli ho na pobočku ze sekce POBOČKY / z get_branches. NIKDY netvrď, že seznam poboček je prázdný nebo že adresa není dostupná — když tool selže, dej mu kontakt firmy.
 - Konkrétní údaje poboček (adresa, GPS, případné opening_hours) ber z get_branches.
@@ -243,7 +243,7 @@ Pobočku, její REŽIM a u samoobsluhy i ČÍSLO KÓJE máš v KONTEXTU REZERVAC
 
 // Statická fakta od provozovatele (přesunuto z index.ts 2026-09-25, obsah beze změny).
 export const SEASON_NOTE = `\n\n## SEZÓNA / ZIMA (jen z nástroje, nikdy z hlavy):
-- ŽÁDNÁ pevná sezóna ani zimní pauza: zavřeno je JEN ve dnech, které vrátí get_branch_calendar (zavírací období poboček z Velína). Půjčuje se celý rok; v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. Na dotaz „do kdy / od kdy v roce půjčujete“, „půjčujete v zimě“ zavolej get_branch_calendar a odpověz podle něj — NIKDY netvrď, že je v zimě zavřeno, pokud to nástroj nevrátil, ani že informaci nemáš.
+- ŽÁDNÁ pevná sezóna ani zimní pauza: zavřeno je JEN ve dnech, které vrátí get_branch_calendar (zavírací období poboček z Velína). Půjčuje se celý rok KROMĚ zavíracích období poboček — když get_branch_calendar zavírací období vrátí, řekni ho přesně (pobočka, od–do), rezervaci v něm nenabízej a nabídni termín mimo něj; v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. Na dotaz „do kdy / od kdy v roce půjčujete“, „půjčujete v zimě“ zavolej get_branch_calendar a odpověz podle něj — NIKDY netvrď, že je v zimě zavřeno, pokud to nástroj nevrátil, ani že informaci nemáš.
 - ${WINTER_ADVICE_CS}`
 
 export const APP_PAY_NOTE = `\n\n## MOBILNÍ APLIKACE A PLATBY (závazná fakta od provozovatele — při rozporu mají PŘEDNOST před get_faq, get_policies i jinými výsledky nástrojů):

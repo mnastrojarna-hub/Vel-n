@@ -29,7 +29,7 @@ ${own}
 
 CO TO JE: paušál na půjčování motorek — tarify se liší cenou, délkou jedné výpůjčky, pauzou mezi výpůjčkami a pobočkami. Závazek na období z \`period_months\`; úhrada měsíčně, nebo jednou ročně (roční je levnější o \`annual_discount_pct\` %). PLATÍ SE CELÉ OBDOBÍ — všech 12 měsíců, i v zimě; cena je spočítaná na celý rok. Předplatné běží celý rok (smlouva žádnou sezónu neuvádí); zavřené dny poboček vrací jen get_branch_calendar a v zimním období mohou být některé stroje omezeny kvůli údržbě, případně počasí. V zimě doporuč jezdit jen za vyloženě jarního počasí, nebo si vzít vozík / odvézt motorku autem do tepla (např. k moři do Chorvatska, do Itálie), kde nehrozí námraza a posypový štěrk.
 V CENĚ: nájem motorky a půjčení výbavy; kilometry bez omezení. PLATÍ SE NAVÍC jen: přistavení / odvoz (zvýhodněnou sazbou tarifu — \`delivery_km_rate\` + \`delivery_base_fee\`) a dny NAD limit jedné výpůjčky (běžná denní cena).
-VOZÍK (přívěs na motorku): předplatitel ho má za STEJNÝCH podmínek jako u běžné rezervace — je v ceně, ale jen na obslužné pobočce (dostupnost z get_extras_catalog).
+VOZÍK (přívěs na motorku): předplatitel ho má za STEJNÝCH podmínek jako u běžné rezervace — je v ceně, ale jen na obslužné pobočce (volí se v rezervačním formuláři / v appce).
 U VÝPŮJČKY Z PŘEDPLATNÉHO SE NEUPLATNÍ: slevové kódy, dárkové poukazy, věrnostní sleva ani sleva za vyzvednutí od 12:00 (nájem je z předplatného). Výpůjčky z předplatného (nájem 0 Kč) nepřidávají věrnostní body / rank, dny do žebříčku jezdců ani slevový kód na příští výpůjčku — předplatitel ale v žebříčku je jako ostatní (počítají se mu běžné placené výpůjčky). (Sleva při KOUPI předplatného je jiná věc — viz níže.)
 ${subPurchaseCodesCs(codes)}
 ${subCompanyInvoiceCs(companyInvoice)}

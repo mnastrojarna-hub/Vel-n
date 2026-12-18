@@ -11,7 +11,7 @@
  *   - resources/list + resources/read → veřejné MD/JSON zdroje
  *
  * Auth: anonymous pro read tools, optional X-Api-Key pro vyšší rate-limit
- * a write tools (motogo_create_booking).
+ * Jen pro čtení (2026-12-18): rezervaci nezakládá, `motogo_booking_link` vrací odkaz na formulář.
  *
  * URL pro registraci v Claude Desktop:
  *   {
@@ -24,7 +24,7 @@
  */
 
 import { SUPPORT_HOURS_EN } from '../_shared/agent-knowledge/contact-hours.ts'
-import { subscriberDeliveryAfterCreate, subscriptionFaq } from '../_shared/subscription/public-info.ts'
+import { subscriptionFaq } from '../_shared/subscription/public-info.ts'
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { normLang, siteUrl } from '../_shared/agent-knowledge/site-url.ts'
@@ -122,31 +122,17 @@ const TOOLS = [
     },
   },
   {
-    name: 'motogo_create_booking',
-    description: 'Create a booking. Returns booking_id and payment_url (website in the customer\'s language) for the customer. Customer completes payment on payment_url. ALWAYS confirm with user before calling — this creates a real reservation. Requires the customer\'s EXPLICIT consent to the General Terms (incl. rental contract; the Czech version is binding) and to personal data processing (GDPR), date of birth (renter 18+) and the customer\'s language (contract, terms and e-mails are sent in it).',
+    name: 'motogo_booking_link',
+    description: 'Read-only server: bookings are NOT created here. Returns booking_url — the MotoGo24 booking form with the motorcycle and dates prefilled, in the customer\'s language. The customer completes the form, accepts the terms and pays there (online, in advance).',
     inputSchema: {
       type: 'object',
       properties: {
         moto_id: { type: 'string' },
         start_date: { type: 'string', format: 'date' },
         end_date: { type: 'string', format: 'date' },
-        customer_name: { type: 'string' },
-        customer_email: { type: 'string', format: 'email' },
-        customer_phone: { type: 'string' },
-        license_group: { type: 'string', enum: ['AM','A1','A2','A','B','N'] },
-        pickup_time: { type: 'string', description: 'HH:MM, default 10:00. Pickup from 12:00 on a 2+ day rental = 50 % off the 1st day; at a self-service branch such a booking is released by the kiosk only from 12:00 on the start day.' },
-        delivery_address: { type: 'string', description: 'Optional — delivery anywhere in CZ' },
-        return_address: { type: 'string', description: 'Optional — return at different location' },
-        extras: { type: 'array', items: { type: 'object' } },
-        promo_code: { type: 'string' },
-        note: { type: 'string' },
-        date_of_birth: { type: 'string', format: 'date', description: 'Renter date of birth YYYY-MM-DD (must be 18+).' },
-        language: { type: 'string', enum: LANG_ENUM, description: 'Language the customer speaks — contract, General Terms, e-mails and payment page use it.' },
-        consent_vop: { type: 'boolean', description: 'true ONLY if the customer explicitly agreed to the General Terms and rental contract.' },
-        consent_gdpr: { type: 'boolean', description: 'true ONLY if the customer explicitly agreed to personal data processing (GDPR).' },
-        marketing_consent: { type: 'boolean', description: 'Optional newsletter consent (default false).' },
+        language: { type: 'string', enum: LANG_ENUM, description: 'Language the customer speaks.' },
       },
-      required: ['moto_id', 'start_date', 'end_date', 'customer_name', 'customer_email', 'customer_phone', 'date_of_birth', 'language', 'consent_vop', 'consent_gdpr'],
+      required: ['moto_id'],
     },
   },
   {
@@ -293,58 +279,19 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
       }
     }
 
+    case 'motogo_booking_link':
     case 'motogo_create_booking': {
+      // Jen pro čtení (rozhodnutí majitele 2026-12-18): rezervaci dokončí zákazník sám ve formuláři na webu.
       const a = args as Record<string, unknown>
-      // Souhlasy + datum narození + jazyk (audit i18n AI-09): bez p_consent_* create_web_booking
-      // uložil do profilu souhlasy (i marketing) jako true bez reálného souhlasu zákazníka.
-      if (a.consent_vop !== true || a.consent_gdpr !== true) {
-        throw new Error('Explicit customer consent required: consent_vop=true (General Terms + rental contract) and consent_gdpr=true (personal data processing).')
-      }
-      const dob = String(a.date_of_birth || '').slice(0, 10)
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || isNaN(new Date(dob).getTime())) throw new Error('date_of_birth (YYYY-MM-DD) is required.')
-      const bookLang = normLang(a.language, 'en')
-      // Parita s webem/appkou (zadání 2026-10-01 večer): čas vyzvednutí se volí
-      // u všech poboček (řídí slevu za vyzvednutí od 12:00), výchozí 10:00 —
-      // NIKDY 12:00 (dala by slevu a u samoobsluhy výdej až od 12:00).
-      // Vrácení na samoobslužné pobočce bez času → 23:59.
-      const { data: mb } = await sb.from('motorcycles').select('branches(type)').eq('id', a.moto_id).maybeSingle()
-      const ssBranch = ((mb as Record<string, unknown> | null)?.branches as Record<string, unknown> | null)?.type === 'samoobslužná'
-      const { data, error } = await sb.rpc('create_web_booking', {
-        p_moto_id: a.moto_id, p_start_date: a.start_date, p_end_date: a.end_date,
-        p_name: a.customer_name, p_email: a.customer_email, p_phone: a.customer_phone,
-        p_street: a.street ?? '', p_city: a.city ?? '', p_zip: a.zip ?? '', p_country: a.country ?? 'CZ',
-        p_note: a.note ?? null,
-        p_pickup_time: a.pickup_time ?? '10:00',
-        p_delivery_address: a.delivery_address ?? null,
-        p_return_address: a.return_address ?? null,
-        p_extras: a.extras ?? [],
-        p_discount_amount: 0, p_discount_code: null,
-        p_promo_code: a.promo_code ?? null, p_voucher_id: null,
-        p_license_group: a.license_group ?? null, p_password: null,
-        p_helmet_size: null, p_jacket_size: null, p_pants_size: null,
-        p_boots_size: null, p_gloves_size: null,
-        p_passenger_helmet_size: null, p_passenger_jacket_size: null,
-        p_passenger_gloves_size: null, p_passenger_boots_size: null,
-        p_return_time: (ssBranch && !a.return_address && !a.delivery_address) ? '23:59' : null,
-        p_date_of_birth: dob,
-        p_consent_vop: true,
-        p_consent_gdpr: true,
-        p_marketing_consent: a.marketing_consent === true,
-      })
-      if (error) throw new Error(error.message)
-      const r = data as Record<string, unknown>
-      // Jazyk rezervace → smlouva, VOP, e-maily (RPC z migrace 20261011_i18n_customer_language).
-      const { error: langErr } = await sb.rpc('set_booking_language', { p_booking_id: r.booking_id, p_language: bookLang })
-      if (langErr) console.warn('[mcp] set_booking_language failed:', langErr.message)
-      // Předplatné (P11a 2.9): přistavení sazbou tarifu pro předplatitele; výpůjčku z předplatného MCP nezakládá
-      const subDlv = await subscriberDeliveryAfterCreate(sb, r.booking_id)
+      const q = new URLSearchParams()
+      if (/^[0-9a-f-]{36}$/i.test(String(a.moto_id || ''))) q.set('moto', String(a.moto_id).toLowerCase())
+      const iso = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
+      const st = iso(a.start_date), en = iso(a.end_date)
+      if (st) { q.set('start', st); q.set('end', en && en >= st ? en : st) }
       return {
-        ...r,
-        ...(subDlv.applied && subDlv.total != null ? { amount: subDlv.total, total_price: subDlv.total, subscriber_delivery_rate: true } : {}),
-        language: bookLang,
-        // ?resume= (web /rezervace čte jen resume; dřívější ?id= vedl na prázdný formulář) v jazyce zákazníka
-        payment_url: siteUrl(bookLang, `/rezervace?resume=${r.booking_id}`),
-        next_step: 'Customer must open payment_url to pay (card / Apple Pay / Google Pay, or QR / bank transfer on the website). After payment the customer uploads ID and driving licence photos in the booking; access codes / handover details then arrive by e-mail.',
+        created: false,
+        booking_url: siteUrl(normLang(a.language, 'en'), `/rezervace${q.toString() ? `?${q}` : ''}`),
+        message: 'No booking was created — this server is read-only. Give the customer booking_url: the form opens with the motorcycle and dates prefilled; the customer completes it, accepts the terms and pays online there.',
       }
     }
 
@@ -479,7 +426,7 @@ serve(async (req) => {
     return new Response(JSON.stringify({
       name: 'motogo24-mcp',
       version: '1.0.0',
-      description: 'MotoGo24 motorcycle rental MCP server. Search catalog, check availability, get quotes, create bookings.',
+      description: 'MotoGo24 motorcycle rental MCP server. Read-only: search catalog, check availability, get quotes, get a link to the booking form.',
       protocolVersion: '2024-11-05',
       capabilities: {
         tools: { listChanged: false },
@@ -537,7 +484,7 @@ serve(async (req) => {
           content: [{ type: 'text', text: typeof out === 'string' ? out : JSON.stringify(out, null, 2) }],
           isError: false,
         }
-        const outcome = p.name === 'motogo_create_booking' ? 'booking_created' : (p.name === 'motogo_quote' ? 'quote' : 'view')
+        const outcome = (p.name === 'motogo_quote' || p.name === 'motogo_booking_link') ? 'quote' : 'view'
         void logCall(p.name, p.arguments || {}, 200, Date.now() - startedAt, outcome, ip, ua, partnerId)
         break
       }

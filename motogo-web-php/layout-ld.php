@@ -2,7 +2,7 @@
 // ===== MotoGo24 Web PHP — fakta pro JSON-LD v hlavičce (layout.php) z dat Velína =====
 // Dřív natvrdo: cenové rozpětí 990–5000 Kč a 50 nabídek (živě jiné), vatID (firma NENÍ plátce DPH —
 // app_settings.company_info.vat_payer), měny CZK/EUR/USD (platí se jen v CZK), „Telefon (24/7)“
-// (podpora po telefonu Po–Pá 8–17), WhatsApp kanál i při vypnutém feature_flags.whatsapp_integration
+// (podpora po telefonu denně 8–19), WhatsApp kanál i při vypnutém feature_flags.whatsapp_integration
 // a chyběla samoobslužná pobočka. Vše z cache SupabaseClient (30 min); výpadek DB → bezpečné výchozí.
 
 /** ['legalName','email','phone','taxID','vatID'?,'low','high','count','whatsapp','branches'=>[...]] */
