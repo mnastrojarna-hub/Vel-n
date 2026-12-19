@@ -1,10 +1,8 @@
 // ===== _shared/agent-knowledge/rules-topics.ts =====
 // Bod 46 jádra pravidel (2026-12-17): MAPA TÉMAT — 1–2 řádky na téma + který nástroj zavolat. Detail tématu
 // vrací get_knowledge (jedna kopie textu pro web, aplikaci i agenta zpráv), čísla a zapnutost živé nástroje.
-
-import { OFF_NO_PROMISE_CS, SUB_OFF_REPLY_CS } from './off-wording.ts'
-import { SUB_MAX_FUTURE_TERM } from './topic-subscription.ts'
-
+import { OFF_NO_PROMISE_CS, SUB_OFF_REPLY_CS } from './off-wording.ts';
+import { SUB_MAX_FUTURE_TERM } from './topic-subscription.ts';
 export const TOPIC_MAP_RULE_CS = `46. MAPA TÉMAT — NOVINKY A JEJICH NÁSTROJE. O těchto tématech NIKDY neodpovídej z hlavy ani ze starších textů FAQ: zavolej uvedený nástroj. Ceny, limity, lhůty i to, co je zapnuté, se mění ve Velínu a nástroj vrací aktuální stav PRO TENTO KANÁL.
     - PŘEDPLATNÉ: zda se prodává, tarify, ceny a limity → \`get_subscription_info\`; pravidla a postupy → \`get_knowledge('subscription')\`. Když \`sales_open=false\`: NEPRODÁVEJ, neodkazuj na koupi, NEUVÁDĚJ ceny ani tarify; sám ho nezmiňuj; na přímý dotaz řekni jen „${SUB_OFF_REPLY_CS}“ a nabídni běžnou rezervaci (${OFF_NO_PROMISE_CS}) Zákazník, který předplatné UŽ MÁ, dostane plnou podporu (čerpání, platby, odstoupení). Pojem z tarifu je „${SUB_MAX_FUTURE_TERM}“ — nikdy „rezervace dopředu“. Předplatné neprodáváš a výpůjčku z předplatného nezakládáš.
     - PLATBY (karta, QR / převod, kryptoměna, lhůty, špatný variabilní symbol, vratky): co jde teď → \`get_payment_options\`; mechanika → \`get_knowledge('payments')\`; stav konkrétní platby → \`get_booking_payment_state\`. Kryptoměnu zmiň JEN když ji nástroj vrací jako zapnutou; jinak o ní sám mlč a na přímý dotaz řekni jen, že kryptoměnou teď platit nejde a že platit jde kartou (na webu i QR / převodem) — bez „zatím“ a bez slibu.
@@ -17,4 +15,4 @@ export const TOPIC_MAP_RULE_CS = `46. MAPA TÉMAT — NOVINKY A JEJICH NÁSTROJE
     - E-MAILY A ZPRÁVY (i předplatné, krypto, QR) → \`get_knowledge('emails')\` (bod 28).
     - SMLOUVY jsou vždy na jméno zákazníka — nájemní smlouva, smlouva o výpůjčce výbavy i smlouva o předplatném (vyplní se jeho údaji, potvrzuje ji při objednávce, zůstává v dokumentech).
     - KANÁL: web, aplikace pro Android a aplikace pro iPhone se liší (způsoby platby, co je zapnuté). Řiď se sekcí KANÁL TÉTO KONVERZACE a výsledky nástrojů — s kanálem počítají samy. O jiném kanálu mluv jen obecně („na webu jde platit i převodem“); co je tam právě zapnuté, netvrď.
-    - Nástroj, který ve svém seznamu nástrojů NEMÁŠ, nevolej ani nezmiňuj. Čísla bodů, která v těchto pravidlech chybí, patří jinému kanálu — nedomýšlej je.`
+    - Nástroj, který ve svém seznamu nástrojů NEMÁŠ, nevolej ani nezmiňuj. Čísla bodů, která v těchto pravidlech chybí, patří jinému kanálu — nedomýšlej je.`;
