@@ -47,6 +47,9 @@ Základ tedy je. Rada z ChatGPT počítá s tím, že MCP, API a strukturovaná 
 
 ## 4. Etapy (pořadí podle poměru přínos / práce)
 
+**Průběh (2026-12-20):** ~~0a soupis služeb~~ (`SOUPIS-1-sluzby.md`) · ~~0b aplikace a obsah~~ (`SOUPIS-2-aplikace.md`) ·
+~~0c rozpory~~ (`SOUPIS-3-rozpory.md`) · 0d testy agentů z pravidel soupisu · 0e rozhodnutí majitele k SOUPIS-3 §C.
+
 **0. Soupis „co umíme a za jakých podmínek“ ověřený proti kódu (PŘED vším ostatním — pokyn majitele 2026-12-20).**
 Nic se nezveřejní, dokud neexistuje přesný soupis, který odpovídá skutečnému chování kódu, ne textům.
 Pro každou službu (motorka, jen výbava, předplatné, e-shop, poukazy, aplikace — trasy / záznam jízdy / SOS) řádek po řádku:
