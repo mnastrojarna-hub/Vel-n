@@ -532,7 +532,15 @@ serve(async (req) => {
       case 'initialize':
         result = {
           protocolVersion: negotiateVersion((params as Record<string, unknown>)?.protocolVersion),
-          serverInfo: { name: 'motogo24-mcp', title: 'MotoGo24 — půjčovna motorek / motorcycle rental Czechia', version: '1.3.0' },
+          serverInfo: {
+            name: 'motogo24-mcp', title: 'MotoGo24 — půjčovna motorek / motorcycle rental Czechia', version: '1.3.1',
+            websiteUrl: 'https://www.motogo24.cz',
+            // Ikona serveru (MCP 2025-11-25 Implementation.icons) — klienti, které ji čtou, ukážou logo MotoGo24.
+            icons: [
+              { src: 'https://www.motogo24.cz/favicon.svg', mimeType: 'image/svg+xml', sizes: ['any'] },
+              { src: 'https://www.motogo24.cz/apple-touch-icon.png', mimeType: 'image/png', sizes: ['120x120'] },
+            ],
+          },
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           instructions: SERVER_INSTRUCTIONS,
         }
