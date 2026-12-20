@@ -1,0 +1,20 @@
+{
+  "name": "motogo24",
+  "version": "1.0.1",
+  "description": "MotoGo24 — motopůjčovna a půjčovna motorek v Česku pro AI agenty (MCP). Motorcycle rental Czech Republic: bikes, live availability, prices, booking link, gear rental, 1,100+ motorcycle routes and 50,000 places.",
+  "mcpName": "io.github.mnastrojarna-hub/motogo24",
+  "bin": { "motogo24": "index.js", "motogo24-mcp": "index.js" },
+  "main": "index.js",
+  "files": ["index.js", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "homepage": "https://www.motogo24.cz",
+  "author": "MotoGo24 s.r.o. <info@motogo24.cz> (https://www.motogo24.cz)",
+  "repository": { "type": "git", "url": "git+https://github.com/mnastrojarna-hub/Vel-n.git", "directory": "motogo-mcp" },
+  "keywords": [
+    "motogo24", "mcp", "mcp-server", "model-context-protocol", "ai-agent", "claude", "chatgpt",
+    "motopůjčovna", "motopujcovna", "půjčovna motorek", "pujcovna motorek", "půjčení motorky", "půjčovna výbavy",
+    "motorcycle rental", "motorbike rental", "motorcycle hire", "czech republic", "czechia", "brno", "vysocina",
+    "motorcycle routes", "motorcycle gear rental", "travel"
+  ]
+}
