@@ -192,7 +192,7 @@ export async function execExplore(sb: SupabaseClient, name: string, a: Row, exec
     case 'motogo_search_routes': return searchRoutes(sb, a, lang)
     case 'motogo_get_route': return getRoute(sb, String(a.route_id ?? ''), lang)
     case 'motogo_search_places': return searchPlaces(sb, a, lang)
-    case 'motogo_gear_rental': return getGearRentalOffer(sb, a, lang)
+    case 'motogo_gear_rental': return getGearRentalOffer(sb, { ...a, customer_language: a.customer_language ?? a.language }, lang)
     case 'motogo_app_info': return appInfo(lang)
     case 'search': return searchAll(sb, String(a.query ?? ''), execCore)
     case 'fetch': return fetchOne(sb, String(a.id ?? ''), execCore)
