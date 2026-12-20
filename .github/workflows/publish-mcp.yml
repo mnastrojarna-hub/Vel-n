@@ -1,0 +1,43 @@
+# MotoGo24 MCP — zápis do oficiálního registru MCP serverů (registry.modelcontextprotocol.io).
+# Spouští se RUČNĚ (Actions → Publish MCP → Run workflow), až je balíček `motogo24` na npm ve verzi
+# z motogo-mcp/server.json. Přihlášení přes GitHub OIDC — žádný secret netřeba (jmenný prostor
+# io.github.mnastrojarna-hub/* patří vlastníkovi repa). Volitelně publikuje i npm, je-li v secrets NPM_TOKEN.
+name: Publish MCP
+
+on:
+  workflow_dispatch:
+    inputs:
+      npm:
+        description: 'Publikovat i balíček na npm (vyžaduje secret NPM_TOKEN)'
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: motogo-mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Publikovat na npm
+        if: ${{ inputs.npm }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public
+      - name: Stáhnout mcp-publisher
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher --help >/dev/null
+      - name: Přihlásit (GitHub OIDC) a publikovat
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
