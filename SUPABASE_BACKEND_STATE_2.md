@@ -270,7 +270,7 @@ Index `idx_fio_transactions_other (other_category, tx_date DESC) WHERE other_cat
 - **image_url** — hlavní fotka
 - **images[]** — galerie fotek
 - **color** — barva
-- **deposit_amount** — výše kauce
+- **deposit_amount** — výše kauce; **od 2026-12-20 (`20261220a`) vždy 0 Kč, DEFAULT 0** (kauci nebereme)
 - **insurance_price** — cena pojištění
 - **min_rental_days, max_rental_days** — min/max délka pronájmu
 - **oil_interval_km, oil_interval_days** — interval výměny oleje
