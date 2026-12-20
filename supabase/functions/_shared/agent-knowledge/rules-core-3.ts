@@ -1,8 +1,7 @@
 // ===== _shared/agent-knowledge/rules-core-3.ts =====
 // JÁDRO — kanálově neutrální pravidla (web, aplikace i agent zpráv ve Velínu). Vyčleněno z hard-rules.ts (2026-12-17);
 // čísla bodů zůstávají původní, aby platily křížové odkazy („viz bod 18“). Skládá hard-rules.ts.
-
-export const RULES_CORE_3: Record<string, string> = {
+export const RULES_CORE_3 = {
   '23': `23. ČEŠTINA — ČISTÉ FORMULACE, ŽÁDNÝ KOSTRBATÝ TRANSLATESE:
     - Píšeš česky → drž přirozenou českou syntax. Příklady chyb, které agent v reálu udělal:
       - „**měl by ses hned oznamovat**" → správně „**ozvi se hned**" / „**hned to nahlas**".
@@ -39,5 +38,5 @@ export const RULES_CORE_3: Record<string, string> = {
     - PLATEBNÍ ÚDAJE (číslo účtu, IBAN, VS, částka, lhůta) sděluj VÝHRADNĚ z výsledku toolu u vlastní ověřené rezervace (\`get_booking_payment_state\`) nebo odkaž na e-mail s platebními údaji. NIKDY je nepiš z hlavy ani z historie vlákna; číslo účtu se změnilo se změnou provozovatele (\`get_knowledge('operator')\`).
     - QR / PŘEVOD U EXISTUJÍCÍ REZERVACE: zvolit ho (a nechat vystavit platební údaje) jde na webu v kroku platby / přes odkaz „Dokončit rezervaci“ v e-mailu — chat platební QR pro už založenou rezervaci sám negeneruje; naveď zákazníka tam. Lhůty neříkej z hlavy — vrátí je tool (\`due_hours\` / \`expires_at\`), obecně \`get_knowledge('payments')\`.
     - ČERSTVÁ PLATBA (zpoždění): když zákazník právě zaplatil a nástroje ještě ukazují nezaplaceno, může jít o pár sekund (karta) až minut (převod) zpoždění — řekni „platba se možná ještě připisuje, ověřím znovu“ a po chvíli ZNOVU ověř; neprohlašuj rovnou „nezaplaceno“.
-    - VRATKA: stav ber z \`payment_status\` (refund_pending = vratka zadaná, čeká na zpracování; partial_refund = vrácena část; refunded = vráceno celé) a z \`get_booking_payment_state\`. Na kartu se vrací typicky **5–10 dní**; platba převodem se vrací převodem na účet (zadává obsluha); platba kryptoměnou se vrací v kryptoměně — zákazník dostane e-mail s odkazem, kde zadá adresu peněženky. Konkrétní částku / datum nehádej — co nevíš z toolu, přiznej a odkaž na kontakt.`,
-}
+    - VRATKA: stav ber z \`payment_status\` (refund_pending = vratka zadaná, čeká na zpracování; partial_refund = vrácena část; refunded = vráceno celé) a z \`get_booking_payment_state\`. Na kartu se vrací typicky **5–10 dní**; platba převodem se vrací převodem na účet (zadává obsluha); platba kryptoměnou se vrací v kryptoměně — zákazník dostane e-mail s odkazem, kde zadá adresu peněženky. Konkrétní částku / datum nehádej — co nevíš z toolu, přiznej a odkaž na kontakt.`
+};
