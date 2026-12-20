@@ -1,6 +1,6 @@
 {
   "name": "motogo24",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "MotoGo24 — motopůjčovna a půjčovna motorek v Česku pro AI agenty (MCP). Motorcycle rental Czech Republic: bikes, live availability, prices, booking link, gear rental, 1,100+ motorcycle routes and 50,000 places.",
   "mcpName": "io.github.mnastrojarna-hub/motogo24",
   "bin": { "motogo24": "index.js", "motogo24-mcp": "index.js" },
