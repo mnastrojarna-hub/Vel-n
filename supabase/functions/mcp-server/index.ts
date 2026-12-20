@@ -30,6 +30,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { normLang, siteUrl } from '../_shared/agent-knowledge/site-url.ts'
 import { branchModeCs, branchPublicFieldsEn } from '../_shared/agent-knowledge/branch-facts.ts'
 import { LANG_ENUM, keyFacts, dbFaq, foreignTravelCs, factsMarkdown } from './facts.ts'
+import { EXPLORE_TOOLS, execExplore } from './explore.ts'
+import { SERVER_INSTRUCTIONS, negotiateVersion } from './protocol.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -422,6 +424,10 @@ serve(async (req) => {
   }
 
   // Discovery endpoint (GET / nebo /info)
+  if (req.method === 'GET' && (req.headers.get('accept') || '').includes('text/event-stream')) {
+    // Streamable HTTP: samostatný SSE proud nenabízíme (server nic sám neposílá) → 405 dle specifikace.
+    return new Response(null, { status: 405, headers: { ...CORS, Allow: 'POST, OPTIONS' } })
+  }
   if (req.method === 'GET') {
     return new Response(JSON.stringify({
       name: 'motogo24-mcp',
@@ -461,6 +467,10 @@ serve(async (req) => {
   }
 
   const { id, method, params } = request
+  // Notifikace (bez id, např. notifications/initialized) se nepotvrzují tělem — Streamable HTTP: 202 Accepted.
+  if ((id === undefined || id === null) && typeof method === 'string' && method.startsWith('notifications/')) {
+    return new Response(null, { status: 202, headers: CORS })
+  }
   const startedAt = Date.now()
 
   try {
@@ -468,18 +478,20 @@ serve(async (req) => {
     switch (method) {
       case 'initialize':
         result = {
-          protocolVersion: '2024-11-05',
-          serverInfo: { name: 'motogo24-mcp', version: '1.0.0' },
-          capabilities: { tools: {}, resources: {} },
+          protocolVersion: negotiateVersion((params as Record<string, unknown>)?.protocolVersion),
+          serverInfo: { name: 'motogo24-mcp', title: 'MotoGo24 — půjčovna motorek / motorcycle rental Czechia', version: '1.1.0' },
+          capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
+          instructions: SERVER_INSTRUCTIONS,
         }
         break
       case 'tools/list':
-        result = { tools: TOOLS }
+        result = { tools: [...TOOLS.map((t) => ({ ...t, annotations: { readOnlyHint: true, openWorldHint: false } })), ...EXPLORE_TOOLS] }
         break
       case 'tools/call': {
         const p = params as { name?: string; arguments?: Record<string, unknown> }
         if (!p?.name) throw new Error('Missing tool name')
-        const out = await execTool(p.name, p.arguments || {})
+        const args = p.arguments || {}
+        const out = (await execExplore(sb, p.name, args, execTool)) ?? await execTool(p.name, args)
         result = {
           content: [{ type: 'text', text: typeof out === 'string' ? out : JSON.stringify(out, null, 2) }],
           isError: false,
