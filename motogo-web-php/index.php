@@ -331,8 +331,9 @@ if ($path === '/llms-full.txt') {
 // .well-known/agent.json — manifest pro AI agenty (capabilities, endpoints).
 // Statický soubor; pokud existuje fyzicky, server ho doručí přes .htaccess.
 // Tento fallback je pro hosting, kde .well-known/ není přímo dostupné.
-if ($path === '/.well-known/agent.json') {
-    $f = __DIR__ . '/.well-known/agent.json';
+// /.well-known/mcp.json — karta MCP serveru (adresa, npm balíček, registr) pro AI klienty (2026-12-20).
+if ($path === '/.well-known/agent.json' || $path === '/.well-known/mcp.json') {
+    $f = __DIR__ . $path;
     if (is_file($f)) {
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: public, max-age=3600');

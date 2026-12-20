@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.mnastrojarna-hub/motogo24",
+  "title": "MotoGo24 — motopůjčovna / půjčovna motorek",
+  "description": "Motorcycle rental in Czechia: bikes, availability, prices, booking link, gear rental, routes.",
+  "version": "1.0.0",
+  "websiteUrl": "https://www.motogo24.cz",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "motogo24",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "readOnly": true,
+  "auth": "none (optional X-Api-Key for higher rate limit)",
+  "contact": {
+    "email": "info@motogo24.cz",
+    "phone": "+420 774 256 271"
+  }
+}

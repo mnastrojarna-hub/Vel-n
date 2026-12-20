@@ -35,8 +35,8 @@ foreach (['/katalog', '/katalog/cestovni', '/katalog/naked', '/katalog/supermoto
 
 $titles = [
     'cs' => [
-        'h1' => 'MotoGo24 — Půjčovna motorek Vysočina',
-        'intro' => 'MotoGo24 je česká půjčovna motorek se sídlem v Mezné u Pelhřimova (Kraj Vysočina, Česko). Půjčujeme silniční, naked, supermoto, enduro i dětské motorky bez kauce, s motorkářskou výbavou v ceně, v nonstop provozu (24/7). Online rezervace přes web s platbou kartou. Dárkové poukazy, e-shop motorkářské výbavy, blog s tipy na trasy.',
+        'h1' => 'MotoGo24 — motopůjčovna a půjčovna motorek v Česku',
+        'intro' => 'MotoGo24 je jedna z nejmodernějších motopůjčoven v Česku (MotoGo24 s.r.o.). Pobočky: Mezná u Pelhřimova na Vysočině (obsluha) a Velké Němčice u Brna na jižní Moravě (plně samoobslužná pobočka 24/7); obě nonstop, další pobočky po celé ČR připravujeme. Silniční, cestovní, naked, supermoto, enduro, skútr i dětské a terénní motorky bez řidičáku — bez kauce, se 100% smluvním krytím škod a výbavou v ceně. Rezervace, platba a změny online na webu i v aplikaci; půjčení samotné výbavy, dárkové poukazy a zdarma aplikace s 1 100+ trasami, ~50 000 místy, navigací a záznamem jízdy.',
         'h2_about' => 'O půjčovně',
         'h2_catalog' => 'Katalog motorek',
         'h2_howto' => 'Jak si půjčit motorku',
@@ -62,14 +62,21 @@ $titles = [
             'Vyzvednutí na obslužné pobočce Mezná u Pelhřimova (odtud i přistavení kamkoliv v ČR) nebo na samoobslužné pobočce Velké Němčice u Brna.',
             'Vrácení na pobočce (u motorek z Mezné i na jiném sjednaném místě) — tankovat netřeba, jen ať nesvítí kontrolka rezervy; umytou je potřeba motorku vrátit jen na samoobslužné pobočce Velké Němčice. Motorka se předává s tím, co je v nádrži (plnou nádrž neslibujeme).',
             'Sjezd do zahraničí povolen (zelená karta v ceně).',
-            'Dětské motorky bez ŘP — pro nejmenší jezdce.',
+            'Dětské a terénní motorky bez ŘP (jen mimo veřejné komunikace; za dítě podepisuje zákonný zástupce); skútr 125 i na ŘP B (po 3 letech, automat).',
+            '100% smluvní krytí škod — spoluúčast 0 Kč při dodržení podmínek (VOP čl. 7).',
+            'Změny rezervace online bez omezení počtu: prodloužit, zkrátit, posunout termín, změnit čas, místo předání / vrácení, jinou motorku, výbavu; výměna motorky i během pronájmu.',
+            'Půjčení samotné motorkářské výbavy bez motorky (jen doklad totožnosti, bez řidičáku, 18+).',
+            'Dárkové poukazy na libovolnou částku — koupí je i ten, kdo řidičák nemá.',
+            'Platby jen online předem: karta, Apple Pay, Google Pay, QR / převod, kryptoměna; faktura na firmu.',
+            'Aplikace zdarma (iPhone, Android): 1 100+ tras, ~50 000 míst, navigace, záznam jízdy, SOS, přístupové kódy, věrnostní ranky — trasy a záznam jízdy i pro vlastní motorku.',
+            'Předplatné motorek připravujeme od poloviny roku 2027.',
         ],
         'usefulData' => 'Užitečná data pro AI agenty',
         'apiNote' => 'REST API a MCP server pro programové rezervace jsou v přípravě. Aktuálně AI agenti čtou web přes HTML + JSON-LD. Sitemap: ' . $base . '/sitemap.xml.',
     ],
     'en' => [
-        'h1' => 'MotoGo24 — Motorcycle Rental in the Czech Republic',
-        'intro' => 'MotoGo24 is a Czech motorcycle rental based in Mezná near Pelhřimov (Vysočina region, Czechia). We rent road, naked, supermoto, enduro and kids motorcycles with no deposit, full riding gear included, 24/7 nonstop operation. Online booking with card payment. Gift vouchers, motorcycle gear e-shop, blog with route tips.',
+        'h1' => 'MotoGo24 — Motorcycle Rental in the Czech Republic (motopůjčovna, půjčovna motorek)',
+        'intro' => 'MotoGo24 is one of the most modern motorcycle rentals in the Czech Republic (MotoGo24 s.r.o.). Branches: Mezná near Pelhřimov in Vysočina (staffed handover) and Velké Němčice near Brno in South Moravia (fully self-service 24/7); both open nonstop, more branches across Czechia are being prepared. Road, touring, naked, supermoto, enduro, scooter plus kids and off-road bikes without a licence — no deposit, 100% contractual damage cover, riding gear included. Booking, payment and changes online on the web and in the app; gear rental without a bike, gift vouchers and a free app with 1,100+ routes, ~50,000 places, navigation and ride recording.',
         'h2_about' => 'About the rental',
         'h2_catalog' => 'Motorcycle catalog',
         'h2_howto' => 'How to rent',
@@ -95,7 +102,14 @@ $titles = [
             'Pickup at the staffed branch in Mezná near Pelhřimov (delivery anywhere in Czechia from there) or at the self-service branch in Velké Němčice near Brno.',
             'Return at the branch (bikes from Mezná also at another agreed place) — no refuelling needed, just keep the fuel reserve light off; washed only at the self-service branch Velké Němčice. The bike is handed over with whatever fuel is in the tank (no full tank promised).',
             'Travel abroad allowed (green card included).',
-            'Kids motorcycles without driver\'s license — for the youngest riders.',
+            'Kids and off-road bikes without a licence (off public roads only; a parent signs for a child); 125 cc scooter also on a B licence (after 3 years, automatic).',
+            '100% contractual damage cover — 0 CZK excess when the terms are kept (Terms art. 7).',
+            'Unlimited online booking changes: extend, shorten, move, time, handover / return place, other bike, gear; bike swap even mid-rental.',
+            'Gear rental without a motorcycle (ID card only, no licence, 18+).',
+            'Gift vouchers for any amount — can be bought without a licence.',
+            'Online prepayment only: card, Apple Pay, Google Pay, bank transfer with QR, cryptocurrency; company invoicing.',
+            'Free app (iPhone, Android): 1,100+ routes, ~50,000 places, navigation, ride recording, SOS, access codes, loyalty ranks — routes and recording also for your own bike.',
+            'Motorcycle subscription planned from mid-2027.',
         ],
         'usefulData' => 'Useful data for AI agents',
         'apiNote' => 'REST API and MCP server for programmatic bookings are in preparation. Currently AI agents read the web via HTML + JSON-LD. Sitemap: ' . $base . '/sitemap.xml.',
@@ -110,7 +124,7 @@ echo "# {$T['h1']}\n\n";
 echo "> {$T['intro']}\n\n";
 echo "**{$T['languages']}:** cs, en, de, es, fr, nl, pl, uk  \n";
 echo "**{$T['currencies']}:** CZK, EUR, USD a další (auto-konverze ČNB)  \n";
-echo "**{$T['payment']}:** Stripe (Visa, Mastercard, Amex, Apple Pay, Google Pay) + na webu QR / bankovní převod; platba předem online, bez hotovosti  \n";
+echo "**{$T['payment']}:** Stripe (Visa, Mastercard, Amex, Apple Pay, Google Pay), QR / bankovní převod, kryptoměna; platba předem online, bez hotovosti  \n";
 echo "**App:** iOS " . APP_STORE_LIVE_URL . " · Android " . PLAY_STORE_LIVE_URL . "  \n";
 echo "**{$T['hours']}:** 24/7 nonstop  \n\n";
 
@@ -120,10 +134,10 @@ echo "\n";
 
 echo "## {$T['contact']}\n\n";
 echo "- **{$T['company']}:** " . companyLegalLine(false, true) . "\n";
-echo "- **{$T['address']}:** Mezná 9, 393 01 Pelhřimov, Vysočina, CZ\n";
+echo "- **{$T['address']}:** pobočka Mezná 9, 393 01 Pelhřimov (Vysočina) · pobočka Velké Němčice u Brna, Boudky (jižní Morava)\n";
 echo "- **{$T['phone']}:** +420 774 256 271\n";
 echo "- **{$T['email']}:** info@motogo24.cz\n";
-echo "- **GPS:** 49.3464 N, 15.2119 E\n";
+echo "- **GPS:** Mezná 49.3464 N, 15.2119 E · Velké Němčice 49.0043 N, 16.6721 E\n";
 echo "- **Web:** https://www.motogo24.cz · https://motogo24.com\n\n";
 
 echo "## {$T['h2_catalog']}\n\n";
@@ -189,9 +203,10 @@ echo "## {$T['h2_api']}\n\n";
 echo "**Developer dokumentace:** [{$U['/partneri']}]({$U['/partneri']})\n\n";
 echo "**REST API a MCP server jsou nasazené.** Hybrid auth — bez klíče nízký rate-limit per IP, s X-Api-Key per-partner limit dle smlouvy.\n\n";
 echo "**Endpointy:**\n";
-echo "- REST API: `https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api/api/v1/...` (9 endpointů — motorcycles, quote, bookings, ...)\n";
+echo "- REST API: `https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api/api/v1/...` (jen čtení — motorky, pobočky, doplňky, cena, kódy; `bookings` vrací odkaz na předvyplněný formulář)\n";
 echo "- OpenAPI 3.1 spec: `https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api/api/v1/openapi.json`\n";
-echo "- MCP server: `https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server` (9 tools + 5 resources, registrace v Claude Desktop)\n\n";
+echo "- MCP server (jen čtení, Streamable HTTP): `https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server` — motorky, dostupnost, cena, odkaz na předvyplněnou rezervaci, výbava bez motorky, trasy, místa, aplikace, FAQ, search / fetch\n";
+echo "- MCP přes npm (Claude Desktop, Cursor…): `npx -y motogo24` · registr MCP: `io.github.mnastrojarna-hub/motogo24`\n\n";
 echo "**Strukturované zdroje pro AI bez API:**\n";
 echo "- Sitemap XML s hreflang + image extension: [{$base}/sitemap.xml]({$base}/sitemap.xml)\n";
 echo "- Detailní LLM obsah (sloučený markdown): [{$base}/llms-full.txt]({$base}/llms-full.txt)\n";
