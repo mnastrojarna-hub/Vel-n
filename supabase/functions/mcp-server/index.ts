@@ -32,6 +32,7 @@ import { branchModeCs, branchPublicFieldsEn } from '../_shared/agent-knowledge/b
 import { LANG_ENUM, keyFacts, dbFaq, foreignTravelCs, factsMarkdown } from './facts.ts'
 import { EXPLORE_TOOLS, execExplore } from './explore.ts'
 import { SERVER_INSTRUCTIONS, negotiateVersion } from './protocol.ts'
+import { PUBLIC_STATUSES, CATEGORY_ENUM, displayName, minDayPrice, licenseFits, inServiceNow, publicMoto, publicBranch, checkRange, blockedOverlaps } from './public-moto.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -77,12 +78,13 @@ function rpcErr(id: string | number | null | undefined, code: number, message: s
 const TOOLS = [
   {
     name: 'motogo_search_motorcycles',
-    description: 'Search MotoGo24 motorcycle catalog. Returns motorcycles available for rental matching the criteria (category, license group, power range, max price). Use this when user asks for motorcycle recommendations.',
+    description: 'Search the full MotoGo24 rental catalog (incl. bikes in seasonal winter service — they stay bookable for future dates). license_group = the CUSTOMER\'s licence: returns every bike they may ride (A also gets A2/A1, A2 gets A1, B gets bikes marked B such as 125 cc automatic scooters in Czechia). Optional branch, power and price filters. Then check dates with motogo_get_availability and price with motogo_quote.',
     inputSchema: {
       type: 'object',
       properties: {
-        category: { type: 'string', enum: ['cestovni', 'naked', 'supermoto', 'detske'], description: 'Motorcycle category' },
-        license_group: { type: 'string', enum: ['AM', 'A1', 'A2', 'A', 'B', 'N'], description: 'Required driver license group. N = no license needed (kids motorcycles).' },
+        category: { type: 'string', enum: CATEGORY_ENUM, description: 'cestovni = touring/adventure, naked, supermoto, scootery = scooters, chopper, detske = kids (no licence, off public roads)' },
+        license_group: { type: 'string', enum: ['AM', 'A1', 'A2', 'A', 'B', 'N'], description: 'Driving licence the customer holds (N = none: kids bikes only).' },
+        branch_id: { type: 'string', description: 'Optional branch UUID from motogo_get_branches.' },
         kw_min: { type: 'number', description: 'Minimum engine power in kW' },
         kw_max: { type: 'number', description: 'Maximum engine power in kW' },
         price_max: { type: 'number', description: 'Maximum price per day in CZK' },
@@ -92,10 +94,10 @@ const TOOLS = [
   },
   {
     name: 'motogo_get_motorcycle',
-    description: 'Get detailed info about a specific motorcycle including full specs, daily prices and pickup branch.',
+    description: 'Public details of one motorcycle: specs, description in the customer\'s language, daily prices and pickup branch. No deposit is ever charged.',
     inputSchema: {
       type: 'object',
-      properties: { moto_id: { type: 'string', description: 'Motorcycle UUID' } },
+      properties: { moto_id: { type: 'string', description: 'Motorcycle UUID' }, language: { type: 'string', enum: LANG_ENUM, description: 'Customer language (default en).' } },
       required: ['moto_id'],
     },
   },
@@ -110,14 +112,13 @@ const TOOLS = [
   },
   {
     name: 'motogo_quote',
-    description: 'Calculate exact rental price for a motorcycle and date range. Returns per-day breakdown, extras total, promo discount. Does NOT create a booking.',
+    description: 'Exact rental price for a motorcycle and date range (per-day breakdown, optional promo code). Also reports whether the dates are blocked (booked, service, branch closed). Delivery and gear extras are priced in the booking form. Does NOT create a booking.',
     inputSchema: {
       type: 'object',
       properties: {
         moto_id: { type: 'string', description: 'Motorcycle UUID' },
         start_date: { type: 'string', format: 'date', description: 'Pickup date (YYYY-MM-DD)' },
         end_date: { type: 'string', format: 'date', description: 'Return date (YYYY-MM-DD), inclusive' },
-        extras: { type: 'array', items: { type: 'object' }, description: 'Optional extras [{name, unit_price}]' },
         promo_code: { type: 'string', description: 'Optional promo code' },
       },
       required: ['moto_id', 'start_date', 'end_date'],
@@ -189,35 +190,33 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
   switch (name) {
     case 'motogo_search_motorcycles': {
       let q = sb.from('motorcycles')
-        .select('id, model, brand, category, engine_cc, power_kw, license_required, color, image_url, branch_id, price_mon, price_tue, price_wed, price_thu, price_fri, price_sat, price_sun, ideal_usage, branches(is_open)')
-        .eq('status', 'active')
-        .order('model')
-      if (args.category) q = q.ilike('category', `%${args.category}%`)
-      if (args.license_group) q = q.eq('license_required', args.license_group)
+        .select('id, model, brand, category, engine_cc, power_kw, license_required, license_groups, status, is_trailer, color, image_url, branch_id, price_mon, price_tue, price_wed, price_thu, price_fri, price_sat, price_sun, ideal_usage, branches(is_open)')
+        .in('status', PUBLIC_STATUSES)
+        .order('sort_order', { ascending: true, nullsFirst: false }).order('model')
+      if (args.category) q = q.eq('category', String(args.category))
+      if (typeof args.branch_id === 'string' && /^[0-9a-f-]{36}$/i.test(args.branch_id)) q = q.eq('branch_id', args.branch_id)
       if (args.kw_min) q = q.gte('power_kw', Number(args.kw_min))
       if (args.kw_max) q = q.lte('power_kw', Number(args.kw_max))
       const { data, error } = await q
       if (error) throw new Error(error.message)
       // Trvale zavřená pobočka (is_open=false) se nikde nenabízí — ani její motorky.
       let result = (data || []).filter((m: Record<string, unknown>) =>
-        (m.branches as Record<string, unknown> | null)?.is_open !== false)
+        (m.branches as Record<string, unknown> | null)?.is_open !== false && m.is_trailer !== true
+        && (!args.license_group || licenseFits(m, String(args.license_group))))
       if (args.price_max) {
         const maxP = Number(args.price_max)
         result = result.filter((m: Record<string, unknown>) => {
-          const prices = ['price_mon','price_tue','price_wed','price_thu','price_fri','price_sat','price_sun']
-            .map((k) => Number((m as Record<string, unknown>)[k] || 0))
-            .filter((p) => p > 0)
-          return prices.length > 0 && Math.min(...prices) <= maxP
+          const mp = minDayPrice(m)
+          return mp !== null && mp <= maxP
         })
       }
       return {
         count: result.length,
         motorcycles: result.map((m: Record<string, unknown>) => ({
-          id: m.id, name: `${m.brand || ''} ${m.model}`.trim(),
+          id: m.id, name: displayName(m),
           category: m.category, power_kw: m.power_kw, engine_cc: m.engine_cc,
-          license: m.license_required, color: m.color,
-          min_price_per_day: Math.min(...['price_mon','price_tue','price_wed','price_thu','price_fri','price_sat','price_sun']
-            .map((k) => Number((m as Record<string, unknown>)[k] || 0)).filter((p) => p > 0)),
+          license: m.license_required, color: m.color, in_seasonal_service_now: inServiceNow(m),
+          min_price_per_day: minDayPrice(m),
           ideal_usage: m.ideal_usage, image_url: m.image_url,
           url: siteUrl(normLang(args.language, 'en'), `/katalog/${m.id}`),
         })),
@@ -229,13 +228,16 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
       const { data, error } = await sb.from('motorcycles')
         .select('*, branches(name, address, city, gps_lat, gps_lng, is_open)')
         .eq('id', args.moto_id)
+        .in('status', PUBLIC_STATUSES)
         .maybeSingle()
       if (error) throw new Error(error.message)
       // Motorka na zavřené pobočce se navenek nenabízí → jako neexistující.
-      if (!data || (data.branches as Record<string, unknown> | null)?.is_open === false) {
+      if (!data || data.is_trailer === true || (data.branches as Record<string, unknown> | null)?.is_open === false) {
         throw new Error('Motorcycle not found')
       }
-      return data
+      // Jen allowlist veřejných polí (audit 2026-12-20) — nikdy syrový řádek DB.
+      const lang = normLang(args.language, 'en')
+      return { ...publicMoto(data, lang), url: siteUrl(lang, `/katalog/${data.id}`) }
     }
 
     case 'motogo_get_availability': {
@@ -245,25 +247,28 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
     }
 
     case 'motogo_quote': {
-      const { moto_id, start_date, end_date, extras = [], promo_code } = args as Record<string, unknown>
+      const { moto_id, start_date, end_date, promo_code } = args as Record<string, unknown>
+      const rg = checkRange(start_date, end_date)
+      if (!rg.ok) return { success: false, error: { code: rg.code, message: rg.message } }
       const { data: moto, error: mErr } = await sb.from('motorcycles')
-        .select('id, model, price_mon, price_tue, price_wed, price_thu, price_fri, price_sat, price_sun')
-        .eq('id', moto_id).maybeSingle()
+        .select('id, model, brand, is_trailer, price_mon, price_tue, price_wed, price_thu, price_fri, price_sat, price_sun, branches(is_open)')
+        .eq('id', moto_id).in('status', PUBLIC_STATUSES).maybeSingle()
       if (mErr) throw new Error(mErr.message)
-      if (!moto) throw new Error('Motorcycle not found')
+      if (!moto || (moto as Record<string, unknown>).is_trailer === true || ((moto as Record<string, unknown>).branches as Record<string, unknown> | null)?.is_open === false) throw new Error('Motorcycle not found')
+      const { data: booked } = await sb.rpc('get_moto_booked_dates', { p_moto_id: moto_id })
+      const conflicts = blockedOverlaps(booked, String(start_date), String(end_date))
       const days = ['sun','mon','tue','wed','thu','fri','sat']
-      const start = new Date(String(start_date)), end = new Date(String(end_date))
+      const start = rg.s, end = rg.e
       let total = 0, count = 0
       const breakdown: Array<{date:string;day:string;price:number}> = []
       const d = new Date(start)
       while (d <= end) {
-        const dn = days[d.getDay()]
+        const dn = days[d.getUTCDay()]
         const p = Number((moto as Record<string, unknown>)['price_' + dn] ?? 0)
         total += p; count++
         breakdown.push({ date: d.toISOString().slice(0,10), day: dn, price: p })
-        d.setDate(d.getDate() + 1)
+        d.setUTCDate(d.getUTCDate() + 1)
       }
-      const extrasTotal = Array.isArray(extras) ? (extras as Array<{unit_price?:number}>).reduce((s,e) => s + Number(e.unit_price || 0), 0) : 0
       let discount = 0, promoMsg = null
       if (promo_code) {
         const { data: pr } = await sb.rpc('validate_promo_code', { p_code: promo_code })
@@ -275,9 +280,14 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
         } else { promoMsg = 'Promo neplatí' }
       }
       return {
-        moto_id, days: count, breakdown, rental_total: total, extras_total: extrasTotal,
+        success: true, moto_id, name: displayName(moto as Record<string, unknown>),
+        available: conflicts.length === 0,
+        blocked_ranges: conflicts.map((c) => ({ start_date: c.start_date, end_date: c.end_date, reason: c.status })),
+        days: count, breakdown, rental_total: total,
         promo_discount: discount, promo_message: promoMsg,
-        grand_total: total + extrasTotal - discount, currency: 'CZK',
+        grand_total: Math.max(0, total - discount), currency: 'CZK', deposit: 0,
+        note: conflicts.length ? 'These dates are NOT available (see blocked_ranges) — suggest other dates or another motorcycle.'
+          : 'Price of the rental itself. Delivery and gear extras are added in the booking form; final price is confirmed there.',
       }
     }
 
@@ -304,7 +314,8 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
       const branches = (data || []).filter((b: Record<string, unknown>) => b.active !== false && b.is_open !== false)
         // Režim + čitelná provozní doba místo syrového jsonb opening_hours (AI klient by četl starý seed
         // „Ne zavřeno“); obě pobočky NONSTOP (majitel 2026-10-10).
-        .map(({ opening_hours: _oh, ...b }: Record<string, unknown>) => ({ ...b, ...branchPublicFieldsEn(b), mode_cs: branchModeCs(b.type) }))
+        // Jen allowlist (audit 2026-12-20): bez branch_code, poznámek a druhé sady souřadnic.
+        .map((b: Record<string, unknown>) => ({ ...publicBranch(b), ...branchPublicFieldsEn(b), mode_cs: branchModeCs(b.type) }))
       return { count: branches.length, branches }
     }
 
@@ -348,11 +359,11 @@ async function readResource(uri: string): Promise<{ uri: string; mimeType: strin
     }
   }
   if (uri === 'motogo://motorcycles') {
-    const { data } = await sb.from('motorcycles').select('id, model, brand, category, power_kw, engine_cc, license_required, status, branches(is_open)').eq('status', 'active')
-    // Motorky zavřené pobočky vynech; embed branches jen pro filtr, ven se nevrací.
+    const { data } = await sb.from('motorcycles').select('id, model, brand, category, power_kw, engine_cc, license_required, status, is_trailer, branches(is_open)').in('status', PUBLIC_STATUSES)
+    // Motorky zavřené pobočky a vozík vynech; embed branches jen pro filtr, ven se nevrací.
     const motos = (data || [])
-      .filter((m: Record<string, unknown>) => (m.branches as Record<string, unknown> | null)?.is_open !== false)
-      .map(({ branches: _b, ...m }: Record<string, unknown>) => m)
+      .filter((m: Record<string, unknown>) => (m.branches as Record<string, unknown> | null)?.is_open !== false && m.is_trailer !== true)
+      .map(({ branches: _b, is_trailer: _t, ...m }: Record<string, unknown>) => ({ ...m, name: displayName(m) }))
     return { uri, mimeType: 'application/json', text: JSON.stringify(motos) }
   }
   if (uri === 'motogo://branches') {
@@ -408,6 +419,17 @@ async function logCall(toolName: string, args: Record<string, unknown>, statusCo
 // Server
 // ============================================================================
 
+const CODE_WINDOW_MS = 15 * 60 * 1000, CODE_MAX = 10
+const codeAttempts = new Map<string, number[]>()
+function codeAttemptsExceeded(ip: string): boolean {
+  const now = Date.now()
+  const list = (codeAttempts.get(ip) || []).filter((t) => now - t < CODE_WINDOW_MS)
+  list.push(now)
+  codeAttempts.set(ip, list)
+  if (codeAttempts.size > 5000) codeAttempts.clear()
+  return list.length > CODE_MAX
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
 
@@ -427,6 +449,12 @@ serve(async (req) => {
   if (req.method === 'GET' && (req.headers.get('accept') || '').includes('text/event-stream')) {
     // Streamable HTTP: samostatný SSE proud nenabízíme (server nic sám neposílá) → 405 dle specifikace.
     return new Response(null, { status: 405, headers: { ...CORS, Allow: 'POST, OPTIONS' } })
+  }
+  // Jen kořen funkce (/mcp-server, /mcp-server/info) je popis serveru. Ostatní cesty (např. OAuth
+  // /.well-known/*) = 404, aby klient (Claude, ChatGPT) správně usoudil „bez přihlášení“.
+  const path = new URL(req.url).pathname.replace(/\/+$/, '')
+  if (req.method === 'GET' && !/\/mcp-server(\/info)?$/.test(path)) {
+    return new Response(JSON.stringify({ error: 'not_found' }), { status: 404, headers: { ...CORS, 'Content-Type': 'application/json' } })
   }
   if (req.method === 'GET') {
     return new Response(JSON.stringify({
@@ -479,7 +507,7 @@ serve(async (req) => {
       case 'initialize':
         result = {
           protocolVersion: negotiateVersion((params as Record<string, unknown>)?.protocolVersion),
-          serverInfo: { name: 'motogo24-mcp', title: 'MotoGo24 — půjčovna motorek / motorcycle rental Czechia', version: '1.1.0' },
+          serverInfo: { name: 'motogo24-mcp', title: 'MotoGo24 — půjčovna motorek / motorcycle rental Czechia', version: '1.2.0' },
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           instructions: SERVER_INSTRUCTIONS,
         }
@@ -491,6 +519,10 @@ serve(async (req) => {
         const p = params as { name?: string; arguments?: Record<string, unknown> }
         if (!p?.name) throw new Error('Missing tool name')
         const args = p.arguments || {}
+        // Ověřování kódů: limit pokusů na IP (proti hromadnému zkoušení kódů a poukazů).
+        if ((p.name === 'motogo_validate_promo' || p.name === 'motogo_validate_voucher') && !partnerId && codeAttemptsExceeded(ip)) {
+          throw new Error('Too many code checks from this client — try again in 15 minutes.')
+        }
         const out = (await execExplore(sb, p.name, args, execTool)) ?? await execTool(p.name, args)
         result = {
           content: [{ type: 'text', text: typeof out === 'string' ? out : JSON.stringify(out, null, 2) }],
