@@ -1,0 +1,85 @@
+# Viditelnost MotoGo24 pro AI (ChatGPT, Gemini, Claude, Perplexity) — rozbor a plán
+
+Stav k 2026-12-20. Jen plán — nic z toho není udělané. Pokračovat až po pokynu majitele.
+
+## 1. Co už máme (ověřeno v repu a na živém webu)
+
+| Věc | Stav |
+|---|---|
+| `robots.txt` s výslovným povolením 28 AI robotů | živé |
+| `llms.txt` (12 kB), `llms-full.txt` (122 kB), `ai.txt` | živé, generuje se z DB |
+| `.well-known/agent.json`, `ai-plugin.json`, `openapi.yaml` | živé |
+| Strukturovaná data (Organization, LocalBusiness, Product, FAQ, HowTo…) | na stránkách |
+| MCP server (edge `mcp-server`) — 9 nástrojů: hledání motorek, detail, dostupnost, cena, odkaz na rezervaci, pobočky, FAQ, kód, poukaz | živý, odpovídá |
+| Veřejné API (edge `public-api`) | živé |
+| Měření návštěv AI robotů (Velín → Analýza → AI) | živé |
+| Webový AI asistent | živý |
+
+Základ tedy je. Rada z ChatGPT počítá s tím, že MCP, API a strukturovaná data teprve vzniknou — ta už existují.
+
+## 2. Co chybí (skutečné mezery)
+
+1. **Trasy nejsou na webu vůbec.** `/trasy` vrací 404. V databázi je 1 174 tras a 49 948 míst, veřejně čitelných, ale žádná
+   stránka, kterou by vyhledávač nebo AI mohl najít. Sitemap má jen 69 adres. Největší nevyužitá věc.
+2. **Aplikace nemá vlastní stránku.** Záznam jízdy, trasy, místa, SOS — jen blok na úvodní stránce a jeden článek.
+3. **MCP a API neumí:** trasy, místa, výpůjčku samotné výbavy, předplatné, funkce aplikace, podmínky jako samostatný nástroj.
+4. **MCP není nikde zapsaný.** Chybí `/.well-known/mcp.json`, zápis v oficiálním registru MCP, v katalozích a balíček na npm.
+   V tomto repu není žádný workflow s tokenem na npm — token je zřejmě v jiném repu (ověřit s majitelem).
+5. **Texty pro AI jsou úzké.** `agent.json` říká „Půjčovna motorek Vysočina“, chybí krypto, QR / převod, předplatné,
+   výpůjčka výbavy, záznam jízdy, počty tras a míst, připravované pobočky. `llms.txt` neuvádí krypto ani trasy.
+6. **Nesrovnalosti mimo náš web** (popisy v obchodech s aplikacemi, starší články): 37 000 × 50 000 míst, „iOS se připravuje“,
+   dřívější provozovatel, různé měny.
+7. **Zmínky jinde.** AI doporučuje hlavně to, o čem píší cizí weby. Tohle kód nevyřeší — viz §4 etapa F.
+8. **Neměříme, zda nás AI doporučuje.** Měříme jen návštěvy robotů.
+
+## 3. Zásady
+
+- **Jeden zdroj pravdy.** Vše pro AI (llms, agent.json, MCP, API, stránky) se generuje z DB a z `agent-knowledge`,
+  nic natvrdo. Vypnutá funkce (krypto, předplatné — přepínače) se nepropaguje jako dostupná.
+- **Žádná tvrzení, která neplatí.** „Největší v ČR“ napsat až bude; do té doby „síť samoobslužných poboček, dalších 5
+  v přípravě“. Nepravdivé prvenství je klamavá reklama a AI ho při ověření označí za nepodložené.
+- **Veřejné rozhraní jen čte** (rozhodnutí majitele). Rezervace = odkaz na předvyplněný formulář.
+- **Žádné tisíce prázdných stránek.** Trasa dostane stránku jen s popisem, mapou a místy; místa samostatně ne
+  (jen v rámci tras a krajů). 50 tisíc tenkých stránek by webu uškodilo.
+- **Práva k datům.** Před zveřejněním tras a míst ověřit původ dat a fotek (OpenStreetMap = povinné uvedení zdroje;
+  fotky jen s licencí).
+- Web PHP 7.4 i 8.4, 8 jazyků, nahrává majitel ručně.
+
+## 4. Etapy (pořadí podle poměru přínos / práce)
+
+**A. Sjednocení faktů (malé, hned).** `agent.json`, `ai.txt`, `ai-plugin.json`, `llms*.txt`, strukturovaná data: celostátní
+popis, platby (karta, Apple / Google Pay, QR / převod, krypto dle přepínače), výpůjčka výbavy, předplatné dle přepínače,
+aplikace 5.0.7 (trasy, záznam jízdy, místa, SOS), počty z DB, připravované pobočky. Seznam oprav pro popisy v obchodech
+a staré články. Přidat `/.well-known/mcp.json`.
+
+**B. Stránka aplikace** `/aplikace` (+ 8 jazyků): pro majitele vlastní motorky — plánování trasy, záznam jízdy, místa,
+zdarma, bez půjčení. Strukturovaná data `MobileApplication`. Odkazy do obchodů.
+
+**C. Trasy na webu.** `/trasy` (přehled, filtr kraj / délka / typ), `/trasy/<kraj>`, `/trasy/<trasa>`: popis, délka, čas,
+mapa, místa na trase, hodnocení, „Otevřít v aplikaci“, „Půjčit motorku na tuhle trasu“ (nejbližší pobočka).
+Sitemap tras, strukturovaná data `TouristTrip`. Potřebuje: pěkné adresy tras (sloupec `slug` — SQL ke schválení),
+kontrolu kvality popisů a překladů, kontrolu práv. Největší etapa, největší přínos.
+
+**D. MCP a API — nové nástroje (jen čtení).** Trasy (hledání, detail), místa v okolí, výpůjčka výbavy (nabídka, cena,
+dostupnost), předplatné (tarify, dle přepínače), funkce aplikace, podmínky, nápověda krok za krokem (stejné znalosti jako
+naši agenti). Kontrola limitů proti zneužití.
+
+**E. Zápis do katalogů.** Oficiální registr MCP, katalogy MCP serverů, npm balíček `@motogo24/mcp` (tenký most na náš
+server — smysl má hlavně kvůli registru, sám o sobě málo), aplikace v ChatGPT (Apps SDK nad naším MCP; schvaluje OpenAI),
+konektor pro Claude, Gemini. Potřebuje: token npm a rozhodnutí o názvu účtu.
+
+**F. Zmínky mimo náš web (práce majitele, já připravím podklady).** Firemní profil Google u každé pobočky + recenze,
+Bing Webmaster Tools a IndexNow (ChatGPT hledá přes Bing), Seznam, Mapy.cz, katalogy půjčoven a motorkářské weby,
+tisková zpráva k novým pobočkám, Wikidata, popisy v App Store a Google Play, YouTube / sociální sítě se stejnými fakty.
+
+**G. Měření.** Sada ~100 otázek (půjčení motorky, výbavy, aplikace na trasy, kraje, konkurence) pouštěná pravidelně
+proti ChatGPT, Gemini, Claude a Perplexity: zmíní nás? na kolikátém místě? správně? Výsledek do Velínu. Běží v GitHub
+Actions; potřebuje klíče OpenAI a Google (Anthropic máme) a stojí peníze za každé spuštění — schválit rozpočet.
+
+## 5. Otázky na majitele
+
+1. Nové pobočky: která města a kdy lze zveřejnit? (Bez toho jen „5 v přípravě“.)
+2. Odkud jsou trasy, místa a fotky — smíme je zveřejnit na webu?
+3. Kde je token na npm a pod jakým jménem publikovat (`@motogo24`)?
+4. Měření: založí klíče OpenAI a Google do repo secrets? Jaký měsíční rozpočet?
+5. Pořadí: navrhuji A → B → C → D → E, F průběžně, G hned po A (ať máme stav „před“).
