@@ -76,6 +76,31 @@ tisková zpráva k novým pobočkám, Wikidata, popisy v App Store a Google Play
 proti ChatGPT, Gemini, Claude a Perplexity: zmíní nás? na kolikátém místě? správně? Výsledek do Velínu. Běží v GitHub
 Actions; potřebuje klíče OpenAI a Google (Anthropic máme) a stojí peníze za každé spuštění — schválit rozpočet.
 
+## 4a. Odpovědi majitele (2026-12-20)
+
+- **Cíl:** jednička pro AI agenty mezi půjčovnami v ČR — agent má vše vyřídit na dálku přes nástroje, bez klikání na webu.
+  Dodělat vše, co chybí. Hlavní zájem: doporučování přímo v ChatGPT (aplikace MotoGo24 v ChatGPT nad naším MCP).
+- **Jak o sobě psát:** držet se webu — jedna z nejvýznamnějších motopůjčoven v ČR, působnost Vysočina + Morava
+  (jižní Morava). Konkrétní pořadí („3. největší“) jen pokud ho uvádí web.
+- **Původ dat:** místa z Wikimedia, trasy dopočítané přes mapy.com. Před etapou C ověřit: u fotek z Wikimedia Commons
+  licenci a uvedení autora u každé fotky; u textů z Wikipedie CC BY-SA (zdroj + stejná licence); u tras podmínky
+  API mapy.com pro ukládání a zveřejnění vypočtené trasy (příp. zobrazovat jen přes jejich mapu s logem).
+- **npm:** token je v prostředí této session jako `NPM_TOKEN` (ověřeno: funguje, účet `666satan666`). Název `motogo24`
+  je volný, stejně `@motogo24/mcp` a `motogo24-mcp`. V popisu a klíčových slovech „motopůjčovna“ a „půjčovna motorek“.
+  Doporučení: založit na npm organizaci `motogo24` (zdarma), ať balíček nese jméno firmy; autor na stránce balíčku
+  bude jinak vidět jako `666satan666`. Publikovat z GitHub Actions → token přidat i do repo secrets (`NPM_TOKEN`).
+- **Měření:** klíče OpenAI a Gemini majitel doplní později; není to první krok.
+- Města nových poboček: zatím neuvedena → psát „5 nových poboček v přípravě“.
+
+## 4b. Co znamená „agent vyřídí vše sám“ (doplnění etapy D)
+
+Nástroje MCP navrhnout tak, aby agent prošel celý postup bez webu: výběr (motorka / výbava / tarif) → dostupnost →
+přesná cena se vším (přistavení, výbava, sleva) → odkaz na předvyplněný formulář s platbou. Odpovědi nástrojů krátké,
+strukturované, s odkazem a s jasnou chybou („termín obsazen, nejbližší volný …“). Rezervace přímo z chatu zůstává
+odložená (rozhodnutí majitele, `.claude/plan-ai-rezervace/PLAN.md`) — veřejné rozhraní jen čte.
+Aplikace v ChatGPT: stejný MCP + karty s motorkami / trasami (Apps SDK); podmínky schválení a dostupnost pro firmy
+z EU ověřit v aktuální dokumentaci OpenAI před začátkem.
+
 ## 5. Otázky na majitele
 
 1. Nové pobočky: která města a kdy lze zveřejnit? (Bez toho jen „5 v přípravě“.)
