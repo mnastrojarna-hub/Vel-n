@@ -3,12 +3,12 @@
   "name": "io.github.mnastrojarna-hub/motogo24",
   "title": "MotoGo24 — motopůjčovna / půjčovna motorek",
   "description": "Motorcycle rental in Czechia: bikes, availability, prices, booking link, gear rental, routes.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "websiteUrl": "https://www.motogo24.cz",
   "repository": { "url": "https://github.com/mnastrojarna-hub/Vel-n", "source": "github", "subfolder": "motogo-mcp" },
   "icons": [{ "src": "https://www.motogo24.cz/favicon.svg", "mimeType": "image/svg+xml", "sizes": ["any"] }],
   "packages": [
-    { "registryType": "npm", "identifier": "motogo24", "version": "1.0.1", "transport": { "type": "stdio" } }
+    { "registryType": "npm", "identifier": "motogo24", "version": "1.0.2", "transport": { "type": "stdio" } }
   ],
   "remotes": [
     { "type": "streamable-http", "url": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server" }
