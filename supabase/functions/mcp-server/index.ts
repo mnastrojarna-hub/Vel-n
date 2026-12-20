@@ -83,7 +83,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         category: { type: 'string', enum: CATEGORY_ENUM, description: 'cestovni = touring/adventure, naked, supermoto, scootery = scooters, chopper, detske = kids (no licence, off public roads)' },
-        license_group: { type: 'string', enum: ['AM', 'A1', 'A2', 'A', 'B', 'N'], description: 'Driving licence the customer holds (N = none: kids bikes only).' },
+        license_group: { type: 'string', enum: ['AM', 'A1', 'A2', 'A', 'B', 'N'], description: 'Driving licence the customer holds (N = none: kids bikes only). B → bikes marked B (125 cc automatic scooters): allowed under Czech law in Czechia only — tell the customer it does not apply abroad and that the binding rule is in the Czech General Terms; holders of a foreign B licence should confirm with MotoGo24.' },
         branch_id: { type: 'string', description: 'Optional branch UUID from motogo_get_branches.' },
         start_date: { type: 'string', format: 'date', description: 'Optional pickup date (YYYY-MM-DD): with end_date returns only bikes free on those dates, with total price.' },
         end_date: { type: 'string', format: 'date', description: 'Optional return date (YYYY-MM-DD), inclusive.' },
@@ -341,7 +341,15 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
         // „Ne zavřeno“); obě pobočky NONSTOP (majitel 2026-10-10).
         // Jen allowlist (audit 2026-12-20): bez branch_code, poznámek a druhé sady souřadnic.
         .map((b: Record<string, unknown>) => ({ ...publicBranch(b), ...branchPublicFieldsEn(b), mode_cs: branchModeCs(b.type) }))
-      return { count: branches.length, branches }
+      // Sezónní zavření (branch_closures): NONSTOP platí jen mimo tato období.
+      const today = new Date().toISOString().slice(0, 10)
+      const { data: cl } = await sb.from('branch_closures').select('branch_id, closed_from, closed_to').gte('closed_to', today).order('closed_from')
+      const withSeason = branches.map((b: Record<string, unknown>) => {
+        const mine = (cl || []).filter((c: Record<string, unknown>) => c.branch_id === b.id).map((c: Record<string, unknown>) => ({ from: c.closed_from, to: c.closed_to }))
+        const closedNow = mine.find((c) => String(c.from) <= today && String(c.to) >= today)
+        return { ...b, open_today: !closedNow, ...(closedNow ? { reopens_after: closedNow.to } : {}), seasonal_closures: mine }
+      })
+      return { count: withSeason.length, note: 'NONSTOP describes hours on open days. No pick-ups or returns during seasonal_closures; bookings for those dates are blocked.', branches: withSeason }
     }
 
     case 'motogo_get_faq': {
@@ -455,6 +463,17 @@ function codeAttemptsExceeded(ip: string): boolean {
   return list.length > CODE_MAX
 }
 
+/** Trvalý limit napříč instancemi: pokusy z ai_traffic_log (stejný ip_hash jako logCall), max CODE_MAX / 15 min. */
+async function codeAttemptsLogged(ip: string): Promise<boolean> {
+  try {
+    const ipHash = await sha256Hex(ip + '|motogo24')
+    const since = new Date(Date.now() - CODE_WINDOW_MS).toISOString()
+    const { count } = await sb.from('ai_traffic_log').select('ts', { count: 'exact', head: true })
+      .in('path', ['mcp://motogo_validate_promo', 'mcp://motogo_validate_voucher']).eq('ip_hash', ipHash).gte('ts', since)
+    return (count ?? 0) >= CODE_MAX
+  } catch { return false }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
 
@@ -533,7 +552,7 @@ serve(async (req) => {
         result = {
           protocolVersion: negotiateVersion((params as Record<string, unknown>)?.protocolVersion),
           serverInfo: {
-            name: 'motogo24-mcp', title: 'MotoGo24 — půjčovna motorek / motorcycle rental Czechia', version: '1.3.1',
+            name: 'motogo24-mcp', title: 'MotoGo24 — půjčovna motorek / motorcycle rental Czechia', version: '1.4.0',
             websiteUrl: 'https://www.motogo24.cz',
             // Ikona serveru (MCP 2025-11-25 Implementation.icons) — klienti, které ji čtou, ukážou logo MotoGo24.
             icons: [
@@ -553,7 +572,8 @@ serve(async (req) => {
         if (!p?.name) throw new Error('Missing tool name')
         const args = p.arguments || {}
         // Ověřování kódů: limit pokusů na IP (proti hromadnému zkoušení kódů a poukazů).
-        if ((p.name === 'motogo_validate_promo' || p.name === 'motogo_validate_voucher') && !partnerId && codeAttemptsExceeded(ip)) {
+        if ((p.name === 'motogo_validate_promo' || p.name === 'motogo_validate_voucher') && !partnerId
+            && (codeAttemptsExceeded(ip) || await codeAttemptsLogged(ip))) {
           throw new Error('Too many code checks from this client — try again in 15 minutes.')
         }
         const out = (await execExplore(sb, p.name, args, execTool)) ?? await execTool(p.name, args)
