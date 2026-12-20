@@ -139,7 +139,7 @@ async function searchPlaces(sb: SupabaseClient, a: Row, lang: string) {
 }
 
 function appInfo(lang: string) {
-  return { name: 'MotoGo24', price: 'free', platforms: { ios: IOS, android: ANDROID }, account: 'free registration required',
+  return { name: 'MotoGo24', price: 'free', platforms: { ios: IOS, android: ANDROID }, account: 'free registration required', content_language: 'en', note: 'Translate for the customer; the app itself is available in cs, en, de, es, fr, nl, pl, uk.',
     features: [
       'Route planner and turn-by-turn navigation; 1,100+ curated routes; export to Mapy.com / Google Maps / Apple Maps',
       'Ride recording (distance, total and riding time, average/max speed, elevation gain, stop photos, works offline, sharing)',
@@ -157,14 +157,20 @@ async function searchAll(sb: SupabaseClient, query: string, execCore: (n: string
   const q = query.trim().replace(/[%,()]/g, ' ')
   const out: Row[] = []
   // Motorky přes motogo_search_motorcycles = jen to, co je v nabídce (skryté / vozík v něm nejsou).
-  const all = await execCore('motogo_search_motorcycles', {}) as Row
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+  const all = await execCore('motogo_search_motorcycles', { include_kids: true }) as Row
+  // Relevance: počet slov dotazu v názvu/kategorii (název váží víc); přesná shoda názvu první.
+  const norm = (t: unknown) => String(t ?? '').toLowerCase().replace(/[^a-z0-9á-ž]+/g, ' ').trim()
+  const words = norm(q).split(' ').filter((w) => w.length > 1)
   const motoList = ((all?.motorcycles ?? all?.results ?? []) as Row[])
-  for (const m of motoList) {
-    const hay = JSON.stringify(m).toLowerCase()
-    if (words.length && !words.some((w) => hay.includes(w))) continue
-    out.push({ id: `moto:${m.id}`, title: `${m.brand ?? ''} ${m.model ?? m.name ?? ''}`.trim(), url: String(m.url ?? m.detail_url ?? siteUrl('en', '/katalog')) })
-    if (out.length >= 8) break
+  const scored = motoList.map((m) => {
+    const name = norm(m.name ?? `${m.brand ?? ''} ${m.model ?? ''}`), hay = `${name} ${norm(m.category)} ${norm(m.license)}`
+    const compact = name.replace(/ /g, ''), qc = norm(q).replace(/ /g, '')
+    let score = words.reduce((s, w) => s + (name.includes(w) ? 2 : hay.includes(w) ? 1 : 0), 0)
+    if (qc && (compact === qc || compact.includes(qc))) score += 10
+    return { m, score, name }
+  }).filter((x) => !words.length || x.score > 0).sort((a, b) => b.score - a.score)
+  for (const { m, name } of scored.slice(0, 8)) {
+    out.push({ id: `moto:${m.id}`, title: String(m.name ?? name), url: String(m.url ?? m.detail_url ?? siteUrl('en', '/katalog')) })
   }
   const { data: br } = await sb.from('branches').select('id, name, city').or(`name.ilike.%${q}%,city.ilike.%${q}%`).limit(5)
   for (const b of br || []) out.push({ id: `branch:${b.id}`, title: `MotoGo24 branch ${b.name}`, url: siteUrl('en', '/pobocky') })

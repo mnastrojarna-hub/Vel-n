@@ -32,7 +32,7 @@ import { branchModeCs, branchPublicFieldsEn } from '../_shared/agent-knowledge/b
 import { LANG_ENUM, keyFacts, dbFaq, foreignTravelCs, factsMarkdown } from './facts.ts'
 import { EXPLORE_TOOLS, execExplore } from './explore.ts'
 import { SERVER_INSTRUCTIONS, negotiateVersion } from './protocol.ts'
-import { PUBLIC_STATUSES, CATEGORY_ENUM, displayName, minDayPrice, licenseFits, inServiceNow, publicMoto, publicBranch, checkRange, blockedOverlaps } from './public-moto.ts'
+import { PUBLIC_STATUSES, DAY_KEYS, CATEGORY_ENUM, displayName, minDayPrice, licenseFits, inServiceNow, publicMoto, publicBranch, checkRange, blockedOverlaps } from './public-moto.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
@@ -85,6 +85,10 @@ const TOOLS = [
         category: { type: 'string', enum: CATEGORY_ENUM, description: 'cestovni = touring/adventure, naked, supermoto, scootery = scooters, chopper, detske = kids (no licence, off public roads)' },
         license_group: { type: 'string', enum: ['AM', 'A1', 'A2', 'A', 'B', 'N'], description: 'Driving licence the customer holds (N = none: kids bikes only).' },
         branch_id: { type: 'string', description: 'Optional branch UUID from motogo_get_branches.' },
+        start_date: { type: 'string', format: 'date', description: 'Optional pickup date (YYYY-MM-DD): with end_date returns only bikes free on those dates, with total price.' },
+        end_date: { type: 'string', format: 'date', description: 'Optional return date (YYYY-MM-DD), inclusive.' },
+        max_total_price: { type: 'number', description: 'Optional budget for the whole rental in CZK (needs start_date and end_date).' },
+        include_kids: { type: 'boolean', description: 'Include kids bikes (no licence). Default false unless category=detske or license_group=N.' },
         kw_min: { type: 'number', description: 'Minimum engine power in kW' },
         kw_max: { type: 'number', description: 'Maximum engine power in kW' },
         price_max: { type: 'number', description: 'Maximum price per day in CZK' },
@@ -200,9 +204,10 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
       const { data, error } = await q
       if (error) throw new Error(error.message)
       // Trvale zavřená pobočka (is_open=false) se nikde nenabízí — ani její motorky.
-      let result = (data || []).filter((m: Record<string, unknown>) =>
+      let result: Record<string, unknown>[] = (data || []).filter((m: Record<string, unknown>) =>
         (m.branches as Record<string, unknown> | null)?.is_open !== false && m.is_trailer !== true
-        && (!args.license_group || licenseFits(m, String(args.license_group))))
+        && (!args.license_group || licenseFits(m, String(args.license_group)))
+        && (m.category !== 'detske' || args.include_kids === true || args.category === 'detske' || args.license_group === 'N'))
       if (args.price_max) {
         const maxP = Number(args.price_max)
         result = result.filter((m: Record<string, unknown>) => {
@@ -210,9 +215,29 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
           return mp !== null && mp <= maxP
         })
       }
+      // Volitelný termín: jen volné motorky + cena za celý pronájem (a rozpočet).
+      const totals = new Map<unknown, number>()
+      if (args.start_date || args.end_date) {
+        const rg = checkRange(args.start_date, args.end_date ?? args.start_date)
+        if (!rg.ok) return { success: false, error: { code: rg.code, message: rg.message } }
+        const st = String(args.start_date), en = String(args.end_date ?? args.start_date)
+        const free = await Promise.all(result.map(async (m: Record<string, unknown>) => {
+          const { data: booked } = await sb.rpc('get_moto_booked_dates', { p_moto_id: m.id })
+          if (blockedOverlaps(booked, st, en).length) return null
+          let t = 0
+          for (const d = new Date(rg.s); d <= rg.e; d.setUTCDate(d.getUTCDate() + 1)) t += Number(m[DAY_KEYS[(d.getUTCDay() + 6) % 7]] || 0)
+          totals.set(m.id, t)
+          return m
+        }))
+        result = free.filter((x): x is NonNullable<typeof x> => x !== null)
+        if (args.max_total_price) result = result.filter((m) => (totals.get(m.id) ?? Infinity) <= Number(args.max_total_price))
+        result.sort((a, b) => (totals.get(a.id) ?? 0) - (totals.get(b.id) ?? 0))
+      }
       return {
         count: result.length,
+        ...(totals.size ? { dates: { start_date: args.start_date, end_date: args.end_date ?? args.start_date } } : {}),
         motorcycles: result.map((m: Record<string, unknown>) => ({
+          ...(totals.has(m.id) ? { total_price: totals.get(m.id), available_on_dates: true } : {}),
           id: m.id, name: displayName(m),
           category: m.category, power_kw: m.power_kw, engine_cc: m.engine_cc,
           license: m.license_required, color: m.color, in_seasonal_service_now: inServiceNow(m),
@@ -329,7 +354,7 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
       if (subFaq) facts.push(subFaq)
       const keyHits = query ? facts.filter((f) => (f.q + ' ' + f.a).toLowerCase().includes(query)) : facts
       const faqs = (await dbFaq(sb, lang, query)).slice(0, 40)
-      return { language: lang, binding_language: 'cs', key_facts: keyHits, count: faqs.length, faqs }
+      return { language: lang, binding_language: 'cs', key_facts_language: 'en', note: 'key_facts are maintained in English as the single source of truth — translate them for the customer; faqs are in the requested language where a translation exists.', key_facts: keyHits, count: faqs.length, faqs }
     }
 
     case 'motogo_validate_promo': {
@@ -507,7 +532,7 @@ serve(async (req) => {
       case 'initialize':
         result = {
           protocolVersion: negotiateVersion((params as Record<string, unknown>)?.protocolVersion),
-          serverInfo: { name: 'motogo24-mcp', title: 'MotoGo24 — půjčovna motorek / motorcycle rental Czechia', version: '1.2.0' },
+          serverInfo: { name: 'motogo24-mcp', title: 'MotoGo24 — půjčovna motorek / motorcycle rental Czechia', version: '1.3.0' },
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           instructions: SERVER_INSTRUCTIONS,
         }
