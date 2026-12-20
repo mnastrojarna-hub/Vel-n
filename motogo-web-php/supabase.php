@@ -272,7 +272,16 @@ class SupabaseClient {
         // katalog i pořadí fotek/videí v hero banneru na home.
         $data = $this->query(
             'motorcycles',
-            '*,branches(name,address,city,is_open,type)',
+            // Výčet veřejných sloupců místo `*` (audit 2026-12-20): VIN, nákupní cena, servis, STK
+            // a box se do webu nenačítají a v DB půjdou pro anon skrýt. Nový sloupec čtený webem doplnit SEM.
+            'id,brand,model,category,color,year,status,branch_id,is_trailer,sort_order,spz,mileage,'
+            . 'engine_cc,engine_type,power_kw,power_hp,torque_nm,top_speed_kmh,weight_kg,seat_height_mm,'
+            . 'seats_count,fuel_tank_l,fuel_type,fuel_consumption_l100km,transmission,drivetrain,brake_type,'
+            . 'has_abs,has_asc,license_required,license_groups,description,features,ideal_usage,suitable_for,'
+            . 'short_desc_fields,image_url,images,image_alts,videos,manual_url,manual_external_url,'
+            . 'min_rental_days,max_rental_days,price_mon,price_tue,price_wed,price_thu,price_fri,price_sat,'
+            . 'price_sun,price_weekday,price_weekend,deposit_amount,translations,unavailable_until,'
+            . 'created_at,updated_at,branches(name,address,city,is_open,type)',
             ['status=in.(active,maintenance)'],
             'sort_order.asc.nullslast,model.asc'
         );

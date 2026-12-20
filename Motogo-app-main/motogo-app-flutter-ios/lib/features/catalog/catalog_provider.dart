@@ -5,13 +5,24 @@ import 'moto_model.dart';
 
 /// Fetches all active motorcycles with branch info.
 /// Mirrors enrichMOTOS() from api-core.js.
+/// Veřejné sloupce motorky pro katalog (audit 2026-12-20): výčet místo `*`, aby šly
+/// vnitřní údaje (VIN, nákupní cena, servis, STK, box) pro nepřihlášené v DB skrýt.
+/// Nový sloupec, který appka čte v `Motorcycle.fromJson`, je nutné doplnit SEM.
+const kMotoPublicColumns = 'id, brand, model, category, color, year, status, branch_id, is_trailer, sort_order, '
+    'spz, mileage, engine_cc, engine_type, power_kw, power_hp, torque_nm, top_speed_kmh, weight_kg, '
+    'seat_height_mm, seats_count, fuel_tank_l, fuel_type, fuel_consumption_l100km, transmission, drivetrain, '
+    'brake_type, has_abs, has_asc, license_required, license_groups, description, features, ideal_usage, '
+    'suitable_for, short_desc_fields, image_url, images, image_alts, videos, manual_url, manual_external_url, '
+    'min_rental_days, max_rental_days, price_mon, price_tue, price_wed, price_thu, price_fri, price_sat, '
+    'price_sun, price_weekday, price_weekend, deposit_amount, translations, unavailable_until';
+
 Future<List<Motorcycle>> _fetchMotorcycles() async {
   // active + maintenance: motorka v servisu zůstává v nabídce — servisní dny
   // blokuje kalendář (get_moto_booked_dates vrací status='service'), ostatní
   // volné dny jdou normálně rezervovat. unavailable/retired se nezobrazují.
   final res = await MotoGoSupabase.client
       .from('motorcycles')
-      .select('*, branches(name, address, city, type, is_open)')
+      .select('$kMotoPublicColumns, branches(name, address, city, type, is_open)')
       .inFilter('status', ['active', 'maintenance'])
       // Pořadí = ruční „Pořadí zobrazení (1-X)" z Velína (motorcycles.sort_order),
       // stejné jako web (fetchMotos: sort_order asc nulls last, model asc) a
