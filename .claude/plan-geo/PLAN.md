@@ -47,7 +47,18 @@ Základ tedy je. Rada z ChatGPT počítá s tím, že MCP, API a strukturovaná 
 
 ## 4. Etapy (pořadí podle poměru přínos / práce)
 
-**A. Sjednocení faktů (malé, hned).** `agent.json`, `ai.txt`, `ai-plugin.json`, `llms*.txt`, strukturovaná data: celostátní
+**0. Soupis „co umíme a za jakých podmínek“ ověřený proti kódu (PŘED vším ostatním — pokyn majitele 2026-12-20).**
+Nic se nezveřejní, dokud neexistuje přesný soupis, který odpovídá skutečnému chování kódu, ne textům.
+Pro každou službu (motorka, jen výbava, předplatné, e-shop, poukazy, aplikace — trasy / záznam jízdy / SOS) řádek po řádku:
+co jde, kde (web / Android / iPhone / kiosk), na které pobočce (obslužná × samoobslužná), pro koho (věk 18+, skupina
+řidičáku, dětské motorky = vyřizuje rodič, doklady), kdy (lhůty, od 12:00 se slevou, storno, pozdní vrácení), jak se
+platí (karta, QR / převod, krypto — dle kanálu a přepínače), zahraničí, přistavení, co je vypnuté přepínačem.
+Každý řádek s odkazem na místo v kódu (RPC, trigger, edge, appka, web) a na smluvní text; rozpor kód × text × FAQ
+vypsat zvlášť a nechat rozhodnout majitele. Zdroje: STATE_1–6, `agent-knowledge/*`, `document_templates`,
+`get_payment_capabilities`, `_sub_rules`, CONTRACT kiosku, živé přepínače. Výstup = jedna tabulka pravdy, ze které se
+pak generují texty pro AI, nástroje MCP i testy (každé pravidlo = test, že agent odpoví stejně).
+
+**A. Sjednocení faktů (malé, až po etapě 0).** `agent.json`, `ai.txt`, `ai-plugin.json`, `llms*.txt`, strukturovaná data: celostátní
 popis, platby (karta, Apple / Google Pay, QR / převod, krypto dle přepínače), výpůjčka výbavy, předplatné dle přepínače,
 aplikace 5.0.7 (trasy, záznam jízdy, místa, SOS), počty z DB, připravované pobočky. Seznam oprav pro popisy v obchodech
 a staré články. Přidat `/.well-known/mcp.json`.
