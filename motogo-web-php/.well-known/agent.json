@@ -2,9 +2,9 @@
   "$schema": "https://agents.json/schema/v1.json",
   "schemaVersion": "1.0",
   "name": "MotoGo24",
-  "displayName": "MotoGo24 — Půjčovna motorek Vysočina",
-  "description": "Česká půjčovna motorek se sídlem v Mezné u Pelhřimova. Půjčujeme silniční, naked, supermoto, enduro a dětské motorky bez kauce, s motorkářskou výbavou v ceně, v nonstop provozu. Tento manifest popisuje, co nabízíme AI agentům pro čtení obsahu i programové rezervace. Doménová identita: motogo24.cz (česky) + motogo24.com (mezinárodně) — obě domény servírují identický obsah s i18n přepínačem (cs, en, de, es, fr, nl, pl, uk).",
-  "version": "0.2.0",
+  "displayName": "MotoGo24 — motopůjčovna a půjčovna motorek v Česku",
+  "description": "Jedna z nejmodernějších motopůjčoven v Česku (MotoGo24 s.r.o.). Pobočky Mezná u Pelhřimova (Vysočina, obsluha) a Velké Němčice u Brna (jižní Morava, plně samoobslužná 24/7), obě nonstop; další pobočky po ČR připravujeme. Silniční, cestovní, naked, supermoto, enduro, skútr, dětské a terénní motorky; bez kauce, 100% smluvní krytí škod, výbava v ceně, neomezené km, přistavení po ČR. Online rezervace, platba (karta, Apple/Google Pay, QR převod, kryptoměna) a změny rezervace; půjčení samotné výbavy, dárkové poukazy; aplikace zdarma s 1 100+ trasami, ~50 000 místy, navigací a záznamem jízdy. Předplatné od poloviny 2027. Pro AI agenty MCP server (jen čtení) a npm balíček motogo24. Domény motogo24.cz / .com v 8 jazycích.",
+  "version": "0.3.0",
   "publisher": {
     "name": "MotoGo24 s.r.o.",
     "legalName": "MotoGo24 s.r.o.",
@@ -23,11 +23,31 @@
   "termsOfService": "https://www.motogo24.cz/dokumenty/obchodni-podminky",
   "privacyPolicy": "https://www.motogo24.cz/dokumenty/zasady-ochrany-osobnich-udaju",
   "securityContact": "https://www.motogo24.cz/.well-known/security.txt",
-  "languages": ["cs", "en", "de", "es", "fr", "nl", "pl", "uk"],
-  "currencies": ["CZK", "EUR", "USD"],
-  "regions": ["CZ", "SK", "AT", "DE", "PL"],
+  "languages": [
+    "cs",
+    "en",
+    "de",
+    "es",
+    "fr",
+    "nl",
+    "pl",
+    "uk"
+  ],
+  "currencies": [
+    "CZK"
+  ],
+  "regions": [
+    "CZ",
+    "SK",
+    "AT",
+    "DE",
+    "PL"
+  ],
   "discovery": {
-    "sitemap": ["https://www.motogo24.cz/sitemap.xml", "https://www.motogo24.com/sitemap.xml"],
+    "sitemap": [
+      "https://www.motogo24.cz/sitemap.xml",
+      "https://www.motogo24.com/sitemap.xml"
+    ],
     "llmsIndex": "https://www.motogo24.cz/llms.txt",
     "llmsFull": "https://www.motogo24.cz/llms-full.txt",
     "aiTxt": "https://www.motogo24.cz/ai.txt",
@@ -37,17 +57,37 @@
     "openaiPlugin": "https://www.motogo24.cz/.well-known/ai-plugin.json",
     "openapi": "https://www.motogo24.cz/.well-known/openapi.yaml",
     "developerDocs": "https://www.motogo24.cz/partneri",
-    "schemaOrg": "JSON-LD na každé stránce: Organization, WebSite (with SearchAction), LocalBusiness/AutomotiveBusiness (with AggregateRating, ReserveAction, OrderAction, OfferCatalog tree), Service (with AggregateOffer + ServiceChannel), Product, Motorcycle (Vehicle), Offer, FAQPage, HowTo, Article, BreadcrumbList, SpeakableSpecification."
+    "schemaOrg": "JSON-LD na každé stránce: Organization, WebSite (with SearchAction), LocalBusiness/AutomotiveBusiness (with AggregateRating, ReserveAction, OrderAction, OfferCatalog tree), Service (with AggregateOffer + ServiceChannel), Product, Motorcycle (Vehicle), Offer, FAQPage, HowTo, Article, BreadcrumbList, SpeakableSpecification.",
+    "mcp": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server",
+    "mcpCard": "https://www.motogo24.cz/.well-known/mcp.json",
+    "mcpNpm": "npx -y motogo24",
+    "mcpRegistry": "io.github.mnastrojarna-hub/motogo24"
   },
   "capabilities": {
     "read": {
       "available": true,
       "description": "AI agenti mohou číst veřejný web bez omezení. robots.txt explicitně povoluje 22+ AI crawlerů (GPTBot, ClaudeBot, PerplexityBot, Google-Extended, Applebot-Extended, Meta-ExternalAgent, Bytespider, ad.).",
       "endpoints": [
-        {"type": "html", "url": "https://www.motogo24.cz/", "description": "Veřejný web s JSON-LD strukturovanými daty"},
-        {"type": "markdown", "url": "https://www.motogo24.cz/llms.txt", "description": "Krátký LLM index"},
-        {"type": "markdown", "url": "https://www.motogo24.cz/llms-full.txt", "description": "Plný obsah všech statických stránek"},
-        {"type": "xml", "url": "https://www.motogo24.cz/sitemap.xml", "description": "XML sitemap s hreflang + image extension"}
+        {
+          "type": "html",
+          "url": "https://www.motogo24.cz/",
+          "description": "Veřejný web s JSON-LD strukturovanými daty"
+        },
+        {
+          "type": "markdown",
+          "url": "https://www.motogo24.cz/llms.txt",
+          "description": "Krátký LLM index"
+        },
+        {
+          "type": "markdown",
+          "url": "https://www.motogo24.cz/llms-full.txt",
+          "description": "Plný obsah všech statických stránek"
+        },
+        {
+          "type": "xml",
+          "url": "https://www.motogo24.cz/sitemap.xml",
+          "description": "XML sitemap s hreflang + image extension"
+        }
       ]
     },
     "search": {
@@ -83,6 +123,31 @@
       },
       "bookingUrlTemplate": "https://www.motogo24.cz/rezervace?moto={moto_id}&start={start_date}&end={end_date}",
       "interimUrlTemplate": "https://www.motogo24.cz/rezervace?moto={moto_id}&start={start_date}&end={end_date}"
+    },
+    "mcp": {
+      "available": true,
+      "transport": "streamable-http",
+      "readOnly": true,
+      "url": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server",
+      "tools": [
+        "motogo_search_motorcycles",
+        "motogo_get_motorcycle",
+        "motogo_get_availability",
+        "motogo_quote",
+        "motogo_booking_link",
+        "motogo_get_branches",
+        "motogo_get_faq",
+        "motogo_gear_rental",
+        "motogo_search_routes",
+        "motogo_get_route",
+        "motogo_search_places",
+        "motogo_app_info",
+        "motogo_validate_promo",
+        "motogo_validate_voucher",
+        "search",
+        "fetch"
+      ],
+      "description": "Najdi motorku, ověř dostupnost, spočítej cenu a předej zákazníkovi odkaz na předvyplněnou rezervaci; výbava bez motorky, trasy a místa. Rezervace ani platby nezakládá."
     }
   },
   "policies": {
@@ -109,8 +174,14 @@
       "availability": "Telefon pro dotazy denně 8:00–19:00; rezervace, výdej motorek a AI asistent na webu a v aplikaci 24/7"
     },
     "email": "info@motogo24.cz",
-    "messaging": ["whatsapp:+420774256271", "sms:+420774256271"],
-    "languages": ["cs", "en"]
+    "messaging": [
+      "whatsapp:+420774256271",
+      "sms:+420774256271"
+    ],
+    "languages": [
+      "cs",
+      "en"
+    ]
   },
   "social": {
     "facebook": "https://www.facebook.com/profile.php?id=61581614672839",
@@ -147,5 +218,5 @@
     ],
     "preferredFlow": "(1) search_motorcycles → (2) get_availability → (3) calculate_price/quote → (4) předat uživateli odkaz na rezervační formulář (bookingUrlTemplate) — rezervaci tam dokončí a zaplatí online sám. Vždy dodat: telefon půjčovny +420 774 256 271 a info@motogo24.cz pro lidskou podporu."
   },
-  "lastUpdated": "2026-12-18"
+  "lastUpdated": "2026-12-20"
 }

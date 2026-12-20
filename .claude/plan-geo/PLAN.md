@@ -48,7 +48,11 @@ Základ tedy je. Rada z ChatGPT počítá s tím, že MCP, API a strukturovaná 
 ## 4. Etapy (pořadí podle poměru přínos / práce)
 
 **Průběh (2026-12-20):** ~~0a soupis služeb~~ (`SOUPIS-1-sluzby.md`) · ~~0b aplikace a obsah~~ (`SOUPIS-2-aplikace.md`) ·
-~~0c rozpory~~ (`SOUPIS-3-rozpory.md`) · 0d testy agentů z pravidel soupisu · 0e rozhodnutí majitele k SOUPIS-3 §C.
+~~0c rozpory~~ (`SOUPIS-3-rozpory.md`) · 0d testy agentů z pravidel soupisu · ~~0e rozhodnutí majitele~~ (bez prvenství; „jedna z nejmodernějších“; předplatné od pol. 2027 smí ven).
+**Etapy D/E (2026-12-20):** ~~MCP: trasy, místa, výbava, aplikace, search/fetch, oprava protokolu~~ (edge `mcp-server`, nasadí merge) ·
+~~npm `motogo24` 1.0.0 odesláno~~ (čeká na schválení staged release majitelem na npmjs.com) · ~~server.json ověřen registrem~~ +
+workflow `publish-mcp.yml` (spustit ručně po schválení npm) · ~~texty pro AI: llms.txt, ai.txt, agent.json, nový /.well-known/mcp.json~~
+(web k nahrání) · ChatGPT aplikace / konektor — návod `CHATGPT.md` · zbývá: etapa B (/aplikace), C (/trasy), F, G, testy 0d.
 
 **0. Soupis „co umíme a za jakých podmínek“ ověřený proti kódu (PŘED vším ostatním — pokyn majitele 2026-12-20).**
 Nic se nezveřejní, dokud neexistuje přesný soupis, který odpovídá skutečnému chování kódu, ne textům.
