@@ -9,7 +9,7 @@ publish_to: 'none'
 # Build number (+122) je jen výchozí pro lokální buildy — v CI ho přepisuje
 # codemagic.yaml (Android: nejvyšší versionCode v Google Play + 1, iOS: max
 # z TestFlightu/App Store + 1). Verze 5.0.4 je JEDINÝ zdroj pravdy pro versionName.
-version: 5.0.7+125
+version: 5.0.8+126
 
 environment:
   sdk: '>=3.6.0 <4.0.0'
