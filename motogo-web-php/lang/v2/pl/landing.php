@@ -126,9 +126,10 @@ return ['pages' => ['landing' => [
             ['kind' => 'app', 'title' => 'Wszystko w aplikacji', 'text' => 'Rezerwacja i jej zmiany, dokumenty, kody do oddziału i SOS w trasie, w jednym miejscu.', 'stores' => true],
             ['kind' => 'loyalty', 'title' => 'Program lojalnościowy', 'text' => 'Każda jazda podnosi twoją rangę: do 20% rabatu, a od rangi 3 wyposażenie pasażera i buty gratis.'],
         ],
-        'branches_title' => 'Dwa oddziały: wybierz swój',
+        'branches_title' => 'Nasze oddziały: wybierz swój',
         'branch_book' => 'Wybierz',
         'branch_more' => 'Szczegóły oddziału',
+        'branches_map' => 'Wszystkie oddziały na mapie',
         'branches' => [
             ['badge' => 'Z obsługą · 24/7', 'title' => 'Mezná (Wysoczyna)', 'text' => 'Osobiste przekazanie o wybranej godzinie, pełne wyposażenie w cenie, kawa na powitanie i dostawa pod adres.', 'img' => '/gfx/provozovna-1.jpg', 'href' => '/pobocky/mezna', 'book_href' => '/rezervace?pobocka=11111111-1111-1111-1111-111111111111', 'times' => ['90 min z Pragi']],
             ['badge' => 'Samoobsługa · 24/7', 'title' => 'Velké Němčice (Brno)', 'text' => 'Odbiór i zwrot, kiedy chcesz, w 100% nonstop, na kod z aplikacji. Szatnia z wyposażeniem i bezpłatny parking.', 'img' => '/gfx/pobocky/velke-nemcice/vydejni-box-640.webp', 'href' => '/pobocky/velke-nemcice', 'book_href' => '/rezervace?pobocka=22222222-2222-2222-2222-222222222222', 'times' => ['30 min z Brna', '35 min z lotniska Brno', '1 h 40 min z Wiednia']],

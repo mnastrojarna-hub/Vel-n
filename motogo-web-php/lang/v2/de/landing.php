@@ -125,9 +125,10 @@ return ['pages' => ['landing' => [
             ['kind' => 'app', 'title' => 'Alles in der App', 'text' => 'Deine Buchung und ihre Änderungen, Dokumente, Codes für die Filiale und SOS unterwegs, alles an einem Ort.', 'stores' => true],
             ['kind' => 'loyalty', 'title' => 'Treueprogramm', 'text' => 'Mit jeder Fahrt steigst du auf: bis zu 20 % Rabatt und ab Rang 3 Sozius-Ausrüstung und Stiefel gratis.'],
         ],
-        'branches_title' => 'Zwei Filialen – wähle deine',
+        'branches_title' => 'Unsere Filialen – wähle deine',
         'branch_book' => 'Auswählen',
         'branch_more' => 'Zur Filiale',
+        'branches_map' => 'Alle Filialen auf der Karte',
         'branches' => [
             ['badge' => 'Mit Personal · nonstop', 'title' => 'Mezná (Vysočina)', 'text' => 'Persönliche Übergabe zur Zeit deiner Wahl, komplette Ausrüstung inklusive, Begrüßungskaffee und Lieferung an deine Adresse.', 'img' => '/gfx/provozovna-1.jpg', 'href' => '/pobocky/mezna', 'book_href' => '/rezervace?pobocka=11111111-1111-1111-1111-111111111111', 'times' => ['90 Min. von Prag']],
             ['badge' => 'Selbstbedienung · 24/7', 'title' => 'Velké Němčice (Brno)', 'text' => 'Abholung und Rückgabe jederzeit, 100 % nonstop, per Code aus der App. Umkleide mit Ausrüstung und kostenloser Parkplatz.', 'img' => '/gfx/pobocky/velke-nemcice/vydejni-box-640.webp', 'href' => '/pobocky/velke-nemcice', 'book_href' => '/rezervace?pobocka=22222222-2222-2222-2222-222222222222', 'times' => ['30 Min. von Brno', '35 Min. vom Flughafen Brno', '1 Std. 40 Min. von Wien']],

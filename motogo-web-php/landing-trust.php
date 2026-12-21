@@ -165,7 +165,7 @@ function renderLpHighlights($title, $titleKey, $items, $keyBase) {
     return '<section class="lp-hls"' . $aria . '><div class="container"><div class="lp-hls-card">' . $h2 . '<ul class="lp-hls-grid">' . $html . '</ul></div></div></section>';
 }
 
-/** Dvě pobočky s fotkou a dojezdem. $items [{badge,title,text,img,href,book_href,times[]}] */
+/** Pobočky s fotkou a dojezdem (+ odkaz na mapu všech poboček). $items [{badge,title,text,img,href,book_href,times[]}] */
 function renderLpBranches($title, $titleKey, $items, $keyBase, $T) {
     $html = '';
     foreach ((array)$items as $i => $b) {
@@ -182,7 +182,10 @@ function renderLpBranches($title, $titleKey, $items, $keyBase, $T) {
     }
     if ($html === '') return '';
     [$h2, $aria] = lpH2('lp-br-h', $title, $titleKey);
-    return '<section class="lp-brs"' . $aria . '><div class="container">' . $h2 . '<ul class="lp-brs-grid">' . $html . '</ul></div></section>';
+    // Odkaz na mapu všech poboček (/pobocky) — nadpis i odkaz bez počtu, ať se nemusí měnit s každou novou pobočkou
+    $map = lpPlain($T['branches_map'] ?? '') !== ''
+        ? '<p class="lp-brs-map"><a class="lp-br-more" href="' . he(function_exists('i18nLocalizePath') ? i18nLocalizePath('/pobocky') : '/pobocky') . '#brm-h">' . he(lpPlain($T['branches_map'])) . lpIcon('arrow') . '</a></p>' : '';
+    return '<section class="lp-brs"' . $aria . '><div class="container">' . $h2 . '<ul class="lp-brs-grid">' . $html . '</ul>' . $map . '</div></section>';
 }
 
 /**

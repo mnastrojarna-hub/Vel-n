@@ -12,8 +12,8 @@
 function pobockyDefaults() {
     return [
     'seo' => [
-        'title' => 'Pobočky | MotoGo24 – půjčovna motorek Pelhřimov a Brno',
-        'description' => 'Pobočky půjčovny motorek MotoGo24: obslužná pobočka Mezná u Pelhřimova (Vysočina) a samoobslužná pobočka Velké Němčice u Brna — převzetí motorky nonstop.',
+        'title' => 'Pobočky půjčovny motorek v Česku – mapa a recenze',
+        'description' => 'Mapa poboček MotoGo24: Mezná u Pelhřimova s osobním předáním a Velké Němčice u Brna samoobslužně 24/7. Hodnocení, navigace a rezervace na jednom místě.',
         'keywords' => 'pobočky MotoGo24, půjčovna motorek Pelhřimov, půjčovna motorek Brno, samoobslužná půjčovna motorek, Velké Němčice, Mezná',
     ],
     'h1' => 'Pobočky MotoGo24',

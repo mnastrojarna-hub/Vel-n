@@ -132,6 +132,7 @@ a.lp-rbadge:hover{box-shadow:0 0 0 2px #37cf63,0 6px 14px -10px rgba(26,46,34,.5
 .lp-br-cta .lp-btn{flex:1 1 auto;min-height:48px}
 .lp-br-more{display:inline-flex;align-items:center;gap:.3rem;color:#1a2e22;font-weight:800;font-size:.86rem;text-decoration:none}
 .lp-br-more .lp-ico{width:16px;height:16px}
+.lp-brs-map{margin:1rem 0 0;text-align:center}
 .lp-br :focus-visible{outline:3px solid #37cf63;outline-offset:3px}
 @media(min-width:769px){.lp-brs-grid{grid-template-columns:1fr 1fr;gap:1.2rem}.lp-br-cta .lp-btn{flex:0 0 auto;padding:.7rem 1.4rem}}
 

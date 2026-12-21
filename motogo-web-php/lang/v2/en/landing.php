@@ -125,9 +125,10 @@ return ['pages' => ['landing' => [
             ['kind' => 'app', 'title' => 'All in the app', 'text' => 'Your booking and changes, documents, branch codes and SOS on the road, all in one place.', 'stores' => true],
             ['kind' => 'loyalty', 'title' => 'Loyalty programme', 'text' => 'Every ride moves you up a rank: up to 20% off and, from rank 3, passenger gear and boots free.'],
         ],
-        'branches_title' => 'Two branches: pick yours',
+        'branches_title' => 'Our branches: pick yours',
         'branch_book' => 'Select',
         'branch_more' => 'Branch details',
+        'branches_map' => 'All branches on the map',
         'branches' => [
             ['badge' => 'Staffed · 24/7', 'title' => 'Mezná (Vysočina)', 'text' => 'Personal handover at the time you choose, full gear included, a welcome coffee and delivery to your address.', 'img' => '/gfx/provozovna-1.jpg', 'href' => '/pobocky/mezna', 'book_href' => '/rezervace?pobocka=11111111-1111-1111-1111-111111111111', 'times' => ['90 min from Prague']],
             ['badge' => 'Self-service · 24/7', 'title' => 'Velké Němčice (Brno)', 'text' => 'Pick-up and return any time, 100% nonstop, with an app code. Locker room with gear and free parking.', 'img' => '/gfx/pobocky/velke-nemcice/vydejni-box-640.webp', 'href' => '/pobocky/velke-nemcice', 'book_href' => '/rezervace?pobocka=22222222-2222-2222-2222-222222222222', 'times' => ['30 min from Brno', '35 min from Brno airport', '1 h 40 min from Vienna']],

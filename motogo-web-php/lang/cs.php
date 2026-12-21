@@ -368,7 +368,7 @@ return [
     'seo.org.description' => 'Půjčovna motorek MotoGo24 – motopůjčovna bez kauce se dvěma pobočkami (Mezná u Pelhřimova a Velké Němčice u Brna) a s přistavením motorky po celém Česku. Cestovní, naked, supermoto, choppery, skútry i dětské motorky, výbava pro řidiče v ceně.',
     'seo.org.slogan' => 'Půjč si motorku bez kauce. Nonstop. Online.',
     'seo.service.description' => 'Motopůjčovna se dvěma pobočkami – Mezná u Pelhřimova a Velké Němčice u Brna. Krátkodobý i dlouhodobý pronájem motocyklů v Česku. Cestovní, naked, supermoto, choppery, skútry i dětské motorky. Bez kauce, motorkářská výbava v ceně, online rezervace s platbou kartou, nonstop dostupnost převzetí. Možnost přistavení mimo pobočku, sjezd do EU povolen, zelená karta v ceně.',
-    'seo.home.description' => 'Půjč si motorku bez kauce a s výbavou pro řidiče v ceně. Motopůjčovna MotoGo24: pobočky Mezná u Pelhřimova a Velké Němčice u Brna, přistavení po celé ČR.',
+    'seo.home.description' => 'Půjčovna motorek bez kauce, s neomezenými km a výbavou pro řidiče v ceně. Provoz 24/7, odbavení i platba online, 100% smluvní krytí škod.',
     'seo.home.keywords' => 'motopůjčovna, motopůjčovna Česko, motopůjčovna Pelhřimov, půjčovna motorek, půjčovna motorek Česko, půjčit motorku, pronájem motorky, půjčovna motocyklů, motorka bez kauce, nonstop motopůjčovna, online rezervace motorky, cestovní motorky, naked motorky, supermoto, enduro, dětské motorky, motorka na víkend, motorkářská výbava v ceně, dárkový poukaz na motorku, motocyklové trasy Česko, MotoGo24',
 
     // ===== Potvrzení =====

@@ -15,9 +15,11 @@ $defaults = [
     'seo' => [
         // SEO 2026-11-28 (data Search Console): úvodní stránka = JEDINÁ celostátní stránka pro „půjčovna motorek“
         // i „motopůjčovna“ — bez zúžení na kraj (to patří /motopujcovna-vysocina a /motopujcovna-brno).
-        // Znění = Velín (cms_variables web.home.*, migrace 20261128g). Po nasazení 8–12 týdnů NEMĚNIT.
-        'title' => 'Půjčovna motorek bez kauce | Motopůjčovna MotoGo24',
-        'description' => 'Půjč si motorku bez kauce a s výbavou pro řidiče v ceně. Motopůjčovna MotoGo24: pobočky Mezná u Pelhřimova a Velké Němčice u Brna, přistavení po celé ČR.',
+        // Znění = Velín (cms_variables web.home.*, migrace 20261128g → 20261221b: titulek bez značky
+        // + neomezené km, popisek s výhodami — rozhodnutí majitele 2026-12-21). Značku MotoGo24 Google ukazuje
+        // nad výsledkem sám (WebSite JSON-LD), do titulku ji nedávat.
+        'title' => 'Půjčovna motorek a motopůjčovna bez kauce, neomezené km',
+        'description' => 'Půjčovna motorek bez kauce, s neomezenými km a výbavou pro řidiče v ceně. Provoz 24/7, odbavení i platba online, 100% smluvní krytí škod.',
         'keywords' => 'půjčovna motorek, motopůjčovna, půjčovna motorek bez kauce, pronájem motorek, půjčení motorky, půjčovna motocyklů, online rezervace motorky',
         // og_image necháme na default v renderPage() — ten použije aktuální doménu
         'og_image' => null,
