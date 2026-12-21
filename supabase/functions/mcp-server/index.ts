@@ -25,6 +25,8 @@
 
 import { SUPPORT_HOURS_EN } from '../_shared/agent-knowledge/contact-hours.ts'
 import { withTitles } from './titles.ts'
+// Verze a datum nasazení serveru (pro audity) — měnit spolu s každou úpravou nástrojů.
+const SERVER_RELEASED = '2026-12-21'
 import { subscriptionFaq } from '../_shared/subscription/public-info.ts'
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -504,7 +506,8 @@ serve(async (req) => {
   if (req.method === 'GET') {
     return new Response(JSON.stringify({
       name: 'motogo24-mcp',
-      version: '1.4.0',
+      version: '1.4.1',
+      released: SERVER_RELEASED,
       description: 'MotoGo24 motorcycle rental MCP server (Streamable HTTP, POST). Read-only: catalog, availability, quotes, booking link, gear rental, routes and places.',
       protocolVersion: '2025-06-18',
       capabilities: {
@@ -553,7 +556,7 @@ serve(async (req) => {
         result = {
           protocolVersion: negotiateVersion((params as Record<string, unknown>)?.protocolVersion),
           serverInfo: {
-            name: 'motogo24-mcp', title: 'MotoGo24 — půjčovna motorek / motorcycle rental Czechia', version: '1.4.0',
+            name: 'motogo24-mcp', title: 'MotoGo24 — půjčovna motorek / motorcycle rental Czechia', version: '1.4.1',
             websiteUrl: 'https://www.motogo24.cz',
             // Ikona serveru (MCP 2025-11-25 Implementation.icons) — klienti, které ji čtou, ukážou logo MotoGo24.
             icons: [
