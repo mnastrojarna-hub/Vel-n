@@ -23,17 +23,18 @@ function webShopVisible() {
     return $v;
 }
 
-/** Podmenu Pobočky: přehled, obě pobočky, SEO stránky (ty jen v češtině — jinde neexistují). */
+/** Podmenu Pobočky: přehled + česky SEO stránky poboček (Brno a jižní Morava, Vysočina — konkrétní
+ *  pobočka je na nich i na přehledu s mapou; majitel 2026-12-21: bez duplicit „Mezná / Velké Němčice“),
+ *  v ostatních jazycích SEO stránky neexistují → obě pobočky. */
 function menuBranchChildren() {
-    $items = [
-        ['label' => tc('menu.branchesAll'), 'route' => '/pobocky'],
-        ['label' => tc('menu.branchMezna'), 'route' => '/pobocky/mezna'],
-        ['label' => tc('menu.branchNemcice'), 'route' => '/pobocky/velke-nemcice'],
-    ];
+    $items = [['label' => tc('menu.branchesAll'), 'route' => '/pobocky']];
     if ((function_exists('i18nDetectLanguage') ? i18nDetectLanguage() : 'cs') === 'cs') {
         require_once __DIR__ . '/data/seo-pobocky.php';
         // 'footer' => i v patičce (odkaz z každé stránky = silnější signál pro vyhledávače)
         foreach (seoPobockyPages() as $p) $items[] = ['label' => $p['menu'], 'route' => $p['path'], 'footer' => true];
+    } else {
+        $items[] = ['label' => tc('menu.branchMezna'), 'route' => '/pobocky/mezna'];
+        $items[] = ['label' => tc('menu.branchNemcice'), 'route' => '/pobocky/velke-nemcice'];
     }
     return $items;
 }

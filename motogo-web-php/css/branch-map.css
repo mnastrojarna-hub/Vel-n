@@ -1,43 +1,81 @@
-/* ===== MotoGo24 — mapa poboček v Česku (/pobocky, data/branch-map.php + js/branch-map.js) ===== */
-.brm{padding:2.2rem 0 1rem}
-.brm h2{margin:0 0 .5rem}
-.brm-intro{max-width:52rem;margin:0 0 1.1rem;color:#2c4437}
+/* ===== MotoGo24 — mapa poboček v Česku (/pobocky + SEO stránky poboček; data/branch-map.php + js/branch-map.js) =====
+   Tmavý panel ve stylu karet poboček (css/landing-branch-list.css .pb-card--dark), dlaždice Mapy.com. */
+.brm{padding:2rem 0 1rem}
+.brm-card{position:relative;padding:1.4rem 1.1rem 1.2rem;border-radius:26px;background:radial-gradient(120% 90% at 100% 0,#24563b,#0e2a1c 55%,#0a1f14);border:1px solid #2a5a3e;box-shadow:0 22px 48px -24px rgba(10,31,20,.75);color:#e8f5ee}
+.brm-card :focus-visible{outline:2px solid #74fb71;outline-offset:2px}
+.brm h2{margin:0 0 .45rem;color:#fff;font-size:clamp(1.35rem,2.6vw,1.9rem);line-height:1.2}
+.brm-intro{max-width:54rem;margin:0 0 1.1rem;color:#cfe7da;line-height:1.55}
 .brm-grid{display:grid;gap:1rem}
-.brm-map{height:360px;border-radius:20px;overflow:hidden;background:#e6f2ed;border:1px solid #d4e8e0;box-shadow:0 14px 34px -18px rgba(26,46,34,.45);z-index:0}
+.brm-map{height:380px;border-radius:20px;overflow:hidden;background:#dfe9e3;border:1px solid rgba(116,251,113,.28);box-shadow:0 0 0 4px rgba(116,251,113,.06);z-index:0}
 .brm-side{display:flex;flex-direction:column;gap:.75rem;min-width:0}
-.brm-tools{display:flex;flex-direction:column;gap:.5rem}
-.brm-search{width:100%;box-sizing:border-box;padding:.7rem .9rem;border:1px solid #cfe3da;border-radius:12px;font:inherit;background:#fff}
-.brm-near{align-self:flex-start;padding:.6rem .95rem;border:0;border-radius:999px;background:#1a2e22;color:#74fb71;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
-.brm-near:hover{background:#0d6e0d;color:#fff}
-.brm-msg{margin:0;font-size:.85rem;color:#8a3b12}
+.brm-tools{display:flex;flex-direction:column;gap:.55rem}
+.brm-search{width:100%;box-sizing:border-box;padding:.75rem .95rem;border:1px solid rgba(116,251,113,.3);border-radius:14px;font:inherit;background:rgba(255,255,255,.06);color:#fff}
+.brm-search::placeholder{color:#9fc2ae}
+.brm-search:focus{outline:none;border-color:#74fb71;background:rgba(255,255,255,.1)}
+.brm-near{display:inline-flex;align-items:center;gap:.45rem;align-self:flex-start;padding:.62rem 1.05rem;border:0;border-radius:999px;background:linear-gradient(135deg,#8dff8a,#5fe85c);color:#0a1f14;font:inherit;font-weight:800;font-size:.9rem;cursor:pointer;box-shadow:0 8px 20px -10px rgba(116,251,113,.8);transition:transform .2s}
+.brm-near:hover{transform:translateY(-1px)}
+.brm-msg{margin:0;font-size:.85rem;color:#ffcf8a}
 .brm-msg:empty{display:none}
-.brm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.6rem}
-.brm-item{display:flex;flex-direction:column;gap:.25rem;padding:.85rem 1rem;border:1px solid #d4e8e0;border-radius:16px;background:#fff;transition:border-color .2s,box-shadow .2s}
-.brm-item.is-active{border-color:#0d6e0d;box-shadow:0 0 0 2px rgba(13,110,13,.18)}
-.brm-name{all:unset;cursor:pointer;font-weight:800;font-size:1.05rem;color:#1a2e22}
-.brm-name:hover,.brm-name:focus-visible{color:#0d6e0d;text-decoration:underline}
-.brm-rate{font-size:.88rem;color:#2c4437}
-.brm-rate b{color:#1a2e22}
-.brm-stars{color:#f5a623;letter-spacing:1px}
-.brm-new{align-self:flex-start;padding:.12rem .55rem;border-radius:999px;background:#74fb71;color:#1a2e22;font-size:.78rem;font-weight:800}
-.brm-type,.brm-addr{font-size:.85rem;color:#4a6b5a}
-.brm-dist{font-size:.82rem;font-weight:700;color:#0d6e0d}
-.brm-links{display:flex;flex-wrap:wrap;gap:.35rem .8rem;margin-top:.25rem;font-size:.86rem;font-weight:700}
-.brm-links a{color:#0d6e0d}
-.brm-links .brm-book{color:#1a2e22;background:#74fb71;padding:.15rem .6rem;border-radius:999px}
+.brm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.65rem}
+.brm-item{display:flex;flex-direction:column;gap:.4rem;padding:.95rem 1rem;border:1px solid rgba(116,251,113,.18);border-radius:18px;background:rgba(255,255,255,.05);transition:border-color .2s,background .2s,box-shadow .2s}
+.brm-item:hover{background:rgba(255,255,255,.08)}
+.brm-item.is-active{border-color:#74fb71;background:rgba(116,251,113,.1);box-shadow:0 0 0 1px #74fb71,0 12px 26px -16px rgba(116,251,113,.6)}
+.brm-item[hidden]{display:none}
+.brm-svg{flex:none;width:18px;height:18px}
+.brm-head{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+.brm-ico{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;background:rgba(116,251,113,.14);color:#74fb71}
+.brm-name{all:unset;cursor:pointer;font-weight:800;font-size:1.1rem;color:#fff}
+.brm-name:hover,.brm-name:focus-visible{color:#74fb71;text-decoration:underline}
+.brm-new{display:inline-flex;align-items:center;gap:.3rem;margin-left:auto;padding:.28rem .7rem .28rem .55rem;border-radius:999px;background:linear-gradient(135deg,#8dff8a,#5fe85c);color:#0a1f14;font-size:.78rem;font-weight:800;letter-spacing:.02em;text-transform:uppercase;box-shadow:0 0 0 0 rgba(116,251,113,.6);animation:brm-glow 2.4s ease-out infinite}
+.brm-new .brm-svg{width:15px;height:15px}
+@keyframes brm-glow{0%{box-shadow:0 0 0 0 rgba(116,251,113,.55)}70%,100%{box-shadow:0 0 0 10px rgba(116,251,113,0)}}
+.brm-rate{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .55rem;padding:.5rem .7rem;border-radius:14px;background:rgba(255,201,60,.1);border:1px solid rgba(255,201,60,.28)}
+.brm-score{font-size:1.45rem;line-height:1;font-weight:900;color:#fff}
+.brm-stars{position:relative;display:inline-block;font-size:1.15rem;line-height:1;letter-spacing:2px;color:rgba(255,255,255,.22)}
+.brm-stars i{position:absolute;left:0;top:0;width:var(--r,100%);overflow:hidden;white-space:nowrap;font-style:normal;color:#ffc93c}
+.brm-cnt{font-size:.86rem;font-weight:700;color:#ffe199}
+.brm a.brm-cnt{text-decoration:underline;text-underline-offset:2px;color:#ffe199}
+.brm a.brm-cnt:hover{color:#fff}
+.brm-type{display:flex;align-items:center;gap:.4rem;font-size:.86rem;font-weight:600;color:#a8ff9f}
+.brm-addr{font-size:.86rem;color:#cfe7da}
+.brm-dist{font-size:.84rem;font-weight:800;color:#74fb71}
+.brm-links{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.2rem;font-size:.84rem;font-weight:700}
+.brm .brm-links a{display:inline-flex;align-items:center;gap:.3rem;padding:.35rem .75rem;border-radius:999px;border:1px solid rgba(116,251,113,.45);color:#fff;text-decoration:none}
+.brm .brm-links a:hover{background:rgba(116,251,113,.16)}
+.brm-links .brm-svg{width:15px;height:15px}
+.brm .brm-links .brm-book{border-color:transparent;background:linear-gradient(135deg,#8dff8a,#5fe85c);color:#0a1f14}
+.brm .brm-links .brm-book:hover{background:#74fb71}
+/* značky na mapě */
 .brm-pin{background:none;border:0}
-.brm-pin span{display:block;width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#0d6e0d;border:3px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.35);box-sizing:border-box;position:relative}
-.brm-pin span::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#74fb71}
+.brm-pin span{display:block;width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#0d6e0d;border:3px solid #fff;box-shadow:0 5px 12px rgba(0,0,0,.4);box-sizing:border-box;position:relative;transition:transform .2s}
+.brm-pin span::after{content:"";position:absolute;inset:8px;border-radius:50%;background:#74fb71}
 .brm-pin--self span{background:#1a2e22}
-.brm-pop{display:flex;flex-direction:column;gap:.2rem;font-family:inherit}
-.brm-pop strong{font-size:1rem;color:#1a2e22}
+.brm-pin--on span{transform:rotate(-45deg) scale(1.22);background:#74fb71}
+.brm-pin--on span::after{background:#0a1f14}
+.brm .brm-label{padding:.15rem .5rem;border:0;border-radius:8px;background:#0e2a1c;color:#fff;font-weight:700;font-size:.78rem;box-shadow:0 4px 10px rgba(0,0,0,.3)}
+.brm .brm-label::before{display:none}
+.brm-mapy{display:block;line-height:0;margin:0 0 4px 4px!important}
+.brm-mapy img{width:90px;height:auto}
+/* bublina na mapě (obsah = položka seznamu) */
+.brm .brm-popup .leaflet-popup-content-wrapper,.brm .brm-popup .leaflet-popup-tip{background:#0e2a1c;color:#e8f5ee;box-shadow:0 14px 30px rgba(0,0,0,.4)}
+.brm .brm-popup .leaflet-popup-content-wrapper{border-radius:18px;border:1px solid rgba(116,251,113,.3)}
+.brm .brm-popup .leaflet-popup-content{margin:.85rem 1rem;font-size:.9rem;line-height:1.35}
+.brm .brm-popup a.leaflet-popup-close-button{color:#cfe7da}
+.brm-pop{display:flex;flex-direction:column;gap:.4rem;font-family:inherit}
+.brm-pop strong{font-size:1.05rem;color:#fff}
 .brm-pop .brm-dist[hidden]{display:none}
-.brm .leaflet-popup-content a{color:#0d6e0d}
-.brm .leaflet-popup-content a.brm-book{color:#1a2e22}
-.brm .leaflet-popup-content{margin:.8rem 1rem;font-size:.9rem;line-height:1.35}
+.brm-pop .brm-ico{width:28px;height:28px}
+.brm-pop .brm-new{animation:none}
+@media (prefers-reduced-motion:reduce){.brm-new{animation:none}}
 @media (min-width:900px){
+  .brm-card{padding:1.9rem 1.8rem 1.7rem}
   .brm-grid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
-  .brm-map{height:520px}
-  .brm-side{max-height:520px}
-  .brm-list{overflow:auto;padding-right:.2rem}
+  .brm-map{height:540px}
+  .brm-side{max-height:540px}
+  .brm-list{overflow:auto;padding-right:.25rem}
+}
+@media (max-width:599px){
+  .brm-map{height:430px}
+  .brm-pop .brm-type,.brm-pop .brm-addr,.brm-pop .brm-links a:not(.brm-book){display:none}
+  .brm .brm-popup .leaflet-popup-content{margin:.7rem .85rem}
 }

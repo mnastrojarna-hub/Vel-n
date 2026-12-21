@@ -1,7 +1,9 @@
 /* ===== MotoGo24 — interaktivní mapa poboček (/pobocky, data/branch-map.php) =====
    Leaflet se načte až při doscrollování k mapě. Seznam poboček vedle mapy funguje i bez
    JS (odkazy); s JS: klik na pobočku = přiblížení na mapě, hledání podle názvu/adresy,
-   „Najít nejbližší“ (poloha prohlížeče jen lokálně, nikam se neodesílá). */
+   „Najít nejbližší“ (poloha prohlížeče jen lokálně, nikam se neodesílá).
+   Dlaždice Mapy.com (na retině 256@2x) + povinné logo Mapy.com; cfg.f = pobočka, na kterou
+   se mapa na SEO stránce pobočky rovnou přiblíží a otevře její bublinu. */
 (function () {
   var box = document.getElementById('brm-map'), dataEl = document.getElementById('brm-data');
   if (!box || !dataEl) return;
@@ -13,27 +15,39 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   function popup(i) {
-    var li = items[i];
+    var li = list ? list.querySelector('.brm-item[data-i="' + i + '"]') : null;
     return '<div class="brm-pop">' + (li ? li.innerHTML.replace(/<button[^>]*>(.*?)<\/button>/, '<strong>$1</strong>') : esc(B[i].name)) + '</div>';
+  }
+
+  function pin(i, on) {
+    var b = B[i];
+    return window.L.divIcon({ className: 'brm-pin' + (b.self ? ' brm-pin--self' : '') + (on ? ' brm-pin--on' : ''), html: '<span></span>', iconSize: [34, 44], iconAnchor: [17, 44], popupAnchor: [0, -40] });
   }
 
   function init() {
     if (map || !window.L) return;
-    var L = window.L;
+    var L = window.L, hd = (window.devicePixelRatio || 1) > 1;
     map = L.map(box, { scrollWheelZoom: false, zoomSnap: 0.5, minZoom: 6, maxBounds: [[47.6, 10.8], [52.0, 20.2]] });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+    L.tileLayer('https://api.mapy.com/v1/maptiles/basic/' + (hd ? '256@2x' : '256') + '/{z}/{x}/{y}?apikey=' + encodeURIComponent(cfg.k || ''), {
+      maxZoom: 19, attribution: '<a href="https://api.mapy.com/copyright" target="_blank" rel="noopener">&copy; Seznam.cz a.s. a další</a>'
     }).addTo(map);
+    var Logo = L.Control.extend({ options: { position: 'bottomleft' }, onAdd: function () {
+      var a = L.DomUtil.create('a', 'brm-mapy'); a.href = 'https://mapy.com/'; a.target = '_blank'; a.rel = 'noopener';
+      a.innerHTML = '<img src="https://api.mapy.com/img/api/logo.svg" alt="Mapy.com" width="90" height="24">';
+      L.DomEvent.disableClickPropagation(a); return a;
+    } });
+    new Logo().addTo(map);
     map.fitBounds([[48.55, 12.09], [51.06, 18.86]]);
     box.addEventListener('click', function () { map.scrollWheelZoom.enable(); });
     box.addEventListener('mouseleave', function () { map.scrollWheelZoom.disable(); });
     B.forEach(function (b, i) {
-      var icon = L.divIcon({ className: 'brm-pin' + (b.self ? ' brm-pin--self' : ''), html: '<span></span>', iconSize: [30, 40], iconAnchor: [15, 40], popupAnchor: [0, -36] });
-      var m = L.marker([b.lat, b.lng], { icon: icon, title: b.name, alt: b.name }).addTo(map).bindPopup(popup(i), { maxWidth: 280, autoPanPadding: [16, 16] });
-      m.bindTooltip(b.name, { direction: 'top', offset: [0, -38] });
+      var m = L.marker([b.lat, b.lng], { icon: pin(i, i === cfg.f), title: b.name, alt: b.name, riseOnHover: true }).addTo(map)
+        .bindPopup(popup(i), { maxWidth: 290, autoPanPadding: [16, 16], className: 'brm-popup' });
+      m.bindTooltip(b.name, { permanent: true, direction: 'bottom', offset: [0, 2], className: 'brm-label' });
       m.on('click', function () { mark(i); });
       marks.push(m);
     });
+    if (cfg.f >= 0 && B[cfg.f]) show(cfg.f, 10, 0);
   }
 
   function load() {
@@ -43,17 +57,19 @@
   }
 
   function mark(i) {
-    for (var k = 0; k < items.length; k++) items[k].classList.toggle('is-active', k === i);
+    for (var k = 0; k < items.length; k++) items[k].classList.toggle('is-active', +items[k].getAttribute('data-i') === i);
+    for (var m = 0; m < marks.length; m++) marks[m].setIcon(pin(m, m === i));
   }
 
-  function show(i) {
+  function show(i, z, dur) {
     mark(i);
-    if (!map) { load(); return; }
+    if (!map) { cfg.f = i; load(); return; }
+    z = z || 13;
     map.closePopup();
     map.once('moveend', function () { marks[i].openPopup(); });
     // střed mapy pod značkou, aby se nad ní vešla bublina s pobočkou
-    var c = map.unproject(map.project([B[i].lat, B[i].lng], 12).subtract([0, 110]), 12);
-    map.flyTo(c, 12, { duration: 0.8 });
+    var c = map.unproject(map.project([B[i].lat, B[i].lng], z).subtract([0, 120]), z);
+    if (dur === 0) map.setView(c, z, { animate: false }); else map.flyTo(c, z, { duration: 0.8 });
   }
 
   for (var k = 0; k < items.length; k++) (function (i) {

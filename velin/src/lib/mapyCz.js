@@ -163,7 +163,7 @@ export function mapyNavigateUrl(lat, lng) {
 // Mezna 9, 393 01 (obec ~9 km jizne od Pelhrimova).
 // Pozn.: drivejsi 49.4147, 15.2953 mirila k Proseci pod Kremesnikem (~10 km),
 // kvuli cemu se pristaveni/odvoz pocital z chybneho bodu.
-export const BRANCH_DEFAULT = { lat: 49.3464, lng: 15.2119 }
+export const BRANCH_DEFAULT = { lat: 49.3472804, lng: 15.2106288 } // Mezná 9 (adresní bod RÚIAN / Mapy.com, 2026-12-21)
 
 export async function routeKmFromBranch(lat, lng, branch = BRANCH_DEFAULT) {
   const r = await routeKm({

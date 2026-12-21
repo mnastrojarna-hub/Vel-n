@@ -131,6 +131,18 @@ $schema = "\n  <script type=\"application/ld+json\">\n  " . json_encode(['@conte
 require_once __DIR__ . '/../landing-info.php';
 [$content, $lpiMeta] = lpInfoPage($content, $key, $sb);
 
+// Mapa s vyznačenou pobočkou (majitel 2026-12-21) — stejná komponenta jako na /pobocky,
+// přiblížená na tuto pobočku; vkládá se před postup (jinak před recenze, jinak na konec obsahu).
+require_once __DIR__ . '/../data/branch-map.php';
+$brMap = renderBranchMap($sb, ['focus' => $branchId, 'container' => empty($lpiMeta)]); // v2 obsah už je v .container
+if ($brMap !== '') {
+    $at = false;
+    foreach (['<section class="lp-steps', '<section class="lp-reviews', '</main>'] as $mark) if (($at = strpos($content, $mark)) !== false) break;
+    $content = $at !== false ? substr_replace($content, $brMap, $at, 0) : $content . $brMap;
+    $lpiMeta['styles'][] = '/css/branch-map.css';
+    $lpiMeta['scripts'][] = '/js/branch-map.js';
+}
+
 renderPage(strip_tags((string)$C['seo']['title']), $content, $P['path'], $lpiMeta + [
     'description' => strip_tags((string)$C['seo']['description']),
     'keywords' => strip_tags((string)$C['seo']['keywords']),

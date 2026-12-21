@@ -5,9 +5,10 @@
 // z data/reviews.php; pobočka s méně než 8 recenzemi = „Nově otevřená“ (BRM_MIN_REVIEWS).
 // Odkazy: detail /pobocky/<slug> (data/pobocky.php), SEO stránka pobočky (jen česky,
 // data/seo-pobocky.php), rezervace s předvybranou pobočkou, navigace Google Maps.
-// Mapa = Leaflet 1.9.4 z vlastního serveru (js/vendor/leaflet-1.9.4) + dlaždice
-// OpenStreetMap; načítá se až při doscrollování (js/branch-map.js). Bez JS zůstane
-// seznam poboček (SEO + přístupnost).
+// Mapa = Leaflet 1.9.4 z vlastního serveru (js/vendor/leaflet-1.9.4) + dlaždice Mapy.com
+// (od 2026-12-21, dřív OpenStreetMap); načítá se až při doscrollování (js/branch-map.js).
+// Bez JS zůstane seznam poboček (SEO + přístupnost). Stejná mapa s přiblížením na jednu
+// pobočku je i na SEO stránkách poboček (pages/seo-pobocka.php, $opt['focus']).
 
 require_once __DIR__ . '/reviews.php';
 require_once __DIR__ . '/pobocky.php';
@@ -17,6 +18,10 @@ require_once __DIR__ . '/seo-pobocky.php';
 // 2026-12-21); méně = štítek „Nově otevřená“.
 const BRM_MIN_REVIEWS = 8;
 
+// Veřejný klíč Mapy.com (dlaždice) — stejný, jaký už web používá v rezervaci
+// (js/pages-rezervace-pricing.js MG.MAPY_CZ_KEY); klíč je omezený na domény webu.
+const BRM_MAPY_KEY = 'whg1ilj203oYhmsqkBHVtUqpk-tYr0E-HFTx4lGdue0';
+
 /** Texty mapy v jazyce stránky. */
 function brMapTexts($lang) {
     $T = [
@@ -24,12 +29,14 @@ function brMapTexts($lang) {
             'new' => 'Nově otevřená', 'staffed' => 'Obslužná pobočka · osobní předání nonstop', 'self' => 'Samoobslužná pobočka · 24/7 s kódy',
             'detail' => 'Detail pobočky', 'book' => 'Rezervovat zde', 'nav' => 'Navigovat', 'seo' => 'Okolí pobočky', 'nearest' => 'Najít nejbližší pobočku',
             'search' => 'Hledat pobočku nebo město', 'away' => '{km} km od tebe', 'geo_err' => 'Polohu se nepodařilo zjistit. Vyber pobočku na mapě.',
-            'google' => 'na Google', 'map_label' => 'Interaktivní mapa poboček MotoGo24', 'none' => 'Žádná pobočka neodpovídá hledání.'],
+            'google' => 'na Google', 'map_label' => 'Interaktivní mapa poboček MotoGo24', 'none' => 'Žádná pobočka neodpovídá hledání.',
+            'focus_title' => 'Pobočka na mapě', 'focus_intro' => 'Pobočku {name} najdeš na adrese {addr}. Přibliž si mapu, naplánuj cestu a rovnou si tu rezervuj motorku. Na mapě vidíš i naše další pobočky.'],
         'en' => ['title' => 'Map of MotoGo24 branches in Czechia', 'intro' => 'All branches of our motorcycle rental on one map. Zoom in, find the nearest branch and book a bike there right away. More branches across Czechia are on the way.',
             'new' => 'Newly opened', 'staffed' => 'Staffed branch · personal handover nonstop', 'self' => 'Self-service branch · 24/7 with access codes',
             'detail' => 'Branch details', 'book' => 'Book here', 'nav' => 'Directions', 'seo' => 'About the area', 'nearest' => 'Find the nearest branch',
             'search' => 'Search branch or town', 'away' => '{km} km from you', 'geo_err' => 'We could not get your location. Pick a branch on the map.',
-            'google' => 'on Google', 'map_label' => 'Interactive map of MotoGo24 branches', 'none' => 'No branch matches your search.'],
+            'google' => 'on Google', 'map_label' => 'Interactive map of MotoGo24 branches', 'none' => 'No branch matches your search.',
+            'focus_title' => 'The branch on the map', 'focus_intro' => 'You will find the {name} branch at {addr}. Zoom in, plan your trip and book a bike here right away. Our other branches are on the map too.'],
         'de' => ['title' => 'Karte der MotoGo24-Filialen in Tschechien', 'intro' => 'Alle Filialen unserer Motorradvermietung auf einer Karte. Hineinzoomen, die nächste Filiale finden und dort direkt ein Motorrad buchen. Weitere Filialen in Tschechien sind in Vorbereitung.',
             'new' => 'Neu eröffnet', 'staffed' => 'Filiale mit Personal · persönliche Übergabe rund um die Uhr', 'self' => 'Self-Service-Filiale · 24/7 mit Zugangscodes',
             'detail' => 'Filialdetails', 'book' => 'Hier buchen', 'nav' => 'Route', 'seo' => 'Die Umgebung', 'nearest' => 'Nächste Filiale finden',
@@ -111,34 +118,68 @@ function brMapBranches($sb, $lang) {
     return $out;
 }
 
-/** HTML sekce s mapou + seznamem (seznam funguje i bez JS). */
-function renderBranchMap($sb) {
+/** Ikony mapy (inline SVG, barva = currentColor). */
+function brMapIcon($n) {
+    $p = [
+        'pin' => '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+        'user' => '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.6 4-5.5 7-5.5s5.8 1.9 7 5.5"/>',
+        'kiosk' => '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M12 17h.01"/>',
+        'spark' => '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
+        'nav' => '<path d="M3 11 21 3l-8 18-2-8-8-2z"/>',
+        'locate' => '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/>',
+    ];
+    return '<svg class="brm-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . ($p[$n] ?? '') . '</svg>';
+}
+
+/**
+ * HTML sekce s mapou + seznamem (seznam funguje i bez JS).
+ * $opt: focus = id pobočky (mapa začne přiblížená na ni, bublina otevřená — SEO stránky poboček),
+ *       container = false (sekce je už uvnitř .container), title / intro = vlastní nadpis a úvod.
+ */
+function renderBranchMap($sb, $opt = []) {
     $lang = function_exists('i18nDetectLanguage') ? i18nDetectLanguage() : 'cs';
     $T = brMapTexts($lang);
     $B = brMapBranches($sb, $lang);
     if (!$B) return '';
+    $focus = -1;
+    foreach ($B as $i => $b) if (!empty($opt['focus']) && $b['id'] === strtolower((string)$opt['focus'])) $focus = $i;
+    $order = array_keys($B);
+    if ($focus >= 0) $order = array_merge([$focus], array_values(array_diff($order, [$focus])));
+    $dec = $lang === 'en' ? '.' : ',';
     $items = '';
-    foreach ($B as $i => $b) {
-        $rate = $b['rating'] !== null
-            ? '<span class="brm-rate"><b>' . he(number_format($b['rating'], 1, $lang === 'en' ? '.' : ',', '')) . '</b> <span class="brm-stars" aria-hidden="true">★★★★★</span> '
-                . he(brMapReviews($b['count'], $lang)) . ' ' . he($T['google']) . '</span>'
-            : '<span class="brm-new">' . he($T['new']) . '</span>';
-        $links = ($b['detail'] ? '<a href="' . he(BASE_URL . $b['detail']) . '">' . he($T['detail']) . '</a>' : '')
-            . '<a class="brm-book" href="' . he(BASE_URL . $b['book']) . '">' . he($T['book']) . '</a>'
+    foreach ($order as $i) {
+        $b = $B[$i];
+        $new = $b['rating'] === null;
+        $rate = '';
+        if (!$new) {
+            $cnt = he(brMapReviews($b['count'], $lang) . ' ' . $T['google']);
+            $rate = '<span class="brm-rate"><b class="brm-score">' . he(number_format($b['rating'], 1, $dec, '')) . '</b>'
+                . '<span class="brm-stars" aria-hidden="true" style="--r:' . round(min(5, max(0, $b['rating'])) * 20) . '%">★★★★★<i>★★★★★</i></span>'
+                . ($b['url'] ? '<a class="brm-cnt" href="' . he($b['url']) . '" target="_blank" rel="noopener">' . $cnt . '</a>' : '<span class="brm-cnt">' . $cnt . '</span>') . '</span>';
+        }
+        $links = '<a class="brm-book" href="' . he(BASE_URL . $b['book']) . '">' . he($T['book']) . '</a>'
+            . ($b['detail'] ? '<a href="' . he(BASE_URL . $b['detail']) . '">' . he($T['detail']) . '</a>' : '')
             . ($b['seo'] ? '<a href="' . he(BASE_URL . $b['seo']) . '">' . he($T['seo']) . '</a>' : '')
-            . '<a href="' . he($b['nav']) . '" target="_blank" rel="noopener">' . he($T['nav']) . '</a>';
-        $items .= '<li class="brm-item" data-i="' . $i . '"><button type="button" class="brm-name">' . he($b['name']) . '</button>'
-            . $rate . '<span class="brm-type">' . he($b['self'] ? $T['self'] : $T['staffed']) . '</span>'
+            . '<a href="' . he($b['nav']) . '" target="_blank" rel="noopener">' . brMapIcon('nav') . he($T['nav']) . '</a>';
+        $items .= '<li class="brm-item' . ($i === $focus ? ' is-active' : '') . ($b['self'] ? ' brm-item--self' : '') . '" data-i="' . $i . '">'
+            . '<span class="brm-head"><span class="brm-ico">' . brMapIcon('pin') . '</span><button type="button" class="brm-name">' . he($b['name']) . '</button>'
+            . ($new ? '<span class="brm-new">' . brMapIcon('spark') . he($T['new']) . '</span>' : '') . '</span>'
+            . $rate . '<span class="brm-type">' . brMapIcon($b['self'] ? 'kiosk' : 'user') . he($b['self'] ? $T['self'] : $T['staffed']) . '</span>'
             . '<span class="brm-addr">' . he($b['addr']) . '</span><span class="brm-dist" hidden></span>'
             . '<span class="brm-links">' . $links . '</span></li>';
     }
-    $cfg = ['b' => $B, 't' => ['away' => $T['away'], 'geo_err' => $T['geo_err'], 'none' => $T['none']], 'lf' => BASE_URL . '/js/vendor/leaflet-1.9.4/'];
-    return '<section class="brm" aria-labelledby="brm-h"><div class="container">'
-        . '<h2 id="brm-h">' . he($T['title']) . '</h2><p class="brm-intro">' . he($T['intro']) . '</p>'
+    $title = $opt['title'] ?? ($focus >= 0 ? ($T['focus_title'] ?? $T['title']) : $T['title']);
+    $intro = $opt['intro'] ?? ($focus >= 0 && isset($T['focus_intro'])
+        ? strtr($T['focus_intro'], ['{name}' => $B[$focus]['name'], '{addr}' => $B[$focus]['addr']]) : $T['intro']);
+    $cfg = ['b' => $B, 'f' => $focus, 't' => ['away' => $T['away'], 'geo_err' => $T['geo_err'], 'none' => $T['none']],
+        'lf' => BASE_URL . '/js/vendor/leaflet-1.9.4/', 'k' => BRM_MAPY_KEY];
+    $wrap = ($opt['container'] ?? true) ? ['<div class="container">', '</div>'] : ['', ''];
+    return '<section class="brm' . ($focus >= 0 ? ' brm--focus' : '') . '" aria-labelledby="brm-h">' . $wrap[0] . '<div class="brm-card">'
+        . '<h2 id="brm-h">' . he($title) . '</h2><p class="brm-intro">' . he($intro) . '</p>'
         . '<div class="brm-grid"><div class="brm-map" id="brm-map" role="region" aria-label="' . he($T['map_label']) . '"></div>'
         . '<div class="brm-side"><div class="brm-tools"><input type="search" class="brm-search" placeholder="' . he($T['search']) . '" aria-label="' . he($T['search']) . '">'
-        . '<button type="button" class="brm-near">📍 ' . he($T['nearest']) . '</button><p class="brm-msg" role="status"></p></div>'
-        . '<ol class="brm-list">' . $items . '</ol></div></div></div>'
+        . '<button type="button" class="brm-near">' . brMapIcon('locate') . he($T['nearest']) . '</button><p class="brm-msg" role="status"></p></div>'
+        . '<ol class="brm-list">' . $items . '</ol></div></div></div>' . $wrap[1]
         . '<script type="application/json" id="brm-data">' . json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . '</script></section>';
 }
 
