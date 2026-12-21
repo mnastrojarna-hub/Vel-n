@@ -18,7 +18,10 @@ header('Content-Type: application/xml; charset=utf-8');
 // Base URL = origin pro doménový default jazyk (.fr → motogo24.fr atd.).
 $primaryLang = i18nSiteDefaultLang();
 $base = i18nOriginForLang($primaryLang);
-$today = date('Y-m-d');
+// lastmod = poslední SKUTEČNÁ změna obsahu (Google: ne datum vygenerování). Statické a regionální
+// stránky: SITEMAP_CONTENT_DATE (posunout při věcné změně jejich textů); neznámé datum = bez lastmod.
+const SITEMAP_CONTENT_DATE = '2026-12-21';
+$today = '';
 $sb = new SupabaseClient();
 
 // Vyrenderuje <xhtml:link rel="alternate"...> pro všechny jazyky pro daný path.
@@ -66,7 +69,7 @@ function sitemapEntry($base, $path, $changefreq, $priority, $lastmod, $alternate
     $loc = i18nUrlForLang(i18nSiteDefaultLang(), $path);
     return '  <url>' . "\n"
          . '    <loc>' . htmlspecialchars($loc) . '</loc>' . "\n"
-         . '    <lastmod>' . $lastmod . '</lastmod>' . "\n"
+         . ($lastmod !== '' ? '    <lastmod>' . $lastmod . '</lastmod>' . "\n" : '')
          . '    <changefreq>' . $changefreq . '</changefreq>' . "\n"
          . '    <priority>' . $priority . '</priority>' . "\n"
          . $alt . $images
@@ -120,14 +123,14 @@ echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
 foreach ($static as $s) {
     // česká doména: /pujcovna-motorek je 301 na úvodní stránku → do sitemapy nepatří
     if ($primaryLang === 'cs' && $s['loc'] === '/pujcovna-motorek') continue;
-    echo sitemapEntry($base, $s['loc'], $s['changefreq'], $s['priority'], $today);
+    echo sitemapEntry($base, $s['loc'], $s['changefreq'], $s['priority'], SITEMAP_CONTENT_DATE);
 }
 
 // SEO stránky poboček (Motopůjčovna Brno / Vysočina) — jen česky, tedy jen v sitemapě
 // české domény a bez hreflang alternativ (/oblasti zrušeny 2026-11-26, vedou 301 sem).
 require_once __DIR__ . '/data/seo-pobocky.php';
 if (i18nSiteDefaultLang() === 'cs') {
-    foreach (seoPobockyPages() as $p) echo sitemapEntry($base, $p['path'], 'monthly', '0.8', $today, false);
+    foreach (seoPobockyPages() as $p) echo sitemapEntry($base, $p['path'], 'monthly', '0.8', SITEMAP_CONTENT_DATE, false);
 }
 
 // Dynamické: motorky z DB — image extension obsahuje image_url + images[]
@@ -135,9 +138,14 @@ $motos = $sb->fetchMotos();
 // Kategorie katalogu podle aktuální flotily (2026-10-11; dřív napevno 4, chyběl chopper/skútry/ostatní)
 require_once __DIR__ . '/pages/katalog-v2-lib.php';
 foreach (KF_CATS as $cat) {
+    $catMod = ''; $hit = false;   // kategorie = nejnovější změna motorky v ní
     foreach ($motos as $m) {
-        if (katalogCategoryMatch($m, $cat)) { echo sitemapEntry($base, '/katalog/' . $cat, 'weekly', '0.8', $today); break; }
+        if (!katalogCategoryMatch($m, $cat)) continue;
+        $hit = true;
+        $u = !empty($m['updated_at']) ? substr($m['updated_at'], 0, 10) : '';
+        if ($u > $catMod) $catMod = $u;
     }
+    if ($hit) echo sitemapEntry($base, '/katalog/' . $cat, 'weekly', '0.8', $catMod);
 }
 foreach ($motos as $m) {
     if (empty($m['id'])) continue;

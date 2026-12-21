@@ -5,6 +5,8 @@
 // (podpora po telefonu denně 8–19), WhatsApp kanál i při vypnutém feature_flags.whatsapp_integration
 // a chyběla samoobslužná pobočka. Vše z cache SupabaseClient (30 min); výpadek DB → bezpečné výchozí.
 
+require_once __DIR__ . '/data/reviews.php'; // slug pobočky + mapový profil (lpReviewBranchSlug, lpReviewsData)
+
 /** ['legalName','email','phone','taxID','vatID'?,'low','high','count','whatsapp','branches'=>[...]] */
 function ldBusinessFacts() {
     static $f = null;
@@ -62,12 +64,21 @@ function ldBusinessJson($siteOrigin) {
     $dep = [];
     foreach ($f['branches'] as $b) {
         if (($b['id'] ?? '') === '11111111-1111-1111-1111-111111111111' || empty($b['name'])) continue;
+        // Stálá identita provozovny (nemění se s jazykem) + vazba na firmu a přímý mapový profil
+        $slug = function_exists('lpReviewBranchSlug') ? lpReviewBranchSlug($b['id'] ?? '') : null;
         $d = ['@type' => 'AutomotiveBusiness', 'name' => (string)$b['name'],
             'address' => array_filter(['@type' => 'PostalAddress', 'streetAddress' => (string)($b['address'] ?? ''), 'addressLocality' => (string)($b['city'] ?? ''),
                 'postalCode' => (string)($b['zip'] ?? ''), 'addressCountry' => 'CZ'], 'strlen'),
             'telephone' => (string)($b['phone'] ?? $f['phone'])];
         if (is_numeric($b['gps_lat'] ?? null) && is_numeric($b['gps_lng'] ?? null)) {
             $d['geo'] = ['@type' => 'GeoCoordinates', 'latitude' => (float)$b['gps_lat'], 'longitude' => (float)$b['gps_lng']];
+        }
+        if ($slug) {
+            $d = ['@id' => 'https://www.motogo24.cz/pobocky/' . $slug . '#branch', 'url' => $siteOrigin . '/pobocky/' . $slug] + $d;
+            $d['parentOrganization'] = ['@id' => $siteOrigin . '/#organization'];
+            foreach ((function_exists('lpReviewsData') ? (array)(lpReviewsData()['aggregates'] ?? []) : []) as $a) {
+                if (is_array($a) && ($a['source'] ?? '') === 'google' && ($a['branch'] ?? '') === $slug && !empty($a['url'])) { $d['hasMap'] = $a['url']; break; }
+            }
         }
         $dep[] = $d;
     }

@@ -649,7 +649,7 @@ function renderPage($title, $content, $currentPath = '/', $meta = []) {
         "keywords": ' . ($lang === 'cs' ? '"půjčovna motorek, motopůjčovna, pronájem motorek, půjčovna motocyklů, půjčení motorky, motorka bez kauce, motopůjčovna Vysočina, motopůjčovna Brno, MotoGo24"' : $ldStr(t('seo.default.keywords') . ', MotoGo24')) . ',
         "address": {"@type":"PostalAddress","streetAddress":"Mezná 9","addressLocality":"Pelhřimov","postalCode":"393 01","addressRegion":"Vysočina","addressCountry":"CZ"},
         "geo": {"@type":"GeoCoordinates","latitude":49.3464,"longitude":15.2119}' . $ld['department'] . ',
-        "hasMap": "https://mapy.cz/zakladni?q=Mezn%C3%A1%209%20Pelh%C5%99imov",
+        "hasMap": "https://www.google.com/maps/place/?q=place_id:ChIJ39gMJ3tkeUYRSZ5i-T6w1_o",
         "openingHoursSpecification": {"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],"opens":"00:00","closes":"23:59"},
         "areaServed": ' . $ldCountries(true) . ',
         "contactPoint": [

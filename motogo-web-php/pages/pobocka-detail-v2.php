@@ -71,10 +71,21 @@ if (isset($defaults['branches'][$pbOi])) {
         '<span class="pb-other-go">' . lpIcon('arrow') . '</span></a></div></section>';
 }
 
+// Hodnocení TÉTO pobočky (jen její souhrny, s datem ověření a odkazem na profil) — audit 2026-12-21
+$pbRevSlug = function_exists('lpReviewBranchSlug') ? lpReviewBranchSlug($branchId) : null;
+$pbRev = '';
+if ($pbRevSlug && function_exists('lpReviewsData') && function_exists('renderLpReviews')) {
+    $pbR = lpReviewsData();
+    $pbR['aggregates'] = array_values(array_filter((array)($pbR['aggregates'] ?? []), function ($a) use ($pbRevSlug) { return is_array($a) && ($a['branch'] ?? '') === $pbRevSlug; }));
+    $pbR['items'] = [];
+    if ($pbR['aggregates']) $pbRev = renderLpReviews($pbR, $TC, $pbRevSlug);
+}
+
 return '<main id="content" class="lp-main lp-main--page pb-main"><div class="container">' . $bc . '</div>' .
     $pbHero .
     ($videoTop ? $pbVideo : '') .
     pbInfoHtml($V, $b, $k) .
+    $pbRev .
     pbGuideHtml($V, $b, $k, $VB['guide'] ?? [], $pbCfg['guide'], $pbGal, $rezHref) .
     pbGearHtml($V, $VB, $b, $k) .
     pbGalleryHtml($pbGal, $b['gallery_title'] ?? '', $k . '.gallery_title', $TC) .

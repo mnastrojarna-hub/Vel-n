@@ -228,19 +228,8 @@ foreach ($images as $img) {
     if ($u && !in_array($u, $schemaImages, true)) $schemaImages[] = $u;
 }
 
-$globalReviews = $sb->fetchPublicReviews(50);
+// Bez aggregateRating: recenze půjčovny nejsou hodnocením produktu e-shopu (audit 2026-12-21).
 $reviewAgg = '';
-if (is_array($globalReviews) && count($globalReviews) >= 3) {
-    $sum = 0; $n = 0;
-    foreach ($globalReviews as $r) {
-        $rt = (int)($r['rating'] ?? 0);
-        if ($rt >= 1 && $rt <= 5) { $sum += $rt; $n++; }
-    }
-    if ($n >= 3) {
-        $avg = round($sum / $n, 2);
-        $reviewAgg = ',"aggregateRating":{"@type":"AggregateRating","ratingValue":' . $avg . ',"bestRating":5,"worstRating":1,"ratingCount":' . $n . ',"reviewCount":' . $n . '}';
-    }
-}
 
 $additionalProps = [];
 if ($colorRaw !== '')  $additionalProps[] = '{"@type":"PropertyValue","name":' . json_encode(t('ld.color'), JSON_UNESCAPED_UNICODE) . ',"value":' . json_encode($colorRaw, JSON_UNESCAPED_UNICODE) . '}';

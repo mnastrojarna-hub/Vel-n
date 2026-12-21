@@ -202,12 +202,18 @@ echo "## Klíčové vlastnosti půjčovny\n\n";
 echo "- **Bez kauce** — žádná blokace peněz na kartě.\n";
 echo "- **Výbava v ceně** — helma, bunda, kalhoty, rukavice pro řidiče.\n";
 echo "- **Nonstop provoz** — obě pobočky 0–24 h: Mezná u Pelhřimova (předání obsluhou v čase z rezervace), Velké Němčice u Brna (100% samoobsluha přístupovým kódem z aplikace nebo e-mailu).\n";
-echo "- **Pojištění v ceně** — povinné ručení; havarijní dle modelu.\n";
+echo "- **Krytí škod** — v ceně je povinné ručení. Při splnění podmínek máš 100% smluvní krytí poškození nebo zničení motocyklu se spoluúčastí 0 Kč (nejde o komerční havarijní pojištění). Krytí se nevztahuje na odcizení, výbavu ani příslušenství; výjimky a povinnosti jsou v čl. 6 a 7 obchodních podmínek: https://www.motogo24.cz/dokumenty/obchodni-podminky\n";
 echo "- **Online rezervace** — web nebo mobilní aplikace (iPhone: App Store, Android: Google Play); platba předem přes Stripe.\n";
 echo "- **Mobilní aplikace** — iOS " . APP_STORE_LIVE_URL . " · Android " . PLAY_STORE_LIVE_URL . "\n";
 echo "- **Přistavení a vrácení mimo provozovnu** — kamkoliv v ČR za příplatek (jen motorky z pobočky Mezná).\n";
 echo "- **Palivo a vrácení** — motorka se předává s tím, co je v nádrži (plnou nádrž neslibujeme); při vrácení tankovat netřeba, jen ať nesvítí kontrolka rezervy; umytou je potřeba ji vrátit jen na samoobslužné pobočce Velké Němčice.\n";
-echo "- **Sjezd do zahraničí** — povolen, zelená karta v ceně.\n";
+echo "- **Sjezd do zahraničí** — na silniční motorce do zemí uvedených v nájemní smlouvě (https://www.motogo24.cz/dokumenty/smlouva-o-pronajmu); zelená karta v ceně, před cestou ověř její platnost.\n";
+// Hodnocení: jeden ověřený souhrn na pobočku a zdroj (data/reviews.php) — počty se nesčítají
+require_once __DIR__ . '/../data/reviews.php';
+foreach ((array)(lpReviewsData()['aggregates'] ?? []) as $ra) {
+    if (!is_array($ra) || ($ra['source'] ?? '') !== 'google' || empty($ra['branch'])) continue;
+    echo "- **Hodnocení Google — " . lpReviewBranchName($ra['branch'], 'cs') . "** — " . number_format((float)$ra['rating'], 1, ',', '') . " z 5, " . (int)$ra['count'] . ((int)$ra['count'] >= 1 && (int)$ra['count'] <= 4 ? " recenze (" : " recenzí (") . lpReviewVerified($ra['verified'] ?? '', 'cs') . "): " . $ra['url'] . "\n";
+}
 echo "- **Slevový kód 200 Kč** — automaticky po vrácení motorky.\n";
 echo "- **8 jazyků** — cs, en, de, es, fr, nl, pl, uk.\n";
 echo "- **Měny** — CZK, EUR, USD a další (auto-konverze ČNB kurzem).\n";
