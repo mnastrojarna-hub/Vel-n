@@ -7,7 +7,7 @@ return ['pages' => ['pobocky' => ['v2' => [
     'panel' => [
         'cta_primary' => ['label' => 'RESERVAR', 'href' => '/rezervace'],
         'cta_secondary' => ['label' => 'VER MOTOS', 'href' => '/katalog'],
-        'chips' => ['2 sucursales: Vysočina y Brno', 'Sin fianza', 'Equipo de piloto incluido'],
+        'chips' => ['2 sucursales: Mezná y Brno', 'Sin fianza', 'Equipo de piloto incluido'],
     ],
     'cards_title' => 'Elige tu sucursal',
     'book_here' => 'Reservar aquí',

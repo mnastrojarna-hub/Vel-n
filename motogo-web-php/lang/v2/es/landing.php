@@ -125,9 +125,10 @@ return ['pages' => ['landing' => [
             ['kind' => 'app', 'title' => 'Todo en la app', 'text' => 'Tu reserva y sus cambios, documentos, códigos de la sucursal y SOS en ruta, todo en un sitio.', 'stores' => true],
             ['kind' => 'loyalty', 'title' => 'Programa de fidelidad', 'text' => 'Cada viaje te sube de rango: hasta un 20 % de descuento y, desde el rango 3, equipo de pasajero y botas gratis.'],
         ],
-        'branches_title' => 'Dos sucursales: elige la tuya',
+        'branches_title' => 'Nuestras sucursales: elige la tuya',
         'branch_book' => 'Elegir',
         'branch_more' => 'Ver sucursal',
+        'branches_map' => 'Todas las sucursales en el mapa',
         'branches' => [
             ['badge' => 'Con personal · 24/7', 'title' => 'Mezná (Vysočina)', 'text' => 'Entrega en persona a la hora que elijas, equipo completo incluido, café de bienvenida y entrega a domicilio.', 'img' => '/gfx/provozovna-1.jpg', 'href' => '/pobocky/mezna', 'book_href' => '/rezervace?pobocka=11111111-1111-1111-1111-111111111111', 'times' => ['90 min de Praga']],
             ['badge' => 'Autoservicio · 24/7', 'title' => 'Velké Němčice (Brno)', 'text' => 'Recogida y devolución cuando quieras, 100 % non-stop, con un código de la app. Vestuario con equipo y parking gratis.', 'img' => '/gfx/pobocky/velke-nemcice/vydejni-box-640.webp', 'href' => '/pobocky/velke-nemcice', 'book_href' => '/rezervace?pobocka=22222222-2222-2222-2222-222222222222', 'times' => ['30 min de Brno', '35 min del aeropuerto de Brno', '1 h 40 min de Viena']],
@@ -162,7 +163,7 @@ return ['pages' => ['landing' => [
         'lead' => 'Sin fianza, con equipo de piloto incluido y kilometraje ilimitado. Reserva online en pocos minutos.',
         'cta_primary' => ['label' => 'CONTINUAR', 'href' => '/katalog'],
         'cta_secondary' => ['label' => '', 'href' => ''],
-        'chips' => ['2 sucursales: Vysočina y Brno', 'Recogida a tu hora'],
+        'chips' => ['2 sucursales: Mezná y Brno', 'Recogida a tu hora'],
         'usp' => [
             ['icon' => 'gfx/ico-bez-kauce.svg', 'title' => '0 € de fianza', 'text' => 'y sin cargos ocultos'],
             ['icon' => 'gfx/vyber-vybavu.svg', 'title' => 'Equipo de piloto incluido', 'text' => 'casco, chaqueta, pantalón y guantes'],

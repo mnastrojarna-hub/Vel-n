@@ -1837,7 +1837,7 @@ return [
     'ld.orgName' => 'MotoGo24',
     'ld.siteName' => 'MotoGo24',
     'ld.serviceName' => 'MotoGo24 location de motos',
-    'ld.rentalName' => 'Location de motos MotoGo24 — Vysočina',
+    'ld.rentalName' => 'Location de motos MotoGo24 — Tchéquie',
     'ld.serviceType' => 'Location de motos (motorcycle rental)',
     'ld.catalogName' => 'Catalogue des motos à louer',
     'ld.orderAction' => 'Achat d’équipement et de bons cadeaux',

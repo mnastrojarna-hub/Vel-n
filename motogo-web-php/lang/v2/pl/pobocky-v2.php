@@ -8,7 +8,7 @@ return ['pages' => ['pobocky' => ['v2' => [
     'panel' => [
         'cta_primary' => ['label' => 'ZAREZERWUJ', 'href' => '/rezervace'],
         'cta_secondary' => ['label' => 'ZOBACZ MOTOCYKLE', 'href' => '/katalog'],
-        'chips' => ['2 oddziały: Wysoczyna i Brno', 'Bez kaucji', 'Wyposażenie kierowcy w cenie'],
+        'chips' => ['2 oddziały: Mezná i Brno', 'Bez kaucji', 'Wyposażenie kierowcy w cenie'],
     ],
     'cards_title' => 'Wybierz swój oddział',
     'book_here' => 'Zarezerwuj tutaj',

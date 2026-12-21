@@ -51,7 +51,7 @@ function mdV2Blocks($sb, array $motos, array $moto, array $T) {
         usort($R['items'], function ($a, $b) use ($hit) { return $hit($a) <=> $hit($b); }); // stabilní (PHP 8)
         $R['items'] = array_slice($R['items'], 0, 3);
     }
-    $rv = renderLpReviews($R, $T);
+    $rv = renderLpReviews($R, $T, function_exists('lpReviewBranchSlug') ? lpReviewBranchSlug($moto['branch_id'] ?? '') : null);
     return [
         'guar' => $g !== '' ? '<div class="lp-main md-guar">' . $g . '</div>' : '',
         'rev' => $rv !== '' ? '<div class="lp-main md-rev">' . $rv . '</div>' : '',

@@ -125,9 +125,10 @@ return ['pages' => ['landing' => [
             ['kind' => 'app', 'title' => 'Tout dans l\'appli', 'text' => 'Ta réservation et ses modifs, documents, codes de l\'agence et SOS en route, tout au même endroit.', 'stores' => true],
             ['kind' => 'loyalty', 'title' => 'Programme de fidélité', 'text' => 'Chaque sortie te fait monter en rang : jusqu\'à 20 % de réduction et, dès le rang 3, équipement passager et bottes offerts.'],
         ],
-        'branches_title' => 'Deux agences : choisis la tienne',
+        'branches_title' => 'Nos agences : choisis la tienne',
         'branch_book' => 'Choisir',
         'branch_more' => 'Voir l\'agence',
+        'branches_map' => 'Toutes les agences sur la carte',
         'branches' => [
             ['badge' => 'Avec personnel · 24/7', 'title' => 'Mezná (Vysočina)', 'text' => 'Remise en main propre à l\'heure de ton choix, équipement complet inclus, café de bienvenue et livraison à domicile.', 'img' => '/gfx/provozovna-1.jpg', 'href' => '/pobocky/mezna', 'book_href' => '/rezervace?pobocka=11111111-1111-1111-1111-111111111111', 'times' => ['90 min de Prague']],
             ['badge' => 'Libre-service · 24/7', 'title' => 'Velké Němčice (Brno)', 'text' => 'Retrait et retour quand tu veux, 100 % non-stop, avec un code de l\'appli. Vestiaire avec équipement et parking gratuit.', 'img' => '/gfx/pobocky/velke-nemcice/vydejni-box-640.webp', 'href' => '/pobocky/velke-nemcice', 'book_href' => '/rezervace?pobocka=22222222-2222-2222-2222-222222222222', 'times' => ['30 min de Brno', '35 min de l\'aéroport de Brno', '1 h 40 de Vienne']],
@@ -162,7 +163,7 @@ return ['pages' => ['landing' => [
         'lead' => 'Sans caution, équipement pilote inclus et kilométrage illimité. Réserve en ligne en quelques minutes.',
         'cta_primary' => ['label' => 'CONTINUER', 'href' => '/katalog'],
         'cta_secondary' => ['label' => '', 'href' => ''],
-        'chips' => ['2 agences : Vysočina et Brno', 'Retrait à ton heure'],
+        'chips' => ['2 agences : Mezná et Brno', 'Retrait à ton heure'],
         'usp' => [
             ['icon' => 'gfx/ico-bez-kauce.svg', 'title' => '0 € de caution', 'text' => 'et sans frais cachés'],
             ['icon' => 'gfx/vyber-vybavu.svg', 'title' => 'Équipement pilote inclus', 'text' => 'casque, veste, pantalon et gants'],

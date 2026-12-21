@@ -150,7 +150,7 @@ if ($kcV2) {
         // Uklidňující věta: „A · B“ → body s fajfkou (lpAssure, landing-guarantee.php; v CMS adminu nerozdělená)
         . (function_exists('lpAssure') ? lpAssure($mdT['assurance'] ?? '')
             : (lpPlain($mdT['assurance'] ?? '') !== '' ? '<p class="lp-assure" data-cms-key="web.landing.common.assurance">' . lpIcon('check') . he(lpPlain($mdT['assurance'])) . '</p>' : ''))
-        . lpPanelRating($mdT) . '</div></div>';
+        . lpPanelRating($mdT, ['branch' => function_exists('lpReviewBranchSlug') ? lpReviewBranchSlug($moto['branch_id'] ?? '') : null]) . '</div></div>';
     $mdSticky = '<div class="md-sticky" data-md-sticky aria-hidden="true"><span class="md-sticky-t"><span class="md-sticky-m">' . $model . '</span>'
         . ($mdFrom !== '' ? '<span class="md-sticky-v">' . $mdFrom . ' <small>' . $mdPd . '</small></span>' : '') . '</span>'
         . '<a class="lp-btn lp-btn-primary md-date-btn" href="#termin" tabindex="-1">' . lpIcon('cal') . '<span>' . $mdCta . '</span></a></div>';

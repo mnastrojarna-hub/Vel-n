@@ -4,7 +4,7 @@
 return ['pages' => [
     'kontakt' => ['outro' => [
         'title' => 'Dlaczego motocykliści wybierają MotoGo24',
-        'body1' => 'Nasza wypożyczalnia motocykli działa w regionie Vysočina od 2024 roku i od tego czasu obsłużyliśmy setki zadowolonych klientów – miejscowych i przyjezdnych, początkujących i doświadczonych. Wypożyczamy bez kaucji, wyposażenie kierowcy (kask, kurtka, spodnie i rękawice) jest zawsze w cenie, a dzięki pracy 24/7 odbierasz motocykl o godzinie, którą wybierzesz w rezerwacji.',
+        'body1' => 'Nasza wypożyczalnia motocykli działa w Czechach od 2024 roku i od tego czasu obsłużyliśmy setki zadowolonych klientów – miejscowych i przyjezdnych, początkujących i doświadczonych. Wypożyczamy bez kaucji, wyposażenie kierowcy (kask, kurtka, spodnie i rękawice) jest zawsze w cenie, a dzięki pracy 24/7 odbierasz motocykl o godzinie, którą wybierzesz w rezerwacji.',
         'body2' => 'Jedziesz za granicę? Dostaniesz od nas zieloną kartę i wszystkie potrzebne dokumenty. Jeśli w trasie stanie się coś nieoczekiwanego, jest do Twojej dyspozycji nasza linia SOS, a motocykl zastępczy zorganizujemy w ciągu 24 godzin. Skontaktuj się z nami telefonicznie, e-mailem lub przez media społecznościowe – w dni robocze od 8:00 do 17:00 zwykle odpowiadamy w ciągu godziny i chętnie pomożemy wybrać motocykl, zaplanować trasę albo bon podarunkowy.',
     ]],
     'jak_pujcit_cena' => ['outro' => [

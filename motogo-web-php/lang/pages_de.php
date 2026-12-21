@@ -55,7 +55,7 @@ return [
             ],
             'outro' => [
                 'title' => 'Warum sich Biker für MotoGo24 entscheiden',
-                'body1' => 'Unseren Motorradverleih in der Region Vysočina gibt es seit 2024, und seitdem durften wir Hunderte zufriedene Kundinnen und Kunden begrüßen – Einheimische und Gäste, Einsteiger und erfahrene Fahrer. Wir vermieten ohne Kaution, die Fahrerausrüstung (Helm, Jacke, Hose und Handschuhe) ist immer inklusive, und dank Nonstop-Betrieb holst du das Motorrad genau zu der Zeit ab, die du in deiner Buchung wählst.',
+                'body1' => 'Unseren Motorradverleih in Tschechien gibt es seit 2024, und seitdem durften wir Hunderte zufriedene Kundinnen und Kunden begrüßen – Einheimische und Gäste, Einsteiger und erfahrene Fahrer. Wir vermieten ohne Kaution, die Fahrerausrüstung (Helm, Jacke, Hose und Handschuhe) ist immer inklusive, und dank Nonstop-Betrieb holst du das Motorrad genau zu der Zeit ab, die du in deiner Buchung wählst.',
                 'body2' => 'Du fährst ins Ausland? Von uns bekommst du die Grüne Karte und alle nötigen Dokumente. Passiert unterwegs etwas Unerwartetes, ist unsere SOS-Linie für dich da, und innerhalb von 24 Stunden organisieren wir dir ein Ersatzmotorrad. Melde dich per Telefon, E-Mail oder über Social Media – werktags von 8:00 bis 17:00 Uhr antworten wir meist innerhalb einer Stunde und helfen dir gern bei der Wahl des Motorrads, bei der Routenplanung oder mit einem Geschenkgutschein.',
             ],
         ],

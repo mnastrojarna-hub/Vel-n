@@ -83,7 +83,7 @@ function lpiDefaults() {
             'pristaveni' => ['Domů, na hotel i na nádraží', 'Po celém Česku', 'Bez kauce'],
             'dokumenty' => ['Bez kauce', 'Srozumitelná smlouva', 'Bezpečná platba online'],
             'faq' => ['Bez kauce', 'Výbava řidiče v ceně', 'AI asistent 24/7'],
-            'kontakt' => ['2 pobočky: Vysočina a Brno', 'Samoobsluha 24/7 u Brna', 'Rezervace online'],
+            'kontakt' => ['2 pobočky: Mezná a Brno', 'Samoobsluha 24/7 u Brna', 'Rezervace online'],
             'seo_brno' => ['Převzetí kódem z aplikace', 'Rezervace online za pár minut', 'Bez obsluhy, bez čekání'],
             'seo_vysocina' => ['Zhruba 90 minut z Prahy', 'Nepromoky k zapůjčení', 'Rezervace online za pár minut'],
         ],
@@ -192,7 +192,7 @@ function lpInfoWrap($html, $page, $sb) {
     if (!$admin) lpiDedupeCtas($x, $cc, $heroCtas);
 
     $mid = (isset($on['fleet']) ? renderLpFleet($motos, $TC) : '') .
-        (isset($on['reviews']) && function_exists('renderLpReviews') && function_exists('lpReviewsData') ? renderLpReviews(lpReviewsData(), $TC) : '');
+        (isset($on['reviews']) && function_exists('renderLpReviews') && function_exists('lpReviewsData') ? renderLpReviews(lpReviewsData(), $TC, isset(LPI_BRANCH[$page]) && function_exists('lpReviewBranchSlug') ? lpReviewBranchSlug(LPI_BRANCH[$page]) : null) : '');
     if ($mid === '') $cut = PHP_INT_MAX;
     $partA = $partB = '';
     foreach ($blocks as $i => $s) {
@@ -273,7 +273,8 @@ function lpiHero($doc, $x, $h1, $page, $L, $TC, $motos, $opt) {
     }
     // Stejně jako akční panel úvodní stránky: části „A · B · C“ pod sebou s fajfkou (lpAssure, landing-guarantee.php)
     $assure = lpAssure($TC['assurance'] ?? '');
-    $rating = function_exists('lpPanelRating') ? lpPanelRating($TC) : '';
+    // Stránka pobočky/regionu (LPI_BRANCH) ukazuje hodnocení SVÉ pobočky, ostatní hlavní (Mezná, označená)
+    $rating = function_exists('lpPanelRating') ? lpPanelRating($TC, ['branch' => isset(LPI_BRANCH[$page]) && function_exists('lpReviewBranchSlug') ? lpReviewBranchSlug(LPI_BRANCH[$page]) : null]) : '';
     // Bez sekce recenzí na stránce vede hodnocení na recenze na úvodní stránce (kotva by jinak nikam nevedla)
     if (empty($opt['reviews'])) $rating = str_replace('href="#lp-reviews-h"', 'href="/#lp-reviews-h"', $rating);
     return ['<section class="lp-panel lpi-hero' . ($bg ? ' lp-panel--bg' : '') . '" aria-labelledby="' . he($h1Id) . '"><div class="container"><div class="lp-panel-card">' . $bg .

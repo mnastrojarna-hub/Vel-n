@@ -86,23 +86,33 @@ function lpStars($rating) {
  * items [{id,source,author,rating|recommends,date Y-m-d,text}]; překlad z $T['reviews_tr'][id] (lang/v2/<lang>/reviews.php).
  * Na cizím jazyce se ukáže překlad (text_<lang>) s poznámkou „přeloženo“, jinak originál.
  */
-function renderLpReviews($R, $T) {
+function renderLpReviews($R, $T, $branch = null) {
     $items = array_values(array_filter((array)($R['items'] ?? []), function ($x) { return is_array($x) && lpPlain($x['text'] ?? '') !== ''; }));
     $aggs = array_values(array_filter((array)($R['aggregates'] ?? []), 'is_array'));
+    // Stránka pobočky/regionu: souhrny té pobočky napřed (ostatní zůstávají, označené svou pobočkou)
+    if ($branch) {
+        $own = array_values(array_filter($aggs, function ($a) use ($branch) { return ($a['branch'] ?? '') === $branch; }));
+        $aggs = array_merge($own, array_values(array_filter($aggs, function ($a) use ($branch) { return ($a['branch'] ?? '') !== $branch; })));
+    }
     if (!$items && !$aggs) return '';
     $lang = function_exists('i18nDetectLanguage') ? i18nDetectLanguage() : 'cs';
     $badges = '';
     foreach ($aggs as $a) {
-        $label = he(lpS($a['label'] ?? ''));
+        // Zdroj + pobočka („Google · Mezná u Pelhřimova“) — počty se nikdy nesčítají ani nepřenáší mezi pobočkami
+        $brName = function_exists('lpReviewBranchName') ? lpReviewBranchName((string)($a['branch'] ?? ''), $lang) : '';
+        $label = he(lpS($a['label'] ?? '')) . ($brName !== '' ? '<span class="lp-rbadge-br">' . he($brName) . '</span>' : '');
+        $verified = function_exists('lpReviewVerified') ? lpReviewVerified($a['verified'] ?? '', $lang) : '';
         $score = isset($a['rating'])
             ? '<span class="lp-rbadge-r">' . he(lpDec1($a['rating'])) . '</span>' . lpStars($a['rating'])
             : (isset($a['recommend']) ? '<span class="lp-rbadge-r">' . he(str_replace('{p}', (string)(int)$a['recommend'], lpS($T['reviews_recommend_pct'] ?? '{p} %'))) . '</span><span class="lp-rec">' . he(lpS($T['reviews_recommends'] ?? '')) . '</span>' : '');
         $inner = '<span class="lp-rbadge-src">' . $label . '</span>' . $score .
-            (isset($a['count']) ? '<span class="lp-rbadge-c">' . he(str_replace('{n}', (string)(int)$a['count'], lpS($T['reviews_count'] ?? '{n}'))) . '</span>' : '');
+            (isset($a['count']) ? '<span class="lp-rbadge-c">' . he(function_exists('lpReviewCount') ? lpReviewCount(lpS($T['reviews_count'] ?? '{n}'), $a['count'], $lang) : str_replace('{n}', (string)(int)$a['count'], lpS($T['reviews_count'] ?? '{n}'))) . '</span>' : '') .
+            ($verified !== '' ? '<span class="lp-rbadge-v">' . he($verified) . '</span>' : '');
         // Odkaz na recenze = vždy jen Google (majitel 2026-10-15); ostatní zdroje jen skóre bez odkazu.
         $url = lpS($a['url'] ?? '');
         // Google = hlavní (větší) odznak (2026-10-23: zvýraznit hodnocení)
-        $cls = 'lp-rbadge' . (lpS($a['source'] ?? '') === 'google' ? ' lp-rbadge--main' : '');
+        $isMain = lpS($a['source'] ?? '') === 'google' && ($branch ? ($a['branch'] ?? '') === $branch : !empty($a['main']));
+        $cls = 'lp-rbadge' . ($isMain ? ' lp-rbadge--main' : '');
         $badges .= ($url !== '' && preg_match('~^https://(?:[a-z0-9-]+\.)*(?:google\.[a-z.]+|g\.page|goo\.gl)(?:[/?#]|$)~i', $url))
             ? '<a class="' . $cls . '" href="' . he($url) . '" target="_blank" rel="noopener">' . $inner . '</a>' : '<span class="' . $cls . '">' . $inner . '</span>';
     }
@@ -155,7 +165,7 @@ function renderLpHighlights($title, $titleKey, $items, $keyBase) {
     return '<section class="lp-hls"' . $aria . '><div class="container"><div class="lp-hls-card">' . $h2 . '<ul class="lp-hls-grid">' . $html . '</ul></div></div></section>';
 }
 
-/** Dvě pobočky s fotkou a dojezdem. $items [{badge,title,text,img,href,book_href,times[]}] */
+/** Pobočky s fotkou a dojezdem (+ odkaz na mapu všech poboček). $items [{badge,title,text,img,href,book_href,times[]}] */
 function renderLpBranches($title, $titleKey, $items, $keyBase, $T) {
     $html = '';
     foreach ((array)$items as $i => $b) {
@@ -172,7 +182,10 @@ function renderLpBranches($title, $titleKey, $items, $keyBase, $T) {
     }
     if ($html === '') return '';
     [$h2, $aria] = lpH2('lp-br-h', $title, $titleKey);
-    return '<section class="lp-brs"' . $aria . '><div class="container">' . $h2 . '<ul class="lp-brs-grid">' . $html . '</ul></div></section>';
+    // Odkaz na mapu všech poboček (/pobocky) — nadpis i odkaz bez počtu, ať se nemusí měnit s každou novou pobočkou
+    $map = lpPlain($T['branches_map'] ?? '') !== ''
+        ? '<p class="lp-brs-map"><a class="lp-br-more" href="' . he(function_exists('i18nLocalizePath') ? i18nLocalizePath('/pobocky') : '/pobocky') . '#brm-h">' . he(lpPlain($T['branches_map'])) . lpIcon('arrow') . '</a></p>' : '';
+    return '<section class="lp-brs"' . $aria . '><div class="container">' . $h2 . '<ul class="lp-brs-grid">' . $html . '</ul>' . $map . '</div></section>';
 }
 
 /**
@@ -183,16 +196,27 @@ function renderLpBranches($title, $titleKey, $items, $keyBase, $T) {
  */
 function lpPanelRating($T, $o = []) {
     $R = function_exists('lpReviewsData') ? lpReviewsData() : [];
+    if (lpS($T['panel_rating'] ?? '') === '') return '';
+    // Šablona říká „na Google“ → jen souhrn ze zdroje Google, a to výslovně zvolené pobočky
+    // ($o['branch'] = slug, např. pobočka motorky) nebo hlavní (Mezná). Jiný zdroj se pod
+    // značkou Google nikdy neukáže; chybí-li údaj, panel se nevykreslí (žádná nula).
+    $pick = null;
     foreach ((array)($R['aggregates'] ?? []) as $a) {
-        if (!is_array($a) || !isset($a['rating'], $a['count']) || lpS($T['panel_rating'] ?? '') === '') continue;
-        $tpl = lpS($T['panel_rating']);
-        $rest = preg_replace('/^\s*\{r\}\s*·\s*/u', '', $tpl);
-        if (!empty($o['big']) && !lpAdmin() && $rest !== $tpl && strpos($rest, '{r}') === false) {
-            return '<a class="lp-rating lp-rating--big" href="#lp-reviews-h"><b class="lp-rating-r" aria-hidden="true">' . he(lpDec1($a['rating'])) . '</b>' .
-                '<span class="lp-rating-b">' . lpStars($a['rating']) . '<span class="lp-rating-t">' . he(str_replace('{n}', (string)(int)$a['count'], $rest)) . '</span></span></a>';
-        }
-        $txt = lpAdmin() ? lpPlain($tpl) : str_replace(['{r}', '{n}'], [lpDec1($a['rating']), (string)(int)$a['count']], $tpl);
-        return '<a class="lp-rating" href="#lp-reviews-h">' . lpStars($a['rating']) . '<span data-cms-key="web.landing.common.panel_rating">' . he($txt) . '</span></a>';
+        if (!is_array($a) || ($a['source'] ?? '') !== 'google' || !isset($a['rating'], $a['count']) || (int)$a['count'] < 1) continue;
+        if (!empty($o['branch']) ? (($a['branch'] ?? '') === $o['branch']) : !empty($a['main'])) { $pick = $a; break; }
     }
-    return '';
+    if (!$pick) return '';
+    $a = $pick;
+    $lang = function_exists('i18nDetectLanguage') ? i18nDetectLanguage() : 'cs';
+    $br = function_exists('lpReviewBranchName') ? lpReviewBranchName((string)($a['branch'] ?? ''), $lang) : '';
+    $brHtml = $br !== '' ? '<span class="lp-rating-br"> · ' . he($br) . '</span>' : '';
+    $tpl = lpS($T['panel_rating']);
+    $rest = preg_replace('/^\s*\{r\}\s*·\s*/u', '', $tpl);
+    $cnt = (string)(int)$a['count'];
+    if (!empty($o['big']) && !lpAdmin() && $rest !== $tpl && strpos($rest, '{r}') === false) {
+        return '<a class="lp-rating lp-rating--big" href="#lp-reviews-h"><b class="lp-rating-r" aria-hidden="true">' . he(lpDec1($a['rating'])) . '</b>' .
+            '<span class="lp-rating-b">' . lpStars($a['rating']) . '<span class="lp-rating-t">' . he(str_replace('{n}', $cnt, $rest)) . $brHtml . '</span></span></a>';
+    }
+    $txt = lpAdmin() ? lpPlain($tpl) : str_replace(['{r}', '{n}'], [lpDec1($a['rating']), $cnt], $tpl);
+    return '<a class="lp-rating" href="#lp-reviews-h">' . lpStars($a['rating']) . '<span data-cms-key="web.landing.common.panel_rating">' . he($txt) . '</span>' . $brHtml . '</a>';
 }

@@ -50,13 +50,16 @@
 }
 
 /* --- Recenze: odznaky zdrojů + karusel karet --- */
-.lp-rbadges{display:grid;grid-template-columns:repeat(3,1fr);gap:.45rem;margin:0 0 .4rem}
+.lp-rbadges{display:grid;grid-template-columns:repeat(2,1fr);gap:.45rem;margin:0 0 .4rem}
 .lp-rbadge{display:flex;flex-direction:column;align-items:center;gap:.2rem;min-width:0;padding:.6rem .35rem .55rem;border-radius:14px;background:#fff;color:#1a2e22;text-align:center;text-decoration:none;font-size:.74rem;line-height:1.2;box-shadow:0 0 0 1px #d4e8e0,0 6px 14px -10px rgba(26,46,34,.5)}
 a.lp-rbadge:hover{box-shadow:0 0 0 2px #37cf63,0 6px 14px -10px rgba(26,46,34,.5);color:#1a2e22}
 .lp-rbadge-src{font-weight:800;font-size:.8rem}
 .lp-rbadge-r{font-weight:900;font-size:1.35rem;line-height:1.1}
 .lp-rbadge .lp-rec{align-self:center}
 .lp-rbadge-c{color:#4a6b5a}
+.lp-rbadge-br{display:block;font-weight:600;font-size:.68rem;color:#4a6b5a}
+.lp-rbadge-v{font-size:.62rem;color:#6b8577}
+.lp-rating-br{font-weight:600;opacity:.85}
 .lp-stars{display:inline-flex;gap:2px}
 .lp-stars i{width:14px;height:14px;background:#d6dfda;-webkit-mask:var(--lp-star) center/contain no-repeat;mask:var(--lp-star) center/contain no-repeat}
 .lp-stars i.on{background:#ffb400}
@@ -72,7 +75,7 @@ a.lp-rbadge:hover{box-shadow:0 0 0 2px #37cf63,0 6px 14px -10px rgba(26,46,34,.5
 .lp-review-tr{flex-basis:100%;color:#7c958a;font-size:.72rem;font-style:italic}
 .lp-track.lp-nudge .lp-review{animation:lpNudge 1.2s ease-in-out 2}
 @media(min-width:561px) and (max-width:768px){.lp-track--reviews{grid-auto-columns:46%}}
-@media(min-width:769px){.lp-track--reviews{grid-auto-columns:360px}.lp-rbadges{display:flex;gap:.8rem}.lp-rbadge{flex:0 0 170px;padding:.75rem .6rem}}
+@media(min-width:769px){.lp-track--reviews{grid-auto-columns:360px}.lp-rbadges{display:flex;gap:.8rem}.lp-rbadge{flex:0 0 185px;padding:.75rem .6rem}}
 
 /* --- „Jen u MotoGo24“ — tmavá karta, animované vizuály --- */
 .lp-hls-card{position:relative;overflow:hidden;padding:1.4rem 1rem 1rem;border-radius:22px;color:#e8f5ee;background:radial-gradient(120% 90% at 0 0,#24563b 0,#0e2a1c 50%,#0a1f14 100%);box-shadow:0 18px 40px -16px rgba(10,31,20,.6),inset 0 0 0 1px rgba(116,251,113,.22)}
@@ -129,6 +132,7 @@ a.lp-rbadge:hover{box-shadow:0 0 0 2px #37cf63,0 6px 14px -10px rgba(26,46,34,.5
 .lp-br-cta .lp-btn{flex:1 1 auto;min-height:48px}
 .lp-br-more{display:inline-flex;align-items:center;gap:.3rem;color:#1a2e22;font-weight:800;font-size:.86rem;text-decoration:none}
 .lp-br-more .lp-ico{width:16px;height:16px}
+.lp-brs-map{margin:1rem 0 0;text-align:center}
 .lp-br :focus-visible{outline:3px solid #37cf63;outline-offset:3px}
 @media(min-width:769px){.lp-brs-grid{grid-template-columns:1fr 1fr;gap:1.2rem}.lp-br-cta .lp-btn{flex:0 0 auto;padding:.7rem 1.4rem}}
 

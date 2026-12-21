@@ -56,7 +56,7 @@ return [
             ],
             'outro' => [
                 'title' => 'Pourquoi les motards choisissent MotoGo24',
-                'body1' => 'Notre location de motos existe dans la région de Vysočina depuis 2024, et depuis, nous avons accueilli des centaines de clients satisfaits – gens du coin et touristes, débutants et pilotes expérimentés. Nous louons sans caution, l\'équipement du pilote (casque, blouson, pantalon et gants) est toujours inclus, et grâce au fonctionnement 24h/24, tu récupères la moto exactement à l\'heure choisie dans ta réservation.',
+                'body1' => 'Notre location de motos existe en Tchéquie depuis 2024, et depuis, nous avons accueilli des centaines de clients satisfaits – gens du coin et touristes, débutants et pilotes expérimentés. Nous louons sans caution, l\'équipement du pilote (casque, blouson, pantalon et gants) est toujours inclus, et grâce au fonctionnement 24h/24, tu récupères la moto exactement à l\'heure choisie dans ta réservation.',
                 'body2' => 'Tu pars à l\'étranger ? Nous te remettons la carte verte et tous les documents nécessaires. En cas d\'imprévu en route, notre ligne SOS est là pour toi et nous organisons une moto de remplacement sous 24 heures. Contacte-nous par téléphone, par e-mail ou sur les réseaux sociaux – du lundi au vendredi, de 8 h à 17 h, nous répondons en général dans l\'heure et t\'aidons volontiers à choisir ta moto, à préparer ton itinéraire ou à offrir un bon cadeau.',
             ],
         ],

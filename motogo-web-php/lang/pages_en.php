@@ -54,7 +54,7 @@ return [
             ],
             'outro' => [
                 'title' => 'Why riders choose MotoGo24',
-                'body1' => 'Our motorcycle rental has been running in the Vysočina region since 2024, and since then we\'ve welcomed hundreds of happy customers – locals and visitors, beginners and experienced riders. We rent with no deposit, rider gear (helmet, jacket, trousers and gloves) is always included, and thanks to our 24/7 operation you pick up the bike at whatever time you choose in your booking.',
+                'body1' => 'Our motorcycle rental has been running in Czechia since 2024, and since then we\'ve welcomed hundreds of happy customers – locals and visitors, beginners and experienced riders. We rent with no deposit, rider gear (helmet, jacket, trousers and gloves) is always included, and thanks to our 24/7 operation you pick up the bike at whatever time you choose in your booking.',
                 'body2' => 'Heading abroad? You\'ll get a green card and all the documents you need from us. If something unexpected happens on the road, our SOS line is there for you and we\'ll arrange a replacement bike within 24 hours. Get in touch by phone, e-mail or social media – on weekdays from 8:00 to 17:00 we usually reply within an hour, and we\'re happy to help you choose a bike, plan a route or pick a gift voucher.',
             ],
         ],

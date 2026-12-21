@@ -110,5 +110,11 @@ function aiTrafficMaybeLog($path, $lang) {
     $det = aiTrafficDetect($ua);
     if (!$det) return;
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-    aiTrafficLog($det[0], $det[1], $path, $method, $lang, 200);
+    // Zapisuje se až po dokončení odpovědi se SKUTEČNÝM HTTP stavem (dřív napevno 200 před
+    // routováním — 404 a přesměrování se počítaly jako úspěch). Jen pro roboty, krátký timeout.
+    register_shutdown_function(function () use ($det, $path, $method, $lang) {
+        $code = function_exists('http_response_code') ? (int)http_response_code() : 200;
+        if ($code <= 0) $code = 200;
+        aiTrafficLog($det[0], $det[1], $path, $method, $lang, $code);
+    });
 }

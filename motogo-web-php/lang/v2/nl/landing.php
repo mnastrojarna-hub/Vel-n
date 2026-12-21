@@ -126,9 +126,10 @@ return ['pages' => ['landing' => [
             ['kind' => 'app', 'title' => 'Alles in de app', 'text' => 'Je reservering en wijzigingen, documenten, codes voor de vestiging en SOS onderweg, alles op één plek.', 'stores' => true],
             ['kind' => 'loyalty', 'title' => 'Loyaliteitsprogramma', 'text' => 'Met elke rit klim je hoger: tot 20% korting en vanaf rang 3 gratis passagiersuitrusting en laarzen.'],
         ],
-        'branches_title' => 'Twee vestigingen: kies de jouwe',
+        'branches_title' => 'Onze vestigingen: kies de jouwe',
         'branch_book' => 'Kiezen',
         'branch_more' => 'Bekijk vestiging',
+        'branches_map' => 'Alle vestigingen op de kaart',
         'branches' => [
             ['badge' => 'Bemand · 24/7', 'title' => 'Mezná (Vysočina)', 'text' => 'Persoonlijke overdracht op het tijdstip dat jij kiest, complete uitrusting inbegrepen, welkomstkoffie en bezorging op je adres.', 'img' => '/gfx/provozovna-1.jpg', 'href' => '/pobocky/mezna', 'book_href' => '/rezervace?pobocka=11111111-1111-1111-1111-111111111111', 'times' => ['90 min van Praag']],
             ['badge' => 'Zelfbediening · 24/7', 'title' => 'Velké Němčice (Brno)', 'text' => 'Ophalen en inleveren wanneer je wilt, 100% nonstop, met een code uit de app. Kleedkamer met uitrusting en gratis parkeren.', 'img' => '/gfx/pobocky/velke-nemcice/vydejni-box-640.webp', 'href' => '/pobocky/velke-nemcice', 'book_href' => '/rezervace?pobocka=22222222-2222-2222-2222-222222222222', 'times' => ['30 min van Brno', '35 min van luchthaven Brno', '1 u 40 min van Wenen']],
@@ -163,7 +164,7 @@ return ['pages' => ['landing' => [
         'lead' => 'Zonder borg, met rijuitrusting inbegrepen en onbeperkt km. Online gereserveerd in een paar minuten.',
         'cta_primary' => ['label' => 'VERDER', 'href' => '/katalog'],
         'cta_secondary' => ['label' => '', 'href' => ''],
-        'chips' => ['2 vestigingen: Vysočina en Brno', 'Ophalen op jouw tijd'],
+        'chips' => ['2 vestigingen: Mezná en Brno', 'Ophalen op jouw tijd'],
         'usp' => [
             ['icon' => 'gfx/ico-bez-kauce.svg', 'title' => '€ 0 borg', 'text' => 'en geen verborgen kosten'],
             ['icon' => 'gfx/vyber-vybavu.svg', 'title' => 'Rijuitrusting inbegrepen', 'text' => 'helm, jas, broek en handschoenen'],

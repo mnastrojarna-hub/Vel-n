@@ -15,9 +15,11 @@ $defaults = [
     'seo' => [
         // SEO 2026-11-28 (data Search Console): úvodní stránka = JEDINÁ celostátní stránka pro „půjčovna motorek“
         // i „motopůjčovna“ — bez zúžení na kraj (to patří /motopujcovna-vysocina a /motopujcovna-brno).
-        // Znění = Velín (cms_variables web.home.*, migrace 20261128g). Po nasazení 8–12 týdnů NEMĚNIT.
-        'title' => 'Půjčovna motorek bez kauce | Motopůjčovna MotoGo24',
-        'description' => 'Půjč si motorku bez kauce a s výbavou pro řidiče v ceně. Motopůjčovna MotoGo24: pobočky Mezná u Pelhřimova a Velké Němčice u Brna, přistavení po celé ČR.',
+        // Znění = Velín (cms_variables web.home.*, migrace 20261128g → 20261221b: titulek bez značky
+        // + neomezené km, popisek s výhodami — rozhodnutí majitele 2026-12-21). Značku MotoGo24 Google ukazuje
+        // nad výsledkem sám (WebSite JSON-LD), do titulku ji nedávat.
+        'title' => 'Půjčovna motorek a motopůjčovna bez kauce, neomezené km',
+        'description' => 'Půjčovna motorek bez kauce, s neomezenými km a výbavou pro řidiče v ceně. Provoz 24/7, odbavení i platba online, 100% smluvní krytí škod.',
         'keywords' => 'půjčovna motorek, motopůjčovna, půjčovna motorek bez kauce, pronájem motorek, půjčení motorky, půjčovna motocyklů, online rezervace motorky',
         // og_image necháme na default v renderPage() — ten použije aktuální doménu
         'og_image' => null,
@@ -26,12 +28,12 @@ $defaults = [
         'image' => 'gfx/hero-banner.jpg',
         'alt' => 'Půjčovna motorek MotoGo24',
         'eyebrow' => '<strong>Motopůjčovna nové generace</strong>',
-        'body' => 'Pobočky na Vysočině a u Brna',
+        'body' => 'Pobočky v Mezné a u Brna, přistavení po celém Česku',
         'cta_primary' => ['label' => 'VYBER SI MOTORKU', 'href' => '/katalog', 'cls' => 'btngreen'],
         'cta_secondary' => ['label' => 'REZERVACE', 'href' => '/rezervace', 'cls' => 'btndark'],
     ],
     'h1' => 'Půjčovna motorek bez kauce a s výbavou v ceně',
-    'intro' => '<strong>Půjč si motorku bez kauce a starostí – na Vysočině, u Brna nebo s přistavením kamkoli v Česku.</strong> V MotoGo24 máme <strong>automatizované interní procesy</strong>. Věříme v jasná pravidla, rychlost a předvídatelnost pro zákazníka. Celý pronájem řídí náš vlastní informační systém, který zajišťuje jednotný průběh každé rezervace i každé mimořádné situace. Výsledkem je <strong>služba</strong>, která <strong>odpovídá standardu velkých profesionálních společností</strong> – <strong>s výhodou osobního přístupu rodinné motopůjčovny</strong>.<div><br></div><div><strong>Hlavní benefity MotoGo24:</strong></div><div><ul><li>Jsme jediná půjčovna motorek v Česku s <strong>vlastní vymazlenou aplikací</strong> a <strong>věrnostním programem</strong>.</li><li>Motorku půjčíme <strong>každému nad 18 let s platným ŘP a bez omezení zkušeností</strong>.</li><li><strong>Pracujeme s přátelskou firemní filozofií a 100% smluvním krytím škod.</strong></li><li>U nás vyřídíš <strong>vše online 24/7</strong> z pohodlí domova.</li><li><strong>Nevybíráme žádnou kauci.</strong></li><li>Půjčujeme motorky s <strong>výbavou pro řidiče v ceně</strong>.</li><li><strong>Pokud máš vlastní motorku, můžeš si u nás samostatně půjčit výbavu</strong> (pobočka Mezná).</li><li>Neomezujeme najeté km, cesty do zahraničí ani mimo EU (stačí se řídit platností ZK).</li><li>Jsme <strong>největší motopůjčovna na Vysočině</strong>.</li><li>Nabízíme <strong>široký výběr modelů</strong> i <strong>značek</strong>.</li><li>Pobočka v Mezné sídlí na <strong>strategickém místě mezi Prahou a Brnem</strong> – snadno dostupném ze všech směrů.</li><li>Pohodlné zázemí motopůjčovny s <strong>převlékací kabinkou, toaletou, wifi a parkováním zdarma</strong> (pobočka Mezná).</li></ul></div>',
+    'intro' => '<strong>Půjč si motorku bez kauce a starostí – na pobočce v Mezné, samoobslužně u Brna nebo s přistavením kamkoli v Česku.</strong> V MotoGo24 máme <strong>automatizované interní procesy</strong>. Věříme v jasná pravidla, rychlost a předvídatelnost pro zákazníka. Celý pronájem řídí náš vlastní informační systém, který zajišťuje jednotný průběh každé rezervace i každé mimořádné situace. Výsledkem je <strong>služba</strong>, která <strong>odpovídá standardu velkých profesionálních společností</strong> – <strong>s výhodou osobního přístupu rodinné motopůjčovny</strong>.<div><br></div><div><strong>Hlavní benefity MotoGo24:</strong></div><div><ul><li>Jsme jediná půjčovna motorek v Česku s <strong>vlastní vymazlenou aplikací</strong> a <strong>věrnostním programem</strong>.</li><li>Motorku půjčíme <strong>každému nad 18 let s platným ŘP a bez omezení zkušeností</strong>.</li><li><strong>Pracujeme s přátelskou firemní filozofií a 100% smluvním krytím škod.</strong></li><li>U nás vyřídíš <strong>vše online 24/7</strong> z pohodlí domova.</li><li><strong>Nevybíráme žádnou kauci.</strong></li><li>Půjčujeme motorky s <strong>výbavou pro řidiče v ceně</strong>.</li><li><strong>Pokud máš vlastní motorku, můžeš si u nás samostatně půjčit výbavu</strong> (pobočka Mezná).</li><li>Neomezujeme najeté km, cesty do zahraničí ani mimo EU (stačí se řídit platností ZK).</li><li>Jsme <strong>jedna z nejmodernějších motopůjčoven v Česku</strong>.</li><li>Nabízíme <strong>široký výběr modelů</strong> i <strong>značek</strong>.</li><li>Pobočka v Mezné sídlí na <strong>strategickém místě mezi Prahou a Brnem</strong> – snadno dostupném ze všech směrů.</li><li>Pohodlné zázemí motopůjčovny s <strong>převlékací kabinkou, toaletou, wifi a parkováním zdarma</strong> (pobočka Mezná).</li></ul></div>',
     'signposts_title' => 'Rychlý rozcestník po Motogo24',
     'signposts' => [
         ['icon' => 'gfx/vyber-motorku.svg', 'title' => 'Katalog motorek', 'text' => 'Prohlédněte si naši nabídku motorek na pronájem – od sportovních po cestovní modely.', 'btn' => 'KATALOG MOTOREK', 'href' => '/katalog'],
@@ -448,17 +450,10 @@ if (!empty($howToSteps)) {
     $howToSchema = '<script type="application/ld+json">{"@context":"https://schema.org","@type":"HowTo","name":' . json_encode(t('ld.howtoName'), JSON_UNESCAPED_UNICODE) . ',"description":' . json_encode(t('ld.howtoDesc'), JSON_UNESCAPED_UNICODE) . ',"totalTime":"PT10M","estimatedCost":{"@type":"MonetaryAmount","currency":"CZK","value":"' . ldPriceLow() . '"},"supply":[{"@type":"HowToSupply","name":' . json_encode(ldLicenseSupply(), JSON_UNESCAPED_UNICODE) . '},{"@type":"HowToSupply","name":' . json_encode(t('ld.supplyId'), JSON_UNESCAPED_UNICODE) . '},{"@type":"HowToSupply","name":' . json_encode(t('ld.supplyCardShort'), JSON_UNESCAPED_UNICODE) . '}],"tool":[{"@type":"HowToTool","name":' . json_encode(t('ld.channelForm'), JSON_UNESCAPED_UNICODE) . '}],"step":[' . implode(',', $howToSteps) . ']}</script>';
 }
 
-// AggregateRating z reálných reviews — pokud máme aspoň 1 recenzi s ratingem.
+// Bez aggregateRating: souhrn z několika interních komentářů není hodnocení firmy a převzaté skóre
+// z Googlu do vlastního LocalBusiness Google nepřipouští (audit 2026-12-21). Hodnocení je na stránce
+// jako čitelný text s pobočkou, datem ověření a odkazem na profil (data/reviews.php).
 $aggRating = null;
-if (!empty($reviews) && is_array($reviews)) {
-    $rated = array_filter($reviews, function ($r) { return !empty($r['rating']); });
-    if (count($rated) > 0) {
-        $sum = array_sum(array_map(function ($r) { return (int)$r['rating']; }, $rated));
-        $cnt = count($rated);
-        $avg = round($sum / $cnt, 1);
-        $aggRating = ['rating' => $avg, 'count' => $cnt];
-    }
-}
 
 // Pro non-CZ jazyky preferuj prelozenou seo.home.description/keywords pred CZ defaultem
 // (Velin CMS ma jen CZ texty; bez fallbacku Google indexuje EN/DE/FR... s CZ popiskem).

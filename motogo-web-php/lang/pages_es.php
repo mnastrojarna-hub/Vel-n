@@ -56,7 +56,7 @@ return [
             ],
             'outro' => [
                 'title' => 'Por qué nuestros clientes eligen MotoGo24',
-                'body1' => 'Nuestro alquiler de motos funciona en la región de Vysočina desde 2024 y en este tiempo hemos recibido a cientos de clientes satisfechos: gente de la zona y visitantes, principiantes y pilotos con experiencia. Alquilamos sin fianza, el equipamiento del piloto (casco, chaqueta, pantalones y guantes) siempre está incluido y, gracias a nuestro servicio 24/7, recoges la moto a la hora que elijas en tu reserva.',
+                'body1' => 'Nuestro alquiler de motos funciona en Chequia desde 2024 y en este tiempo hemos recibido a cientos de clientes satisfechos: gente de la zona y visitantes, principiantes y pilotos con experiencia. Alquilamos sin fianza, el equipamiento del piloto (casco, chaqueta, pantalones y guantes) siempre está incluido y, gracias a nuestro servicio 24/7, recoges la moto a la hora que elijas en tu reserva.',
                 'body2' => '¿Viajas al extranjero con la moto? Te damos la carta verde y todos los documentos necesarios. Si surge algo inesperado por el camino, tienes a tu disposición nuestra línea SOS y en 24 horas te conseguimos una moto de sustitución. Llámanos, escríbenos por e-mail o contáctanos por redes sociales: en días laborables, de 8:00 a 17:00, solemos responder en menos de una hora, y te ayudamos encantados a elegir moto, planificar la ruta o escoger un vale regalo.',
             ],
         ],

@@ -8,7 +8,7 @@ return ['pages' => ['pobocky' => ['v2' => [
     'panel' => [
         'cta_primary' => ['label' => 'RESERVEREN', 'href' => '/rezervace'],
         'cta_secondary' => ['label' => 'BEKIJK MOTOREN', 'href' => '/katalog'],
-        'chips' => ['2 vestigingen: Vysočina en Brno', 'Zonder borg', 'Rijuitrusting inbegrepen'],
+        'chips' => ['2 vestigingen: Mezná en Brno', 'Zonder borg', 'Rijuitrusting inbegrepen'],
     ],
     'cards_title' => 'Kies je vestiging',
     'book_here' => 'Hier reserveren',

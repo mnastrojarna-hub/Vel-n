@@ -7,7 +7,7 @@ $defaults = [
     'seo' => [
         'title' => 'Kontakt – telefon, e-mail a adresy poboček | MotoGo24',
         'description' => 'Motopůjčovna a půjčovna motorek MotoGo24 Pelhřimov — telefon ' . PHONE . ', e-mail ' . EMAIL_FULL . '. Nonstop, bez kauce.',
-        'keywords' => 'motopůjčovna, motopůjčovna Pelhřimov, půjčovna motorek, půjčovna motorek Vysočina, kontakt MotoGo24, pronájem motorky Pelhřimov',
+        'keywords' => 'motopůjčovna, motopůjčovna Pelhřimov, půjčovna motorek, půjčovna motorek Česko, kontakt MotoGo24, pronájem motorky Pelhřimov',
     ],
     'h1' => 'Kontakt na MotoGo24',
     'intro' => 'Máte dotaz k <strong>půjčení motorky</strong>, chcete si objednat <strong>dárkový poukaz</strong>, poradit s výběrem nebo si rovnou <strong>domluvit rezervaci</strong>? Jsme tu pro vás každý den, <strong>nonstop</strong>.',
@@ -52,7 +52,7 @@ $defaults = [
     ],
     'outro' => [
         'title' => 'Proč si zákazníci vybírají MotoGo24',
-        'body1' => 'Naše půjčovna motorek funguje na Vysočině od roku 2024 a za tu dobu jsme přivítali stovky spokojených zákazníků — místní i turisty, začátečníky i zkušené jezdce. Půjčujeme bez kauce, výbavu pro řidiče (helma, bunda, kalhoty a rukavice) máte vždy v ceně a vyzvednutí motorky si můžete domluvit i mimo standardní otevírací dobu díky našemu nonstop provozu.',
+        'body1' => 'Naše půjčovna motorek funguje v Česku od roku 2024 a za tu dobu jsme přivítali stovky spokojených zákazníků — místní i turisty, začátečníky i zkušené jezdce. Půjčujeme bez kauce, výbavu pro řidiče (helma, bunda, kalhoty a rukavice) máte vždy v ceně a vyzvednutí motorky si můžete domluvit i mimo standardní otevírací dobu díky našemu nonstop provozu.',
         'body2' => 'Pokud cestujete s motorkou do zahraničí, dostanete od nás zelenou kartu a všechny potřebné dokumenty. Při neočekávaných situacích na cestě máme k dispozici SOS linku a do 24 hodin zařídíme náhradní motorku. Ozvěte se nám telefonicky, e-mailem nebo přes sociální sítě — odpovíme zpravidla do hodiny a rádi pomůžeme s výběrem motorky, plánováním trasy i s dárkovým poukazem.',
     ],
 ];

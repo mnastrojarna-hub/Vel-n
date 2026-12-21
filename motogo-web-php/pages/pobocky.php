@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/../data/pobocky.php';
 require_once __DIR__ . '/../landing.php';
+require_once __DIR__ . '/../data/branch-map.php';
 $sb = new SupabaseClient();
 $defaults = pobockyDefaults();
 $C = $sb->siteContent('pobocky', $defaults);
@@ -37,6 +38,7 @@ $content = pobockyCss() . '<main id="content"><div class="container">' . $bc
     . '<div class="ccontent">'
     . '<h1 data-cms-key="web.pobocky.h1">' . sanitizeHtml((string)$C['h1']) . '</h1>'
     . '<p data-cms-key="web.pobocky.intro">' . sanitizeHtml((string)$C['intro']) . '</p>'
+    . '</div></div>' . renderBranchMap($sb) . '<div class="container"><div class="ccontent">'
     . '<div class="branches-list">' . $cards . '</div>'
     . $ctaHtml
     . '</div></div></main>';
@@ -45,7 +47,12 @@ $content = pobockyCss() . '<main id="content"><div class="container">' . $bc
 $lpV2 = landingV2Enabled();
 if ($lpV2) $content = require __DIR__ . '/pobocky-v2.php';
 
-renderPage(strip_tags((string)$C['seo']['title']), $content, '/pobocky', ($lpV2 ? pbV2Meta('list') : []) + [
+// Mapa poboček v Česku (data/branch-map.php) — styl, skript a JSON-LD ItemList pro oba vzhledy
+$pbMeta = $lpV2 ? pbV2Meta('list') : ['styles' => [], 'scripts' => []];
+$pbMeta['styles'][] = '/css/branch-map.css';
+$pbMeta['scripts'][] = '/js/branch-map.js';
+$pbMeta['schema'] = brMapSchema($sb);
+renderPage(strip_tags((string)$C['seo']['title']), $content, '/pobocky', $pbMeta + [
     'description' => strip_tags((string)$C['seo']['description']),
     'keywords' => strip_tags((string)$C['seo']['keywords']),
     'breadcrumbs' => [

@@ -7,7 +7,7 @@ return ['pages' => ['pobocky' => ['v2' => [
     'panel' => [
         'cta_primary' => ['label' => 'RÉSERVER', 'href' => '/rezervace'],
         'cta_secondary' => ['label' => 'VOIR LES MOTOS', 'href' => '/katalog'],
-        'chips' => ['2 agences : Vysočina et Brno', 'Sans caution', 'Équipement pilote inclus'],
+        'chips' => ['2 agences : Mezná et Brno', 'Sans caution', 'Équipement pilote inclus'],
     ],
     'cards_title' => 'Choisis ton agence',
     'book_here' => 'Réserver ici',

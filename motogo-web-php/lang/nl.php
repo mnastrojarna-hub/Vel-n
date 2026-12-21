@@ -1816,7 +1816,7 @@ return [
     'ld.orgName' => 'MotoGo24',
     'ld.siteName' => 'MotoGo24',
     'ld.serviceName' => 'MotoGo24 motorverhuur',
-    'ld.rentalName' => 'Motorverhuur MotoGo24 — Vysočina',
+    'ld.rentalName' => 'Motorverhuur MotoGo24 — Tsjechië',
     'ld.serviceType' => 'Motorverhuur (motorcycle rental)',
     'ld.catalogName' => 'Catalogus van huurmotoren',
     'ld.orderAction' => 'Uitrusting en cadeaubonnen kopen',

@@ -20,7 +20,7 @@ return ['pages' => ['landing_info' => [
         'pristaveni' => ['Do domu, hotelu lub na dworzec', 'W całych Czechach', 'Bez kaucji'],
         'dokumenty' => ['Bez kaucji', 'Przejrzysta umowa', 'Bezpieczna płatność online'],
         'faq' => ['Bez kaucji', 'Wyposażenie kierowcy w cenie', 'Asystent AI 24/7'],
-        'kontakt' => ['2 oddziały: Wysoczyna i Brno', 'Samoobsługa 24/7 pod Brnem', 'Rezerwacja online'],
+        'kontakt' => ['2 oddziały: Mezná i Brno', 'Samoobsługa 24/7 pod Brnem', 'Rezerwacja online'],
     ],
     'ai' => [
         'title' => 'Asystent AI 24/7',

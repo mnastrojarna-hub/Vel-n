@@ -120,9 +120,10 @@ function lpTrustDefaults() {
             ['kind' => 'app', 'title' => 'Vše v aplikaci', 'text' => 'Rezervace a její úpravy, doklady, kódy k pobočce i SOS na cestách — na jednom místě.', 'stores' => true],
             ['kind' => 'loyalty', 'title' => 'Věrnostní program', 'text' => 'Každá jízda tě posune výš: sleva až 20 % a od ranku 3 výbava spolujezdce i boty zdarma.'],
         ],
-        'branches_title' => 'Dvě pobočky — vyber si',
+        'branches_title' => 'Naše pobočky — vyber si',
         'branch_book' => 'Vybrat',
         'branch_more' => 'Detail pobočky',
+        'branches_map' => 'Všechny pobočky na mapě',
         'branches' => [
             ['badge' => 'S obsluhou · nonstop', 'title' => 'Mezná u Pelhřimova', 'text' => 'Osobní předání v čase, který si zvolíš, kompletní výbava v ceně, káva na uvítanou a přistavení motorky na adresu za příplatek.', 'img' => '/gfx/provozovna-1.jpg', 'href' => '/pobocky/mezna', 'book_href' => '/rezervace?pobocka=11111111-1111-1111-1111-111111111111', 'times' => ['90 min z Prahy']],
             ['badge' => 'Samoobsluha · 24/7', 'title' => 'Velké Němčice u Brna', 'text' => 'Vyzvednutí i vrácení bez obsluhy, kódem z aplikace – vrátíš kdykoli poslední den výpůjčky do 24:00. Šatna s výbavou a parkování zdarma.', 'img' => '/gfx/pobocky/velke-nemcice/vydejni-box-640.webp', 'href' => '/pobocky/velke-nemcice', 'book_href' => '/rezervace?pobocka=22222222-2222-2222-2222-222222222222', 'times' => ['30 min z Brna', '35 min z letiště Brno']],
