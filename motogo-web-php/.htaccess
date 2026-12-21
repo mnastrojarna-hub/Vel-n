@@ -195,6 +195,15 @@ RewriteRule ^(.*)$ index.php [QSA,L]
   </IfModule>
 </Files>
 
+# === 5d. OpenAI Apps — ověření domény MCP serveru =============================
+# Soubor bez přípony musí jít jako text/plain (jen token). Záloha je v index.php.
+<Files "openai-apps-challenge">
+  ForceType text/plain
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache"
+  </IfModule>
+</Files>
+
 # === 6. Security headers (Lighthouse Best Practices) ============================
 # Pridava security hlavicky bez nutnosti zasahu do PHP. mod_headers musi byt
 # povoleny na hostingu (Hosting90 ano). Pokud by neslo, hlavicky lze duplikovat

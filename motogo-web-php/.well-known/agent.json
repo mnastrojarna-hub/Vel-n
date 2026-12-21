@@ -58,7 +58,7 @@
     "openapi": "https://www.motogo24.cz/.well-known/openapi.yaml",
     "developerDocs": "https://www.motogo24.cz/partneri",
     "schemaOrg": "JSON-LD na každé stránce: Organization, WebSite (with SearchAction), LocalBusiness/AutomotiveBusiness (with AggregateRating, ReserveAction, OrderAction, OfferCatalog tree), Service (with AggregateOffer + ServiceChannel), Product, Motorcycle (Vehicle), Offer, FAQPage, HowTo, Article, BreadcrumbList, SpeakableSpecification.",
-    "mcp": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server",
+    "mcp": "https://www.motogo24.cz/mcp",
     "mcpCard": "https://www.motogo24.cz/.well-known/mcp.json",
     "mcpNpm": "npx -y motogo24",
     "mcpRegistry": "io.github.mnastrojarna-hub/motogo24"
@@ -112,7 +112,7 @@
       "endpoints": {
         "rest": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api",
         "openapi": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api/api/v1/openapi.json",
-        "mcp": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server",
+        "mcp": "https://www.motogo24.cz/mcp",
         "developerDocs": "https://www.motogo24.cz/partneri"
       },
       "auth": {
@@ -128,7 +128,7 @@
       "available": true,
       "transport": "streamable-http",
       "readOnly": true,
-      "url": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server",
+      "url": "https://www.motogo24.cz/mcp",
       "tools": [
         "motogo_search_motorcycles",
         "motogo_get_motorcycle",

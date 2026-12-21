@@ -20,7 +20,7 @@ Claude Desktop / Cursor (`mcpServers` config):
 ```
 
 Or connect directly over HTTP (Streamable HTTP, no install):
-`https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server`
+`https://www.motogo24.cz/mcp`
 
 ## Tools (read-only)
 

@@ -129,14 +129,14 @@ curl https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api/api/v1/mot
 <h2>2. MCP server (Model Context Protocol)</h2>
 <p>' . $fill($T['mcp_text']) . '</p>
 
-<p><strong>Endpoint:</strong> <code style="overflow-wrap:anywhere">https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server</code></p>
+<p><strong>Endpoint:</strong> <code style="overflow-wrap:anywhere">https://www.motogo24.cz/mcp</code></p>
 
 <p>' . $fill($T['mcp_register']) . '</p>
 <pre style="' . $pre . '">
 {
   "mcpServers": {
     "motogo24": {
-      "url": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server"
+      "url": "https://www.motogo24.cz/mcp"
     }
   }
 }
