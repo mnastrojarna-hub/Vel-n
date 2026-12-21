@@ -831,4 +831,4 @@ Sitemap: https://www.motogo24.fr/sitemap.xml
 #
 # Programové rezervace:
 #   REST API: https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api
-#   MCP:      https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server
+#   MCP:      https://www.motogo24.cz/mcp

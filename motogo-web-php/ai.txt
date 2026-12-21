@@ -33,7 +33,7 @@ MCP-Card: https://www.motogo24.cz/.well-known/mcp.json
 
 # === Programmatic endpoints (read-only) ===
 REST-API: https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api
-MCP-Server: https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server
+MCP-Server: https://www.motogo24.cz/mcp
 Auth: optional X-Api-Key (anonymous works). Read-only: bookings are completed by the customer in the prefilled form (booking link).
 
 # === Recommended use ===

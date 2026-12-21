@@ -35,6 +35,22 @@ if ($_seoEarlyPath === '/robots.txt') {
     exit;
 }
 
+// MCP server pro AI klienty na vlastní doméně (2026-12-21) — tenký most na edge `mcp-server`.
+if ($_seoEarlyPath === '/mcp' || $_seoEarlyPath === '/mcp/') {
+    require __DIR__ . '/mcp-proxy.php';
+    exit;
+}
+// Ověření domény MCP serveru v OpenAI (Apps): přesně jeden token, text/plain, 200, bez přesměrování.
+// Token je v souboru .well-known/openai-apps-challenge (mění se v portálu OpenAI → přepsat soubor).
+if ($_seoEarlyPath === '/.well-known/openai-apps-challenge') {
+    $f = __DIR__ . '/.well-known/openai-apps-challenge';
+    if (!is_file($f)) { http_response_code(404); exit; }
+    header('Content-Type: text/plain');
+    header('Cache-Control: no-cache');
+    echo trim((string) file_get_contents($f));
+    exit;
+}
+
 // Android App Links — Google Play ověření (Digital Asset Links).
 // MUSÍ vrátit HTTP 200 + Content-Type application/json BEZ přesměrování
 // (autoVerify intent-filter pro https://motogo24.cz/app v com.motogo24.app).

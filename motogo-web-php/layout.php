@@ -694,7 +694,7 @@ function renderPage($title, $content, $currentPath = '/', $meta = []) {
         "availableChannel": [
           {"@type":"ServiceChannel","serviceUrl":"' . $siteOrigin . $lp('/rezervace') . '","name":' . $ldStr(t('ld.channelForm')) . '},
           {"@type":"ServiceChannel","serviceUrl":"https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api","name":' . $ldStr(t('ld.channelApi')) . '},
-          {"@type":"ServiceChannel","serviceUrl":"https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server","name":"MCP server (Model Context Protocol)"}' . $ld['channels'] . '
+          {"@type":"ServiceChannel","serviceUrl":"https://www.motogo24.cz/mcp","name":"MCP server (Model Context Protocol)"}' . $ld['channels'] . '
         ],
         "termsOfService": "' . $siteOrigin . $lp('/dokumenty/obchodni-podminky') . '"' . $ld['offers'] . '
       }

@@ -205,7 +205,7 @@ echo "**REST API a MCP server jsou nasazené.** Hybrid auth — bez klíče níz
 echo "**Endpointy:**\n";
 echo "- REST API: `https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api/api/v1/...` (jen čtení — motorky, pobočky, doplňky, cena, kódy; `bookings` vrací odkaz na předvyplněný formulář)\n";
 echo "- OpenAPI 3.1 spec: `https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/public-api/api/v1/openapi.json`\n";
-echo "- MCP server (jen čtení, Streamable HTTP): `https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server` — motorky, dostupnost, cena, odkaz na předvyplněnou rezervaci, výbava bez motorky, trasy, místa, aplikace, FAQ, search / fetch\n";
+echo "- MCP server (jen čtení, Streamable HTTP): `https://www.motogo24.cz/mcp` — motorky, dostupnost, cena, odkaz na předvyplněnou rezervaci, výbava bez motorky, trasy, místa, aplikace, FAQ, search / fetch\n";
 echo "- MCP přes npm (Claude Desktop, Cursor…): `npx -y motogo24` · registr MCP: `io.github.mnastrojarna-hub/motogo24`\n\n";
 echo "**Strukturované zdroje pro AI bez API:**\n";
 echo "- Sitemap XML s hreflang + image extension: [{$base}/sitemap.xml]({$base}/sitemap.xml)\n";

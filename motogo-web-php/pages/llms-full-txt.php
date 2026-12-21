@@ -401,7 +401,7 @@ echo "- **Hybrid auth:** bez klíče = 60 req/min/IP. S X-Api-Key = per-partner 
 echo "- **Rezervace:** API ani MCP server rezervaci nezakládají — vrátí odkaz na rezervační formulář s předvyplněnou motorkou a termínem ({$base}/rezervace?moto={id}&start=YYYY-MM-DD&end=YYYY-MM-DD); zákazník ji tam dokončí a zaplatí online.\n";
 echo "- **API klíč:** info@motogo24.cz s předmětem \"API klíč\"\n\n";
 echo "## MCP server (LIVE)\n\n";
-echo "- **Endpoint:** https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server\n";
+echo "- **Endpoint:** https://www.motogo24.cz/mcp\n";
 echo "- **Protocol:** Model Context Protocol (HTTP + JSON-RPC 2.0), spec https://modelcontextprotocol.io\n";
 echo "- **9 tools:** motogo_search_motorcycles, motogo_get_motorcycle, motogo_get_availability, motogo_quote, motogo_booking_link, motogo_get_branches, motogo_get_faq, motogo_validate_promo, motogo_validate_voucher\n";
 echo "- **5 resources:** motogo://about, motogo://motorcycles, motogo://branches, motogo://faq, motogo://policies\n";
