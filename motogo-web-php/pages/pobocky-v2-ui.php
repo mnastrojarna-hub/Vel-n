@@ -151,7 +151,7 @@ function pbMapHtml($V, $VB, $b, $k, $mapSrc, $maps, $title) {
 
 /** Karta pobočky (přehled) — $o: href, rez, img, alt, badge, badgeKey, self, title, titleKey, hl, stats, facts, address, addressKey, hours, hoursKey, detail, detailKey, book. */
 function pbCardHtml($o, $i) {
-    return '<article class="pb-card' . ($o['self'] ? ' pb-card--self' : '') . ' lp-reveal" style="--i:' . (int)$i . '">' .
+    return '<article class="pb-card pb-card--dark' . ($o['self'] ? ' pb-card--self' : '') . ' lp-reveal" style="--i:' . (int)$i . '">' .
         '<a class="pb-card-media" href="' . he($o['href']) . '" tabindex="-1" aria-hidden="true">' .
             ($o['img'] !== '' ? '<img src="/' . he($o['img']) . '" alt="' . he($o['alt']) . '" width="640" height="480" loading="lazy" decoding="async">' : '') . '</a>' .
         '<div class="pb-card-body">' . pbBadge($o['badge'], $o['badgeKey'], $o['self']) .

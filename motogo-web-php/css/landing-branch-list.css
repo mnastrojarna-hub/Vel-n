@@ -26,16 +26,16 @@
 .pb-main .lp-panel .lp-lead{display:block}
 .pb-card .lp-btn-ghost{background:#fff;border-color:#1a2e22;color:#1a2e22}
 .pb-card .lp-btn-ghost:hover{background:#1a2e22;color:#74fb71}
-.pb-card--self{background:radial-gradient(120% 90% at 100% 0,#24563b,#0e2a1c 55%,#0a1f14);border-color:#2a5a3e}
-.pb-card--self h2 a{color:#fff}
-.pb-card--self .pb-hl{color:#a8ff9f}
-.pb-card--self .pb-hl .pb-ico,.pb-card--self .pb-card-line .pb-ico,.pb-card--self .pb-facts .pb-ico{color:#74fb71}
-.pb-card--self .pb-stat{background:rgba(116,251,113,.08);border-color:rgba(116,251,113,.22)}
-.pb-card--self .pb-stat-v{color:#74fb71}
-.pb-card--self .pb-stat-l,.pb-card--self .pb-card-line{color:#cfe7da}
-.pb-card--self .pb-facts li{background:rgba(116,251,113,.1);border-color:rgba(116,251,113,.3);color:#e8f5ee}
-.pb-card--self .lp-btn-ghost{background:transparent;border-color:#74fb71;color:#fff}
-.pb-card--self .lp-btn-ghost:hover{background:rgba(116,251,113,.16);color:#fff}
+.pb-card--dark{background:radial-gradient(120% 90% at 100% 0,#24563b,#0e2a1c 55%,#0a1f14);border-color:#2a5a3e}
+.pb-card--dark h2 a{color:#fff}
+.pb-card--dark .pb-hl{color:#a8ff9f}
+.pb-card--dark .pb-hl .pb-ico,.pb-card--dark .pb-card-line .pb-ico,.pb-card--dark .pb-facts .pb-ico{color:#74fb71}
+.pb-card--dark .pb-stat{background:rgba(116,251,113,.08);border-color:rgba(116,251,113,.22)}
+.pb-card--dark .pb-stat-v{color:#74fb71}
+.pb-card--dark .pb-stat-l,.pb-card--dark .pb-card-line{color:#cfe7da}
+.pb-card--dark .pb-facts li{background:rgba(116,251,113,.1);border-color:rgba(116,251,113,.3);color:#e8f5ee}
+.pb-card--dark .lp-btn-ghost{background:transparent;border-color:#74fb71;color:#fff}
+.pb-card--dark .lp-btn-ghost:hover{background:rgba(116,251,113,.16);color:#fff}
 
 /* --- Srovnání poboček (mobil: karty řádků, desktop: tabulka) --- */
 .pb-cmp-card{padding:1.3rem 1rem;border-radius:22px;background:#fff;border:1px solid #d4e8e0;box-shadow:0 14px 34px -22px rgba(26,46,34,.45)}
