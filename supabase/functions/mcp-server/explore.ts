@@ -200,13 +200,23 @@ async function fetchOne(sb: SupabaseClient, id: string, execCore: (n: string, a:
   return { id, title, text: JSON.stringify(doc), url, metadata: { source: 'MotoGo24' } }
 }
 
+// Řádky kalkulace výbavy nesou štítky z DB (česky) — přepiš je štítky
+// z ceníku téže odpovědi, které už jsou v jazyce zákazníka.
+function localizeGearQuote(r: Row): Row {
+  const q = r?.quote as Row | undefined
+  if (!q || !Array.isArray(q.lines)) return r
+  const names = new Map<string, string>()
+  for (const x of [...((r.items as Row[]) || []), ...((r.sets as Row[]) || [])]) if (x?.key && x?.label) names.set(String(x.key), String(x.label))
+  return { ...r, quote: { ...q, lines: (q.lines as Row[]).map((l) => names.has(String(l.key)) ? { ...l, label: names.get(String(l.key)) } : l) } }
+}
+
 export async function execExplore(sb: SupabaseClient, name: string, a: Row, execCore: (n: string, a: Row) => Promise<unknown>): Promise<unknown | undefined> {
   const lang = normLang(a.language, 'en')
   switch (name) {
     case 'motogo_search_routes': return searchRoutes(sb, a, lang)
     case 'motogo_get_route': return getRoute(sb, String(a.route_id ?? ''), lang)
     case 'motogo_search_places': return searchPlaces(sb, a, lang)
-    case 'motogo_gear_rental': return getGearRentalOffer(sb, { ...a, customer_language: a.customer_language ?? a.language }, lang)
+    case 'motogo_gear_rental': return localizeGearQuote(await getGearRentalOffer(sb, { ...a, customer_language: a.customer_language ?? a.language }, lang) as Row)
     case 'motogo_app_info': return appInfo(lang)
     case 'search': return searchAll(sb, String(a.query ?? ''), execCore)
     case 'fetch': return fetchOne(sb, String(a.id ?? ''), execCore)
