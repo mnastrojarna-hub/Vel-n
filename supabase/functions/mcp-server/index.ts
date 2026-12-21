@@ -79,13 +79,13 @@ function rpcErr(id: string | number | null | undefined, code: number, message: s
 const TOOLS = [
   {
     name: 'motogo_search_motorcycles',
-    description: 'Search the full MotoGo24 rental catalog (incl. bikes in seasonal winter service — they stay bookable for future dates). license_group = the CUSTOMER\'s licence: returns every bike they may ride (A also gets A2/A1, A2 gets A1, B gets bikes marked B such as 125 cc automatic scooters in Czechia). Optional branch, power and price filters. Then check dates with motogo_get_availability and price with motogo_quote.',
+    description: 'Search the full MotoGo24 rental catalog (incl. bikes in seasonal winter service — they stay bookable for future dates). license_group = the CUSTOMER\'s licence: returns every bike they may ride (A also gets A2/A1, A2 gets A1, B gets bikes marked B such as 125 cc automatic scooters in Czechia). Optional branch, power and price filters.',
     inputSchema: {
       type: 'object',
       properties: {
         category: { type: 'string', enum: CATEGORY_ENUM, description: 'cestovni = touring/adventure, naked, supermoto, scootery = scooters, chopper, detske = kids (no licence, off public roads)' },
-        license_group: { type: 'string', enum: ['AM', 'A1', 'A2', 'A', 'B', 'N'], description: 'Driving licence the customer holds (N = none: kids bikes only). B → bikes marked B (125 cc automatic scooters): allowed under Czech law in Czechia only — tell the customer it does not apply abroad and that the binding rule is in the Czech General Terms; holders of a foreign B licence should confirm with MotoGo24.' },
-        branch_id: { type: 'string', description: 'Optional branch UUID from motogo_get_branches.' },
+        license_group: { type: 'string', enum: ['AM', 'A1', 'A2', 'A', 'B', 'N'], description: 'Driving licence the customer holds (N = none: kids bikes only). B → bikes marked B (125 cc automatic scooters): allowed under Czech law in Czechia only, not abroad; the binding rule is in the Czech General Terms; holders of a foreign B licence confirm with MotoGo24.' },
+        branch_id: { type: 'string', description: 'Optional branch UUID (MotoGo24 branch id).' },
         start_date: { type: 'string', format: 'date', description: 'Optional pickup date (YYYY-MM-DD): with end_date returns only bikes free on those dates, with total price.' },
         end_date: { type: 'string', format: 'date', description: 'Optional return date (YYYY-MM-DD), inclusive.' },
         max_total_price: { type: 'number', description: 'Optional budget for the whole rental in CZK (needs start_date and end_date).' },
@@ -108,7 +108,7 @@ const TOOLS = [
   },
   {
     name: 'motogo_get_availability',
-    description: 'Get booked date ranges for a motorcycle. Use this BEFORE quoting/booking to verify date availability.',
+    description: 'Booked and blocked date ranges for one motorcycle (bookings, service, branch closures).',
     inputSchema: {
       type: 'object',
       properties: { moto_id: { type: 'string', description: 'Motorcycle UUID' } },
@@ -504,9 +504,9 @@ serve(async (req) => {
   if (req.method === 'GET') {
     return new Response(JSON.stringify({
       name: 'motogo24-mcp',
-      version: '1.0.0',
-      description: 'MotoGo24 motorcycle rental MCP server. Read-only: search catalog, check availability, get quotes, get a link to the booking form.',
-      protocolVersion: '2024-11-05',
+      version: '1.4.0',
+      description: 'MotoGo24 motorcycle rental MCP server (Streamable HTTP, POST). Read-only: catalog, availability, quotes, booking link, gear rental, routes and places.',
+      protocolVersion: '2025-06-18',
       capabilities: {
         tools: { listChanged: false },
         resources: { listChanged: false, subscribe: false },

@@ -6,7 +6,7 @@
 
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { normLang, siteUrl } from '../_shared/agent-knowledge/site-url.ts'
-import { GEAR_OFFER_TOOL, getGearRentalOffer } from '../_shared/agent-knowledge/gear-offer.ts'
+import { getGearRentalOffer } from '../_shared/agent-knowledge/gear-offer.ts'
 
 type Row = Record<string, unknown>
 const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
@@ -38,15 +38,23 @@ export const EXPLORE_TOOLS = [
       limit: { type: 'number', description: 'Default 15, max 40.' }, language: LANG } } },
   { name: 'motogo_gear_rental', annotations: RO,
     description: 'Rent motorcycle gear WITHOUT a motorcycle (helmet, jacket, trousers, gloves, boots; single items or sets): live price list per day, branches, sizes, exact quote for dates and the order link. No driving licence needed, ID card only, 18+.',
-    inputSchema: GEAR_OFFER_TOOL.input_schema },
+    inputSchema: { type: 'object', properties: {
+      branch_id: { type: 'string', description: 'Optional branch UUID (MotoGo24 branch id).' },
+      start_date: { type: 'string', format: 'date', description: 'Optional first rental day (YYYY-MM-DD).' },
+      end_date: { type: 'string', format: 'date', description: 'Optional last rental day (YYYY-MM-DD), inclusive.' },
+      items: { type: 'array', description: 'Optional pieces [{key, size}]: key from items[].key in the price list (helmet, jacket, pants, gloves, boots), size from its sizes (boots = EU number). A set is applied automatically when cheaper.',
+        items: { type: 'object', properties: { key: { type: 'string' }, size: { type: 'string' } }, required: ['key'] } },
+      voucher_code: { type: 'string', description: 'Optional gift voucher code.' },
+      codes: { type: 'array', items: { type: 'string' }, description: 'Optional promo codes or vouchers to include in the quote (the result lists accepted and rejected ones). Loyalty discount does not apply to gear.' },
+      language: LANG } } },
   { name: 'motogo_app_info', annotations: RO,
     description: 'What the free MotoGo24 app (iPhone + Android) does: route planner and navigation, ride recording, places, SOS, booking management, access codes for the self-service branch, loyalty ranks. Store links.',
     inputSchema: { type: 'object', properties: { language: LANG } } },
   { name: 'search', annotations: RO,
-    description: 'Search MotoGo24 content (motorcycles for rent, routes, branches, places). Returns results with id, title and url; read one with `fetch`.',
+    description: 'Search MotoGo24 content (motorcycles for rent, routes, branches, places). Returns results with id, title and url.',
     inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   { name: 'fetch', annotations: RO,
-    description: 'Fetch the full text of one result returned by `search` (id like "moto:<uuid>", "route:<uuid>", "branch:<uuid>", "place:<uuid>").',
+    description: 'Full text of one MotoGo24 item by its id (id like "moto:<uuid>", "route:<uuid>", "branch:<uuid>", "place:<uuid>").',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
 ]
 
@@ -184,9 +192,9 @@ async function searchAll(sb: SupabaseClient, query: string, execCore: (n: string
 async function fetchOne(sb: SupabaseClient, id: string, execCore: (n: string, a: Row) => Promise<unknown>) {
   const [kind, key] = id.split(':')
   let doc: unknown, url = siteUrl('en', '/'), title = id
-  if (kind === 'moto') { doc = await execCore('motogo_get_motorcycle', { moto_id: key }); url = siteUrl('en', '/katalog') }
+  if (kind === 'moto') { const m = await execCore('motogo_get_motorcycle', { moto_id: key }) as Row; doc = m; url = String(m?.url ?? siteUrl('en', '/katalog')); title = String(m?.name ?? id) }
   else if (kind === 'route') { const r = await getRoute(sb, key, 'en') as Row; doc = r; url = `${APP}/routes/${key}`; title = String(r.name ?? id) }
-  else if (kind === 'branch') { const b = await execCore('motogo_get_branches', {}) as Row; doc = ((b.branches as Row[]) || []).find((x) => x.id === key); url = siteUrl('en', '/pobocky') }
+  else if (kind === 'branch') { const b = await execCore('motogo_get_branches', {}) as Row; const one = ((b.branches as Row[]) || []).find((x) => x.id === key); doc = one; url = siteUrl('en', '/pobocky'); title = String(one?.name ?? id) }
   else if (kind === 'place') { const { data } = await sb.from('points_of_interest').select('*').eq('id', key).eq('is_active', true).maybeSingle(); doc = data; title = String(data?.name ?? id) }
   else return { error: 'unknown_id' }
   return { id, title, text: JSON.stringify(doc), url, metadata: { source: 'MotoGo24' } }
