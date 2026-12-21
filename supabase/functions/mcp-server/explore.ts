@@ -43,10 +43,10 @@ export const EXPLORE_TOOLS = [
     description: 'What the free MotoGo24 app (iPhone + Android) does: route planner and navigation, ride recording, places, SOS, booking management, access codes for the self-service branch, loyalty ranks. Store links.',
     inputSchema: { type: 'object', properties: { language: LANG } } },
   { name: 'search', annotations: RO,
-    description: 'Search MotoGo24 content (motorcycles for rent, routes, branches, places). Returns results with id, title and url; read one with `fetch`.',
+    description: 'Search MotoGo24 content (motorcycles for rent, routes, branches, places). Returns results with id, title and url.',
     inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   { name: 'fetch', annotations: RO,
-    description: 'Fetch the full text of one result returned by `search` (id like "moto:<uuid>", "route:<uuid>", "branch:<uuid>", "place:<uuid>").',
+    description: 'Full text of one MotoGo24 item by its id (id like "moto:<uuid>", "route:<uuid>", "branch:<uuid>", "place:<uuid>").',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
 ]
 
