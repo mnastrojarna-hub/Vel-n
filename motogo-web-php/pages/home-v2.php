@@ -53,6 +53,7 @@ return $bannerHtml .
     renderLpGuarantees($TC) .
     renderLpOffer($TC) .
     renderLpFleet($motos, $TC) .
+    renderLpGrowth($motos) . // „Rosteme po celém Česku“: dnešní flotila + plán 2027 (data/fleet-growth.php)
     ($lpReasons !== '' ? $lpReasons : renderLpUsp($TC['usp_title'], 'web.landing.common.usp_title', $TH['usp'] ?? [], 'web.landing.home.usp', $lpMinPrice)) .
     $lpReviews .
     renderLpRoutes($TC) .

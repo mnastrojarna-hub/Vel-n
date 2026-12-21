@@ -90,6 +90,7 @@ body.lp-cta-visible #motogo-ai-bubble{opacity:0;transform:scale(.6);pointer-even
 .lp-main h2{font-size:1.35rem;margin:0 0 .85rem}
 .lp-head h2{margin:0}
 .lp-head-link{display:inline-flex;align-items:center;gap:.25rem;min-height:44px;font-weight:700;font-size:.9rem;white-space:nowrap;color:#0d6e0d}
+.lp-fleet-claim{margin:.1rem 0 .9rem;padding:.55rem .85rem;max-width:62rem;border-left:4px solid #74fb71;border-radius:0 12px 12px 0;background:linear-gradient(90deg,#eafbe9,rgba(234,251,233,0));font-weight:600;font-size:.98rem;line-height:1.5;color:#1a2e22}
 .lp-head-link .lp-ico{width:16px;height:16px}
 
 /* --- Karusel motorek --- */

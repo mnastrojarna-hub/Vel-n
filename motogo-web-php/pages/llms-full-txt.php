@@ -185,16 +185,23 @@ echo "---\n\n";
 
 // O firmě
 echo "# O firmě\n\n";
-echo "**Název:** MotoGo24 — Půjčovna motorek Vysočina  \n";
+echo "**Název:** MotoGo24 — motopůjčovna a půjčovna motorek pro celé Česko  \n";
 echo "**Provozovatel:** " . COMPANY_NAME . "  \n";
 echo "**IČO:** " . COMPANY_ICO . "  \n";
 echo "**Sídlo společnosti:** " . COMPANY_ADDRESS . "  \n";
-echo "**Adresa provozovny:** Mezná 9, 393 01 Pelhřimov, Vysočina, Česká republika  \n";
-echo "**GPS:** 49.3464° N, 15.2119° E  \n";
+echo "**Pobočky:** Mezná 9, 393 01 Pelhřimov (obslužná; GPS 49.3473° N, 15.2106° E) · Velké Němčice u Brna, Boudky, 691 63 (samoobslužná 24/7; GPS 49.0043° N, 16.6721° E) · přistavení motorky kamkoli v Česku  \n";
 echo "**Telefon:** +420 774 256 271  \n";
 echo "**E-mail:** info@motogo24.cz  \n";
 echo "**Web:** https://www.motogo24.cz · https://motogo24.com  \n";
 echo "**Provoz:** 24/7 nonstop, 365 dní v roce  \n";
+// Jednotný popis + živé počty flotily (SEO/AI report 2026-12-21)
+require_once __DIR__ . '/../data/fleet-stats.php';
+$fsMotos = $sb->fetchMotos();
+$fs = mgFleetStats($fsMotos);
+if ($fs['bikes'] > 0) {
+    echo "**Flotila:** " . $fs['bikes'] . " motorek od " . $fs['brands'] . " značek (" . implode(', ', $fs['brand_list']) . ")  \n";
+    echo "\n" . mgCompanyBlurb($fsMotos, 'cs') . "\n";
+}
 echo "**Datová schránka:** " . COMPANY_DATA_BOX . "  \n";
 echo "**Společnost zapsána:** " . date('j. n. Y', strtotime(COMPANY_REGISTERED_SINCE)) . ", " . COMPANY_REGISTER_SHORT . " (půjčovna funguje od roku 2024)  \n";
 echo "**Plátce DPH:** " . (COMPANY_VAT_PAYER ? 'ano' : 'ne') . "  \n\n";

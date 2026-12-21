@@ -81,8 +81,9 @@ function renderLpMotoCard($m, $T) {
         '<a class="lp-moto-book" href="/rezervace?moto=' . $id . '">' . he(lpPlain($T['card_book'] ?? '')) . '</a></li>';
 }
 
-/** Swipe karusel flotily + chipy kategorií (odkazy na katalog). */
-function renderLpFleet($motos, $T) {
+/** Swipe karusel flotily + chipy kategorií (odkazy na katalog); $claim = věta o flotile pod nadpisem
+ *  (data/fleet-stats.php mgFleetClaim — jen tam, kde se ukazuje celá flotila). */
+function renderLpFleet($motos, $T, $claim = '') {
     $fleet = lpFleet($motos);
     if (!$fleet) return '';
     // Pořadí: střídavě po kategoriích (pestrost hned na prvních kartách místo
@@ -116,6 +117,7 @@ function renderLpFleet($motos, $T) {
     return '<section class="lp-fleet" aria-labelledby="catalogue"><div class="container">' .
         '<div class="lp-head"><h2 id="catalogue" data-cms-key="web.landing.common.fleet_title">' . he(lpPlain($T['fleet_title'])) . '</h2>' .
         '<a class="lp-head-link" href="/katalog"><span data-cms-key="web.landing.common.fleet_all">' . he(lpPlain($T['fleet_all'])) . '</span>' . lpIcon('arrow') . '</a></div>' .
+        ($claim !== '' ? '<p class="lp-fleet-claim">' . he($claim) . '</p>' : '') .
         '<nav class="lp-cats" aria-label="' . he(lpPlain($T['fleet_title'])) . '">' . $chips . '</nav></div>' .
         '<div class="lp-track-wrap"><button type="button" class="lp-nav lp-nav-prev" aria-label="' . he(lpS($T['fleet_prev'])) . '" hidden>' . lpIcon('arrow') . '</button>' .
         '<ul class="lp-track" data-lp-track>' . $cards . '</ul>' .

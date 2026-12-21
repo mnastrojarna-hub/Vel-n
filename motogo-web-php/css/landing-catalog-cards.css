@@ -70,3 +70,4 @@
   .kf-badge-av i,.kf-total,.kf-js .kf-card.is-in{animation:none}
   .kf-card:hover,.kf-card:hover .kf-card-img img{transform:none}
 }
+.kf-claim{margin:.1rem 0 .9rem;padding:.55rem .85rem;max-width:62rem;border-left:4px solid #74fb71;border-radius:0 12px 12px 0;background:linear-gradient(90deg,#eafbe9,rgba(234,251,233,0));font-weight:600;font-size:.98rem;line-height:1.5;color:#1a2e22}

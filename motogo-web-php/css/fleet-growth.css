@@ -1,0 +1,18 @@
+/* ===== MotoGo24 — sekce „Rosteme po celém Česku“ (úvodní stránka; data/fleet-growth.php) ===== */
+.lpg{padding:1.6rem 0 .6rem}
+.lpg-card{display:grid;gap:1.2rem;padding:1.4rem 1.1rem;border-radius:26px;background:radial-gradient(120% 90% at 100% 0,#24563b,#0e2a1c 55%,#0a1f14);border:1px solid #2a5a3e;box-shadow:0 22px 48px -24px rgba(10,31,20,.75);color:#e8f5ee}
+.lpg h2{margin:0 0 .6rem;color:#fff;font-size:clamp(1.35rem,2.6vw,1.9rem);line-height:1.2}
+.lpg-txt p{margin:0 0 .75rem;line-height:1.6;color:#cfe7da}
+.lpg-txt .lpg-plan{color:#fff;font-weight:600}
+.lpg-brands{font-size:.86rem;letter-spacing:.02em;color:#a8ff9f!important}
+.lpg-cta{margin-top:.3rem}
+.lpg-tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.65rem;align-content:center}
+.lpg-tile{display:flex;flex-direction:column;gap:.2rem;padding:.9rem .9rem;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(116,251,113,.2)}
+.lpg-tile b{font-size:clamp(1.9rem,4vw,2.6rem);line-height:1;font-weight:900;color:#fff}
+.lpg-tile span{font-size:.86rem;font-weight:700;color:#cfe7da}
+.lpg-tile small{font-size:.76rem;color:#a8ff9f}
+.lpg-tile--plan{background:rgba(116,251,113,.12);border-color:rgba(116,251,113,.5)}
+.lpg-tile--plan b{color:#74fb71}
+@media (min-width:900px){
+  .lpg-card{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);padding:2rem 1.9rem;align-items:center}
+}
