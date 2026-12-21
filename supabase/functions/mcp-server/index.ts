@@ -24,6 +24,7 @@
  */
 
 import { SUPPORT_HOURS_EN } from '../_shared/agent-knowledge/contact-hours.ts'
+import { withTitles } from './titles.ts'
 import { subscriptionFaq } from '../_shared/subscription/public-info.ts'
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -565,7 +566,7 @@ serve(async (req) => {
         }
         break
       case 'tools/list':
-        result = { tools: [...TOOLS.map((t) => ({ ...t, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } })), ...EXPLORE_TOOLS] }
+        result = { tools: withTitles([...TOOLS, ...EXPLORE_TOOLS]) }
         break
       case 'tools/call': {
         const p = params as { name?: string; arguments?: Record<string, unknown> }
