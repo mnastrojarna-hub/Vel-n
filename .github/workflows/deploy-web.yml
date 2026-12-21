@@ -1,0 +1,97 @@
+# MotoGo24 — automatické nahrání webu zákazníků (motogo-web-php/) na všech 7 domén.
+# Push do main se změnou webu → kontrola PHP 7.4/8.x → nahrání jen změněných souborů
+# (+ smazání souborů smazaných v gitu) na každou doménu. Stav = `.deploy-sha` v kořeni webu.
+# Hesla: repo secrets WEB_FTP_CZ_PASSWORD (Forpsi, motogo24.cz) a WEB_SFTP_H90_PASSWORD
+# (Hosting90, ostatní domény). Chybí-li secret, doména se přeskočí (varování, nic se neděje).
+# Ručně (Actions → Deploy web → Run workflow): full / report (co je na serveru navíc) /
+# cleanup (smazat to — jen s potvrzením SMAZAT), volitelně jen vybrané domény.
+name: Deploy web
+
+on:
+  push:
+    branches: [main]
+    paths: ['motogo-web-php/**', '.github/workflows/deploy-web.yml', '.github/scripts/deploy-web.sh']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'changes = jen změny | full = celý web | report = co je na serveru navíc | cleanup = smazat to'
+        type: choice
+        options: [changes, full, report, cleanup]
+        default: changes
+      domains:
+        description: 'Domény oddělené čárkou (prázdné = všech 7), např. cz,com'
+        required: false
+        default: ''
+      confirm:
+        description: 'Pro cleanup napiš SMAZAT'
+        required: false
+        default: ''
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Kontrola PHP 7.4 (incident 2026-12-01) a syntaxe
+        run: |
+          out=$(php motogo-web-php/scripts/php74_scan.php motogo-web-php)
+          echo "$out" | tail -5
+          echo "$out" | tail -1 | grep -qx 'hits: 0' || { echo "::error::php74_scan našel funkce z PHP 8 — web by na PHP 7.4 spadl"; exit 1; }
+          bad=0
+          while IFS= read -r -d '' f; do php -l "$f" >/dev/null || bad=1; done < <(find motogo-web-php -name '*.php' -print0)
+          [ "$bad" = 0 ] || { echo "::error::syntaktická chyba v PHP"; exit 1; }
+      - name: Potvrzení úklidu
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'cleanup' && inputs.confirm != 'SMAZAT'
+        run: echo "::error::cleanup jen s potvrzením SMAZAT" && exit 1
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - { key: cz,  domain: motogo24.cz,  proto: ftp,  host: ftpx.forpsi.com, port: '',    user: www.motogo24.cz, dir: /www,          secret: WEB_FTP_CZ_PASSWORD }
+          - { key: com, domain: motogo24.com, proto: sftp, host: 185.65.221.109,  port: '222', user: mainftp123192,   dir: /motogo24.com, secret: WEB_SFTP_H90_PASSWORD }
+          - { key: at,  domain: motogo24.at,  proto: sftp, host: 185.65.221.109,  port: '222', user: mainftp123231,   dir: /motogo24.at,  secret: WEB_SFTP_H90_PASSWORD }
+          - { key: pl,  domain: motogo24.pl,  proto: sftp, host: 185.65.221.109,  port: '222', user: mainftp123234,   dir: /motogo24.pl,  secret: WEB_SFTP_H90_PASSWORD }
+          - { key: es,  domain: motogo24.es,  proto: sftp, host: 185.65.221.109,  port: '222', user: mainftp123228,   dir: /motogo24.es,  secret: WEB_SFTP_H90_PASSWORD }
+          - { key: fr,  domain: motogo24.fr,  proto: sftp, host: 185.65.221.109,  port: '222', user: mainftp123252,   dir: /motogo24.fr,  secret: WEB_SFTP_H90_PASSWORD }
+          - { key: nl,  domain: motogo24.nl,  proto: sftp, host: 185.65.221.109,  port: '222', user: mainftp123249,   dir: /motogo24.nl,  secret: WEB_SFTP_H90_PASSWORD }
+    env:
+      LFTP_PASSWORD: ${{ secrets[matrix.secret] }}
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'changes' }}
+      PICK: ${{ github.event_name == 'workflow_dispatch' && inputs.domains || '' }}
+      PROTO: ${{ matrix.proto }}
+      HOST: ${{ matrix.host }}
+      PORT: ${{ matrix.port }}
+      FTP_USER: ${{ matrix.user }}
+      REMOTE_DIR: ${{ matrix.dir }}
+      DOMAIN: ${{ matrix.domain }}
+    steps:
+      - name: Má se tahle doména nahrát?
+        id: go
+        run: |
+          if [ -n "$PICK" ] && ! echo ",${PICK// /}," | grep -q ",${{ matrix.key }},"; then echo "Přeskočeno (nevybráno)"; echo "run=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "$LFTP_PASSWORD" ]; then echo "::warning::${{ matrix.domain }}: chybí secret ${{ matrix.secret }} — přeskočeno"; echo "run=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "run=1" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        if: steps.go.outputs.run == '1'
+        with:
+          fetch-depth: 0
+      - name: lftp
+        if: steps.go.outputs.run == '1'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp >/dev/null
+      - name: Nahrání ${{ matrix.domain }}
+        if: steps.go.outputs.run == '1'
+        run: bash .github/scripts/deploy-web.sh
