@@ -565,7 +565,7 @@ serve(async (req) => {
         }
         break
       case 'tools/list':
-        result = { tools: [...TOOLS.map((t) => ({ ...t, annotations: { readOnlyHint: true, openWorldHint: false } })), ...EXPLORE_TOOLS] }
+        result = { tools: [...TOOLS.map((t) => ({ ...t, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } })), ...EXPLORE_TOOLS] }
         break
       case 'tools/call': {
         const p = params as { name?: string; arguments?: Record<string, unknown> }

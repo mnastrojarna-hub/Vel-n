@@ -9,7 +9,7 @@ import { normLang, siteUrl } from '../_shared/agent-knowledge/site-url.ts'
 import { GEAR_OFFER_TOOL, getGearRentalOffer } from '../_shared/agent-knowledge/gear-offer.ts'
 
 type Row = Record<string, unknown>
-const RO = { readOnlyHint: true, openWorldHint: false }
+const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
 const LANG = { type: 'string', enum: ['cs', 'en', 'de', 'es', 'fr', 'nl', 'pl', 'uk'], description: 'Customer language (default en).' }
 const POI_CATS = ['food', 'castle', 'lookout', 'water', 'sights', 'nature', 'military', 'aviation', 'tech', 'moto', 'other']
 const IOS = 'https://apps.apple.com/cz/app/id6806045151'
