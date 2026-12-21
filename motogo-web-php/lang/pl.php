@@ -1816,7 +1816,7 @@ return [
     'ld.orgName' => 'MotoGo24',
     'ld.siteName' => 'MotoGo24',
     'ld.serviceName' => 'Wypożyczalnia motocykli MotoGo24',
-    'ld.rentalName' => 'Wynajem motocykli MotoGo24 — Vysočina',
+    'ld.rentalName' => 'Wynajem motocykli MotoGo24 — Czechy',
     'ld.serviceType' => 'Wynajem motocykli (motorcycle rental)',
     'ld.catalogName' => 'Katalog motocykli do wynajęcia',
     'ld.orderAction' => 'Zakup wyposażenia i bonów prezentowych',

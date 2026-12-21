@@ -67,6 +67,7 @@ $cta = is_array($C['cta'] ?? null) ? array_merge($defaults['cta'], $C['cta']) : 
 
 return '<main id="content" class="lp-main lp-main--page pb-main"><div class="container">' . $bc . '</div>' .
     $pbPanel .
+    renderBranchMap($sb) .
     '<section class="pb-cards" aria-labelledby="pb-cards-h"><div class="container"><h2 id="pb-cards-h" data-cms-key="web.pobocky.v2.cards_title">' . he(lpPlain($V['cards_title'])) . '</h2>' .
     '<div class="pb-cards-grid">' . $pbCards . '</div></div></section>' .
     pbCompareHtml($V, $pbHeads, $pbCounts, $pbBids) .

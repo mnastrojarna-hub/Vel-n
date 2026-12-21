@@ -83,7 +83,7 @@ function lpiDefaults() {
             'pristaveni' => ['Domů, na hotel i na nádraží', 'Po celém Česku', 'Bez kauce'],
             'dokumenty' => ['Bez kauce', 'Srozumitelná smlouva', 'Bezpečná platba online'],
             'faq' => ['Bez kauce', 'Výbava řidiče v ceně', 'AI asistent 24/7'],
-            'kontakt' => ['2 pobočky: Vysočina a Brno', 'Samoobsluha 24/7 u Brna', 'Rezervace online'],
+            'kontakt' => ['2 pobočky: Mezná a Brno', 'Samoobsluha 24/7 u Brna', 'Rezervace online'],
             'seo_brno' => ['Převzetí kódem z aplikace', 'Rezervace online za pár minut', 'Bez obsluhy, bez čekání'],
             'seo_vysocina' => ['Zhruba 90 minut z Prahy', 'Nepromoky k zapůjčení', 'Rezervace online za pár minut'],
         ],

@@ -8,7 +8,7 @@ return [
     'panel' => [
         'cta_primary' => ['label' => 'REZERVOVAT', 'href' => '/rezervace'],
         'cta_secondary' => ['label' => 'VYBRAT MOTORKU', 'href' => '/katalog'],
-        'chips' => ['2 pobočky: Vysočina a Brno', 'Bez kauce', 'Výbava v ceně'],
+        'chips' => ['2 pobočky: Mezná a Brno', 'Bez kauce', 'Výbava v ceně'],
     ],
     'cards_title' => 'Vyber si pobočku',
     'book_here' => 'Rezervovat zde',

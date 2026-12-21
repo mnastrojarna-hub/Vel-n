@@ -7,7 +7,7 @@ return ['pages' => ['pobocky' => ['v2' => [
     'panel' => [
         'cta_primary' => ['label' => 'BOOK NOW', 'href' => '/rezervace'],
         'cta_secondary' => ['label' => 'SEE BIKES', 'href' => '/katalog'],
-        'chips' => ['2 branches: Vysočina & Brno', 'No deposit', 'Rider gear included'],
+        'chips' => ['2 branches: Mezná & Brno', 'No deposit', 'Rider gear included'],
     ],
     'cards_title' => 'Choose your branch',
     'book_here' => 'Book here',

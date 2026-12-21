@@ -163,7 +163,7 @@ return ['pages' => ['landing' => [
         'lead' => 'Zonder borg, met rijuitrusting inbegrepen en onbeperkt km. Online gereserveerd in een paar minuten.',
         'cta_primary' => ['label' => 'VERDER', 'href' => '/katalog'],
         'cta_secondary' => ['label' => '', 'href' => ''],
-        'chips' => ['2 vestigingen: Vysočina en Brno', 'Ophalen op jouw tijd'],
+        'chips' => ['2 vestigingen: Mezná en Brno', 'Ophalen op jouw tijd'],
         'usp' => [
             ['icon' => 'gfx/ico-bez-kauce.svg', 'title' => '€ 0 borg', 'text' => 'en geen verborgen kosten'],
             ['icon' => 'gfx/vyber-vybavu.svg', 'title' => 'Rijuitrusting inbegrepen', 'text' => 'helm, jas, broek en handschoenen'],

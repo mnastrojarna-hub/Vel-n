@@ -162,7 +162,7 @@ return ['pages' => ['landing' => [
         'lead' => 'Sin fianza, con equipo de piloto incluido y kilometraje ilimitado. Reserva online en pocos minutos.',
         'cta_primary' => ['label' => 'CONTINUAR', 'href' => '/katalog'],
         'cta_secondary' => ['label' => '', 'href' => ''],
-        'chips' => ['2 sucursales: Vysočina y Brno', 'Recogida a tu hora'],
+        'chips' => ['2 sucursales: Mezná y Brno', 'Recogida a tu hora'],
         'usp' => [
             ['icon' => 'gfx/ico-bez-kauce.svg', 'title' => '0 € de fianza', 'text' => 'y sin cargos ocultos'],
             ['icon' => 'gfx/vyber-vybavu.svg', 'title' => 'Equipo de piloto incluido', 'text' => 'casco, chaqueta, pantalón y guantes'],

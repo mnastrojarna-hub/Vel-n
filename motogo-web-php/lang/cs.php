@@ -363,13 +363,13 @@ return [
 
     // ===== SEO meta defaults (per-jazyk) =====
     'seo.default.description' => 'MotoGo24 – půjčovna motorek bez kauce: cestovní, naked, supermoto, choppery, skútry i dětské motorky. Výbava pro řidiče v ceně, rezervace online, pobočky u Pelhřimova a u Brna.',
-    'seo.default.keywords' => 'motopůjčovna, půjčovna motorek, půjčovna motorek Vysočina, půjčovna motorek Pelhřimov, pronájem motorky, půjčit motorku, půjčení motocyklu, motorka na pronájem, půjčovna motocyklů, motorka bez kauce, nonstop půjčovna motorek, online rezervace motorky, cestovní motorky, naked motorky, supermoto, enduro motorky, dětské motorky, motorkářská výbava, motorkářské doplňky, dárkový poukaz na motorku, motocyklové trasy Vysočina, MotoGo24',
+    'seo.default.keywords' => 'motopůjčovna, půjčovna motorek, půjčovna motorek Česko, půjčovna motorek Pelhřimov, pronájem motorky, půjčit motorku, půjčení motocyklu, motorka na pronájem, půjčovna motocyklů, motorka bez kauce, nonstop půjčovna motorek, online rezervace motorky, cestovní motorky, naked motorky, supermoto, enduro motorky, dětské motorky, motorkářská výbava, motorkářské doplňky, dárkový poukaz na motorku, motocyklové trasy Česko, MotoGo24',
     // Strukturovaná data (layout.php JSON-LD)
     'seo.org.description' => 'Půjčovna motorek MotoGo24 – motopůjčovna bez kauce se dvěma pobočkami (Mezná u Pelhřimova a Velké Němčice u Brna) a s přistavením motorky po celém Česku. Cestovní, naked, supermoto, choppery, skútry i dětské motorky, výbava pro řidiče v ceně.',
     'seo.org.slogan' => 'Půjč si motorku bez kauce. Nonstop. Online.',
     'seo.service.description' => 'Motopůjčovna se dvěma pobočkami – Mezná u Pelhřimova a Velké Němčice u Brna. Krátkodobý i dlouhodobý pronájem motocyklů v Česku. Cestovní, naked, supermoto, choppery, skútry i dětské motorky. Bez kauce, motorkářská výbava v ceně, online rezervace s platbou kartou, nonstop dostupnost převzetí. Možnost přistavení mimo pobočku, sjezd do EU povolen, zelená karta v ceně.',
     'seo.home.description' => 'Půjč si motorku bez kauce a s výbavou pro řidiče v ceně. Motopůjčovna MotoGo24: pobočky Mezná u Pelhřimova a Velké Němčice u Brna, přistavení po celé ČR.',
-    'seo.home.keywords' => 'motopůjčovna, motopůjčovna Vysočina, motopůjčovna Pelhřimov, půjčovna motorek, půjčovna motorek Vysočina, půjčit motorku, pronájem motorky, půjčovna motocyklů, motorka bez kauce, nonstop motopůjčovna, online rezervace motorky, cestovní motorky, naked motorky, supermoto, enduro, dětské motorky, motorka na víkend, motorkářská výbava v ceně, dárkový poukaz na motorku, motocyklové trasy Vysočina, MotoGo24',
+    'seo.home.keywords' => 'motopůjčovna, motopůjčovna Česko, motopůjčovna Pelhřimov, půjčovna motorek, půjčovna motorek Česko, půjčit motorku, pronájem motorky, půjčovna motocyklů, motorka bez kauce, nonstop motopůjčovna, online rezervace motorky, cestovní motorky, naked motorky, supermoto, enduro, dětské motorky, motorka na víkend, motorkářská výbava v ceně, dárkový poukaz na motorku, motocyklové trasy Česko, MotoGo24',
 
     // ===== Potvrzení =====
     'confirm.titleBooking' => 'Potvrzení rezervace | MotoGo24',
@@ -1584,7 +1584,7 @@ return [
     'detail.metaRent' => 'Pronájem motorky {model}',
     'detail.metaNoDeposit' => 'bez kauce u MotoGo24 {place}',
     'detail.metaDefault' => 'výbava v ceně, online rezervace, výdej i vrácení nonstop dle rezervace',
-    'katalog.seo.keywords' => 'katalog motorek k pronájmu, půjčovna motorek Vysočina, půjčit motorku, pronájem motocyklu, cestovní motorky, naked motorky, supermoto, enduro, dětské motorky, motorka bez kauce, online rezervace motorky, MotoGo24 Pelhřimov',
+    'katalog.seo.keywords' => 'katalog motorek k pronájmu, půjčovna motorek Česko, půjčit motorku, pronájem motocyklu, cestovní motorky, naked motorky, supermoto, enduro, dětské motorky, motorka bez kauce, online rezervace motorky, MotoGo24 Pelhřimov',
 
     // ===== Galerie / Lightbox =====
     'gallery.openImage' => 'Otevřít fotku v galerii',
@@ -1709,7 +1709,7 @@ return [
     // ===== Blog =====
     'blog.title' => 'Blog a tipy pro motorkáře | MotoGo24',
     'blog.description' => 'Blog MotoGo24: jak vybrat první motorku, jestli ji půjčit, nebo koupit, tipy na dárky pro motorkáře, dětské motorky a vše o půjčení bez kauce a krytí škod.',
-    'blog.keywords' => 'motopůjčovna, půjčovna motorek, motocyklové trasy Vysočina, tipy pro motorkáře, motorkářský blog, MotoGo24',
+    'blog.keywords' => 'motopůjčovna, půjčovna motorek, motocyklové trasy Česko, tipy pro motorkáře, motorkářský blog, MotoGo24',
     'blog.h1' => 'Blog a tipy z motopůjčovny MotoGo24',
     'blog.empty' => 'Žádné články v této kategorii.',
     'blog.tagAll' => 'Všechny ({count})',
@@ -1892,7 +1892,7 @@ return [
     'ld.orgName' => 'MotoGo24',
     'ld.siteName' => 'MotoGo24',
     'ld.serviceName' => 'Půjčovna motorek MotoGo24',
-    'ld.rentalName' => 'Pronájem motorek MotoGo24 — Vysočina',
+    'ld.rentalName' => 'Pronájem motorek MotoGo24 — Česko',
     'ld.serviceType' => 'Pronájem motocyklů (motorcycle rental)',
     'ld.catalogName' => 'Katalog motorek k pronájmu',
     'ld.orderAction' => 'Nákup výbavy a poukazů',

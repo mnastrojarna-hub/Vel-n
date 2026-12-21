@@ -7,7 +7,7 @@ return ['pages' => ['pobocky' => ['v2' => [
     'panel' => [
         'cta_primary' => ['label' => 'RESERVIEREN', 'href' => '/rezervace'],
         'cta_secondary' => ['label' => 'MOTORRAD WÄHLEN', 'href' => '/katalog'],
-        'chips' => ['2 Filialen: Vysočina und Brno', 'Keine Kaution', 'Fahrerausrüstung inklusive'],
+        'chips' => ['2 Filialen: Mezná und Brno', 'Keine Kaution', 'Fahrerausrüstung inklusive'],
     ],
     'cards_title' => 'Wähle deine Filiale',
     'book_here' => 'Hier reservieren',

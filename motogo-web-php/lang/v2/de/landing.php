@@ -162,7 +162,7 @@ return ['pages' => ['landing' => [
         'lead' => 'Keine Kaution, Fahrerausrüstung inklusive und unbegrenzte Kilometer. In wenigen Minuten online gebucht.',
         'cta_primary' => ['label' => 'WEITER', 'href' => '/katalog'],
         'cta_secondary' => ['label' => '', 'href' => ''],
-        'chips' => ['2 Filialen: Vysočina und Brno', 'Abholung nonstop'],
+        'chips' => ['2 Filialen: Mezná und Brno', 'Abholung nonstop'],
         'usp' => [
             ['icon' => 'gfx/ico-bez-kauce.svg', 'title' => '0 € Kaution', 'text' => 'und keine versteckten Gebühren'],
             ['icon' => 'gfx/vyber-vybavu.svg', 'title' => 'Fahrerausrüstung inklusive', 'text' => 'Helm, Jacke, Hose und Handschuhe'],

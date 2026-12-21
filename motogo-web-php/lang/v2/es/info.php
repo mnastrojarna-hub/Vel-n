@@ -20,7 +20,7 @@ return ['pages' => ['landing_info' => [
         'pristaveni' => ['A tu casa, hotel o estación', 'En toda Chequia', 'Sin fianza'],
         'dokumenty' => ['Sin fianza', 'Contrato claro', 'Pago online seguro'],
         'faq' => ['Sin fianza', 'Equipo de piloto incluido', 'Asistente IA 24/7'],
-        'kontakt' => ['2 sucursales: Vysočina y Brno', 'Autoservicio 24/7 junto a Brno', 'Reserva online'],
+        'kontakt' => ['2 sucursales: Mezná y Brno', 'Autoservicio 24/7 junto a Brno', 'Reserva online'],
     ],
     'ai' => [
         'title' => 'Asistente IA 24/7',

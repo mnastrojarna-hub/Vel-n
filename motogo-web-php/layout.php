@@ -491,7 +491,7 @@ function renderPage($title, $content, $currentPath = '/', $meta = []) {
 
     // Default description per-jazyk (cs/en/de/fr/es/nl/pl) — bez tohoto fallbacku
     // by Google na .com indexoval cizojazycne stranky s ceskym defaultnim popiskem.
-    $defaultDesc = function_exists('t') ? t('seo.default.description') : 'Půjčovna motorek Vysočina – silniční, sportovní, enduro i dětské. Nonstop pronájem bez kauce, online rezervace a motorkářská výbava zdarma.';
+    $defaultDesc = function_exists('t') ? t('seo.default.description') : 'Půjčovna motorek v Česku – silniční, sportovní, enduro i dětské. Nonstop pronájem bez kauce, online rezervace a motorkářská výbava zdarma.';
     $description = $meta['description'] ?? $defaultDesc;
     $keywords = $meta['keywords'] ?? (function_exists('t') ? t('seo.default.keywords') : 'motopůjčovna');
 
@@ -616,8 +616,8 @@ function renderPage($title, $content, $currentPath = '/', $meta = []) {
   <link rel="alternate" type="application/json" title="MotoGo24 — ChatGPT Plugin Manifest" href="' . $siteOrigin . '/.well-known/ai-plugin.json">
   <link rel="alternate" type="text/markdown" title="MotoGo24 — LLM Index" href="' . $siteOrigin . '/llms.txt">
   <meta name="application-name" content="MotoGo24">
-  <meta name="geo.region" content="CZ-VY">
-  <meta name="geo.placename" content="Pelhřimov, Vysočina, Česko">
+  <meta name="geo.region" content="CZ">
+  <meta name="geo.placename" content="Česko">
   <meta name="geo.position" content="49.3464;15.2119">
   <meta name="ICBM" content="49.3464, 15.2119">
   <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -646,12 +646,12 @@ function renderPage($title, $content, $currentPath = '/', $meta = []) {
         "currenciesAccepted": "CZK",
         "paymentAccepted": "Credit Card, Debit Card, Apple Pay, Google Pay, Bank Transfer",
         "knowsLanguage": ["cs","en","de","es","fr","nl","pl","uk"],
-        "keywords": ' . ($lang === 'cs' ? '"půjčovna motorek, motopůjčovna, pronájem motorek, půjčovna motocyklů, půjčení motorky, motorka bez kauce, motopůjčovna Vysočina, motopůjčovna Brno, MotoGo24"' : $ldStr(t('seo.default.keywords') . ', MotoGo24')) . ',
+        "keywords": ' . ($lang === 'cs' ? '"půjčovna motorek, motopůjčovna, pronájem motorek, půjčovna motocyklů, půjčení motorky, motorka bez kauce, motopůjčovna Česko, motopůjčovna Brno, motopůjčovna Pelhřimov, MotoGo24"' : $ldStr(t('seo.default.keywords') . ', MotoGo24')) . ',
         "address": {"@type":"PostalAddress","streetAddress":"Mezná 9","addressLocality":"Pelhřimov","postalCode":"393 01","addressRegion":"Vysočina","addressCountry":"CZ"},
         "geo": {"@type":"GeoCoordinates","latitude":49.3464,"longitude":15.2119}' . $ld['department'] . ',
         "hasMap": "https://www.google.com/maps/place/?q=place_id:ChIJ39gMJ3tkeUYRSZ5i-T6w1_o",
         "openingHoursSpecification": {"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],"opens":"00:00","closes":"23:59"},
-        "areaServed": ' . $ldCountries(true) . ',
+        "areaServed": ' . $ldCountries(false) . ',
         "contactPoint": [
           {"@type":"ContactPoint","telephone":' . $ld['phone'] . ',"email":' . $ld['email'] . ',"contactType":"customer service","hoursAvailable":{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday"],"opens":"08:00","closes":"17:00"},"areaServed":["CZ","SK","AT","DE","PL","FR","BE","NL","ES"],"availableLanguage":["cs","en","de","pl","sk","fr","nl","es","uk"]}
         ],

@@ -1853,7 +1853,7 @@ return [
     'ld.orgName' => 'MotoGo24',
     'ld.siteName' => 'MotoGo24',
     'ld.serviceName' => 'MotoGo24 motorcycle rental',
-    'ld.rentalName' => 'MotoGo24 motorcycle hire — Vysočina',
+    'ld.rentalName' => 'MotoGo24 motorcycle hire — Czechia',
     'ld.serviceType' => 'Motorcycle rental',
     'ld.catalogName' => 'Catalogue of motorcycles for rent',
     'ld.orderAction' => 'Buy gear and gift vouchers',

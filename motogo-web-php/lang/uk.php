@@ -1881,7 +1881,7 @@ return [
     'ld.orgName' => 'MotoGo24',
     'ld.siteName' => 'MotoGo24',
     'ld.serviceName' => 'Прокат мотоциклів MotoGo24',
-    'ld.rentalName' => 'Оренда мотоциклів MotoGo24 — Височина',
+    'ld.rentalName' => 'Оренда мотоциклів MotoGo24 — Чехія',
     'ld.serviceType' => 'Оренда мотоциклів (motorcycle rental)',
     'ld.catalogName' => 'Каталог мотоциклів в оренду',
     'ld.orderAction' => 'Купівля спорядження та подарункових сертифікатів',

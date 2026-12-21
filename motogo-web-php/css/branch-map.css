@@ -1,0 +1,43 @@
+/* ===== MotoGo24 — mapa poboček v Česku (/pobocky, data/branch-map.php + js/branch-map.js) ===== */
+.brm{padding:2.2rem 0 1rem}
+.brm h2{margin:0 0 .5rem}
+.brm-intro{max-width:52rem;margin:0 0 1.1rem;color:#2c4437}
+.brm-grid{display:grid;gap:1rem}
+.brm-map{height:360px;border-radius:20px;overflow:hidden;background:#e6f2ed;border:1px solid #d4e8e0;box-shadow:0 14px 34px -18px rgba(26,46,34,.45);z-index:0}
+.brm-side{display:flex;flex-direction:column;gap:.75rem;min-width:0}
+.brm-tools{display:flex;flex-direction:column;gap:.5rem}
+.brm-search{width:100%;box-sizing:border-box;padding:.7rem .9rem;border:1px solid #cfe3da;border-radius:12px;font:inherit;background:#fff}
+.brm-near{align-self:flex-start;padding:.6rem .95rem;border:0;border-radius:999px;background:#1a2e22;color:#74fb71;font:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
+.brm-near:hover{background:#0d6e0d;color:#fff}
+.brm-msg{margin:0;font-size:.85rem;color:#8a3b12}
+.brm-msg:empty{display:none}
+.brm-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.6rem}
+.brm-item{display:flex;flex-direction:column;gap:.25rem;padding:.85rem 1rem;border:1px solid #d4e8e0;border-radius:16px;background:#fff;transition:border-color .2s,box-shadow .2s}
+.brm-item.is-active{border-color:#0d6e0d;box-shadow:0 0 0 2px rgba(13,110,13,.18)}
+.brm-name{all:unset;cursor:pointer;font-weight:800;font-size:1.05rem;color:#1a2e22}
+.brm-name:hover,.brm-name:focus-visible{color:#0d6e0d;text-decoration:underline}
+.brm-rate{font-size:.88rem;color:#2c4437}
+.brm-rate b{color:#1a2e22}
+.brm-stars{color:#f5a623;letter-spacing:1px}
+.brm-new{align-self:flex-start;padding:.12rem .55rem;border-radius:999px;background:#74fb71;color:#1a2e22;font-size:.78rem;font-weight:800}
+.brm-type,.brm-addr{font-size:.85rem;color:#4a6b5a}
+.brm-dist{font-size:.82rem;font-weight:700;color:#0d6e0d}
+.brm-links{display:flex;flex-wrap:wrap;gap:.35rem .8rem;margin-top:.25rem;font-size:.86rem;font-weight:700}
+.brm-links a{color:#0d6e0d}
+.brm-links .brm-book{color:#1a2e22;background:#74fb71;padding:.15rem .6rem;border-radius:999px}
+.brm-pin{background:none;border:0}
+.brm-pin span{display:block;width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#0d6e0d;border:3px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.35);box-sizing:border-box;position:relative}
+.brm-pin span::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#74fb71}
+.brm-pin--self span{background:#1a2e22}
+.brm-pop{display:flex;flex-direction:column;gap:.2rem;font-family:inherit}
+.brm-pop strong{font-size:1rem;color:#1a2e22}
+.brm-pop .brm-dist[hidden]{display:none}
+.brm .leaflet-popup-content a{color:#0d6e0d}
+.brm .leaflet-popup-content a.brm-book{color:#1a2e22}
+.brm .leaflet-popup-content{margin:.8rem 1rem;font-size:.9rem;line-height:1.35}
+@media (min-width:900px){
+  .brm-grid{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
+  .brm-map{height:520px}
+  .brm-side{max-height:520px}
+  .brm-list{overflow:auto;padding-right:.2rem}
+}

@@ -163,7 +163,7 @@ return ['pages' => ['landing' => [
         'lead' => 'Bez kaucji, z wyposażeniem kierowcy w cenie i bez limitu kilometrów. Zarezerwuj online w kilka minut.',
         'cta_primary' => ['label' => 'DALEJ', 'href' => '/katalog'],
         'cta_secondary' => ['label' => '', 'href' => ''],
-        'chips' => ['2 oddziały: Wysoczyna i Brno', 'Odbiór o wybranej godzinie'],
+        'chips' => ['2 oddziały: Mezná i Brno', 'Odbiór o wybranej godzinie'],
         'usp' => [
             ['icon' => 'gfx/ico-bez-kauce.svg', 'title' => '0 zł kaucji', 'text' => 'i bez ukrytych opłat'],
             ['icon' => 'gfx/vyber-vybavu.svg', 'title' => 'Wyposażenie kierowcy w cenie', 'text' => 'kask, kurtka, spodnie i rękawice'],

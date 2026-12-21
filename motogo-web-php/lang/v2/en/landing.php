@@ -162,7 +162,7 @@ return ['pages' => ['landing' => [
         'lead' => 'No deposit, rider gear included and unlimited km. Book online in a few minutes.',
         'cta_primary' => ['label' => 'CONTINUE', 'href' => '/katalog'],
         'cta_secondary' => ['label' => '', 'href' => ''],
-        'chips' => ['2 branches: Vysočina & Brno', 'Nonstop pick-up'],
+        'chips' => ['2 branches: Mezná & Brno', 'Nonstop pick-up'],
         'usp' => [
             ['icon' => 'gfx/ico-bez-kauce.svg', 'title' => '€0 deposit', 'text' => 'and no hidden fees'],
             ['icon' => 'gfx/vyber-vybavu.svg', 'title' => 'Rider gear included', 'text' => 'helmet, jacket, trousers and gloves'],

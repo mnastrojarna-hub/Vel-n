@@ -20,7 +20,7 @@ return ['pages' => ['landing_info' => [
         'pristaveni' => ['Chez toi, à l\'hôtel ou à la gare', 'Partout en Tchéquie', 'Sans caution'],
         'dokumenty' => ['Sans caution', 'Contrat clair', 'Paiement en ligne sécurisé'],
         'faq' => ['Sans caution', 'Équipement pilote inclus', 'Assistant IA 24h/24'],
-        'kontakt' => ['2 agences : Vysočina et Brno', 'Libre-service 24h/24 près de Brno', 'Réservation en ligne'],
+        'kontakt' => ['2 agences : Mezná et Brno', 'Libre-service 24h/24 près de Brno', 'Réservation en ligne'],
     ],
     'ai' => [
         'title' => 'Assistant IA 24h/24',

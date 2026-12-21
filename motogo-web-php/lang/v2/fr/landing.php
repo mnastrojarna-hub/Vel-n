@@ -162,7 +162,7 @@ return ['pages' => ['landing' => [
         'lead' => 'Sans caution, équipement pilote inclus et kilométrage illimité. Réserve en ligne en quelques minutes.',
         'cta_primary' => ['label' => 'CONTINUER', 'href' => '/katalog'],
         'cta_secondary' => ['label' => '', 'href' => ''],
-        'chips' => ['2 agences : Vysočina et Brno', 'Retrait à ton heure'],
+        'chips' => ['2 agences : Mezná et Brno', 'Retrait à ton heure'],
         'usp' => [
             ['icon' => 'gfx/ico-bez-kauce.svg', 'title' => '0 € de caution', 'text' => 'et sans frais cachés'],
             ['icon' => 'gfx/vyber-vybavu.svg', 'title' => 'Équipement pilote inclus', 'text' => 'casque, veste, pantalon et gants'],
