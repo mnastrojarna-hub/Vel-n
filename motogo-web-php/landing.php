@@ -215,6 +215,8 @@ function lpIcon($name) {
 }
 
 require_once __DIR__ . '/landing-sections.php';
+require_once __DIR__ . '/data/fleet-stats.php';
+require_once __DIR__ . '/data/fleet-growth.php';
 require_once __DIR__ . '/landing-trust.php';
 require_once __DIR__ . '/landing-routes.php';
 require_once __DIR__ . '/landing-guarantee.php';

@@ -469,7 +469,12 @@ if ($lang !== 'cs' && function_exists('t')) {
 }
 
 if (function_exists('subInjectBanner')) $content = subInjectBanner($content, 'home'); // Předplatné: pás jen při otevřeném prodeji
-renderPage($homeTitle, $content, '/', ($lpV2 ? lpPageMeta() : []) + [
+require_once __DIR__ . '/../data/fleet-stats.php';
+$homeMeta = $lpV2 ? lpPageMeta() : [];
+if ($lpV2) $homeMeta['styles'][] = '/css/fleet-growth.css';
+renderPage($homeTitle, $content, '/', $homeMeta + [
+    // věta o flotile s živými počty i do popisu firmy ve strukturovaných datech (SEO/AI report 2026-12-21)
+    'fleet_claim' => mgFleetClaim($motos ?? []),
     'description' => $homeDesc,
     'keywords' => $homeKw,
     'og_image' => $C['seo']['og_image'] ?? null,

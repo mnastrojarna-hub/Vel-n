@@ -120,8 +120,15 @@ $T = $titles[$lang] ?? $titles['en'];
 if ($lang === 'cs') $T = $titles['cs'];
 
 // ===== Output =====
+require_once __DIR__ . '/../data/fleet-stats.php';
+$motos = $sb->fetchMotos();
+$fs = mgFleetStats($motos);
 echo "# {$T['h1']}\n\n";
+// Jednotný popis firmy s živými počty (SEO/AI report 2026-12-21) — stejná věta jako v profilech firmy
+if ($fs['bikes'] > 0) echo "> " . mgCompanyBlurb($motos, $lang) . "\n\n";
 echo "> {$T['intro']}\n\n";
+if ($fs['bikes'] > 0) echo ($lang === 'cs' ? '**Flotila:** ' . $fs['bikes'] . ' motorek od ' . $fs['brands'] . ' značek (bez přívěsného vozíku): '
+    : '**Fleet:** ' . $fs['bikes'] . ' motorcycles from ' . $fs['brands'] . ' brands (trailer not counted): ') . implode(', ', $fs['brand_list']) . "  \n";
 echo "**{$T['languages']}:** cs, en, de, es, fr, nl, pl, uk  \n";
 echo "**{$T['currencies']}:** CZK, EUR, USD a další (auto-konverze ČNB)  \n";
 echo "**{$T['payment']}:** Stripe (Visa, Mastercard, Amex, Apple Pay, Google Pay), QR / bankovní převod, kryptoměna; platba předem online, bez hotovosti  \n";
@@ -137,7 +144,7 @@ echo "- **{$T['company']}:** " . companyLegalLine(false, true) . "\n";
 echo "- **{$T['address']}:** pobočka Mezná 9, 393 01 Pelhřimov (Vysočina) · pobočka Velké Němčice u Brna, Boudky (jižní Morava)\n";
 echo "- **{$T['phone']}:** +420 774 256 271\n";
 echo "- **{$T['email']}:** info@motogo24.cz\n";
-echo "- **GPS:** Mezná 49.3464 N, 15.2119 E · Velké Němčice 49.0043 N, 16.6721 E\n";
+echo "- **GPS:** Mezná 49.3473 N, 15.2106 E · Velké Němčice 49.0043 N, 16.6721 E\n";
 echo "- **Web:** https://www.motogo24.cz · https://motogo24.com\n\n";
 
 echo "## {$T['h2_catalog']}\n\n";
@@ -147,8 +154,7 @@ echo "- [Naked motorky]({$U['/katalog/naked']}): městské naked / streetfighter
 echo "- [Supermoto]({$U['/katalog/supermoto']}): supermoto pro hravou jízdu\n";
 echo "- [Dětské motorky]({$U['/katalog/detske']}): dětské pitbike/cross — bez ŘP\n";
 
-// Dynamicky vypiš jednotlivé motorky (s kategoriemi a cenou)
-$motos = $sb->fetchMotos();
+// Dynamicky vypiš jednotlivé motorky (s kategoriemi a cenou; $motos načtené nahoře)
 if (is_array($motos) && !empty($motos)) {
     foreach ($motos as $m) {
         if (empty($m['id']) || empty($m['model'])) continue;

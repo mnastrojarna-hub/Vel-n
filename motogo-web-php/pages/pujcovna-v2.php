@@ -55,7 +55,7 @@ return '<main id="content" class="lp-main lp-main--page"><div class="container">
     $lpPanel .
     renderLpGuarantees($TC) .
     renderLpOffer($TC) .
-    renderLpFleet($lpMotos, $TC) .
+    renderLpFleet($lpMotos, $TC, mgFleetClaim($lpMotos)) .
     ($lpReasons !== '' ? $lpReasons : $lpUsp) .
     renderLpReviews(lpReviewsData(), $TC) .
     renderLpSteps($lpOwnSteps ? $TP['steps_title'] : ($C['process']['title'] ?? ''), $lpOwnSteps ? 'web.landing.pujcovna.steps_title' : 'web.pujcovna.process.title', $lpStepList, $lpStepKey) .

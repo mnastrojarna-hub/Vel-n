@@ -635,7 +635,7 @@ function renderPage($title, $content, $currentPath = '/', $meta = []) {
         "name": ' . $ldStr(t('ld.orgName')) . ',
         "alternateName": ["Motopůjčovna MotoGo24","Půjčovna motorek MotoGo24","Motogo24","MotoGo24 motorcycle rental"],
         "legalName": ' . $ld['legalName'] . ',
-        "description": ' . $ldStr(t('seo.org.description')) . ',
+        "description": ' . $ldStr(t('seo.org.description') . (!empty($meta['fleet_claim']) ? ' ' . $meta['fleet_claim'] : '')) . ',
         "slogan": ' . $ldStr(t('seo.org.slogan')) . ',
         "url": "' . $siteOrigin . '",
         "logo": {"@type":"ImageObject","url":"' . $siteOrigin . '/gfx/logo.svg","width":512,"height":512},

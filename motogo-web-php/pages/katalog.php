@@ -528,6 +528,9 @@ $outroHtml = '<section class="katalog-outro">'
     . '<p data-cms-key="web.katalog.outro.body1">' . sanitizeHtml($outroBody1) . '</p>'
     . '<p data-cms-key="web.katalog.outro.body2">' . sanitizeHtml($outroBody2) . '</p>'
     . '</section>';
+// Věta o flotile s živými počty (bez vozíku) — jen na celém katalogu, ne v kategorii (SEO/AI report 2026-12-21)
+require_once __DIR__ . '/../data/fleet-stats.php';
+$kfClaim = $category ? '' : (($fc = mgFleetClaim($motos)) !== '' ? '<p class="lp-fleet-claim kf-claim">' . he($fc) . '</p>' : '');
 $content = '<main id="content"><div class="container">'
     . renderBreadcrumb($bc)
     . '<div class="ccontent"><h1' . $h1AttrCms . '>' . htmlspecialchars($displayH1) . '</h1>'
@@ -535,6 +538,7 @@ $content = '<main id="content"><div class="container">'
     . ($kcV2
         // v2: karta s přepínačem [Najít motorku (filtr) | Spočítat cenu (kalkulačka)] + kompaktní karty
         ? '<p class="kf-intro" data-cms-key="web.katalog.intro">' . $displayIntro . '</p>'
+            . $kfClaim
             . renderKatalogV2($sb, [
                 'motos' => $motos, 'filtered' => $filtered, 'path' => $path, 'cat' => (string)$category, 'getCat' => $getCat,
                 'q' => $getQuery, 'lic' => $getLic, 'branch' => $getBranch, 'abs' => $getAbs, 'riders' => $getRiders, 'sort' => $getSort,
@@ -543,6 +547,7 @@ $content = '<main id="content"><div class="container">'
                 'calc' => renderKatalogCalc($sb, $motos, ['branch' => $getBranch]),
             ])
         : '<p data-cms-key="web.katalog.intro">' . $displayIntro . '</p>'
+            . $kfClaim
             . $filterHtml
             . $countHtml
             . '<div id="katalog-grid" class="gr4">' . $gridHtml . '</div>')
