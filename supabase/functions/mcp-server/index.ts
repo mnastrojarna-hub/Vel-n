@@ -84,7 +84,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         category: { type: 'string', enum: CATEGORY_ENUM, description: 'cestovni = touring/adventure, naked, supermoto, scootery = scooters, chopper, detske = kids (no licence, off public roads)' },
-        license_group: { type: 'string', enum: ['AM', 'A1', 'A2', 'A', 'B', 'N'], description: 'Driving licence the customer holds (N = none: kids bikes only). B → bikes marked B (125 cc automatic scooters): allowed under Czech law in Czechia only — tell the customer it does not apply abroad and that the binding rule is in the Czech General Terms; holders of a foreign B licence should confirm with MotoGo24.' },
+        license_group: { type: 'string', enum: ['AM', 'A1', 'A2', 'A', 'B', 'N'], description: 'Driving licence the customer holds (N = none: kids bikes only). B → bikes marked B (125 cc automatic scooters): allowed under Czech law in Czechia only, not abroad; the binding rule is in the Czech General Terms; holders of a foreign B licence confirm with MotoGo24.' },
         branch_id: { type: 'string', description: 'Optional branch UUID (MotoGo24 branch id).' },
         start_date: { type: 'string', format: 'date', description: 'Optional pickup date (YYYY-MM-DD): with end_date returns only bikes free on those dates, with total price.' },
         end_date: { type: 'string', format: 'date', description: 'Optional return date (YYYY-MM-DD), inclusive.' },
@@ -504,9 +504,9 @@ serve(async (req) => {
   if (req.method === 'GET') {
     return new Response(JSON.stringify({
       name: 'motogo24-mcp',
-      version: '1.0.0',
-      description: 'MotoGo24 motorcycle rental MCP server. Read-only: search catalog, check availability, get quotes, get a link to the booking form.',
-      protocolVersion: '2024-11-05',
+      version: '1.4.0',
+      description: 'MotoGo24 motorcycle rental MCP server (Streamable HTTP, POST). Read-only: catalog, availability, quotes, booking link, gear rental, routes and places.',
+      protocolVersion: '2025-06-18',
       capabilities: {
         tools: { listChanged: false },
         resources: { listChanged: false, subscribe: false },
