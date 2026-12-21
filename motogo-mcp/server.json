@@ -11,6 +11,6 @@
     { "registryType": "npm", "identifier": "motogo24", "version": "1.0.2", "transport": { "type": "stdio" } }
   ],
   "remotes": [
-    { "type": "streamable-http", "url": "https://vnwnqteskbykeucanlhk.supabase.co/functions/v1/mcp-server" }
+    { "type": "streamable-http", "url": "https://www.motogo24.cz/mcp" }
   ]
 }
