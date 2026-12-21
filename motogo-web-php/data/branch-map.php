@@ -2,7 +2,7 @@
 // ===== MotoGo24 — Interaktivní mapa poboček v Česku (přehled /pobocky) =====
 // Pobočky bere ŽIVĚ z DB (`branches`, jen otevřené, s GPS) — každá nová pobočka
 // založená ve Velínu se na mapě objeví sama. Hodnocení = Google souhrn pobočky
-// z data/reviews.php; pobočka bez recenzí = „Nově otevřená“ (nikdy 0 hvězd).
+// z data/reviews.php; pobočka s méně než 8 recenzemi = „Nově otevřená“ (BRM_MIN_REVIEWS).
 // Odkazy: detail /pobocky/<slug> (data/pobocky.php), SEO stránka pobočky (jen česky,
 // data/seo-pobocky.php), rezervace s předvybranou pobočkou, navigace Google Maps.
 // Mapa = Leaflet 1.9.4 z vlastního serveru (js/vendor/leaflet-1.9.4) + dlaždice
@@ -12,6 +12,10 @@
 require_once __DIR__ . '/reviews.php';
 require_once __DIR__ . '/pobocky.php';
 require_once __DIR__ . '/seo-pobocky.php';
+
+// Hvězdičky a počet recenzí na mapě až od tohoto počtu Google recenzí (rozhodnutí majitele
+// 2026-12-21); méně = štítek „Nově otevřená“.
+const BRM_MIN_REVIEWS = 8;
 
 /** Texty mapy v jazyce stránky. */
 function brMapTexts($lang) {
@@ -78,9 +82,10 @@ function brMapBranches($sb, $lang) {
     foreach (pobockyDefaults()['branches'] as $i => $b) $known[strtolower($b['branch_id'])] = ['slug' => $b['slug'], 'i' => $i];
     $seo = [];
     foreach (seoPobockyPages() as $p) $seo[$p['branch']] = $p['path'];
-    $agg = [];
+    $agg = []; $maps = [];
     foreach (lpReviewsData()['aggregates'] ?? [] as $a) {
-        if (($a['source'] ?? '') === 'google' && !empty($a['branch']) && (int)($a['count'] ?? 0) > 0) $agg[$a['branch']] = $a;
+        if (($a['source'] ?? '') === 'google' && !empty($a['branch']) && !empty($a['url'])) $maps[$a['branch']] = $a['url'];
+        if (($a['source'] ?? '') === 'google' && !empty($a['branch']) && (int)($a['count'] ?? 0) >= BRM_MIN_REVIEWS) $agg[$a['branch']] = $a;
     }
     $out = [];
     foreach ((array)$sb->fetchBranches() as $r) {
@@ -96,7 +101,7 @@ function brMapBranches($sb, $lang) {
         $out[] = [
             'id' => $id, 'slug' => $slug, 'name' => $name, 'addr' => $addr, 'lat' => $lat, 'lng' => $lng,
             'self' => ($r['type'] ?? '') === 'samoobslužná',
-            'rating' => $a ? (float)$a['rating'] : null, 'count' => $a ? (int)$a['count'] : 0, 'url' => $a['url'] ?? '',
+            'rating' => $a ? (float)$a['rating'] : null, 'count' => $a ? (int)$a['count'] : 0, 'url' => $slug ? ($maps[$slug] ?? '') : '',
             'detail' => $slug ? i18nLocalizePath('/pobocky/' . $slug) : '',
             'book' => i18nLocalizePath('/rezervace') . '?pobocka=' . rawurlencode($id),
             'seo' => ($lang === 'cs' && $k !== null && isset($seo[$k['i']])) ? $seo[$k['i']] : '',
