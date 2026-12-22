@@ -29,9 +29,14 @@ EXCL=("${UP[@]}" --exclude-glob .well-known/
   --exclude-glob php.ini --exclude-glob cgi-bin/ --exclude-glob logs/ --exclude-glob stats/)
 
 URL="$PROTO://$HOST${PORT:+:$PORT}"
+# Heslo vložené do GitHub secretu může nést mezeru / konec řádku navíc (kopírování) → ořezat
+LFTP_PASSWORD="${LFTP_PASSWORD#"${LFTP_PASSWORD%%[![:space:]]*}"}"
+LFTP_PASSWORD="${LFTP_PASSWORD%"${LFTP_PASSWORD##*[![:space:]]}"}"
+export LFTP_PASSWORD
+FTP_SSL=yes   # FTP: napřed šifrovaně (TLS), když server přihlášení odmítne, jako WinSCP bez TLS (viz login)
 lf() { # $1 = soubor s příkazy lftp (po přihlášení a cd do REMOTE_DIR)
   { echo "set net:timeout 30; set net:max-retries 3; set net:reconnect-interval-base 5; set cmd:fail-exit yes"
-    echo "set ftp:passive-mode on; set ftp:ssl-allow yes; set ssl:verify-certificate no; set sftp:auto-confirm yes"
+    echo "set ftp:passive-mode on; set ftp:ssl-allow $FTP_SSL; set ssl:verify-certificate no; set sftp:auto-confirm yes"
     echo "open --env-password -u \"$FTP_USER\" $URL"
     echo "cd \"$REMOTE_DIR\""
     cat "$1"; echo "bye"; } > "$TMP/run.lftp"
@@ -55,7 +60,19 @@ full() {
 }
 
 # přihlášení napřed zvlášť: výpadek spojení nesmí vypadat jako „chybí .deploy-sha“
-echo "pwd" > "$TMP/c"; lf "$TMP/c" >/dev/null || { echo "::error::[$DOMAIN] přihlášení na $HOST selhalo (heslo / server)"; exit 1; }
+echo "pwd" > "$TMP/c"
+if ! lf "$TMP/c" >/dev/null; then
+  ok=0
+  if [ "$PROTO" = ftp ]; then
+    echo "[$DOMAIN] přihlášení přes TLS selhalo — zkouším obyčejné FTP (port 21, jako WinSCP)"
+    FTP_SSL=no; lf "$TMP/c" >/dev/null && ok=1
+  fi
+  if [ "$ok" = 0 ]; then
+    # odpovědi serveru pro diagnostiku (lftp heslo v ladicím výpisu nahrazuje XXXX; vypisujeme jen řádky „<---“)
+    { echo "debug 3"; echo "pwd"; } > "$TMP/c"; lf "$TMP/c" 2>&1 | grep -- '<---' | grep -v 'PASS' | head -20 || true
+    echo "::error::[$DOMAIN] přihlášení na $HOST selhalo (heslo / server — odpověď serveru výše)"; exit 1
+  fi
+fi
 
 case "$MODE" in
   report|cleanup)
