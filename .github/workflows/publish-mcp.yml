@@ -11,6 +11,10 @@ on:
         description: 'Publikovat i balíček na npm (vyžaduje secret NPM_TOKEN)'
         type: boolean
         default: false
+      hide_old:
+        description: 'Skrýt v registru starší verze (stav deleted) — v katalogu zůstane jen ta z server.json'
+        type: boolean
+        default: true
 
 permissions:
   id-token: write
@@ -40,4 +44,20 @@ jobs:
       - name: Přihlásit (GitHub OIDC) a publikovat
         run: |
           ./mcp-publisher login github-oidc
-          ./mcp-publisher publish
+          NAME=$(jq -r .name server.json); CUR=$(jq -r .version server.json)
+          if curl -fsS "https://registry.modelcontextprotocol.io/v0/servers?search=$(jq -rn --arg n "$NAME" '$n|@uri')&limit=100" \
+               | jq -e --arg n "$NAME" --arg c "$CUR" 'any(.servers[]; .server.name==$n and .server.version==$c)' >/dev/null; then
+            echo "Verze $CUR už v registru je — publikaci přeskakuji."
+          else
+            ./mcp-publisher publish
+          fi
+      - name: Skrýt starší verze v registru
+        if: ${{ inputs.hide_old }}
+        run: |
+          NAME=$(jq -r .name server.json); CUR=$(jq -r .version server.json)
+          curl -fsS "https://registry.modelcontextprotocol.io/v0/servers?search=$(jq -rn --arg n "$NAME" '$n|@uri')&limit=100" \
+            | jq -r --arg n "$NAME" --arg c "$CUR" '.servers[] | select(.server.name==$n and .server.version!=$c) | select((._meta["io.modelcontextprotocol.registry/official"].status // "active") != "deleted") | .server.version' \
+            | while read -r V; do
+                echo "Skrývám $NAME $V"
+                ./mcp-publisher status --status deleted --message "Nahrazeno verzí $CUR" "$NAME" "$V"
+              done
