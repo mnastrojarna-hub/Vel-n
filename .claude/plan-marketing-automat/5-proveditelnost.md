@@ -18,7 +18,7 @@ ale rozhodne až zkouška a tři očekávání je potřeba upravit.
 | Naložený moped s rodinou a stádem v pohybu | částečně | nízká | mnoho postav v jednom záběru je pro video nejtěžší |
 | Český hlas s přízvukem | ano, možná s ruční pomocí | **nízká do zkoušky** | ElevenLabs; záloha je převod namluveného hlasu |
 | Rty podle dabingu | nejisté | **nízká do zkoušky** | funkce Klingu na kreslené tváři; záloha je režie bez detailu úst |
-| Střih a titulky | ano | vysoká | ffmpeg + časové značky z hlasu |
+| Střih a titulky | ano | vysoká pro prosté složení (ffmpeg); **nízká do zkoušky** pro střih přes GPT-6.3 Astra | jestli Astra odevzdá sestříhaný soubor přes API |
 | Schvalování ve Velínu, předělání s komentářem | ano | vysoká | běžná stavba; nejvíc práce z celého Studia |
 | Zveřejnění na Instagram, Facebook, YouTube | ano | vysoká technicky | čekací lhůty: audit YouTube, aplikace Meta, platnost tokenů |
 
@@ -45,6 +45,9 @@ Jdou udělat ručně za jedno odpoledne, bez programování a bez limitu Claude.
    Když ne: hlas z nahrávky člověka, který tak mluví, nebo převod namluveného hlasu.
 3. **Rty.** V Klingu sladit rty jednoho záběru s hlasem ze zkoušky 2.
    Když ne: repliky přes širší záběry, jízdu a reakce — seriál to unese.
+
+4. **Střih.** Dát GPT-6.3 Astra tři záběry a hlas a nechat je sestříhat.
+   Když ne: prosté složení programem, Astra jen radí, kde střihnout.
 
 Žádná z nich projekt nezastaví; každá má náhradní cestu. Rozhodnou jen o tom, kolik
 ruční práce zůstane.

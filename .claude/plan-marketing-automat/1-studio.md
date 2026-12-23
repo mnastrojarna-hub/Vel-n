@@ -38,7 +38,7 @@ Jeden zdrojový soubor pro Reels, Facebook i Shorts; popisek a štítky pro kaž
 | 4. Klíčové snímky | jeden obrázek na záběr s přiloženou kartou postavy | obrazový model |
 | 5. Pohyb | z každého snímku krátký záběr | video model |
 | 6. Hlas | repliky česky, stálý hlas pro každou postavu + časové značky | ElevenLabs |
-| 7. Střih | záběry + hlas + hudba + vypálené titulky | ffmpeg v pracovníkovi |
+| 7. Střih | záběry + hlas + hudba + vypálené titulky | GPT-6.3 Astra, když je střih potřeba; prosté složení ffmpeg |
 | 8. Automatická kontrola | vzhled postavy proti kartě, délka, hlasitost, čitelnost titulků | Claude (obraz) + pravidla |
 | **Brána 2** | majitel schválí hotové video | Velín |
 | 9. Zveřejnění | v nastavený čas na všechny sítě | edge funkce |

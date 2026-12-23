@@ -17,7 +17,7 @@
 | **Kontrolor návaznosti** (Claude) | hlídá děj a povahu | bible, kánon | schválení nebo výhrady |
 | **Kontrolor obrazu** (Claude, vidí obrázky) | hlídá vzhled | karty postav, vizuální bible | shoda ano/ne, vadné záběry k opakování |
 | **Zvukař** (program + ElevenLabs) | hlas, hudba, zvuky | zvuková bible | zvuková stopa a časové značky |
-| **Střihač** (program) | složí díl | šablona střihu a titulků | hotové video |
+| **Střihač** (GPT-6.3 Astra, když je střih potřeba; prosté složení program) | sestříhá a složí díl | šablona střihu a titulků | hotové video |
 | **Majitel** | schvaluje, vrací s komentářem | — | jeho připomínky se ukládají jako trvalá pravidla |
 
 Scenárista vzhled nepopisuje. Vzhled skládá výtvarník z pevných bloků, aby byl v každém
@@ -109,7 +109,8 @@ Pravidla, která šetří opakování:
 | Referenční obrázky (styl, karty postav) | ChatGPT | jednorázově, ručně; Claude obrázky negeneruje |
 | Video | **Kling AI** | záloha Google Flow |
 | Hlas | ElevenLabs | stálý hlas Baby, repliky z textu scénáře |
-| Střih, titulky | program (ffmpeg) | |
+| Střih | **GPT-6.3 Astra**, pokud je střih nutný (rozhodl majitel) | prosté spojení záběrů, hlasu a titulků zvládne program (ffmpeg) — levně a pokaždé stejně; ověřit, že Astra umí střih přes API odevzdat jako hotový soubor |
+| Kontrola hotového videa | možná také Astra | rozumí videu i zvuku, Claude vidí jen jednotlivé snímky |
 
 Délka dílu: **30 s až 1 minuta**.
 
