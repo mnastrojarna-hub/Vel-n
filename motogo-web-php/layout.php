@@ -742,11 +742,14 @@ body{font-family:Montserrat,"Segoe UI",sans-serif;margin:0;color:#1a2e22;backgro
     // GTM/Sklik se NIKDY nevkládá přímo do HTML — banner JS je injektne
     // až po souhlasu. Viz renderConsentManager() na konci stránky.
     // Horní pruh s oznámením (app_settings.header_banner — stejný jako v appce).
+    // Obal .mg-headbg = společné pozadí pruhu a hlavičky (úvodní stránka, css/header-bg.css).
+    echo '<div class="mg-headbg">';
     echo renderTopBanner();
     // Lokalizace interních odkazů (menu, footer, CMS obsah) na slug aktuálního
     // jazyka — i18nLocalizeHrefs() přepisuje jen root-relativní href="/...",
     // absolutní hreflang/switcher URL nesahá. Pro cs no-op.
     echo i18nLocalizeHrefs(renderHeader($currentPath));
+    echo '</div>';
     echo '<div id="app">';
     // SEO defensive enhancers — pojistka napric celym webem aby cokoliv
     // pridaneho z Velin CMS (motorky, blog, faq, texty stranek) prochazelo
