@@ -19,7 +19,7 @@ on:
         options: [changes, full, report, cleanup]
         default: changes
       domains:
-        description: 'Domény oddělené čárkou (prázdné = všech 7), např. cz,com'
+        description: 'Domény oddělené čárkou (prázdné = všechny kromě cz), např. cz,com'
         required: false
         default: ''
       confirm:
@@ -83,6 +83,8 @@ jobs:
         id: go
         run: |
           if [ -n "$PICK" ] && ! echo ",${PICK// /}," | grep -q ",${{ matrix.key }},"; then echo "Přeskočeno (nevybráno)"; echo "run=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # .cz: Forpsi nepouští přihlášení z USA (GitHub) → majitel nahrává ručně svým skriptem. Pokus jen při výslovném výběru „cz".
+          if [ "${{ matrix.key }}" = cz ] && [ -z "$PICK" ]; then echo "::notice::motogo24.cz se nahrává ručně (Forpsi blokuje USA) — přeskočeno"; echo "run=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ -z "$LFTP_PASSWORD" ]; then echo "::warning::${{ matrix.domain }}: chybí secret ${{ matrix.secret }} — přeskočeno"; echo "run=0" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "run=1" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
