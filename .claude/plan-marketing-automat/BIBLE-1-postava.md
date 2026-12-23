@@ -4,8 +4,8 @@ Zdroj: text majitele „BABA NAB – CHARACTER BIBLE V1.0“ z 2026-12-23, přev
 Úpravy podle zadání majitele z téhož dne:
 - **Motocykl je moped 50 cm³** (ve V1.0 stálo „přibližně čtyřsetkubíkový“).
 - **Rodina:** manželka velmi mohutná, děti hubené („nebo jak které“).
-- **Otevřené:** V1.0 chce vzhled „realistický, dokumentární“, původní zadání znělo
-  „kreslený sitcom“ — rozhodnutí viz `DEJ-1-svet.md`.
+- **Obraz:** kreslený, „realisticky kreslený“ (rozhodl majitel 2026-12-23). Věty
+  o „dokumentární kameře“ níže se čtou jako: skutečně působící člověk, ne panák.
 
 Pokračování (hlas, hlášky, pravidla humoru): `BIBLE-2-projev.md`.
 

@@ -20,18 +20,14 @@ Poctivé omezení: při 10–40 rezervacích měsíčně nejde jednotlivé kampa
 rozlišit podle rezervací. Síla je v bodech 2, 3 a 5 a v tom, že správce nereaguje
 na šum.
 
-## Napojení na reklamní systémy (rozhodnutí 6)
+## Napojení na reklamní systémy (rozhodnuto 2026-12-23)
 
-| Cesta | Pro | Proti |
-|---|---|---|
-| **A. Přímo Google Ads API** | bez prostředníka, mantinely ve vlastním kódu, bez dalšího předplatného | developer token schvaluje Google (dny až týdny) |
-| **B. Windsor.ai** (plugin je v Claude Code nainstalovaný, zatím nepřihlášený) | čte i mění Google Ads a Meta hned, hodí se na společný audit a první nastavení z chatu | placená služba třetí strany s přístupem k účtu; Sklik neumí |
-| **C. Oficiální Google Ads MCP server** | od Googlu | pokud vím, jen čtení — ověřit |
-
-Doporučení: o developer token požádat hned (A je cílový stav pro automat); pokud nechceš
-čekat, první audit a nastavení udělat přes B. **Sklik:** vlastní API a token — vždy
-vlastní napojení. Zvážit, jestli se Sklik vyplatí, až podle podílu Seznamu na návštěvách
-(`visitor_log`).
+- **Google Ads přímo přes Google Ads API.** Bez prostředníka, mantinely ve vlastním
+  kódu. Potřeba: developer token (schvaluje Google, dny až týdny — požádat hned)
+  a přihlášení k účtu s historií. Windsor.ai majitel vyřadil.
+- **Sklik:** vlastní API a token. Jestli se vyplatí, ukáže podíl Seznamu na návštěvách
+  (`visitor_log`).
+- Do schválení tokenu jde loňské kampaně projít z vývozu dat z účtu (soubory).
 
 ## Běh dvakrát týdně (např. pondělí a čtvrtek ráno)
 

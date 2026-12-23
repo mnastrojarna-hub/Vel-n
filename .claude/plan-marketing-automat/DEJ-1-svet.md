@@ -120,11 +120,8 @@ aby se neopakovaly.
 
 ## Rozhodnutí majitele
 
-1. **Kreslený, nebo realistický obraz?** Bible V1.0 chce dokumentární vzhled, původní
-   zadání kreslený sitcom. Doporučuji kreslený s výraznou, ale ne panákovitou tváří:
-   naložený moped s domem a stádem je uvěřitelný jen v kresbě, kreslená postava drží
-   vzhled mezi díly mnohem lépe a divák ji nezamění za skutečného člověka (sítě chtějí
-   realistická videa z umělé inteligence označovat).
+1. ~~Kreslený, nebo realistický obraz?~~ Rozhodnuto 2026-12-23: kreslený,
+   „realisticky kreslený“ (`4-predlohy.md`).
 2. Poukaz jako spouštěč cesty — ano / jinak?
 3. Jméno mopedu, manželky a dětí; smějí v seriálu vystupovat skuteční lidé z MotoGo24?
 4. Mantinely humoru (`BIBLE-2-projev.md`, poslední oddíl).

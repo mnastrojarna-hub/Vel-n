@@ -18,13 +18,18 @@
 | **Zdroj u rezervace** — při vstupu na web uložit na serveru první zdroj (UTM, referrer, vstupní stránka, identifikátor prokliku) a zapsat ho k rezervaci | zdroj u každé rezervace z webu | web už má `visitor_log` bez cookies; chybí vazba na rezervaci |
 | **Zpětné nahrání konverzí** do Google Ads a Skliku s hodnotou; storno jako oprava | nabízení Googlu se učí na tržbách | jen u návštěvníků se souhlasem |
 | **Rozšířené konverze** (otisk e-mailu) | víc spárovaných konverzí | jen se souhlasem |
-| **Otázka „Kde jste se o nás dozvěděli?“** po zaplacení, jedno klepnutí, nepovinná | zachytí i neměřené a sociální sítě | změna formuláře → jen s výslovným ano majitele |
+| **Otázka „Kde jste se o nás dozvěděli?“** — jedno klepnutí, nepovinná, **jen po první rezervaci zákazníka, který u nás dosud žádnou neměl** (registrace bez rezervace nevadí); zobrazí se jednou | zachytí i neměřené a sociální sítě | schváleno majitelem 2026-12-23; o zobrazení rozhoduje server; nejdřív web, appka až s výslovnou výjimkou z pravidla „jen vzhled“ |
 | **Kód a odkaz pro sítě** — odkaz v profilu s UTM, slevový kód zmíněný ve videu | přímá vazba video → rezervace | slevové kódy už existují |
 
-Právní poznámka (rozhodnutí 5): identifikátor prokliku se smí uložit do zařízení
-a poslat Googlu jen se souhlasem. Interní souhrnné vyhodnocení na serveru bez ukládání
-do zařízení je šedá zóna — nechat krátce posoudit, než se postaví. Bez souhlasu zůstane
-aspoň otázka po zaplacení a vrstvy 2–4.
+Rozhodnutí majitele 2026-12-23: zdroj návštěvy měřit interně i bez souhlasu
+s cookies. Provedení, které se dá obhájit:
+
+- jen na serveru — do zařízení návštěvníka se kvůli tomu nic neukládá;
+- jen hrubý zdroj (UTM, doména odkazu, vstupní stránka), zapsaný k rezervaci;
+- jedna věta v zásadách ochrany údajů, že vyhodnocujeme, odkud rezervace přicházejí;
+- **data neopouštějí náš systém.** Do Googlu, Skliku a Mety se posílají jen konverze
+  návštěvníků se souhlasem. To vyžadují i podmínky Googlu a jejich porušení ohrožuje
+  reklamní účet — tahle hranice bude natvrdo v kódu.
 
 ## Vrstva 2 — očekávaná poptávka (srovnání dubna s červencem)
 

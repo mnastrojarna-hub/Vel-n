@@ -53,15 +53,14 @@ Jeden zdrojový soubor pro Reels, Facebook i Shorts; popisek a štítky pro kaž
 - Ke každému snímku se přikládají stejné referenční obrázky postavy a místa.
 - Vadný záběr se generuje znovu sám, ne celý díl.
 
-### Nástroje — otevřené, rozhodne rešerše
+### Nástroje — rozhodnuto 2026-12-23
 
-- **Midjourney:** pokud vím, oficiální veřejné API nemělo; neoficiální obchvaty porušují
-  podmínky a hrozí zablokováním účtu. Hodí se na ruční návrh postavy, ne do automatu.
-  Stav ověřit.
-- Do automatu jen služba s oficiálním API, referenčními obrázky postavy a rozhýbáním
-  snímku. Kandidáty a ceny dodá rešerše (`RESEARCH.md`, bod 1).
-- **ElevenLabs:** český hlas a časové značky znaků pro titulky v jedné odpovědi; titulky
-  se tedy nemusí přepisovat zpětně z nahrávky. Ověřit kvalitu češtiny u vybraných hlasů.
+- **Obraz i video: Midjourney.** Oficiální API se nenašlo → začíná se poloautomatem:
+  automat připraví zadání a reference ke každému záběru, člověk je v Midjourney spustí
+  a výsledky nahraje do Velína. Podrobnosti a ověření: `4-predlohy.md`.
+- **Zvuk: ElevenLabs** — český hlas a časové značky pro titulky v jedné odpovědi.
+  Přízvuk je potřeba vyzkoušet předem (`BIBLE-2-projev.md`).
+- Role (scenárista, výtvarník scén, kontroloři) a dlouhodobé předlohy: `4-predlohy.md`.
 
 ## Velín → Marketing → Studio
 

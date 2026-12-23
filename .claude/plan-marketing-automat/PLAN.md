@@ -4,7 +4,8 @@ Stav 2026-12-23: **jen návrh z brainstormingu, nic není postaveno ani schvále
 Další soubory: `1-studio.md` (seriál a sociální sítě), `2-spravce-kampani.md`,
 `3-mereni.md` (jak poznat, co opravdu vydělává), `RESEARCH.md` (zadání pro rešerši),
 `BIBLE-1-postava.md` + `BIBLE-2-projev.md` (postava Baba Nab od majitele),
-`DEJ-1-svet.md` + `DEJ-2-rady.md` (dějová linka a náměty dílů).
+`DEJ-1-svet.md` + `DEJ-2-rady.md` (dějová linka a náměty dílů),
+`4-predlohy.md` (role a dlouhodobé předlohy, výchozí obrázky, Midjourney).
 
 ## Zadání majitele (shrnutí)
 
@@ -73,15 +74,17 @@ dosavadní správci. Sezóna začíná zhruba v dubnu → fáze 0–1 v lednu, 2
 
 ## Co musí rozhodnout nebo zařídit majitel
 
-Rozhodnutí:
-1. Seriál: kreslený × realistický obraz, mantinely humoru, jména, spouštěč cesty
-   (`DEJ-1-svet.md`, poslední oddíl). Jméno postavy je rozhodnuto: Baba Nab.
-2. Nástroj na video — až po rešerši; podmínka je oficiální API.
-3. Měsíční strop útraty za reklamu a za výrobu videí.
-4. Otázka „Kde jste se o nás dozvěděli?“ po zaplacení rezervace (změna formuláře —
-   jen s výslovným ano).
-5. Právní posouzení interního měření zdroje bez souhlasu s cookies (`3-mereni.md`).
-6. Přímé napojení na Google Ads, nebo přes službu Windsor.ai (`2-spravce-kampani.md`).
+Rozhodnutí (stav po odpovědích majitele 2026-12-23):
+1. **Seriál — rozhodnuto:** kreslený, „realisticky kreslený“; postava Baba Nab.
+   Zbývá: poukaz jako spouštěč cesty, jména, mantinely humoru (`DEJ-1-svet.md`).
+2. **Nástroje — rozhodnuto:** obrázky i video Midjourney, zvuk ElevenLabs. Oficiální
+   API Midjourney se nenašlo → začít poloautomatem (`4-predlohy.md`).
+3. **Otevřené:** měsíční strop útraty za reklamu a za výrobu videí (dvě čísla).
+4. **Otázka „Kde jste se o nás dozvěděli?“ — ano,** jen po první rezervaci zákazníka,
+   který u nás dosud žádnou rezervaci neměl (`3-mereni.md`).
+5. **Měření zdroje bez souhlasu s cookies — ano, interně** (`3-mereni.md`, hranice:
+   nic neopouští náš systém; do Googlu jen se souhlasem).
+6. **Google Ads napřímo — rozhodnuto.** Windsor.ai vyřazen.
 
 Účty a přístupy (zadává jen majitel, nikdy do chatu ani do repa):
 - Meta: firemní stránka na Facebooku + profesionální účet na Instagramu propojené
