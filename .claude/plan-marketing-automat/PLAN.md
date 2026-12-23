@@ -6,7 +6,8 @@ Další soubory: `1-studio.md` (seriál a sociální sítě), `2-spravce-kampani
 `BIBLE-1-postava.md` + `BIBLE-2-projev.md` (postava Baba Nab od majitele),
 `DEJ-1-svet.md` + `DEJ-2-rady.md` (dějová linka a náměty dílů),
 `4-predlohy.md` (role a dlouhodobé předlohy, výchozí obrázky, nástroje),
-`5-proveditelnost.md` (jde to postavit, tři rozhodující zkoušky, rizika).
+`5-proveditelnost.md` (jde to postavit, rozhodující zkoušky, rizika),
+`reference/` (referenční obrázky od majitele + `README.md` s popisem a rozpory).
 
 ## Zadání majitele (shrnutí)
 

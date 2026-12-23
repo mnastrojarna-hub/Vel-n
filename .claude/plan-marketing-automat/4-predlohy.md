@@ -41,6 +41,13 @@ díle stejný — to je hlavní pojistka konzistence.
 Předlohy mění jen majitel; automat je čte. Každá má číslo verze a každý díl si pamatuje,
 se kterými verzemi vznikl — po změně stylu tak jde poznat, které díly jsou „staré“.
 
+## Dodané referenční obrázky (2026-12-23)
+
+Majitel dodal pět obrázků — uložené v `reference/`, popis, závazné znaky Baby, pevný
+odstavec stylu a seznam rozporů (hlavně pětkrát jiný moped) v `reference/README.md`.
+Styl je stylizovaná 3D animace jako z celovečerního animovaného filmu; zadání níže
+psaná pro „kreslený“ styl se tím nahrazují odstavcem stylu z `reference/README.md`.
+
 ## Výchozí obrázky — nestačí jeden, je potřeba sada
 
 Pořadí je důležité: nejdřív A a B, a teprve když sedí, z nich odvozovat zbytek.
