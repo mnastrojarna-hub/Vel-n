@@ -126,16 +126,27 @@ je potřeba vyzkoušet předem. Možnosti:
 
 Doplněno do rešerše (`RESEARCH.md`, bod 1).
 
-### Mantinely pro generátor (rozhodne majitel)
+### Humor bez mantinelů (rozhodl majitel 2026-12-23)
 
-„Nekorektní“ je potřeba pro automat vymezit, jinak bude buď bezzubý, nebo ujede.
+„Humor by neměl mít mantinely. Jakmile má mantinely, přestává být vtipný.“
+Dřívější návrh zákazů (náboženství, politika, alkohol, přilba) je zrušen.
 
-- **Smí:** byrokracie, ceny, aplikace a hesla, marnivost motorkářů, přehnaná výbava,
-  Babova vlastní neotřesitelná jistota, česká kutilská povaha, české silnice.
-- **Navrhuji nesmí:** náboženství a politika; skutečné osoby; skutečné značky a loga
-  kromě MotoGo24; vtipy o konkrétních národech po cestě; alkohol za řídítky.
-- **Přilba:** v Česku jezdí Baba vždy v přilbě — dostane ji u MotoGo24, protože výbava
-  je v ceně, a nasadí ji i dětem a koze. Půjčovna nemá vypadat, že nabádá k riziku.
+**Jediné pravidlo: bez rasismu.** Prakticky: vtip nikdy nestojí na tom, že je někdo
+horší kvůli původu, barvě kůže nebo národnosti — platí pro Babu i pro Evropany. Směje
+se tomu, co lidé dělají, ne tomu, čím jsou. (Majitelovo zadání bylo diktované; čtení
+„rasismus ne“ potvrdit.)
 
-Důvod: díly se mají časem podporovat placenou reklamou a reklamní systémy obsah
-s těmito tématy zamítají.
+Místo zákazů dostane scenárista **směr** — bez něj automat nepíše odvážněji, jen
+náhodněji:
+
+- tón: absurdní, nekorektní, místy černý, trapnost; nikdy nevysvětlovaný (viz bible);
+- kdo to schytá: evropské zvyky, byrokracie, ceny, marnivost motorkářů, Babova vlastní
+  neotřesitelná jistota;
+- míru ostrosti nastaví majitel schvalováním prvních dílů; jeho „tohle ano / tohle
+  ne“ se ukládá jako trvalé pravidlo.
+
+Co majitel neovlivní: nástroje na obraz a text mají vlastní pravidla obsahu a některé
+věci odmítnou; sítě mohou ostrý díl omezit nebo smazat a nepůjde podpořit reklamou.
+
+Dvě právní věci k rozhodnutí (nejde o vkus): **skutečné osoby** a **cizí značky
+a loga** v seriálu — hrozí spor, ne jen kritika.

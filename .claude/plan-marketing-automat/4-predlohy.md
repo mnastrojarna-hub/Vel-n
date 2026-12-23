@@ -3,7 +3,8 @@
 ## Rozhodl majitel (2026-12-23)
 
 - Obraz **kreslený, „realisticky kreslený“** (ne panákovitá karikatura).
-- Obrázky i video **Midjourney**, zvuk **ElevenLabs**.
+- Zvuk **ElevenLabs**. Obraz: původně Midjourney, majitel zvažuje **GPT-6.3 Astra** —
+  rozhodne zkouška (poslední oddíl).
 - Díly i scény navrhuje **Claude přes API** — a musí mít pevnou dlouhodobou předlohu.
 - Majitel dodá výchozí obrázek jako referenci vzhledu.
 
@@ -123,3 +124,28 @@ ztráta všech referencí.
 
 Zdroje hledání: docs.midjourney.com/docs/video, docs.midjourney.com/docs/terms-of-service,
 atlascloud.ai/models/midjourney/v8.1/image-to-video, wavespeed.ai/models/midjourney/image-to-video.
+
+## Kandidát místo Midjourney: GPT-6.3 Astra (OpenAI) — stav 2026-12-23
+
+Z jednoho rychlého hledání (ověřit v dokumentaci OpenAI):
+
+- skutečný model OpenAI s oficiálním API;
+- rozumí zvuku a videu; podle OpenAI lépe vytváří a upravuje videa a animace, přesněji
+  drží storyboard a umí cílené úpravy scén;
+- nenašlo se nic o držení stejné postavy mezi záběry a díly, o české řeči ani
+  spolehlivá cena.
+
+Proč by to mohlo být snazší: oficiální API znamená celou linku bez ruční práce;
+úprava scény místo nového generování zlevní „předělat s komentářem“.
+Co není jisté: jestli trefí „realisticky kreslený“ vzhled, jestli udrží Babu, cena.
+
+**Zkouška, která rozhodne** — stejné zadání v obou nástrojích: stylový snímek, karta
+Baby a tři záběry z dílu „Motorka za milion“. Hodnotit: drží Baba vzhled, líbí se
+styl, pohyb, cena za záběr, kolik je ruční práce.
+
+Možný výsledek je kombinace: vzhled a karty postav jednou ručně v Midjourney, sériová
+výroba dílů přes API s těmi kartami jako referencí. Linka je na kroku „obraz“
+nezávislá na nástroji, takže rozhodnutí nic neblokuje.
+
+Zdroje: provideocoalition.com/gpt-6-3-astra-audio-video-understanding,
+openai.com/index/invideo-builds-with-gpt-6-astra.

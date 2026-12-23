@@ -61,7 +61,8 @@ Aby se chlapi poznali a smáli se sami sobě:
 8. **Kutil** — starý moped, drát, všechno si udělá sám.
 9. **Spolujezdkyně** — ve skutečnosti řídí celý výlet.
 
-Bez skutečných značek a log; motorky jsou kreslené obecné typy.
+Skutečné značky a loga jsou právní otázka k rozhodnutí (`BIBLE-2-projev.md`); do té
+doby kreslené obecné typy.
 
 ## Tři formáty (kvůli rytmu a ceně)
 
@@ -124,5 +125,6 @@ aby se neopakovaly.
    „realisticky kreslený“ (`4-predlohy.md`).
 2. Poukaz jako spouštěč cesty — ano / jinak?
 3. Jméno mopedu, manželky a dětí; smějí v seriálu vystupovat skuteční lidé z MotoGo24?
-4. Mantinely humoru (`BIBLE-2-projev.md`, poslední oddíl).
+4. ~~Mantinely humoru~~ Rozhodnuto 2026-12-23: žádné, jen bez rasismu
+   (`BIBLE-2-projev.md`).
 5. Rytmus: jeden díl a jedna až dvě rady týdně?

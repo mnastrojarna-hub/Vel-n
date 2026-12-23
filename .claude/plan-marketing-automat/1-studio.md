@@ -53,11 +53,10 @@ Jeden zdrojový soubor pro Reels, Facebook i Shorts; popisek a štítky pro kaž
 - Ke každému snímku se přikládají stejné referenční obrázky postavy a místa.
 - Vadný záběr se generuje znovu sám, ne celý díl.
 
-### Nástroje — rozhodnuto 2026-12-23
+### Nástroje (stav 2026-12-23)
 
-- **Obraz i video: Midjourney.** Oficiální API se nenašlo → začíná se poloautomatem:
-  automat připraví zadání a reference ke každému záběru, člověk je v Midjourney spustí
-  a výsledky nahraje do Velína. Podrobnosti a ověření: `4-predlohy.md`.
+- **Obraz i video: otevřené** — Midjourney (oficiální API se nenašlo → poloautomat),
+  nebo GPT-6.3 Astra od OpenAI (má API). Rozhodne zkouška: `4-predlohy.md`.
 - **Zvuk: ElevenLabs** — český hlas a časové značky pro titulky v jedné odpovědi.
   Přízvuk je potřeba vyzkoušet předem (`BIBLE-2-projev.md`).
 - Role (scenárista, výtvarník scén, kontroloři) a dlouhodobé předlohy: `4-predlohy.md`.

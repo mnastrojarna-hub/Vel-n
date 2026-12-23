@@ -14,7 +14,8 @@ Tři samostatné rešerše; první je nejdůležitější.
 >    (image-to-video). U každé: cena za sekundu nebo za snímek, největší délka záběru,
 >    podpora 9:16, podmínky komerčního užití, omezení obsahu.
 > 2. Má Midjourney oficiální API pro obrázky a video? Pokud ne, co říkají jeho podmínky
->    o automatizaci.
+>    o automatizaci. A co přesně umí GPT-6.3 Astra od OpenAI při tvorbě videa přes API
+>    (držení postavy podle referenčních obrázků, česká řeč, cena, pravidla obsahu)?
 > 3. Osvědčený postup pro konzistenci kreslené postavy napříč desítkami dílů.
 > 4. ElevenLabs: kvalita češtiny, který model, časové značky pro titulky, cena za minutu,
 >    komerční licence. Postava má mluvit česky s výrazným jihoasijským přízvukem — jak

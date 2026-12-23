@@ -75,11 +75,14 @@ dosavadní správci. Sezóna začíná zhruba v dubnu → fáze 0–1 v lednu, 2
 ## Co musí rozhodnout nebo zařídit majitel
 
 Rozhodnutí (stav po odpovědích majitele 2026-12-23):
-1. **Seriál — rozhodnuto:** kreslený, „realisticky kreslený“; postava Baba Nab.
-   Zbývá: poukaz jako spouštěč cesty, jména, mantinely humoru (`DEJ-1-svet.md`).
-2. **Nástroje — rozhodnuto:** obrázky i video Midjourney, zvuk ElevenLabs. Oficiální
-   API Midjourney se nenašlo → začít poloautomatem (`4-predlohy.md`).
-3. **Otevřené:** měsíční strop útraty za reklamu a za výrobu videí (dvě čísla).
+1. **Seriál — rozhodnuto:** kreslený, „realisticky kreslený“; postava Baba Nab;
+   humor bez mantinelů, jen bez rasismu (`BIBLE-2-projev.md`). Zbývá: poukaz jako
+   spouštěč cesty, jména rodiny a mopedu.
+2. **Nástroj na obraz — otevřené:** Midjourney, nebo GPT-6.3 Astra od OpenAI; rozhodne
+   zkouška na stejném zadání (`4-predlohy.md`, poslední oddíl). Zvuk ElevenLabs.
+3. **Rozpočet:** bez pevného měsíčního stropu; začíná se s 10 000 Kč a pak se uvidí.
+   Automat přesto nikdy neutratí víc, než je právě nastaveno ve Velínu. Upřesnit, zda
+   je částka jen na reklamu, nebo i na výrobu videí.
 4. **Otázka „Kde jste se o nás dozvěděli?“ — ano,** jen po první rezervaci zákazníka,
    který u nás dosud žádnou rezervaci neměl (`3-mereni.md`).
 5. **Měření zdroje bez souhlasu s cookies — ano, interně** (`3-mereni.md`, hranice:
