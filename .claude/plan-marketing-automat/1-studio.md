@@ -24,7 +24,7 @@ jiný model než autor).
 ## Formát dílu
 
 Svisle 9:16, 30–45 s, 4–6 záběrů po 5–8 s: úvodní gag → stupňování → pointa →
-krátká značka MotoGo24. Krátké záběry jsou levnější a snáz udrží stejný vzhled postavy.
+krátká značka MotoGo24 (prvních zhruba 10 dílů bez ní — `DEJ-1-svet.md`). Krátké záběry jsou levnější a snáz udrží stejný vzhled postavy.
 Jeden zdrojový soubor pro Reels, Facebook i Shorts; popisek a štítky pro každou síť zvlášť.
 
 ## Výrobní linka

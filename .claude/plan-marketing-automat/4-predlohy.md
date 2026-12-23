@@ -132,8 +132,9 @@ Z jednoho rychlého hledání (ověřit v dokumentaci OpenAI):
 - skutečný model OpenAI s oficiálním API;
 - rozumí zvuku a videu; podle OpenAI lépe vytváří a upravuje videa a animace, přesněji
   drží storyboard a umí cílené úpravy scén;
-- nenašlo se nic o držení stejné postavy mezi záběry a díly, o české řeči ani
-  spolehlivá cena.
+- nenašlo se nic o držení stejné postavy mezi záběry a díly ani spolehlivá cena;
+- českou řeč umět nemusí — repliky vzniknou jako text a nadabuje je ElevenLabs
+  (potvrdil majitel).
 
 Proč by to mohlo být snazší: oficiální API znamená celou linku bez ruční práce;
 úprava scény místo nového generování zlevní „předělat s komentářem“.

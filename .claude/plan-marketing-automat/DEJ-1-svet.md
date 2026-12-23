@@ -17,7 +17,8 @@ bezmoci a pomůže.
 Cizinec nechá Babovi z vděčnosti za opravu **dárkový poukaz MotoGo24**. Baba neví, co
 to je, a přečte ho jako prosbu o pomoc s adresou. Cíl cesty je tedy od prvního dílu
 daný — Mezná — a značka je v příběhu přirozeně, bez reklamní věty. Na konci cesty se
-ukáže, že poukaz opravdu platí.
+ukáže, že poukaz opravdu platí. V prvních 10 dílech bez reklamy by poukaz byl jen
+„papír s adresou“ bez čitelného názvu; značka se odhalí až později.
 
 Proč poukaz a ne půjčená motorka: půjčená motorka z MotoGo24 by v Pákistánu odporovala
 skutečným podmínkám (jízda jen v zemích zelené karty).
@@ -27,8 +28,8 @@ skutečným podmínkám (jízda jen v zemích zelené karty).
 | Postava | Jedna věta | K čemu slouží |
 |---|---|---|
 | **Baba Nab** | hubený, jistý si vším, chce pomoci | hrdina |
-| **Moped** (pracovně „Rání“ = královna) | 50 cm³, uveze vše, má náladu | druhá hlavní postava; silueta naloženého mopedu je znak seriálu |
-| **Manželka** (Baba jí říká „Begum“ = paní) | mohutná, klidná, jediná, koho Baba poslouchá | skutečná hlava výpravy: pokladna, navigace, zvedák při výměně kola, protiváha v zatáčce |
+| **Moped** (jméno zatím není; „Begum“ majitel zvažuje) | 50 cm³, uveze vše, má náladu | druhá hlavní postava; silueta naloženého mopedu je znak seriálu |
+| **Manželka Rány** (rozhodl majitel; z „Rání“ = královna, psáno Rány kvůli slovní hříčce) | mohutná, klidná, jediná, koho Baba poslouchá; když Baba zakleje, uštědří mu rány | skutečná hlava výpravy: pokladna, navigace, zvedák při výměně kola, protiváha v zatáčce |
 | **Šest dětí** | každé má jednu vlastnost | viz níže |
 | **Koza** | němá, dívá se do kamery | jediná, kdo chápe obě strany; reakční záběry |
 | **Stádo ovcí** | počet se díl od dílu mění, nikdo to neřeší | běžící vtip, topení, brzda z kopce |
@@ -102,6 +103,7 @@ aby se neopakovaly.
 - „Dobře. Teď druhý varianta.“ po každé katastrofě.
 - Vše se přepočítává na kozy („Motorka za milion? To je vesnice koz.“).
 - Když sesedne manželka, moped vystřelí; když nasedne, zvedne přední kolo.
+- Baba zakleje → Rány mu uštědří rány. („Rány mu usadila rány.“)
 - Provaz a drát: Evropa nemá, Baba rozdává.
 - Babu všichni předjedou — a na dalším odpočívadle už tam je.
 - Vyhřívané rukojeti jsou jediná evropská věc, kterou Baba bez výhrad zbožňuje.
@@ -114,6 +116,8 @@ aby se neopakovaly.
 3. Evropané reagují realisticky a nejsou hloupí — jsou jen zvyklí jinak.
 4. MotoGo24 je místo děje, ne reklama: služba půjčovny je vtipem nejvýš v každém
    druhém díle a nikdy ji nikdo nevychvaluje. Baba se jí diví, a tím ji předvede.
+   **Prvních zhruba 10 dílů je úplně bez reklamy** (majitel 2026-12-23): žádná
+   značka, zmínka ani závěrečné logo MotoGo24 — nejdřív se má chytit publikum.
 5. Díl musí fungovat bez zvuku (titulky) a bez znalosti předchozích dílů.
 6. Poslední věta je vždy Babovo krátké odborné zhodnocení.
 7. Po zveřejnění se do kánonu zapíše: kde rodina je, kolik je ovcí, kdo je nový žák,
@@ -124,7 +128,8 @@ aby se neopakovaly.
 1. ~~Kreslený, nebo realistický obraz?~~ Rozhodnuto 2026-12-23: kreslený,
    „realisticky kreslený“ (`4-predlohy.md`).
 2. Poukaz jako spouštěč cesty — ano / jinak?
-3. Jméno mopedu, manželky a dětí; smějí v seriálu vystupovat skuteční lidé z MotoGo24?
+3. Manželka = **Rány** (rozhodnuto). Zbývá jméno mopedu a dětí; smějí v seriálu
+   vystupovat skuteční lidé z MotoGo24?
 4. ~~Mantinely humoru~~ Rozhodnuto 2026-12-23: žádné, jen bez rasismu
    (`BIBLE-2-projev.md`).
 5. Rytmus: jeden díl a jedna až dvě rady týdně?

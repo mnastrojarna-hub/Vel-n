@@ -76,13 +76,13 @@ dosavadní správci. Sezóna začíná zhruba v dubnu → fáze 0–1 v lednu, 2
 
 Rozhodnutí (stav po odpovědích majitele 2026-12-23):
 1. **Seriál — rozhodnuto:** kreslený, „realisticky kreslený“; postava Baba Nab;
-   humor bez mantinelů, jen bez rasismu (`BIBLE-2-projev.md`). Zbývá: poukaz jako
-   spouštěč cesty, jména rodiny a mopedu.
+   humor bez mantinelů, jen bez rasismu (`BIBLE-2-projev.md`); manželka se jmenuje Rány.
+   Zbývá: poukaz jako spouštěč cesty, jméno mopedu a dětí.
 2. **Nástroj na obraz — otevřené:** Midjourney, nebo GPT-6.3 Astra od OpenAI; rozhodne
    zkouška na stejném zadání (`4-predlohy.md`, poslední oddíl). Zvuk ElevenLabs.
-3. **Rozpočet:** bez pevného měsíčního stropu; začíná se s 10 000 Kč a pak se uvidí.
-   Automat přesto nikdy neutratí víc, než je právě nastaveno ve Velínu. Upřesnit, zda
-   je částka jen na reklamu, nebo i na výrobu videí.
+3. **Rozpočet — rozhodnuto:** výroba videí 10 000 Kč měsíčně; reklama zhruba
+   100 000 Kč měsíčně nebo víc. Prvních zhruba 10 dílů bez reklamy. Automat nikdy
+   neutratí víc, než je právě nastaveno ve Velínu.
 4. **Otázka „Kde jste se o nás dozvěděli?“ — ano,** jen po první rezervaci zákazníka,
    který u nás dosud žádnou rezervaci neměl (`3-mereni.md`).
 5. **Měření zdroje bez souhlasu s cookies — ano, interně** (`3-mereni.md`, hranice:

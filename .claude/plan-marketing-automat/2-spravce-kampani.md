@@ -49,6 +49,13 @@ na šum.
 **Denní hlídač** (bez modelu nebo s nejlevnějším): přečerpání, výpadek měření, zamítnutá
 reklama, nefunkční cílová stránka, vyprodané období → okamžité pozastavení a upozornění.
 
+## Rozpočet (majitel 2026-12-23)
+
+Reklama zhruba 100 000 Kč měsíčně nebo víc. Než se začne utrácet naplno, spočítat
+z Velína, kolik vydělá jedna rezervace nového zákazníka, a podle toho nastavit cílovou
+cenu za novou rezervaci — bez tohoto čísla nejde říct, jestli se útrata vrací.
+Placená podpora dílů seriálu až po prvních zhruba 10 dílech.
+
 ## Stupně samostatnosti
 
 | Stupeň | Akce | Režim po rozjezdu |
