@@ -2,12 +2,14 @@
 
 Stav 2026-12-23: **jen návrh z brainstormingu, nic není postaveno ani schváleno.**
 Další soubory: `1-studio.md` (seriál a sociální sítě), `2-spravce-kampani.md`,
-`3-mereni.md` (jak poznat, co opravdu vydělává), `RESEARCH.md` (zadání pro rešerši).
+`3-mereni.md` (jak poznat, co opravdu vydělává), `RESEARCH.md` (zadání pro rešerši),
+`BIBLE-1-postava.md` + `BIBLE-2-projev.md` (postava Baba Nab od majitele),
+`DEJ-1-svet.md` + `DEJ-2-rady.md` (dějová linka a náměty dílů).
 
 ## Zadání majitele (shrnutí)
 
-- **A) Studio.** Kreslený sitcom se stálou postavou (pracovně „Baba“ — hubený
-  motorkář z Indie, který na přeloženém mopedu dojede do Česka a postupně k MotoGo24).
+- **A) Studio.** Sitcom se stálou postavou **Baba Nab** — hubený instruktor z pákistánské
+  vesnice, který na přeloženém mopedu 50 cm³ jede Evropě „pomoci“ a dojede k MotoGo24.
   Systém vymýšlí epizody, vyrábí videa (obraz, český hlas, titulky), majitel ve Velínu
   schvaluje / vrací s komentářem (psaným nebo diktovaným) / nastavuje datum. Publikace
   na Instagram, Facebook a YouTube bez ruční práce. První epizody se ladí ručně.
@@ -72,8 +74,8 @@ dosavadní správci. Sezóna začíná zhruba v dubnu → fáze 0–1 v lednu, 2
 ## Co musí rozhodnout nebo zařídit majitel
 
 Rozhodnutí:
-1. Postava: jméno a mantinely humoru (`1-studio.md`, první oddíl — doporučuji jiné
-   jméno než „Baloch“).
+1. Seriál: kreslený × realistický obraz, mantinely humoru, jména, spouštěč cesty
+   (`DEJ-1-svet.md`, poslední oddíl). Jméno postavy je rozhodnuto: Baba Nab.
 2. Nástroj na video — až po rešerši; podmínka je oficiální API.
 3. Měsíční strop útraty za reklamu a za výrobu videí.
 4. Otázka „Kde jste se o nás dozvěděli?“ po zaplacení rezervace (změna formuláře —

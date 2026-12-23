@@ -17,7 +17,8 @@ Tři samostatné rešerše; první je nejdůležitější.
 >    o automatizaci.
 > 3. Osvědčený postup pro konzistenci kreslené postavy napříč desítkami dílů.
 > 4. ElevenLabs: kvalita češtiny, který model, časové značky pro titulky, cena za minutu,
->    komerční licence.
+>    komerční licence. Postava má mluvit česky s výrazným jihoasijským přízvukem — jak
+>    toho spolehlivě dosáhnout (hlas z nahrávky herce, převod hlasu, popis hlasu)?
 > Doporuč dvě nejlepší kombinace (obrázek + video) a odhadni cenu jednoho dílu včetně
 > tří opakování každého záběru. U každého tvrzení uveď zdroj a datum.
 

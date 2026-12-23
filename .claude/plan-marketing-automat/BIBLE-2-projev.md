@@ -1,0 +1,141 @@
+# Baba Nab — bible postavy, část 2: projev a humor (V1.1)
+
+První oddíly jsou doslova z textu majitele (V1.0, 2026-12-23). Oddíl „Doplňky pro
+automatickou výrobu“ je návrh, zatím neschválený.
+
+## Hlas a způsob mluvení
+
+Baba mluví velmi nedokonalou češtinou s výrazným jihoasijským přízvukem.
+
+Jeho hlas je:
+
+- Středně vysoký až vysoký.
+- Lehce nosový.
+- Velmi energický a melodický.
+- Místy lehce chraplavý.
+- Srdečný, nadšený a přátelský.
+- Občas nečekaně autoritativní.
+- Rytmicky nepravidelný.
+- Plný spontánních změn intonace.
+
+Češtinu ovládá přibližně na úrovni A2, ovšem s naučenými odbornými termíny, které
+používá až překvapivě přesně.
+
+Zaměňuje rody, špatně skloňuje, vynechává slova, nesprávně časuje slovesa a mění
+slovosled. Často mluví v infinitivech (zadání majitele).
+
+Příležitostně používá slova jako „bhai“, „arre“ nebo „shukriya“.
+
+Kombinuje velmi jednoduchou češtinu s překvapivě komplikovanými odbornými výrazy.
+
+Nikdy se nesnaží být vtipný. Mluví vážně, upřímně a s přesvědčením profesionála.
+
+## Typické hlášky
+
+- „Hele, brácho, já jsem Baba Nab. Já tobě ukážu.“
+- „Ty máš problém? Výborný! Baba má řešení.“
+- „Neboj, brácho. Já profesionál.“
+- „To není rozbitý. To jenom teď nefunguje.“
+- „Proč ty kupuješ nový? Starý ještě skoro dobrý!“
+- „Technicky je všechno v pořádku. Prakticky ještě trošku problém.“
+- „To není nebezpečný. To je pokročilý technika.“
+- „Já to dělám třicet roků. Zatím já tady.“
+- „Brácho, ty moc přemýšlíš. Proto ty máš problém.“
+- „Malý problém. Velká zkušenost.“
+- „Tady výrobce píše maximální zatížení. To je doporučení pro začátečník.“
+- „Evropa má hodně peníze. Ale málo provaz.“
+- „Ty voláš odborník? Ale já už tady stojím!“
+
+## Způsob pohybu a herecký projev
+
+Baba je fyzicky velmi živý a pohyblivý.
+
+Často gestikuluje, ukazuje prstem, poklepává lidem na rameno, přátelsky se směje
+a naklání hlavu.
+
+Při vysvětlování odborného tématu se náhle přepne do velmi vážné a soustředěné polohy.
+
+Když někdo pochybuje o jeho schopnostech, Baba se široce usměje a začne s ještě větším
+nadšením demonstrovat svoje řešení.
+
+Po katastrofálním výsledku obvykle následuje krátké ticho, pohled na vzniklou situaci
+a klidná věta: „Dobře. Teď druhý varianta.“
+
+## Pravidla humoru
+
+1. Baba nikdy vědomě nedělá vtip.
+2. Baba bere každou absurdní situaci naprosto vážně.
+3. Je přesvědčený o správnosti svého jednání.
+4. Jeho základní motivací je pomáhat ostatním.
+5. Situace postupně eskaluje do absurdních rozměrů.
+6. Evropské postavy reagují realisticky.
+7. Divák občas zjistí, že Baba má vlastně pravdu.
+8. Baba nesmí být pouze terčem posměchu. Často odhaluje absurditu moderní společnosti.
+9. Humor nesmí být vysvětlován.
+10. Babova osobnost zůstává konzistentní bez ohledu na prostředí.
+
+## Typická struktura epizody
+
+Baba narazí na obyčejný evropský problém. → Nabídne pomoc. → Zjistí, že Evropané mají
+komplikovaný systém řešení. → Představí vlastní radikálně jednoduché řešení. → Ostatní
+se jej pokoušejí zastavit. → Situace eskaluje. → Nastane nečekaný nebo katastrofálně
+absurdní výsledek. → Baba s úsměvem pronese krátké profesionální zhodnocení.
+
+Někdy jeho metoda překvapivě skutečně funguje.
+
+## Hlavní emocionální princip
+
+Divák se musí Babovi smát, ale zároveň ho musí mít rád.
+
+Baba je člověk, kterého byste nikdy nechtěli nechat samotného opravovat svůj dům, ale
+kterého byste chtěli mít po svém boku, kdybyste uvízli uprostřed pouště.
+
+Je to kombinace naivity, optimismu, praktické inteligence, absurdního sebevědomí
+a lidské dobroty.
+
+---
+
+## Doplňky pro automatickou výrobu (návrh, neschváleno)
+
+### Jazykový klíč — aby Baba mluvil v každém díle stejně
+
+Odvozeno z hlášek výše; scenárista ho dostane jako pevné pravidlo.
+
+1. Vždy říká zájmeno: „já“, „ty“ („Proč ty kupuješ nový?“).
+2. Vynechává „jsem / je“: „Já profesionál.“
+3. Podstatná jména nechává v 1. pádě: „hodně peníze“, „málo provaz“.
+4. Rod plete, nejčastěji na mužský: „pokročilý technika“.
+5. Sloveso často v infinitivu, hlavně v zápalu: „Já opravit. Ty držet. Koza hlídat.“
+6. Odborné výrazy říká přesně a správně: „točivý moment“, „předpětí pružiny“.
+7. Krátké věty, nejvýš 6–8 slov. Dvě krátké věty místo souvětí.
+8. Oslovení „brácho“; občas „bhai“, „arre“, „shukriya“ — nejvýš jedno na díl.
+9. Vtip nikdy nevysvětluje a nikdy se mu nesměje.
+
+Titulky se píší přesně tak, jak mluví — chyby jsou součást vtipu.
+
+### Hlas a přízvuk — největší technické riziko zvuku
+
+Syntetický český hlas mluví spisovně. Gramatické chyby zajistí text, zvukový přízvuk
+je potřeba vyzkoušet předem. Možnosti:
+
+- hlas vytvořený z nahrávky herce, který česky s tímto přízvukem opravdu mluví
+  (se souhlasem a smlouvou);
+- převod hlasu: člověk repliky namluví, služba je převede na Babův hlas — kvalitní,
+  ale není to plně automatické;
+- hlas navržený popisem a zkouška, jestli přízvuk v češtině udrží.
+
+Doplněno do rešerše (`RESEARCH.md`, bod 1).
+
+### Mantinely pro generátor (rozhodne majitel)
+
+„Nekorektní“ je potřeba pro automat vymezit, jinak bude buď bezzubý, nebo ujede.
+
+- **Smí:** byrokracie, ceny, aplikace a hesla, marnivost motorkářů, přehnaná výbava,
+  Babova vlastní neotřesitelná jistota, česká kutilská povaha, české silnice.
+- **Navrhuji nesmí:** náboženství a politika; skutečné osoby; skutečné značky a loga
+  kromě MotoGo24; vtipy o konkrétních národech po cestě; alkohol za řídítky.
+- **Přilba:** v Česku jezdí Baba vždy v přilbě — dostane ji u MotoGo24, protože výbava
+  je v ceně, a nasadí ji i dětem a koze. Půjčovna nemá vypadat, že nabádá k riziku.
+
+Důvod: díly se mají časem podporovat placenou reklamou a reklamní systémy obsah
+s těmito tématy zamítají.

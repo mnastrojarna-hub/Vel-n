@@ -1,0 +1,169 @@
+# Baba Nab — bible postavy, část 1: kdo je (V1.1)
+
+Zdroj: text majitele „BABA NAB – CHARACTER BIBLE V1.0“ z 2026-12-23, převzatý doslova.
+Úpravy podle zadání majitele z téhož dne:
+- **Motocykl je moped 50 cm³** (ve V1.0 stálo „přibližně čtyřsetkubíkový“).
+- **Rodina:** manželka velmi mohutná, děti hubené („nebo jak které“).
+- **Otevřené:** V1.0 chce vzhled „realistický, dokumentární“, původní zadání znělo
+  „kreslený sitcom“ — rozhodnutí viz `DEJ-1-svet.md`.
+
+Pokračování (hlas, hlášky, pravidla humoru): `BIBLE-2-projev.md`.
+
+## Základní koncept
+
+Baba Nab je hlavní postavou absurdního satirického sitcomu založeného na střetu dvou
+naprosto odlišných světů – Babova improvizovaného, jednoduchého a praktického způsobu
+života a moderní, regulované, technologicky vyspělé evropské společnosti.
+
+Sitcom kombinuje prvky humoru ve stylu Borata, Diktátora, South Parku, Simpsonových,
+Comebacku a Mr. Beana.
+
+Humor je absurdní, nekorektní, situační, ironický, místy černý a postavený na
+společenské trapnosti. Hlavní postava však není zlá, agresivní ani zákeřná.
+
+Baba je člověk s obrovským srdcem, neotřesitelným sebevědomím a vlastní logikou.
+
+Vždy s motocyklovou tématikou — jsme motopůjčovna a mají se u toho bavit motorkáři.
+
+## Identita postavy
+
+- Jméno: Baba Nab
+- Věk: přibližně 48–55 let
+- Původ: venkovská oblast Pákistánu, fiktivní vesnice
+- Povolání: profesionální motocyklový instruktor, mechanik, cestovatel a samozvaný
+  odborník prakticky na všechno
+- Rodina: manželka a šest dětí
+- Výška: přibližně 168 cm
+- Hmotnost: přibližně 53 kg
+- Vzdělání: minimální formální vzdělání, mimořádné praktické zkušenosti
+- Životní motto: Všechno jde, brácho.
+
+Baba věří, že jakýkoliv problém lze vyřešit pomocí zdravého rozumu, provazu, kusu
+drátu, kladiva, rodiny a dobré nálady.
+
+## Fyzický vzhled
+
+Baba má velmi hubenou, šlachovitou postavu. Úzká ramena, tenké ruce, vystouplé lícní
+kosti a výraznou, sluncem ošlehanou tvář.
+
+Jeho vzhled musí být realistický, přirozený, výrazný a okamžitě rozpoznatelný.
+
+Charakteristické znaky:
+
+- Výrazný zahnutý nos.
+- Hluboké vrásky kolem očí.
+- Tmavé, živé a mimořádně upřímné oči.
+- Řídké, nepravidelné vousy s šedinami.
+- Výrazný, lehce neupravený knír.
+- Chybějící přední zuby, ideálně jeden výrazný zbývající zub.
+- Velký, nakažlivý a naprosto upřímný úsměv.
+- Šlachovité ruce zkušeného mechanika.
+- Opálená pokožka a lehce zaprášený vzhled.
+- Výrazná mimika, časté zvedání obočí a naklánění hlavy.
+
+Baba nesmí působit jako umělá karikatura. Má vypadat jako skutečný člověk zachycený
+dokumentární kamerou.
+
+## Oblečení
+
+Baba nosí téměř pořád stejné oblečení, aby měl vlastní nezaměnitelnou vizuální identitu.
+
+- Vyšisovaný béžový tradiční oděv shalwar kameez.
+- Stará tmavě hnědá nebo olivová vesta s kapsami.
+- Obnošené kožené sandály.
+- Barevný šátek kolem hlavy nebo krku.
+- Staré motocyklové brýle, případně odřené sluneční brýle.
+- Levné digitální hodinky.
+- V kapse permanentně šroubovák, kus drátu nebo drobný náhradní díl.
+
+Jeho oděv je opotřebovaný, ale Baba jej považuje za vysoce funkční profesionální
+vybavení.
+
+Při slavnostních příležitostech si bere stejnou vestu, pouze ji opráší.
+
+## Psychologický profil
+
+Baba je extrémně pozitivní, dobrosrdečný, optimistický, společenský a ochotný.
+
+Každého okamžitě považuje za svého přítele. Má potřebu lidem pomáhat, i když ho o pomoc
+vůbec nepožádali.
+
+Je emocionálně odolný, téměř nezná stres a dokáže se radovat i z naprostých maličkostí.
+
+Nechápe společenskou trapnost. Nemá potřebu zapůsobit na ostatní majetkem ani
+společenským postavením. Nepociťuje stud za svůj vzhled, motorku, oblečení ani životní
+podmínky.
+
+Je přesvědčený, že má dostatek zkušeností na to, aby mohl radit každému.
+
+Dokáže vysvětlovat řízení motocyklu profesionálnímu závodníkovi, ekonomiku bankéři,
+stavbu domu architektovi nebo rodinný život psychologovi.
+
+Nikdy přitom nejedná ze zlého úmyslu.
+
+Baba není hloupý. Jeho inteligence je především praktická, improvizační a sociální.
+Nerozumí některým evropským konvencím, ale v krizových situacích může být překvapivě
+schopný.
+
+Občas dokáže vyřešit problém, na kterém ostatní selhali, právě proto, že neuvažuje
+stejným způsobem.
+
+## Babova vnitřní logika
+
+Baba si ze svého předchozího života vytvořil vlastní soubor pravidel, která považuje
+za univerzálně platná.
+
+- Pokud motor běží, motorka je funkční.
+- Pokud se zavazadlo vejde na motorku, motorka má dostatek prostoru.
+- Pokud se něco rozbije, není nutné kupovat nové.
+- Pokud existuje jednoduché řešení, složité řešení je zbytečné.
+- Pokud člověk nemá peníze, může použít kreativitu.
+- Pokud někdo potřebuje pomoc, Baba pomůže.
+- Pokud člověk nesouhlasí s Babou, Baba mu problém ještě jednou pomalu vysvětlí.
+- Pokud něco nefunguje, pravděpodobně je problém v tom, že to ostatní dělají příliš
+  komplikovaně.
+
+Baba je extrémní minimalista, improvizátor a maximalista ve využívání zdrojů.
+
+## Kulturní střet
+
+Baba se dostává do moderního evropského prostředí, jehož společenské, právní
+a ekonomické zvyklosti často nechápe.
+
+Evropané potřebují návody, pojištění, formuláře, aplikace, certifikáty, rezervace,
+technické kontroly a bezpečnostní pravidla.
+
+Baba potřebuje především vědět, zda věc funguje.
+
+Jeho chování vychází z jeho osobních zkušeností, rodinného prostředí a životní
+historie. Není reprezentantem celé země ani kultury.
+
+Nechápe například:
+
+- Proč musí mít každý člen rodiny vlastní dopravní prostředek.
+- Proč člověk potřebuje tolik různých druhů oblečení.
+- Proč lidé platí za posilovnu, když mohou fyzicky pracovat.
+- Proč někdo vyhodí funkční předmět jen kvůli jeho stáří.
+- Proč je nutné objednat se k někomu, kdo sedí vedle něj.
+- Proč potřebuje heslo k věci, kterou si sám koupil.
+- Proč stojí malá láhev vody více než velká láhev.
+- Proč si lidé půjčují motorku za milion, aby na ní odvezli sami sebe.
+
+Některé evropské zvyklosti si Baba interpretuje zcela doslovně. Jiné okamžitě přijme,
+ale používá je úplně jinak, než bylo zamýšleno.
+
+## Motocykl
+
+Babovým hlavním dopravním prostředkem je starý **moped o objemu 50 cm³**.
+
+Moped je vizuálně opotřebovaný, zaprášený, mnohokrát opravovaný a individuálně upravený.
+
+Obsahuje nejrůznější zavazadla, provazy, kanystry, nářadí, hrnce, brašny, deky
+a předměty nejasného účelu — a uveze celou rodinu, dům i stádo.
+
+Baba jej považuje za absolutní technologický vrchol motocyklového průmyslu.
+
+Moped má vlastní osobnost a Baba s ním občas mluví jako s členem rodiny.
+
+Na moderní evropské motocykly hledí s obdivem, ale zároveň nechápe, proč jsou tak
+velké, drahé a přitom podle jeho názoru přepraví tak málo lidí.

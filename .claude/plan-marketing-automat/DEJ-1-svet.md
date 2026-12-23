@@ -1,0 +1,131 @@
+# Baba Nab — dějová linka, část 1: svět, obsazení, motor epizod
+
+Návrh k doladění s majitelem (2026-12-23). Řady a náměty dílů: `DEJ-2-rady.md`.
+Postava: `BIBLE-1-postava.md`, `BIBLE-2-projev.md`.
+
+## Výchozí myšlenka: obrácená pomoc
+
+Baba Nab, instruktor a mechanik z pákistánské vesnice, potká cizince na motorce za
+milion, který na ní veze jen sám sebe a neumí si opravit píchlé kolo. Usoudí, že Evropa
+má vážný problém: lidé tam mají drahé motorky a neumí na nich nic odvézt. Naloží na
+svůj moped 50 cm³ rodinu, dům a stádo a vyrazí **na pomoc**. Baba je dobrovolník,
+Evropané jsou potřební. Každý díl = Baba najde další příznak evropské motorkářské
+bezmoci a pomůže.
+
+## Co cestu spustí a kam vede (návrh)
+
+Cizinec nechá Babovi z vděčnosti za opravu **dárkový poukaz MotoGo24**. Baba neví, co
+to je, a přečte ho jako prosbu o pomoc s adresou. Cíl cesty je tedy od prvního dílu
+daný — Mezná — a značka je v příběhu přirozeně, bez reklamní věty. Na konci cesty se
+ukáže, že poukaz opravdu platí.
+
+Proč poukaz a ne půjčená motorka: půjčená motorka z MotoGo24 by v Pákistánu odporovala
+skutečným podmínkám (jízda jen v zemích zelené karty).
+
+## Obsazení
+
+| Postava | Jedna věta | K čemu slouží |
+|---|---|---|
+| **Baba Nab** | hubený, jistý si vším, chce pomoci | hrdina |
+| **Moped** (pracovně „Rání“ = královna) | 50 cm³, uveze vše, má náladu | druhá hlavní postava; silueta naloženého mopedu je znak seriálu |
+| **Manželka** (Baba jí říká „Begum“ = paní) | mohutná, klidná, jediná, koho Baba poslouchá | skutečná hlava výpravy: pokladna, navigace, zvedák při výměně kola, protiváha v zatáčce |
+| **Šest dětí** | každé má jednu vlastnost | viz níže |
+| **Koza** | němá, dívá se do kamery | jediná, kdo chápe obě strany; reakční záběry |
+| **Stádo ovcí** | počet se díl od dílu mění, nikdo to neřeší | běžící vtip, topení, brzda z kopce |
+| **Cizinec z prvního dílu** (pracovně Radek) | dobrodruh, tři kufry, v nich nabíječky | spouštěč; v Česku Babův první „žák“ |
+| **Vedoucí pobočky MotoGo24** | nic ji nepřekvapí | klidný protějšek, hlas rozumu |
+| **Mechanik MotoGo24** | momentový klíč a návod | soupeř, pak přítel — spojí je drát |
+| **Soused se starým českým mopedem** | kutil, „zlaté české ručičky“ | Babův bratr v duši; důkaz, že Česko má naději |
+| **Technik z kontroly / strážník** | hledá v tabulkách, tabulka nestačí | střet s pravidly, vždy bez zloby |
+| **Krabice** (samoobslužná pobočka) | půjčuje motorky na kód, i v noci | Baba s ní mluví a nosí jí čaj |
+
+Děti (návrh): **tlumočnice** s telefonem (mluví bezchybně česky z videí — překládá,
+když je to potřeba pro děj); **účetní** (vše přepočítá na kozy); **malý mechanik**
+(nejlepší z rodiny, Baba si přisvojí zásluhy); **dvojčata**, která celou cestu spí
+v hrnci; **ztracený**, který v každém díle chybí a na konci vyleze ze zavazadla.
+
+Jména pákistánské rodiny a zaměstnanců doladit s majitelem (skuteční lidé z MotoGo24
+jen s jejich souhlasem).
+
+## Koho si bere na paškál — typy motorkářů
+
+Aby se chlapi poznali a smáli se sami sobě:
+
+1. **Dobrodruh** — tři kufry, satelit, v kufrech skoro nic.
+2. **Kavárenský jezdec** — nejdelší trasa je ke kavárně.
+3. **Leštič** — víc leští, než jezdí.
+4. **Závodník** — v kombinéze pro rohlíky, koleno na zemi na kruháku.
+5. **Technik** — tlak v pneumatikách měří telefonem, bez signálu neodjede.
+6. **Hlučný** — výfuk slyší celý okres, dojezd osmdesát kilometrů.
+7. **Začátečník** — čerstvý papír, strach z každé zatáčky. Baba ho má nejradši.
+8. **Kutil** — starý moped, drát, všechno si udělá sám.
+9. **Spolujezdkyně** — ve skutečnosti řídí celý výlet.
+
+Bez skutečných značek a log; motorky jsou kreslené obecné typy.
+
+## Tři formáty (kvůli rytmu a ceně)
+
+| Formát | Délka | Obsah | Jak často |
+|---|---|---|---|
+| **Díl** | 30–45 s | příběh podle struktury z bible | 1× týdně |
+| **Baba radí** | 10–15 s | jedna rada, jeden záběr, jedna hláška | 1–2× týdně |
+| **Hláška** | 5–8 s | reakce nebo výstřižek z dílu | podle potřeby |
+
+Krátké formáty stojí zlomek a udrží pravidelnost. „Baba radí“ může reagovat na počasí
+a sezónu (déšť, první jarní den, vedro), takže se dá napojit na předpověď.
+
+## Motor epizod — odkud se bere nekonečno
+
+Každý díl je kombinace čtyř věcí:
+
+**motorkářské téma × místo × evropský zvyk × Babovo pravidlo**
+
+Motorkářská témata (základ; každé unese víc dílů): nakládání a kufry · spolujezdec ·
+tankování a spotřeba · píchlé kolo · řetěz a mazání · tlak v pneumatikách · brzdy ·
+studený start · déšť a nepromoky · zima a vyhřívané rukojeti · vedro · přilba a výbava ·
+navigace · zdravení motorkářů · parkování · mytí a leštění · servis a objednání ·
+technická kontrola · pojištění a papíry · dálnice a známka · tunel · kruhový objezd ·
+horský průsmyk · zatáčky · kolona · objížďka a výmoly · zvěř na silnici · radar ·
+sraz · první pád · zazimování · zahájení sezóny · koupě motorky · půjčení motorky ·
+dětská motorka · autoškola a zkoušky · hluk · intercom · kamera na přilbě.
+
+Evropské zvyky a Babova pravidla jsou v bibli („Kulturní střet“, „Babova vnitřní
+logika“). Čtyřicet témat × desítky míst × osm pravidel dává tisíce situací; kánon hlídá,
+aby se neopakovaly.
+
+## Běžící vtipy
+
+- Počet ovcí se mění; účetní dcera ho vždy hlásí, nikdo nereaguje.
+- Ztracené dítě vyleze na konci dílu z nečekaného místa.
+- Koza se podívá do kamery ve chvíli, kdy divák pochopí, že Baba má pravdu.
+- „Dobře. Teď druhý varianta.“ po každé katastrofě.
+- Vše se přepočítává na kozy („Motorka za milion? To je vesnice koz.“).
+- Když sesedne manželka, moped vystřelí; když nasedne, zvedne přední kolo.
+- Provaz a drát: Evropa nemá, Baba rozdává.
+- Babu všichni předjedou — a na dalším odpočívadle už tam je.
+- Vyhřívané rukojeti jsou jediná evropská věc, kterou Baba bez výhrad zbožňuje.
+
+## Pravidla pro generátor námětů
+
+1. **Motorka v každém díle.** Bez motorkářského tématu se díl zahodí.
+2. Zhruba v každém třetím díle má Baba opravdu pravdu; zhruba v každém pátém jeho
+   metoda velkolepě selže; jinak napůl.
+3. Evropané reagují realisticky a nejsou hloupí — jsou jen zvyklí jinak.
+4. MotoGo24 je místo děje, ne reklama: služba půjčovny je vtipem nejvýš v každém
+   druhém díle a nikdy ji nikdo nevychvaluje. Baba se jí diví, a tím ji předvede.
+5. Díl musí fungovat bez zvuku (titulky) a bez znalosti předchozích dílů.
+6. Poslední věta je vždy Babovo krátké odborné zhodnocení.
+7. Po zveřejnění se do kánonu zapíše: kde rodina je, kolik je ovcí, kdo je nový žák,
+   která hláška padla.
+
+## Rozhodnutí majitele
+
+1. **Kreslený, nebo realistický obraz?** Bible V1.0 chce dokumentární vzhled, původní
+   zadání kreslený sitcom. Doporučuji kreslený s výraznou, ale ne panákovitou tváří:
+   naložený moped s domem a stádem je uvěřitelný jen v kresbě, kreslená postava drží
+   vzhled mezi díly mnohem lépe a divák ji nezamění za skutečného člověka (sítě chtějí
+   realistická videa z umělé inteligence označovat).
+2. Poukaz jako spouštěč cesty — ano / jinak?
+3. Jméno mopedu, manželky a dětí; smějí v seriálu vystupovat skuteční lidé z MotoGo24?
+4. Mantinely humoru (`BIBLE-2-projev.md`, poslední oddíl).
+5. Rytmus: jeden díl a jedna až dvě rady týdně?

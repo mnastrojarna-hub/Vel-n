@@ -1,0 +1,118 @@
+# Baba Nab — dějová linka, část 2: řady a náměty dílů
+
+Hrubá linka (návrh, 2026-12-23). Každý řádek je námět, ze kterého scenárista udělá
+jeden nebo víc dílů. Mezi díly jde kdykoli vložit další ze stejné řady — linka drží
+směr, ne přesné pořadí.
+
+## Řada 0 — Vesnice (4–5 dílů): proč vůbec vyjel
+
+1. **Instruktor.** Babova autoškola: pět žáků na jednom mopedu, závěrečná zkouška =
+   dovézt skříň přes brod. Všichni projdou.
+2. **Motorka za milion.** Do vesnice přijede cizinec. Tři kufry, v nich nabíječky
+   a pláštěnka. Baba: „Kde rodina? Kde koza? Ty jedeš sám?“
+3. **Malý problém.** Cizinci píchne kolo, volá satelitem pomoc, čeká se tři dny. Baba
+   opraví drátem za čtyři minuty. Cizinec mu pak vysvětluje nosnost, jízdní režimy
+   a bezpečnost. Baba poslouchá s rostoucím soucitem.
+4. **Poukaz.** Cizinec z vděčnosti nechá dárkový poukaz. Rodinná rada ho čte jako
+   prosbu o pomoc: „Oni mají motorky za milion. A neumí jet. Musíme.“
+5. **Balíme.** „Co nebereme?“ — „Nic.“ Na moped jde dům i s dveřmi. Vesnice mává.
+   Za hodinu jsou pořád na dohled.
+
+## Řada 1 — Cesta (12–15 dílů, libovolně rozšiřitelná)
+
+Krajina místo států: poušť, hory, moře, první evropská dálnice. Vtip je vždy
+motorkářský, ne o lidech po cestě.
+
+1. **Benzinka.** Nádrž tři litry, náklad dvě tuny. Pumpař nevěří spotřebě.
+2. **Hranice.** Celník má sepsat náklad. Dojde mu papír, pak tužka, pak směna.
+3. **Hory.** Do kopce tlačí rodina, z kopce brzdí ovce.
+4. **Poušť.** Stín dělá náklad. Potkají dobrodruha, kterému došla voda i signál.
+5. **Trajekt.** Platí se za vozidlo: jeden moped. Pokladní to třikrát přepočítává.
+6. **Dálnice.** Nejnižší povolená rychlost. Předjede je traktor. Kam se lepí známka?
+7. **Tunel.** Ozvěna, tma a Babova přednáška o světlech.
+8. **Kruhový objezd.** Nenajdou výjezd, utáboří se uprostřed.
+9. **První pozdrav.** Motorkář zvedne dva prsty. Baba odpoví oběma rukama, rodinou
+   i kozou.
+10. **Kemp.** Sousedé mají stan o váze jablka. Baba vybalí dům a zaklepe na vlastní dveře.
+11. **Déšť.** Evropané dvacet minut oblékají nepromoky. Rodina roztáhne plachtu za jízdy.
+12. **Radar.** Blesk. Baba se vrací, aby se rodina na fotku pořádně postavila.
+13. **Servis.** Díl bude za tři týdny. Baba: „Já mám drát teď.“
+14. **Průsmyk.** Sto motorkářů fotí ceduli. Baba nahoru vyveze i jejich kufry.
+15. **Kde je hranice?** Česko. Nikdo nehlídá. Baba čeká na celníka do večera.
+
+## Řada 2 — Česko (10–12 dílů): poznávání domorodců
+
+1. **Bratr.** Soused se starým mopedem a drátem v kapse. Rozumějí si beze slov.
+2. **Sraz.** Sto nablýskaných strojů. Největší hlouček je kolem mopedu.
+3. **Kavárna.** Motorky stojí, majitelé sedí. Baba: „Kdy oni jedou?“
+4. **Leštič.** Baba nabídne pomoc s mytím — hadrem, kterým čistí kozu.
+5. **Kombinéza pro rohlíky.** Závodník se čtvrt hodiny obléká na cestu k pekaři.
+6. **Technická kontrola.** Technik hledá v tabulkách. Kolonka „dům“ tam není.
+7. **Objížďka.** Výmoly a záplaty. Baba se poprvé cítí jako doma.
+8. **Aprílové počasí.** Slunce, kroupy, slunce. Rodina má na každé počasí jednu deku.
+9. **Žehnání motorek.** Baba přiveze požehnat moped, kozu i náklad zvlášť.
+10. **Zazimování.** „Motorka spí půl roku? Ona nemocná?“
+11. **Mezná.** Příjezd k MotoGo24. Baba podá poukaz jako posvátnou listinu. Platí.
+12. **Motorka na jeden den.** Baba dostane moderní stroj. Zkusí naložit rodinu.
+    Verdikt: „Dobrý motorka. Teplý ruce. Ale malá.“ Zůstane, „dokud Evropa neumí“.
+
+## Řada 3 — U MotoGo24 (nekonečná, domovská základna)
+
+Baba se jmenuje hlavním instruktorem nakládání. Každý díl: jeden zákazník z typů
+motorkářů + jedna věc, které se Baba diví. Půjčovna se tím předvede sama.
+
+| Čemu se diví | Babova věta (pracovně) |
+|---|---|
+| bez kauce | „Oni dají motorku a nechtějí kozu do zástavy?“ |
+| výbava v ceně | přilbu dostane on, děti i koza |
+| škoda bez spoluúčasti | „Ty rozbiješ a neplatíš? U nás ty platíš, i když nerozbiješ.“ |
+| samoobslužná pobočka na kód | „Krabice půjčuje motorky. V noci. Sama.“ Hlídá ji ze soucitu. |
+| přistavení kamkoli | „Motorka jede za člověkem? V Evropě i motorka unavená?“ |
+| neomezené kilometry | „Až domů?“ — jen země zelené karty; Baba počítá, kolik to je koz |
+| platba jen kartou | chce platit ovcí |
+| změna rezervace a výměna motorky | mění motorku každou hodinu, protože může |
+| aplikace s trasami | tisíc tras v telefonu × koza, která zná cestu |
+| dětské motorky | šest dětí, jedna motorka, žádný problém |
+| půjčení samotné výbavy | půjčí výbavu celé rodině kvůli zimě |
+| dárkový poukaz | vysvětluje zákazníkům, že je to prosba o pomoc |
+| předplatné (až bude) | „Motorka jako noviny?“ |
+
+Stálé náměty mimo služby: první výpůjčka začátečníka · zákazník, který si veze víc
+výbavy než Baba nákladu · mechanik s momentovým klíčem × drát · Baba učí zdravit ·
+ztracený zákazník bez signálu · vracení motorky čistší, než byla půjčena.
+
+## Řada 4 a dál — Akademie a svět
+
+- **Baba Nab moto akademie.** Lekce 1: provaz. Lekce 2: víc provazu. Žáci jsou typy
+  motorkářů; každý něco naučí i Babu.
+- **Baba hodnotí.** Posuzuje typy motorek jediným měřítkem: kolik uvezou koz.
+- **Výprava se žáky.** Alpy, moře; Baba vzadu, a přesto první v cíli.
+- **Závod pravidelnosti.** Vyhraje, protože celý život jede třicet.
+- **Dopisy z vesnice.** Doma se šíří zvěsti, jak Baba zachraňuje Evropu.
+- **Návrat domů.** Přiveze reflexní vestu, přilbu pro kozu a rezervační systém.
+  Vesnice se bouří — obrácený střet.
+- **Žák přijede za ním.** Radek dorazí do vesnice s jedním malým batohem. Kruh se uzavřel
+  a může začít nová cesta jiným směrem.
+
+## Kalendář — díly podle roční doby
+
+Seriál jde s rokem, takže se dá spojit s tím, co půjčovna zrovna prodává
+(`2-spravce-kampani.md`, sezónní hra).
+
+| Období | Náměty | Co půjčovna prodává |
+|---|---|---|
+| prosinec–únor | zazimování, Vánoce, poukaz pod stromek, sníh a ovce jako topení | poukazy, předprodej |
+| březen–duben | probouzení motorek, první vyjížďka, žehnání, aprílové počasí | start sezóny |
+| květen–červen | srazy, začátečníci, autoškoly, první dlouhé výlety | rezervace na léto |
+| červenec–srpen | vedro, dovolená, kemp, průsmyky, kolony | volné termíny, všední dny |
+| září–říjen | babí léto, listí na silnici, poslední vyjížďka | podzimní termíny |
+| listopad | uklízení, opravy, plánování | poukazy, výbava |
+
+## Jak se z linky stane díl
+
+1. Scenárista dostane bibli, kánon, tuto linku, období a čísla minulých dílů.
+2. Navrhne 5–10 námětů z aktuální řady; každý uvádí téma, typ motorkáře, Babovo
+   pravidlo a poslední větu.
+3. Majitel vybere (zpočátku), pak scénář → kontrola → výroba (`1-studio.md`).
+4. První tři pilotní díly doporučuji: „Motorka za milion“, „Malý problém“, „Balíme“ —
+   představí postavu, moped i důvod cesty a ověří vzhled, hlas i rytmus.

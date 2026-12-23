@@ -1,21 +1,13 @@
 # 1 — Studio: kreslený seriál a sociální sítě
 
-## Postava a mantinely humoru (rozhodnout jako první)
+## Postava a děj
 
-Nápad stojí na kontrastu: on uveze na padesátce všechno, Češi řeší jeden kufr.
-Aby to fungovalo a značce neublížilo:
+Postava je **Baba Nab** — bible od majitele: `BIBLE-1-postava.md`, `BIBLE-2-projev.md`.
+Dějová linka, obsazení a náměty dílů: `DEJ-1-svet.md`, `DEJ-2-rady.md`.
 
-- **Baba je hrdina a nejschopnější člověk v záběru.** Vtip míří na české zvyky, na
-  úřady, na přehnanou opatrnost — ne na jeho původ, přízvuk, víru nebo chudobu.
-  Publikum se má smát s ním, ne jemu.
-- **Jméno:** „Baloch“ je skutečný národ (Balúčové, jihozápad Pákistánu, politicky
-  citlivá oblast, s indickou hranicí nesousedí). Doporučuji jméno, které není názvem
-  etnika. Návrhy doladit společně.
-- Proč na tom záleží i prakticky: obsah postavený na etnickém stereotypu bývá na sítích
-  omezován v dosahu, hlášen a nejde propagovat placenou reklamou. Série má běžet roky
-  a jednou se bude sponzorovat.
-- Stálé obsazení (návrh k diskusi): Baba; moped s vlastní „povahou“; koza jako němý
-  parťák; rodina na telefonu; později lidé z MotoGo24 a čeští motorkáři.
+Vždy motorkářské téma. Baba je hrdina, který jede Evropě pomoci; vtip míří na evropské
+zvyky a motorkářskou marnivost. Otevřená rozhodnutí (kreslený × realistický obraz,
+mantinely humoru, jména) jsou na konci `DEJ-1-svet.md`.
 
 ## Co drží sérii pohromadě
 
