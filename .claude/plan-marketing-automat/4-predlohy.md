@@ -144,6 +144,12 @@ Co není jisté: jestli trefí „realisticky kreslený“ vzhled, jestli udrž�
 Baby a tři záběry z dílu „Motorka za milion“. Hodnotit: drží Baba vzhled, líbí se
 styl, pohyb, cena za záběr, kolik je ruční práce.
 
+Třetí varianta zkoušky — **Astra „na jeden zátah“:** dát jí bibli, kartu Baby a hotový
+scénář prvního dílu a nechat vyrobit celý díl najednou. Kdyby držela postavu a uměla
+opravit jeden záběr bez předělání zbytku, linka se zkrátí na: scénář (Claude) → celé
+video (Astra) → hlas (ElevenLabs) → střih. Schvalování scénáře, kánon a předlohy
+zůstávají v každém případě.
+
 Možný výsledek je kombinace: vzhled a karty postav jednou ručně v Midjourney, sériová
 výroba dílů přes API s těmi kartami jako referencí. Linka je na kroku „obraz“
 nezávislá na nástroji, takže rozhodnutí nic neblokuje.
