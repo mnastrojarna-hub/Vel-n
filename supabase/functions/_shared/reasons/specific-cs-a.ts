@@ -1,6 +1,6 @@
 // ===== _shared/reasons/specific-cs-a.ts — česká věta pro zákazníka ke konkrétnímu kódu (přesnější než rodina) =====
 // Zástupné znaky {plan_name} apod. doplní explain() z parametrů odpovědi; bez nich platí text rodiny.
-export const SPEC_CS_A: Record<string, string> = {
+export const SPEC_CS_A = {
   'active_bookings': 'Nejdřív zrušte nebo dokončete rezervace z předplatného.',
   'active_moto_locked': 'Výpůjčka už běží, motorku lze vyměnit jen přes „Výměna motorky“.',
   'active_pickup_locked': 'Výpůjčka už běží, způsob a místo vyzvednutí změnit nelze.',
@@ -59,5 +59,5 @@ export const SPEC_CS_A: Record<string, string> = {
   'not_an_integer': 'Hodnota musí být celé číslo.',
   'not_annual': 'Tuto akci lze provést jen u roční úhrady.',
   'not_applicable': 'Předplatné na tuto rezervaci použít nelze (výpůjčka jen výbavy, náhradní motorka nebo testovací rezervace).',
-  'not_authorized': 'K této akci nemáte oprávnění.',
-}
+  'not_authorized': 'K této akci nemáte oprávnění.'
+};

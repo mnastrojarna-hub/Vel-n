@@ -1,6 +1,6 @@
 // Lidsky čitelné názvy nástrojů (MCP `title` + `annotations.title`) —
 // adresář konektorů Claude je vyžaduje u každého nástroje.
-const TITLES: Record<string, string> = {
+const TITLES = {
   motogo_search_motorcycles: 'Search motorcycles',
   motogo_get_motorcycle: 'Motorcycle details',
   motogo_get_availability: 'Check availability',
@@ -16,15 +16,26 @@ const TITLES: Record<string, string> = {
   motogo_gear_rental: 'Gear rental',
   motogo_app_info: 'MotoGo24 app info',
   search: 'Search MotoGo24',
-  fetch: 'Fetch MotoGo24 item',
-}
-
-const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
-
+  fetch: 'Fetch MotoGo24 item'
+};
+const RO = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false
+};
 // deno-lint-ignore no-explicit-any
-export function withTitles(tools: any[]): any[] {
-  return tools.map((t) => {
-    const title = TITLES[t.name] ?? t.name
-    return { ...t, title, annotations: { ...RO, ...(t.annotations ?? {}), title } }
-  })
+export function withTitles(tools) {
+  return tools.map((t)=>{
+    const title = TITLES[t.name] ?? t.name;
+    return {
+      ...t,
+      title,
+      annotations: {
+        ...RO,
+        ...t.annotations ?? {},
+        title
+      }
+    };
+  });
 }

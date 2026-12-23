@@ -1,5 +1,5 @@
 // ===== _shared/reasons/customer-fr-nl.ts — texty odmítnutí pro zákazníka, francouzština + nizozemština =====
-export const FR: Record<string, string> = {
+export const FR = {
   swap_pay_first: 'Le changement de moto nécessite d’abord le paiement du supplément. Rien n’a encore été modifié — veuillez poursuivre par l’étape de paiement.',
   tech: 'La demande n’a pas pu être traitée. Veuillez réessayer ; si le problème persiste, contactez-nous.',
   auth: 'Veuillez vous connecter pour continuer.',
@@ -58,9 +58,9 @@ export const FR: Record<string, string> = {
   email: 'L’e-mail ne correspond pas au compte connecté ou est déjà enregistré — veuillez vous connecter.',
   bank_account: 'Pour un remboursement par virement, nous avons besoin de votre numéro de compte.',
   staff_only: 'Seule notre équipe peut faire cela. Veuillez nous contacter.',
-  internal: 'Une erreur est survenue de notre côté. Rien n’a été fait deux fois — veuillez réessayer dans un instant ou nous contacter.',
-}
-export const NL: Record<string, string> = {
+  internal: 'Une erreur est survenue de notre côté. Rien n’a été fait deux fois — veuillez réessayer dans un instant ou nous contacter.'
+};
+export const NL = {
   swap_pay_first: 'Voor de motorwissel moet eerst de toeslag worden betaald. Er is nog niets gewijzigd — ga verder met de betaalstap.',
   tech: 'Het verzoek kon niet worden verwerkt. Probeer het opnieuw; blijft het probleem, neem dan contact met ons op.',
   auth: 'Log in om door te gaan.',
@@ -119,5 +119,5 @@ export const NL: Record<string, string> = {
   email: 'Het e-mailadres komt niet overeen met het ingelogde account of is al geregistreerd — log in.',
   bank_account: 'Voor terugbetaling per overboeking hebben we uw rekeningnummer nodig.',
   staff_only: 'Alleen ons team kan dit doen. Neem contact met ons op.',
-  internal: 'Er ging iets mis aan onze kant. Er is niets dubbel uitgevoerd — probeer het zo meteen opnieuw of neem contact met ons op.',
-}
+  internal: 'Er ging iets mis aan onze kant. Er is niets dubbel uitgevoerd — probeer het zo meteen opnieuw of neem contact met ons op.'
+};

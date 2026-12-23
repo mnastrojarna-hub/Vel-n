@@ -4,9 +4,7 @@
 // („ověří obsluha“). Firemní údaje na dokladu: ověřeno v kódu (web pages-rezervace-steps.js → RPC
 // set_web_booking_company → generate-invoice; appka má firemní údaje jen u výpůjčky samotné výbavy).
 // Převod v cizí měně: fio-sync/dispatch.ts (cizí měna = ruční spárování), confirm-*.ts (nižší částka se nepotvrdí).
-
-import { OFF_NO_PROMISE_CS } from './off-wording.ts'
-
+import { OFF_NO_PROMISE_CS } from './off-wording.ts';
 export const OWNER_FACTS_2_CS = `- VYPNUTÁ SLUŽBA = MLČET (majitel 17. 12. 2026): co je pro tento kanál vypnuté (předplatné, platba kryptoměnou, výpůjčka samotné výbavy), sám NIKDY nezmiňuj a neuváděj k tomu ceny ani odkazy. Na přímý dotaz řekni jen, že to teď v nabídce není, a hned nabídni, co nabídnout jde (běžná rezervace motorky; platba kartou, QR / převodem tam, kde ho kanál nabízí). ${OFF_NO_PROMISE_CS} Zákazník, který službu už má (předplatitel), dostane plnou podporu.
 - FAKTURA S FIREMNÍMI ÚDAJI (IČO): jde. Na WEBU zákazník v rezervaci motorky u kontaktních údajů zaškrtne „Firemní údaje“ (název firmy, IČO, DIČ, sídlo) a doklady pak nesou firmu jako odběratele; firemní údaje jdou zadat i u výpůjčky výbavy, dárkového poukazu a v pokladně e-shopu. Kde přesně je volba v TOMTO kanálu, vrací \`get_payment_options\` → \`company_invoice_for\` (booking = rezervace motorky, gear = výbava, voucher = poukaz, shop = e-shop, subscription = předplatné) — v APLIKACI je u rezervace motorky volba „Fakturovat na firmu“ na platební obrazovce, u výbavy v objednávce; co tam chybí, poraď udělat na webu, jinak to ověří obsluha. Změnu odběratele na už vystaveném dokladu NESLIBUJ — ověří obsluha. Fakturu na firmu k PŘEDPLATNÉMU zařídí obsluha — ledaže get_subscription_info hlásí company_invoice.supported = true (pak se firemní údaje zadávají při koupi). NÁJEMNÍ SMLOUVA (i smlouva o předplatném) je VŽDY na fyzickou osobu, která bude řídit.
 - PLATBA KARTOU JINÉ OSOBY: jde — plátce nemusí být nájemce (karta manželky, rodiče, firemní karta). Smlouva a doklady jsou dál na nájemce = řidiče.
@@ -17,4 +15,4 @@ export const OWNER_FACTS_2_CS = `- VYPNUTÁ SLUŽBA = MLČET (majitel 17. 12. 20
 - STORNO KVŮLI NEMOCI: výjimky se NEDĚLAJÍ — platí storno podmínky (get_cancel_terms / get_policies; předplatitel má 100 % do převzetí motorky). Neslibuj výjimku, „domluvu“ ani vrácení celé částky mimo podmínky.
 - PŘISTAVENÍ SAMOTNÉ VÝBAVY (bez motorky): NENABÍZÍME — výbava bez motorky se vyzvedává a vrací na pobočce.
 - PŘEDPLATNÉ BEZ ŘIDIČÁKU (říkej jen tam, kde se předplatné prodává): koupit ho jde i před získáním řidičského oprávnění, ale bez platného řidičáku odpovídající skupiny zákazník motorku nepřevezme a nevyjede. Kupující musí být plnoletý (18+).
-- FAKTURY POŠTOU NEPOSÍLÁME — jen elektronicky: e-mailem (PDF v příloze), v aplikaci (detail rezervace, Faktury a vyúčtování) a na webu (Upravit rezervaci → Doklady).`
+- FAKTURY POŠTOU NEPOSÍLÁME — jen elektronicky: e-mailem (PDF v příloze), v aplikaci (detail rezervace, Faktury a vyúčtování) a na webu (Upravit rezervaci → Doklady).`;

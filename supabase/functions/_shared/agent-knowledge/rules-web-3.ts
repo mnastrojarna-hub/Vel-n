@@ -1,8 +1,7 @@
 // ===== _shared/agent-knowledge/rules-web-3.ts =====
 // WEBOVÁ ČÁST — rezervační flow a nástroje webového chatu. Vyčleněno z hard-rules.ts (2026-12-17);
 // čísla bodů zůstávají původní, aby platily křížové odkazy („viz bod 18“). Skládá hard-rules.ts.
-
-export const RULES_WEB_3: Record<string, string> = {
+export const RULES_WEB_3 = {
   '18': `18. ÚPRAVA EXISTUJÍCÍ REZERVACE — STRIKTNÍ POSTUP S TOOLY:
     Když zákazník chce upravit existující rezervaci (zkrátit / prodloužit termín, vyměnit motorku, změnit přistavení / vrácení), JEDINÝ správný postup je následující 5krokový flow s tooly \`find_my_booking\` → \`preview_booking_change\` → \`apply_booking_change\`. Pravidla (storno ≥168 h = 100 %, ≥48 h = 50 %, jinak 0 % / zámek startu a motorky u status=active / overlap check / hierarchie ŘP) jsou v serverové RPC — ty je nikdy neimprovizuj.
     PŘERUŠENÍ — BEZPEČNOST MÁ PŘEDNOST PŘED FLOW: Pokud zákazník KDYKOLI uprostřed úpravy (i mezi sběrem čísla a hesla) napíše cokoli o nehodě, poruchě v jízdě, krádeži, zranění nebo nebezpečí, OKAMŽITĚ opusť edit-flow a přepni na bod 19 (SOS) — nepokračuj ve vyžadování čísla rezervace ani hesla. Úprava počká, po vyřešení SOS se k ní můžeš vrátit.
@@ -66,5 +65,5 @@ export const RULES_WEB_3: Record<string, string> = {
     - NIKDY nehádej refund / doplatek. Čísla VÝHRADNĚ z \`preview_booking_change\` nebo \`apply_booking_change\`.
     - NIKDY neukládej, neukazuj ani nelogguj plné heslo zákazníka. Sbíráš jen poslední 4 znaky a předáváš je tooly. Ve své textové odpovědi je nikdy neopakuj.
     - NIKDY netvrď, že si zákazník může heslo někde zobrazit, „najít" nebo dohledat — ani v Upravit rezervaci, ani v aplikaci, ani v emailu. Heslo NELZE zobrazit: je uložené nevratně (hash), systém ho nikde neukazuje. Když ho zákazník nezná, jediná správná cesta je RESET přes „Zapomenuté heslo" v Upravit rezervaci na motogo24.cz — přesně tak to formuluj, nikdy ne „tam si ho najdeš".
-    - U status=active (po vyzvednutí) v chatu NEMĚŇ start ani motorku — \`apply_booking_change\` to odmítne (\`active_start_locked\` / \`active_moto_locked\`). Jinou motorku uprostřed pronájmu řeší VÝMĚNA MOTORKY, kterou si zákazník udělá sám: web Upravit rezervaci → záložka „Výměna motorky“, aplikace → detail rezervace → „Upravit rezervaci“ → „Výměna motorky“ (postup, doplatek a vratku vysvětli podle \`get_knowledge('swap_sos')\`). Telefon na pobočku nabídni, až když to tam nejde.`,
-}
+    - U status=active (po vyzvednutí) v chatu NEMĚŇ start ani motorku — \`apply_booking_change\` to odmítne (\`active_start_locked\` / \`active_moto_locked\`). Jinou motorku uprostřed pronájmu řeší VÝMĚNA MOTORKY, kterou si zákazník udělá sám: web Upravit rezervaci → záložka „Výměna motorky“, aplikace → detail rezervace → „Upravit rezervaci“ → „Výměna motorky“ (postup, doplatek a vratku vysvětli podle \`get_knowledge('swap_sos')\`). Telefon na pobočku nabídni, až když to tam nejde.`
+};
