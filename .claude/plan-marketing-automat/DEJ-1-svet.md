@@ -69,7 +69,7 @@ doby kreslené obecné typy.
 
 | Formát | Délka | Obsah | Jak často |
 |---|---|---|---|
-| **Díl** | 30–45 s | příběh podle struktury z bible | 1× týdně |
+| **Díl** | 30–60 s | příběh podle struktury z bible | 1× týdně |
 | **Baba radí** | 10–15 s | jedna rada, jeden záběr, jedna hláška | 1–2× týdně |
 | **Hláška** | 5–8 s | reakce nebo výstřižek z dílu | podle potřeby |
 

@@ -4,7 +4,11 @@ Rešerše se hodí na věci, které se mění každý měsíc a z repa je nelze 
 služeb, ceny, pravidla sítí. Výsledek vlož do další session k tomuto plánu.
 Tři samostatné rešerše; první je nejdůležitější.
 
-## 1 — Výroba videa (blokuje výběr nástroje)
+## 1 — Výroba videa
+
+Rozhodnuto 2026-12-23: video Kling AI, záloha Google Flow. Rešerši zaměřit na ně:
+oficiální ceník API Klingu, držení postavy podle referencí, sladění rtů u kreslené
+tváře, podmínky komerčního užití; totéž pro Google Flow.
 
 > Stavím automatickou linku na kreslený 2D seriál se stálou postavou (svislé video 9:16,
 > díly 30–45 s složené ze záběrů po 5–8 s). Linka běží bez člověka přes API.

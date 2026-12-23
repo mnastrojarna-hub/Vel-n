@@ -3,8 +3,8 @@
 ## Rozhodl majitel (2026-12-23)
 
 - Obraz **kreslený, „realisticky kreslený“** (ne panákovitá karikatura).
-- Zvuk **ElevenLabs**. Obraz: původně Midjourney, majitel zvažuje **GPT-6.3 Astra** —
-  rozhodne zkouška (poslední oddíl).
+- **Video Kling AI**, záloha Google Flow. Zvuk **ElevenLabs**. Referenční obrázky
+  v ChatGPT (Claude obrázky negeneruje). Midjourney a Astra vyřazeny.
 - Díly i scény navrhuje **Claude přes API** — a musí mít pevnou dlouhodobou předlohu.
 - Majitel dodá výchozí obrázek jako referenci vzhledu.
 
@@ -62,7 +62,7 @@ vousy), tím hůř se drží mezi záběry a při pohybu. Realistické proporce 
 ano, ale poznatelnost postavit na několika silných znacích — nos, knír, jeden zub,
 brýle na čele, šátek, vesta.
 
-### Zadání pro výchozí obrázky (návrh, anglicky — Midjourney tak funguje nejlépe)
+### Zadání pro výchozí obrázky (návrh, anglicky)
 
 Stylový snímek:
 
@@ -76,7 +76,7 @@ moustache, a huge sincere grin showing a single front tooth. Faded beige shalwar
 old olive vest with many pockets, worn leather sandals, colourful scarf, old motorcycle
 goggles pushed up on his forehead, cheap digital watch, a screwdriver in his vest pocket.
 Dusty rural village road, mud-brick houses, late afternoon sun. Full body, eye-level
-camera, vertical composition, no text, no logos. --ar 9:16
+camera, vertical composition, no text, no logos. Aspect ratio 9:16.
 ```
 
 Karta postavy (s vybraným stylovým snímkem jako referencí postavy i stylu):
@@ -85,7 +85,7 @@ Karta postavy (s vybraným stylovým snímkem jako referencí postavy i stylu):
 Character turnaround sheet of the same man: front view, three-quarter view, side profile
 and back view, full body, neutral standing pose, plain light grey background, even soft
 lighting, consistent proportions, same outfit, semi-realistic hand-drawn animation style
-with clean ink outlines and painterly shading, no text. --ar 16:9
+with clean ink outlines and painterly shading, no text. Aspect ratio 16:9.
 ```
 
 ## Jak výtvarník skládá zadání jednoho záběru
@@ -96,63 +96,42 @@ a postavy. Pohyb se zadává zvlášť, krátce (kdo se hýbe a jak, kamera stoj
 
 Pravidla, která šetří opakování:
 - jeden záběr = jedna jednoduchá akce, nejvýš dvě postavy v popředí;
-- **mluvící ústa zblízka co nejméně** — video z obrázku neumí hýbat rty podle české
-  repliky. Repliky pouštět přes širší záběr, jízdu, záběr zezadu nebo reakci kozy;
-  dodatečné sladění rtů ověřit v rešerši;
+- **mluvící ústa zblízka opatrně** — Kling má funkci sladění rtů se zvukem, ale je
+  potřeba vyzkoušet, jestli funguje na kreslené tváři a s českým dabingem. Dokud to
+  není ověřené, repliky pouštět přes širší záběr, jízdu nebo reakci kozy;
 - žádný text v obraze — nápisy a titulky přidává střih.
 
-## Midjourney — stav ověření k 2026-12-23
+## Nástroje — rozhodnuto 2026-12-23
 
-- Hledání nenašlo oficiální API od Midjourney. Video dělá z jednoho obrázku krátký
-  klip (zhruba 5 s, jde prodloužit) — to sedí na postup „snímek → pohyb“.
-- Midjourney video přes vlastní API nabízejí prostředníci (WaveSpeed, Atlas Cloud);
-  jestli jsou oprávnění partneři, se nepodařilo ověřit. Další služby rozhraní obcházejí
-  přes účet uživatele.
-- Podmínky Midjourney se načíst nepodařilo (web odmítá automatické čtení). Ověřit ručně:
-  co říkají o automatizaci, o komerčním užití a o tarifu.
+| Krok | Nástroj | Poznámka |
+|---|---|---|
+| Scénář, režie záběrů, kontroly | Claude přes API | klíč v projektu už je; ChatGPT je možná náhrada |
+| Referenční obrázky (styl, karty postav) | ChatGPT | jednorázově, ručně; Claude obrázky negeneruje |
+| Video | **Kling AI** | záloha Google Flow |
+| Hlas | ElevenLabs | stálý hlas Baby, repliky z textu scénáře |
+| Střih, titulky | program (ffmpeg) | |
 
-Proto dvě cesty, linka je stavěná pro obě:
+Délka dílu: **30 s až 1 minuta**.
 
-1. **Poloautomat (jistý, jde hned).** Automat připraví výrobní list. Člověk zadání
-   spustí v Midjourney a výsledky přetáhne do Velína. Kontrola, hlas, střih, titulky
-   a zveřejnění běží samy. Odhad 10–20 minut ruční práce na díl.
-2. **Plný automat.** Až se potvrdí oficiální API nebo oprávněný prostředník, krok
-   „obraz“ se jen přepne z člověka na program.
+Co ukázalo rychlé hledání o Klingu (ceny neověřené, zkontrolovat na webu Klingu):
 
-Neoficiální obchvat přes vlastní účet nedoporučuji: hrozí zablokování účtu a s ním
-ztráta všech referencí.
+- **Má oficiální API pro vývojáře** → výroba může běžet bez ruční práce. To byl hlavní
+  důvod proti Midjourney.
+- **API se platí zvlášť**, předplacenými balíčky; předplatné aplikace k API přístup
+  nedává. Na první ruční zkoušky stačí aplikace, pro automat je potřeba balíček API.
+- Video z obrázku umí držet identitu podle referenčních obrázků („elements“; u jedné
+  verze až 7 referencí včetně výchozího snímku) — přesně pro karty postav.
+- Má sladění rtů se zvukem; pracuje s rozpoznanou tváří, takže u kreslené postavy
+  je potřeba vyzkoušet.
 
-Zdroje hledání: docs.midjourney.com/docs/video, docs.midjourney.com/docs/terms-of-service,
-atlascloud.ai/models/midjourney/v8.1/image-to-video, wavespeed.ai/models/midjourney/image-to-video.
+Doporučení z ChatGPT, podle kterého majitel rozhodl, samo uvádí, že nevychází
+z vlastní zkoušky. Proto před větším nákupem malá zkouška:
 
-## Kandidát místo Midjourney: GPT-6.3 Astra (OpenAI) — stav 2026-12-23
+1. V ChatGPT stylový snímek a kartu Baby (zadání výše).
+2. V Klingu tři záběry z dílu „Motorka za milion“ s kartou jako referencí.
+3. Hodnotit: drží Baba vzhled, pohyb, cena za záběr, jde sladit rty s dabingem.
 
-Z jednoho rychlého hledání (ověřit v dokumentaci OpenAI):
+Když Kling neobstojí, stejná zkouška v Google Flow. Linka je na nástroji nezávislá.
 
-- skutečný model OpenAI s oficiálním API;
-- rozumí zvuku a videu; podle OpenAI lépe vytváří a upravuje videa a animace, přesněji
-  drží storyboard a umí cílené úpravy scén;
-- nenašlo se nic o držení stejné postavy mezi záběry a díly ani spolehlivá cena;
-- českou řeč umět nemusí — repliky vzniknou jako text a nadabuje je ElevenLabs
-  (potvrdil majitel).
-
-Proč by to mohlo být snazší: oficiální API znamená celou linku bez ruční práce;
-úprava scény místo nového generování zlevní „předělat s komentářem“.
-Co není jisté: jestli trefí „realisticky kreslený“ vzhled, jestli udrží Babu, cena.
-
-**Zkouška, která rozhodne** — stejné zadání v obou nástrojích: stylový snímek, karta
-Baby a tři záběry z dílu „Motorka za milion“. Hodnotit: drží Baba vzhled, líbí se
-styl, pohyb, cena za záběr, kolik je ruční práce.
-
-Třetí varianta zkoušky — **Astra „na jeden zátah“:** dát jí bibli, kartu Baby a hotový
-scénář prvního dílu a nechat vyrobit celý díl najednou. Kdyby držela postavu a uměla
-opravit jeden záběr bez předělání zbytku, linka se zkrátí na: scénář (Claude) → celé
-video (Astra) → hlas (ElevenLabs) → střih. Schvalování scénáře, kánon a předlohy
-zůstávají v každém případě.
-
-Možný výsledek je kombinace: vzhled a karty postav jednou ručně v Midjourney, sériová
-výroba dílů přes API s těmi kartami jako referencí. Linka je na kroku „obraz“
-nezávislá na nástroji, takže rozhodnutí nic neblokuje.
-
-Zdroje: provideocoalition.com/gpt-6-3-astra-audio-video-understanding,
-openai.com/index/invideo-builds-with-gpt-6-astra.
+Zdroje: kling.ai/document-api, fal.ai (stránky modelů Kling), wavespeed.ai/blog
+(ceník API Kling).

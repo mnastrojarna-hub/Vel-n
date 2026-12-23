@@ -78,8 +78,9 @@ Rozhodnutí (stav po odpovědích majitele 2026-12-23):
 1. **Seriál — rozhodnuto:** kreslený, „realisticky kreslený“; postava Baba Nab;
    humor bez mantinelů, jen bez rasismu (`BIBLE-2-projev.md`); manželka se jmenuje Rány.
    Zbývá: poukaz jako spouštěč cesty, jméno mopedu a dětí.
-2. **Nástroj na obraz — otevřené:** Midjourney, nebo GPT-6.3 Astra od OpenAI; rozhodne
-   zkouška na stejném zadání (`4-predlohy.md`, poslední oddíl). Zvuk ElevenLabs.
+2. **Nástroje — rozhodnuto:** video Kling AI (záloha Google Flow), hlas ElevenLabs,
+   referenční obrázky ChatGPT, scénáře Claude přes API; díl 30 s až 1 minuta
+   (`4-predlohy.md`, poslední oddíl).
 3. **Rozpočet — rozhodnuto:** výroba videí 10 000 Kč měsíčně; reklama zhruba
    100 000 Kč měsíčně nebo víc. Prvních zhruba 10 dílů bez reklamy. Automat nikdy
    neutratí víc, než je právě nastaveno ve Velínu.
