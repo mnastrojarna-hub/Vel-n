@@ -1,9 +1,9 @@
-/* ===== Úvodní stránka: pozadí hlavičky ze silnice se zelenými pruhy (z banneru pro sociální sítě) =====
+/* ===== Celý web: pozadí hlavičky ze silnice se zelenými pruhy (z banneru pro sociální sítě) =====
    Obal .mg-headbg (layout.php) drží oznámení nahoře + horní lištu + menu. Vlastní barva
    oznámení nastavená ve Velínu má přednost (průhledné je jen s výchozí barvou --def). */
-.homepage .mg-headbg{background:#050b08 url(/gfx/header-bg.webp) center bottom/100% 100% no-repeat}
-.homepage .mg-headbg .header-topbar,.homepage .mg-headbg .header{background:transparent}
-.homepage .mg-headbg .mg-topbanner--def{background:transparent!important;border-bottom-color:rgba(116,251,113,.18)!important;text-shadow:0 1px 6px #000}
-.homepage .mg-headbg .header{border-bottom-color:rgba(116,251,113,.28)}
-.homepage .mg-headbg .header-phone a{text-shadow:0 1px 6px #000}
-@media(max-width:768px){.homepage .mg-headbg{background-image:url(/gfx/header-bg-mobile.webp);background-size:cover}}
+.mg-headbg{background:#050b08 url(/gfx/header-bg.webp) center bottom/100% 100% no-repeat}
+.mg-headbg .header-topbar,.mg-headbg .header{background:transparent}
+.mg-headbg .mg-topbanner--def{background:transparent!important;border-bottom-color:rgba(116,251,113,.18)!important;text-shadow:0 1px 6px #000}
+.mg-headbg .header{border-bottom-color:rgba(116,251,113,.28)}
+.mg-headbg .header-phone a{text-shadow:0 1px 6px #000}
+@media(max-width:768px){.mg-headbg{background-image:url(/gfx/header-bg-mobile.webp);background-size:cover}}

@@ -728,7 +728,8 @@ body{font-family:Montserrat,"Segoe UI",sans-serif;margin:0;color:#1a2e22;backgro
 @media(min-width:769px){.banner{min-height:480px}.banner>picture,.banner>picture>img,.banner>img{height:480px}}
   </style>
   <link rel="stylesheet" href="' . assetUrl('/css/main.css') . '">
-  <link rel="stylesheet" href="' . assetUrl('/css/header-editrez.css') . '">';
+  <link rel="stylesheet" href="' . assetUrl('/css/header-editrez.css') . '">
+  <link rel="stylesheet" href="' . assetUrl('/css/header-bg.css') . '">';
     // Page-specific styly/skripty (např. landing v2 — css/landing.css, js/landing.js)
     foreach ((array)($meta['styles'] ?? []) as $st) {
         echo '
@@ -742,7 +743,7 @@ body{font-family:Montserrat,"Segoe UI",sans-serif;margin:0;color:#1a2e22;backgro
     // GTM/Sklik se NIKDY nevkládá přímo do HTML — banner JS je injektne
     // až po souhlasu. Viz renderConsentManager() na konci stránky.
     // Horní pruh s oznámením (app_settings.header_banner — stejný jako v appce).
-    // Obal .mg-headbg = společné pozadí pruhu a hlavičky (úvodní stránka, css/header-bg.css).
+    // Obal .mg-headbg = společné pozadí pruhu a hlavičky (celý web, css/header-bg.css).
     echo '<div class="mg-headbg">';
     echo renderTopBanner();
     // Lokalizace interních odkazů (menu, footer, CMS obsah) na slug aktuálního
