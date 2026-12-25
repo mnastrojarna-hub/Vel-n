@@ -7,7 +7,7 @@
 //   metrics   jednou denně uloží čísla zveřejněných příspěvků (posledních 60 dní) do mkt_post_metrics.
 // Při vypnutém hlavním vypínači (mkt_settings.master.enabled) nic nepublikuje. Síť bez zapnutí nebo bez
 // přístupu dostane příspěvek do stavu „failed“ se srozumitelným důvodem — nic se neztratí, jde naplánovat znovu.
-// Volat smí server (cron) a účet Velínu s přístupem do Marketingu. Bez SQL 20261225* vrací sql_missing.
+// Volat smí server (cron) a účet Velínu s přístupem do Marketingu. Bez SQL 20261226* vrací sql_missing.
 // Přístupy: MKT_META_TOKEN (Instagram, Facebook), MKT_YT_CLIENT_ID / MKT_YT_CLIENT_SECRET / MKT_YT_REFRESH_TOKEN.
 // Moduly: run.ts (běh), instagram.ts, facebook.ts, youtube.ts, metrics.ts; společné _shared/mkt/*.
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'

@@ -1,5 +1,7 @@
 # Marketingový automat — plán
 
+> **Stav 2026-12-25:** postaveno a připraveno k nasazení (sekce Velínu „Marketing“, SQL `20261226a–g`, edge `mkt-admin` / `mkt-publish`, `marketing-worker/`). Přístupy a první spuštění: `marketing-worker/README.md`. Zbývá: zkoušky naživo po zadání tokenů, Meta Ads, odpovědi na komentáře, přiřazení reklamy k rezervaci, otázka „Kde jste se o nás dozvěděli?“.
+
 Stav 2026-12-23: **jen návrh z brainstormingu, nic není postaveno ani schváleno.**
 Další soubory: `1-studio.md` (seriál a sociální sítě), `2-spravce-kampani.md`,
 `3-mereni.md` (jak poznat, co opravdu vydělává), `RESEARCH.md` (zadání pro rešerši),

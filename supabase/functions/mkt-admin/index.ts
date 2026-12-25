@@ -7,7 +7,7 @@
 //            volá plánovač mkt_tick (service) i Velín po zařazení práce; { check: true } z Velínu = jen ať pracovník
 //            ohlásí, které přístupy má (spustí se i při vypnutém vypínači a prázdné frontě)
 //   test     zkouška spojení: { service: 'meta' | 'youtube' | 'github' } — jen čtení, nic nemění
-// Volat smí server (cron) a účet Velínu s přístupem do Marketingu. Bez SQL 20261225* vrací sql_missing.
+// Volat smí server (cron) a účet Velínu s přístupem do Marketingu. Bez SQL 20261226* vrací sql_missing.
 // Přístupy (Supabase → Edge Functions → Secrets), všechny volitelné — co chybí, to se jen ohlásí:
 //   MKT_GITHUB_TOKEN (spouštění workflow), MKT_META_TOKEN (Instagram + Facebook),
 //   MKT_YT_CLIENT_ID, MKT_YT_CLIENT_SECRET, MKT_YT_REFRESH_TOKEN (YouTube).

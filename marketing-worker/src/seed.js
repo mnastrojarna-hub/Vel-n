@@ -17,7 +17,7 @@ const DOCS = [
 
 export async function seed() {
   const series = must(await sb.from('mkt_series').select('id').eq('slug', 'baba-nab').maybeSingle(), 'seriál')
-  if (!series) throw new Error('Seriál baba-nab v databázi chybí (SQL 20261225g).')
+  if (!series) throw new Error('Seriál baba-nab v databázi chybí (SQL 20261226g).')
 
   let docs = 0
   for (const [file, kind, slug, title, sort] of DOCS) {

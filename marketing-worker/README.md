@@ -1,0 +1,50 @@
+# Marketing — pracovník a přístupy
+
+Sekce Velínu **Marketing**: videa seriálu Baba Nab (scénář → schválení → výroba → schválení → zveřejnění),
+příspěvky na Instagram / Facebook / YouTube, správce kampaní (Google Ads, Sklik) a denní měření.
+
+| Část | Kde | Co dělá |
+|---|---|---|
+| Obrazovky | `velin/src/pages/Marketing.jsx`, `pages/marketing/` | schvalování, plánování, nastavení |
+| Databáze | `supabase/migrations/20261226a–g_mkt_*` | tabulky `mkt_*`, RPC, plánovač `mkt-tick` (každých 5 min) |
+| Edge funkce | `supabase/functions/mkt-admin`, `mkt-publish` | stav přístupů, probuzení pracovníka, zveřejňování, statistiky |
+| Pracovník | tato složka + `.github/workflows/marketing-worker.yml` | Claude, Kling, ElevenLabs, ffmpeg, Google Ads, Sklik, počasí |
+
+Vše je po nasazení **vypnuté** (hlavní vypínač `mkt_settings.master`, sítě, kampaně, zápis do reklam).
+Úlohy jdou přes frontu `mkt_jobs`; pracovník bere vždy jednu. Placené kroky se po výpadku neplatí znovu
+(rozpracované záběry mají `task_id`), zápisy do reklam se samy neopakují.
+
+## Přístupy (zadává VÝHRADNĚ majitel, nikdy do repa, chatu ani do Velínu)
+
+### A) GitHub → repozitář → Settings → Secrets and variables → Actions
+| Secret | K čemu | Kde ho vzít |
+|---|---|---|
+| `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` | databáze, Claude | už v repu jsou |
+| `KLING_API_KEY` | výroba videa | kling.ai/dev/api-key (rozhraní API má vlastní kredit, nestačí předplatné aplikace) |
+| `ELEVENLABS_API_KEY` | hlas | ElevenLabs → Developers → API Keys (stačí právo Text to Speech) |
+| `GOOGLE_ADS_SA_JSON` | Google Ads | Google Cloud → projekt se zapnutým Google Ads API → servisní účet → klíč JSON (vložit celý obsah); e-mail účtu přidat v Google Ads → Správce → Přístup a zabezpečení |
+| `SKLIK_API_KEY` | Sklik | Sklik → Nastavení → Správa klíčů API Fénix (práva čtení i zápis) |
+
+Místo servisního účtu jde Google Ads připojit trojicí `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN`.
+
+### B) Supabase → Edge Functions → Secrets
+| Secret | K čemu | Kde ho vzít |
+|---|---|---|
+| `MKT_GITHUB_TOKEN` | probuzení pracovníka | GitHub → Settings → Developer settings → Fine-grained tokens: jen repozitář Vel-n, oprávnění **Actions: Read and write** |
+| `MKT_META_TOKEN` | Instagram + Facebook | Meta Business Suite → Uživatelé systému → token s oprávněními `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`; uživateli přiřadit stránku i Instagram |
+| `MKT_YT_CLIENT_ID`, `MKT_YT_CLIENT_SECRET`, `MKT_YT_REFRESH_TOKEN` | YouTube | Google Cloud → YouTube Data API v3 → OAuth klient; přihlášení s rozsahy `youtube.upload` a `youtube.readonly`; obrazovka souhlasu musí být „In production“, jinak token po 7 dnech vyprší |
+
+### C) Velín → Marketing (nejsou tajné)
+Sítě: ID Instagram účtu, ID Facebook stránky. Nastavení: číslo účtu Google Ads, výchozí hlas (Voice ID).
+Předlohy: hlas jednotlivých postav.
+
+## První spuštění
+1. Zadat přístupy → Velín → Marketing → Nastavení → „Zjistit přístupy“, „Vyzkoušet GitHub“; Sítě → „Vyzkoušet spojení“.
+2. Zapnout hlavní vypínač → Předlohy → „Načíst výchozí předlohy“ (bible, děj, obrázky postav).
+3. Videa → „Napsat scénář“ → schválit → zkontrolovat video → naplánovat.
+4. Kampaně nechat ve stínovém režimu (jen návrhy), dokud návrhy nedávají smysl; teprve pak povolit zápis.
+
+## Vývoj
+`npm ci && npm test` (sestřih se zkouší jen s nainstalovaným ffmpeg). Bez databáze nebo při vypnutém vypínači
+`npm start` hned skončí. Napojení na cizí služby je psané podle dokumentace (12/2026); verze API: Graph v27.0,
+Google Ads v26, Sklik Fénix v1, Kling 4.0.

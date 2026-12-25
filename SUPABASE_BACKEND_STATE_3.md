@@ -1,6 +1,22 @@
 # SUPABASE BACKEND STATE — MotoGo24 (Část 3: RPC funkce)
 > **Soubory:** 1/6 (Tabulky) | 2/6 (Sloupce) | **3/6 (RPC funkce)** | 4/6 (Triggery) | 5/6 (RLS, Realtime, Edge, Storage, Secrets) | 6/6 (Changelog)
 
+### Marketing (2026-12-25, `20261226a–g_mkt_*`, APLIKUJE AUTO-DEPLOY po merge; ověřeno 2× na lokální kopii živého snapshotu)
+| Funkce | Popis |
+|--------|-------|
+| `mkt_is_manager()` | superadmin, nebo aktivní admin bez omezení sekcí / se sekcí `marketing` |
+| `mkt_save_setting(p_key, p_value)` | uložení nastavení (audit); `master` a `ads` jen superadmin (`superadmin_only`), `ads` kontroluje režim, stropy a krok ≤ 50 % |
+| `mkt_enqueue(p_kind, p_episode, p_payload)` | zařadí `seed`/`ideas`/`ads_sync`/`ads_run`/`measure`; běžící stejný druh se nezdvojí (`already`) |
+| `mkt_episode_create(p_series, p_format, p_seed)` | nový díl s číslem → úloha `script` |
+| `mkt_episode_write(p_episode, p_seed)` | nápad → scénář (přidělí číslo) |
+| `mkt_episode_review(p_episode, p_stage, p_verdict, p_comment, p_shot, p_shots)` | schválení / předělání / zahození scénáře nebo videa; `p_shots = [{id, comment}]` přetočí jen vybrané záběry, každý se svým komentářem |
+| `mkt_episode_retry(p_episode)` | díl s chybou znovu (hotové záběry se neplatí podruhé) |
+| `mkt_episode_schedule(p_episode, p_publish_at, p_networks)` / `mkt_episode_unschedule(p_episode)` | naplánování na sítě / zrušení (dokud se nezačalo zveřejňovat) |
+| `mkt_proposal_decide(p_id, p_verdict)` / `mkt_proposal_rollback(p_id)` | rozhodnutí o návrhu kampaně; `ads_apply` se zařadí jen při `write_enabled` a režimu ≠ shadow / vrácení změny |
+| `mkt_day_summary(p_from, p_to)` | denní souhrn rezervací, návštěv a reklam (jen server) |
+| `mkt_claim_jobs(p_worker, p_limit)` / `mkt_claim_due_posts(p_limit)` | výdej práce pracovníkovi / příspěvků funkci `mkt-publish` (`SKIP LOCKED`, uvízlé úlohy po 45 min, příspěvky po 4 min) — jen server |
+| `mkt_tick()` | plánovač (cron); při vypnutém `master` nedělá nic |
+
 ### Sjednocení plateb web × appka (2026-12-19, `20261219a–k` (10 souborů: a, b, c, d, e, f, g, h, i, k; schváleno majitelem 2026-12-18, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16 nad kopií živého schématu s `20261215*`–`20261218*`: každý soubor 2× bez chyby, zkoušky `zkouska_20261219.sql` 74 OK / 0 FAIL, zkoušky předplatného 439 OK))
 | Funkce | Popis |
 |---|---|

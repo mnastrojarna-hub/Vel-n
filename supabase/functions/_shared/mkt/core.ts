@@ -1,6 +1,6 @@
 // ===== _shared/mkt/core.ts =====
 // Společný základ edge funkcí Marketingu (mkt-admin, mkt-publish): kdo volá, nastavení, odpovědi.
-// Dokud databázová část (SQL 20261225a–g) neexistuje, loadSettings vrátí { missing: true } a funkce
+// Dokud databázová část (SQL 20261226a–g) neexistuje, loadSettings vrátí { missing: true } a funkce
 // odpovědí „sql_missing“ — nic nedělají a nic nespadne.
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { authClassify } from '../auth.ts'

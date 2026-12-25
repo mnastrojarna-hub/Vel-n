@@ -5,6 +5,16 @@
 
 ## 6. RLS POLITIKY (kompletní)
 
+### Marketing (2026-12-25, `20261226a–g_mkt_*`, APLIKUJE AUTO-DEPLOY po merge; ověřeno 2× na lokální kopii živého snapshotu)
+- **RLS:** všech 19 tabulek `mkt_*` čte jen `mkt_is_manager()`; anon nemá žádné právo na tabulky ani funkce. Přímý zápis z Velínu jen do obsahu: `mkt_docs`, `mkt_assets`, `mkt_canon`, `mkt_ad_rules` a vyjmenované sloupce `mkt_episodes` (title, logline, seed, captions, brand_allowed), `mkt_episode_shots` (action, camera, dialogue, prompt), `mkt_series` (name, style_prompt, negative_prompt). Vše ostatní RPC nebo service_role.
+- **Realtime:** `mkt_episodes`, `mkt_jobs`, `mkt_posts`, `mkt_ad_proposals`.
+- **Edge `mkt-admin`** (`verify_jwt = false`, ověřuje sama: server nebo účet s přístupem do Marketingu): `status` (které secrets jsou uložené — jen ano/ne), `kick` (spustí workflow `marketing-worker.yml` přes GitHub), `test` (meta / youtube / github, jen čtení).
+- **Edge `mkt-publish`** (`verify_jwt = false`, stejné ověření): `publish` (splatné příspěvky, nebo `post_id` hned / znovu po chybě), `metrics` (denní čísla). Bez SQL `sql_missing`, při vypnutém vypínači `master_off`.
+- **Storage bucket `marketing`** (veřejný — sítě si video stahují z adresy): `reference/` (vzory postav), `episodes/<id>/v<verze>/`; zápis jen `mkt_is_manager()` a server.
+- **Cron `mkt-tick`** `*/5 * * * *` → `mkt_tick()`: splatné příspěvky, denní měření a statistiky, vyhodnocení kampaní v nastavené dny, probuzení pracovníka.
+- **Secrets (Supabase):** `MKT_GITHUB_TOKEN` (+ nepovinný `MKT_GITHUB_REPO`), `MKT_META_TOKEN`, `MKT_YT_CLIENT_ID`, `MKT_YT_CLIENT_SECRET`, `MKT_YT_REFRESH_TOKEN`. **Secrets (GitHub Actions):** `KLING_API_KEY`, `ELEVENLABS_API_KEY`, `GOOGLE_ADS_SA_JSON` (nebo trojice `GOOGLE_ADS_CLIENT_ID/_SECRET/_REFRESH_TOKEN`), `SKLIK_API_KEY`; `ANTHROPIC_API_KEY` a `SUPABASE_SERVICE_ROLE_KEY` už existují. Kde je vzít: `marketing-worker/README.md`.
+- **FK:** `mkt_docs/assets/canon/episodes.series_id` → `mkt_series`, `mkt_episode_shots/reviews/jobs.episode_id` → `mkt_episodes` (CASCADE), `mkt_posts.episode_id` → `mkt_episodes` (SET NULL), `mkt_ad_*` → `mkt_ad_accounts` / `mkt_ad_runs`. Žádná vazba na rezervace ani zákazníky.
+
 ### Předplatné (2026-12-15, `20261215a01–a39`)
 - **RLS:** všech 7 tabulek (`subscription_plans`, `subscriptions`, `subscription_payments`, `subscription_events`, `subscription_debts`, `subscription_refunds`, `subscription_testers`) má RLS zapnuté a jedinou politiku `<tabulka>_admin_select` (SELECT, `is_admin()`); `anon` žádná práva, `authenticated` jen SELECT (zákazník přes politiku nevidí nic — čte přes RPC), `service_role` SELECT / INSERT / UPDATE / DELETE; sekvence `subscription_number_seq`, `subscription_events_id_seq` bez práv pro anon / authenticated.
 - **Grants (čteno z databáze):** `get_subscription_offer` → anon, authenticated, service_role; 15 zákaznických RPC a 13 `admin_subscription_*` / `admin_create_subscription_booking` → authenticated, service_role (kontrola vlastníka / admina uvnitř); 14 serverových (`subscription_create_pending`, `_activate`, `_record_payment`, `_renew`, `_payment_failed`, `_apply_upgrade`, `_bind_card`, `_card_lost`, `_payment_reversed`, `_refund_set_crypto`, `_tick`, `_dispatch`, `_events_claim`, `_events_mark`) a 86 pomocných → jen service_role. Žádná není spustitelná rolí PUBLIC. Seznam STATE_3.
