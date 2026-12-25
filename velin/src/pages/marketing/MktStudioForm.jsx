@@ -15,12 +15,13 @@ export const ModelSelect = ({ value, onChange, disabled }) => (
 const NUMS = [
   ['monthly_budget_czk', 'Rozpočet na výrobu videí měsíčně (Kč)', 0, 1000000], ['brand_free_episodes', 'Prvních dílů bez zmínky o MotoGo24', 0, 1000],
   ['min_seconds', 'Nejkratší díl (s)', 10, 90], ['max_seconds', 'Nejdelší díl (s)', 15, 90],
+  ['clip_audio_volume', 'Ruchy z videa pod hlasem (0 = vypnout, 1 = naplno)', 0, 1],
 ]
 
 export default function MktStudioForm({ ctx }) {
   const s = ctx.settings.studio || {}, w = ctx.settings.measure?.weather || {}
   const [f, setF] = useState(() => ({
-    ...Object.fromEntries(NUMS.map(([k]) => [k, String(s[k] ?? '')])),
+    ...Object.fromEntries(NUMS.map(([k]) => [k, String(s[k] ?? (k === 'clip_audio_volume' ? 0.35 : ''))])),
     model_writer: s.model_writer || MODELS[0][0], model_checker: s.model_checker || MODELS[0][0], default_voice_id: s.default_voice_id || '',
     tts_model: s.tts_model || 'eleven_multilingual_v2', resolution: s.resolution || '1080p', subtitles: s.subtitles !== false, lip_sync: s.lip_sync === true,
     w_name: w.name || '', w_lat: String(w.lat ?? ''), w_lon: String(w.lon ?? ''),

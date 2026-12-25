@@ -110,7 +110,7 @@ Rozhodnutí (stav po odpovědích majitele 2026-12-23):
   v Business Manageru, vlastní aplikace, token systémového uživatele.
 - YouTube: kanál + projekt v Google Cloud; požádat o audit API, jinak videa nahraná
   přes API zůstanou soukromá (ověřit v rešerši).
-- Google Ads: přístup k účtu s historií, developer token (schvaluje Google).
+- Google Ads: přístup k účtu s historií, projekt Google Cloud s úrovní Explorer (developer token už není).
 - Sklik: API token. ElevenLabs: API klíč, vybrané hlasy. Služba na video: API klíč.
 - GitHub secrets pro pracovníka, Supabase secrets pro edge funkce.
 

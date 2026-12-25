@@ -9,7 +9,7 @@ import MktAdsForm from './MktAdsForm'
 // Nastavení: hlavní vypínač, seznam přístupů (jen jestli jsou uložené — hodnoty se do Velínu nikdy nedostanou),
 // výroba videí, správce kampaní a poslední práce pracovníka.
 const EDGE = [
-  ['MKT_GITHUB_TOKEN', 'GitHub — probuzení pracovníka (videa, kampaně)'],
+  ['MKT_GITHUB_TOKEN', 'GitHub — okamžitý start práce (nepovinné)', true],
   ['MKT_META_TOKEN', 'Meta — Instagram a Facebook'],
   ['MKT_YT_CLIENT_ID', 'YouTube — ID klienta'], ['MKT_YT_CLIENT_SECRET', 'YouTube — tajný klíč klienta'], ['MKT_YT_REFRESH_TOKEN', 'YouTube — trvalé přihlášení'],
 ]
@@ -17,10 +17,10 @@ const WORKER = [
   ['ANTHROPIC_API_KEY', 'Claude — scénáře a kampaně'], ['KLING_API_KEY', 'Kling — video'], ['ELEVENLABS_API_KEY', 'ElevenLabs — hlas'],
   ['GOOGLE_ADS_SA_JSON', 'Google Ads — servisní účet'], ['SKLIK_API_KEY', 'Sklik — klíč API'],
 ]
-const Row = ({ ok, name, label }) => (
+const Row = ({ ok, name, label, optional }) => (
   <div className="flex items-center justify-between gap-3 py-1.5 text-sm" style={{ borderBottom: '1px solid #eef5f1' }}>
     <div>{label}<div className="text-xs" style={{ color: '#6b7280', fontFamily: 'monospace' }}>{name}</div></div>
-    <span className="font-extrabold whitespace-nowrap" style={{ color: ok == null ? '#6b7280' : ok ? '#1a8a18' : '#b91c1c' }}>{ok == null ? '? nezjištěno' : ok ? '✓ uloženo' : '✗ chybí'}</span>
+    <span className="font-extrabold whitespace-nowrap" style={{ color: ok == null || (optional && !ok) ? '#6b7280' : ok ? '#1a8a18' : '#b91c1c' }}>{ok == null ? '? nezjištěno' : ok ? '✓ uloženo' : optional ? '– není potřeba' : '✗ chybí'}</span>
   </div>
 )
 
@@ -66,12 +66,12 @@ export default function MktSettings({ ctx }) {
           <H>Přístupy v Supabase</H>
           <Muted>Zadávají se v Supabase → Edge Functions → Secrets.</Muted>
           {stErr && <div className="mt-2"><Notice tone="bad">Stav přístupů se nepodařilo zjistit — {stErr}</Notice></div>}
-          <div className="mt-2">{EDGE.map(([n, l]) => <Row key={n} name={n} label={l} ok={st?.edge ? !!st.edge[n] : null} />)}</div>
-          <div className="mt-3"><Button small disabled={busy} onClick={() => run(async () => { const r = await adminTest('github'); return r.ok && r.data.ok === false ? { ok: false, code: r.data.lines?.[0] } : r }, d => d.lines?.[0] || 'V pořádku.')}>Vyzkoušet GitHub</Button></div>
+          <div className="mt-2">{EDGE.map(([n, l, opt]) => <Row key={n} name={n} label={l} optional={opt} ok={st?.edge ? !!st.edge[n] : null} />)}</div>
+          <div className="mt-3"><Button small disabled={busy || !st?.edge?.MKT_GITHUB_TOKEN} onClick={() => run(async () => { const r = await adminTest('github'); return r.ok && r.data.ok === false ? { ok: false, code: r.data.lines?.[0] } : r }, d => d.lines?.[0] || 'V pořádku.')}>Vyzkoušet GitHub</Button></div>
         </Card>
         <Card>
           <H>Přístupy na GitHubu</H>
-          <Muted>Zadávají se v GitHub → repozitář → Settings → Secrets and variables → Actions. Stav se zjistí při běhu pracovníka{st?.worker?.at ? ` (naposledy ${dt(st.worker.at)})` : ' — zatím neběžel'}.</Muted>
+          <Muted>Zadávají se v GitHub → repozitář → Settings → Secrets and variables → Actions. Pracovník se spouští sám dvakrát za hodinu; hned ho spustíte v GitHub → Actions → „Marketing — pracovník“ → Run workflow. Stav se zjistí při jeho běhu{st?.worker?.at ? ` (naposledy ${dt(st.worker.at)})` : ' — zatím neběžel'}.</Muted>
           <div className="mt-2">{WORKER.map(([n, l]) => <Row key={n} name={n} label={l} ok={has(n)} />)}</div>
           <div className="mt-3"><Button small disabled={busy || !st?.edge?.MKT_GITHUB_TOKEN} onClick={() => run(() => kickWorker(true), () => 'Pracovník zjišťuje přístupy — do minuty klepněte na Obnovit stav.')}>Zjistit přístupy</Button>{' '}
             <Button small disabled={busy} onClick={refresh}>Obnovit stav</Button></div>

@@ -63,7 +63,7 @@ export default function MktMeasure({ ctx }) {
     setMsg(null)
     const r = await enqueue('measure')
     if (!r.ok) { setMsg({ bad: true, t: errText(r) }); return }
-    kickWorker(); setMsg({ t: 'Přepočet je zařazený — hotový bývá do pár minut.' })
+    kickWorker(); setMsg({ t: 'Přepočet je zařazený — proběhne při nejbližším běhu pracovníka, obvykle do hodiny.' })
   }
 
   return (

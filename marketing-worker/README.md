@@ -20,9 +20,9 @@ Vše je po nasazení **vypnuté** (hlavní vypínač `mkt_settings.master`, sít
 | Secret | K čemu | Kde ho vzít |
 |---|---|---|
 | `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` | databáze, Claude | už v repu jsou |
-| `KLING_API_KEY` | výroba videa | kling.ai/dev/api-key (rozhraní API má vlastní kredit, nestačí předplatné aplikace) |
-| `ELEVENLABS_API_KEY` | hlas | ElevenLabs → Developers → API Keys (stačí právo Text to Speech) |
-| `GOOGLE_ADS_SA_JSON` | Google Ads | Google Cloud → projekt se zapnutým Google Ads API → servisní účet → klíč JSON (vložit celý obsah); e-mail účtu přidat v Google Ads → Správce → Přístup a zabezpečení |
+| `KLING_API_KEY` | výroba videa | https://kling.ai/dev/api-key (rozhraní API má vlastní kredit, nestačí předplatné aplikace) |
+| `ELEVENLABS_API_KEY` | hlas | https://elevenlabs.io/app/developers/api-keys (stačí právo Text to Speech, platnost Never) |
+| `GOOGLE_ADS_SA_JSON` | Google Ads | Google Cloud → projekt se zapnutým Google Ads API a schválenou úrovní **Explorer** (stránka Google Ads API Overview; developer token Google 9. 9. 2026 zrušil) → servisní účet → klíč JSON (vložit celý obsah); e-mail účtu přidat v Google Ads → Správce → Přístup a zabezpečení |
 | `SKLIK_API_KEY` | Sklik | Sklik → Nastavení → Správa klíčů API Fénix (práva čtení i zápis) |
 
 Místo servisního účtu jde Google Ads připojit trojicí `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN`.
@@ -30,7 +30,7 @@ Místo servisního účtu jde Google Ads připojit trojicí `GOOGLE_ADS_CLIENT_I
 ### B) Supabase → Edge Functions → Secrets
 | Secret | K čemu | Kde ho vzít |
 |---|---|---|
-| `MKT_GITHUB_TOKEN` | probuzení pracovníka | GitHub → Settings → Developer settings → Fine-grained tokens: jen repozitář Vel-n, oprávnění **Actions: Read and write** |
+| `MKT_GITHUB_TOKEN` — **nepovinné** | okamžitý start; bez něj se pracovník spouští sám 2× za hodinu (hned jde spustit v Actions → „Marketing — pracovník“ → Run workflow) | GitHub → Settings → Developer settings → Fine-grained tokens: jen repozitář Vel-n, oprávnění **Actions: Read and write** |
 | `MKT_META_TOKEN` | Instagram + Facebook | Meta Business Suite → Uživatelé systému → token s oprávněními `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`; uživateli přiřadit stránku i Instagram |
 | `MKT_YT_CLIENT_ID`, `MKT_YT_CLIENT_SECRET`, `MKT_YT_REFRESH_TOKEN` | YouTube | Google Cloud → YouTube Data API v3 → OAuth klient; přihlášení s rozsahy `youtube.upload` a `youtube.readonly`; obrazovka souhlasu musí být „In production“, jinak token po 7 dnech vyprší |
 
@@ -39,7 +39,7 @@ Sítě: ID Instagram účtu a ID Facebook stránky **MotoGo24** (vše vychází 
 Předlohy: hlas jednotlivých postav.
 
 ## První spuštění
-1. Zadat přístupy → Velín → Marketing → Nastavení → „Zjistit přístupy“, „Vyzkoušet GitHub“; Sítě → „Vyzkoušet spojení“.
+1. Zadat přístupy → Velín → Marketing → Nastavení → „Obnovit stav“ (po prvním běhu pracovníka); Sítě → „Vyzkoušet spojení“.
 2. Zapnout hlavní vypínač → Předlohy → „Načíst výchozí předlohy“ (bible, děj, obrázky postav).
 3. Videa → „Napsat scénář“ → schválit → zkontrolovat video → naplánovat.
 4. Kampaně nechat ve stínovém režimu (jen návrhy), dokud návrhy nedávají smysl; teprve pak povolit zápis.

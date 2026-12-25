@@ -22,6 +22,8 @@ export function buildShotPrompt(shot, assets, series) {
     text,
     looks.length ? `Fixed appearance (must match in every shot):\n${looks.join('\n')}` : '',
     refs.size ? 'Reference images may be model sheets showing one subject from several angles; show each subject only once. Take identity, outfit and proportions from them, not the facial expression.' : '',
+    // hlas dodává ElevenLabs, z videa se berou jen ruchy
+    'Soundtrack: only natural ambient sounds and effects of the scene (engine, animals, wind, footsteps). Speech is dubbed later: no audible voices, no narration, no music.',
     `${series.style_prompt || ''}${series.negative_prompt ? ` Avoid: ${series.negative_prompt}` : ''}`.trim(),
   ].filter(Boolean).join('\n\n')
 }

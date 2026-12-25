@@ -7,7 +7,8 @@ name: Marketing — pracovník (videa, kampaně, měření)
 # Spouštění:
 #   - workflow_dispatch: volá ho edge funkce mkt-admin (akce „kick“), kdykoli ve frontě čeká práce —
 #     z plánovače mkt_tick (pg_cron, každých 5 min) i z Velínu; jde spustit i ručně z Actions.
-#   - schedule: pojistka 4× denně, kdyby zavolání selhalo.
+#     (jen když je v Supabase uložený nepovinný MKT_GITHUB_TOKEN)
+#   - schedule: 2× za hodinu — hlavní cesta, žádný token nepotřebuje (GitHub ho umí opozdit).
 # První krok se jen zeptá databáze, jestli je co dělat (hlavní vypínač zapnutý + práce ve frontě), a zapíše
 # do Velínu, které přístupy jsou uložené (jen ano / ne). Když není co dělat, běh za pár sekund skončí.
 #
@@ -29,7 +30,7 @@ on:
         required: false
         default: 'false'
   schedule:
-    - cron: '23 1,7,13,19 * * *'
+    - cron: '13,43 * * * *'
 
 concurrency:
   group: marketing-worker

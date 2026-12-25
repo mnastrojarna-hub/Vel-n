@@ -139,7 +139,7 @@ export async function produce(job, settings) {
       if (s.audio_path) { voice = path.join(tmp, `voice-${s.idx}.mp3`); await fs.writeFile(voice, Buffer.from(await (await fetch(publicUrl(s.audio_path))).arrayBuffer())) }
       local.push({ clip, voice, voiceSeconds: s.meta?.voice_s || 0, words: s.meta?.words || [], planned: Number(s.duration_s) || 5 })
     }
-    const out = await assemble(local, { dir: tmp, subtitles: studio.subtitles !== false, clipVolume: Number(studio.clip_audio_volume) || 0 })
+    const out = await assemble(local, { dir: tmp, subtitles: studio.subtitles !== false, clipVolume: Number(studio.clip_audio_volume ?? 0.35) || 0 })
     const video_path = await upload(`${dir}/final.mp4`, await fs.readFile(out.video), 'video/mp4')
     const thumb_path = await upload(`${dir}/final.jpg`, await fs.readFile(out.thumb), 'image/jpeg')
     const srt_path = await upload(`${dir}/final.srt`, await fs.readFile(out.srt), 'application/x-subrip')

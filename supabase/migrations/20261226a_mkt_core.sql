@@ -35,7 +35,7 @@ INSERT INTO public.mkt_settings (key, value) VALUES
                 "monthly_budget_czk": 10000, "brand_free_episodes": 10,
                 "min_seconds": 30, "max_seconds": 60,
                 "kling_model": "kling-4.0", "resolution": "1080p", "kling_unit_usd": 0.157, "usd_czk": 23,
-                "tts_model": "eleven_multilingual_v2", "lip_sync": false, "subtitles": true}'::jsonb),
+                "tts_model": "eleven_multilingual_v2", "lip_sync": false, "subtitles": true, "clip_audio_volume": 0.35}'::jsonb),
   ('publish', '{"ai_label": true,
                 "instagram": {"enabled": false, "ig_user_id": ""},
                 "facebook":  {"enabled": false, "page_id": ""},

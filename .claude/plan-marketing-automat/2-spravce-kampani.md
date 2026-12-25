@@ -23,7 +23,7 @@ na šum.
 ## Napojení na reklamní systémy (rozhodnuto 2026-12-23)
 
 - **Google Ads přímo přes Google Ads API.** Bez prostředníka, mantinely ve vlastním
-  kódu. Potřeba: developer token (schvaluje Google, dny až týdny — požádat hned)
+  kódu. Potřeba: projekt v Google Cloud s úrovní Explorer (developer token Google 9. 9. 2026 zrušil)
   a přihlášení k účtu s historií. Windsor.ai majitel vyřadil.
 - **Sklik:** vlastní API a token. Jestli se vyplatí, ukáže podíl Seznamu na návštěvách
   (`visitor_log`).

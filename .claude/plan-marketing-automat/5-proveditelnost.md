@@ -26,7 +26,7 @@ ale rozhodne až zkouška a tři očekávání je potřeba upravit.
 
 | Část | Jde to? | Jistota | Na čem to stojí |
 |---|---|---|---|
-| Číst a měnit Google Ads přes API | ano | vysoká | developer token (schvaluje Google) |
+| Číst a měnit Google Ads přes API | ano | vysoká | projekt Google Cloud s úrovní Explorer |
 | Sklik | ano | střední | API existuje; rozsah zápisu ověřit |
 | Běh dvakrát týdně s mantinely a deníkem | ano | vysoká | pracovník v GitHub Actions + Claude API |
 | Zdroj návštěvy u rezervace | ano | vysoká | web už návštěvy bez cookies zapisuje, chybí vazba |
@@ -84,7 +84,7 @@ dílů. Ceny před nákupem ověřit na webu Klingu a ElevenLabs.
 ## Pořadí
 
 1. Tři zkoušky (majitel, ručně).
-2. Žádosti s čekací lhůtou: developer token Google Ads, audit YouTube, propojení
+2. Žádosti s čekací lhůtou: úroveň Explorer u Google Ads API, audit YouTube, propojení
    stránky a Instagramu.
 3. Stavba: nejdřív měření (nejmenší, a potřebuje ho všechno ostatní), pak Studio
    (největší), pak správce kampaní nejdřív jen pro čtení.

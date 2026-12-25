@@ -35,7 +35,7 @@ export default function MktDocs({ ctx }) {
     if (ok) setMsg({ t: ok })
     load(); return true
   }
-  const seed = () => run(async () => { const r = await enqueue('seed'); if (r.ok) kickWorker(); return r }, 'Načítají se výchozí předlohy a obrázky postav — hotové bývají do pár minut.')
+  const seed = () => run(async () => { const r = await enqueue('seed'); if (r.ok) kickWorker(); return r }, 'Výchozí předlohy a obrázky postav se načtou při nejbližším běhu pracovníka, obvykle do hodiny.')
   const hasImages = d.assets.some(a => (a.images || []).length)
 
   return (

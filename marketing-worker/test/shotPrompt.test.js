@@ -16,10 +16,11 @@ test('zadání záběru obsahuje popis podoby jen toho, co je v záběru', () =>
   assert.match(p, /not the facial expression/)
   assert.doesNotMatch(p, /@vesnice|magenta/)          // místo bez obrázku nesmí mít odkaz na obrázek
   assert.equal(p.split('headwrap').length, 2)          // popis jen jednou
+  assert.match(p, /no audible voices/)
   assert.match(p, /3D film look\. Avoid: text$/)
 })
 
 test('k záběru jde hlavní obrázek; neznámý klíč nic nerozbije', () => {
   assert.deepEqual(shotRefs({ characters: ['baba', 'neznamy'], location_key: 'vesnice' }, assets), [{ id: 'baba', path: 'reference/b.png' }])
-  assert.equal(buildShotPrompt({ prompt: 'A road.', characters: [], location_key: '' }, assets, { style_prompt: '', negative_prompt: '' }), 'A road.')
+  assert.equal(buildShotPrompt({ prompt: 'A road.', characters: [], location_key: '' }, assets, { style_prompt: '', negative_prompt: '' }).split('\n')[0], 'A road.')
 })
