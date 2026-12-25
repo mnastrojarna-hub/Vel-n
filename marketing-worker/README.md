@@ -21,7 +21,7 @@ Vše je po nasazení **vypnuté** (hlavní vypínač `mkt_settings.master`, sít
 |---|---|---|
 | `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` | databáze, Claude | už v repu jsou |
 | `KLING_API_KEY` | obrázky scén a video | https://kling.ai/dev/api-key (rozhraní API má vlastní kredit, nestačí předplatné aplikace; **obrázky a video mají každé svůj balíček** — Image Generation a Video Generation) |
-| `ELEVENLABS_API_KEY` | hlas | https://elevenlabs.io/app/developers/api-keys (práva Text to Speech a Voices čtení + zápis, ideálně i Speech to Text; platnost Never; hlasy z knihovny chtějí placený tarif) |
+| `ELEVENLABS_API_KEY` | hlas | https://elevenlabs.io/app/developers/api-keys (práva Text to Speech a Voices čtení + zápis, ideálně i Speech to Text; bez práva Voices se vybírá jen z krátkého seznamu `PICKED` ve `voice.js`; platnost Never; hlasy z knihovny chtějí placený tarif) |
 | `GOOGLE_ADS_SA_JSON` | Google Ads | Google Cloud → projekt se zapnutým Google Ads API a schválenou úrovní **Explorer** (stránka Google Ads API Overview; developer token Google 9. 9. 2026 zrušil) → servisní účet → klíč JSON (vložit celý obsah); e-mail účtu přidat v Google Ads → Správce → Přístup a zabezpečení |
 | `SKLIK_API_KEY` | Sklik | Sklik → Nastavení → Správa klíčů API Fénix (práva čtení i zápis) |
 
