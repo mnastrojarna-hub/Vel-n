@@ -1,5 +1,6 @@
 // Výška hlasu postavy: posun o půltóny beze změny tempa (časování titulků zůstává). Nastavuje se u postavy
-// ve Velínu (Předlohy → Výška hlasu, mkt_assets.ext.voice_pitch); kladné číslo = vyšší hlas.
+// ve Velínu (Předlohy → Výška hlasu, mkt_assets.ext.voice_pitch); kladné číslo = vyšší hlas. Výchozí je 0:
+// větší posun zní uměle („šmoula“, majitel 2026-12-26) — vysoký hlas se hledá přímo v ElevenLabs, tohle je jen doladění.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import fs from 'node:fs/promises'
@@ -7,9 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 const run = promisify(execFile)
-// výchozí výška, dokud ji majitel u postavy nenastaví sám
-const DEFAULT = { baba: 8 }
-export const pitchOf = (asset) => Math.max(-12, Math.min(12, Number(asset?.ext?.voice_pitch ?? DEFAULT[asset?.key] ?? 0) || 0))
+export const pitchOf = (asset) => Math.max(-12, Math.min(12, Number(asset?.ext?.voice_pitch ?? 0) || 0))
 
 let rubber = null
 async function hasRubberband() {

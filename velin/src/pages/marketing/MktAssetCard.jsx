@@ -7,9 +7,6 @@ import { L, Notice, inputCls, inputStyle, errText } from './mktUi'
 const KIND = { character: 'postava', prop: 'rekvizita', location: 'místo', style: 'styl' }
 const pathOf = (i) => (typeof i === 'string' ? i : i?.path)
 
-// výchozí výška hlasu, dokud ji majitel nenastaví (stejně jako marketing-worker/src/studio/pitch.js)
-const PITCH = { baba: 8 }
-
 export default function MktAssetCard({ asset: a, onSaved }) {
   const [f, setF] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -36,7 +33,7 @@ export default function MktAssetCard({ asset: a, onSaved }) {
     save({ images: [...imgs, { path: r.data, label: '', primary: !imgs.length }] })
   }
   const v = a.ext?.voice
-  const pitch = Number(a.ext?.voice_pitch ?? PITCH[a.key] ?? 0)
+  const pitch = Number(a.ext?.voice_pitch ?? 0)
   const voiceNow = v && a.voice_id && (v.tried || []).includes(a.voice_id) ? v : null   // ukázka patří k uloženému hlasu
   async function saveForm() {
     const p = Number(String(f.pitch).replace(',', '.'))
@@ -91,7 +88,7 @@ export default function MktAssetCard({ asset: a, onSaved }) {
           <div><L hint="anglicky, jde do každého záběru">Popis podoby</L><textarea className={inputCls} style={inputStyle} rows={4} value={f.prompt} onChange={e => setF({ ...f, prompt: e.target.value })} /></div>
           <div><L hint="povaha a role, česky pro scenáristu">Poznámky</L><textarea className={inputCls} style={inputStyle} rows={2} value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} /></div>
           {a.kind === 'character' && <div><L hint="Voice ID z ElevenLabs">Hlas</L><input className={inputCls} style={inputStyle} value={f.voice_id} onChange={e => setF({ ...f, voice_id: e.target.value })} /></div>}
-          {a.kind === 'character' && <div><L hint="půltóny, −12 až 12: kladné číslo = vyšší hlas, 0 = jak ho ElevenLabs namluví">Výška hlasu</L><input className={inputCls} style={inputStyle} inputMode="decimal" value={f.pitch} onChange={e => setF({ ...f, pitch: e.target.value })} /></div>}
+          {a.kind === 'character' && <div><L hint="doladění v půltónech, −12 až 12: kladné číslo = vyšší hlas, 0 = jak ho ElevenLabs namluví; větší posun zní uměle">Výška hlasu</L><input className={inputCls} style={inputStyle} inputMode="decimal" value={f.pitch} onChange={e => setF({ ...f, pitch: e.target.value })} /></div>}
           <div className="flex gap-2"><Button small green disabled={busy || !f.name.trim()} onClick={saveForm}>Uložit</Button><Button small onClick={() => setF(null)}>Zrušit</Button></div>
         </div>
       ) : (

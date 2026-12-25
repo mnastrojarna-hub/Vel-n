@@ -82,9 +82,9 @@ test('video z klíčových snímků: drží se jich, mluví jen mluvčí, žádn
   assert.match(buildMotionPrompt(shot, assets, series), /^Start exactly with @start\. /)
 })
 
-test('výška hlasu: výchozí u Baby, nastavení z předlohy má přednost, tempo se nemění', () => {
-  assert.equal(pitchOf({ key: 'baba' }), 8)
-  assert.equal(pitchOf({ key: 'baba', ext: { voice_pitch: 0 } }), 0)
+test('výška hlasu: výchozí bez posunu, nastavení z předlohy platí, tempo se nemění', () => {
+  assert.equal(pitchOf({ key: 'baba' }), 0)
+  assert.equal(pitchOf({ key: 'baba', ext: { voice_pitch: 2 } }), 2)
   assert.equal(pitchOf({ key: 'rany' }), 0)
   assert.equal(pitchOf({ key: 'rany', ext: { voice_pitch: 40 } }), 12)
   assert.equal(pitchFilter(0), null)
