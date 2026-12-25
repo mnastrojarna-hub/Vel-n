@@ -13,18 +13,12 @@ neumějí jezdit na obyčejné a potřebují 150 koní. (Kam je dávají?) Je mu
 a stádo a vyrazí. Baba je dobrovolník, Evropané jsou potřební. Každý díl = Baba narazí na
 další věc, kterou nechápe, a pomůže.
 
-## Co cestu spustí a kam vede
+## Co cestu spustí a kam vede (rozhodl majitel 2026-12-25)
 
-Spouštěč (majitel 2026-12-25): Baba Evropany nechápe a **sám se rozhodne** jet je učit.
-
-Proč zrovna do Mezné (návrh): cizinec nechá Babovi z vděčnosti za opravu **dárkový poukaz MotoGo24**. Baba neví, co
-to je, a přečte ho jako prosbu o pomoc s adresou. Cíl cesty je tedy od prvního dílu
-daný — Mezná — a značka je v příběhu přirozeně, bez reklamní věty. Na konci cesty se
-ukáže, že poukaz opravdu platí. V prvních 10 dílech bez reklamy by poukaz byl jen
-„papír s adresou“ bez čitelného názvu; značka se odhalí až později.
-
-Proč poukaz a ne půjčená motorka: půjčená motorka z MotoGo24 by v Pákistánu odporovala
-skutečným podmínkám (jízda jen v zemích zelené karty).
+Baba Evropany nechápe a **sám se rozhodne** jet je učit. **Nemá žádný cíl:** jede do Evropy
+a cestou potkává různé lidi. Nemíří do Mezné ani k MotoGo24 a žádná adresa, poukaz ani
+úkol ho nikam nevedou. Každý díl = nové místo, nový člověk, nová věc, kterou nechápe.
+Proto může seriál pokračovat bez konce a díly jdou vkládat v libovolném pořadí.
 
 ## Obsazení
 
@@ -37,11 +31,9 @@ skutečným podmínkám (jízda jen v zemích zelené karty).
 | **Koza** | němá, dívá se do kamery | jediná, kdo chápe obě strany; reakční záběry |
 | **Stádo ovcí** | počet se díl od dílu mění, nikdo to neřeší | běžící vtip, topení, brzda z kopce |
 | **Cizinec z prvního dílu** (pracovně Radek) | dobrodruh, tři kufry, v nich nabíječky | spouštěč; v Česku Babův první „žák“ |
-| **Vedoucí pobočky MotoGo24** | nic ji nepřekvapí | klidný protějšek, hlas rozumu |
-| **Mechanik MotoGo24** | momentový klíč, sada nářadí a návod | soupeř, pak přítel — jeho dílna × Babův jeden šroubovák |
+| **Mechanik ze servisu** | momentový klíč, sada nářadí a návod | soupeř, pak přítel — jeho dílna × Babův jeden šroubovák |
 | **Soused se starým českým mopedem** | kutil, „zlaté české ručičky“ | Babův bratr v duši; důkaz, že Česko má naději |
 | **Technik z kontroly / strážník** | hledá v tabulkách, tabulka nestačí | střet s pravidly, vždy bez zloby |
-| **Krabice** (samoobslužná pobočka) | půjčuje motorky na kód, i v noci | Baba s ní mluví a nosí jí čaj |
 
 Děti — podle referenčních obrázků majitele (2026-12-25) je jich šest: **pět kluků a
 jedna holka**. Role jsou návrh, podoba je závazná (klíč = název předlohy ve Velínu):
@@ -55,8 +47,8 @@ jedna holka**. Role jsou návrh, podoba je závazná (klíč = název předlohy 
 - **kluk s brašnou** (`syn_brasna`) — **sběratel**, v brašně má vždy přesně tu věc, která chybí;
 - **nejmladší** (`nejmladsi`) — **ztracený**: v každém díle chybí a na konci vyleze ze zavazadla.
 
-Jména pákistánské rodiny a zaměstnanců doladit s majitelem (skuteční lidé z MotoGo24
-jen s jejich souhlasem).
+Hlavní zdroj postav jsou **lidé, které Baba po Evropě potká** — v každém díle někdo jiný.
+Jména rodiny doladit s majitelem.
 
 ## Koho si bere na paškál — typy motorkářů
 
@@ -127,8 +119,8 @@ aby se neopakovaly.
 2. Zhruba v každém třetím díle má Baba opravdu pravdu; zhruba v každém pátém jeho
    metoda velkolepě selže; jinak napůl.
 3. Evropané reagují realisticky a nejsou hloupí — jsou jen zvyklí jinak.
-4. MotoGo24 je místo děje, ne reklama: služba půjčovny je vtipem nejvýš v každém
-   druhém díle a nikdy ji nikdo nevychvaluje. Baba se jí diví, a tím ji předvede.
+4. MotoGo24 není cíl cesty ani domovská základna. Po prvních 10 dílech smí být půjčovna
+   občas jedním z míst, na která Baba náhodou narazí; nikdy ji nikdo nevychvaluje.
    **Prvních zhruba 10 dílů je úplně bez reklamy** (majitel 2026-12-23): žádná
    značka, zmínka ani závěrečné logo MotoGo24 — nejdřív se má chytit publikum. Všechna
    videa vycházejí na profilech MotoGo24 (majitel 2026-12-25), takže značku nese profil.
@@ -141,10 +133,9 @@ aby se neopakovaly.
 
 1. ~~Kreslený, nebo realistický obraz?~~ Rozhodnuto 2026-12-23: kreslený,
    „realisticky kreslený“ (`4-predlohy.md`).
-2. ~~Co cestu spustí?~~ Rozhodnuto 2026-12-25: Babovo vlastní rozhodnutí stát se
-   instruktorem. Zbývá: smí být poukaz důvodem, proč míří právě do Mezné?
-3. Manželka = **Rány** (rozhodnuto). Zbývá jméno mopedu a dětí; smějí v seriálu
-   vystupovat skuteční lidé z MotoGo24?
+2. ~~Co cestu spustí a kam vede?~~ Rozhodnuto 2026-12-25: Babovo vlastní rozhodnutí stát
+   se instruktorem; jede do Evropy bez cíle, do Mezné nemíří.
+3. Manželka = **Rány** (rozhodnuto). Zbývá jméno mopedu a dětí.
 4. ~~Mantinely humoru~~ Rozhodnuto 2026-12-23: žádné, jen bez rasismu
    (`BIBLE-2-projev.md`).
 5. Rytmus: jeden díl a jedna až dvě rady týdně?

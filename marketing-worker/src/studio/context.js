@@ -33,6 +33,7 @@ Scénář se dělí na záběry. Každý záběr zvlášť vyrobí video nástro
 - „action“ a „camera“ piš česky pro majitele, který scénář schvaluje.
 
 Humor se řídí předlohami. Jediná pevná hranice: žádný rasismus — vtip nikdy nestojí na původu, barvě pleti ani víře postav. Baba je hrdina, kterému divák fandí.
+Hraje se s vážnou tváří: vtip vychází z absurdní situace, postavy ji berou jako běžný problém a nikdo v seriálu se nesměje, neusmívá se pointě ani nemrká na diváka. Směje se jen divák. V „prompt“ proto nikdy nechtěj smích ani úsměv a u pointy napiš vážný výraz (deadpan, straight face).
 
 Obsazení (klíč — co to je):
 ${cast}

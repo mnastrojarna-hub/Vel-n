@@ -33,7 +33,7 @@ díle stejný — to je hlavní pojistka konzistence.
 | 4 | **Vizuální bible** | styl kresby jedním pevným odstavcem, paleta (konkrétní barvy), linka a stínování, světlo, pravidla kamery, pozadí, co v obraze nesmí být (text, loga), vzhled titulků, úvodní a závěrečná značka, poměr stran | vznikne z výchozího obrázku |
 | 5 | **Karty postav** | u každé postavy sada obrázků + pevný popis (stejná slova v každém zadání) | vzniknou z výchozího obrázku |
 | 6 | Katalog míst | vesnice, cesta, benzinka, pobočka v Mezné, krabice ve Velkých Němčicích… obrázek + popis | postupně |
-| 7 | Katalog rekvizit | moped prázdný i naložený, poukaz, drát, přilba pro kozu | postupně |
+| 7 | Katalog rekvizit | moped prázdný i naložený, šroubovák, drát, liána, přilba pro kozu | postupně |
 | 8 | Šablony zadání | pevná stavba zadání obrázku a pohybu | po prvních pokusech |
 | 9 | Zvuková bible | hlasy postav, slovník výslovnosti, znělka, zvuky, hlasitost | po zkoušce hlasu |
 | 10 | Pravidla z připomínek | „tohle už nikdy“, „takhle ano“ | roste |
@@ -55,7 +55,7 @@ Pořadí je důležité: nejdřív A a B, a teprve když sedí, z nich odvozovat
 - **A. Stylový snímek:** jedna hotová scéna (Baba u naloženého mopedu ve vesnici).
   Říká „takhle seriál vypadá“.
 - **B. Karta Baby:** celá postava zepředu, tříčtvrtečně, z profilu a zezadu na prázdném
-  pozadí při stejném světle; šest výrazů (úsměv s jedním zubem, vážný odborník, soucit,
+  pozadí při stejném světle; šest výrazů (nechápavý, vážný odborník, soucit,
   údiv, hrdost, klidné „druhý varianta“); ruce; Baba sedící na mopedu.
 - **C. Moped:** prázdný z boku a tříčtvrtečně; naložený z boku a zepředu (silueta je
   znak seriálu).
@@ -78,8 +78,8 @@ Semi-realistic hand-drawn animation still, graphic-novel look with clean confide
 outlines and painterly shading, warm dusty palette. A very thin, wiry Pakistani man in
 his early fifties stands proudly beside a tiny battered 50cc moped overloaded with an
 absurd tower of luggage, pots, blankets, jerrycans, ropes and a wooden door. Prominent
-hooked nose, deep smile wrinkles, lively dark eyes, sparse greying beard, bushy untidy
-moustache, a huge sincere grin showing a single front tooth. Faded beige shalwar kameez,
+hooked nose, deep wrinkles around the eyes, lively dark eyes, sparse greying beard, bushy untidy
+moustache, a sincerely puzzled, dead-serious look, one missing front tooth. Faded beige shalwar kameez,
 old brown vest with many pockets, worn leather sandals, red patterned headwrap tied at the
 back and a matching neck scarf, no goggles, no helmet, cheap digital watch, one red-handled
 screwdriver in his vest pocket.

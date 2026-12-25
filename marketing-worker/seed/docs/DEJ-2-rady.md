@@ -2,9 +2,10 @@
 
 Hrubá linka (návrh, 2026-12-23). Každý řádek je námět, ze kterého scenárista udělá
 jeden nebo víc dílů. Mezi díly jde kdykoli vložit další ze stejné řady — linka drží
-směr, ne přesné pořadí.
+směr, ne přesné pořadí. Baba **nemá cíl cesty** (majitel 2026-12-25): jede do Evropy
+a potkává různé lidi.
 
-## Řada 0 — Vesnice (5–6 dílů): proč vůbec vyjel
+## Řada 0 — Vesnice (5 dílů): proč vůbec vyjel
 
 1. **Instruktor.** Babova autoškola: pět žáků na jednom mopedu, závěrečná zkouška =
    dovézt skříň přes brod. Všichni projdou.
@@ -15,15 +16,13 @@ směr, ne přesné pořadí.
    a bezpečnost. Baba poslouchá s rostoucím soucitem.
 4. **Sto padesát koní.** Cizinec se chlubí výkonem. Baba obchází motorku, klepe na nádrž,
    nakoukne do výfuku a hledá koně. Pak se rozhodne: „Já jet Evropa. Já instruktor.“
-5. **Poukaz.** Cizinec z vděčnosti nechá dárkový poukaz. Rodinná rada ho čte jako
-   prosbu o pomoc: „Oni mají motorky za milion. A neumí jet. Musíme.“
-6. **Balíme.** „Co nebereme?“ — „Nic.“ Na moped jde dům i s dveřmi. Vesnice mává.
+5. **Balíme.** „Co nebereme?“ — „Nic.“ Na moped jde dům i s dveřmi. Vesnice mává.
    Za hodinu jsou pořád na dohled.
 
 ## Řada 1 — Cesta (12–15 dílů, libovolně rozšiřitelná)
 
-Krajina místo států: poušť, hory, moře, první evropská dálnice. Vtip je vždy
-motorkářský, ne o lidech po cestě.
+Krajina místo států: poušť, hory, moře, první evropská dálnice. Vtip vychází ze setkání
+s konkrétním člověkem a vždy má motorkářské téma; nikdy nestojí na národnosti.
 
 1. **Benzinka.** Nádrž tři litry, náklad dvě tuny. Pumpař nevěří spotřebě.
 2. **Hranice.** Celník má sepsat náklad. Dojde mu papír, pak tužka, pak směna.
@@ -44,9 +43,12 @@ motorkářský, ne o lidech po cestě.
 14. **Průsmyk.** Sto motorkářů fotí ceduli. Baba nahoru vyveze i jejich kufry.
 15. **Pavouk a liána.** Dobrodruh hodinu rovná kufry a pružnou síť. Baba uplete lano
     z liány, přiváže skříň i kozu a čeká, až bude hotový.
-16. **Kde je hranice?** Česko. Nikdo nehlídá. Baba čeká na celníka do večera.
+16. **Kde je hranice?** Uvnitř Evropy nikdo nehlídá. Baba čeká na celníka do večera.
 
-## Řada 2 — Česko (10–12 dílů): poznávání domorodců
+## Řada 2 — Evropa (bez konce): koho Baba potká
+
+Každý díl jeden člověk nebo parta a jedna věc, kterou Baba nechápe. Část dílů se hraje
+v Česku, aby se diváci poznali; pořadí ani trasa nejsou dané.
 
 1. **Bratr.** Soused se starým mopedem a šroubovákem v kapse. Rozumějí si beze slov.
 2. **Sraz.** Sto nablýskaných strojů. Největší hlouček je kolem mopedu.
@@ -58,14 +60,14 @@ motorkářský, ne o lidech po cestě.
 8. **Aprílové počasí.** Slunce, kroupy, slunce. Rodina má na každé počasí jednu deku.
 9. **Žehnání motorek.** Baba přiveze požehnat moped, kozu i náklad zvlášť.
 10. **Zazimování.** „Motorka spí půl roku? Ona nemocná?“
-11. **Mezná.** Příjezd k MotoGo24. Baba podá poukaz jako posvátnou listinu. Platí.
-12. **Motorka na jeden den.** Baba dostane moderní stroj. Zkusí naložit rodinu.
-    Verdikt: „Dobrý motorka. Teplý ruce. Ale malá.“ Zůstane, „dokud Evropa neumí“.
+11. **Kolona.** Motorkář se 150 koňmi stojí v zácpě. Baba: „Koně stojí? Oni unavený?“
+12. **Cizí motorka na zkoušku.** Nový známý mu půjčí moderní stroj. Baba zkusí naložit
+    rodinu. Verdikt: „Dobrý motorka. Teplý ruce. Ale malá.“ Vrátí ji a jede dál.
 
-## Řada 3 — U MotoGo24 (nekonečná, domovská základna)
+## Řada 3 — Půjčovna motorek (jen příležitostně, nejdřív po 10. dílu)
 
-Baba se jmenuje hlavním instruktorem nakládání. Každý díl: jeden zákazník z typů
-motorkářů + jedna věc, které se Baba diví. Půjčovna se tím předvede sama.
+Půjčovna není cíl ani domov. Baba na ni občas náhodou narazí, nebo cestou potká někoho,
+kdo má motorku půjčenou — a nechápe. Pak jede zase dál. Zásobník námětů:
 
 | Čemu se diví | Babova věta (pracovně) |
 |---|---|
@@ -80,10 +82,10 @@ motorkářů + jedna věc, které se Baba diví. Půjčovna se tím předvede sa
 | aplikace s trasami | tisíc tras v telefonu × koza, která zná cestu |
 | dětské motorky | šest dětí, jedna motorka, žádný problém |
 | půjčení samotné výbavy | „Ty si půjčíš kalhoty? A kde tvoje?“ |
-| dárkový poukaz | vysvětluje zákazníkům, že je to prosba o pomoc |
+| dárkový poukaz | „Papír místo motorky? A kam se nalije benzin?“ |
 | předplatné (až bude) | „Motorka jako noviny?“ |
 
-Stálé náměty mimo služby: první výpůjčka začátečníka · zákazník, který si veze víc
+Další náměty z půjčovny: první výpůjčka začátečníka · zákazník, který si veze víc
 výbavy než Baba nákladu · mechanik s momentovým klíčem × jeden šroubovák · „Kde máš nářadí?“ — „V kapsa.“ · Baba učí zdravit ·
 ztracený zákazník bez signálu · vracení motorky čistší, než byla půjčena.
 

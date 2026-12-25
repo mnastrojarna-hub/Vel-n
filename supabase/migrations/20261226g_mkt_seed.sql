@@ -9,8 +9,8 @@
 
 INSERT INTO public.mkt_series (slug, name, style_prompt, negative_prompt)
 VALUES ('baba-nab', 'Baba Nab',
-  'Stylized 3D animated feature-film look: caricatured proportions with large noses and big expressive eyes, realistic fabric, metal and dust textures, soft warm lighting, warm dusty colour palette, high detail. Vertical 9:16 framing.',
-  'text, captions, subtitles, logos, watermarks, brand names, photorealistic humans, extra limbs, deformed hands, changing outfits, flicker')
+  'Stylized 3D animated feature-film look: caricatured proportions with large noses and big expressive eyes, realistic fabric, metal and dust textures, soft warm lighting, warm dusty colour palette, high detail. Vertical 9:16 framing. Deadpan comedy: every character plays the scene completely straight and serious, as an ordinary problem; nobody laughs, grins, smirks or winks at the camera.',
+  'text, captions, subtitles, logos, watermarks, brand names, photorealistic humans, extra limbs, deformed hands, changing outfits, flicker, laughing, grinning, smirking')
 ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO public.mkt_assets (series_id, kind, key, name, prompt, notes, images, sort)
@@ -18,11 +18,11 @@ SELECT s.id, v.kind, v.key, v.name, v.prompt, v.notes, v.images::jsonb, v.sort
   FROM public.mkt_series s
  CROSS JOIN (VALUES
   ('character', 'baba', 'Baba Nab', 10,
-   'Baba Nab: a very thin, wiry Pakistani man in his early fifties with a long hooked nose, big ears, deep smile wrinkles, lively dark eyes, a bushy dark moustache, a short greying beard and one missing front tooth. Red patterned cloth headwrap tied in a knot at the back, dark messy hair sticking out from under it; he never wears goggles, glasses, a helmet or gloves. Beige shalwar kameez with rolled-up sleeves and cuffed trousers, worn brown multi-pocket vest with a single red-handled screwdriver in the chest pocket (his only tool, never a wrench), red patterned scarf around the neck, black digital watch on the left wrist, brown leather sandals. Default expression: sincerely puzzled and a little worried, raised eyebrows, wide eyes, head tilted, as if he cannot understand what people are doing; good-natured, never angry. He breaks into a big warm grin only when he has a solution.',
-   'Hlavní postava. Na hlavě šátek, nikdy brýle, přilba ani rukavice. Jediné nářadí je šroubovák s červenou rukojetí. Kladný zmatený hrdina: základní výraz je nechápavý, rozzáří se, až když má řešení.',
+   'Baba Nab: a very thin, wiry Pakistani man in his early fifties with a long hooked nose, big ears, deep wrinkles around the eyes, lively dark eyes, a bushy dark moustache, a short greying beard and one missing front tooth. Red patterned cloth headwrap tied in a knot at the back, dark messy hair sticking out from under it; he never wears goggles, glasses, a helmet or gloves. Beige shalwar kameez with rolled-up sleeves and cuffed trousers, worn brown multi-pocket vest with a single red-handled screwdriver in the chest pocket (his only tool, never a wrench), red patterned scarf around the neck, black digital watch on the left wrist, brown leather sandals. Default expression: sincerely puzzled and a little worried, raised eyebrows, wide eyes, head tilted, as if he cannot understand what people are doing; good-natured and dead serious, never angry, never laughing.',
+   'Hlavní postava. Na hlavě šátek, nikdy brýle, přilba ani rukavice. Jediné nářadí je šroubovák s červenou rukojetí. Kladný zmatený hrdina: základní výraz je nechápavý. Vše říká s vážnou tváří, nikdy se nesměje.',
    '[{"path":"reference/10b-baba-karta-satek-bez-bryli.png","label":"karta se čtyřmi pohledy (šátek, bez brýlí)","primary":true}]'),
   ('character', 'rany', 'Rány (manželka)', 20,
-   'Rany: a very large, round, cheerful Pakistani woman in her forties with a round face, a small beauty mark on her cheek and dark wavy hair under a magenta headscarf with orange flowers and an orange patterned border. Matching magenta floral kameez with an orange border, magenta shalwar trousers, gold hoop earrings, thin gold bangles on both wrists, brown leather sandals.',
+   'Rany: a very large, round, calm Pakistani woman in her forties with a round face, a small beauty mark on her cheek and dark wavy hair under a magenta headscarf with orange flowers and an orange patterned border. Matching magenta floral kameez with an orange border, magenta shalwar trousers, gold hoop earrings, thin gold bangles on both wrists, brown leather sandals.',
    'Když Baba zakleje, uštědří mu rány.',
    '[{"path":"reference/11-rany-karta.png","label":"karta","primary":true}]'),
   ('prop', 'moped', 'Moped', 30,
@@ -34,11 +34,11 @@ SELECT s.id, v.kind, v.key, v.name, v.prompt, v.notes, v.images::jsonb, v.sort
    'Jméno zatím není. Návrh role: tlumočnice — jediná, kdo rozumí cizincům.',
    '[{"path":"reference/13-dite-dcera-karta.png","label":"karta","primary":true}]'),
   ('character', 'syn_vesta', 'Syn s vestou', 50,
-   'The eldest son: a thin boy of about twelve with messy dark hair and one big curled cowlick, a wide confident grin, a patched blue-grey sleeveless work vest with pockets over a beige shirt with rolled sleeves, brown trousers with a torn knee rolled at the ankles and brown sandals. A small copy of his father.',
+   'The eldest son: a thin boy of about twelve with messy dark hair and one big curled cowlick, a confident serious look, a patched blue-grey sleeveless work vest with pockets over a beige shirt with rolled sleeves, brown trousers with a torn knee rolled at the ankles and brown sandals. A small copy of his father.',
    'Jméno zatím není. Návrh role: malý mechanik.',
    '[{"path":"reference/14-dite-syn-vesta-karta.png","label":"karta","primary":true}]'),
   ('character', 'syn_prak', 'Syn s prakem', 60,
-   'The slingshot son: a lanky boy of about thirteen with wild dark hair swept up, thick eyebrows, freckles and a mischievous grin with a gap between the front teeth, wearing a brown striped open vest over a beige shirt, loose beige trousers and brown sandals. He always carries a wooden slingshot.',
+   'The slingshot son: a lanky boy of about thirteen with wild dark hair swept up, thick eyebrows, freckles, a gap between the front teeth and a focused serious look, wearing a brown striped open vest over a beige shirt, loose beige trousers and brown sandals. He always carries a wooden slingshot.',
    'Jméno zatím není. Návrh role: rošťák. Zatím jen jeden pohled — chybí karta ze čtyř stran.',
    '[{"path":"reference/15-dite-syn-prak.png","label":"jeden pohled","primary":true}]'),
   ('character', 'syn_zeleny', 'Syn v zelené košili', 70,
@@ -46,7 +46,7 @@ SELECT s.id, v.kind, v.key, v.name, v.prompt, v.notes, v.images::jsonb, v.sort
    'Jméno zatím není. Návrh role: účetní — všechno počítá.',
    '[{"path":"reference/16-dite-syn-zelena-kosile-karta.png","label":"karta","primary":true}]'),
   ('character', 'syn_brasna', 'Syn s brašnou', 80,
-   'The laughing son: a thin, lively boy of about nine with dark curly hair, freckles and a huge laughing grin with a gap tooth, wearing a faded orange t-shirt, dark brown shorts rolled at the knee, a canvas shoulder satchel with red stripes worn across the body and brown sandals.',
+   'The satchel son: a thin, lively boy of about nine with dark curly hair, freckles, a gap tooth and an earnest serious look, wearing a faded orange t-shirt, dark brown shorts rolled at the knee, a canvas shoulder satchel with red stripes worn across the body and brown sandals.',
    'Jméno zatím není. Návrh role: obchodník — všechno vymění.',
    '[{"path":"reference/17-dite-syn-brasna-karta.png","label":"karta","primary":true}]'),
   ('character', 'nejmladsi', 'Nejmladší syn', 90,

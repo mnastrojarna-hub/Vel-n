@@ -50,7 +50,7 @@ async function writeScript(job, settings, redo) {
   const check = async (s) => {
     const r = await askJson({
       model: studio.model_checker, effort: 'medium', system, schema: CHECK_SCHEMA, maxTokens: 16000,
-      user: `${history}\n\n${task}\n\nZkontroluj tento scénář jako dramaturg, který hlídá předlohy: mluví postavy tak, jak mají? Neodporuje něco tomu, co se už stalo? Drží délka záběrů a celého dílu? Mluví v každém záběru nejvýš jedna postava? Odpovídají klíče postav obsazení? Je dodrženo pravidlo o značce a hranice humoru? Funguje pointa?\n„block“ dej jen výhradě, kvůli které by díl neměl jít do výroby; ostatní jsou „warn“. „shot“ je pořadí záběru od 1, nebo 0 pro celý díl.\n\nScénář:\n${JSON.stringify(s)}`,
+      user: `${history}\n\n${task}\n\nZkontroluj tento scénář jako dramaturg, který hlídá předlohy: mluví postavy tak, jak mají? Neodporuje něco tomu, co se už stalo? Drží délka záběrů a celého dílu? Mluví v každém záběru nejvýš jedna postava? Odpovídají klíče postav obsazení? Je dodrženo pravidlo o značce a hranice humoru? Funguje pointa? Hrají všichni s vážnou tváří — nesměje se někdo vtipu, nevysvětluje ho a neplyne humor jen z hlášky místo ze situace?\n„block“ dej jen výhradě, kvůli které by díl neměl jít do výroby; ostatní jsou „warn“. „shot“ je pořadí záběru od 1, nebo 0 pro celý díl.\n\nScénář:\n${JSON.stringify(s)}`,
     })
     usd += r.usd
     return r.data

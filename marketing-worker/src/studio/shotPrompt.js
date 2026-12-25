@@ -21,7 +21,7 @@ export function buildShotPrompt(shot, assets, series) {
   return [
     text,
     looks.length ? `Fixed appearance (must match in every shot):\n${looks.join('\n')}` : '',
-    refs.size ? 'Reference images may be model sheets showing one subject from several angles; show each subject only once.' : '',
+    refs.size ? 'Reference images may be model sheets showing one subject from several angles; show each subject only once. Take identity, outfit and proportions from them, not the facial expression.' : '',
     `${series.style_prompt || ''}${series.negative_prompt ? ` Avoid: ${series.negative_prompt}` : ''}`.trim(),
   ].filter(Boolean).join('\n\n')
 }

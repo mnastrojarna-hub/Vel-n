@@ -33,7 +33,7 @@ warm dusty colour palette, high detail, no text, no logos.
 
 - červený vzorovaný šátek uvázaný na hlavě s uzlem vzadu, zpod něj tmavé rozcuchané vlasy;
 - velký zahnutý nos, hustý černý knír, krátké prošedivělé vousy, vrásky od smíchu;
-- základní výraz nechápavý až ustaraný; široký úsměv s mezerou mezi zuby jen když má řešení;
+- výraz nechápavý až ustaraný, vždy vážný (nikdy smích); mezera mezi zuby;
 - hnědá vesta s kapsami, v kapse jediné nářadí — šroubovák s červenou rukojetí, nikdy klíč;
 - béžový shalwar kameez s vyhrnutými rukávy a ohrnutými nohavicemi;
 - červený vzorovaný šátek kolem krku, hnědé kožené sandály, černé digitální hodinky
@@ -98,3 +98,6 @@ ve Velínu ke každé postavě i samostatný výřez zepředu.
 
 Výraz na kartě `10b` (nechápavý, ustaraný, ruka u hlavy) je podle majitele správně
 (2026-12-25) — je to základní výraz postavy, nepředělávat na veselý.
+
+Děti na kartách 14, 15 a 17 se zubí. V seriálu se nikdo vtipu nesměje, proto zadání záběru bere
+z karet jen podobu, ne výraz. Kdyby se smály i ve videu, nahrát jejich karty s vážným výrazem.

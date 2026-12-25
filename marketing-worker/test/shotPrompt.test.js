@@ -13,6 +13,7 @@ test('zadání záběru obsahuje popis podoby jen toho, co je v záběru', () =>
   const p = buildShotPrompt({ prompt: '@baba fixes the engine in @vesnice', characters: ['baba', 'baba'], location_key: 'vesnice' }, assets, series)
   assert.match(p, /@baba: Baba: headwrap, no goggles, one screwdriver\./)
   assert.match(p, /\nvesnice: A dusty village\./)
+  assert.match(p, /not the facial expression/)
   assert.doesNotMatch(p, /@vesnice|magenta/)          // místo bez obrázku nesmí mít odkaz na obrázek
   assert.equal(p.split('headwrap').length, 2)          // popis jen jednou
   assert.match(p, /3D film look\. Avoid: text$/)

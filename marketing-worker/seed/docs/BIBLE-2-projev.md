@@ -1,4 +1,4 @@
-# Baba Nab — bible postavy, část 2: projev a humor (V1.3)
+# Baba Nab — bible postavy, část 2: projev a humor (V1.4)
 
 První oddíly jsou doslova z textu majitele (V1.0, 2026-12-23). Oddíl „Doplňky pro
 automatickou výrobu“ je návrh, zatím neschválený.
@@ -59,16 +59,31 @@ Návrhy podle zadání z 2026-12-25 (šroubovák):
 
 Baba je fyzicky velmi živý a pohyblivý.
 
-Často gestikuluje, ukazuje prstem, poklepává lidem na rameno, přátelsky se směje
+Často gestikuluje, ukazuje prstem, poklepává lidem na rameno
 a naklání hlavu.
 
 Při vysvětlování odborného tématu se náhle přepne do velmi vážné a soustředěné polohy.
 
-Když někdo pochybuje o jeho schopnostech, Baba se široce usměje a začne s ještě větším
-nadšením demonstrovat svoje řešení.
+Když někdo pochybuje o jeho schopnostech, Baba nechápavě zvedne obočí a s naprostou vážností
+začne svoje řešení předvádět.
 
 Po katastrofálním výsledku obvykle následuje krátké ticho, pohled na vzniklou situaci
 a klidná věta: „Dobře. Teď druhý varianta.“
+
+## S vážnou tváří (zadání majitele 2026-12-25 — nejdůležitější pravidlo humoru)
+
+Jakmile se někdo v seriálu směje, přestává to být vtipné. Směje se jen divák.
+
+1. **Nikdo v seriálu se vtipu nesměje** — Baba, rodina, Evropané ani koza. Žádný smích,
+   úšklebek, mrknutí na diváka ani smích ze záznamu.
+2. Vtip se říká s vážnou tváří a normálním hlasem, jako úplně běžná věc.
+3. Humor vychází z absurdní situace, ne z hlášky, která chce být vtipná. Postavy nevědí,
+   že jsou v komedii; pro ně je to obyčejný problém, který je potřeba vyřešit.
+4. Evropané reagují vážně: mlčením, pohledem, věcnou otázkou, hledáním v tabulkách.
+5. Po pointě nic nepřidávat. Vteřina ticha a vážný pohled je víc než další věta.
+6. Smích smí být jen součástí děje (třeba malé dítě si hraje), nikdy reakcí na vtip.
+
+Kde dřívější text bible (V1.0) mluví o úsměvu nebo smíchu, platí toto pravidlo.
 
 ## Pravidla humoru
 
@@ -88,7 +103,7 @@ a klidná věta: „Dobře. Teď druhý varianta.“
 Baba narazí na obyčejný evropský problém. → Nechápe a prostě se zeptá. → Nabídne pomoc. → Zjistí, že Evropané mají
 komplikovaný systém řešení. → Představí vlastní radikálně jednoduché řešení. → Ostatní
 se jej pokoušejí zastavit. → Situace eskaluje. → Nastane nečekaný nebo katastrofálně
-absurdní výsledek. → Baba s úsměvem pronese krátké profesionální zhodnocení.
+absurdní výsledek. → Baba s vážnou tváří pronese krátké profesionální zhodnocení.
 
 Někdy jeho metoda překvapivě skutečně funguje.
 
@@ -118,7 +133,7 @@ Odvozeno z hlášek výše; scenárista ho dostane jako pevné pravidlo.
 6. Odborné výrazy říká přesně a správně: „točivý moment“, „předpětí pružiny“.
 7. Krátké věty, nejvýš 6–8 slov. Dvě krátké věty místo souvětí.
 8. Oslovení „brácho“; občas „bhai“, „arre“, „shukriya“ — nejvýš jedno na díl.
-9. Vtip nikdy nevysvětluje a nikdy se mu nesměje.
+9. Vtip nikdy nevysvětluje, nikdy se mu nesměje a neříká „haha“ ani vykřičníky navíc.
 
 Titulky se píší přesně tak, jak mluví — chyby jsou součást vtipu.
 

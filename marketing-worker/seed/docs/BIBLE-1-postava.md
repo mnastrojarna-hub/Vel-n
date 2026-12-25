@@ -59,12 +59,12 @@ Charakteristické znaky:
 - Řídké, nepravidelné vousy s šedinami.
 - Výrazný, lehce neupravený knír.
 - Chybějící přední zuby, ideálně jeden výrazný zbývající zub.
-- Velký, nakažlivý a naprosto upřímný úsměv.
 - Šlachovité ruce zkušeného mechanika.
 - Opálená pokožka a lehce zaprášený vzhled.
 - Výrazná mimika, časté zvedání obočí a naklánění hlavy.
 - **Základní výraz je nechápavý až ustaraný:** zdvižené obočí, vytřeštěné oči, ruka
-  u hlavy (viz karta postavy). Široký úsměv přijde, až když má řešení.
+  u hlavy (viz karta postavy). Baba se nesměje, ani když má řešení
+  (`BIBLE-2-projev.md`, „S vážnou tváří“).
 
 Baba nesmí působit jako umělá karikatura. Má vypadat jako skutečný člověk zachycený
 dokumentární kamerou.
@@ -127,7 +127,8 @@ Proto se rozhodne jet do Evropy a stát se tam instruktorem. Podle něj Evropan�
   kam ty koně dávají.
 
 Jak se to hraje: **nejdřív nechápe** (podívá se, zvedne obočí, zeptá se na úplně prostou
-věc) → **je mu jich líto** → **pomůže po svém** a u toho se rozzáří. Zmatek je vždy dobrosrdečný,
+věc) → **je mu jich líto** → **pomůže po svém**, soustředěně a s naprostou vážností.
+Pozitivní je tím, co dělá a říká, ne úsměvem. Zmatek je vždy dobrosrdečný,
 nikdy zloba ani výsměch. Diváka má napadnout: „No jo, proč to vlastně děláme?“
 
 ## Jeden šroubovák (zadání majitele 2026-12-25)
