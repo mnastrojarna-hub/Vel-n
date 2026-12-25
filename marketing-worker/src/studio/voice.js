@@ -12,6 +12,13 @@ const ROLES = {
 }
 // od nejbližšího přízvuku k nejvzdálenějšímu
 const SEARCHES = [{ accent: 'pakistani' }, { search: 'pakistani' }, { language: 'ur' }, { accent: 'punjabi' }, { language: 'pa' }, { accent: 'indian' }, { language: 'hi' }]
+// Klíč bez práva „Voices“ hledat nesmí — pak se vybírá z těchto hlasů knihovny (veřejná stránka
+// elevenlabs.io/text-to-speech/pakistani-accent, 12/2026; paňdžábština = nejrozšířenější jazyk Pákistánu).
+const PICKED = {
+  male: [['HkrBPy9A2svfb9tZ9YaL', 'Sufi'], ['EQyuUD4RSoXnvNrRCvfZ', 'Maal Singh'], ['fBXc7vfuym7wUXyB57Eo', 'Jaskirat'], ['1PuVf16QHAMH3JccjqB0', 'Raqib'], ['or7B7ER8jJv0zLEHTMQu', 'Mitul']],
+  female: [['vT0wMbLG5dssaBsksrb6', 'Noor']],
+}
+const picked = (role, tried) => PICKED[role.gender].filter(([id]) => !tried.includes(id)).map(([voice_id, name]) => ({ voice_id, name, accent: 'paňdžábský' }))
 const base = () => env('ELEVENLABS_BASE_URL') || 'https://api.elevenlabs.io'
 const key = () => ({ 'xi-api-key': env('ELEVENLABS_API_KEY') })
 const denied = (r) => r.status === 401 || r.status === 403
@@ -40,7 +47,11 @@ async function candidates(role, tried) {
   for (const [tier, q] of SEARCHES.entries()) {
     const p = new URLSearchParams({ ...q, gender: role.gender, page_size: '60', sort: 'usage_character_count_1y', include_custom_rates: 'false', include_live_moderated: 'false' })
     const r = await http(`${base()}/v1/shared-voices?${p}`, { headers: key() })
-    if (denied(r)) throw new UserError(`ElevenLabs nedovolil hledat hlasy (${reason(r)}). U klíče na elevenlabs.io → Developers → API Keys zapni oprávnění „Voices“ (čtení i zápis) a „Text to Speech“, nebo vypni „Restrict Key“.`)
+    if (denied(r)) {
+      const list = picked(role, tried)
+      if (list.length) { console.log('  klíč nesmí hledat hlasy — vybírá se z připraveného seznamu'); return list }
+      throw new UserError(`ElevenLabs nedovolil hledat hlasy (${reason(r)}). U klíče na elevenlabs.io → Developers → API Keys zapni oprávnění „Voices“ (čtení i zápis) a „Text to Speech“, nebo vypni „Restrict Key“.`)
+    }
     for (const v of r.ok ? r.data.voices || [] : []) {
       if (found.has(v.voice_id) || tried.includes(v.voice_id) || v.live_moderation_enabled || Number(v.rate ?? 1) > 1) continue
       if (v.gender && String(v.gender).toLowerCase() !== role.gender) continue
@@ -53,6 +64,7 @@ async function candidates(role, tried) {
 
 /** Přidat hlas z knihovny do účtu (bez toho nemusí jít použít natrvalo). Vrací id, nebo null. */
 async function addToAccount(v, name) {
+  if (!v.public_owner_id) return null
   const r = await http(`${base()}/v1/voices/add/${encodeURIComponent(v.public_owner_id)}/${encodeURIComponent(v.voice_id)}`, {
     method: 'POST', headers: { ...key(), 'Content-Type': 'application/json' }, body: JSON.stringify({ new_name: `${name} — ${v.name}`.slice(0, 90) }) })
   return r.ok ? r.data.voice_id || v.voice_id : null
