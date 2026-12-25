@@ -39,12 +39,27 @@ async function runJob(job, settings) {
   }
 }
 
+async function runSeedOnly(settings) {
+  const q = must(await sb.from('mkt_jobs').select('*').eq('kind', 'seed').eq('status', 'queued').order('created_at').limit(1), 'fronta')
+  if (!q?.length) return 0
+  const now = new Date().toISOString()
+  const mine = must(await sb.from('mkt_jobs').update({ status: 'running', attempts: q[0].attempts + 1, locked_at: now, locked_by: WORKER, started_at: now })
+    .eq('id', q[0].id).eq('status', 'queued').select('*'), 'převzetí úlohy')
+  if (!mine?.length) return 0
+  await runJob(mine[0], settings)
+  return 1
+}
+
 async function main() {
   if (!env('SUPABASE_SERVICE_ROLE_KEY')) return console.log('Chybí SUPABASE_SERVICE_ROLE_KEY — pracovník nemá přístup do databáze, končím.')
   const first = await loadSettings()
   if (!first.settings) return console.log(first.missing ? 'Databázová část Marketingu ještě není nasazená — končím.' : `Databáze: ${first.error?.message}`)
   await saveSetting('worker_status', { at: new Date().toISOString(), run: WORKER, secrets: presentSecrets() })
-  if (first.settings.master?.enabled !== true) return console.log('Hlavní vypínač Marketingu je vypnutý — končím.')
+  if (first.settings.master?.enabled !== true) {
+    // i při vypnutém Marketingu jde načíst výchozí předlohy (nic nestojí, nic nezveřejňuje)
+    const n = await runSeedOnly(first.settings)
+    return console.log(n ? 'Marketing je vypnutý — načteny jen výchozí předlohy.' : 'Hlavní vypínač Marketingu je vypnutý — končím.')
+  }
 
   let done = 0
   while (Date.now() - started < MAX_MS) {

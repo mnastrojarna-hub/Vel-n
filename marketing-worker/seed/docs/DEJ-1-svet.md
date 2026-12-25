@@ -1,4 +1,4 @@
-# Baba Nab — dějová linka, část 1: svět, obsazení, motor epizod
+# Baba Babu — dějová linka, část 1: svět, obsazení, motor epizod
 
 Návrh k doladění s majitelem (2026-12-23). Fáze a náměty dílů: `DEJ-2-rady.md`.
 Postava: `BIBLE-1-postava.md`, `BIBLE-2-projev.md`.
@@ -31,7 +31,7 @@ představení → zápletka → vrtá mu to hlavou → cesta → Evropa → usad
 
 | Postava | Jedna věta | K čemu slouží |
 |---|---|---|
-| **Baba Nab** | hubený vysokohorský pastevec, jistý si vším, chce naučit Evropany jezdit | hrdina |
+| **Baba Babu** | hubený vysokohorský pastevec, jistý si vším, chce naučit Evropany jezdit | hrdina |
 | **Moped** (jméno zatím není; „Begum“ majitel zvažuje) | 50 cm³, uveze vše, má náladu | druhá hlavní postava; silueta naloženého mopedu je znak seriálu |
 | **Manželka Rány** (rozhodl majitel; z „Rání“ = královna, psáno Rány kvůli slovní hříčce) | mohutná, klidná, jediná, koho Baba poslouchá; když Baba zakleje, uštědří mu rány | skutečná hlava výpravy: pokladna, navigace, zvedák při výměně kola, protiváha v zatáčce |
 | **Šest dětí** | každé má jednu vlastnost | viz níže |

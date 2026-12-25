@@ -2,7 +2,7 @@
 
 ## Postava a děj
 
-Postava je **Baba Nab** — bible od majitele: `marketing-worker/seed/docs/BIBLE-1-postava.md`, `marketing-worker/seed/docs/BIBLE-2-projev.md`.
+Postava je **Baba Babu** — bible od majitele: `marketing-worker/seed/docs/BIBLE-1-postava.md`, `marketing-worker/seed/docs/BIBLE-2-projev.md`.
 Dějová linka, obsazení a náměty dílů: `marketing-worker/seed/docs/DEJ-1-svet.md`, `marketing-worker/seed/docs/DEJ-2-rady.md`.
 
 Vždy motorkářské téma. Baba je hrdina, který jede Evropě pomoci; vtip míří na evropské

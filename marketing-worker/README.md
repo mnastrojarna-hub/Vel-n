@@ -1,6 +1,6 @@
 # Marketing — pracovník a přístupy
 
-Sekce Velínu **Marketing**: videa seriálu Baba Nab (scénář → schválení → výroba → schválení → zveřejnění),
+Sekce Velínu **Marketing**: videa seriálu Baba Babu (scénář → schválení → výroba → schválení → zveřejnění),
 příspěvky na Instagram / Facebook / YouTube, správce kampaní (Google Ads, Sklik) a denní měření.
 
 | Část | Kde | Co dělá |
@@ -30,7 +30,7 @@ Místo servisního účtu jde Google Ads připojit trojicí `GOOGLE_ADS_CLIENT_I
 ### B) Supabase → Edge Functions → Secrets
 | Secret | K čemu | Kde ho vzít |
 |---|---|---|
-| `MKT_GITHUB_TOKEN` — **nepovinné** | okamžitý start; bez něj se pracovník spouští sám 2× za hodinu (hned jde spustit v Actions → „Marketing — pracovník“ → Run workflow) | GitHub → Settings → Developer settings → Fine-grained tokens: jen repozitář Vel-n, oprávnění **Actions: Read and write** |
+| `MKT_GITHUB_TOKEN` | tlačítka ve Velínu spustí práci hned; bez něj se čeká na plán GitHubu (2× za hodinu, ale se zpožděním i hodin; ručně jde spustit v Actions → „Marketing — pracovník“ → Run workflow) | GitHub → Settings → Developer settings → Fine-grained tokens: jen repozitář Vel-n, oprávnění **Actions: Read and write** |
 | `MKT_META_TOKEN` | Instagram + Facebook | Meta Business Suite → Uživatelé systému → token s oprávněními `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`; uživateli přiřadit stránku i Instagram |
 | `MKT_YT_CLIENT_ID`, `MKT_YT_CLIENT_SECRET`, `MKT_YT_REFRESH_TOKEN` | YouTube | Google Cloud → YouTube Data API v3 → OAuth klient; přihlášení s rozsahy `youtube.upload` a `youtube.readonly`; obrazovka souhlasu musí být „In production“, jinak token po 7 dnech vyprší |
 

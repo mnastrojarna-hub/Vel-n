@@ -1,4 +1,4 @@
-# Baba Nab — bible postavy, část 1: kdo je (V1.5)
+# Baba Babu — bible postavy, část 1: kdo je (V1.5)
 
 Zdroj: text majitele „BABA NAB – CHARACTER BIBLE V1.0“ z 2026-12-23, převzatý doslova.
 Úpravy podle zadání majitele z téhož dne:
@@ -14,7 +14,7 @@ Pokračování (hlas, hlášky, pravidla humoru): `BIBLE-2-projev.md`.
 
 ## Základní koncept
 
-Baba Nab je hlavní postavou absurdního satirického sitcomu založeného na střetu dvou
+Baba Babu je hlavní postavou absurdního satirického sitcomu založeného na střetu dvou
 naprosto odlišných světů – Babova improvizovaného, jednoduchého a praktického způsobu
 života a moderní, regulované, technologicky vyspělé evropské společnosti.
 
@@ -30,7 +30,7 @@ Vždy s motocyklovou tématikou — jsme motopůjčovna a mají se u toho bavit 
 
 ## Identita postavy
 
-- Jméno: Baba Nab
+- Jméno: **Baba Babu** (majitel 2026-12-25; ve V1.0 se jmenoval jinak, staré jméno se nepoužívá)
 - Věk: přibližně 48–55 let
 - Původ: venkovská oblast Pákistánu, fiktivní vesnice
 - Povolání: **obyčejný vysokohorský pastevec s mopedem** (majitel 2026-12-25; ve V1.0 byl

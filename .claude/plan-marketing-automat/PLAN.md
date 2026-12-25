@@ -5,7 +5,7 @@
 Stav 2026-12-23: **jen návrh z brainstormingu, nic není postaveno ani schváleno.**
 Další soubory: `1-studio.md` (seriál a sociální sítě), `2-spravce-kampani.md`,
 `3-mereni.md` (jak poznat, co opravdu vydělává), `RESEARCH.md` (zadání pro rešerši),
-`marketing-worker/seed/docs/BIBLE-1-postava.md` + `marketing-worker/seed/docs/BIBLE-2-projev.md` (postava Baba Nab od majitele),
+`marketing-worker/seed/docs/BIBLE-1-postava.md` + `marketing-worker/seed/docs/BIBLE-2-projev.md` (postava Baba Babu od majitele),
 `marketing-worker/seed/docs/DEJ-1-svet.md` + `marketing-worker/seed/docs/DEJ-2-rady.md` (dějová linka a náměty dílů),
 `4-predlohy.md` (role a dlouhodobé předlohy, výchozí obrázky, nástroje),
 `5-proveditelnost.md` (jde to postavit, rozhodující zkoušky, rizika),
@@ -13,7 +13,7 @@ Další soubory: `1-studio.md` (seriál a sociální sítě), `2-spravce-kampani
 
 ## Zadání majitele (shrnutí)
 
-- **A) Studio.** Sitcom se stálou postavou **Baba Nab** — hubený vysokohorský pastevec
+- **A) Studio.** Sitcom se stálou postavou **Baba Babu** — hubený vysokohorský pastevec
   z Pákistánu, který na přeloženém mopedu 50 cm³ jede Evropě „pomoci“. Nemá cíl, cestou potkává různé lidi.
   Systém vymýšlí epizody, vyrábí videa (obraz, český hlas, titulky), majitel ve Velínu
   schvaluje / vrací s komentářem (psaným nebo diktovaným) / nastavuje datum. Publikace
@@ -79,7 +79,7 @@ dosavadní správci. Sezóna začíná zhruba v dubnu → fáze 0–1 v lednu, 2
 ## Co musí rozhodnout nebo zařídit majitel
 
 Rozhodnutí (stav po odpovědích majitele 2026-12-23):
-1. **Seriál — rozhodnuto:** kreslený, „realisticky kreslený“; postava Baba Nab;
+1. **Seriál — rozhodnuto:** kreslený, „realisticky kreslený“; postava Baba Babu;
    humor bez mantinelů, jen bez rasismu (`marketing-worker/seed/docs/BIBLE-2-projev.md`); manželka se jmenuje Rány.
    Zbývá: jméno mopedu a dětí.
 2. **Nástroje — rozhodnuto:** video Kling AI (záloha Google Flow), hlas ElevenLabs,

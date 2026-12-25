@@ -3,8 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { isSuperadmin } from '../lib/velinSections'
 import { useMarketingState } from './marketing/mktProbe'
-import { loadSettings } from './marketing/mktApi'
-import { Notice, Spinner } from './marketing/mktUi'
+import { loadSettings, saveSetting } from './marketing/mktApi'
+import { Notice, Spinner, errText } from './marketing/mktUi'
 import MktOverview from './marketing/MktOverview'
 import MktVideos from './marketing/MktVideos'
 import MktPosts from './marketing/MktPosts'
@@ -51,6 +51,13 @@ export default function Marketing({ admin }) {
     return () => { clearTimeout(t); clearInterval(poll); document.removeEventListener('visibilitychange', onVis); supabase.removeChannel(ch) }
   }, [mkt.available])
 
+  const [turning, setTurning] = useState(false)
+  const turnOn = async () => {
+    if (turning || !window.confirm('Zapnout Marketing? Začne se denně počítat měření a podle nastavení i vyhodnocovat kampaně. Videa se vyrábějí jen z dílů, které zadáte, a zveřejní se jen to, co schválíte a naplánujete.')) return
+    setTurning(true); const r = await saveSetting('master', { ...settings.master, enabled: true }); setTurning(false)
+    if (r.ok) reload(); else window.alert(errText(r))
+  }
+
   const go = (t, extra) => {
     setTab(t)
     const p = new URLSearchParams(params); p.set('tab', t)
@@ -69,8 +76,10 @@ export default function Marketing({ admin }) {
   return (
     <div>
       {!ctx.masterOn && tab !== 'Nastavení' && (
-        <div className="mb-4"><Notice>Marketing je <b>vypnutý</b> — nic se samo nevyrábí, nezveřejňuje ani nevyhodnocuje. Zapíná se hlavním vypínačem v záložce{' '}
-          <button onClick={() => go('Nastavení')} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Nastavení</button>.</Notice></div>
+        <div className="mb-4"><Notice>Marketing je <b>vypnutý</b> — nepíšou se scénáře, nic se nevyrábí, nezveřejňuje ani nevyhodnocuje.{' '}
+          {ctx.superadmin
+            ? <button onClick={turnOn} disabled={turning} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zapnout teď</button>
+            : 'Zapnout ho může jen majitel v záložce Nastavení.'}</Notice></div>
       )}
       <div className="flex gap-1.5 mb-5 flex-wrap">
         {TABS.map(t => (

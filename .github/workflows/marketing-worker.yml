@@ -77,8 +77,9 @@ jobs:
           api -X POST -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates,return=minimal" \
             "$SUPABASE_URL/rest/v1/mkt_settings?on_conflict=key" -d "$status" >/dev/null || true
           if [ "${CHECK_ONLY:-}" = "true" ]; then echo "Jen kontrola přístupů — hotovo."; exit 0; fi
-          if ! echo "$master" | grep -q '"enabled" *: *true'; then echo "Hlavní vypínač Marketingu je vypnutý — končím."; exit 0; fi
-          queued=$(api "$SUPABASE_URL/rest/v1/mkt_jobs?status=eq.queued&select=kind&limit=50" || echo '[]')
+          only=""   # při vypnutém Marketingu se smí jen načíst výchozí předlohy (úloha seed)
+          if ! echo "$master" | grep -q '"enabled" *: *true'; then only="&kind=eq.seed"; echo "Hlavní vypínač Marketingu je vypnutý — smí jen načtení předloh."; fi
+          queued=$(api "$SUPABASE_URL/rest/v1/mkt_jobs?status=eq.queued&select=kind&limit=50$only" || echo '[]')
           if [ "$queued" = "[]" ] || [ -z "$queued" ]; then echo "Fronta je prázdná — končím."; exit 0; fi
           echo "run=true" >> "$GITHUB_OUTPUT"
           if echo "$queued" | grep -qE '"(produce|reshoot)"'; then echo "video=true" >> "$GITHUB_OUTPUT"; fi

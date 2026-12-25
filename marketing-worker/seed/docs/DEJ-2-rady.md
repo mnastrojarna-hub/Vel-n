@@ -1,4 +1,4 @@
-# Baba Nab — dějová linka, část 2: fáze a náměty dílů
+# Baba Babu — dějová linka, část 2: fáze a náměty dílů
 
 Oblouk určil majitel 2026-12-25; jednotlivé náměty jsou návrh. Každý řádek je námět,
 ze kterého scenárista udělá jeden nebo víc dílů.
@@ -133,7 +133,7 @@ ztracený zákazník bez signálu · vracení motorky čistší, než byla půj�
 
 Teprve když v Evropě zdomácní, může si něco založit.
 
-- **Baba Nab moto akademie — možné vyvrcholení (majitel 2026-12-25).** Z učení po cestě
+- **Baba Babu moto akademie — možné vyvrcholení (majitel 2026-12-25).** Z učení po cestě
   nakonec vznikne v Evropě opravdová autoškola. Baba nechápe, proč k ní potřebuje povolení,
   učebnu a sám řidičák. Lekce 1: provaz. Lekce 2: víc provazu. Žáci jsou typy
   motorkářů; každý něco naučí i Babu.

@@ -51,7 +51,7 @@ async function startUpload(s: Settings, p: Post, token: string, size: number): P
   const privacy = ['public', 'unlisted', 'private'].includes(String(cfg.privacy)) ? String(cfg.privacy) : 'public'
   const meta = {
     snippet: {
-      title: clean(p.title || 'Baba Nab').slice(0, 100),
+      title: clean(p.title || 'Baba Babu').slice(0, 100),
       description: clean(p.caption).slice(0, 5000),
       categoryId: String(cfg.category_id || '2'),
       defaultLanguage: 'cs',

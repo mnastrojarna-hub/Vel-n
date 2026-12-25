@@ -11,6 +11,7 @@ export default function MktAssetCard({ asset: a, onSaved }) {
   const [f, setF] = useState(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
+  const [lost, setLost] = useState({})   // obrázky, jejichž soubor v úložišti (zatím) není
   const imgs = a.images || []
   const primary = imgs.findIndex(i => i?.primary)
   async function save(patch, close) {
@@ -45,7 +46,9 @@ export default function MktAssetCard({ asset: a, onSaved }) {
       <div className="flex gap-2 mt-2 flex-wrap items-start">
         {imgs.map((i, n) => (
           <div key={pathOf(i)} style={{ width: 84 }}>
-            <a href={fileUrl(pathOf(i))} target="_blank" rel="noreferrer"><img src={fileUrl(pathOf(i))} alt={i?.label || a.name} loading="lazy" style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 8, border: n === (primary < 0 ? 0 : primary) ? '3px solid #74FB71' : '1px solid #d4e8e0' }} /></a>
+            <a href={fileUrl(pathOf(i))} target="_blank" rel="noreferrer">{lost[pathOf(i)]
+              ? <div className="flex items-center justify-center text-xs text-center" style={{ width: 84, height: 84, borderRadius: 8, border: '1px solid #d4e8e0', background: '#f1faf7', color: '#6b7280' }}>obrázek zatím není nahraný</div>
+              : <img src={fileUrl(pathOf(i))} alt={i?.label || a.name} loading="lazy" onError={() => setLost(x => ({ ...x, [pathOf(i)]: true }))} style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 8, border: n === (primary < 0 ? 0 : primary) ? '3px solid #74FB71' : '1px solid #d4e8e0' }} />}</a>
             <div className="flex justify-between text-xs mt-0.5">
               {n === (primary < 0 ? 0 : primary) ? <span style={{ color: '#1a8a18' }}>hlavní</span> : <button disabled={busy} onClick={() => setPrimary(n)} className="underline cursor-pointer" style={{ background: 'none', border: 'none', padding: 0, color: '#4b5563' }}>hlavní</button>}
               <button disabled={busy} onClick={() => remove(n)} title="Odebrat" className="cursor-pointer" style={{ background: 'none', border: 'none', padding: 0, color: '#b91c1c' }}>✕</button>

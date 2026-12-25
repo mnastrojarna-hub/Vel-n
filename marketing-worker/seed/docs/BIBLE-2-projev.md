@@ -1,4 +1,4 @@
-# Baba Nab — bible postavy, část 2: projev a humor (V1.4)
+# Baba Babu — bible postavy, část 2: projev a humor (V1.4)
 
 První oddíly jsou doslova z textu majitele (V1.0, 2026-12-23). Oddíl „Doplňky pro
 automatickou výrobu“ je návrh, zatím neschválený.
@@ -32,7 +32,7 @@ Nikdy se nesnaží být vtipný. Mluví vážně, upřímně a s přesvědčení
 
 ## Typické hlášky
 
-- „Hele, brácho, já jsem Baba Nab. Já tobě ukážu.“
+- „Hele, brácho, já jsem Baba Babu. Já tobě ukážu.“
 - „Ty máš problém? Výborný! Baba má řešení.“
 - „Neboj, brácho. Já profesionál.“
 - „To není rozbitý. To jenom teď nefunguje.“

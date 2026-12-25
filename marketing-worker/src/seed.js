@@ -9,7 +9,7 @@ import { sb, must, upload } from './db.js'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const SEED = path.join(HERE, '..', 'seed')
 const DOCS = [
-  ['BIBLE-1-postava.md', 'bible', 'bible-postava', 'Bible postavy — kdo je Baba Nab', 10],
+  ['BIBLE-1-postava.md', 'bible', 'bible-postava', 'Bible postavy — kdo je Baba Babu', 10],
   ['BIBLE-2-projev.md', 'language', 'bible-projev', 'Bible postavy — jak mluví, humor', 20],
   ['DEJ-1-svet.md', 'storyline', 'dej-svet', 'Děj — svět, obsazení, běžící vtipy', 30],
   ['DEJ-2-rady.md', 'season', 'dej-rady', 'Děj — fáze a náměty dílů', 40],

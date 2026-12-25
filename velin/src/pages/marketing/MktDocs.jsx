@@ -35,7 +35,7 @@ export default function MktDocs({ ctx }) {
     if (ok) setMsg({ t: ok })
     load(); return true
   }
-  const seed = () => run(async () => { const r = await enqueue('seed'); if (r.ok) kickWorker(); return r }, 'Výchozí předlohy a obrázky postav se načtou při nejbližším běhu pracovníka, obvykle do hodiny.')
+  const seed = () => run(async () => { const r = await enqueue('seed'); if (r.ok) kickWorker(); return r }, 'Zařazeno — výchozí předlohy a obrázky postav se načtou, jakmile se spustí pracovník (GitHub ho spouští sám, někdy se zpožděním).')
   const hasImages = d.assets.some(a => (a.images || []).length)
 
   return (
@@ -43,10 +43,10 @@ export default function MktDocs({ ctx }) {
       {msg && <Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice>}
       <Card>
         <H right={<div className="flex gap-2 flex-wrap">
-          <Button small onClick={seed} disabled={busy || !ctx.masterOn}>Načíst výchozí předlohy</Button>
+          <Button small onClick={seed} disabled={busy}>Načíst výchozí předlohy</Button>
           {d.serie && <Button small onClick={() => run(async () => { const r = await addDoc({ series_id: d.serie.id, kind: 'notes', slug: `poznamka-${Date.now()}`, title: 'Nová poznámka', body: '', sort: 100 }); if (r.ok) setEdit(r.data); return r })}>Přidat dokument</Button>}
         </div>}>Bible a děj</H>
-        {!d.docs.length && <Muted>Zatím prázdné. Tlačítkem „Načíst výchozí předlohy“ se nahraje připravená bible Baby Naba, svět, děj a obrázky postav (Marketing musí být zapnutý). Už upravené texty se nikdy nepřepíšou.</Muted>}
+        {!d.docs.length && <Muted>Zatím prázdné. Tlačítkem „Načíst výchozí předlohy“ se nahraje připravená bible postavy, svět, děj a obrázky postav (funguje i s vypnutým Marketingem, nic to nestojí). Už upravené texty se nikdy nepřepíšou.</Muted>}
         {d.docs.map(x => (
           <div key={x.id} className="py-2" style={{ borderBottom: '1px solid #eef5f1' }}>
             {edit?.id === x.id ? (

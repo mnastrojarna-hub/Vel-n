@@ -10,7 +10,8 @@ const listeners = new Set()
 
 async function probe() {
   try {
-    const { error, status } = await supabase.from('mkt_settings').select('key', { head: true, count: 'exact' }).limit(1)
+    // ne { head: true }: na chybějící tabulku klient u HEAD vrací 204 bez chyby a sekce by se ukázala předčasně
+    const { error, status } = await supabase.from('mkt_settings').select('key').limit(1)
     state = { known: true, available: !error && status >= 200 && status < 300 }
   } catch {
     state = { known: true, available: false }
