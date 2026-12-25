@@ -1,6 +1,9 @@
 // Úlohy „produce“ (první výroba) a „reshoot“ (přetočení označených záběrů): hlas → záběry → sestřih.
 // Hotové záběry se nikdy nevyrábějí znovu — platí se jen za to, co chybí nebo co majitel vrátil.
-import { buildShotPrompt, shotRefs } from './shotPrompt.js'
+// Záběr se točí z klíčových snímků (začátek, případně prostředek, konec) v režimu, který se jich drží;
+// u hotového klipu se ověří, že opravdu začíná schváleným obrázkem. Zvuk z Klingu se použije jen v záběrech
+// beze slov — pod řečí ne (Kling si k pohybu rtů vymýšlí vlastní, většinou anglickou řeč).
+import { buildShotPrompt, buildMotionPrompt, shotRefs } from './shotPrompt.js'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -10,6 +13,8 @@ import { updShot as upd, addCost, money, checkBudget, rewriteShots } from './com
 import { speak, spokenText, subtitleWords } from './tts.js'
 import { submitShot, pollTasks, lipSync, unitsPerSecond } from './kling.js'
 import { assemble } from './assemble.js'
+import { shiftPitch, pitchOf } from './pitch.js'
+import { frameMatch, framesOk } from './clipCheck.js'
 
 const now = () => new Date().toISOString()
 
@@ -30,32 +35,43 @@ export async function produce(job, settings) {
   cost += (await rewriteShots(studio, todo.filter((s) => s.status === 'redo' && s.redo_note), (s) => s.redo_note)) * rate
 
   const dir = `episodes/${ep.id}/v${ep.version}`
-  // 1) hlas
-  for (const s of todo) {
+  // 1) hlas — u všech záběrů: změna hlasu nebo jeho výšky se projeví i bez přetočení obrazu
+  for (const s of shots) {
     const line = s.dialogue?.[0]
     if (!line?.text) {
-      s.audio_path = null; s.meta = { ...s.meta, words: [], voice_s: 0 }
-      await upd(s.id, { audio_path: null, meta: s.meta })
+      if (s.audio_path || s.meta?.voice_s || todo.includes(s)) {
+        s.audio_path = null; s.meta = { ...s.meta, words: [], voice_s: 0 }
+        await upd(s.id, { audio_path: null, meta: s.meta })
+      }
       continue
     }
     const voice = assets[line.speaker]?.voice_id || studio.default_voice_id
     if (!voice) throw new UserError(`Postava „${line.speaker}“ nemá nastavený hlas (Marketing → Předlohy) a není vyplněný ani výchozí hlas.`)
     const said = spokenText(line, studio)
-    // hlas z dřívějšího pokusu platí, dokud se nezmění text, hlas postavy nebo si majitel nevyžádá přetočení
-    if (s.status !== 'redo' && s.audio_path && s.meta?.voice_s && s.meta.said === said && s.meta.voice_id === voice) continue
+    const pitch = pitchOf(assets[line.speaker])
+    // hlas z dřívějšího pokusu platí, dokud se nezmění text, hlas postavy, jeho výška nebo si majitel nevyžádá přetočení
+    if (s.status !== 'redo' && s.audio_path && s.meta?.voice_s && s.meta.said === said && s.meta.voice_id === voice && (Number(s.meta.pitch) || 0) === pitch) continue
     const v = await speak(said, voice, studio)
     cost += v.usd * rate
-    s.audio_path = await upload(`${dir}/shot-${s.idx}.mp3`, v.audio, 'audio/mpeg')
-    s.meta = { ...s.meta, words: subtitleWords(line.text, v.words), voice_s: v.seconds, said, voice_id: voice }
+    s.audio_path = await upload(`${dir}/shot-${s.idx}.mp3`, await shiftPitch(v.audio, pitch), 'audio/mpeg')
+    s.meta = { ...s.meta, words: subtitleWords(line.text, v.words), voice_s: v.seconds, said, voice_id: voice, pitch }
     await upd(s.id, { audio_path: s.audio_path, meta: s.meta })
   }
 
   // 2) záběry — zadat, pak čekat
   const pending = new Map()
+  // klíčové snímky záběru v pořadí; null = starší režim bez nich (studio.video_mode 'omni' nebo záběr bez obrázku)
+  const framesOf = (s) => (studio.video_mode !== 'omni' && s.image_path
+    ? [{ id: 'start', path: s.image_path }, ...['mid', 'end'].filter((at) => s.meta?.frames?.[at]?.path).map((at) => ({ id: at, path: s.meta.frames[at].path }))] : null)
+  const picture = async (p) => { const f = await fetch(publicUrl(p)); return f.ok ? Buffer.from(await f.arrayBuffer()) : null }
   const submit = async (s) => {
-    const refs = shotRefs(s, assets).map((r) => ({ id: r.id, url: publicUrl(r.path) }))
     const seconds = Math.max(3, Math.min(15, Math.ceil(Math.max(Number(s.duration_s) || 5, (s.meta?.voice_s || 0) + 0.8))))
-    const id = await submitShot({ prompt: buildShotPrompt(s, assets, series, !!s.image_path), firstFrame: s.image_path ? publicUrl(s.image_path) : null, refs, seconds, tag: `${ep.id.slice(0, 8)}-s${s.idx}-${Date.now()}` }, studio)
+    const frames = framesOf(s), line = s.dialogue?.[0]
+    const job = frames
+      ? { frames: frames.map((f) => ({ id: f.id, url: publicUrl(f.path) })),
+        prompt: buildMotionPrompt(s, assets, series, { mid: frames.some((f) => f.id === 'mid'), end: frames.some((f) => f.id === 'end'), speak: line?.text && s.meta?.voice_s ? { name: line.speaker, seconds: s.meta.voice_s + 0.3 } : null }) }
+      : { prompt: buildShotPrompt(s, assets, series, !!s.image_path), firstFrame: s.image_path ? publicUrl(s.image_path) : null, refs: shotRefs(s, assets).map((r) => ({ id: r.id, url: publicUrl(r.path) })) }
+    const id = await submitShot({ ...job, seconds, tag: `${ep.id.slice(0, 8)}-s${s.idx}-${Date.now()}` }, studio)
     pending.set(id, s)
     await upd(s.id, { status: 'generating', task_id: id, attempts: (s.attempts || 0) + 1, error: null })
     s.attempts = (s.attempts || 0) + 1
@@ -81,16 +97,32 @@ export async function produce(job, settings) {
         failed.push(`záběr ${s.idx}: ${r.message}`)
         continue
       }
-      let url = r.url
       const units = r.units || (Number(s.duration_s) || 5) * unitsPerSecond(studio)
       const shotCost = units * (Number(studio.kling_unit_usd) || 0.157) * rate
-      if (studio.lip_sync === true && s.audio_path) url = (await lipSync({ videoUrl: url, audioUrl: publicUrl(s.audio_path), seconds: s.meta.voice_s }, studio)) || url
-      const file = await fetch(url)
+      const file = await fetch(r.url)
       if (!file.ok) { failed.push(`záběr ${s.idx}: video se nepodařilo stáhnout`); await upd(s.id, { status: 'failed', error: 'stažení videa selhalo' }); continue }
-      s.clip_path = await upload(`${dir}/shot-${s.idx}.mp4`, Buffer.from(await file.arrayBuffer()), 'video/mp4')
-      s.status = 'done'
+      let clip = Buffer.from(await file.arrayBuffer())
       cost += shotCost
-      await upd(s.id, { status: 'done', clip_path: s.clip_path, cost_czk: money(Number(s.cost_czk || 0) + shotCost), redo_note: null, error: null, meta: { ...s.meta, units } })
+      s.cost_czk = money(Number(s.cost_czk || 0) + shotCost)
+      // drží se klip schválených obrázků? Jiný první snímek = nástroj si natočil vlastní obraz → jeden pokus navíc
+      const frames = framesOf(s)
+      let match = null
+      if (frames && studio.clip_check !== false) {
+        const end = frames.find((f) => f.id === 'end')
+        match = await frameMatch(clip, { first: await picture(frames[0].path), last: end ? await picture(end.path) : null })
+        const started = framesOk({ first: match.first }, studio)
+        console.log(`  záběr ${s.idx}: shoda se schválenými obrázky — začátek ${match.first ?? '?'}, konec ${match.last ?? '?'}${started ? '' : ' → začátek nedodržen'}`)
+        if (!started && s.attempts < 2) { await upd(s.id, { cost_czk: s.cost_czk }); await submit(s); continue }
+        match = { ...match, ok: framesOk(match, studio) }
+      }
+      if (studio.lip_sync === true && s.audio_path) {
+        const synced = await lipSync({ videoUrl: r.url, audioUrl: publicUrl(s.audio_path), seconds: s.meta.voice_s }, studio)
+        const f2 = synced ? await fetch(synced) : null
+        if (f2?.ok) clip = Buffer.from(await f2.arrayBuffer())
+      }
+      s.clip_path = await upload(`${dir}/shot-${s.idx}.mp4`, clip, 'video/mp4')
+      s.status = 'done'
+      await upd(s.id, { status: 'done', clip_path: s.clip_path, cost_czk: s.cost_czk, redo_note: null, error: null, meta: { ...s.meta, units, clip_check: match } })
     }
     if (pending.size) await sleep(Number(studio.poll_ms) || 15000)
   }
@@ -112,7 +144,8 @@ export async function produce(job, settings) {
       await fs.writeFile(clip, Buffer.from(await (await fetch(publicUrl(s.clip_path))).arrayBuffer()))
       let voice = null
       if (s.audio_path) { voice = path.join(tmp, `voice-${s.idx}.mp3`); await fs.writeFile(voice, Buffer.from(await (await fetch(publicUrl(s.audio_path))).arrayBuffer())) }
-      local.push({ clip, voice, voiceSeconds: s.meta?.voice_s || 0, words: s.meta?.words || [], planned: Number(s.duration_s) || 5 })
+      // zvuk klipu jen v záběrech beze slov (studio.clip_audio_dialogue 'keep' ho nechá i pod řečí)
+      local.push({ clip, voice, voiceSeconds: s.meta?.voice_s || 0, words: s.meta?.words || [], planned: Number(s.duration_s) || 5, ambient: !s.audio_path || studio.clip_audio_dialogue === 'keep' })
     }
     const out = await assemble(local, { dir: tmp, subtitles: studio.subtitles !== false, clipVolume: Number(studio.clip_audio_volume ?? 0.35) || 0 })
     const video_path = await upload(`${dir}/final.mp4`, await fs.readFile(out.video), 'video/mp4')

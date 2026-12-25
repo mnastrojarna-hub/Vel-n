@@ -17,10 +17,10 @@ const NUMS = [
   ['target_seconds', 'Délka nového dílu (s) — u dílu jde změnit', 15, 90],
   ['image_max_attempts', 'Nejvíc pokusů na jeden obrázek (kontrola ho vrací, dokud nesedí)', 1, 8],
   ['image_min_score', 'Nejnižší známka kontroly (0–10), se kterou obrázek projde', 5, 10],
-  ['image_kling_attempts', 'Kolik prvních pokusů kreslí Kling — další kreslí GPT, je-li uložen klíč OpenAI (0 = vše GPT)', 0, 8],
-  ['clip_audio_volume', 'Ruchy z videa pod hlasem (0 = vypnout, 1 = naplno)', 0, 1],
+  ['image_kling_attempts', 'Obrázky kreslí GPT (je-li uložen klíč OpenAI). Kolik prvních pokusů má místo něj zkusit Kling (0 = žádný)', 0, 8],
+  ['clip_audio_volume', 'Ruchy z videa v záběrech beze slov (0 = vypnout, 1 = naplno) — pod řečí se nepoužívají', 0, 1],
 ]
-const DEF = { clip_audio_volume: 0.35, target_seconds: 30, image_max_attempts: 4, image_kling_attempts: 2, image_min_score: 8 }
+const DEF = { clip_audio_volume: 0.35, target_seconds: 30, image_max_attempts: 4, image_kling_attempts: 0, image_min_score: 8 }
 const SAY = 'MotoGo24 = motogou dvacet čtyři\nMotoGo = motogou'
 
 export default function MktStudioForm({ ctx }) {

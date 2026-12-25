@@ -96,7 +96,7 @@ jobs:
           queued=$(api "$SUPABASE_URL/rest/v1/mkt_jobs?status=eq.queued&select=kind&limit=50$only" || echo '[]')
           if [ "$queued" = "[]" ] || [ -z "$queued" ]; then echo "Fronta je prázdná — končím."; exit 0; fi
           echo "run=true" >> "$GITHUB_OUTPUT"
-          if echo "$queued" | grep -qE '"(script|revise|images|produce|reshoot)"'; then echo "video=true" >> "$GITHUB_OUTPUT"; fi
+          if echo "$queued" | grep -qE '"(script|revise|images|produce|reshoot|voice)"'; then echo "video=true" >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/checkout@v4
         if: steps.gate.outputs.run == 'true' || github.event.inputs.report != ''

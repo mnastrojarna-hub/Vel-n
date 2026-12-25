@@ -21,8 +21,20 @@ function fail(r, what, noCredit = 'Na účtu Kling došel kredit — je potřeba
   throw new Error(`Kling ${what}: HTTP ${r.status}${code ? ` kód ${code}` : ''} ${String(msg).slice(0, 200)}`)
 }
 
-/** Zadá výrobu záběru; vrátí id úlohy. firstFrame = schválený obrázek, od kterého se video začne hýbat. */
-export function submitShot({ prompt, refs, seconds, tag, firstFrame = null }, studio) {
+/**
+ * Zadá výrobu záběru; vrátí id úlohy. frames = klíčové snímky [{ id: 'start'|'mid'|'end', url }] v pořadí —
+ * režim „image to video“, který se jich drží (první snímek videa = první obrázek, poslední = poslední).
+ * Bez frames starší režim „omni“: obrázek i vzory postav bere jen jako předlohu a obraz si přeskládá.
+ */
+export function submitShot({ prompt, refs = [], seconds, tag, firstFrame = null, frames = null }, studio) {
+  if (frames?.length) {
+    const type = { start: 'first_frame', mid: 'middle_frame', end: 'last_frame' }
+    return submit(`image-to-video/${studio.kling_frames_model || studio.kling_model || 'kling-4.0'}`, {
+      contents: [{ type: 'prompt', text: prompt }, ...frames.map((f) => ({ type: type[f.id] || 'middle_frame', url: f.url, id: f.id }))],
+      settings: { resolution: studio.resolution || '1080p', duration: seconds },
+      options: { external_task_id: tag, watermark_info: { enabled: false } },
+    }, studio, 'zadání záběru')
+  }
   const body = {
     contents: [{ type: 'prompt', text: prompt }, ...(firstFrame ? [{ type: 'first_frame', url: firstFrame, id: 'start' }] : []), ...refs.map((r) => ({ type: 'refer_image', url: r.url, id: r.id }))],
     settings: { aspect_ratio: '9:16', resolution: studio.resolution || '1080p', duration: seconds, audio: 'native' },

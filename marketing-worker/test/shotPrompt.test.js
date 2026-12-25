@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildShotPrompt, buildImagePrompt, buildPlatePrompt, buildEditPrompt, shotRefs } from '../src/studio/shotPrompt.js'
+import { buildShotPrompt, buildImagePrompt, buildPlatePrompt, buildEditPrompt, buildFramePrompt, buildMotionPrompt, shotRefs } from '../src/studio/shotPrompt.js'
+import { pitchFilter, pitchOf } from '../src/studio/pitch.js'
+import { framesOk } from '../src/studio/clipCheck.js'
 
 const assets = {
   baba: { key: 'baba', prompt: 'Baba: headwrap, no goggles, one screwdriver.', images: [{ path: 'reference/a.png' }, { path: 'reference/b.png', primary: true }] },
@@ -52,4 +54,49 @@ test('úprava obrázku: mění se jen zadaná věc, současný obrázek je @prev
   assert.match(openaiPrompt('@prev stays', [{ id: 'prev' }, { id: 'baba' }]), /^Input images, in this order: image 1 is @prev; image 2 is @baba\..*\n\n@prev stays$/)
   // 200 tokenů textu, 4000 tokenů obrázků na vstupu, 2060 na výstupu
   assert.equal(openaiUsd({ input_tokens: 4200, input_tokens_details: { image_tokens: 4000, text_tokens: 200 }, output_tokens: 2060 }).toFixed(4), '0.0948')
+})
+
+test('další okamžik záběru: stejná kamera a místo jako první obrázek, mění se jen zadaný rozdíl', () => {
+  const shot = { characters: ['baba'], location_key: 'vesnice', image_prompt: '@baba sits on the moped.', prompt: 'x' }
+  const end = buildFramePrompt(shot, assets, series, 'The front wheel is back on the ground.', 'end')
+  assert.match(end, /@prev is the opening frame/)
+  assert.match(end, /final moment/)
+  assert.match(end, /same camera position/)
+  assert.match(end, /The front wheel is back on the ground\./)
+  assert.match(buildFramePrompt(shot, assets, series, 'Halfway.', 'mid'), /middle moment/)
+})
+
+test('video z klíčových snímků: drží se jich, mluví jen mluvčí, žádné hlasy ve zvuku', () => {
+  const shot = { characters: ['baba', 'rany'], prompt: 'omni', meta: { motion: '@baba leans forward slowly.' } }
+  const p = buildMotionPrompt(shot, assets, series, { mid: true, end: true, speak: { name: 'baba', seconds: 2.4 } })
+  assert.match(p, /Start exactly with @start, pass through the moment shown in @mid/)
+  assert.match(p, /finish exactly with @end/)
+  assert.match(p, /baba leans forward slowly/)          // jména bez @ — v tomto režimu nejsou vzory postav
+  assert.doesNotMatch(p, /@baba/)
+  assert.match(p, /baba says one short sentence during the first 3 seconds/)
+  assert.match(p, /no audible voices/)
+  assert.match(p, /Baba: headwrap/)
+  const silent = buildMotionPrompt(shot, assets, series, { end: true })
+  assert.match(silent, /Start exactly with @start and finish exactly with @end\./)
+  assert.match(silent, /Nobody speaks/)
+  assert.match(buildMotionPrompt(shot, assets, series), /^Start exactly with @start\. /)
+})
+
+test('výška hlasu: výchozí u Baby, nastavení z předlohy má přednost, tempo se nemění', () => {
+  assert.equal(pitchOf({ key: 'baba' }), 8)
+  assert.equal(pitchOf({ key: 'baba', ext: { voice_pitch: 0 } }), 0)
+  assert.equal(pitchOf({ key: 'rany' }), 0)
+  assert.equal(pitchOf({ key: 'rany', ext: { voice_pitch: 40 } }), 12)
+  assert.equal(pitchFilter(0), null)
+  assert.match(pitchFilter(7), /^rubberband=pitch=1\.\d+:formant=shifted:pitchq=quality,rubberband=pitch=1\.\d+:formant=preserved/)
+  const [, rate, tempo] = /asetrate=44100\*([\d.]+),aresample=44100,atempo=([\d.]+)/.exec(pitchFilter(7, false))
+  assert.ok(Math.abs(Number(rate) * Number(tempo) - 1) < 0.001)   // délka zůstává
+})
+
+test('kontrola klipu: jiný první snímek neprojde, neměřený projde', () => {
+  assert.equal(framesOk({ first: 0.995, last: 0.64 }), true)
+  assert.equal(framesOk({ first: 0.217, last: 0.9 }), false)   // záběr 1 dílu 1: video začalo jiným obrazem
+  assert.equal(framesOk({ first: 0.8, last: 0.3 }), false)
+  assert.equal(framesOk({ first: null, last: null }), true)
+  assert.equal(framesOk({ first: 0.6 }, { clip_min_first: 0.5 }), true)
 })
