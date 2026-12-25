@@ -1,0 +1,66 @@
+import { useState } from 'react'
+import Card from '../../components/ui/Card'
+import Button from '../../components/ui/Button'
+import { saveSetting } from './mktApi'
+import { Notice, H, L, Muted, Toggle, inputCls, inputStyle, errText } from './mktUi'
+import { ModelSelect } from './MktStudioForm'
+
+// Správce kampaní: režim, povolení zápisu, stropy, dny běhu a připojené platformy. Mění jen majitel (superadmin).
+const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
+const NUMS = [['daily_cap_czk', 'Denní strop všech kampaní (Kč)', 0, 1000000], ['monthly_cap_czk', 'Měsíční strop (Kč)', 0, 10000000], ['max_change_pct', 'Největší změna rozpočtu najednou (%)', 1, 50], ['run_hour', 'Hodina spuštění (0–23)', 0, 23]]
+
+export default function MktAdsForm({ ctx }) {
+  const a = ctx.settings.ads || {}
+  const ro = !ctx.superadmin
+  const [f, setF] = useState(() => ({
+    ...Object.fromEntries(NUMS.map(([k]) => [k, String(a[k] ?? '')])),
+    mode: a.mode || 'shadow', write_enabled: a.write_enabled === true, model: a.model || 'claude-opus-5-6', run_days: a.run_days || [1, 4],
+    g_on: a.google_ads?.enabled === true, g_id: a.google_ads?.customer_id || '', g_login: a.google_ads?.login_customer_id || '', s_on: a.sklik?.enabled === true,
+  }))
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  const set = (k, v) => setF(x => ({ ...x, [k]: v }))
+  const digits = (t) => t.replace(/\D/g, '')
+
+  async function save() {
+    if (busy) return
+    const n = {}
+    for (const [k, l, min, max] of NUMS) {
+      const v = Number(String(f[k]).replace(',', '.'))
+      if (f[k] === '' || !Number.isFinite(v) || v < min || v > max) { setMsg({ bad: true, t: `${l}: zadejte číslo ${min}–${max}.` }); return }
+      n[k] = v
+    }
+    if (f.g_on && digits(f.g_id).length !== 10) { setMsg({ bad: true, t: 'Google Ads: číslo účtu má 10 číslic (např. 123-456-7890).' }); return }
+    if (f.g_login && digits(f.g_login).length !== 10) { setMsg({ bad: true, t: 'Google Ads: číslo správcovského účtu má 10 číslic.' }); return }
+    if (f.write_enabled && !a.write_enabled && !window.confirm('Povolit zápis do reklamních systémů? Schválené návrhy se od této chvíle opravdu provedou (v mezích stropů). První změnu udělejte malou a zkontrolujte ji přímo v Google Ads / Skliku.')) return
+    setBusy(true); setMsg(null)
+    const r = await saveSetting('ads', { ...a, ...n, run_hour: Math.round(n.run_hour), mode: f.mode, write_enabled: f.write_enabled, model: f.model, run_days: [...f.run_days].sort(),
+      google_ads: { ...a.google_ads, enabled: f.g_on, customer_id: digits(f.g_id), login_customer_id: digits(f.g_login) }, sklik: { ...a.sklik, enabled: f.s_on } })
+    setBusy(false)
+    if (!r.ok) { setMsg({ bad: true, t: errText(r) }); return }
+    setMsg({ t: 'Uloženo.' }); ctx.reloadSettings()
+  }
+
+  return (
+    <Card>
+      <H>Správce kampaní</H>
+      {ro && <div className="mb-3"><Notice>Toto nastavení mění jen majitel (superadmin).</Notice></div>}
+      <fieldset disabled={ro} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div><L>Režim</L><select className={inputCls} style={inputStyle} value={f.mode} onChange={e => set('mode', e.target.value)}>
+            <option value="shadow">Stínový — jen navrhuje, nic nemění</option><option value="approve">Mění až po schválení</option><option value="auto">Drobnosti sám, zbytek po schválení</option></select></div>
+          <div className="flex items-end pb-2"><Toggle label="Povolit zápis do reklamních systémů" checked={f.write_enabled} disabled={ro || f.mode === 'shadow'} onChange={v => set('write_enabled', v)} /></div>
+          {NUMS.map(([k, l]) => <div key={k}><L>{l}</L><input className={inputCls} style={inputStyle} inputMode="numeric" value={f[k]} onChange={e => set(k, e.target.value)} /></div>)}
+          <div><L>Kdy vyhodnocovat</L><div className="flex gap-3 flex-wrap pt-1.5">{DAYS.map((d, i) => <Toggle key={d} label={d} disabled={ro} checked={f.run_days.includes(i + 1)} onChange={v => set('run_days', v ? [...f.run_days, i + 1] : f.run_days.filter(x => x !== i + 1))} />)}</div></div>
+          <div><L>Model správce</L><ModelSelect value={f.model} disabled={ro} onChange={v => set('model', v)} /></div>
+          <div className="grid grid-cols-1 gap-2"><Toggle label="Google Ads" checked={f.g_on} disabled={ro} onChange={v => set('g_on', v)} />
+            <input className={inputCls} style={inputStyle} placeholder="Číslo účtu 123-456-7890" value={f.g_id} onChange={e => set('g_id', e.target.value)} />
+            <input className={inputCls} style={inputStyle} placeholder="Správcovský účet (jen když ho používáte)" value={f.g_login} onChange={e => set('g_login', e.target.value)} /></div>
+          <div><Toggle label="Sklik (Seznam)" checked={f.s_on} disabled={ro} onChange={v => set('s_on', v)} /><div className="mt-1"><Muted>Účet se pozná sám podle klíče.</Muted></div></div>
+        </div>
+        {msg && <div className="mt-3"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
+        {!ro && <div className="mt-4"><Button green onClick={save} disabled={busy}>Uložit kampaně</Button></div>}
+      </fieldset>
+    </Card>
+  )
+}

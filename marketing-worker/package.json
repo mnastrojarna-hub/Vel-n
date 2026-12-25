@@ -1,0 +1,16 @@
+{
+  "name": "motogo-marketing-worker",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Pracovník sekce Marketing: scénáře, výroba videí, správa kampaní, měření. Spouští GitHub Actions.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@supabase/supabase-js": "^2.121.0"
+  }
+}

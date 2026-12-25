@@ -1,0 +1,108 @@
+// Google Ads API (REST, v26). Přihlášení: servisní účet (GOOGLE_ADS_SA_JSON — doporučeno) nebo OAuth
+// (GOOGLE_ADS_CLIENT_ID / _SECRET / _REFRESH_TOKEN). Developer token Google v 9/2026 zrušil.
+// Napsáno podle dokumentace; změny umí „validateOnly“ (zkouška nanečisto).
+import crypto from 'node:crypto'
+import { http } from '../db.js'
+import { env, UserError } from '../env.js'
+
+const VERSION = 'v26'
+let cached = { token: '', until: 0 }
+const b64 = (x) => Buffer.from(x).toString('base64url')
+export const digits = (s) => String(s || '').replace(/\D/g, '')
+export const fromMicros = (v) => Math.round(Number(v || 0) / 10000) / 100
+export const toMicros = (czk) => String(Math.round(Number(czk) * 100) * 10000)
+
+async function token() {
+  if (cached.token && Date.now() < cached.until) return cached.token
+  let form
+  if (env('GOOGLE_ADS_SA_JSON')) {
+    let sa
+    try { sa = JSON.parse(env('GOOGLE_ADS_SA_JSON')) } catch { throw new UserError('GOOGLE_ADS_SA_JSON není platný JSON klíče servisního účtu.') }
+    const iat = Math.floor(Date.now() / 1000)
+    const unsigned = `${b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${b64(JSON.stringify({
+      iss: sa.client_email, scope: 'https://www.googleapis.com/auth/adwords', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3000 }))}`
+    const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(sa.private_key).toString('base64url')
+    form = new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${sig}` })
+  } else {
+    form = new URLSearchParams({ grant_type: 'refresh_token', client_id: env('GOOGLE_ADS_CLIENT_ID'),
+      client_secret: env('GOOGLE_ADS_CLIENT_SECRET'), refresh_token: env('GOOGLE_ADS_REFRESH_TOKEN') })
+  }
+  const r = await http('https://oauth2.googleapis.com/token', { method: 'POST', body: form })
+  if (!r.ok || !r.data.access_token) throw new UserError(`Google přihlášení selhalo: ${r.data.error_description || r.data.error || r.text}`)
+  cached = { token: r.data.access_token, until: Date.now() + 45 * 60_000 }
+  return cached.token
+}
+
+const errText = (r) => {
+  const e = r.data?.error || r.data?.[0]?.error || r.data
+  const first = e?.details?.[0]?.errors?.[0]
+  return `HTTP ${r.status} ${first ? `${JSON.stringify(first.errorCode)} ${first.message}` : (e?.message || r.text)}`.slice(0, 400)
+}
+
+async function call(acc, pathname, body) {
+  const headers = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' }
+  if (digits(acc.login_customer_id)) headers['login-customer-id'] = digits(acc.login_customer_id)
+  const r = await http(`https://googleads.googleapis.com/${VERSION}/customers/${digits(acc.customer_id)}/${pathname}`,
+    { method: 'POST', headers, body: JSON.stringify(body) }, 90000)
+  if (!r.ok) throw new Error(`Google Ads: ${errText(r)}`)
+  return r.data
+}
+
+async function gaql(acc, query) {
+  const rows = []
+  let pageToken = ''
+  do {
+    const d = await call(acc, 'googleAds:search', pageToken ? { query, pageToken } : { query })
+    rows.push(...(d.results || []))
+    pageToken = d.nextPageToken || ''
+  } while (pageToken)
+  return rows
+}
+
+export async function account(acc) {
+  const [r] = await gaql(acc, 'SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.time_zone FROM customer LIMIT 1')
+  return { name: r?.customer?.descriptiveName || '', currency: r?.customer?.currencyCode || 'CZK', timezone: r?.customer?.timeZone || 'Europe/Prague' }
+}
+
+const campaignRow = (r) => ({
+  id: String(r.campaign.id), name: r.campaign.name, status: String(r.campaign.status || '').toLowerCase(),
+  channel: String(r.campaign.advertisingChannelType || '').toLowerCase(),
+  budget_czk: r.campaignBudget?.period && r.campaignBudget.period !== 'DAILY' ? null : fromMicros(r.campaignBudget?.amountMicros),
+  meta: { budget_id: r.campaignBudget?.resourceName?.split('/').pop() || null,
+    shared_budget: r.campaignBudget?.explicitlyShared === true || Number(r.campaignBudget?.referenceCount || 1) > 1 },
+})
+const CAMPAIGN_FIELDS = 'campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign_budget.resource_name, campaign_budget.amount_micros, campaign_budget.explicitly_shared, campaign_budget.reference_count, campaign_budget.period'
+
+/** Aktuální stav kampaní (i těch bez provozu). */
+export async function campaigns(acc) {
+  return (await gaql(acc, `SELECT ${CAMPAIGN_FIELDS} FROM campaign WHERE campaign.status != 'REMOVED'`)).map(campaignRow)
+}
+/** Denní čísla kampaní (den bez provozu Google nevrací). */
+export async function campaignDays(acc, from, to) {
+  const q = `SELECT ${CAMPAIGN_FIELDS}, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, segments.date FROM campaign WHERE segments.date BETWEEN '${from}' AND '${to}' AND campaign.status != 'REMOVED'`
+  return (await gaql(acc, q)).map((r) => ({ ...campaignRow(r), day: r.segments.date,
+    impressions: Number(r.metrics?.impressions || 0), clicks: Number(r.metrics?.clicks || 0), cost_czk: fromMicros(r.metrics?.costMicros),
+    conversions: Number(r.metrics?.conversions || 0), conv_value_czk: Number(r.metrics?.conversionsValue || 0) }))
+}
+/** Hledané výrazy za období (součet), jen ty, které něco stály. */
+export async function searchTerms(acc, from, to) {
+  const q = `SELECT search_term_view.search_term, campaign.id, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM search_term_view WHERE segments.date BETWEEN '${from}' AND '${to}' AND metrics.cost_micros > 0`
+  const sum = new Map()
+  for (const r of await gaql(acc, q)) {
+    const key = `${r.campaign.id}|${r.searchTermView.searchTerm}`
+    const x = sum.get(key) || { term: r.searchTermView.searchTerm, campaign_id: String(r.campaign.id), impressions: 0, clicks: 0, cost_czk: 0, conversions: 0 }
+    x.impressions += Number(r.metrics?.impressions || 0); x.clicks += Number(r.metrics?.clicks || 0)
+    x.cost_czk += fromMicros(r.metrics?.costMicros); x.conversions += Number(r.metrics?.conversions || 0)
+    sum.set(key, x)
+  }
+  return [...sum.values()].sort((a, b) => b.cost_czk - a.cost_czk).slice(0, 300)
+}
+
+const res = (acc, kind, id) => `customers/${digits(acc.customer_id)}/${kind}/${id}`
+export const setBudget = (acc, budgetId, czk, validateOnly) => call(acc, 'campaignBudgets:mutate', { validateOnly,
+  operations: [{ updateMask: 'amount_micros', update: { resourceName: res(acc, 'campaignBudgets', budgetId), amountMicros: toMicros(czk) } }] })
+export const setStatus = (acc, campaignId, status, validateOnly) => call(acc, 'campaigns:mutate', { validateOnly,
+  operations: [{ updateMask: 'status', update: { resourceName: res(acc, 'campaigns', campaignId), status: status === 'paused' ? 'PAUSED' : 'ENABLED' } }] })
+export const addNegative = (acc, campaignId, text, match, validateOnly) => call(acc, 'campaignCriteria:mutate', { validateOnly,
+  operations: [{ create: { campaign: res(acc, 'campaigns', campaignId), negative: true, keyword: { text, matchType: String(match || 'phrase').toUpperCase() } } }] })
+export const removeCriterion = (acc, resourceName, validateOnly) => call(acc, 'campaignCriteria:mutate', { validateOnly, operations: [{ remove: resourceName }] })

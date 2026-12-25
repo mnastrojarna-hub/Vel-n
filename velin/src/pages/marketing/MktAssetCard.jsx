@@ -1,0 +1,76 @@
+import { useState } from 'react'
+import Button from '../../components/ui/Button'
+import { saveAsset, uploadAssetImage, fileUrl } from './mktApi'
+import { L, Notice, inputCls, inputStyle, errText } from './mktUi'
+
+// Karta postavy / rekvizity / místa: obrázky (první = hlavní vzor pro video), popis podoby a hlas.
+const KIND = { character: 'postava', prop: 'rekvizita', location: 'místo', style: 'styl' }
+const pathOf = (i) => (typeof i === 'string' ? i : i?.path)
+
+export default function MktAssetCard({ asset: a, onSaved }) {
+  const [f, setF] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(null)
+  const [lost, setLost] = useState({})   // obrázky, jejichž soubor v úložišti (zatím) není
+  const imgs = a.images || []
+  const primary = imgs.findIndex(i => i?.primary)
+  async function save(patch, close) {
+    setBusy(true); setErr(null)
+    const r = await saveAsset(a.id, patch); setBusy(false)
+    if (!r.ok) { setErr(errText(r)); return }
+    if (close) setF(null)
+    onSaved()
+  }
+  async function upload(e) {
+    const file = e.target.files?.[0]; e.target.value = ''
+    if (!file) return
+    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) { setErr('Obrázek musí být PNG, JPG nebo WebP.'); return }
+    setBusy(true); setErr(null)
+    const r = await uploadAssetImage(a.key, file); setBusy(false)
+    if (!r.ok) { setErr(errText(r)); return }
+    save({ images: [...imgs, { path: r.data, label: '', primary: !imgs.length }] })
+  }
+  const setPrimary = (n) => save({ images: imgs.map((i, k) => ({ ...(typeof i === 'string' ? { path: i } : i), primary: k === n })) })
+  const remove = (n) => {
+    if (!window.confirm('Odebrat obrázek z karty?')) return
+    const left = imgs.filter((_, k) => k !== n).map(i => (typeof i === 'string' ? { path: i } : { ...i }))
+    if (left.length && !left.some(i => i.primary)) left[0].primary = true
+    save({ images: left })
+  }
+  return (
+    <div className="rounded-card p-3" style={{ border: '1px solid #d4e8e0', opacity: a.active ? 1 : 0.55 }}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-sm font-extrabold">{a.name} <span className="text-xs font-normal" style={{ color: '#6b7280' }}>{KIND[a.kind]} · {a.key}</span></div>
+        {!f && <Button small onClick={() => setF({ name: a.name, prompt: a.prompt, notes: a.notes, voice_id: a.voice_id })}>Upravit</Button>}
+      </div>
+      <div className="flex gap-2 mt-2 flex-wrap items-start">
+        {imgs.map((i, n) => (
+          <div key={pathOf(i)} style={{ width: 84 }}>
+            <a href={fileUrl(pathOf(i))} target="_blank" rel="noreferrer">{lost[pathOf(i)]
+              ? <div className="flex items-center justify-center text-xs text-center" style={{ width: 84, height: 84, borderRadius: 8, border: '1px solid #d4e8e0', background: '#f1faf7', color: '#6b7280' }}>obrázek zatím není nahraný</div>
+              : <img src={fileUrl(pathOf(i))} alt={i?.label || a.name} loading="lazy" onError={() => setLost(x => ({ ...x, [pathOf(i)]: true }))} style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 8, border: n === (primary < 0 ? 0 : primary) ? '3px solid #74FB71' : '1px solid #d4e8e0' }} />}</a>
+            <div className="flex justify-between text-xs mt-0.5">
+              {n === (primary < 0 ? 0 : primary) ? <span style={{ color: '#1a8a18' }}>hlavní</span> : <button disabled={busy} onClick={() => setPrimary(n)} className="underline cursor-pointer" style={{ background: 'none', border: 'none', padding: 0, color: '#4b5563' }}>hlavní</button>}
+              <button disabled={busy} onClick={() => remove(n)} title="Odebrat" className="cursor-pointer" style={{ background: 'none', border: 'none', padding: 0, color: '#b91c1c' }}>✕</button>
+            </div>
+          </div>
+        ))}
+        <label className="flex items-center justify-center text-xs text-center cursor-pointer" style={{ width: 84, height: 84, borderRadius: 8, border: '1px dashed #9ca3af', color: '#6b7280' }}>
+          {busy ? 'Pracuji…' : '+ obrázek'}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} disabled={busy} style={{ display: 'none' }} />
+        </label>
+      </div>
+      {err && <div className="mt-2"><Notice tone="bad">{err}</Notice></div>}
+      {f ? (
+        <div className="grid grid-cols-1 gap-2 mt-3">
+          <div><L>Jméno</L><input className={inputCls} style={inputStyle} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></div>
+          <div><L hint="anglicky, jde do každého záběru">Popis podoby</L><textarea className={inputCls} style={inputStyle} rows={4} value={f.prompt} onChange={e => setF({ ...f, prompt: e.target.value })} /></div>
+          <div><L hint="povaha a role, česky pro scenáristu">Poznámky</L><textarea className={inputCls} style={inputStyle} rows={2} value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} /></div>
+          {a.kind === 'character' && <div><L hint="Voice ID z ElevenLabs">Hlas</L><input className={inputCls} style={inputStyle} value={f.voice_id} onChange={e => setF({ ...f, voice_id: e.target.value })} /></div>}
+          <div className="flex gap-2"><Button small green disabled={busy || !f.name.trim()} onClick={() => save({ ...f, name: f.name.trim(), voice_id: f.voice_id.trim() }, true)}>Uložit</Button><Button small onClick={() => setF(null)}>Zrušit</Button></div>
+        </div>
+      ) : (
+        <div className="text-xs mt-2" style={{ color: '#6b7280' }}>{a.notes}{a.kind === 'character' && <div>{a.voice_id ? `Hlas: ${a.voice_id}` : 'Hlas zatím není nastavený'}</div>}</div>
+      )}
+    </div>
+  )
+}

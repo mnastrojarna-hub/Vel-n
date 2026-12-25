@@ -5,6 +5,9 @@
 
 ## 5. TRIGGERY
 
+### Marketing (2026-12-25, `20261226a–g_mkt_*`, APLIKUJE AUTO-DEPLOY po merge; ověřeno 2× na lokální kopii živého snapshotu)
+- Žádný nový trigger (stavy hlídají RPC a omezení CHECK; `mkt_*` nezasahují do rezervací ani plateb).
+
 ### Sjednocení plateb (2026-12-19, `20261219a–k` (10 souborů: a, b, c, d, e, f, g, h, i, k; schváleno majitelem 2026-12-18, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16 nad kopií živého schématu s `20261215*`–`20261218*`: každý soubor 2× bez chyby, zkoušky `zkouska_20261219.sql` 74 OK / 0 FAIL, zkoušky předplatného 439 OK))
 - **`trg_zzx_pay_hold_guard`** — `BEFORE INSERT OR UPDATE ON bookings`, funkce `_guard_pay_hold_until()`: `pay_hold_until` smí zapsat jen server (service_role / bez JWT / admin); zákaznický JWT změnu vrátí na původní hodnotu.
 

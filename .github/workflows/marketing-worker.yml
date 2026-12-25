@@ -1,0 +1,108 @@
+name: Marketing — pracovník (videa, kampaně, měření)
+
+# Pracovník sekce Velínu „Marketing“ (marketing-worker/): bere práci z fronty mkt_jobs — náměty a scénáře
+# (Claude), výroba videa (Kling + ElevenLabs + ffmpeg), stav a vyhodnocení kampaní (Google Ads, Sklik),
+# denní měření (počasí, rezervace, očekávání).
+#
+# Spouštění:
+#   - workflow_dispatch: volá ho edge funkce mkt-admin (akce „kick“), kdykoli ve frontě čeká práce —
+#     z plánovače mkt_tick (pg_cron, každých 5 min) i z Velínu; jde spustit i ručně z Actions.
+#     (jen když je v Supabase uložený nepovinný MKT_GITHUB_TOKEN)
+#   - schedule: 2× za hodinu — hlavní cesta, žádný token nepotřebuje (GitHub ho umí opozdit).
+# První krok se jen zeptá databáze, jestli je co dělat (hlavní vypínač zapnutý + práce ve frontě), a zapíše
+# do Velínu, které přístupy jsou uložené (jen ano / ne). Když není co dělat, běh za pár sekund skončí.
+#
+# Secrets (Settings → Secrets and variables → Actions) — zadává VÝHRADNĚ majitel:
+#   SUPABASE_SERVICE_ROLE_KEY  (už existuje)   přístup pracovníka do databáze a úložiště
+#   ANTHROPIC_API_KEY          (už existuje)   Claude — scénáře, kontrola, vyhodnocení kampaní
+#   KLING_API_KEY                              Kling AI — obrázky scén a video
+#   ELEVENLABS_API_KEY                         ElevenLabs — hlas
+#   GOOGLE_ADS_SA_JSON                         Google Ads — celý JSON klíče servisního účtu (doporučeno), NEBO
+#   GOOGLE_ADS_CLIENT_ID + GOOGLE_ADS_CLIENT_SECRET + GOOGLE_ADS_REFRESH_TOKEN   (druhá cesta přes OAuth)
+#   SKLIK_API_KEY                              Sklik — klíč API Fénix
+# Co chybí, to se jen ohlásí ve Velínu (Marketing → Nastavení) a příslušná část nepracuje.
+
+on:
+  workflow_dispatch:
+    inputs:
+      check:
+        description: 'Jen ohlásit do Velínu, které přístupy jsou uložené (nic nevyrábět)'
+        required: false
+        default: 'false'
+  schedule:
+    - cron: '13,43 * * * *'
+
+concurrency:
+  group: marketing-worker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SUPABASE_URL: https://vnwnqteskbykeucanlhk.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      KLING_API_KEY: ${{ secrets.KLING_API_KEY }}
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      GOOGLE_ADS_SA_JSON: ${{ secrets.GOOGLE_ADS_SA_JSON }}
+      GOOGLE_ADS_CLIENT_ID: ${{ secrets.GOOGLE_ADS_CLIENT_ID }}
+      GOOGLE_ADS_CLIENT_SECRET: ${{ secrets.GOOGLE_ADS_CLIENT_SECRET }}
+      GOOGLE_ADS_REFRESH_TOKEN: ${{ secrets.GOOGLE_ADS_REFRESH_TOKEN }}
+      SKLIK_API_KEY: ${{ secrets.SKLIK_API_KEY }}
+    steps:
+      - name: Je co dělat?
+        id: gate
+        env:
+          CHECK_ONLY: ${{ github.event.inputs.check }}
+        run: |
+          set -u
+          echo "run=false" >> "$GITHUB_OUTPUT"; echo "video=false" >> "$GITHUB_OUTPUT"
+          if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then echo "Chybí SUPABASE_SERVICE_ROLE_KEY — končím."; exit 0; fi
+          api() { curl -sS -m 30 -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" "$@"; }
+          master=$(api "$SUPABASE_URL/rest/v1/mkt_settings?key=eq.master&select=value" || true)
+          case "$master" in
+            \[*) ;;
+            *) echo "Databázová část Marketingu ještě není nasazená — končím."; exit 0 ;;
+          esac
+          # které přístupy jsou uložené (jen ano / ne) → Velín → Marketing → Nastavení
+          has() { if [ -n "${1:-}" ]; then echo true; else echo false; fi; }
+          status=$(printf '{"key":"worker_status","value":{"at":"%s","run":"gha-%s","secrets":{"ANTHROPIC_API_KEY":%s,"KLING_API_KEY":%s,"ELEVENLABS_API_KEY":%s,"GOOGLE_ADS_SA_JSON":%s,"GOOGLE_ADS_CLIENT_ID":%s,"GOOGLE_ADS_CLIENT_SECRET":%s,"GOOGLE_ADS_REFRESH_TOKEN":%s,"SKLIK_API_KEY":%s}}}' \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" "$(has "${ANTHROPIC_API_KEY:-}")" "$(has "${KLING_API_KEY:-}")" "$(has "${ELEVENLABS_API_KEY:-}")" \
+            "$(has "${GOOGLE_ADS_SA_JSON:-}")" "$(has "${GOOGLE_ADS_CLIENT_ID:-}")" "$(has "${GOOGLE_ADS_CLIENT_SECRET:-}")" "$(has "${GOOGLE_ADS_REFRESH_TOKEN:-}")" "$(has "${SKLIK_API_KEY:-}")")
+          api -X POST -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates,return=minimal" \
+            "$SUPABASE_URL/rest/v1/mkt_settings?on_conflict=key" -d "$status" >/dev/null || true
+          if [ "${CHECK_ONLY:-}" = "true" ]; then echo "Jen kontrola přístupů — hotovo."; exit 0; fi
+          only=""   # při vypnutém Marketingu smí jen příprava: výchozí předlohy (seed) a hledání hlasu (voice)
+          if ! echo "$master" | grep -q '"enabled" *: *true'; then only="&kind=in.(seed,voice)"; echo "Hlavní vypínač Marketingu je vypnutý — smí jen příprava (předlohy, hlas)."; fi
+          queued=$(api "$SUPABASE_URL/rest/v1/mkt_jobs?status=eq.queued&select=kind&limit=50$only" || echo '[]')
+          if [ "$queued" = "[]" ] || [ -z "$queued" ]; then echo "Fronta je prázdná — končím."; exit 0; fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          if echo "$queued" | grep -qE '"(script|revise|images|produce|reshoot)"'; then echo "video=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          sparse-checkout: marketing-worker
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: '22'
+
+      - name: ffmpeg a písmo pro titulky (jen pro práci na dílech)
+        if: steps.gate.outputs.video == 'true'
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; fi
+          fc-list | grep -qi dejavu || sudo apt-get install -y -qq --no-install-recommends fonts-dejavu-core
+
+      - name: Pracovník
+        if: steps.gate.outputs.run == 'true'
+        working-directory: marketing-worker
+        run: |
+          npm ci --omit=dev --no-audit --no-fund
+          node src/main.js

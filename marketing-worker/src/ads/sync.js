@@ -1,0 +1,78 @@
+// Úloha „ads_sync“: stáhne stav kampaní z Google Ads a Skliku do mkt_ad_accounts / mkt_ad_snapshots.
+// Jen čte. Platforma bez zapnutí nebo bez přístupu se přeskočí (důvod se zapíše k účtu / do výsledku).
+import { sb, must, pragueDay, addDays } from '../db.js'
+import { env, hasGoogleAds } from '../env.js'
+import * as google from './google.js'
+import * as sklik from './sklik.js'
+
+export const googleAcc = (ads) => ({ customer_id: ads.google_ads?.customer_id, login_customer_id: ads.google_ads?.login_customer_id })
+/** Sjednocení stavů: enabled / paused / other. */
+export const normStatus = (s) => (/^(enabled|active)$/.test(s) ? 'enabled' : /^(paused|suspend)/.test(s) ? 'paused' : s || 'other')
+
+async function ensureAccount(platform, external_id, patch = {}) {
+  must(await sb.from('mkt_ad_accounts').upsert({ platform, external_id, ...patch }, { onConflict: 'platform,external_id' }), 'účet')
+  return must(await sb.from('mkt_ad_accounts').select('*').eq('platform', platform).eq('external_id', external_id).single(), 'účet')
+}
+async function saveRows(account, level, rows) {
+  const data = rows.map((r) => ({ account_id: account.id, day: r.day, level, external_id: r.external_id, parent_id: r.parent_id ?? null,
+    name: r.name || '', status: normStatus(r.status || ''), channel: r.channel || '', budget_czk: r.budget_czk ?? null,
+    impressions: r.impressions || 0, clicks: r.clicks || 0, cost_czk: r.cost_czk || 0, conversions: r.conversions || 0,
+    conv_value_czk: r.conv_value_czk || 0, meta: r.meta || {}, fetched_at: new Date().toISOString() }))
+  for (let i = 0; i < data.length; i += 500) {
+    must(await sb.from('mkt_ad_snapshots').upsert(data.slice(i, i + 500), { onConflict: 'account_id,day,level,external_id' }), 'uložení čísel kampaní')
+  }
+}
+/** Dnešní řádek pro každou kampaň (i bez provozu), aby byl vždy znát aktuální stav a rozpočet. */
+const todayRows = (list, days, today) => list.filter((c) => !days.some((d) => d.id === c.id && d.day === today)).map((c) => ({ ...c, day: today }))
+
+export async function syncAll(settings, days = 35) {
+  const ads = settings.ads || {}
+  const today = pragueDay(), from = addDays(today, -days)
+  const out = {}
+
+  if (ads.google_ads?.enabled === true) {
+    if (!hasGoogleAds()) out.google_ads = 'chybí přístup (GOOGLE_ADS_SA_JSON nebo trojice GOOGLE_ADS_CLIENT_ID / _SECRET / _REFRESH_TOKEN)'
+    else if (!google.digits(ads.google_ads.customer_id)) out.google_ads = 've Velínu není vyplněné číslo účtu Google Ads'
+    else {
+      const acc = googleAcc(ads)
+      let row = await ensureAccount('google_ads', google.digits(acc.customer_id))
+      try {
+        row = await ensureAccount('google_ads', row.external_id, await google.account(acc))
+        const rows = await google.campaignDays(acc, from, today)
+        const all = [...rows, ...todayRows(await google.campaigns(acc), rows, today)]
+        await saveRows(row, 'campaign', all.map((r) => ({ ...r, external_id: r.id })))
+        const terms = await google.searchTerms(acc, addDays(today, -14), today)
+        await saveRows(row, 'search_term', terms.map((t) => ({ ...t, day: today, external_id: `${t.campaign_id}|${t.term}`.slice(0, 300), parent_id: t.campaign_id, name: t.term })))
+        await sb.from('mkt_ad_accounts').update({ last_sync_at: new Date().toISOString(), last_error: null }).eq('id', row.id)
+        out.google_ads = `ok (${all.length} řádků, ${terms.length} hledaných výrazů)`
+      } catch (e) {
+        await sb.from('mkt_ad_accounts').update({ last_error: String(e.message).slice(0, 500) }).eq('id', row.id)
+        out.google_ads = `chyba: ${e.message}`
+      }
+    }
+  }
+
+  if (ads.sklik?.enabled === true) {
+    if (!env('SKLIK_API_KEY')) out.sklik = 'chybí přístup (SKLIK_API_KEY)'
+    else {
+      const row = await ensureAccount('sklik', 'default', { name: 'Sklik' })
+      try {
+        const rows = await sklik.campaignDays(from, today)
+        const all = [...rows, ...todayRows(await sklik.campaigns(), rows, today)]
+        await saveRows(row, 'campaign', all.map((r) => ({ ...r, external_id: r.id })))
+        await sb.from('mkt_ad_accounts').update({ last_sync_at: new Date().toISOString(), last_error: null }).eq('id', row.id)
+        out.sklik = `ok (${all.length} řádků)`
+      } catch (e) {
+        await sb.from('mkt_ad_accounts').update({ last_error: String(e.message).slice(0, 500) }).eq('id', row.id)
+        out.sklik = `chyba: ${e.message}`
+      }
+    }
+  }
+  return out
+}
+
+export async function adsSync(_job, settings) {
+  const result = await syncAll(settings)
+  if (!Object.keys(result).length) return { result: { note: 'Žádná reklamní platforma není zapnutá (Marketing → Kampaně).' } }
+  return { result }
+}

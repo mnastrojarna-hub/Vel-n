@@ -1,0 +1,130 @@
+// Marketing — veškerá komunikace Velínu s backendem.
+// ČTENÍ: tabulky mkt_* (RLS: jen obsluha Marketingu). ZÁPIS: stavy výhradně přes RPC mkt_*; přímo se upravuje
+// jen obsah (předlohy, karty postav, kánon, pravidla kampaní, texty dílu a záběru). Serverové akce (stav
+// připojení, zkoušky, probuzení pracovníka, zveřejnění hned) jdou přes edge funkce mkt-admin / mkt-publish.
+// Dokud databázová část neexistuje, volání vrací { ok:false, missing:true } a sekce je skrytá (mktProbe.js).
+import { supabase } from '../../lib/supabase'
+import { debugAction } from '../../lib/debugLog'
+import { isMissing } from '../accounting/bank/bankApi'
+
+function fromPostgrest({ data, error, status, count }) {
+  if (error) {
+    if (isMissing(error, status)) return { ok: false, missing: true, code: error.code || 'missing' }
+    if (!status) return { ok: false, lost: true, code: 'network' }
+    return { ok: false, code: status === 401 || status === 403 ? 'forbidden' : (error.message || error.code || 'error') }
+  }
+  if (data && typeof data === 'object' && !Array.isArray(data) && data.success === false) {
+    return { ok: false, code: data.error || 'error', data }
+  }
+  return { ok: true, data, count }
+}
+async function safe(fn) {
+  try { return fromPostgrest(await fn()) } catch (e) { return { ok: false, lost: true, code: e?.message || 'network' } }
+}
+const rpc = (label, name, args) => safe(() => debugAction('marketing.' + label, 'Marketing', () => supabase.rpc(name, args), args))
+const edge = async (fn, body) => {
+  try {
+    const { data, error } = await supabase.functions.invoke(fn, { body })
+    if (error) {
+      let detail = null
+      try { detail = await error.context?.json?.() } catch { /* tělo není JSON */ }
+      return { ok: false, code: detail?.error || error.message || 'error', data: detail }
+    }
+    if (data && data.success === false) return { ok: false, code: data.error || 'error', data }
+    return { ok: true, data }
+  } catch (e) { return { ok: false, lost: true, code: e?.message || 'network' } }
+}
+
+export const fileUrl = (path) => (path ? supabase.storage.from('marketing').getPublicUrl(path).data.publicUrl : null)
+
+// ── Nastavení ────────────────────────────────────────────────────────────────
+export async function loadSettings() {
+  const r = await safe(() => supabase.from('mkt_settings').select('key, value, updated_at'))
+  if (!r.ok) return r
+  return { ok: true, data: Object.fromEntries((r.data || []).map(x => [x.key, x.value || {}])) }
+}
+export const saveSetting = (key, value) => rpc('setting', 'mkt_save_setting', { p_key: key, p_value: value })
+export const adminStatus = () => edge('mkt-admin', { action: 'status' })
+export const adminTest = (service) => edge('mkt-admin', { action: 'test', service })
+export const kickWorker = (check = false) => edge('mkt-admin', { action: 'kick', check })
+export const enqueue = (kind, payload = {}) => rpc('enqueue', 'mkt_enqueue', { p_kind: kind, p_payload: payload })
+export const listJobs = (limit = 40) => safe(() => supabase.from('mkt_jobs')
+  .select('id, kind, episode_id, status, attempts, result, error, cost_czk, created_at, started_at, finished_at')
+  .order('created_at', { ascending: false }).limit(limit))
+export const monthCost = async () => {
+  const d = new Date(); const from = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString()
+  const r = await safe(() => supabase.from('mkt_jobs').select('kind, cost_czk').gte('created_at', from).gt('cost_czk', 0).limit(2000))
+  if (!r.ok) return r
+  const sum = (f) => Math.round((r.data || []).filter(f).reduce((a, x) => a + Number(x.cost_czk || 0), 0))
+  return { ok: true, data: { video: sum(x => !x.kind.startsWith('ads_')), ads_ai: sum(x => x.kind.startsWith('ads_')) } }
+}
+
+// ── Videa ────────────────────────────────────────────────────────────────────
+const EP_LIST = 'id, series_id, number, format, title, logline, seed, status, brand_allowed, duration_s, video_path, thumb_path, cost_czk, publish_at, error, version, check_report, created_at, updated_at'
+export const listSeries = () => safe(() => supabase.from('mkt_series').select('*').order('created_at'))
+export const listEpisodes = () => safe(() => supabase.from('mkt_episodes').select(EP_LIST).order('created_at', { ascending: false }).limit(400))
+export async function getEpisode(id) {
+  const [e, shots, reviews, posts, jobs] = await Promise.all([
+    safe(() => supabase.from('mkt_episodes').select('*').eq('id', id).maybeSingle()),
+    safe(() => supabase.from('mkt_episode_shots').select('*').eq('episode_id', id).order('idx')),
+    safe(() => supabase.from('mkt_episode_reviews').select('*').eq('episode_id', id).order('created_at', { ascending: false }).limit(50)),
+    safe(() => supabase.from('mkt_posts').select('*').eq('episode_id', id).order('network')),
+    safe(() => supabase.from('mkt_jobs').select('id, kind, status, error, created_at, started_at').eq('episode_id', id).order('created_at', { ascending: false }).limit(5)),
+  ])
+  if (!e.ok) return e
+  return { ok: true, data: { episode: e.data, shots: shots.data || [], reviews: reviews.data || [], posts: posts.data || [], jobs: jobs.data || [] } }
+}
+export const createEpisode = (seriesId, seed, format = 'episode') => rpc('episode_create', 'mkt_episode_create', { p_series: seriesId, p_format: format, p_seed: seed || '' })
+export const writeEpisode = (id, seed = null) => rpc('episode_write', 'mkt_episode_write', { p_episode: id, p_seed: seed })
+export const retryEpisode = (id) => rpc('episode_retry', 'mkt_episode_retry', { p_episode: id })
+export const reviewEpisode = (id, stage, verdict, comment = '', shots = null) => rpc('episode_review', 'mkt_episode_review',
+  { p_episode: id, p_stage: stage, p_verdict: verdict, p_comment: comment, p_shots: shots && shots.length ? shots : null })
+export const scheduleEpisode = (id, at, networks) => rpc('episode_schedule', 'mkt_episode_schedule', { p_episode: id, p_publish_at: at, p_networks: networks })
+export const unscheduleEpisode = (id) => rpc('episode_unschedule', 'mkt_episode_unschedule', { p_episode: id })
+export const saveEpisodeText = (id, patch) => safe(() => supabase.from('mkt_episodes').update(patch).eq('id', id))
+export const saveShotText = (id, patch) => safe(() => supabase.from('mkt_episode_shots').update(patch).eq('id', id))
+
+// ── Příspěvky ────────────────────────────────────────────────────────────────
+export const listPosts = () => safe(() => supabase.from('mkt_posts')
+  .select('*, mkt_episodes(number, title), mkt_post_metrics(day, views, reach, likes, comments, shares, saves)')
+  .order('publish_at', { ascending: false }).limit(300))
+export const publishNow = (postId) => edge('mkt-publish', { action: 'publish', post_id: postId })
+
+// ── Předlohy ─────────────────────────────────────────────────────────────────
+export const listDocs = () => safe(() => supabase.from('mkt_docs').select('*').order('sort').order('title'))
+export const saveDoc = (id, patch) => safe(() => supabase.from('mkt_docs').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id))
+export const addDoc = (row) => safe(() => supabase.from('mkt_docs').insert(row).select().single())
+export const listAssets = () => safe(() => supabase.from('mkt_assets').select('*').order('sort').order('name'))
+export const saveAsset = (id, patch) => safe(() => supabase.from('mkt_assets').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id))
+export const saveSeries = (id, patch) => safe(() => supabase.from('mkt_series').update(patch).eq('id', id))
+export const listCanon = () => safe(() => supabase.from('mkt_canon').select('*').order('created_at', { ascending: false }).limit(300))
+export const addCanon = (row) => safe(() => supabase.from('mkt_canon').insert(row))
+export const setCanonActive = (id, active) => safe(() => supabase.from('mkt_canon').update({ active }).eq('id', id))
+export async function uploadAssetImage(key, file) {
+  const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const path = `reference/${key}-${Date.now()}.${ext}`
+  try {
+    const { error } = await supabase.storage.from('marketing').upload(path, file, { contentType: file.type || 'image/png', upsert: false })
+    if (error) return { ok: false, code: error.message }
+    return { ok: true, data: path }
+  } catch (e) { return { ok: false, lost: true, code: e?.message || 'network' } }
+}
+
+// ── Kampaně ──────────────────────────────────────────────────────────────────
+export const listAdAccounts = () => safe(() => supabase.from('mkt_ad_accounts').select('*').order('platform'))
+export const listAdRuns = () => safe(() => supabase.from('mkt_ad_runs')
+  .select('id, trigger, mode, status, model, report_md, cost_usd, error, started_at, finished_at, facts').order('started_at', { ascending: false }).limit(20))
+export const listProposals = () => safe(() => supabase.from('mkt_ad_proposals').select('*').order('created_at', { ascending: false }).limit(200))
+export const decideProposal = (id, verdict) => rpc('proposal_decide', 'mkt_proposal_decide', { p_id: id, p_verdict: verdict })
+export const rollbackProposal = (id) => rpc('proposal_rollback', 'mkt_proposal_rollback', { p_id: id })
+export const listRules = () => safe(() => supabase.from('mkt_ad_rules').select('*').order('created_at'))
+export const addRule = (body) => safe(() => supabase.from('mkt_ad_rules').insert({ body }))
+export const setRuleActive = (id, active) => safe(() => supabase.from('mkt_ad_rules').update({ active }).eq('id', id))
+export const deleteRule = (id) => safe(() => supabase.from('mkt_ad_rules').delete().eq('id', id))
+export const listCampaignDays = (fromDay) => safe(() => supabase.from('mkt_ad_snapshots')
+  .select('account_id, day, external_id, name, status, channel, budget_czk, impressions, clicks, cost_czk, conversions, conv_value_czk, meta')
+  .eq('level', 'campaign').gte('day', fromDay).order('day', { ascending: false }).limit(5000))
+
+// ── Měření ───────────────────────────────────────────────────────────────────
+export const listFacts = (fromDay) => safe(() => supabase.from('mkt_daily_facts').select('*').gte('day', fromDay).order('day'))
+export const listWeather = (fromDay) => safe(() => supabase.from('mkt_weather_daily').select('*').gte('day', fromDay).order('day'))

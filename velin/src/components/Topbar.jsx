@@ -21,6 +21,7 @@ const ROUTE_LABELS = {
   '/cms': 'Texty webu',
   '/analyza': 'Analýza',
   '/e-shop': 'E-shop',
+  '/marketing': 'Marketing',
   '/statni-sprava': 'Státní správa',
   '/ai-copilot': 'AI Copilot',
   '/orchestrator': 'AI Ředitel',

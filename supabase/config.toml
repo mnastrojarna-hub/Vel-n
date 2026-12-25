@@ -204,3 +204,15 @@ verify_jwt = false
 # z app_settings.service_role_key; autorizaci (služba / admin) dělá funkce sama. Bez SQL předplatného nic nedělá.
 [functions.subscription-cron]
 verify_jwt = false
+
+# mkt-admin — sekce Velínu „Marketing“: stav připojení, probuzení pracovníka (GitHub Actions), zkoušky spojení.
+# Volá Velín (JWT obsluhy) i plánovač mkt_tick klíčem z app_settings.service_role_key; autorizaci (server /
+# účet s přístupem do Marketingu) dělá funkce sama. Bez SQL 20261225* odpovídá sql_missing.
+[functions.mkt-admin]
+verify_jwt = false
+
+# mkt-publish — publikace příspěvků na Instagram, Facebook a YouTube a čtení statistik; volá plánovač mkt_tick
+# (každých 5 minut, jen když je co zveřejnit) a Velín. Autorizaci dělá funkce sama. Při vypnutém hlavním
+# vypínači (mkt_settings.master) nic nedělá.
+[functions.mkt-publish]
+verify_jwt = false
