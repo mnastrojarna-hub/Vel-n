@@ -4,6 +4,7 @@ import SearchInput from '../components/ui/SearchInput'
 import Button from '../components/ui/Button'
 import { SmallBtn } from './BranchHelpers'
 import { useMediaQuery } from '../hooks/useIsMobile'
+import { safeHttpUrl } from '../lib/htmlEscape'
 
 const FILTERS = [
   { id: 'all', label: 'Vše' },
@@ -243,7 +244,7 @@ export default function TrasyRecenze({ routes, onOpenRoute, onChanged }) {
                   {Array.isArray(rev.photos) && rev.photos.length > 0 && (
                     <div className="flex gap-2 flex-wrap mb-2">
                       {rev.photos.map((url, i) => (
-                        <a key={i} href={url} target="_blank" rel="noreferrer">
+                        <a key={i} href={safeHttpUrl(url) || undefined} target="_blank" rel="noreferrer">
                           <img src={url} alt="" loading="lazy"
                             style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, border: '1px solid #d4e8e0' }}
                             onError={e => { e.target.style.opacity = 0.3 }} />

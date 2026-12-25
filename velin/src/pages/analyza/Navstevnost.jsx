@@ -24,6 +24,7 @@ import { useTableSort, sortRows } from '../../components/sortableTable'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend, CartesianGrid } from 'recharts'
 import { pieLabels } from './pieLabels'
+import { safeHttpUrl } from '../../lib/htmlEscape'
 
 const GRANULARITIES = [
   { id: 'day',   label: 'Dny',    days: 30 },
@@ -584,7 +585,7 @@ function ListCard({ title, hint, rows, mono, link }) {
                 <td className="p-2 max-lg:!whitespace-normal max-lg:break-all" style={{ maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={label}>
                   {mono
                     ? (link && /^https?:\/\//i.test(label)
-                        ? <a href={label} target="_blank" rel="noopener noreferrer" style={{ color: '#1a8c1a' }}><code style={{ background: '#f1faf7', padding: '2px 6px', borderRadius: 4 }}>{label}</code></a>
+                        ? <a href={safeHttpUrl(label) || undefined} target="_blank" rel="noopener noreferrer" style={{ color: '#1a8c1a' }}><code style={{ background: '#f1faf7', padding: '2px 6px', borderRadius: 4 }}>{label}</code></a>
                         : <code style={{ background: '#f1faf7', padding: '2px 6px', borderRadius: 4 }}>{label || '—'}</code>)
                     : (label || '—')}
                 </td>

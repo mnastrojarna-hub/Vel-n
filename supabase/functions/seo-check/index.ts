@@ -25,6 +25,7 @@
  */
 
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
+import { requireAdminOrService } from '../_shared/auth.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -158,6 +159,11 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'POST only' }), { status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+  }
+  // Jen Velín (aktivní admin) nebo služba — dřív šlo volat anonymně (audit 2026-12-25).
+  const auth = await requireAdminOrService(req)
+  if (!auth.ok) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
   }
   let body: any
   try { body = await req.json() } catch { body = {} }

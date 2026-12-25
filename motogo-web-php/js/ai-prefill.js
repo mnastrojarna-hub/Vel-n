@@ -15,6 +15,7 @@
   function read(kind) {
     try {
       var r = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (r && !(Date.now() - r.ts < TTL)) { localStorage.removeItem(KEY); return null; }
       if (!r || r.v !== 1 || !(Date.now() - r.ts < TTL) || !r.d || r.d.kind !== kind) return null;
       return r.d;
     } catch (e) { return null; }

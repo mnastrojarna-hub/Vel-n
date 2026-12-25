@@ -1,6 +1,9 @@
 // Read tools 19-25: Documents, Reviews, CMS, Audit, Government, SOS Detail, Pricing
 import type { SB } from './tools-constants.ts'
 
+// Tajné klíče se asistentovi nikdy nečtou (šly by v odpovědi nástroje do modelu) — audit 2026-12-25.
+const SECRET_SETTING_KEYS_SQL = '(service_role_key,cms_admin_token)'
+
 // deno-lint-ignore no-explicit-any
 type R = Record<string, any>
 
@@ -49,11 +52,11 @@ export async function execReadMisc(name: string, input: R, sb: SB): Promise<unkn
         const section = input.section as string | undefined
         if (section === 'flags') { const { data } = await sb.from('feature_flags').select('*').order('key', { ascending: true }); return { feature_flags: data || [] } }
         if (section === 'variables') { const { data } = await sb.from('cms_variables').select('*').order('key', { ascending: true }); return { variables: data || [] } }
-        if (section === 'settings') { const { data } = await sb.from('app_settings').select('*').order('key', { ascending: true }); return { app_settings: data || [] } }
+        if (section === 'settings') { const { data } = await sb.from('app_settings').select('*').not('key', 'in', SECRET_SETTING_KEYS_SQL).order('key', { ascending: true }); return { app_settings: data || [] } }
         const [fR, vR, sR] = await Promise.all([
           sb.from('feature_flags').select('*').order('key', { ascending: true }),
           sb.from('cms_variables').select('*').order('key', { ascending: true }),
-          sb.from('app_settings').select('*').order('key', { ascending: true }),
+          sb.from('app_settings').select('*').not('key', 'in', SECRET_SETTING_KEYS_SQL).order('key', { ascending: true }),
         ])
         return { feature_flags: fR.data || [], variables: vR.data || [], app_settings: sR.data || [] }
       } catch { return { error: 'Table not available', data: [] } }

@@ -48,6 +48,8 @@ export async function execReadOpsPlus(name: string, input: R, sb: SB): Promise<u
         return error ? { error: error.message } : { table, count }
       }
       let q = sb.from(table).select(columns)
+      // Tajné klíče z app_settings se asistentovi nikdy nevrací (audit 2026-12-25).
+      if (table === 'app_settings') q = q.not('key', 'in', '(service_role_key,cms_admin_token)')
       for (const f of (input.filters as R[]) || []) q = applyFilter(q, f)
       if (input.order_by) q = q.order(input.order_by as string, { ascending: input.ascending === true })
       q = q.limit(limit)

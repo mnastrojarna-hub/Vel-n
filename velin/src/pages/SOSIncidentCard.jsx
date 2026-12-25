@@ -1,6 +1,7 @@
 import Card from '../components/ui/Card'
 import { MAPY_CZ_API_KEY, mapyLinkUrl, mapyNavigateUrl } from '../lib/mapyCz'
 import { TYPE_LABELS, TYPE_ICONS, SEVERITY_MAP, STATUS_COLORS } from './SOSConstants'
+import { esc, jsonForScript } from '../lib/htmlEscape'
 
 const DECISION_LABELS = {
   replacement_moto: 'Chce náhradní motorku',
@@ -276,9 +277,10 @@ function SOSMap({ incidents, onSelect }) {
   const centerLng = (minLng + maxLng) / 2
 
   const tileUrl = `https://api.mapy.cz/v1/maptiles/basic/256/{z}/{x}/{y}?apikey=${MAPY_CZ_API_KEY}`
-  const markersJson = JSON.stringify(withGps.map(i => ({
+  // Jméno si zákazník mění sám → do popisku (HTML) jen escapované, do <script> přes jsonForScript.
+  const markersJson = jsonForScript(withGps.map(i => ({
     lat: Number(i.latitude), lng: Number(i.longitude),
-    label: (TYPE_ICONS[i.type] || '📍') + ' ' + (i.profiles?.full_name || 'Zákazník'),
+    label: (TYPE_ICONS[i.type] || '📍') + ' ' + esc(i.profiles?.full_name || 'Zákazník'),
   })))
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
@@ -307,7 +309,7 @@ if (markers.length > 1) { map.fitBounds([[${minLat}, ${minLng}], [${maxLat}, ${m
         </span>
       </div>
       <div className="rounded-lg overflow-hidden relative" style={{ height: 280, background: '#e8f5e9' }}>
-        <iframe title="SOS Mapa" width="100%" height="100%" style={{ border: 'none' }} srcDoc={html} />
+        <iframe title="SOS Mapa" width="100%" height="100%" style={{ border: 'none' }} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={html} />
       </div>
       <div className="flex flex-wrap gap-2 mt-3">
         {withGps.map(inc => {

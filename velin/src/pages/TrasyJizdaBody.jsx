@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { SmallBtn } from './BranchHelpers'
+import { safeHttpUrl } from '../lib/htmlEscape'
 
 // Body projeté jízdy (start / cíl / zastávky s fotkami) v detailu jízdy —
 // editace názvu a popisku, mazání fotek i celého bodu. Zápis jde přímo do
@@ -81,7 +82,7 @@ export default function TrasyJizdaBody({ points, setPoints, setErr, onChanged, i
                 <div className="flex gap-2 flex-wrap mt-2">
                   {p.photos.map((url, i) => (
                     <div key={i} style={{ position: 'relative' }}>
-                      <a href={url} target="_blank" rel="noreferrer">
+                      <a href={safeHttpUrl(url) || undefined} target="_blank" rel="noreferrer">
                         <img src={url} alt="" onError={e => { e.target.style.opacity = 0.3 }}
                           style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 8, border: '1px solid #d4e8e0' }} />
                       </a>

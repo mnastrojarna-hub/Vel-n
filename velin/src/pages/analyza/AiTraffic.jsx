@@ -21,6 +21,7 @@ import { CreateApiKeyModal, RevokeApiKeyConfirm } from './ApiKeyModals'
 import { pieLabels } from './pieLabels'
 import { useTableSort, sortRows } from '../../components/sortableTable'
 import { useIsMobile } from '../../hooks/useIsMobile'
+import { safeHttpUrl } from '../../lib/htmlEscape'
 
 const PERIODS = [
   { id: '7d',  label: '7 dní',  ms: 7  * 24 * 3600 * 1000 },
@@ -396,7 +397,7 @@ export default function AiTraffic() {
                     <td className="p-2" style={{ color: '#888' }}>{new Date(c.observed_at).toLocaleDateString('cs-CZ')}</td>
                     <td className="p-2"><span style={{ padding: '2px 8px', borderRadius: 8, background: pl.color + '22', color: pl.color, fontWeight: 700 }}>{pl.label}</span></td>
                     <td className="p-2" style={{ maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.query}>{c.query}</td>
-                    <td className="p-2" style={{ fontSize: 10 }}>{c.cited_url ? <a href={c.cited_url} target="_blank" rel="noopener noreferrer" style={{ color: '#1a8c1a' }}>{c.cited_url}</a> : '—'}</td>
+                    <td className="p-2" style={{ fontSize: 10 }}>{c.cited_url ? <a href={safeHttpUrl(c.cited_url) || undefined} target="_blank" rel="noopener noreferrer" style={{ color: '#1a8c1a' }}>{c.cited_url}</a> : '—'}</td>
                     <td className="p-2 text-right">{c.rank || '—'}</td>
                   </tr>
                 )

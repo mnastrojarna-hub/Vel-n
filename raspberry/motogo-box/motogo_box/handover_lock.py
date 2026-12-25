@@ -5,7 +5,7 @@ neotevře kóje motorky té rezervace: zákazník, který právě zavřel šatnu
 čekají („Nejprve musí být dokončena předchozí přejímka“ — `controller_codes.submit_code`, chyba `handover_in_progress`).
 Nikdo se tak nehromadí v šatně a přejímky jdou jedna po druhé. Zámek NIKDY nezablokuje kiosk natrvalo: bez aktivity
 (zavření šatny, dotyk/podpis protokolu, přijatý kód téže rezervace) vyprší po `TimingsCfg.handover_lock_s` (300 s) —
-zákazník, který odešel, nesmí kiosk „zaseknout“. Servisní hesla, pevné servisní kódy 39301A–H ani diagnostické kódy
+zákazník, který odešel, nesmí kiosk „zaseknout“. Servisní hesla, pevné servisní kódy <prefix>A–H ani diagnostické kódy
 zámek nezastaví; servisní „Vše vypnout“ ho uvolní. Stav `{booking_id, zone, since, last_activity, customer_name}` se
 persistuje v kv `handover` (klíč `lock`) — přežije restart procesu (a vyprší stejně).
 """

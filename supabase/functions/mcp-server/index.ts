@@ -576,7 +576,7 @@ serve(async (req) => {
         if (!p?.name) throw new Error('Missing tool name')
         const args = p.arguments || {}
         // Ověřování kódů: limit pokusů na IP (proti hromadnému zkoušení kódů a poukazů).
-        if ((p.name === 'motogo_validate_promo' || p.name === 'motogo_validate_voucher') && !partnerId
+        if ((p.name === 'motogo_validate_promo' || p.name === 'motogo_validate_voucher' || (p.name === 'motogo_quote' && args.promo_code)) && !partnerId
             && (codeAttemptsExceeded(ip) || await codeAttemptsLogged(ip))) {
           throw new Error('Too many code checks from this client — try again in 15 minutes.')
         }

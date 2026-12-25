@@ -1,4 +1,5 @@
 <?php
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // CLI: zregeneruje supabase/functions/translate-pages-master/master_cs.ts
 // ze všech CS masterů (data/*.php + lang/pages_cs.php). Edge fn z toho čte
 // jako fallback, když je live `/api/master.php` endpoint nedostupný.

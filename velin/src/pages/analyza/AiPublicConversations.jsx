@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useTableSort, sortRows } from '../../components/sortableTable'
+import { safeHttpUrl } from '../../lib/htmlEscape'
 
 const PERIODS = [
   { id: '24h', label: '24 h',   ms: 24 * 3600 * 1000 },
@@ -275,7 +276,7 @@ function ConversationDrawer({ row, onClose }) {
           {ctx && (ctx.url || ctx.path || ctx.type) && (
             <div style={{ background: '#f1faf7', borderRadius: 10, padding: 12, marginBottom: 16, fontSize: 12 }}>
               <div style={{ fontWeight: 700, color: '#1a2e22', marginBottom: 6 }}>Kontext stránky</div>
-              {ctx.url && <div><span style={{ color: '#888' }}>URL: </span><a href={ctx.url} target="_blank" rel="noopener" style={{ color: '#1a8c1a' }}>{ctx.url}</a></div>}
+              {ctx.url && <div><span style={{ color: '#888' }}>URL: </span><a href={safeHttpUrl(ctx.url) || undefined} target="_blank" rel="noopener" style={{ color: '#1a8c1a' }}>{ctx.url}</a></div>}
               {ctx.type && <div><span style={{ color: '#888' }}>Typ: </span>{ctx.type}</div>}
               {ctx.h1 && <div><span style={{ color: '#888' }}>H1: </span>{ctx.h1}</div>}
               {ctx.moto_id && <div><span style={{ color: '#888' }}>moto_id: </span><code>{ctx.moto_id}</code></div>}

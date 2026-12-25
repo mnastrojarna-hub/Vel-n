@@ -45,6 +45,9 @@ export interface VarsCtx {
   docLang: string
 }
 
+/** Údaje zadané zákazníkem jdou do HTML dokumentu vždy escapované (audit 2026-12-25). */
+const h = (v: unknown): string => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
 export function buildVars(c: VarsCtx): Record<string, string> {
   const { booking, customer, moto, docLang: dl } = c
   const L = labelsFor(dl)
@@ -56,21 +59,21 @@ export function buildVars(c: VarsCtx): Record<string, string> {
   const days = Math.max(1, Math.floor((new Date(booking.end_date).getTime() - new Date(booking.start_date).getTime()) / 86400000) + 1)
   const baseRental = (booking.total_price || 0) - (booking.extras_price || 0) - (booking.delivery_fee || 0) + (booking.discount_amount || 0)
   return {
-    customer_name: (customer.full_name as string) || '—',
-    customer_email: (customer.email as string) || '',
-    customer_phone: (customer.phone as string) || '',
-    customer_address: [customer.street, customer.city, customer.zip, customer.country].filter(Boolean).join(', ') || '',
-    customer_street: (customer.street as string) || '',
-    customer_city: (customer.city as string) || '',
-    customer_zip: (customer.zip as string) || '',
-    customer_country: (customer.country as string) || L.country,
-    customer_ico: (customer.ico as string) || '',
-    customer_dic: (customer.dic as string) || '',
-    customer_license: (customer.license_number as string) || '',
+    customer_name: h((customer.full_name as string) || '—'),
+    customer_email: h((customer.email as string) || ''),
+    customer_phone: h((customer.phone as string) || ''),
+    customer_address: h([customer.street, customer.city, customer.zip, customer.country].filter(Boolean).join(', ') || ''),
+    customer_street: h((customer.street as string) || ''),
+    customer_city: h((customer.city as string) || ''),
+    customer_zip: h((customer.zip as string) || ''),
+    customer_country: h((customer.country as string) || L.country),
+    customer_ico: h((customer.ico as string) || ''),
+    customer_dic: h((customer.dic as string) || ''),
+    customer_license: h((customer.license_number as string) || ''),
     customer_license_expiry: d(customer.license_expiry),
-    customer_license_group: Array.isArray(customer.license_group) ? (customer.license_group as string[]).join(', ') : (customer.license_group as string) || '',
+    customer_license_group: h(Array.isArray(customer.license_group) ? (customer.license_group as string[]).join(', ') : (customer.license_group as string) || ''),
     customer_dob: d(customer.date_of_birth),
-    customer_id_number: (customer.id_number as string) || '',
+    customer_id_number: h((customer.id_number as string) || ''),
     // Platnost OP (Mindee OCR) — bez skenu prázdné, potvrzuje se při převzetí.
     customer_id_expiry: d(customer.id_verified_until || customer.passport_verified_until),
     moto_model: moto.model || '—',
@@ -93,14 +96,14 @@ export function buildVars(c: VarsCtx): Record<string, string> {
     extras_list: extrasHtml || L.none,
     delivery_fee: p(booking.delivery_fee || 0),
     discount_amount: p(booking.discount_amount || 0),
-    discount_code: booking.discount_code || '',
+    discount_code: h(booking.discount_code || ''),
     deposit: p(moto.deposit_amount || booking.deposit || 0),
     insurance: p(moto.insurance_price || 0),
     insurance_type: booking.insurance_type || L.insuranceBasic,
     pickup_method: booking.pickup_method === 'delivery' ? L.delivery : L.atBranch,
-    pickup_address: booking.pickup_address || c.branchAddress || '',
+    pickup_address: h(booking.pickup_address || c.branchAddress || ''),
     return_method: booking.return_method === 'delivery' ? L.collection : L.atBranch,
-    return_address: booking.return_address || c.branchAddress || '',
+    return_address: h(booking.return_address || c.branchAddress || ''),
     branch_name: c.branchName,
     branch_address: c.branchAddress,
     booking_id: c.bookingId.slice(-8),
@@ -115,8 +118,8 @@ export function buildVars(c: VarsCtx): Record<string, string> {
     end_time: c.endTime,
     rental_period: rentalPeriod(days, dl),
     total_price_words: priceWords(booking.total_price || 0, dl),
-    pickup_location: booking.pickup_address || c.branchAddress || '',
-    return_location: booking.return_address || c.branchAddress || '',
+    pickup_location: h(booking.pickup_address || c.branchAddress || ''),
+    return_location: h(booking.return_address || c.branchAddress || ''),
     mileage: String(booking.mileage_start || ''),
     technical_state: '',
     today_time: new Date().toLocaleTimeString(L.locale, { hour: '2-digit', minute: '2-digit' }),

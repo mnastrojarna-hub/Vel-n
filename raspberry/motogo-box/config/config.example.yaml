@@ -30,6 +30,11 @@ intervals:
   outbox_flush_s: 60
   io_poll_ms: 100        # čtení dveřních kontaktů
 
+service:
+  fixed_code_prefix: ""    # TAJNÉ, jen na jednotce (nikdy do repa). Prázdné = pevné servisní kódy dveří VYPNUTÉ
+                           # (servis jde servisním heslem z Velína). Min. 6 znaků: <prefix>A–G = kóje 1–7, <prefix>H = šatna;
+                           # fungují i bez internetu. Po změně: sudo systemctl restart motogo-controller
+
 diagnostics:
   code: ""                 # kód zadaný na displeji (hlavní klávesnice, setup obrazovka) → kompletní diagnostika sítě
                                   # (funguje i před spárováním; report se zobrazí na displeji a odešle do Velína).

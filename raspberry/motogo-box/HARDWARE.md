@@ -86,7 +86,7 @@ bliká červená i zelená) — v testu je ve Velíně u dveří **smaž** (i ne
 3. Zapojení zámku přes relé: +12 V → COM chX, NO chX → + zámku, − zámku → 0 V (NC nepoužívat). Zámek BEZ paměti (drží jen pod napětím): Velín → Časování → „Držet zámek do otevření“ = zapnuto (výchozí šablona) — relé drží od kódu do otevření dveří, vždy ale aspoň „Minimální držení zámku po kódu“ (`timings.lock_hold_min_s`, výchozí 60 s, 2026-10-06 — dveře jdou v té minutě otevřít i znovu), nejdéle větší z hodnot „Timeout otevření dveří“ a minima (HW časovač modulu = pojistka, +1 s); od 1.2.9 (2026-10-10) se ale 2 s po skutečném otevření dveří (kontakt) zámek vypne vždy (`timings.lock_release_after_open_s`), aby dveře šly zavřít; zámek s pamětí (IBFM 9500) → vypnuto = krátký pulz.
 4. Bez magnetického kontaktu na DI8 se dveře jeví jako otevřené (`door_open`, dveře se neodjistí) —
    pro zkoušku zámku bez kontaktu nastav u dveří `closed_level: 0`, po osazení kontaktu vrať (kap. 7).
-5. Zkouška: pevný servisní kód `39301H` (šatna) nebo servisní heslo → „Otevřít“; stav `GET /api/state`.
+5. Zkouška: servisní heslo z Velína (nebo pevný servisní kód šatny, je-li na jednotce nastaven `service.fixed_code_prefix`) → „Otevřít“; stav `GET /api/state`.
 
 ## 3. Shelly signalizace (SPEC §7)
 

@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import Modal from '../components/ui/Modal'
 import Button from '../components/ui/Button'
 import { SmallBtn } from './BranchHelpers'
+import { safeHttpUrl } from '../lib/htmlEscape'
 
 // Který sloupec v poi_ratings odpovídá danému typu bodu zájmu.
 const COL = { route_poi: 'route_poi_id', user_poi: 'user_poi_id', catalog: 'poi_id' }
@@ -85,7 +86,7 @@ export default function PoiReviewsModal({ poi, poiType = 'catalog', onClose, onC
               {Array.isArray(r.photos) && r.photos.length > 0 && (
                 <div className="flex gap-2 flex-wrap mb-2">
                   {r.photos.map((url, i) => (
-                    <a key={i} href={url} target="_blank" rel="noreferrer">
+                    <a key={i} href={safeHttpUrl(url) || undefined} target="_blank" rel="noreferrer">
                       <img src={url} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, border: '1px solid #d4e8e0' }} onError={e => { e.target.style.opacity = 0.3 }} />
                     </a>
                   ))}

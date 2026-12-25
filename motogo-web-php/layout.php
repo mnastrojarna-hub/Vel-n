@@ -830,7 +830,9 @@ window.MOTOGO_CONFIG.SUPABASE_ANON_KEY = ' . json_encode(SUPABASE_ANON_KEY) . ';
     // `mg_cms_admin=1` (po úspěšném ověření tokenu z Velínu). Běžný návštěvník
     // overlay nikdy neuvidí. `?cms_highlight=<klíč>` v URL otevře cílový text.
     if (mgCmsAdminValid()) {
-        $highlight = isset($_GET['cms_highlight']) ? (string)$_GET['cms_highlight'] : '';
+        $highlight = isset($_GET['cms_highlight']) && is_string($_GET['cms_highlight']) ? $_GET['cms_highlight'] : '';
+        // Jen znaky klíčů textů (písmena, číslice, . _ : - /) — nic, co by šlo zneužít ve <script>.
+        if (!preg_match('~^[A-Za-z0-9._:/-]{1,200}$~', $highlight)) $highlight = '';
         // #5 fix: do JS posíláme PODEPSANOU capability `r1.…` (cms-save ji ověří
         // veřejným klíčem) — raw token tak NIKDY neopustí server. Jen ve
         // fallbacku (edge cms-admin-auth ještě nenasazená → cookie je legacy
@@ -849,7 +851,7 @@ window.MOTOGO_CONFIG.SUPABASE_ANON_KEY = ' . json_encode(SUPABASE_ANON_KEY) . ';
             'highlight' => $highlight,
             'token' => $cmsCookieCred,
             'apiUrl' => SUPABASE_URL . '/functions/v1/cms-save',
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
         echo '
 <script>window.MG_CMS_ADMIN = ' . $cmsCfg . ';</script>
 <link rel="stylesheet" href="' . BASE_URL . '/css/cms-admin.css?v=' . @filemtime(__DIR__ . '/css/cms-admin.css') . '">

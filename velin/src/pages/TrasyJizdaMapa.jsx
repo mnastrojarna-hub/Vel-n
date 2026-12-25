@@ -144,6 +144,8 @@ export default function TrasyJizdaMapa({
 <body><div id="m"></div>
 <a class="lg-credit" href="https://mapy.cz/" target="_blank"><img src="https://api.mapy.cz/img/api/logo.svg" alt="Mapy.cz"/></a>
 <script>
+/* popisky (názvy zastávek zadává zákazník) jdou do tooltipu jen escapované */
+function hx(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
 var map=L.map("m",{zoomControl:true}).setView([${initial.lat},${initial.lng}],${initial.z});
 L.tileLayer(${JSON.stringify(tileUrl)},{minZoom:0,maxZoom:19,attribution:'<a href="https://api.mapy.cz/copyright" target="_blank">Mapy.cz &amp; Seznam.cz a.s.</a>'}).addTo(map);
 var layer=L.layerGroup().addTo(map);
@@ -166,13 +168,13 @@ window.addEventListener('message',function(e){
   (d.gaps||[]).forEach(function(g){
     if(!g.road||g.road.length<2) return;
     L.polyline(g.road,{color:'#94a3b8',weight:3,opacity:.85,dashArray:'6,8'})
-      .addTo(layer).bindTooltip('Odhad trasy po silnici — bez signálu '+g.label+', skutečná trasa není známá');
+      .addTo(layer).bindTooltip('Odhad trasy po silnici — bez signálu '+hx(g.label)+', skutečná trasa není známá');
     L.marker(g.road[Math.floor(g.road.length/2)],{icon:L.divIcon({html:'<div class="gap-lbl">Odhad trasy · bez GPS</div>',
       className:'',iconSize:[150,22],iconAnchor:[75,11]}),interactive:false}).addTo(layer);
   });
   (d.pauses||[]).forEach(function(g){
     L.polyline([g.from,g.to],{color:'#6E86A0',weight:3,opacity:.9,dashArray:'10,7'})
-      .addTo(layer).bindTooltip(g.label);
+      .addTo(layer).bindTooltip(hx(g.label));
   });
   var n=0;
   (d.points||[]).forEach(function(p){
@@ -180,7 +182,7 @@ window.addEventListener('message',function(e){
     var cls=p.kind==='start'?'start':(p.kind==='end'?'end':'stop');
     var txt=p.kind==='start'?'S':(p.kind==='end'?'C':String(++n));
     L.marker([p.lat,p.lng],{icon:icon(cls,txt)}).addTo(layer)
-      .bindTooltip(p.name||(p.kind==='start'?'Start':(p.kind==='end'?'Cíl':'Zastávka '+n)));
+      .bindTooltip(hx(p.name||(p.kind==='start'?'Start':(p.kind==='end'?'Cíl':'Zastávka '+n))));
   });
   if(d.live){
     pts.push([d.live.lat,d.live.lng]);
@@ -189,7 +191,7 @@ window.addEventListener('message',function(e){
         className:'',iconSize:[22,22],iconAnchor:[11,11]}),interactive:false}).addTo(layer);
     }
     L.marker([d.live.lat,d.live.lng],{icon:icon(d.live.isLive?'live':(d.live.paused?'live-pause':'live-stale'),d.live.isLive||!d.live.paused?'':'❚❚')
-      ,zIndexOffset:1000}).addTo(layer).bindTooltip(d.live.label||'Aktuální poloha');
+      ,zIndexOffset:1000}).addTo(layer).bindTooltip(hx(d.live.label||'Aktuální poloha'));
   }
   // Přerámujeme jen když o to parent vysloveně požádá (nová jízda / první
   // vykreslení). Jinak by mapa uskakovala při každém přenačtení polohy

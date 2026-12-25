@@ -197,6 +197,8 @@ export async function execWriteOps(name: string, input: R, sb: SB, dryRun: boole
     case 'update_app_setting': {
       const { key, value } = input
       const summary = `Změna nastavení "${key}"`
+      // Tajné a přístupové klíče asistent nemění (audit 2026-12-25).
+      if (/^(service_role_key|cms_admin_token)$/.test(String(key || '').trim())) return { error: 'Toto nastavení nelze měnit přes asistenta.' }
       if (dryRun) return { status: 'preview', summary, key, new_value: value }
       let parsedValue
       try { parsedValue = JSON.parse(value) } catch { parsedValue = value }

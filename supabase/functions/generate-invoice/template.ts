@@ -72,7 +72,16 @@ function statusLabelFull(p: TemplateParams): string {
   return 'Uhrazena'
 }
 
-export function generateInvoiceHtml(p: TemplateParams): string {
+/** Údaje zákazníka jdou do HTML vždy escapované (audit 2026-12-25). */
+const escH = (v: unknown): string => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+function escCustomer<T extends Record<string, unknown>>(c: T): T {
+  const o: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(c || {})) o[k] = typeof v === 'string' ? escH(v) : v
+  return o as T
+}
+
+export function generateInvoiceHtml(p0: TemplateParams): string {
+  const p: TemplateParams = { ...p0, customer: escCustomer(p0.customer as Record<string, unknown>) as TemplateParams['customer'] }
   // Dodavatel = Company (_shared/company.ts): aktuální provozovatel NEBO issuer_snapshot dokladu.
   // Zápis v rejstříku, „Nejsme plátci DPH.“ a IBAN se tisknou jen u dodavatele se zápisem v obchodním
   // rejstříku — doklad vystavený dřívějším provozovatelem (snapshot bez zápisu) vypadá jako při vystavení.

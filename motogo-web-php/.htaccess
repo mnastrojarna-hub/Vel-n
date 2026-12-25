@@ -9,6 +9,14 @@ RewriteBase /
 # serviruje default cert h90-w22.hosting90.cz.
 RewriteRule ^\.well-known/acme-challenge/ - [L]
 
+# === 0a. Zakaz primeho pristupu k internim souborum ============================
+# Pomocne skripty, mezipamet, znacka nasazeni a spousteci/certifikatove soubory
+# nejsou urcene pro prohlizec (bezpecnostni kontrola 2026-12-25).
+RewriteRule ^(scripts|\.cache)(/|$) - [F,L]
+RewriteRule (^|/)\.deploy-sha$ - [F,L]
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule \.(sh|bat|crt|md)$ - [F,L,NC]
+
 # === 0b. IP kanonizace + neznáme/default hostname → primárního domeny ==========
 # Seobility / SEO best practice: pristup primo pres IP adresu serveru
 # (napr. http://185.129.138.219/) musi redirectovat na kanonickou doménu,

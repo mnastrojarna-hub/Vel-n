@@ -14,6 +14,7 @@
  */
 
 import { resolveIssuer, hasRegister, registerInvoiceLine, registerFooterLine, formatIban, VAT_NOTE } from './company.js'
+import { escDeep } from './htmlEscape.js'
 
 const SITE_URL = 'https://www.motogo24.cz'
 const SITE_LABEL = 'motogo24.cz'
@@ -53,7 +54,11 @@ function buildItemsRows(items) {
   }).join('')
 }
 
-export function generateInvoiceHtml(data) {
+export function generateInvoiceHtml(rawData) {
+  // Vše, co přišlo z databáze (jméno, firma, adresa, položky, poznámky…), jde do HTML
+  // jen escapované — zákazník si údaje mění sám a doklad se otevírá ve Velínu.
+  // Vystavitel se escapuje až po resolveIssuer (níže), proto je tu vynechaný.
+  const data = escDeep(rawData || {}, ['supplier', 'issuer_snapshot'])
   const isProforma = data.type === 'proforma' || data.type === 'shop_proforma' || data.type === 'advance'
   const isPaymentReceipt = data.type === 'payment_receipt'
   const isCreditNote = data.type === 'credit_note'
@@ -87,7 +92,7 @@ export function generateInvoiceHtml(data) {
 
   const status = (isProforma && !zfPaid) ? 'K úhradě' : isCreditNote ? 'Vráceno' : 'Uhrazena'
 
-  const supplier = resolveIssuer(data)
+  const supplier = escDeep(resolveIssuer(data))
   // Společnost zapsaná v OR → „Sídlo", řádek „Zápis", poznámka o DPH a IBAN (1:1 s edge
   // generate-invoice/template.ts). Doklad dřívějšího provozovatele (snapshot bez zápisu v OR)
   // se tiskne v původní podobě — jako při vystavení.
@@ -269,7 +274,7 @@ export function generateInvoiceHtml(data) {
           <div style="font-size:11px;font-weight:800;color:#16a34a;letter-spacing:1.5px;margin-bottom:6px">FAKTURAČNÍ ÚDAJE</div>
           <table role="presentation" cellpadding="0" cellspacing="0" style="font-size:11.5px;line-height:1.5">
             <tr><td style="color:#16a34a;padding-right:14px;vertical-align:top">Číslo faktury</td><td style="color:#0f1a14;font-weight:700">${number}</td></tr>
-            <tr><td style="color:#16a34a;padding-right:14px;vertical-align:top">Variabilní symbol</td><td style="color:#0f1a14;font-weight:700">${String(data.variable_symbol || number).replace(/\D/g, '') || number}</td></tr>
+            <tr><td style="color:#16a34a;padding-right:14px;vertical-align:top">Variabilní symbol</td><td style="color:#0f1a14;font-weight:700">${String(rawData?.variable_symbol || rawData?.number || '').replace(/\D/g, '') || number}</td></tr>
             ${bookingNumber ? `<tr><td style="color:#16a34a;padding-right:14px;vertical-align:top">Číslo rezervace</td><td style="color:#0f1a14;font-weight:700">${bookingNumber}</td></tr>` : ''}
             <tr><td style="color:#16a34a;padding-right:14px;vertical-align:top">Datum vystavení</td><td style="color:#0f1a14;font-weight:700">${fmtDate(data.issue_date)}</td></tr>
             <tr><td style="color:#16a34a;padding-right:14px;vertical-align:top">Datum splatnosti</td><td style="color:#0f1a14;font-weight:700">${fmtDate(data.due_date)}</td></tr>

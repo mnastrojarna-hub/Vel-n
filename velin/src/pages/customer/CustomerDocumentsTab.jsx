@@ -14,6 +14,7 @@ import CustomerVerificationSection from './CustomerVerificationSection'
 import { computeDocVerification, isChildMotoRow, isMarkerPath } from '../../lib/docVerification'
 import { customerDocsVerdicts, worstVerdict } from '../../lib/docsGate'
 import { storedIfIssuedBeforeSwitch, downloadStored, STORED_MISSING_NOTE } from '../../lib/storedDocument'
+import { escOnce, fillDocVars } from '../../lib/htmlEscape'
 
 const DOC_ICONS = {
   contract: '📋', rental_contract: '📋', protocol: '📝', handover_protocol: '📝',
@@ -227,11 +228,11 @@ export default function CustomerDocumentsTab({ userId }) {
     if (stored?.kind === 'missing') setError(STORED_MISSING_NOTE)
     if (doc.document_templates?.content_html && doc.filled_data) {
       let html = doc.document_templates.content_html
-      for (const [k, v] of Object.entries(doc.filled_data)) html = html.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), v || '')
+      html = fillDocVars(html, doc.filled_data)
       setViewHtml(html); setViewDoc(doc); return
     }
     if (doc.filled_data) {
-      const v = doc.filled_data
+      const v = Object.fromEntries(Object.entries(doc.filled_data).map(([k, x]) => [k, escOnce(x)]))
       setViewHtml(`<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Dokument</title></head><body style="margin:0;padding:0;font-family:'Segoe UI',sans-serif;color:#1a1a1a"><div style="max-width:780px;margin:0 auto;padding:32px"><h2>${v.company_name || 'MotoGo24'}</h2><p>Zákazník: ${v.customer_name || '—'}</p><p>Motocykl: ${v.moto_model || '—'} (${v.moto_spz || ''})</p><p>Období: ${v.start_date || '—'} — ${v.end_date || '—'} (${v.days || '—'} dní)</p><p>Cena: ${v.total_price || '—'} Kč</p></div></body></html>`)
       setViewDoc(doc); return
     }
@@ -254,7 +255,7 @@ export default function CustomerDocumentsTab({ userId }) {
       setViewHtml(await data.text()); setViewDoc(doc)
     } catch {
       const label = doc.file_name || doc.type || 'Dokument'
-      setViewHtml(`<html><body style="font-family:sans-serif;padding:40px;text-align:center;color:#666"><h2>${label}</h2><p>Soubor není uložen v online úložišti.</p></body></html>`)
+      setViewHtml(`<html><body style="font-family:sans-serif;padding:40px;text-align:center;color:#666"><h2>${escOnce(label)}</h2><p>Soubor není uložen v online úložišti.</p></body></html>`)
       setViewDoc(doc)
     }
   }
@@ -399,7 +400,7 @@ export default function CustomerDocumentsTab({ userId }) {
             // < 1024 px: výška náhledu = výška modalu (92dvh) minus hlavička a patička (~176 px, pod 640 px
             // se tlačítka zalomí → ~206 px), ať se celý modal vejde a patička je vidět i na telefonu na šířku
             <div className="border rounded-lg overflow-auto" style={{ maxHeight: 600, background: '#fff' }}>
-              <iframe srcDoc={viewHtml} className="h-[550px] max-lg:h-[min(550px,calc(92dvh_-_180px))] max-sm:h-[min(550px,calc(92dvh_-_210px))]" style={{ width: '100%', border: 'none' }} title="Náhled dokumentu" />
+              <iframe sandbox="" srcDoc={viewHtml} className="h-[550px] max-lg:h-[min(550px,calc(92dvh_-_180px))] max-sm:h-[min(550px,calc(92dvh_-_210px))]" style={{ width: '100%', border: 'none' }} title="Náhled dokumentu" />
             </div>
           ) : (
             <div className="py-8 text-center" style={{ color: '#1a2e22', fontSize: 13 }}>Dokument nemá náhled.</div>

@@ -257,7 +257,7 @@ async def resolve_code(ctrl: "BoxController", code: str) -> ResolveResult:
 
 
 async def _service_during_lockout(ctrl: "BoxController", code: str, diagnostics_only: bool) -> str | None:
-    """Je kód servisní přístup (lokální diagnostický kód, pevný servisní kód 39301A–H, servisní heslo online / z cache)?
+    """Je kód servisní přístup (lokální diagnostický kód, pevný servisní kód <prefix>A–H, servisní heslo online / z cache)?
     Vrací způsob ('diagnostics' | 'fixed' | 'service') nebo None. Zákaznický kód → None (lockout trvá)."""
     diag = getattr(ctrl, "diagnostics", None)
     if diag is not None and diag.matches_local_code(code):
@@ -311,7 +311,7 @@ async def submit_code(ctrl: "BoxController", code: str, source: str, *, diagnost
         return {**base, "error": "not_ready", "message": error_text("not_ready")}
     masked = mask(code)
     letter = None if diagnostics_only else fixed_codes.target(code)
-    if letter:                      # pevný servisní kód 39301A–H (kóje 1–7, šatna) — i offline
+    if letter:                      # pevný servisní kód <prefix>A–H (kóje 1–7, šatna) — i offline
         ctrl.pin_guard.register_success(masked)
         return await fixed_codes.open_fixed(ctrl, letter, base, source)
     rr = await resolve_code(ctrl, code)

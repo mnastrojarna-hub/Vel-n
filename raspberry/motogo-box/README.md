@@ -45,8 +45,11 @@ Vedený tok **šatna → předávací protokol → motorka** (rozhodnutí uživa
    Po zavření dveří hudba doběhne (10 s) a světlo zhasne (30 s), svítí červená.
 5. **Servisní heslo** (Velín → Samoobsluha → Servisní hesla) otevře servisní panel: otevřít
    libovolné dveře, světlo/hudba per zóna, Vše vypnout, stav zařízení, přepárování, restart.
-6. **Pevné servisní kódy dveří** (natvrdo v programu, `motogo_box/fixed_codes.py`): `39301A` → kóje 1 …
-   `39301G` → kóje 7, `39301H` → šatna (zóna `kind: accessories`, jinak zóna 8). Otevřou dveře kdykoli — bez
+6. **Pevné servisní kódy dveří** (`motogo_box/fixed_codes.py`; od 1.3.1 **ve výchozím stavu vypnuté**): prefix není
+   v programu ani v repu — nastavuje se jen v místním `/etc/motogo/config.yaml` jednotky (`service.fixed_code_prefix`,
+   min. 6 znaků, tajný; po změně restart služby). Prázdný = pevné kódy nefungují a servis na místě jde servisním heslem
+   z Velína (bod 5). Když je nastaven: `<prefix>A` → kóje 1 … `<prefix>G` → kóje 7, `<prefix>H` → šatna (zóna
+   `kind: accessories`, jinak zóna 8). Otevřou dveře kdykoli — bez
    rezervace, Velína i internetu — plnou sekvencí zóny jako „Otevřít" v servisním panelu (audit `kind=service`,
    `source=fixed_service_code`). Platí pro ně PIN lockout; v okně diagnostiky nic neotevřou. Servisní kódy, servisní heslo ani
    `open_door` z Velína předávací protokol nespouští ani nevyžadují.
@@ -564,7 +567,7 @@ odmítne; červený běh = chyba psql (issue se nezakládá).
 | kód odmítnut „Chyba spojení" | není internet ani cache | `journalctl -u motogo-health`, `mmcli -m any`; cache se plní po prvním úspěšném `kiosk_sync_config` |
 | „Příliš mnoho neplatných pokusů" | PIN lockout (5 pokusů / 5 min → 15 min) | počkat nebo restart controlleru (lockout je v SQLite — přežije restart) |
 | kód (šatna i motorka) odmítnut hláškou „Vyzvednutí až od 12:00“ (`error: pickup_too_early`, Velín: ACCESS_DENIED s důvodem `pickup_too_early`) | rezervace má slevu za vyzvednutí od 12:00 → kiosk ji vydá až od `release_at` = 12:00 Prahy v den začátku (CONTRACT §31) — správné chování, do lockoutu se nepočítá | zákazník počká do 12:00, nebo změní čas vyzvednutí na dřívější (appka / motogo24.cz/upravit-rezervaci; sleva zanikne, doplatí rozdíl) — DB trigger `trg_booking_kiosk_release_sync` vyžádá resync a kód platí hned (offline jednotka až po obnově spojení); kontrola v SQL editoru Supabase `select _kiosk_release_at('<booking_id>')` (NULL = bez hradla); nouzově Velín „Otevřít dveře“ |
-| kód motorky kóji neotevře, na displeji se objeví předávací protokol | rezervace nemá podepsaný protokol (`protocol.required`) — správné chování vedeného toku (CONTRACT §28) | zákazník podepíše na displeji (potvrdí kódem motorky; appka od 2026-10-10 podpis nenabízí); po podpisu se kóje otevře sama / další kód motorky projde. Servisní kódy 39301A–H a `open_door` z Velína protokol obcházejí |
+| kód motorky kóji neotevře, na displeji se objeví předávací protokol | rezervace nemá podepsaný protokol (`protocol.required`) — správné chování vedeného toku (CONTRACT §28) | zákazník podepíše na displeji (potvrdí kódem motorky; appka od 2026-10-10 podpis nenabízí); po podpisu se kóje otevře sama / další kód motorky projde. Servisní heslo, pevné servisní kódy <prefix>A–H (jsou-li zapnuté) a `open_door` z Velína protokol obcházejí |
 | zákazník nemůže vrátit motorku — displej odmítá stav tachometru („nižší než poslední známý“ / „příliš vysoký“) | zadává špatně, nebo je chybný poslední známý stav motorky (`motorcycles.mileage`, překlep ve Velíně) či start rezervace; Velín vidí události `ODOMETER_REJECTED` (Hlášení, source `odometer`) s hodnotou a mezemi | ověřit stav po telefonu; chybný stav opravit ve Velíně „Korekce nájezdu“ (projeví se do 60 s — sync, online hned), případně kóji otevřít z Velína („Otevřít dveře“) nebo pevným servisním kódem; mez se počítá jako poslední známý stav až start + 1000 km × dny (24 mth/den) |
 | stav tachometru se nedostal do Velína (`api/state → odometer.pending[]` / `failed[]`, událost `ODOMETER_UPLOAD_FAILED`) | `pending` = bez internetu nebo RPC `kiosk_submit_odometer` ještě není nasazená (404) — opakuje se samo á 30 s bez limitu; `failed` = server čtení trvale odmítl (`forbidden` rezervace bez kódu motorky pobočky, `not_found`, `conflict`) | internet / nasazení SQL; po opravě Velín „Znovu synchronizovat“ (vrátí `failed` do fronty). Čtení se nikdy nezahodí; čekající (`pending`) zvedá spodní mez i km dalšího převzetí téže motorky, `failed` už ne |
 | protokol se po zavření šatny neukázal | restart jednotky uprostřed relace šatny (zóna bez `booking_id`), šatna otevřená servisním kódem, nebo `protocol` chybí (starší backend / cache → fail-open) | nic nehrozí: kód motorky protokol vynutí sám (`protocol_required`); nevyřízené (skryté) položky = `api/state → handover.waiting[]` (`pending[]` jsou naopak už PODEPSANÉ podpisy čekající na odeslání), `journalctl -u motogo-controller \| grep motogo.handover` |
@@ -606,6 +609,11 @@ odmítne; červený běh = chyba psql (issue se nezakládá).
 | protokol: „Test přeskočen: …“ u kóje | relace v kóji, porucha, I/O offline, `zone_test: false`, došel limit běhu | spustit diagnostiku znovu, až bude kóje volná / porucha odezní; u limitu zkontrolovat odezvu modulů a Shelly (ping) |
 
 ## Bezpečnostní chování (SPEC §12)
+
+**1.3.1 (2026-12-25, bezpečnost):** pevné servisní kódy dveří už nejsou v programu — prefix se čte jen z místního
+`config.yaml` (`service.fixed_code_prefix`, výchozí prázdný = vypnuto). Dřívější kód byl ve veřejném repu, proto se
+považuje za prozrazený a NESMÍ se znovu použít; po aktualizaci jednotky přestane fungovat. Servis na místě: servisní
+heslo z Velína (Samoobsluha → Servisní hesla).
 
 Po každém startu: WAV645 all off → WAV617-A/B all off → Shelly all off → audio off → načíst kontakty →
 zavřené+funkční zóny červená, otevřené = porucha → teprve pak PINy. Nikdy nedržet zámek pod napětím

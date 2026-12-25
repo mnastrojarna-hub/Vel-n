@@ -463,6 +463,7 @@ function EditContractModal({ template, onClose, onSaved }) {
           {isSub && <SampleToggle on={sample} onChange={setSample} />}
           <div className="border rounded-lg overflow-hidden" style={{ background: '#fff' }}>
             <iframe
+              sandbox=""
               srcDoc={buildPreviewHtml(isSub && sample ? fillSampleVars(content, vars) : content)}
               style={{ width: '100%', height: '70vh', border: 'none', background: '#fff', display: 'block' }}
               title="Náhled"
@@ -486,6 +487,7 @@ function PreviewModal({ template, onClose }) {
       {isSub && <SampleToggle on={sample} onChange={setSample} />}
       <div className="border rounded-lg overflow-hidden" style={{ background: '#fff' }}>
         <iframe
+          sandbox=""
           srcDoc={previewHtml}
           style={{ width: '100%', height: '70vh', border: 'none', background: '#fff', display: 'block' }}
           title="Náhled"

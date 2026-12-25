@@ -99,7 +99,7 @@ serve(async (req) => {
 
   // Jen service_role smí spouštět (funkce zapisuje přes service klienta)
   const auth = req.headers.get('authorization') || ''
-  if (!auth.includes(SUPABASE_SERVICE_KEY)) {
+  if (!SUPABASE_SERVICE_KEY || auth.replace(/^Bearer\s+/i, '').trim() !== SUPABASE_SERVICE_KEY) {
     return new Response(JSON.stringify({ error: 'service_role required' }), {
       status: 401, headers: { ...CORS, 'Content-Type': 'application/json' },
     })
