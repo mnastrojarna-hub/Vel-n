@@ -11,7 +11,7 @@ směr, ne přesné pořadí.
 2. **Motorka za milion.** Do vesnice přijede cizinec. Tři kufry, v nich nabíječky
    a pláštěnka. Baba: „Kde rodina? Kde koza? Ty jedeš sám?“
 3. **Malý problém.** Cizinci píchne kolo, volá satelitem pomoc, čeká se tři dny. Baba
-   opraví drátem za čtyři minuty. Cizinec mu pak vysvětluje nosnost, jízdní režimy
+   opraví šroubovákem za čtyři minuty. Cizinec mu pak vysvětluje nosnost, jízdní režimy
    a bezpečnost. Baba poslouchá s rostoucím soucitem.
 4. **Poukaz.** Cizinec z vděčnosti nechá dárkový poukaz. Rodinná rada ho čte jako
    prosbu o pomoc: „Oni mají motorky za milion. A neumí jet. Musíme.“
@@ -36,13 +36,17 @@ motorkářský, ne o lidech po cestě.
 10. **Kemp.** Sousedé mají stan o váze jablka. Baba vybalí dům a zaklepe na vlastní dveře.
 11. **Déšť.** Evropané dvacet minut oblékají nepromoky. Rodina roztáhne plachtu za jízdy.
 12. **Radar.** Blesk. Baba se vrací, aby se rodina na fotku pořádně postavila.
-13. **Servis.** Díl bude za tři týdny. Baba: „Já mám drát teď.“
+13. **Ozubené kolo.** V servisu bude díl za tři týdny. Baba rozdělá před servisem oheň,
+    šroubovákem vydlabe do hlíny tvar kola, odlije nové a za hodinu jede. Mechanik
+    pořád drží telefon.
 14. **Průsmyk.** Sto motorkářů fotí ceduli. Baba nahoru vyveze i jejich kufry.
-15. **Kde je hranice?** Česko. Nikdo nehlídá. Baba čeká na celníka do večera.
+15. **Pavouk a liána.** Dobrodruh hodinu rovná kufry a pružnou síť. Baba uplete lano
+    z liány, přiváže skříň i kozu a čeká, až bude hotový.
+16. **Kde je hranice?** Česko. Nikdo nehlídá. Baba čeká na celníka do večera.
 
 ## Řada 2 — Česko (10–12 dílů): poznávání domorodců
 
-1. **Bratr.** Soused se starým mopedem a drátem v kapse. Rozumějí si beze slov.
+1. **Bratr.** Soused se starým mopedem a šroubovákem v kapse. Rozumějí si beze slov.
 2. **Sraz.** Sto nablýskaných strojů. Největší hlouček je kolem mopedu.
 3. **Kavárna.** Motorky stojí, majitelé sedí. Baba: „Kdy oni jedou?“
 4. **Leštič.** Baba nabídne pomoc s mytím — hadrem, kterým čistí kozu.
@@ -64,7 +68,7 @@ motorkářů + jedna věc, které se Baba diví. Půjčovna se tím předvede sa
 | Čemu se diví | Babova věta (pracovně) |
 |---|---|
 | bez kauce | „Oni dají motorku a nechtějí kozu do zástavy?“ |
-| výbava v ceně | přilbu dostane on, děti i koza |
+| výbava v ceně | dostane přilbu a brýle zadarmo; v přilbě uvaří čaj, brýle nosí koza |
 | škoda bez spoluúčasti | „Ty rozbiješ a neplatíš? U nás ty platíš, i když nerozbiješ.“ |
 | samoobslužná pobočka na kód | „Krabice půjčuje motorky. V noci. Sama.“ Hlídá ji ze soucitu. |
 | přistavení kamkoli | „Motorka jede za člověkem? V Evropě i motorka unavená?“ |
@@ -73,12 +77,12 @@ motorkářů + jedna věc, které se Baba diví. Půjčovna se tím předvede sa
 | změna rezervace a výměna motorky | mění motorku každou hodinu, protože může |
 | aplikace s trasami | tisíc tras v telefonu × koza, která zná cestu |
 | dětské motorky | šest dětí, jedna motorka, žádný problém |
-| půjčení samotné výbavy | půjčí výbavu celé rodině kvůli zimě |
+| půjčení samotné výbavy | „Ty si půjčíš kalhoty? A kde tvoje?“ |
 | dárkový poukaz | vysvětluje zákazníkům, že je to prosba o pomoc |
 | předplatné (až bude) | „Motorka jako noviny?“ |
 
 Stálé náměty mimo služby: první výpůjčka začátečníka · zákazník, který si veze víc
-výbavy než Baba nákladu · mechanik s momentovým klíčem × drát · Baba učí zdravit ·
+výbavy než Baba nákladu · mechanik s momentovým klíčem × jeden šroubovák · „Kde máš nářadí?“ — „V kapsa.“ · Baba učí zdravit ·
 ztracený zákazník bez signálu · vracení motorky čistší, než byla půjčena.
 
 ## Řada 4 a dál — Akademie a svět

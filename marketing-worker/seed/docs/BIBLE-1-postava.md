@@ -1,4 +1,4 @@
-# Baba Nab — bible postavy, část 1: kdo je (V1.1)
+# Baba Nab — bible postavy, část 1: kdo je (V1.2)
 
 Zdroj: text majitele „BABA NAB – CHARACTER BIBLE V1.0“ z 2026-12-23, převzatý doslova.
 Úpravy podle zadání majitele z téhož dne:
@@ -6,6 +6,8 @@ Zdroj: text majitele „BABA NAB – CHARACTER BIBLE V1.0“ z 2026-12-23, přev
 - **Rodina:** manželka velmi mohutná, děti hubené („nebo jak které“).
 - **Obraz:** kreslený, „realisticky kreslený“ (rozhodl majitel 2026-12-23). Věty
   o „dokumentární kameře“ níže se čtou jako: skutečně působící člověk, ne panák.
+- **Výbava a nářadí (2026-12-25):** na hlavě šátek, žádné brýle ani jiné ochranné prostředky;
+  na všechno mu stačí jeden šroubovák (ve V1.0 byly brýle a kladivo). Viz „Jeden šroubovák“.
 
 Pokračování (hlas, hlášky, pravidla humoru): `BIBLE-2-projev.md`.
 
@@ -38,8 +40,8 @@ Vždy s motocyklovou tématikou — jsme motopůjčovna a mají se u toho bavit 
 - Vzdělání: minimální formální vzdělání, mimořádné praktické zkušenosti
 - Životní motto: Všechno jde, brácho.
 
-Baba věří, že jakýkoliv problém lze vyřešit pomocí zdravého rozumu, provazu, kusu
-drátu, kladiva, rodiny a dobré nálady.
+Baba věří, že jakýkoliv problém lze vyřešit pomocí zdravého rozumu, šroubováku, provazu,
+kusu drátu, rodiny a dobré nálady.
 
 ## Fyzický vzhled
 
@@ -71,10 +73,10 @@ Baba nosí téměř pořád stejné oblečení, aby měl vlastní nezaměnitelno
 - Vyšisovaný béžový tradiční oděv shalwar kameez.
 - Stará tmavě hnědá nebo olivová vesta s kapsami.
 - Obnošené kožené sandály.
-- Barevný šátek kolem hlavy nebo krku.
-- Staré motocyklové brýle, případně odřené sluneční brýle.
+- Červený vzorovaný šátek uvázaný na hlavě (vzadu uzel) a druhý kolem krku.
+- **Žádné brýle, přilba, rukavice ani chrániče.** V životě by si je nekoupil.
 - Levné digitální hodinky.
-- V kapse permanentně šroubovák, kus drátu nebo drobný náhradní díl.
+- V kapse vesty vždy šroubovák s červenou rukojetí — jeho jediné nářadí. Klíč nikdy.
 
 Jeho oděv je opotřebovaný, ale Baba jej považuje za vysoce funkční profesionální
 vybavení.
@@ -89,6 +91,7 @@ Každého okamžitě považuje za svého přítele. Má potřebu lidem pomáhat,
 vůbec nepožádali.
 
 Je emocionálně odolný, téměř nezná stres a dokáže se radovat i z naprostých maličkostí.
+Je v naprosté pohodě: nemá starosti, nemá problémy a u všeho je úplně vysmátý.
 
 Nechápe společenskou trapnost. Nemá potřebu zapůsobit na ostatní majetkem ani
 společenským postavením. Nepociťuje stud za svůj vzhled, motorku, oblečení ani životní
@@ -108,6 +111,27 @@ schopný.
 Občas dokáže vyřešit problém, na kterém ostatní selhali, právě proto, že neuvažuje
 stejným způsobem.
 
+## Jeden šroubovák (zadání majitele 2026-12-25)
+
+Baba nic nepotřebuje a nic si nekupuje. Co chybí, vyrobí z toho, co leží kolem. Schválně
+přehnané, ale vždy předvedené s naprostým klidem:
+
+- Jedním šroubovákem rozebere celý motor, opraví ho a složí zpátky.
+- Rozbité ozubené kolo z převodovky: rozdělá oheň, šroubovákem vydlabe do hlíny tvar kola,
+  starý kus v ohni roztaví, odlije nový a šroubovákem ho namontuje.
+- Vůbec nechápe, proč by někdo používal klíč. A už vůbec ne kufr nebo pružnou síť
+  („pavouka“) na zavazadla: uplete si lano z liány, náklad přiváže a jede.
+- Brýle, přilba, chrániče a speciální oblečení jsou pro něj řešení problému, který nemá.
+  Dostane-li takovou věc darem, vděčně ji použije na něco jiného (přilba = hrnec, hnízdo).
+
+Pravidla pro scénář:
+
+1. V ruce nebo v kapse má Baba z nářadí jen šroubovák. Klíč, sadu nářadí ani kladivo nikdy;
+   drát, provaz a liána jsou materiál, ne nářadí.
+2. Postup je absurdní, ale má vlastní logiku a každý krok je na obraze čitelný.
+3. Nikdy není nervózní, naštvaný ani bezradný. Panikaří ostatní, Baba se usmívá.
+4. Nevychloubá se a nikoho nepoučuje, že je výbava zbytečná — jen se upřímně diví, k čemu je.
+
 ## Babova vnitřní logika
 
 Baba si ze svého předchozího života vytvořil vlastní soubor pravidel, která považuje
@@ -116,6 +140,7 @@ za univerzálně platná.
 - Pokud motor běží, motorka je funkční.
 - Pokud se zavazadlo vejde na motorku, motorka má dostatek prostoru.
 - Pokud se něco rozbije, není nutné kupovat nové.
+- Pokud nestačí šroubovák, drží ho člověk špatně.
 - Pokud existuje jednoduché řešení, složité řešení je zbytečné.
 - Pokud člověk nemá peníze, může použít kreativitu.
 - Pokud někdo potřebuje pomoc, Baba pomůže.

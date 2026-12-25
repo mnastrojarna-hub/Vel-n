@@ -1,5 +1,6 @@
 // Úlohy „produce“ (první výroba) a „reshoot“ (přetočení označených záběrů): hlas → záběry → sestřih.
 // Hotové záběry se nikdy nevyrábějí znovu — platí se jen za to, co chybí nebo co majitel vrátil.
+import { buildShotPrompt, shotRefs } from './shotPrompt.js'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -75,13 +76,11 @@ export async function produce(job, settings) {
   }
 
   // 2) záběry — zadat, pak čekat
-  const style = `${series.style_prompt}${series.negative_prompt ? ` Avoid: ${series.negative_prompt}` : ''}`
   const pending = new Map()
   const submit = async (s) => {
-    const keys = [...new Set([...(s.characters || []), s.location_key].filter(Boolean))].filter((k) => assets[k]?.images?.length).slice(0, 6)
-    const refs = keys.map((k) => ({ id: k, url: publicUrl((assets[k].images.find((i) => i.primary) || assets[k].images[0]).path) }))
+    const refs = shotRefs(s, assets).map((r) => ({ id: r.id, url: publicUrl(r.path) }))
     const seconds = Math.max(3, Math.min(15, Math.ceil(Math.max(Number(s.duration_s) || 5, (s.meta?.voice_s || 0) + 0.8))))
-    const id = await submitShot({ prompt: `${s.prompt}\n\n${style}`, refs, seconds, tag: `${ep.id.slice(0, 8)}-s${s.idx}-${Date.now()}` }, studio)
+    const id = await submitShot({ prompt: buildShotPrompt(s, assets, series), refs, seconds, tag: `${ep.id.slice(0, 8)}-s${s.idx}-${Date.now()}` }, studio)
     pending.set(id, s)
     await upd(s.id, { status: 'generating', task_id: id, attempts: (s.attempts || 0) + 1, error: null })
     s.attempts = (s.attempts || 0) + 1

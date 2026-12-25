@@ -67,7 +67,7 @@ Pořadí je důležité: nejdřív A a B, a teprve když sedí, z nich odvozovat
 Rada k „realisticky kreslenému“ stylu: čím víc drobných detailů ve tváři (vrásky,
 vousy), tím hůř se drží mezi záběry a při pohybu. Realistické proporce a materiály
 ano, ale poznatelnost postavit na několika silných znacích — nos, knír, jeden zub,
-brýle na čele, šátek, vesta.
+šátek na hlavě, vesta, šroubovák.
 
 ### Zadání pro výchozí obrázky (návrh, anglicky)
 
@@ -80,8 +80,9 @@ his early fifties stands proudly beside a tiny battered 50cc moped overloaded wi
 absurd tower of luggage, pots, blankets, jerrycans, ropes and a wooden door. Prominent
 hooked nose, deep smile wrinkles, lively dark eyes, sparse greying beard, bushy untidy
 moustache, a huge sincere grin showing a single front tooth. Faded beige shalwar kameez,
-old olive vest with many pockets, worn leather sandals, colourful scarf, old motorcycle
-goggles pushed up on his forehead, cheap digital watch, a screwdriver in his vest pocket.
+old brown vest with many pockets, worn leather sandals, red patterned headwrap tied at the
+back and a matching neck scarf, no goggles, no helmet, cheap digital watch, one red-handled
+screwdriver in his vest pocket.
 Dusty rural village road, mud-brick houses, late afternoon sun. Full body, eye-level
 camera, vertical composition, no text, no logos. Aspect ratio 9:16.
 ```

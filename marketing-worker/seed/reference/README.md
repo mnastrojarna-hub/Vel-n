@@ -29,19 +29,19 @@ big expressive eyes, realistic fabric, metal and dust textures, soft warm lighti
 warm dusty colour palette, high detail, no text, no logos.
 ```
 
-## Baba — závazné znaky (podle 01, 02, 05)
+## Baba — závazné znaky (karta 10b)
 
-- červený vzorovaný turban, zpod něj černé kudrnaté vlasy;
+- červený vzorovaný šátek uvázaný na hlavě s uzlem vzadu, zpod něj tmavé rozcuchané vlasy;
 - velký zahnutý nos, hustý černý knír, krátké prošedivělé vousy, vrásky od smíchu;
 - široký úsměv s mezerou mezi zuby;
-- olivově hnědá vesta s kapsami, v kapse nářadí;
+- hnědá vesta s kapsami, v kapse jediné nářadí — šroubovák s červenou rukojetí, nikdy klíč;
 - béžový shalwar kameez s vyhrnutými rukávy a ohrnutými nohavicemi;
 - červený vzorovaný šátek kolem krku, hnědé kožené sandály, černé digitální hodinky
   na levé ruce;
 - velmi hubená, šlachovitá postava.
 
-Proti textové bibli: místo „šátku kolem hlavy“ je turban a chybí motocyklové brýle
-na čele. Platí obrázky; brýle doplnit jen tehdy, když je majitel chce.
+**Rozhodl majitel 2026-12-25:** šátek ano, brýle (ani jiné ochranné prostředky) nikdy.
+Závazná je karta `10b`; turban na 01, 02 a 05 už neplatí.
 
 ## Co si mezi obrázky neodpovídá (vyřešit před výrobou)
 
@@ -80,8 +80,9 @@ tam se dají vyměnit nebo doplnit bez zásahu do repozitáře.
 
 | Soubor | Předloha (klíč) | Co je na něm |
 |---|---|---|
-| `10-baba-karta-s-brylemi.png` | `baba` (hlavní) | Baba ve čtyřech pohledech, šátek na hlavě a brýle |
-| `02-baba-karta-ctyri-pohledy.png` | `baba` (druhá) | starší karta s turbanem — majitel vybere, která platí |
+| `10b-baba-karta-satek-bez-bryli.png` | `baba` (závazná) | karta 10 po retuši: bez brýlí a bez klíče v kapse |
+| `10-baba-karta-s-brylemi.png` | nepoužívá se | původní karta od majitele (brýle, klíč) |
+| `02-baba-karta-ctyri-pohledy.png` | nepoužívá se | starší karta s turbanem |
 | `11-rany-karta.png` | `rany` | manželka Rány |
 | `12-moped-karta-finalni.png` | `moped` | moped ve čtyřech pohledech — navržen jako závazný |
 | `13-dite-dcera-karta.png` | `dcera` | dcera |
@@ -94,3 +95,16 @@ tam se dají vyměnit nebo doplnit bez zásahu do repozitáře.
 Obsazení tedy je: Baba, Rány, šest dětí (pět kluků, jedna holka), moped. Karty jsou
 celé archy se čtyřmi pohledy; pro přesnější shodu postav ve videu bude lepší nahrát
 ve Velínu ke každé postavě i samostatný výřez zepředu.
+
+### Lepší karta Baby (doporučeno, udělá majitel v ChatGPT)
+
+Karta `10b` je ruční retuš a Baba na ní vypadá ustaraně, i když má být v pohodě. Nová karta:
+nahrát `10b` do ChatGPT s tímto zadáním a výsledek vložit ve Velínu → Marketing → Předlohy → Baba Nab.
+
+```
+Redraw this exact character sheet with the same man, outfit, style, lighting and plain light grey
+background. Four full-body views: front, back, left profile, right profile, relaxed standing pose,
+arms loose. Change only the expression: completely relaxed and carefree, a wide warm grin with one
+missing front tooth. Red patterned cloth headwrap tied at the back. No goggles, no glasses, no helmet,
+no gloves. The only tool is one red-handled screwdriver in the vest chest pocket, no wrench. No text.
+```

@@ -18,9 +18,9 @@ SELECT s.id, v.kind, v.key, v.name, v.prompt, v.notes, v.images::jsonb, v.sort
   FROM public.mkt_series s
  CROSS JOIN (VALUES
   ('character', 'baba', 'Baba Nab', 10,
-   'Baba Nab: a very thin, wiry Pakistani man in his early fifties with a long hooked nose, big ears, deep smile wrinkles, lively dark eyes, a bushy dark moustache, a short greying beard and one missing front tooth. Red patterned cloth headwrap tied at the back with old leather motorcycle goggles pushed up on the forehead, black curly hair sticking out. Beige shalwar kameez with rolled-up sleeves and cuffed trousers, worn brown multi-pocket vest with a wrench in the chest pocket, red patterned scarf around the neck, black digital watch on the left wrist, brown leather sandals.',
-   'Hlavní postava. Dvě podoby pokrývky hlavy: šátek s brýlemi (karta 10, výchozí) a turban bez brýlí (karta 02) — majitel vybere jednu.',
-   '[{"path":"reference/10-baba-karta-s-brylemi.png","label":"karta se čtyřmi pohledy (šátek a brýle)","primary":true},{"path":"reference/02-baba-karta-ctyri-pohledy.png","label":"karta se čtyřmi pohledy (turban)","primary":false}]'),
+   'Baba Nab: a very thin, wiry Pakistani man in his early fifties with a long hooked nose, big ears, deep smile wrinkles, lively dark eyes, a bushy dark moustache, a short greying beard and one missing front tooth. Red patterned cloth headwrap tied in a knot at the back, dark messy hair sticking out from under it; he never wears goggles, glasses, a helmet or gloves. Beige shalwar kameez with rolled-up sleeves and cuffed trousers, worn brown multi-pocket vest with a single red-handled screwdriver in the chest pocket (his only tool, never a wrench), red patterned scarf around the neck, black digital watch on the left wrist, brown leather sandals. Always relaxed, carefree and cheerful.',
+   'Hlavní postava. Na hlavě šátek, nikdy brýle, přilba ani rukavice. Jediné nářadí je šroubovák s červenou rukojetí. Vždy v pohodě a vysmátý.',
+   '[{"path":"reference/10b-baba-karta-satek-bez-bryli.png","label":"karta se čtyřmi pohledy (šátek, bez brýlí)","primary":true}]'),
   ('character', 'rany', 'Rány (manželka)', 20,
    'Rany: a very large, round, cheerful Pakistani woman in her forties with a round face, a small beauty mark on her cheek and dark wavy hair under a magenta headscarf with orange flowers and an orange patterned border. Matching magenta floral kameez with an orange border, magenta shalwar trousers, gold hoop earrings, thin gold bangles on both wrists, brown leather sandals.',
    'Když Baba zakleje, uštědří mu rány.',

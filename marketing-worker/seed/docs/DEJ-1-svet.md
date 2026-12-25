@@ -35,7 +35,7 @@ skutečným podmínkám (jízda jen v zemích zelené karty).
 | **Stádo ovcí** | počet se díl od dílu mění, nikdo to neřeší | běžící vtip, topení, brzda z kopce |
 | **Cizinec z prvního dílu** (pracovně Radek) | dobrodruh, tři kufry, v nich nabíječky | spouštěč; v Česku Babův první „žák“ |
 | **Vedoucí pobočky MotoGo24** | nic ji nepřekvapí | klidný protějšek, hlas rozumu |
-| **Mechanik MotoGo24** | momentový klíč a návod | soupeř, pak přítel — spojí je drát |
+| **Mechanik MotoGo24** | momentový klíč, sada nářadí a návod | soupeř, pak přítel — jeho dílna × Babův jeden šroubovák |
 | **Soused se starým českým mopedem** | kutil, „zlaté české ručičky“ | Babův bratr v duši; důkaz, že Česko má naději |
 | **Technik z kontroly / strážník** | hledá v tabulkách, tabulka nestačí | střet s pravidly, vždy bez zloby |
 | **Krabice** (samoobslužná pobočka) | půjčuje motorky na kód, i v noci | Baba s ní mluví a nosí jí čaj |
@@ -111,7 +111,9 @@ aby se neopakovaly.
 - Vše se přepočítává na kozy („Motorka za milion? To je vesnice koz.“).
 - Když sesedne manželka, moped vystřelí; když nasedne, zvedne přední kolo.
 - Baba zakleje → Rány mu uštědří rány. („Rány mu usadila rány.“)
-- Provaz a drát: Evropa nemá, Baba rozdává.
+- Jeden šroubovák na všechno; někdo mu podá klíč a Baba ho zdvořile vrátí nebo použije jako věšák.
+- Provaz, liána a drát: Evropa nemá, Baba rozdává.
+- Ochranná výbava skončí jako něco jiného (přilba = hrnec, hnízdo pro slepici).
 - Babu všichni předjedou — a na dalším odpočívadle už tam je.
 - Vyhřívané rukojeti jsou jediná evropská věc, kterou Baba bez výhrad zbožňuje.
 
@@ -124,7 +126,8 @@ aby se neopakovaly.
 4. MotoGo24 je místo děje, ne reklama: služba půjčovny je vtipem nejvýš v každém
    druhém díle a nikdy ji nikdo nevychvaluje. Baba se jí diví, a tím ji předvede.
    **Prvních zhruba 10 dílů je úplně bez reklamy** (majitel 2026-12-23): žádná
-   značka, zmínka ani závěrečné logo MotoGo24 — nejdřív se má chytit publikum.
+   značka, zmínka ani závěrečné logo MotoGo24 — nejdřív se má chytit publikum. Všechna
+   videa vycházejí na profilech MotoGo24 (majitel 2026-12-25), takže značku nese profil.
 5. Díl musí fungovat bez zvuku (titulky) a bez znalosti předchozích dílů.
 6. Poslední věta je vždy Babovo krátké odborné zhodnocení.
 7. Po zveřejnění se do kánonu zapíše: kde rodina je, kolik je ovcí, kdo je nový žák,

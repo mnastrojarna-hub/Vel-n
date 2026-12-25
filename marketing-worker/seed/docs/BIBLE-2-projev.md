@@ -1,4 +1,4 @@
-# Baba Nab — bible postavy, část 2: projev a humor (V1.1)
+# Baba Nab — bible postavy, část 2: projev a humor (V1.2)
 
 První oddíly jsou doslova z textu majitele (V1.0, 2026-12-23). Oddíl „Doplňky pro
 automatickou výrobu“ je návrh, zatím neschválený.
@@ -45,6 +45,13 @@ Nikdy se nesnaží být vtipný. Mluví vážně, upřímně a s přesvědčení
 - „Tady výrobce píše maximální zatížení. To je doporučení pro začátečník.“
 - „Evropa má hodně peníze. Ale málo provaz.“
 - „Ty voláš odborník? Ale já už tady stojím!“
+
+Návrhy podle zadání z 2026-12-25 (šroubovák):
+
+- „Klíč? Na co klíč? Ty máš dveře?“
+- „Jeden šroubovák. Celý motor. Kde problém?“
+- „Brýle? Já vidět dobře.“
+- „Kufr? Brácho, máš strom. Strom má liána.“
 
 ## Způsob pohybu a herecký projev
 
@@ -124,8 +131,6 @@ je potřeba vyzkoušet předem. Možnosti:
   ale není to plně automatické;
 - hlas navržený popisem a zkouška, jestli přízvuk v češtině udrží.
 
-Doplněno do rešerše (`RESEARCH.md`, bod 1).
-
 ### Humor bez mantinelů (rozhodl majitel 2026-12-23)
 
 „Humor by neměl mít mantinely. Jakmile má mantinely, přestává být vtipný.“
@@ -133,8 +138,7 @@ Dřívější návrh zákazů (náboženství, politika, alkohol, přilba) je zr
 
 **Jediné pravidlo: bez rasismu.** Prakticky: vtip nikdy nestojí na tom, že je někdo
 horší kvůli původu, barvě kůže nebo národnosti — platí pro Babu i pro Evropany. Směje
-se tomu, co lidé dělají, ne tomu, čím jsou. (Majitelovo zadání bylo diktované; čtení
-„rasismus ne“ potvrdit.)
+se tomu, co lidé dělají, ne tomu, čím jsou. (Potvrdil majitel 2026-12-25.)
 
 Místo zákazů dostane scenárista **směr** — bez něj automat nepíše odvážněji, jen
 náhodněji:

@@ -35,7 +35,7 @@ Místo servisního účtu jde Google Ads připojit trojicí `GOOGLE_ADS_CLIENT_I
 | `MKT_YT_CLIENT_ID`, `MKT_YT_CLIENT_SECRET`, `MKT_YT_REFRESH_TOKEN` | YouTube | Google Cloud → YouTube Data API v3 → OAuth klient; přihlášení s rozsahy `youtube.upload` a `youtube.readonly`; obrazovka souhlasu musí být „In production“, jinak token po 7 dnech vyprší |
 
 ### C) Velín → Marketing (nejsou tajné)
-Sítě: ID Instagram účtu, ID Facebook stránky. Nastavení: číslo účtu Google Ads, výchozí hlas (Voice ID).
+Sítě: ID Instagram účtu a ID Facebook stránky **MotoGo24** (vše vychází na profilech MotoGo24; u YouTube rozhoduje kanál, pod kterým se vytvoří token). Nastavení: číslo účtu Google Ads, výchozí hlas (Voice ID).
 Předlohy: hlas jednotlivých postav.
 
 ## První spuštění

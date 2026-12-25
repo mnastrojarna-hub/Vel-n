@@ -93,6 +93,10 @@ Rozhodnutí (stav po odpovědích majitele 2026-12-23):
 5. **Měření zdroje bez souhlasu s cookies — ano, interně** (`3-mereni.md`, hranice:
    nic neopouští náš systém; do Googlu jen se souhlasem).
 6. **Google Ads napřímo — rozhodnuto.** Windsor.ai vyřazen.
+7. **Profily — rozhodnuto (2026-12-25):** vše vychází na profilech MotoGo24.
+8. **Baba — rozhodnuto (2026-12-25):** na hlavě šátek, nikdy brýle ani jiné ochranné
+   prostředky; jediné nářadí je šroubovák; vždy v pohodě (`BIBLE-1-postava.md`, „Jeden
+   šroubovák“). Humor „jen bez rasismu“ potvrzen.
 
 Účty a přístupy (zadává jen majitel, nikdy do chatu ani do repa):
 - Meta: firemní stránka na Facebooku + profesionální účet na Instagramu propojené
