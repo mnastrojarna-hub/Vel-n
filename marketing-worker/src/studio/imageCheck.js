@@ -44,6 +44,8 @@ Projdi postupně:
 6. Forma: jediný obrázek na výšku, žádná koláž, karta postavy, text, písmena ani vodoznak; podstatné není v dolní čtvrtině.
 7. Tón: postavy se tváří vážně, nikdo se nesměje ani nemrká do kamery.
 U prázdného místa (bez postav) posuzuj jen body 5 a 6 a to, že v obraze nejsou lidé, zvířata ani vozidla.
+U KARTY HOSTA (vzor podoby jedné postavy nebo věci pro celý díl) posuzuj jen: odpovídá popisu podoby do podrobností (oblečení, barvy, výrazné znaky); je to jediná postava nebo věc, celá, ukázaná v jednom nebo dvou pohledech na prázdném pozadí (dva pohledy na tutéž postavu tady NEJSOU vada) a oba pohledy ukazují totéž; anatomie nebo konstrukce je správná; v obraze není nikdo a nic dalšího ani text.
+U vozidla, které podle zadání právě jede, jsou dráty kol rozmazané otáčením — to je správně a není to odchylka od vzoru.
 Když kontroluješ PROSTŘEDNÍ nebo POSLEDNÍ okamžik záběru, dostaneš i PRVNÍ OBRÁZEK záběru (už schválený) a zadání je popis ROZDÍLU proti němu. Navíc ověř: a) rozdíl popsaný v zadání je na obrázku opravdu vidět — obrázek není skoro stejný jako první; b) kamera, místo, světlo, postavy, oblečení, rekvizity a vozidlo jsou jinak stejné jako na prvním obrázku — nic nezmizelo, nepřibylo a nezměnilo podobu bez příčiny; c) z prvního obrázku se do tohoto dá za pár vteřin dojít plynulým pohybem. Jiný výřez je vada jen tehdy, když ho zadání nechtělo a je výrazný. „image_prompt“ je v tom případě opravený popis rozdílu proti prvnímu obrázku (nejvýš 70 slov), „redraw“ znamená novou úpravu PRVNÍHO obrázku podle něj a „edit“ úpravu tohoto pokusu.
 
 „major“ = divák nebo majitel by to poznal jako chybu, nebo by z obrázku nešel rozhýbat děj záběru. „minor“ = drobnost, kvůli které se nevyplatí kreslit znovu. „verdict“ je „pass“ jen bez jediné výhrady „major“. „score“ 0–10: 9–10 = přesně podle scénáře; 8 = hotovo pro majitele, zbývají jen kosmetické drobnosti, kterých si divák nevšimne; 7 = děj sedí, ale je tam viditelná drobná vada, která stojí za opravu (díl vozidla jinak než na vzoru nebo nesmyslně, chybějící či přebývající předmět postavy, noha nebo ruka jinde, než má být, špatný výraz); 5–6 = jedna podstatná věc špatně; pod 5 = několik podstatných věcí špatně. Majiteli se bez výhrad předá jen obrázek se známkou 8 a víc. Výhrady piš česky, krátce a konkrétně (co je vidět × co mělo být).
@@ -94,6 +96,11 @@ export async function checkFrame({ studio, shot, at, brief, start, assets, body,
     attempts(history, max), looksOf(used),
   ].filter(Boolean).join('\n') }, ...block('OBRÁZEK KE KONTROLE:', await shrink(body, 1568)), ...block('PRVNÍ OBRÁZEK ZÁBĚRU (schválený začátek, jen pro srovnání):', await stored(start, 1280)), ...(await sheets(used, 4))]
   return judge(studio, content, minScore(studio))
+}
+
+/** Kontrola karty hosta dílu (stačí bez podstatné vady — slouží jako vzor podoby). */
+export async function checkGuest({ studio, look, kind, body }) {
+  return judge(studio, [{ type: 'text', text: `KARTA HOSTA dílu (${kind === 'prop' ? 'věc nebo vozidlo' : 'postava'}) — vzor podoby pro všechny záběry dílu.\nPopis podoby a zároveň zadání obrázku: ${look}` }, ...block('OBRÁZEK KE KONTROLE:', await shrink(body, 1280))], 0)
 }
 
 /** Kontrola obrázku prázdného místa (stačí bez podstatné vady — slouží jen jako vzor prostředí). */

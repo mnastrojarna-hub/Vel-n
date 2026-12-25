@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { sb, must, upload, publicUrl, sleep } from '../db.js'
 import { UserError } from '../env.js'
-import { updShot as upd, addCost, money, checkBudget, rewriteShots } from './common.js'
+import { updShot as upd, addCost, money, checkBudget, rewriteShots, withGuests } from './common.js'
 import { speak, spokenText, subtitleWords } from './tts.js'
 import { submitShot, pollTasks, lipSync, unitsPerSecond } from './kling.js'
 import { assemble } from './assemble.js'
@@ -25,7 +25,8 @@ export async function produce(job, settings) {
   const ep = must(await sb.from('mkt_episodes').select('*').eq('id', job.episode_id).single(), 'díl')
   if (ep.status !== 'producing') return { result: { skipped: `stav ${ep.status}` } }
   const series = must(await sb.from('mkt_series').select('*').eq('id', ep.series_id).single(), 'seriál')
-  const assets = Object.fromEntries(must(await sb.from('mkt_assets').select('*').eq('series_id', ep.series_id).eq('active', true), 'předlohy').map((a) => [a.key, a]))
+  // včetně předloh, které se už nepoužívají (rozepsaný díl s nimi počítá), a hostů tohoto dílu
+  const assets = withGuests(Object.fromEntries(must(await sb.from('mkt_assets').select('*').eq('series_id', ep.series_id), 'předlohy').map((a) => [a.key, a])), ep.script, studio)
   let shots = must(await sb.from('mkt_episode_shots').select('*').eq('episode_id', ep.id).order('idx'), 'záběry')
   if (!shots.length) throw new UserError('Díl nemá žádné záběry.')
   const todo = shots.filter((s) => s.status !== 'done' || !s.clip_path)

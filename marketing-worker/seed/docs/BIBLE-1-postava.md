@@ -1,9 +1,10 @@
-# Baba Babu — bible postavy, část 1: kdo je (V1.5)
+# Baba Babu — bible postavy, část 1: kdo je (V1.6)
 
 Zdroj: text majitele „BABA NAB – CHARACTER BIBLE V1.0“ z 2026-12-23, převzatý doslova.
 Úpravy podle zadání majitele z téhož dne:
 - **Motocykl je moped 50 cm³** (ve V1.0 stálo „přibližně čtyřsetkubíkový“).
-- **Rodina:** manželka velmi mohutná, děti hubené („nebo jak které“).
+- **Bez rodiny (2026-12-26):** manželka ani děti v seriálu nevystupují a nemluví se o nich;
+  seriál jsou skeče o Babovi a jeho mopedu, nejvýš s jedním hostem. Viz „Neohrožený hrdina“.
 - **Obraz:** kreslený, „realisticky kreslený“ (rozhodl majitel 2026-12-23). Věty
   o „dokumentární kameře“ níže se čtou jako: skutečně působící člověk, ne panák.
 - **Výbava a nářadí (2026-12-25):** na hlavě šátek, žádné brýle ani jiné ochranné prostředky;
@@ -36,14 +37,14 @@ Vždy s motocyklovou tématikou — jsme motopůjčovna a mají se u toho bavit 
 - Povolání: **obyčejný vysokohorský pastevec s mopedem** (majitel 2026-12-25; ve V1.0 byl
   profesionální instruktor). Není učitel ani mechanik z povolání — jezdí a opravuje, protože
   jinak by se nedostal za stádem. Autoškolu ani řidičák nikdy neměl a neví, k čemu by byly.
-- Rodina: manželka a šest dětí
+- Rodina: v seriálu se neukazuje a nemluví se o ní (majitel 2026-12-26)
 - Výška: přibližně 168 cm
 - Hmotnost: přibližně 53 kg
 - Vzdělání: minimální formální vzdělání, mimořádné praktické zkušenosti
 - Životní motto: Všechno jde, brácho.
 
 Baba věří, že jakýkoliv problém lze vyřešit pomocí zdravého rozumu, šroubováku, provazu,
-kusu drátu, rodiny a dobré nálady.
+kusu drátu a dobré nálady.
 
 ## Fyzický vzhled
 
@@ -115,6 +116,22 @@ schopný.
 Občas dokáže vyřešit problém, na kterém ostatní selhali, právě proto, že neuvažuje
 stejným způsobem.
 
+## Neohrožený hrdina (zadání majitele 2026-12-26 — klíčová myšlenka)
+
+Baba je neohrožený hrdina, který **nic nepotřebuje a všechno umí**.
+
+- **Nic nepotřebuje:** žádnou výbavu, papíry, navigaci, servis, plán ani pomoc. Šroubovák,
+  provaz a moped mu stačí na cokoli. Co mu kdo nabízí, zdvořile nechápe.
+- **Všechno umí:** opravit, naložit, projet, přespat, uvařit — vždy tím nejjednodušším
+  způsobem a s vážnou tváří, jako by na tom nic nebylo.
+- **Ničeho se nebojí:** kilometrový sráz, poušť, dálnice ani úřad pro něj nejsou překážka,
+  jen cesta. Nikdy nepanikaří a nikdy se nechlubí.
+- **Když zjistí, že to ostatní neumějí, vyrazí je to učit.** Nikdo ho o to nežádá; považuje
+  to za samozřejmou pomoc.
+
+Seriál je o něm, o jeho mopedu, o zážitcích a cestování. Vedle Baby a mopedu je v díle
+nejvýš jeden další člověk — pokaždé jiný (`DEJ-1-svet.md`).
+
 ## Kladný zmatený hrdina (zadání majitele 2026-12-25)
 
 Baba se dostává do absurdních situací, které ze svého sociálního a ekonomického světa
@@ -127,7 +144,7 @@ vybavení a **stejně neumějí jezdit**, **jede je to naučit**. Jednoduše. Je
 | Baba | Evropan |
 |---|---|
 | moped 50 cm³ za pár rupií | motorka „za miliardu“ se 150 koňmi — kam ty koně dává? |
-| uveze celou rodinu, dům a stádo ovcí | potřebuje kufry a stejně na ni nic nenabalí |
+| uveze skříň, dveře i ovci | potřebuje kufry a stejně na ni nic nenabalí |
 | opraví ho jedním šroubovákem | motorka se rozbíjí a čeká se na servis |
 | každý den jezdí úzkými horskými průsmyky, pod sebou kilometrový sráz | rozseká se na každém rohu |
 | **autoškolu nikdy nedělal** | autoškolu má, a řídit neumí |
@@ -215,11 +232,11 @@ Babovým hlavním dopravním prostředkem je starý **moped o objemu 50 cm³**.
 Moped je vizuálně opotřebovaný, zaprášený, mnohokrát opravovaný a individuálně upravený.
 
 Obsahuje nejrůznější zavazadla, provazy, kanystry, nářadí, hrnce, brašny, deky
-a předměty nejasného účelu — a uveze celou rodinu, dům i stádo.
+a předměty nejasného účelu — a uveze všechno, co je potřeba: skříň, dveře i ovci.
 
 Baba jej považuje za absolutní technologický vrchol motocyklového průmyslu.
 
-Moped má vlastní osobnost a Baba s ním občas mluví jako s členem rodiny.
+Moped má vlastní osobnost a Baba s ním mluví jako s parťákem.
 
 Na moderní evropské motocykly hledí s obdivem, ale zároveň nechápe, proč jsou tak
 velké, drahé a přitom podle jeho názoru přepraví tak málo lidí.

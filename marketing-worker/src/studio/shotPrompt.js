@@ -35,6 +35,18 @@ export function buildPlatePrompt(description, series) {
   ].filter(Boolean).join('\n\n')
 }
 
+/** Karta hosta dílu (postava nebo věc bez stálé předlohy) — vzor jeho podoby pro všechny záběry dílu. */
+export function buildGuestPrompt(look, kind, series) {
+  return [
+    kind === 'prop'
+      ? 'Model sheet of ONE single object or vehicle on a plain light grey background, vertical 9:16: the same object shown twice, one above the other — upper half: full side view, lower half: three-quarter front view. Nothing else in the picture: no people, no ground details, no text, letters or labels.'
+      : 'Character model sheet of ONE single character on a plain light grey background, vertical 9:16: the same character shown twice, one above the other — upper half: whole body from the front, lower half: whole body in three-quarter view from behind the shoulder. Standing relaxed, arms loose, calm serious face. Nothing else in the picture: no other people, no vehicles, no props that are not part of the outfit, no text, letters or labels.',
+    look,
+    'The two views must show exactly the same subject: same face, hair, build, clothes, colours and details. Anatomy and construction are correct and complete.',
+    styleOf(series),
+  ].filter(Boolean).join('\n\n')
+}
+
 /** Obrázek = první okamžik záběru. withScene = přiložen je obrázek prázdného místa (@scene). */
 export function buildImagePrompt(shot, assets, series, withScene = false) {
   const d = describe(shot, assets, shot.image_prompt || shot.prompt)
@@ -91,6 +103,7 @@ export function buildMotionPrompt(shot, assets, series, { mid = false, end = fal
     names(shot.meta?.motion || shot.prompt),
     speak ? `${speak.name} says one short sentence during the first ${Math.max(1, Math.ceil(speak.seconds))} seconds: the lips move as in calm speech, then the mouth stays closed. Nobody else moves their lips.` : 'Nobody speaks: all mouths stay closed.',
     'Faces stay calm and serious for the whole shot, as in the keyframes: nobody smiles, laughs, screams or looks frightened.',
+    'Wheels: whenever a vehicle moves, both of its wheels roll — spokes, rims and tyre tread visibly rotate in the direction of travel at a speed that matches the motion. A moving vehicle never slides on frozen wheels. When the vehicle stands still, its wheels do not turn.',
     looks.length ? `Who is who in the keyframes:\n${looks.join('\n')}` : '',
     'Soundtrack: only natural ambient sounds and effects of the scene (engine, animals, wind, footsteps). Speech is dubbed later: no audible voices, no narration, no music.',
     styleOf(series),

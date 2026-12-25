@@ -8,16 +8,17 @@
 import { sb, must, upload, publicUrl } from '../db.js'
 import { UserError } from '../env.js'
 import { submitImage } from './kling.js'
-import { buildImagePrompt, buildEditPrompt, buildFramePrompt, buildPlatePrompt, shotRefs } from './shotPrompt.js'
-import { checkShot, checkFrame, checkPlate, stored } from './imageCheck.js'
+import { buildImagePrompt, buildEditPrompt, buildFramePrompt, buildPlatePrompt, buildGuestPrompt, shotRefs } from './shotPrompt.js'
+import { checkShot, checkFrame, checkPlate, checkGuest, stored } from './imageCheck.js'
 import { direct } from './direct.js'
 import { drawOpenai, hasOpenai } from './openaiImage.js'
-import { updShot, addCost, money, checkBudget, rewriteShots } from './common.js'
+import { updShot, addCost, money, checkBudget, rewriteShots, withGuests } from './common.js'
 import { poller, toJpeg } from './imageIo.js'
 
 const WAIT_MS = 35 * 60_000
 const FRAMES = ['mid', 'end']
 const FRAME_NAME = { mid: 'prostředek', end: 'konec' }
+const fresh0 = (job) => job.payload?.fresh === true
 
 export async function images(job, settings) {
   const studio = settings.studio
@@ -25,13 +26,14 @@ export async function images(job, settings) {
   const ep = must(await sb.from('mkt_episodes').select('*').eq('id', job.episode_id).single(), 'díl')
   if (ep.status !== 'drawing') return { result: { skipped: `stav ${ep.status}` } }
   const series = must(await sb.from('mkt_series').select('*').eq('id', ep.series_id).single(), 'seriál')
-  const assets = Object.fromEntries(must(await sb.from('mkt_assets').select('*').eq('series_id', ep.series_id).eq('active', true), 'předlohy').map((a) => [a.key, a]))
+  // včetně předloh, které se už nepoužívají (rozepsaný díl s nimi počítá), a hostů tohoto dílu
+  const assets = withGuests(Object.fromEntries(must(await sb.from('mkt_assets').select('*').eq('series_id', ep.series_id), 'předlohy').map((a) => [a.key, a])), fresh0(job) ? { ...ep.script, art: null } : ep.script, studio)
   const shots = must(await sb.from('mkt_episode_shots').select('*').eq('episode_id', ep.id).order('idx'), 'záběry')
   if (!shots.length) throw new UserError('Díl nemá žádné záběry.')
   const unit = Number(studio.image_unit_usd) || 0.0039
   const checking = studio.image_check !== false
   const framesOn = checking && studio.keyframes !== 'off'
-  const fresh = job.payload?.fresh === true   // obsluha: všechno znovu (nová výtvarná příprava i obrázky)
+  const fresh = fresh0(job)   // obsluha: všechno znovu (nová výtvarná příprava i obrázky)
   if (fresh) for (const s of shots) s.meta = { ...(s.meta || {}), frames: null, motion: null }
   const frame = (s, at) => s.meta?.frames?.[at] || null
   const lacksFrames = (s) => framesOn && (!frame(s, 'end')?.path || !!(frame(s, 'mid')?.prompt && !frame(s, 'mid').path))
@@ -71,6 +73,8 @@ export async function images(job, settings) {
       console.log(`  výtvarná příprava se nepovedla (${e.message}) — kreslí se podle scénáře`)
     }
   }
+  const guests = (ep.script?.guests || []).filter((g) => assets[g.key]?.guest && work.some((s) => (s.characters || []).includes(g.key)))
+  if (!art && guests.length) art = { places: [], plates: {} }
   const saveArt = async () => art && must(await sb.from('mkt_episodes').update({ script: { ...ep.script, art } }).eq('id', ep.id), 'uložení míst')
   await saveArt()
 
@@ -153,6 +157,16 @@ export async function images(job, settings) {
         compose: (brief) => ({ prompt: buildPlatePrompt(brief, series), refs: loc.map((a) => ({ id: a.key, path: a.images[0].path, url: publicUrl(a.images[0].path) })) }),
         review: checking && ((body, brief) => checkPlate({ studio, description: brief, body })) })
       if (!r.error) art.plates[p.id] = r.path   // bez obrázku místa se záběry kreslí jen podle popisu
+    }))
+    // 1b) karty hostů dílu — postava nebo věc bez stálé předlohy dostane vlastní vzor, aby vypadala ve všech záběrech stejně
+    if (guests.length) art.guests = art.guests || {}
+    await Promise.all(guests.filter((g) => !art.guests[g.key]).map(async (g) => {
+      const r = await make({ name: `guest-${g.key}`, brief: g.look, limit: Math.min(max, 3),
+        compose: (brief) => ({ prompt: buildGuestPrompt(brief, g.kind, series), refs: [] }),
+        review: checking && ((body, brief) => checkGuest({ studio, look: brief, kind: g.kind, body })) })
+      if (r.error) return console.log(`  karta hosta ${g.key} se nepovedla (${r.error}) — kreslí se jen podle popisu`)
+      art.guests[g.key] = r.path
+      assets[g.key].images = [{ path: r.path, primary: true }]
     }))
     await saveArt()
 

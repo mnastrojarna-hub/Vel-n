@@ -53,3 +53,17 @@ export async function rewriteShots(studio, shots, comments, { frames = false } =
   }
   return r.usd
 }
+
+/**
+ * Hosté dílu (script.guests) jako dočasné předlohy: podoba z popisu scenáristy, obrázek = karta hosta
+ * z výtvarné přípravy (script.art.guests). Stálá předloha se stejným klíčem má přednost.
+ */
+export function withGuests(assets, script, studio = {}) {
+  const sheets = script?.art?.guests || {}
+  for (const g of script?.guests || []) {
+    if (!g?.key || assets[g.key]) continue
+    assets[g.key] = { key: g.key, kind: g.kind === 'prop' ? 'prop' : 'character', name: g.name || g.key, prompt: g.look || '', notes: '', guest: true, ext: {},
+      images: sheets[g.key] ? [{ path: sheets[g.key], primary: true }] : [], voice_id: g.kind === 'prop' ? '' : studio.default_voice_id || '' }
+  }
+  return assets
+}

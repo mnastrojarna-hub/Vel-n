@@ -3,6 +3,7 @@
 //   node src/redo.js 1:3,5    → obrázky 3 a 5 dílu č. 1
 //   node src/redo.js 1:all    → celý díl č. 1 znovu: nová výtvarná příprava a všechny obrázky (začátek, prostředek, konec)
 //   node src/redo.js voice:baba → „konkurz“ hlasů pro postavu (několik vysokých hlasů s ukázkou na výběr ve Velínu)
+//   node src/redo.js seed:update → předlohy seriálu z repozitáře přepíšou ty ve Velínu (staré znění se zazálohuje) a vyřadí se postavy, které už v seriálu nejsou
 // Jde to ve schvalování obrázků i videa (hotové klipy vrácených záběrů přestávají platit). Nic neschvaluje
 // a nic nezveřejňuje — díl se po kreslení vrátí majiteli ke schválení obrázků.
 import { sb, must } from './db.js'
@@ -11,6 +12,11 @@ const [num, list] = String(process.argv[2] || '').split(':')
 if (num === 'voice') {
   must(await sb.from('mkt_jobs').insert({ kind: 'voice', payload: { key: list || 'baba', audition: true, source: 'redo' } }), 'úloha')
   console.log(`Konkurz hlasů pro postavu „${list || 'baba'}“ zařazen.`)
+  process.exit(0)
+}
+if (num === 'seed') {
+  must(await sb.from('mkt_jobs').insert({ kind: 'seed', payload: { update: list === 'update', source: 'redo' } }), 'úloha')
+  console.log(`Nahrání předloh zařazeno${list === 'update' ? ' (texty z repozitáře přepíšou ty ve Velínu)' : ''}.`)
   process.exit(0)
 }
 const ep = must(await sb.from('mkt_episodes').select('id, number, title, status, version').eq('number', Number(num)).order('created_at', { ascending: false }).limit(1), 'díl')[0]

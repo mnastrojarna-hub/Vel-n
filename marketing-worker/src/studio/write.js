@@ -3,7 +3,7 @@
 // jednou opraví sám, zbytek uvidí majitel ve Velínu u scénáře (zpráva kontroly).
 import { sb, must, hasColumn } from '../db.js'
 import { askJson } from '../claude.js'
-import { loadContext, buildSystem, buildHistory, brandRule, targetSeconds, lengthRule, hardIssues, SCRIPT_SCHEMA, CHECK_SCHEMA, IDEAS_SCHEMA } from './context.js'
+import { loadContext, buildSystem, buildHistory, brandRule, targetSeconds, lengthRule, hardIssues, cleanGuests, SCRIPT_SCHEMA, CHECK_SCHEMA, IDEAS_SCHEMA } from './context.js'
 
 const czk = (usd, studio) => Math.round(usd * (Number(studio.usd_czk) || 23) * 100) / 100
 const clampShot = (n) => Math.max(3, Math.min(10, Math.round(Number(n) || 5)))
@@ -67,11 +67,14 @@ async function writeScript(job, settings, redo) {
 
   const s = draft.data
   const keys = new Set(ctx.assets.map((a) => a.key))
+  s.guests = cleanGuests(s.guests, keys)   // hosté dílu — jejich klíče smějí do záběrů stejně jako stálé předlohy
+  const cast = new Set([...keys, ...s.guests.map((g) => g.key)])
+  const low = (k) => String(k || '').trim().toLowerCase()
   const withImages = await hasColumn('mkt_episode_shots', 'image_prompt')   // dokud neproběhla SQL 20261226j, bez obrázků
   const shots = (s.shots || []).map((x, i) => ({
     episode_id: ep.id, idx: i + 1, location_key: keys.has(x.location_key) ? x.location_key : '',
-    characters: (x.characters || []).filter((k) => keys.has(k)), action: x.action || '', camera: x.camera || '',
-    dialogue: x.line?.trim() ? [{ speaker: x.speaker || 'vypravec', text: x.line.trim(), say: x.say?.trim() || '' }] : [],
+    characters: [...new Set((x.characters || []).map((k) => (keys.has(k) ? k : low(k))).filter((k) => cast.has(k)))], action: x.action || '', camera: x.camera || '',
+    dialogue: x.line?.trim() ? [{ speaker: (keys.has(x.speaker) ? x.speaker : low(x.speaker)) || 'vypravec', text: x.line.trim(), say: x.say?.trim() || '' }] : [],
     prompt: x.prompt || '', ...(withImages ? { image_prompt: x.image_prompt || '' } : {}), duration_s: clampShot(x.duration_s), status: 'pending',
   }))
   if (!shots.length) throw new Error('Scénář nemá žádný záběr.')

@@ -31,6 +31,8 @@ Návaznost: díl se dívá jako jeden celek. Směr jízdy na obrazovce drž v ce
 
 U záběru s „keep_start“: true první obrázek už existuje — „image_prompt“ vrať beze změny a konec, prostředek i pohyb navrhni k němu.
 
+Kola: když vozidlo v daném okamžiku jede, napiš to do zadání snímku výslovně i s tím, že se mu točí kola („the moped is moving, both wheels are spinning, the spokes are blurred by rotation“); když stojí, napiš, že stojí („the moped stands still“). V „motion“ u každé jízdy uveď, že se obě kola po celou dobu otáčejí.
+
 Pravidla: absurdní situace je záměr seriálu, ale musí být nakreslená fyzikálně věrohodně — nic nelevituje, nic ničím neprorůstá, vozidlo je celé a jede tam, kde je cesta (nikdy ne do prázdna, pokud to scénář nechce). Postavy a rekvizity označuj @klíčem a používej jen ty, které záběr má. Nepiš nic o stylu kresby ani o textu v obraze. Generátor kreslí postavy se vzory vždy poměrně velké: nezadávej velký celek s drobnými postavami (postavy menší než čtvrtina výšky obrazu) — výšku, hloubku a rozlehlost ukaž úhlem kamery a okolím, ne zmenšením postav. Nevymýšlej děj navíc a neměň, co se ve scénáři děje.`
 
 const DIRECT_SCHEMA = { type: 'object', additionalProperties: false, required: ['places', 'shots'], properties: {
@@ -40,9 +42,10 @@ const DIRECT_SCHEMA = { type: 'object', additionalProperties: false, required: [
 
 /** Místa dílu a klíčové snímky záběrů. keep = čísla záběrů, jejichž první obrázek zůstává. Vrací { places, prompts: Map(idx → { image_prompt, end, mid, motion }), usd }. */
 export async function direct({ studio, ep, shots, assets, keep = new Set() }) {
+  const used = new Set(shots.flatMap((s) => [...(s.characters || []), s.location_key]).filter(Boolean))   // jen to, co v dílu hraje
   const r = await askJson({
     model: model(studio), effort: 'high', maxTokens: 20000, system: DIRECT_SYSTEM, schema: DIRECT_SCHEMA,
-    user: `Díl: ${ep.title || ''} — ${ep.logline || ''}\n\nPostavy, rekvizity a místa (klíč: popis):\n${Object.values(assets).filter((a) => a.prompt?.trim()).map((a) => `${a.key} (${a.kind}): ${a.prompt.trim()}`).join('\n')}\n\nZáběry:\n${JSON.stringify(shots.map((s) => ({ idx: s.idx, seconds: Number(s.duration_s) || 5, location_key: s.location_key, characters: s.characters, action: s.action, camera: s.camera, line: s.dialogue?.[0]?.text || '', speaker: s.dialogue?.[0]?.speaker || '', image_prompt: s.image_prompt || '', video_prompt: s.prompt, ...(keep.has(s.idx) ? { keep_start: true } : {}) })))}`,
+    user: `Díl: ${ep.title || ''} — ${ep.logline || ''}\n\nPostavy, rekvizity a místa (klíč: popis):\n${Object.values(assets).filter((a) => a.prompt?.trim() && used.has(a.key)).map((a) => `${a.key} (${a.kind}): ${a.prompt.trim()}`).join('\n')}\n\nZáběry:\n${JSON.stringify(shots.map((s) => ({ idx: s.idx, seconds: Number(s.duration_s) || 5, location_key: s.location_key, characters: s.characters, action: s.action, camera: s.camera, line: s.dialogue?.[0]?.text || '', speaker: s.dialogue?.[0]?.speaker || '', image_prompt: s.image_prompt || '', video_prompt: s.prompt, ...(keep.has(s.idx) ? { keep_start: true } : {}) })))}`,
   })
   const all = new Set(shots.map((s) => s.idx)), taken = new Set()
   const places = (r.data.places || []).map((p, i) => ({

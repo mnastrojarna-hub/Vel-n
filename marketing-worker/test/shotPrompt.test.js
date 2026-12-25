@@ -100,3 +100,32 @@ test('kontrola klipu: jiný první snímek neprojde, neměřený projde', () => 
   assert.equal(framesOk({ first: null, last: null }), true)
   assert.equal(framesOk({ first: 0.6 }, { clip_min_first: 0.5 }), true)
 })
+
+test('host dílu: karta, dočasná předloha a klíče ze scénáře', async () => {
+  const { buildGuestPrompt } = await import('../src/studio/shotPrompt.js')
+  const { withGuests } = await import('../src/studio/common.js')
+  const { cleanGuests, SCRIPT_SCHEMA } = await import('../src/studio/context.js')
+  assert.ok(SCRIPT_SCHEMA.required.includes('guests'))
+  // klíč malými písmeny, nikdy stejný jako stálá předloha, nejvýš dva
+  const g = cleanGuests([{ key: 'Host', kind: 'character', name: 'motorkář', look: 'A tall rider in a grey suit.' }, { key: 'baba', kind: 'character', name: 'x', look: 'y' },
+    { key: 'host stroj', kind: 'prop', name: 'jeho motorka', look: 'A big white adventure motorcycle.' }, { key: 'treti', kind: 'prop', name: 'z', look: 'z' }], new Set(['baba', 'moped']))
+  assert.deepEqual(g.map((x) => x.key), ['host', 'host_stroj'])
+  // bez karty je host jen popis, s kartou dostane obrázek jako každá předloha; stálá předloha má přednost
+  const a = withGuests({ baba: assets.baba }, { guests: g, art: { guests: { host: 'episodes/x/guest-host.jpg' } } }, { default_voice_id: 'v1' })
+  assert.equal(a.baba, assets.baba)
+  assert.deepEqual(a.host.images, [{ path: 'episodes/x/guest-host.jpg', primary: true }])
+  assert.equal(a.host.voice_id, 'v1')
+  assert.equal(a.host_stroj.voice_id, '')
+  assert.deepEqual(a.host_stroj.images, [])
+  assert.deepEqual(shotRefs({ characters: ['baba', 'host', 'host_stroj'] }, a).map((r) => r.id), ['baba', 'host'])
+  const p = buildImagePrompt({ characters: ['baba', 'host'], image_prompt: '@host stands left of @baba.' }, a, series)
+  assert.match(p, /@host: A tall rider in a grey suit\./)
+  assert.match(buildGuestPrompt(g[0].look, 'character', series), /ONE single character[\s\S]*A tall rider in a grey suit\.[\s\S]*3D film look\./)
+  assert.match(buildGuestPrompt(g[1].look, 'prop', series), /ONE single object or vehicle/)
+})
+
+test('video: kola jedoucího vozidla se točí', () => {
+  const p = buildMotionPrompt({ characters: ['baba'], meta: { motion: '@baba rides along the road.' } }, assets, series, { end: true })
+  assert.match(p, /both of its wheels roll/)
+  assert.match(p, /never slides on frozen wheels/)
+})
