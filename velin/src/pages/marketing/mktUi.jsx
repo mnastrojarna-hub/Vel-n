@@ -12,7 +12,8 @@ const GRAY = tone('#f3f4f6', '#4b5563'), RED = tone('#fee2e2', '#b91c1c'), VIOLE
 
 export const EP_STATUS = {
   idea: { label: 'Nápad', ...GRAY }, script_draft: { label: 'Píše se scénář', ...BLUE },
-  script_review: { label: 'Scénář ke schválení', ...AMBER }, producing: { label: 'Vyrábí se video', ...BLUE },
+  script_review: { label: 'Scénář ke schválení', ...AMBER }, drawing: { label: 'Kreslí se obrázky', ...BLUE },
+  images_review: { label: 'Obrázky ke schválení', ...AMBER }, producing: { label: 'Vyrábí se video', ...BLUE },
   video_review: { label: 'Video ke schválení', ...AMBER }, approved: { label: 'Schváleno', ...GREEN },
   scheduled: { label: 'Naplánováno', ...VIOLET }, published: { label: 'Zveřejněno', ...GREEN },
   rejected: { label: 'Zahozeno', ...GRAY }, failed: { label: 'Chyba', ...RED },
@@ -32,7 +33,7 @@ export const JOB_STATUS = {
   failed: { label: 'Chyba', ...RED }, canceled: { label: 'Zrušeno', ...GRAY },
 }
 export const JOB_KIND = {
-  seed: 'Načtení předloh', ideas: 'Návrh námětů', script: 'Scénář', revise: 'Přepsání scénáře', produce: 'Výroba videa',
+  seed: 'Načtení předloh', voice: 'Hledání hlasu', images: 'Obrázky scén', ideas: 'Návrh námětů', script: 'Scénář', revise: 'Přepsání scénáře', produce: 'Výroba videa',
   reshoot: 'Přetočení záběrů', ads_sync: 'Stažení stavu kampaní', ads_run: 'Vyhodnocení kampaní', ads_apply: 'Provedení změny kampaně',
   ads_rollback: 'Vrácení změny kampaně', measure: 'Denní měření',
 }
@@ -48,7 +49,7 @@ const ERR = {
   invalid_ads: 'Neplatné nastavení kampaní (režim, stropy nebo krok změny — krok nejvýš 50 %).',
   master_off: 'Marketing je vypnutý hlavním vypínačem (Nastavení).', sql_missing: 'Databázová část ještě není nasazená.',
   no_github_token: 'Chybí přístup MKT_GITHUB_TOKEN — pracovníka nejde probudit.', too_soon: 'Pracovník byl probuzen před chvílí — zkuste to za minutu.',
-  network: 'Spojení se serverem selhalo — zkuste to znovu.', shot_not_found: 'Záběr nebyl nalezen.', invalid_input: 'Neplatné zadání.',
+  network: 'Spojení se serverem selhalo — zkuste to znovu.', shot_not_found: 'Záběr nebyl nalezen.', images_missing: 'Některý obrázek ještě chybí — počkejte, až se dokreslí.', invalid_input: 'Neplatné zadání.',
 }
 export const errText = (r) => (r?.lost ? ERR.network : ERR[r?.code] || r?.data?.detail || r?.code || 'Akce se nepodařila.')
 
@@ -116,5 +117,16 @@ export function Dictate({ value, onChange, rows = 3, placeholder }) {
       )}
       {on && <div className="text-xs mt-1 font-bold" style={{ color: '#b91c1c' }}>Poslouchám… mluvte, pak klepněte na ⏹</div>}
     </div>
+  )
+}
+
+/** Délka dílu v sekundách (zhruba jeden obrázek na 5 s). */
+export function LengthSelect({ value, onChange }) {
+  const opts = [...new Set([15, 30, 45, 60, Number(value) || 30])].sort((a, b) => a - b)
+  return (
+    <select value={value} onChange={e => onChange(Number(e.target.value))} aria-label="Délka dílu" className="rounded-btn text-sm font-bold outline-none"
+      style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22' }}>
+      {opts.map(n => <option key={n} value={n}>{n} sekund (asi {Math.round(n / 5)} obrázků)</option>)}
+    </select>
   )
 }

@@ -74,8 +74,14 @@ export async function getEpisode(id) {
   if (!e.ok) return e
   return { ok: true, data: { episode: e.data, shots: shots.data || [], reviews: reviews.data || [], posts: posts.data || [], jobs: jobs.data || [] } }
 }
-export const createEpisode = (seriesId, seed, format = 'episode') => rpc('episode_create', 'mkt_episode_create', { p_series: seriesId, p_format: format, p_seed: seed || '' })
-export const writeEpisode = (id, seed = null) => rpc('episode_write', 'mkt_episode_write', { p_episode: id, p_seed: seed })
+// délku dílu umí RPC až od SQL 20261226j — dokud chybí, zavolá se bez ní
+const withLength = async (label, name, args, seconds) => {
+  const r = seconds ? await rpc(label, name, { ...args, p_target_s: seconds }) : { missing: true }
+  return r.missing ? rpc(label, name, args) : r
+}
+export const createEpisode = (seriesId, seed, seconds = null, format = 'episode') =>
+  withLength('episode_create', 'mkt_episode_create', { p_series: seriesId, p_format: format, p_seed: seed || '' }, seconds)
+export const writeEpisode = (id, seed = null, seconds = null) => withLength('episode_write', 'mkt_episode_write', { p_episode: id, p_seed: seed }, seconds)
 export const retryEpisode = (id) => rpc('episode_retry', 'mkt_episode_retry', { p_episode: id })
 export const reviewEpisode = (id, stage, verdict, comment = '', shots = null) => rpc('episode_review', 'mkt_episode_review',
   { p_episode: id, p_stage: stage, p_verdict: verdict, p_comment: comment, p_shots: shots && shots.length ? shots : null })

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Button from '../../components/ui/Button'
-import { saveAsset, uploadAssetImage, fileUrl } from './mktApi'
+import { saveAsset, uploadAssetImage, enqueue, kickWorker, fileUrl } from './mktApi'
 import { L, Notice, inputCls, inputStyle, errText } from './mktUi'
 
 // Karta postavy / rekvizity / místa: obrázky (první = hlavní vzor pro video), popis podoby a hlas.
@@ -11,6 +11,7 @@ export default function MktAssetCard({ asset: a, onSaved }) {
   const [f, setF] = useState(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
+  const [note, setNote] = useState(null)
   const [lost, setLost] = useState({})   // obrázky, jejichž soubor v úložišti (zatím) není
   const imgs = a.images || []
   const primary = imgs.findIndex(i => i?.primary)
@@ -29,6 +30,14 @@ export default function MktAssetCard({ asset: a, onSaved }) {
     const r = await uploadAssetImage(a.key, file); setBusy(false)
     if (!r.ok) { setErr(errText(r)); return }
     save({ images: [...imgs, { path: r.data, label: '', primary: !imgs.length }] })
+  }
+  const v = a.ext?.voice
+  const voiceNow = v && a.voice_id && (v.tried || []).includes(a.voice_id) ? v : null   // ukázka patří k uloženému hlasu
+  async function findVoice() {
+    setBusy(true); setErr(null)
+    const r = await enqueue('voice', { key: a.key }); setBusy(false)
+    if (!r.ok) { setErr(errText(r)); return }
+    kickWorker(); setNote('Hledá se hlas v ElevenLabs — za pár minut se tu objeví i s ukázkou.')
   }
   const setPrimary = (n) => save({ images: imgs.map((i, k) => ({ ...(typeof i === 'string' ? { path: i } : i), primary: k === n })) })
   const remove = (n) => {
@@ -69,7 +78,14 @@ export default function MktAssetCard({ asset: a, onSaved }) {
           <div className="flex gap-2"><Button small green disabled={busy || !f.name.trim()} onClick={() => save({ ...f, name: f.name.trim(), voice_id: f.voice_id.trim() }, true)}>Uložit</Button><Button small onClick={() => setF(null)}>Zrušit</Button></div>
         </div>
       ) : (
-        <div className="text-xs mt-2" style={{ color: '#6b7280' }}>{a.notes}{a.kind === 'character' && <div>{a.voice_id ? `Hlas: ${a.voice_id}` : 'Hlas zatím není nastavený'}</div>}</div>
+        <div className="text-xs mt-2" style={{ color: '#6b7280' }}>{a.notes}{a.kind === 'character' && (
+          <div className="mt-1">
+            {a.voice_id ? `Hlas: ${voiceNow ? `${voiceNow.name} (${voiceNow.accent})` : a.voice_id}` : 'Hlas zatím není nastavený'}
+            {voiceNow?.sample && <audio src={fileUrl(voiceNow.sample)} controls preload="none" className="block mt-1" style={{ width: '100%', height: 36 }} />}
+            <button disabled={busy} onClick={findVoice} className="underline cursor-pointer mt-1 block" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18', fontWeight: 800 }}>{a.voice_id ? 'Najít jiný hlas' : 'Najít hlas'}</button>
+            {note && <div style={{ color: '#1d4ed8' }}>{note}</div>}
+          </div>
+        )}</div>
       )}
     </div>
   )

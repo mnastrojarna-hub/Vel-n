@@ -2,13 +2,25 @@ import { useState, useEffect, useCallback } from 'react'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { getEpisode, reviewEpisode, retryEpisode, writeEpisode, kickWorker, fileUrl } from './mktApi'
-import { Spinner, Pill, Notice, H, Muted, Dictate, EP_STATUS, errText, czk, dt } from './mktUi'
+import { Spinner, Pill, Notice, H, Muted, Dictate, LengthSelect, EP_STATUS, errText, czk, dt } from './mktUi'
 import MktShots from './MktShots'
 import MktSchedule from './MktSchedule'
 
-// Detail dílu. Podle stavu: nápad → napsat scénář; scénář → schválit / vrátit s komentářem; video → přehrát,
-// schválit / vrátit celé nebo jen vybrané záběry (každý s vlastním komentářem); schválené → texty a naplánování.
-const STAGE = { script_review: 'script', video_review: 'video' }
+// Detail dílu. Podle stavu: nápad → napsat scénář; scénář → schválit / vrátit s komentářem; obrázky scén →
+// schválit / vrátit jen vybrané (každý s vlastním komentářem) / vrátit celý scénář; video → přehrát, schválit,
+// přetočit vybrané záběry nebo je vzít znovu od obrázku; schválené → texty a naplánování.
+const STAGE = { script_review: 'script', images_review: 'images', video_review: 'video' }
+const STEP = { idea: 0, script_draft: 1, script_review: 1, drawing: 2, images_review: 2, producing: 3, video_review: 3, approved: 4, scheduled: 4, published: 4 }
+const WORKING = {
+  script_draft: 'Scenárista pracuje na scénáři (obvykle pár minut).', drawing: 'Kreslí se obrázky scén (obvykle pár minut).',
+  producing: 'Z obrázků se vyrábí video (obvykle 10–30 minut).',
+}
+const TEXT = {
+  script: { h: 'Rozhodnutí o scénáři', ph: 'Co změnit ve scénáři — napište nebo nadiktujte', ok: 'Schválit a nakreslit obrázky', done: 'Schváleno — kreslí se obrázky scén.' },
+  images: { h: 'Rozhodnutí o obrázcích', ph: 'Komentář ke všem obrázkům (k jednotlivým pište výš přímo u nich)', ok: 'Schválit a vyrobit video', done: 'Schváleno — vyrábí se video.' },
+  video: { h: 'Rozhodnutí o videu', ph: 'Komentář k celému videu (k jednotlivým záběrům pište výš přímo u nich)', ok: 'Schválit video', done: 'Video je schválené — teď ho jde naplánovat.' },
+}
+const STAGE_NAME = { script: 'scénář', images: 'obrázky', video: 'video' }
 const VERDICT = { approve: 'schváleno', redo: 'vráceno k předělání', reject: 'zahozeno' }
 
 export default function MktEpisode({ id, ctx, onClose }) {
@@ -18,6 +30,7 @@ export default function MktEpisode({ id, ctx, onClose }) {
   const [notes, setNotes] = useState({})       // komentáře k záběrům { shotId: text }
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [seconds, setSeconds] = useState(Number(ctx.settings.studio?.target_seconds) || 30)
 
   const load = useCallback(async () => {
     const r = await getEpisode(id)
@@ -39,13 +52,21 @@ export default function MktEpisode({ id, ctx, onClose }) {
     if (kick) kickWorker()
     load()
   }
-  const approve = () => act(() => reviewEpisode(id, stage, 'approve', comment.trim()),
-    stage === 'script' ? 'Scénář je schválený — vyrábí se video. Potrvá to zhruba 10–30 minut.' : 'Video je schválené. Teď ho naplánujte ke zveřejnění.', stage === 'script')
-  const redo = () => {
-    if (!comment.trim() && !(stage === 'video' && shotNotes.length)) { setMsg({ bad: true, t: 'Napište (nebo nadiktujte), co se má změnit.' }); return }
-    if (stage === 'video' && !shotNotes.length && !window.confirm('Přetočit CELÉ video? Každý záběr se zaplatí znovu. Když vadí jen některé záběry, napište komentář přímo k nim.')) return
-    act(() => reviewEpisode(id, stage, 'redo', comment.trim(), stage === 'video' ? shotNotes : null),
-      stage === 'script' ? 'Vráceno — scenárista scénář přepisuje.' : shotNotes.length ? `Přetáčí se vybrané záběry (${shotNotes.length}).` : 'Přetáčí se celé video.')
+  const approve = () => {
+    if (shotNotes.length && !window.confirm('U některých záběrů máte napsaný komentář. Schválit i tak? Komentáře se neuplatní.')) return
+    act(() => reviewEpisode(id, stage, 'approve', comment.trim()), TEXT[stage].done, stage !== 'video')
+  }
+  // what = co se má předělat: 'script' | 'images' | 'video' (od obrázků jde vrátit scénář, od videa obrázky)
+  function redo(what) {
+    const picked = what === 'script' ? [] : shotNotes
+    if (!comment.trim() && !picked.length) { setMsg({ bad: true, t: what === 'script' ? 'Napište dole (nebo nadiktujte), co se má změnit.' : 'Napište komentář k záběru, který se má změnit, nebo dole ke všem.' }); return }
+    if (what === 'video' && !picked.length && !window.confirm('Přetočit CELÉ video? Každý záběr se zaplatí znovu. Když vadí jen některé záběry, napište komentář přímo k nim.')) return
+    if (what === 'images' && !picked.length && !window.confirm('Překreslit VŠECHNY obrázky? Když vadí jen některé, napište komentář přímo k nim.')) return
+    if (what === 'script' && stage === 'images' && !window.confirm('Přepsat celý scénář? Obrázky se pak nakreslí znovu.')) return
+    act(() => reviewEpisode(id, what, 'redo', comment.trim(), picked),
+      what === 'script' ? 'Vráceno — scenárista scénář přepisuje.'
+        : what === 'images' ? 'Překreslují se obrázky — až budou, čekají na schválení.'
+          : picked.length ? `Přetáčí se vybrané záběry (${picked.length}).` : 'Přetáčí se celé video.')
   }
   const reject = () => { if (window.confirm('Opravdu díl zahodit?')) act(() => reviewEpisode(id, stage || 'script', 'reject', comment.trim()), 'Díl je zahozený.', false) }
 
@@ -62,8 +83,15 @@ export default function MktEpisode({ id, ctx, onClose }) {
           {e.seed && <div className="text-sm" style={{ color: '#4b5563' }}><b>Zadání:</b> {e.seed}</div>}
           {e.error && <Notice tone="bad"><b>Chyba:</b> {e.error}</Notice>}
           {msg && <Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice>}
-          {(e.status === 'script_draft' || e.status === 'producing') && (
-            <Notice>{e.status === 'script_draft' ? 'Scenárista pracuje na scénáři (obvykle pár minut).' : 'Vyrábí se video (obvykle 10–30 minut).'} Stránka se obnoví sama.{d.jobs[0]?.error && <div className="mt-1" style={{ color: '#b91c1c' }}>Poslední pokus: {d.jobs[0].error}</div>}</Notice>
+          {STEP[e.status] !== undefined && (
+            <div className="flex gap-1.5 flex-wrap text-xs font-extrabold">
+              {['Scénář', 'Obrázky', 'Video', 'Zveřejnění'].map((t, n) => (
+                <span key={t} style={{ padding: '4px 10px', borderRadius: 8, background: STEP[e.status] === n + 1 ? '#1a2e22' : STEP[e.status] > n + 1 ? '#dcfce7' : '#f1faf7', color: STEP[e.status] === n + 1 ? '#fff' : '#1a2e22' }}>{n + 1}. {t}</span>
+              ))}
+            </div>
+          )}
+          {WORKING[e.status] && (
+            <Notice>{WORKING[e.status]} Stránka se obnoví sama.{d.jobs[0]?.error && <div className="mt-1" style={{ color: '#b91c1c' }}>Poslední pokus: {d.jobs[0].error}</div>}</Notice>
           )}
 
           {e.video_path && (
@@ -86,11 +114,14 @@ export default function MktEpisode({ id, ctx, onClose }) {
 
           {stage && (
             <div>
-              <H>{stage === 'script' ? 'Rozhodnutí o scénáři' : 'Rozhodnutí o videu'}</H>
-              <Dictate value={comment} onChange={setComment} placeholder={stage === 'script' ? 'Co změnit ve scénáři — napište nebo nadiktujte' : 'Komentář k celému videu (k jednotlivým záběrům pište výš přímo u nich)'} />
+              <H>{TEXT[stage].h}</H>
+              <Dictate value={comment} onChange={setComment} placeholder={TEXT[stage].ph} />
               <div className="flex gap-2 mt-3 flex-wrap">
-                <Button green onClick={approve} disabled={busy}>{stage === 'script' ? 'Schválit a vyrobit video' : 'Schválit video'}</Button>
-                <Button onClick={redo} disabled={busy}>{stage === 'video' && shotNotes.length ? `Přetočit záběry (${shotNotes.length})` : 'Předělat s komentářem'}</Button>
+                <Button green onClick={approve} disabled={busy}>{TEXT[stage].ok}</Button>
+                {stage === 'script' && <Button onClick={() => redo('script')} disabled={busy}>Předělat s komentářem</Button>}
+                {stage === 'video' && <Button onClick={() => redo('video')} disabled={busy}>{shotNotes.length ? `Přetočit záběry (${shotNotes.length})` : 'Přetočit celé'}</Button>}
+                {stage !== 'script' && <Button onClick={() => redo('images')} disabled={busy}>{shotNotes.length ? `Překreslit obrázky (${shotNotes.length})` : 'Překreslit všechny obrázky'}</Button>}
+                {stage === 'images' && <Button onClick={() => redo('script')} disabled={busy}>Vrátit scénář k přepsání</Button>}
                 <Button onClick={reject} disabled={busy} style={{ background: '#fee2e2', border: '1px solid #fca5a5', color: '#b91c1c' }}>Zahodit</Button>
               </div>
             </div>
@@ -98,15 +129,16 @@ export default function MktEpisode({ id, ctx, onClose }) {
           {e.status === 'idea' && (
             <div>
               <Dictate value={comment} onChange={setComment} rows={2} placeholder="Upřesnění námětu (nepovinné)" />
-              <div className="flex gap-2 mt-3 flex-wrap">
-                <Button green disabled={busy || !ctx.masterOn} onClick={() => act(() => writeEpisode(id, comment.trim() ? `${e.seed}\n\nUpřesnění: ${comment.trim()}` : null), 'Scenárista píše scénář.')}>Napsat scénář</Button>
+              <div className="flex gap-2 mt-3 flex-wrap items-center">
+                <LengthSelect value={seconds} onChange={setSeconds} />
+                <Button green disabled={busy || !ctx.masterOn} onClick={() => act(() => writeEpisode(id, comment.trim() ? `${e.seed}\n\nUpřesnění: ${comment.trim()}` : null, seconds), 'Scenárista píše scénář.')}>Napsat scénář</Button>
                 <Button onClick={reject} disabled={busy} style={{ background: '#fee2e2', border: '1px solid #fca5a5', color: '#b91c1c' }}>Zahodit</Button>
               </div>
             </div>
           )}
           {e.status === 'failed' && (
             <div className="flex gap-2 flex-wrap">
-              <Button green disabled={busy || !ctx.masterOn} onClick={() => act(() => retryEpisode(id), 'Zkouší se to znovu — hotové záběry se neplatí podruhé.')}>Zkusit znovu</Button>
+              <Button green disabled={busy || !ctx.masterOn} onClick={() => act(() => retryEpisode(id), 'Zkouší se to znovu — hotové obrázky a záběry se neplatí podruhé.')}>Zkusit znovu</Button>
               <Button onClick={reject} disabled={busy} style={{ background: '#fee2e2', border: '1px solid #fca5a5', color: '#b91c1c' }}>Zahodit</Button>
             </div>
           )}
@@ -117,7 +149,7 @@ export default function MktEpisode({ id, ctx, onClose }) {
               <H>Historie rozhodnutí</H>
               {d.reviews.map(r => (
                 <div key={r.id} className="text-xs py-1" style={{ color: '#4b5563' }}>
-                  {dt(r.created_at)} · {r.stage === 'script' ? 'scénář' : 'video'}{r.shot_id && ` (záběr ${d.shots.find(s => s.id === r.shot_id)?.idx ?? '?'})`} — <b>{VERDICT[r.verdict]}</b>{r.comment && `: ${r.comment}`}
+                  {dt(r.created_at)} · {STAGE_NAME[r.stage] || r.stage}{r.shot_id && ` (záběr ${d.shots.find(s => s.id === r.shot_id)?.idx ?? '?'})`} — <b>{VERDICT[r.verdict]}</b>{r.comment && `: ${r.comment}`}
                 </div>
               ))}
             </div>

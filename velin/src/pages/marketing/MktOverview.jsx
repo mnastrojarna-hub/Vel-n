@@ -20,6 +20,7 @@ export default function MktOverview({ ctx }) {
   const by = (s) => d.eps.filter(e => e.status === s)
   const waiting = [
     ...by('script_review').map(e => ({ e, what: 'Scénář ke schválení' })),
+    ...by('images_review').map(e => ({ e, what: 'Obrázky scén ke schválení' })),
     ...by('video_review').map(e => ({ e, what: 'Video ke schválení' })),
     ...by('approved').map(e => ({ e, what: 'Schváleno — naplánovat zveřejnění' })),
     ...by('failed').map(e => ({ e, what: 'Chyba — zkusit znovu' })),
@@ -27,7 +28,7 @@ export default function MktOverview({ ctx }) {
   const proposals = d.props.filter(p => p.status === 'proposed')
   const upcoming = d.posts.filter(p => p.status === 'scheduled' || p.status === 'publishing').sort((a, b) => a.publish_at.localeCompare(b.publish_at)).slice(0, 8)
   const failedPosts = d.posts.filter(p => p.status === 'failed')
-  const working = [...by('script_draft'), ...by('producing')]
+  const working = [...by('script_draft'), ...by('drawing'), ...by('producing')]
   const budget = Number(ctx.settings.studio?.monthly_budget_czk || 0)
   const run = d.runs[0]
   const activeJobs = d.jobs.filter(j => j.status === 'queued' || j.status === 'running')

@@ -2,14 +2,14 @@ import { useState, useEffect } from 'react'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { listEpisodes, listSeries, createEpisode, enqueue, kickWorker, fileUrl } from './mktApi'
-import { Spinner, Pill, Notice, H, Muted, Dictate, EP_STATUS, errText, czk, dt } from './mktUi'
+import { Spinner, Pill, Notice, H, Muted, Dictate, LengthSelect, EP_STATUS, errText, czk, dt } from './mktUi'
 import MktEpisode from './MktEpisode'
 
 // Videa: nový díl (námět napsaný nebo nadiktovaný, nebo ať námět vybere scenárista z dějové linky),
 // návrh námětů a seznam dílů podle stavu. Klepnutím se otevře detail dílu (scénář / video / zveřejnění).
 const GROUPS = [
-  ['Ke schválení', ['script_review', 'video_review']],
-  ['Rozpracované', ['script_draft', 'producing', 'failed']],
+  ['Ke schválení', ['script_review', 'images_review', 'video_review']],
+  ['Rozpracované', ['script_draft', 'drawing', 'producing', 'failed']],
   ['Nápady', ['idea']],
   ['Hotové', ['approved', 'scheduled', 'published']],
   ['Zahozené', ['rejected']],
@@ -19,6 +19,7 @@ export default function MktVideos({ ctx, openId }) {
   const [eps, setEps] = useState(null)
   const [series, setSeries] = useState([])
   const [seed, setSeed] = useState('')
+  const [seconds, setSeconds] = useState(Number(ctx.settings.studio?.target_seconds) || 30)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
   const [group, setGroup] = useState(null)
@@ -38,7 +39,7 @@ export default function MktVideos({ ctx, openId }) {
     if (!r.ok) { setMsg({ bad: true, t: errText(r) }); return }
     setMsg({ t: okText }); kickWorker()
   }
-  const create = () => run(async () => { const r = await createEpisode(serie.id, seed.trim()); if (r.ok) setSeed(''); return r },
+  const create = () => run(async () => { const r = await createEpisode(serie.id, seed.trim(), seconds); if (r.ok) setSeed(''); return r },
     'Díl je založený — scenárista píše scénář. Až bude hotový, objeví se mezi díly ke schválení.')
   const ideas = () => run(() => enqueue('ideas', { count: 5, hint: seed.trim() }), 'Scenárista navrhuje náměty — objeví se v seznamu Nápady.')
 
@@ -50,10 +51,12 @@ export default function MktVideos({ ctx, openId }) {
           <>
             <Dictate value={seed} onChange={setSeed} rows={3} placeholder="Námět dílu — napište nebo nadiktujte. Prázdné = scenárista vybere další díl z dějové linky." />
             <div className="flex gap-2 mt-3 flex-wrap items-center">
+              <LengthSelect value={seconds} onChange={setSeconds} />
               <Button green onClick={create} disabled={busy || !ctx.masterOn}>Napsat scénář</Button>
               <Button onClick={ideas} disabled={busy || !ctx.masterOn}>Navrhnout 5 námětů</Button>
               {!ctx.masterOn && <Muted>Marketing je vypnutý (Nastavení).</Muted>}
             </div>
+            <div className="mt-2"><Muted>Postup: scénář → schválíte → obrázky scén → schválíte → video. Video se platí až po schválení obrázků.</Muted></div>
           </>
         )}
         {msg && <div className="mt-3"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
