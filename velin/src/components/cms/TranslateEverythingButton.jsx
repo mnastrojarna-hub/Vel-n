@@ -50,18 +50,36 @@ const PHASES = [
   { key: 'motorcycles',   label: 'Motorky (popis/vlastnosti)' },
 ]
 
-function rowsNeedingTranslation(table, rows, force) {
-  return (rows || []).filter(row => {
-    const fields = pickTranslatableFields(table, row)
-    if (Object.keys(fields).length === 0) return false
-    if (force) return true // přepsat i řádky, které už nějaký překlad mají (po editaci CS textu)
-    const tr = row.translations || {}
-    return TRANSLATE_TARGET_LANGS.some(lang => {
-      const langTr = tr[lang]
-      if (!langTr || typeof langTr !== 'object') return true
-      return Object.keys(fields).some(f => !langTr[f] || String(langTr[f]).trim() === '')
-    })
+// Několik překladů naráz (dřív po jednom → desítky minut). Vrací chybu, která má celé zastavit.
+const PARALLEL = 4
+async function runPool(items, work, onProgress) {
+  let next = 0, done = 0, abort = null
+  async function worker() {
+    while (next < items.length && !abort) {
+      const item = items[next++]
+      const stop = await work(item)
+      if (stop) abort = abort || stop
+      onProgress(++done, item)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, items.length) }, worker))
+  return abort
+}
+
+// Jazyky, ve kterých řádku chybí některé pole (force = všechny).
+function langsNeeding(table, row, force) {
+  const fields = pickTranslatableFields(table, row)
+  if (Object.keys(fields).length === 0) return []
+  if (force) return TRANSLATE_TARGET_LANGS
+  return TRANSLATE_TARGET_LANGS.filter(lang => {
+    const langTr = (row.translations || {})[lang]
+    if (!langTr || typeof langTr !== 'object') return true
+    return Object.keys(fields).some(f => !langTr[f] || String(langTr[f]).trim() === '')
   })
+}
+
+function rowsNeedingTranslation(table, rows, force) {
+  return (rows || []).filter(row => langsNeeding(table, row, force).length > 0)
 }
 
 export default function TranslateEverythingButton() {
@@ -73,7 +91,9 @@ export default function TranslateEverythingButton() {
   const [doneSummary, setDoneSummary] = useState(null)
 
   async function run() {
-    if (!confirm('Spustit překlad VŠEHO do EN/DE/ES/FR/NL/PL/UK? Trvá 5–15 minut, projde pages master + cms_variables + FAQ + blog + trasy + body zájmu + motorky. Můžeš zavřít kartu — překlady už uložené v DB zůstanou.')) return
+    if (!confirm(force
+      ? 'Přeložit znovu VŠECHNO do EN/DE/ES/FR/NL/PL/UK a přepsat i hotové překlady? Trvá desítky minut. Kartu nech otevřenou — hotové překlady zůstanou uložené.'
+      : 'Doplnit chybějící překlady do EN/DE/ES/FR/NL/PL/UK? Přeloží se jen texty bez překladu a stránky se změněným českým textem. Kartu nech otevřenou — hotové překlady zůstanou uložené.')) return
     setRunning(true); setPhase(null); setErrors([]); setDoneSummary(null)
     const newErrors = []
 
@@ -82,19 +102,18 @@ export default function TranslateEverythingButton() {
     // ===== Fáze 1 — Pages master přes edge fn =====
     try {
       setPhase('pages')
-      const list = await callEdge({ action: 'list' })
+      const list = await callEdge({ action: 'list', only_missing: !force })
       const queue = list.queue || []
       setProgress({ done: 0, total: queue.length, current: '' })
-      for (let i = 0; i < queue.length; i++) {
-        const { page, lang } = queue[i]
-        setProgress({ done: i, total: queue.length, current: `${page} → ${lang}` })
+      abortAll = await runPool(queue, async ({ page, lang }) => {
         try {
           await callEdge({ action: 'translate-one', page, lang })
         } catch (e) {
           newErrors.push({ phase: 'pages', label: `${page}/${lang}`, error: e.message })
-          if (e.abort) { abortAll = e; break }
+          if (e.abort) return e
         }
-      }
+        return null
+      }, (done, it) => setProgress({ done, total: queue.length, current: `${it.page} → ${it.lang}` }))
       setProgress(p => ({ ...p, done: queue.length, current: '' }))
     } catch (e) {
       newErrors.push({ phase: 'pages', label: 'list', error: e.message })
@@ -132,14 +151,12 @@ export default function TranslateEverythingButton() {
         const rows = ph.filter ? (data || []).filter(ph.filter) : (data || [])
         const candidates = rowsNeedingTranslation(ph.key, rows, force)
         setProgress({ done: 0, total: candidates.length, current: '' })
-        for (let i = 0; i < candidates.length; i++) {
-          const row = candidates[i]
-          setProgress({ done: i, total: candidates.length, current: String(ph.labelOf(row) || row.id).slice(0, 60) })
-          const fields = pickTranslatableFields(ph.key, row)
-          const r = await autoTranslate({ table: ph.key, id: row.id, fields })
+        // jen chybějící jazyky; dva řádky nikdy nesdílí zápis, takže souběh je bezpečný
+        abortAll = await runPool(candidates, async (row) => {
+          const r = await autoTranslate({ table: ph.key, id: row.id, fields: pickTranslatableFields(ph.key, row), target_langs: langsNeeding(ph.key, row, force) })
           if (!r.success) newErrors.push({ phase: ph.key, label: String(ph.labelOf(row) || row.id).slice(0, 80), error: r.error })
-          if (r.abort) { abortAll = { code: r.code, message: r.error }; break }
-        }
+          return r.abort ? { code: r.code, message: r.error } : null
+        }, (done, row) => setProgress({ done, total: candidates.length, current: String(ph.labelOf(row) || row.id).slice(0, 60) }))
         setProgress(p => ({ ...p, done: candidates.length, current: '' }))
       } catch (e) {
         newErrors.push({ phase: ph.key, label: 'load', error: e.message })

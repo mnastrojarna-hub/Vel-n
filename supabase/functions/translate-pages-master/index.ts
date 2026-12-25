@@ -183,6 +183,12 @@ class AnthropicError extends Error {
   }
 }
 
+/** Otisk českého masteru stránky — podle něj „Přeložit vše“ přeskočí stránky, které se nezměnily. */
+async function treeHash(tree: unknown): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(tree)))
+  return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 async function translateTree(tree: unknown, lang: string): Promise<unknown> {
   const langName = LANG_NAMES[lang] || lang
   const userPayload = JSON.stringify(tree)
@@ -195,7 +201,7 @@ async function translateTree(tree: unknown, lang: string): Promise<unknown> {
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 8192,
+      max_tokens: 16000,
       system: buildSystemPrompt(lang, langName),
       messages: [{ role: 'user', content: userPayload }],
     }),
@@ -271,8 +277,20 @@ serve(async (req: Request): Promise<Response> => {
       const wantPages: string[] | null = Array.isArray(body.pages) && body.pages.length ? body.pages : null
       const pageKeys = wantPages ? wantPages.filter(p => pages[p]) : Object.keys(pages)
       const queue: Array<{ page: string, lang: string }> = []
-      for (const p of pageKeys) for (const l of targetLangs) queue.push({ page: p, lang: l })
-      return jsonResponse({ success: true, queue, pages: pageKeys, langs: targetLangs, source })
+      // only_missing: do fronty jen stránky bez překladu nebo se změněným českým textem
+      const fresh = new Set<string>()
+      if (body.only_missing === true) {
+        const { data: ovRows } = await sb.from('app_settings').select('key').like('key', 'pages_overlay.%')
+        const { data: srcRows } = await sb.from('app_settings').select('key, value').like('key', 'pages_overlay_src.%')
+        const have = new Set((ovRows || []).map((r: { key: string }) => r.key))
+        const src = new Map((srcRows || []).map((r: { key: string, value: unknown }) => [r.key, r.value]))
+        for (const p of pageKeys) {
+          const h = await treeHash(pages[p])
+          for (const l of targetLangs) if (have.has(`pages_overlay.${p}.${l}`) && src.get(`pages_overlay_src.${p}.${l}`) === h) fresh.add(`${p}.${l}`)
+        }
+      }
+      for (const p of pageKeys) for (const l of targetLangs) if (!fresh.has(`${p}.${l}`)) queue.push({ page: p, lang: l })
+      return jsonResponse({ success: true, queue, pages: pageKeys, langs: targetLangs, source, skipped: fresh.size })
     }
 
     if (action === 'translate-one') {
@@ -291,6 +309,9 @@ serve(async (req: Request): Promise<Response> => {
         .from('app_settings')
         .upsert({ key: settingKey, value: translated, updated_at: new Date().toISOString() }, { onConflict: 'key' })
       if (upErr) return jsonResponse({ error: upErr.message }, 500)
+      const { error: srcErr } = await sb.from('app_settings')
+        .upsert({ key: `pages_overlay_src.${page}.${lang}`, value: await treeHash(masterTree), updated_at: new Date().toISOString() }, { onConflict: 'key' })
+      if (srcErr) console.warn('translate-pages-master: otisk se neuložil', srcErr.message)
 
       return jsonResponse({ success: true, page, lang, key: settingKey })
     }

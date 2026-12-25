@@ -56,7 +56,7 @@ export const PREFILL_TOOL = {
       name: str(120), email: str(160), phone: str(40),
       street: str(160), city: str(120), zip: str(20),
       country: { type: 'string', description: 'Dvoupísmenný kód státu (CZ, SK, DE…), jen když ho zákazník řekl.' },
-      date_of_birth: { type: 'string', description: 'moto: datum narození YYYY-MM-DD.' },
+      date_of_birth: { type: 'string', description: 'moto, subscription: datum narození YYYY-MM-DD.' },
       promo_code: { type: 'string', description: 'Slevový kód nebo kód dárkového poukazu (ověř předem).' },
       note: str(500),
       company: {
@@ -114,9 +114,11 @@ export function buildPrefillLink(a: Row, lang: string): Row {
     if (!plan || !/^[a-z0-9_-]+$/.test(plan)) return { error: 'Chybí kód tarifu (plan) z get_subscription_info. Odkaz jsem NEPŘIPRAVIL.' }
     q.set('tarif', plan)
     q.set('platba', a.billing === 'annual' ? 'annual' : 'monthly')
+    q.set('ai', '1')
     return {
       url: siteUrl(L, `/predplatne/koupit?${q}`), kind,
-      instruction: 'NEPIŠ URL — systém přidá tlačítko. Řekni, že se otevře stránka koupě předplatného s vybraným tarifem a úhradou. Tam se zákazník přihlásí nebo založí účet (bez účtu předplatné nejde), vyplní své údaje jako smluvní strana, odsouhlasí smlouvu a zvolí způsob platby. V chatu se předplatné nekupuje.',
+      prefill: clean({ kind, dob: date(a.date_of_birth), ...contact(a) }),
+      instruction: 'NEPIŠ URL — systém přidá tlačítko. Řekni, že se otevře stránka koupě předplatného s vybraným tarifem, úhradou a údaji, které zákazník v chatu uvedl. Tam se přihlásí nebo založí účet (bez účtu předplatné nejde), zkontroluje a doplní své údaje jako smluvní strana, odsouhlasí smlouvu a zvolí způsob platby. V chatu se předplatné nekupuje.',
     }
   }
 

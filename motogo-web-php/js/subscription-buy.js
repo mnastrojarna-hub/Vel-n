@@ -76,6 +76,7 @@
     });
     root.querySelector('[data-submit]').addEventListener('click', submit);
     if (S.dc) S.dc.mount(root, { plan: plan, billing: function () { return st.billing; }, method: function () { return st.billing === 'annual' ? S.payPicked().method : 'card'; } });
+    if (S.aiPrefill) try { S.aiPrefill(root); } catch (e) {} /* údaje z AI chatu (js/ai-prefill.js) */
   }
   /* jiný způsob platby (karta má nejnižší částku 15 Kč, převod ne) → sleva se přepočítá */
   root.addEventListener('change', function (ev) { if (S.dc && ev.target.closest && ev.target.closest('[data-sub-pay]')) S.dc.requote(); });
