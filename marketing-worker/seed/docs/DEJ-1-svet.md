@@ -5,13 +5,17 @@ Postava: `BIBLE-1-postava.md`, `BIBLE-2-projev.md`.
 
 ## Výchozí myšlenka: obrácená pomoc
 
-Baba Nab, instruktor a mechanik z pákistánské vesnice, potká cizince na motorce za
-milion, který na ní veze jen sám sebe a neumí si opravit píchlé kolo. Baba nechápe. Čím
-víc se ptá, tím je to horší: Evropané neumějí nabalit motorku, neumějí si ji opravit,
-neumějí jezdit na obyčejné a potřebují 150 koní. (Kam je dávají?) Je mu jich líto, a tak
-**se rozhodne stát v Evropě instruktorem**. Naloží na svůj moped 50 cm³ rodinu, dům
-a stádo a vyrazí. Baba je dobrovolník, Evropané jsou potřební. Každý díl = Baba narazí na
-další věc, kterou nechápe, a pomůže.
+**Baba jede naučit Evropany jezdit na motorce.** (Majitel 2026-12-25; jedna věta, na které
+stojí celý seriál.)
+
+Doma má moped 50 cm³ za pár rupií. Naloží na něj rodinu, dům a stádo ovcí, opraví ho
+šroubovákem a každý den s ním jede úzkým průsmykem nad kilometrovým srázem. Autoškolu nikdy
+nedělal. Pak potká cizince: motorka za milion, 150 koní, kufry, autoškola — a neumí ji
+nabalit, neumí ji opravit a leží s ní v příkopu. Baba nechápe. Usoudí, že to v Evropě
+nikdo neumí, a vyrazí je to naučit. Baba je dobrovolník, Evropané jsou potřební.
+
+Každý díl = další absurdní věc, kterou Evropan dělá normálně a Baba ji nechápe. Srovnání,
+ze kterého se náměty berou, je v bibli („Kladný zmatený hrdina“).
 
 ## Co cestu spustí a kam vede (rozhodl majitel 2026-12-25)
 
@@ -104,7 +108,9 @@ aby se neopakovaly.
 - Koza se podívá do kamery ve chvíli, kdy divák pochopí, že Baba má pravdu.
 - „Dobře. Teď druhý varianta.“ po každé katastrofě.
 - „Kam dávají ty koně?“ — u každé silné motorky Baba hledá, kde je těch 150 koní.
-- Vše se přepočítává na kozy („Motorka za milion? To je vesnice koz.“).
+- „Ty máš papír?“ — každý, kdo Babovi ukáže řidičák, hned nato udělá chybu.
+- Kilometrový sráz: co je pro Evropana strašná zatáčka, je pro Babu cesta pro mléko.
+- Vše se přepočítává na rupie a kozy („Motorka za milion? To je vesnice koz.“).
 - Když sesedne manželka, moped vystřelí; když nasedne, zvedne přední kolo.
 - Baba zakleje → Rány mu uštědří rány. („Rány mu usadila rány.“)
 - Jeden šroubovák na všechno; někdo mu podá klíč a Baba ho zdvořile vrátí nebo použije jako věšák.

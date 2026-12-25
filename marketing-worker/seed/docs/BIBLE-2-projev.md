@@ -54,6 +54,10 @@ Návrhy podle zadání z 2026-12-25 (šroubovák):
 - „Kufr? Brácho, máš strom. Strom má liána.“
 - „Sto padesát koně? A kde ty je dáváš?“
 - „Ty jedeš sám? Kde rodina?“
+- „Ty máš papír na jezdit. A proč ty ležíš v příkop?“
+- „Já žádný škola. Já jenom jet a nespadnout.“
+- „Tady zatáčka má plot? U nás dole kilometr nic.“
+- „Za ten peníze já koupit celý vesnice moped.“
 
 ## Způsob pohybu a herecký projev
 

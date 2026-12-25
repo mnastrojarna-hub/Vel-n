@@ -19,7 +19,7 @@ SELECT s.id, v.kind, v.key, v.name, v.prompt, v.notes, v.images::jsonb, v.sort
  CROSS JOIN (VALUES
   ('character', 'baba', 'Baba Nab', 10,
    'Baba Nab: a very thin, wiry Pakistani man in his early fifties with a long hooked nose, big ears, deep wrinkles around the eyes, lively dark eyes, a bushy dark moustache, a short greying beard and one missing front tooth. Red patterned cloth headwrap tied in a knot at the back, dark messy hair sticking out from under it; he never wears goggles, glasses, a helmet or gloves. Beige shalwar kameez with rolled-up sleeves and cuffed trousers, worn brown multi-pocket vest with a single red-handled screwdriver in the chest pocket (his only tool, never a wrench), red patterned scarf around the neck, black digital watch on the left wrist, brown leather sandals. Default expression: sincerely puzzled and a little worried, raised eyebrows, wide eyes, head tilted, as if he cannot understand what people are doing; good-natured and dead serious, never angry, never laughing.',
-   'Hlavní postava. Na hlavě šátek, nikdy brýle, přilba ani rukavice. Jediné nářadí je šroubovák s červenou rukojetí. Kladný zmatený hrdina: základní výraz je nechápavý. Vše říká s vážnou tváří, nikdy se nesměje.',
+   'Hlavní postava. Na hlavě šátek, nikdy brýle, přilba ani rukavice. Jediné nářadí je šroubovák s červenou rukojetí. Kladný zmatený hrdina: základní výraz je nechápavý. Vše říká s vážnou tváří, nikdy se nesměje. Jede naučit Evropany jezdit na motorce; sám autoškolu nikdy nedělal.',
    '[{"path":"reference/10b-baba-karta-satek-bez-bryli.png","label":"karta se čtyřmi pohledy (šátek, bez brýlí)","primary":true}]'),
   ('character', 'rany', 'Rány (manželka)', 20,
    'Rany: a very large, round, calm Pakistani woman in her forties with a round face, a small beauty mark on her cheek and dark wavy hair under a magenta headscarf with orange flowers and an orange patterned border. Matching magenta floral kameez with an orange border, magenta shalwar trousers, gold hoop earrings, thin gold bangles on both wrists, brown leather sandals.',
@@ -62,6 +62,9 @@ SELECT s.id, v.kind, v.key, v.name, v.prompt, v.notes, v.images::jsonb, v.sort
   ('location', 'vesnice', 'Vesnice v Pákistánu', 200,
    'A dusty rural village in Pakistan: mud-brick houses, a dirt road, a few acacia trees, chickens, late afternoon sun.',
    '', '[]'),
+  ('location', 'prusmyk', 'Horský průsmyk u vesnice', 205,
+   'A terrifyingly narrow unpaved mountain pass road carved into a cliff in northern Pakistan: loose gravel, no guardrail, a sheer drop of a thousand metres into a hazy valley, snowy peaks behind.',
+   'Babova každodenní cesta — pro něj úplně obyčejná.', '[]'),
   ('location', 'silnice', 'Silnice v Evropě', 210,
    'A clean two-lane European country road through green rolling hills, tidy road markings, a village with a church tower in the distance, bright summer day.',
    '', '[]')

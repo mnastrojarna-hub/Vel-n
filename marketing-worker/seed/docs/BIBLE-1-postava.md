@@ -1,4 +1,4 @@
-# Baba Nab — bible postavy, část 1: kdo je (V1.3)
+# Baba Nab — bible postavy, část 1: kdo je (V1.4)
 
 Zdroj: text majitele „BABA NAB – CHARACTER BIBLE V1.0“ z 2026-12-23, převzatý doslova.
 Úpravy podle zadání majitele z téhož dne:
@@ -33,8 +33,8 @@ Vždy s motocyklovou tématikou — jsme motopůjčovna a mají se u toho bavit 
 - Jméno: Baba Nab
 - Věk: přibližně 48–55 let
 - Původ: venkovská oblast Pákistánu, fiktivní vesnice
-- Povolání: profesionální motocyklový instruktor, mechanik, cestovatel a samozvaný
-  odborník prakticky na všechno
+- Povolání: samozvaný motocyklový instruktor, mechanik, cestovatel a odborník prakticky
+  na všechno. Autoškolu ani řidičák nikdy neměl a neví, k čemu by byly.
 - Rodina: manželka a šest dětí
 - Výška: přibližně 168 cm
 - Hmotnost: přibližně 53 kg
@@ -119,12 +119,18 @@ stejným způsobem.
 Baba se dostává do absurdních situací, které ze svého sociálního a ekonomického světa
 vůbec nechápe. Není hloupý — jen vychází z jiného života, a proto se diví právem.
 
-Proto se rozhodne jet do Evropy a stát se tam instruktorem. Podle něj Evropané:
+**Jede naučit Evropany jezdit na motorce.** Jednoduše. Jeho důkazy:
 
-- neumějí nabalit motorku;
-- neumějí si poradit s opravou;
-- neumějí jezdit na obyčejné motorce a potřebují stroj se 150 koňmi — a Baba nechápe,
-  kam ty koně dávají.
+| Baba | Evropan |
+|---|---|
+| moped 50 cm³ za pár rupií | motorka „za miliardu“ se 150 koňmi — kam ty koně dává? |
+| uveze celou rodinu, dům a stádo ovcí | potřebuje kufry a stejně na ni nic nenabalí |
+| opraví ho jedním šroubovákem | motorka se rozbíjí a čeká se na servis |
+| každý den jezdí úzkými horskými průsmyky, pod sebou kilometrový sráz | rozseká se na každém rohu |
+| **autoškolu nikdy nedělal** | autoškolu má, a řídit neumí |
+
+Z toho plyne jeho závěr: čím víc papírů, peněz a koní, tím hůř se jezdí. Každý řádek
+tabulky unese desítky dílů.
 
 Jak se to hraje: **nejdřív nechápe** (podívá se, zvedne obočí, zeptá se na úplně prostou
 věc) → **je mu jich líto** → **pomůže po svém**, soustředěně a s naprostou vážností.

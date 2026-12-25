@@ -5,18 +5,21 @@ jeden nebo víc dílů. Mezi díly jde kdykoli vložit další ze stejné řady 
 směr, ne přesné pořadí. Baba **nemá cíl cesty** (majitel 2026-12-25): jede do Evropy
 a potkává různé lidi.
 
-## Řada 0 — Vesnice (5 dílů): proč vůbec vyjel
+## Řada 0 — Vesnice (6 dílů): proč vůbec vyjel
 
-1. **Instruktor.** Babova autoškola: pět žáků na jednom mopedu, závěrečná zkouška =
-   dovézt skříň přes brod. Všichni projdou.
+1. **Cesta pro mléko.** Úzký průsmyk, pod ním kilometrový sráz, na mopedu rodina, skříň
+   a ovce. Baba jede jednou rukou a druhou zdraví souseda. Obyčejné ráno.
 2. **Motorka za milion.** Do vesnice přijede cizinec. Tři kufry, v nich nabíječky
    a pláštěnka. Baba: „Kde rodina? Kde koza? Ty jedeš sám?“
 3. **Malý problém.** Cizinci píchne kolo, volá satelitem pomoc, čeká se tři dny. Baba
    opraví šroubovákem za čtyři minuty. Cizinec mu pak vysvětluje nosnost, jízdní režimy
    a bezpečnost. Baba poslouchá s rostoucím soucitem.
 4. **Sto padesát koní.** Cizinec se chlubí výkonem. Baba obchází motorku, klepe na nádrž,
-   nakoukne do výfuku a hledá koně. Pak se rozhodne: „Já jet Evropa. Já instruktor.“
-5. **Balíme.** „Co nebereme?“ — „Nic.“ Na moped jde dům i s dveřmi. Vesnice mává.
+   nakoukne do výfuku a hledá koně. Koně nenajde a má o cizince starost.
+5. **Papír na ježdění.** Cizinec ukáže řidičák a vysvětlí autoškolu: rok učení, zkoušky,
+   peníze. Baba si papír pečlivě prohlédne. Cizinec nasedne a na první zatáčce skončí
+   v příkopu. Baba: „Musím jet. Oni to neumí nikdo.“
+6. **Balíme.** „Co nebereme?“ — „Nic.“ Na moped jde dům i s dveřmi. Vesnice mává.
    Za hodinu jsou pořád na dohled.
 
 ## Řada 1 — Cesta (12–15 dílů, libovolně rozšiřitelná)
@@ -61,7 +64,13 @@ v Česku, aby se diváci poznali; pořadí ani trasa nejsou dané.
 9. **Žehnání motorek.** Baba přiveze požehnat moped, kozu i náklad zvlášť.
 10. **Zazimování.** „Motorka spí půl roku? Ona nemocná?“
 11. **Kolona.** Motorkář se 150 koňmi stojí v zácpě. Baba: „Koně stojí? Oni unavený?“
-12. **Cizí motorka na zkoušku.** Nový známý mu půjčí moderní stroj. Baba zkusí naložit
+12. **Autoškola.** Baba stojí u cvičiště a dívá se, jak se objíždějí kužely. Hledá, kde je
+    sráz. Pak nabídne učiteli, že ho to naučí.
+13. **Kolik stála?** Motorkář řekne cenu. Baba ji počítá na rupie, pak na mopedy, pak na
+    vesnice. Dojdou mu prsty rodiny.
+14. **Horská silnice.** Svodidla, zrcadla, značky, třicítka. Parta motorkářů se bojí
+    zatáčky. Baba je předjede naložený a hledá, kde je ta nebezpečná cesta.
+15. **Cizí motorka na zkoušku.** Nový známý mu půjčí moderní stroj. Baba zkusí naložit
     rodinu. Verdikt: „Dobrý motorka. Teplý ruce. Ale malá.“ Vrátí ji a jede dál.
 
 ## Řada 3 — Půjčovna motorek (jen příležitostně, nejdřív po 10. dílu)
@@ -122,5 +131,5 @@ Seriál jde s rokem, takže se dá spojit s tím, co půjčovna zrovna prodává
 2. Navrhne 5–10 námětů z aktuální řady; každý uvádí téma, typ motorkáře, Babovo
    pravidlo a poslední větu.
 3. Majitel vybere (zpočátku), pak scénář → kontrola → výroba (`1-studio.md`).
-4. První tři pilotní díly doporučuji: „Motorka za milion“, „Malý problém“, „Sto padesát koní“ —
+4. První tři pilotní díly doporučuji: „Cesta pro mléko“, „Motorka za milion“, „Papír na ježdění“ —
    představí postavu, moped i důvod cesty a ověří vzhled, hlas i rytmus.

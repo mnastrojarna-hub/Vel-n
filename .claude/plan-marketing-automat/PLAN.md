@@ -95,8 +95,8 @@ Rozhodnutí (stav po odpovědích majitele 2026-12-23):
 6. **Google Ads napřímo — rozhodnuto.** Windsor.ai vyřazen.
 7. **Profily — rozhodnuto (2026-12-25):** vše vychází na profilech MotoGo24.
 8. **Baba — rozhodnuto (2026-12-25):** na hlavě šátek, nikdy brýle ani jiné ochranné
-   prostředky; jediné nářadí je šroubovák; kladný zmatený hrdina s nechápavým výrazem, jede do Evropy
-   dělat instruktora (`BIBLE-1-postava.md`). Humor „jen bez rasismu“ potvrzen.
+   prostředky; jediné nářadí je šroubovák; kladný zmatený hrdina s nechápavým výrazem, jede naučit Evropany
+   jezdit na motorce, sám bez autoškoly (`BIBLE-1-postava.md`). Humor „jen bez rasismu“ potvrzen.
 9. **Humor s vážnou tváří — rozhodnuto (2026-12-25):** nikdo v seriálu se vtipu nesměje,
    vtip vychází z absurdní situace (`BIBLE-2-projev.md`, „S vážnou tváří“).
 10. **Cesta — rozhodnuto (2026-12-25):** Baba jede do Evropy bez cíle, nemíří do Mezné
