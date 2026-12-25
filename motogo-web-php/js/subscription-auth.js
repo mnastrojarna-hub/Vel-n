@@ -45,6 +45,7 @@
       return new Promise(function (resolve) {
         function render(mode) {
           el.innerHTML = (opts.intro || '') + view(mode);
+          if (S.aiPrefill) try { S.aiPrefill(el); } catch (x) {}
           var box = el.querySelector('.sub-auth'), f = box.querySelector('form');
           var go = box.querySelector('[data-go]');
           if (go) go.onclick = function () { render(go.getAttribute('data-go')); };
