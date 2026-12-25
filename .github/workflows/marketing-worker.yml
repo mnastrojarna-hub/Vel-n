@@ -15,7 +15,7 @@ name: Marketing — pracovník (videa, kampaně, měření)
 # Secrets (Settings → Secrets and variables → Actions) — zadává VÝHRADNĚ majitel:
 #   SUPABASE_SERVICE_ROLE_KEY  (už existuje)   přístup pracovníka do databáze a úložiště
 #   ANTHROPIC_API_KEY          (už existuje)   Claude — scénáře, kontrola, vyhodnocení kampaní
-#   KLING_API_KEY                              Kling AI — video
+#   KLING_API_KEY                              Kling AI — obrázky scén a video
 #   ELEVENLABS_API_KEY                         ElevenLabs — hlas
 #   GOOGLE_ADS_SA_JSON                         Google Ads — celý JSON klíče servisního účtu (doporučeno), NEBO
 #   GOOGLE_ADS_CLIENT_ID + GOOGLE_ADS_CLIENT_SECRET + GOOGLE_ADS_REFRESH_TOKEN   (druhá cesta přes OAuth)
@@ -77,12 +77,12 @@ jobs:
           api -X POST -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates,return=minimal" \
             "$SUPABASE_URL/rest/v1/mkt_settings?on_conflict=key" -d "$status" >/dev/null || true
           if [ "${CHECK_ONLY:-}" = "true" ]; then echo "Jen kontrola přístupů — hotovo."; exit 0; fi
-          only=""   # při vypnutém Marketingu se smí jen načíst výchozí předlohy (úloha seed)
-          if ! echo "$master" | grep -q '"enabled" *: *true'; then only="&kind=eq.seed"; echo "Hlavní vypínač Marketingu je vypnutý — smí jen načtení předloh."; fi
+          only=""   # při vypnutém Marketingu smí jen příprava: výchozí předlohy (seed) a hledání hlasu (voice)
+          if ! echo "$master" | grep -q '"enabled" *: *true'; then only="&kind=in.(seed,voice)"; echo "Hlavní vypínač Marketingu je vypnutý — smí jen příprava (předlohy, hlas)."; fi
           queued=$(api "$SUPABASE_URL/rest/v1/mkt_jobs?status=eq.queued&select=kind&limit=50$only" || echo '[]')
           if [ "$queued" = "[]" ] || [ -z "$queued" ]; then echo "Fronta je prázdná — končím."; exit 0; fi
           echo "run=true" >> "$GITHUB_OUTPUT"
-          if echo "$queued" | grep -qE '"(produce|reshoot)"'; then echo "video=true" >> "$GITHUB_OUTPUT"; fi
+          if echo "$queued" | grep -qE '"(script|revise|images|produce|reshoot)"'; then echo "video=true" >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/checkout@v4
         if: steps.gate.outputs.run == 'true'
@@ -94,7 +94,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: ffmpeg a písmo pro titulky (jen pro výrobu videa)
+      - name: ffmpeg a písmo pro titulky (jen pro práci na dílech)
         if: steps.gate.outputs.video == 'true'
         run: |
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; fi

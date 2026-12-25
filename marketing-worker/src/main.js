@@ -34,13 +34,15 @@ async function runJob(job, settings) {
       : { status: 'failed', error: msg, cost_czk, finished_at: new Date().toISOString() })
     if (!retry && job.episode_id) {
       await sb.from('mkt_episodes').update({ status: 'failed', error: msg, updated_at: new Date().toISOString() })
-        .eq('id', job.episode_id).in('status', ['script_draft', 'producing'])
+        .eq('id', job.episode_id).in('status', ['script_draft', 'drawing', 'producing'])
     }
   }
 }
 
-async function runSeedOnly(settings) {
-  const q = must(await sb.from('mkt_jobs').select('*').eq('kind', 'seed').eq('status', 'queued').order('created_at').limit(1), 'fronta')
+// Práce, která smí běžet i při vypnutém Marketingu: nic nezveřejní a nestojí nic, nebo jen pár korun.
+const ALWAYS = ['seed', 'voice']
+async function runAlways(settings) {
+  const q = must(await sb.from('mkt_jobs').select('*').in('kind', ALWAYS).eq('status', 'queued').lte('run_after', new Date().toISOString()).order('created_at').limit(1), 'fronta')
   if (!q?.length) return 0
   const now = new Date().toISOString()
   const mine = must(await sb.from('mkt_jobs').update({ status: 'running', attempts: q[0].attempts + 1, locked_at: now, locked_by: WORKER, started_at: now })
@@ -56,9 +58,9 @@ async function main() {
   if (!first.settings) return console.log(first.missing ? 'Databázová část Marketingu ještě není nasazená — končím.' : `Databáze: ${first.error?.message}`)
   await saveSetting('worker_status', { at: new Date().toISOString(), run: WORKER, secrets: presentSecrets() })
   if (first.settings.master?.enabled !== true) {
-    // i při vypnutém Marketingu jde načíst výchozí předlohy (nic nestojí, nic nezveřejňuje)
-    const n = await runSeedOnly(first.settings)
-    return console.log(n ? 'Marketing je vypnutý — načteny jen výchozí předlohy.' : 'Hlavní vypínač Marketingu je vypnutý — končím.')
+    let n = 0
+    while (n < 5 && await runAlways(first.settings)) n++
+    return console.log(n ? `Marketing je vypnutý — vyřízena jen příprava (předlohy, hlas): ${n}.` : 'Hlavní vypínač Marketingu je vypnutý — končím.')
   }
 
   let done = 0

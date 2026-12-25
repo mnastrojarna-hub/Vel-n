@@ -16,6 +16,11 @@ export function must({ data, error }, what = 'dotaz') {
 export const isMissingSql = (e) =>
   /PGRST20[245]|42P01|42883|could not find the (function|table)|does not exist/i.test(`${e?.code || ''} ${e?.message || ''}`)
 
+export async function hasColumn(table, column) {
+  const { error } = await sb.from(table).select(column).limit(1)
+  return !error
+}
+
 export async function loadSettings() {
   const { data, error } = await sb.from('mkt_settings').select('key, value')
   if (error) return { missing: isMissingSql(error), error, settings: null }

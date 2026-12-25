@@ -1,12 +1,12 @@
 # Marketing — pracovník a přístupy
 
-Sekce Velínu **Marketing**: videa seriálu Baba Babu (scénář → schválení → výroba → schválení → zveřejnění),
+Sekce Velínu **Marketing**: videa seriálu Baba Babu (scénář → schválení → obrázky scén → schválení → video → schválení → zveřejnění),
 příspěvky na Instagram / Facebook / YouTube, správce kampaní (Google Ads, Sklik) a denní měření.
 
 | Část | Kde | Co dělá |
 |---|---|---|
 | Obrazovky | `velin/src/pages/Marketing.jsx`, `pages/marketing/` | schvalování, plánování, nastavení |
-| Databáze | `supabase/migrations/20261226a–g_mkt_*` | tabulky `mkt_*`, RPC, plánovač `mkt-tick` (každých 5 min) |
+| Databáze | `supabase/migrations/20261226a–k_mkt_*` | tabulky `mkt_*`, RPC, plánovač `mkt-tick` (každých 5 min) |
 | Edge funkce | `supabase/functions/mkt-admin`, `mkt-publish` | stav přístupů, probuzení pracovníka, zveřejňování, statistiky |
 | Pracovník | tato složka + `.github/workflows/marketing-worker.yml` | Claude, Kling, ElevenLabs, ffmpeg, Google Ads, Sklik, počasí |
 
@@ -20,8 +20,8 @@ Vše je po nasazení **vypnuté** (hlavní vypínač `mkt_settings.master`, sít
 | Secret | K čemu | Kde ho vzít |
 |---|---|---|
 | `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY` | databáze, Claude | už v repu jsou |
-| `KLING_API_KEY` | výroba videa | https://kling.ai/dev/api-key (rozhraní API má vlastní kredit, nestačí předplatné aplikace) |
-| `ELEVENLABS_API_KEY` | hlas | https://elevenlabs.io/app/developers/api-keys (stačí právo Text to Speech, platnost Never) |
+| `KLING_API_KEY` | obrázky scén a video | https://kling.ai/dev/api-key (rozhraní API má vlastní kredit, nestačí předplatné aplikace; **obrázky a video mají každé svůj balíček** — Image Generation a Video Generation) |
+| `ELEVENLABS_API_KEY` | hlas | https://elevenlabs.io/app/developers/api-keys (práva Text to Speech a Voices čtení + zápis, ideálně i Speech to Text; platnost Never; hlasy z knihovny chtějí placený tarif) |
 | `GOOGLE_ADS_SA_JSON` | Google Ads | Google Cloud → projekt se zapnutým Google Ads API a schválenou úrovní **Explorer** (stránka Google Ads API Overview; developer token Google 9. 9. 2026 zrušil) → servisní účet → klíč JSON (vložit celý obsah); e-mail účtu přidat v Google Ads → Správce → Přístup a zabezpečení |
 | `SKLIK_API_KEY` | Sklik | Sklik → Nastavení → Správa klíčů API Fénix (práva čtení i zápis) |
 
@@ -41,8 +41,14 @@ Předlohy: hlas jednotlivých postav.
 ## První spuštění
 1. Zadat přístupy → Velín → Marketing → Nastavení → „Obnovit stav“ (po prvním běhu pracovníka); Sítě → „Vyzkoušet spojení“.
 2. Zapnout hlavní vypínač → Předlohy → „Načíst výchozí předlohy“ (bible, děj, obrázky postav).
-3. Videa → „Napsat scénář“ → schválit → zkontrolovat video → naplánovat.
-4. Kampaně nechat ve stínovém režimu (jen návrhy), dokud návrhy nedávají smysl; teprve pak povolit zápis.
+3. Hlas Baby a manželky najde úloha `voice` sama (Předlohy → ukázka, „Najít jiný hlas“); běží i při vypnutém hlavním vypínači.
+4. Videa → délka → „Napsat scénář“ → schválit → zkontrolovat obrázky (vrátit jde každý zvlášť) → schválit → zkontrolovat video → naplánovat.
+5. Kampaně nechat ve stínovém režimu (jen návrhy), dokud návrhy nedávají smysl; teprve pak povolit zápis.
+
+## Obrázky, hlas a výslovnost
+- `images.js`: jeden obrázek na záběr (jeho první okamžik) z `image_prompt` a vzorů postav; další záběry ze stejného místa dostanou hotový obrázek jako vzor `@scene`. Video pak začíná přesně schváleným obrázkem (`first_frame`).
+- Replika má dvě podoby: `text` do titulku a `say` pro hlas, psané česky tak, jak se to vysloví. Slovník `studio.say_dict` (Nastavení → Výslovnost, „slovo = výslovnost“) se použije vždy navrch.
+- Délku dílu a zápis pro hlas hlídá kód (`hardIssues` v `context.js`), ne jen kontrola modelem.
 
 ## Vývoj
 `npm ci && npm test` (sestřih se zkouší jen s nainstalovaným ffmpeg). Bez databáze nebo při vypnutém vypínači

@@ -4,15 +4,14 @@ import { buildShotPrompt, shotRefs } from './shotPrompt.js'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { sb, must, upload, publicUrl, sleep, pragueDay } from '../db.js'
+import { sb, must, upload, publicUrl, sleep } from '../db.js'
 import { UserError } from '../env.js'
-import { askJson } from '../claude.js'
-import { speak } from './tts.js'
+import { updShot as upd, addCost, money, checkBudget, rewriteShots } from './common.js'
+import { speak, spokenText, subtitleWords } from './tts.js'
 import { submitShot, pollTasks, lipSync, unitsPerSecond } from './kling.js'
 import { assemble } from './assemble.js'
 
 const now = () => new Date().toISOString()
-const upd = async (id, patch) => must(await sb.from('mkt_episode_shots').update({ ...patch, updated_at: now() }).eq('id', id), 'zápis záběru')
 
 export async function produce(job, settings) {
   const studio = settings.studio
@@ -26,35 +25,9 @@ export async function produce(job, settings) {
   const todo = shots.filter((s) => s.status !== 'done' || !s.clip_path)
   let cost = 0
 
-  // rozpočet: co už tento měsíc stálo + odhad této výroby
-  const month = `${pragueDay().slice(0, 7)}-01T00:00:00+01:00`
-  const spent = must(await sb.from('mkt_jobs').select('cost_czk').gte('created_at', month), 'útrata').reduce((a, j) => a + Number(j.cost_czk || 0), 0)
-  const estimate = todo.reduce((a, s) => a + Number(s.duration_s || 5), 0) * unitsPerSecond(studio) * (Number(studio.kling_unit_usd) || 0.157) * rate
-  const budget = Number(studio.monthly_budget_czk) || 0
-  if (budget > 0 && spent + estimate > budget) {
-    throw new UserError(`Měsíční rozpočet výroby je vyčerpaný: utraceno ${Math.round(spent)} Kč, tato výroba by stála asi ${Math.round(estimate)} Kč, strop je ${budget} Kč (Marketing → Nastavení).`)
-  }
-
-  // přetočení: zadání vrácených záběrů upravit podle komentáře majitele
-  const redo = todo.filter((s) => s.status === 'redo' && s.redo_note)
-  if (redo.length) {
-    const r = await askJson({
-      model: studio.model_writer, effort: 'medium', maxTokens: 16000,
-      system: 'Upravuješ zadání záběrů animovaného seriálu podle komentáře majitele. „prompt“ je anglické zadání pro video nástroj (postavy se označují @klíč), „line“ česká replika (prázdná = beze slov). Změň jen to, co komentář žádá.',
-      user: `Záběry k úpravě (u každého je komentář majitele v „comment“):\n${JSON.stringify(redo.map((s) => ({ idx: s.idx, comment: s.redo_note, prompt: s.prompt, line: s.dialogue?.[0]?.text || '', action: s.action })))}`,
-      schema: { type: 'object', additionalProperties: false, required: ['shots'], properties: { shots: { type: 'array', items: {
-        type: 'object', additionalProperties: false, required: ['idx', 'prompt', 'line'],
-        properties: { idx: { type: 'integer' }, prompt: { type: 'string' }, line: { type: 'string' } } } } } },
-    })
-    cost += r.usd * rate
-    for (const x of r.data.shots || []) {
-      const s = redo.find((q) => q.idx === x.idx)
-      if (!s) continue
-      s.prompt = x.prompt || s.prompt
-      s.dialogue = x.line?.trim() ? [{ speaker: s.dialogue?.[0]?.speaker || 'vypravec', text: x.line.trim() }] : []
-      await upd(s.id, { prompt: s.prompt, dialogue: s.dialogue })
-    }
-  }
+  await checkBudget(studio, todo.reduce((a, s) => a + Number(s.duration_s || 5), 0) * unitsPerSecond(studio) * (Number(studio.kling_unit_usd) || 0.157) * rate)
+  // přetočení: zadání vrácených záběrů upravit podle komentáře majitele (obrázek zůstává schválený)
+  cost += (await rewriteShots(studio, todo.filter((s) => s.status === 'redo' && s.redo_note), (s) => s.redo_note)) * rate
 
   const dir = `episodes/${ep.id}/v${ep.version}`
   // 1) hlas
@@ -65,13 +38,15 @@ export async function produce(job, settings) {
       await upd(s.id, { audio_path: null, meta: s.meta })
       continue
     }
-    if (s.status !== 'redo' && s.audio_path && s.meta?.voice_s) continue   // hlas už je z dřívějšího pokusu
     const voice = assets[line.speaker]?.voice_id || studio.default_voice_id
     if (!voice) throw new UserError(`Postava „${line.speaker}“ nemá nastavený hlas (Marketing → Předlohy) a není vyplněný ani výchozí hlas.`)
-    const v = await speak(line.text, voice, studio)
+    const said = spokenText(line, studio)
+    // hlas z dřívějšího pokusu platí, dokud se nezmění text, hlas postavy nebo si majitel nevyžádá přetočení
+    if (s.status !== 'redo' && s.audio_path && s.meta?.voice_s && s.meta.said === said && s.meta.voice_id === voice) continue
+    const v = await speak(said, voice, studio)
     cost += v.usd * rate
     s.audio_path = await upload(`${dir}/shot-${s.idx}.mp3`, v.audio, 'audio/mpeg')
-    s.meta = { ...s.meta, words: v.words, voice_s: v.seconds }
+    s.meta = { ...s.meta, words: subtitleWords(line.text, v.words), voice_s: v.seconds, said, voice_id: voice }
     await upd(s.id, { audio_path: s.audio_path, meta: s.meta })
   }
 
@@ -80,7 +55,7 @@ export async function produce(job, settings) {
   const submit = async (s) => {
     const refs = shotRefs(s, assets).map((r) => ({ id: r.id, url: publicUrl(r.path) }))
     const seconds = Math.max(3, Math.min(15, Math.ceil(Math.max(Number(s.duration_s) || 5, (s.meta?.voice_s || 0) + 0.8))))
-    const id = await submitShot({ prompt: buildShotPrompt(s, assets, series), refs, seconds, tag: `${ep.id.slice(0, 8)}-s${s.idx}-${Date.now()}` }, studio)
+    const id = await submitShot({ prompt: buildShotPrompt(s, assets, series, !!s.image_path), firstFrame: s.image_path ? publicUrl(s.image_path) : null, refs, seconds, tag: `${ep.id.slice(0, 8)}-s${s.idx}-${Date.now()}` }, studio)
     pending.set(id, s)
     await upd(s.id, { status: 'generating', task_id: id, attempts: (s.attempts || 0) + 1, error: null })
     s.attempts = (s.attempts || 0) + 1
@@ -115,13 +90,13 @@ export async function produce(job, settings) {
       s.clip_path = await upload(`${dir}/shot-${s.idx}.mp4`, Buffer.from(await file.arrayBuffer()), 'video/mp4')
       s.status = 'done'
       cost += shotCost
-      await upd(s.id, { status: 'done', clip_path: s.clip_path, cost_czk: Math.round((Number(s.cost_czk || 0) + shotCost) * 100) / 100, redo_note: null, error: null, meta: { ...s.meta, units } })
+      await upd(s.id, { status: 'done', clip_path: s.clip_path, cost_czk: money(Number(s.cost_czk || 0) + shotCost), redo_note: null, error: null, meta: { ...s.meta, units } })
     }
-    if (pending.size) await sleep(15000)
+    if (pending.size) await sleep(Number(studio.poll_ms) || 15000)
   }
   if (pending.size) failed.push(`${pending.size} záběrů se do 30 minut nedokončilo`)
   if (failed.length) {
-    await bump(ep, cost)
+    await addCost(ep, cost)
     const e = new Error(`Výroba se nedokončila — ${failed.join('; ')}. Hotové záběry zůstávají, další pokus dodělá jen zbytek.`)
     e.cost = cost
     throw e
@@ -144,11 +119,9 @@ export async function produce(job, settings) {
     const thumb_path = await upload(`${dir}/final.jpg`, await fs.readFile(out.thumb), 'image/jpeg')
     const srt_path = await upload(`${dir}/final.srt`, await fs.readFile(out.srt), 'application/x-subrip')
     must(await sb.from('mkt_episodes').update({ video_path, thumb_path, srt_path, duration_s: out.seconds, status: 'video_review',
-      error: null, cost_czk: Math.round((Number(ep.cost_czk || 0) + cost) * 100) / 100, updated_at: now() }).eq('id', ep.id).eq('status', 'producing'), 'uložení videa')
-    return { result: { shots: shots.length, made: todo.length, seconds: out.seconds }, cost_czk: Math.round(cost * 100) / 100 }
+      error: null, cost_czk: money(Number(ep.cost_czk || 0) + cost), updated_at: now() }).eq('id', ep.id).eq('status', 'producing'), 'uložení videa')
+    return { result: { shots: shots.length, made: todo.length, seconds: out.seconds }, cost_czk: money(cost) }
   } finally {
     await fs.rm(tmp, { recursive: true, force: true })
   }
 }
-
-const bump = async (ep, cost) => sb.from('mkt_episodes').update({ cost_czk: Math.round((Number(ep.cost_czk || 0) + cost) * 100) / 100, updated_at: now() }).eq('id', ep.id)

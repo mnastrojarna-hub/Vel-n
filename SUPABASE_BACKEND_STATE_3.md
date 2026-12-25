@@ -6,10 +6,10 @@
 |--------|-------|
 | `mkt_is_manager()` | superadmin, nebo aktivní admin bez omezení sekcí / se sekcí `marketing` |
 | `mkt_save_setting(p_key, p_value)` | uložení nastavení (audit); `master` a `ads` jen superadmin (`superadmin_only`), `ads` kontroluje režim, stropy a krok ≤ 50 % |
-| `mkt_enqueue(p_kind, p_episode, p_payload)` | zařadí `seed`/`ideas`/`ads_sync`/`ads_run`/`measure`; běžící stejný druh se nezdvojí (`already`) |
-| `mkt_episode_create(p_series, p_format, p_seed)` | nový díl s číslem → úloha `script` |
-| `mkt_episode_write(p_episode, p_seed)` | nápad → scénář (přidělí číslo) |
-| `mkt_episode_review(p_episode, p_stage, p_verdict, p_comment, p_shot, p_shots)` | schválení / předělání / zahození scénáře nebo videa; `p_shots = [{id, comment}]` přetočí jen vybrané záběry, každý se svým komentářem |
+| `mkt_enqueue(p_kind, p_episode, p_payload)` | zařadí `seed`/`voice` (`payload.key` = postava, pro kterou najít jiný hlas)/`ideas`/`ads_sync`/`ads_run`/`measure`; běžící stejný druh se nezdvojí (`already`) |
+| `mkt_episode_create(p_series, p_format, p_seed, p_target_s)` (délka od `20261226j`, NULL = výchozí) | nový díl s číslem → úloha `script` |
+| `mkt_episode_write(p_episode, p_seed, p_target_s)` | nápad → scénář (přidělí číslo) |
+| `mkt_episode_review(p_episode, p_stage, p_verdict, p_comment, p_shot, p_shots)` | `p_stage` `script` / `images` (od `20261226k`) / `video`: schválení, předělání, zahození; schválený scénář → úloha `images`, schválené obrázky → `produce` (`images_missing`, když některý chybí); obrázky jde vrátit i od hotového videa, scénář i od obrázků; `p_shots = [{id, comment}]` přetočí jen vybrané záběry, každý se svým komentářem |
 | `mkt_episode_retry(p_episode)` | díl s chybou znovu (hotové záběry se neplatí podruhé) |
 | `mkt_episode_schedule(p_episode, p_publish_at, p_networks)` / `mkt_episode_unschedule(p_episode)` | naplánování na sítě / zrušení (dokud se nezačalo zveřejňovat) |
 | `mkt_proposal_decide(p_id, p_verdict)` / `mkt_proposal_rollback(p_id)` | rozhodnutí o návrhu kampaně; `ads_apply` se zařadí jen při `write_enabled` a režimu ≠ shadow / vrácení změny |

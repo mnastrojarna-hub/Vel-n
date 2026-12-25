@@ -1,9 +1,9 @@
 // Úlohy scenáristy: náměty (ideas), scénář (script), přepsání podle komentáře (revise).
 // Scénář píše jeden model a druhé volání ho zkontroluje proti předlohám; vážnou výhradu scenárista
 // jednou opraví sám, zbytek uvidí majitel ve Velínu u scénáře (zpráva kontroly).
-import { sb, must } from '../db.js'
+import { sb, must, hasColumn } from '../db.js'
 import { askJson } from '../claude.js'
-import { loadContext, buildSystem, buildHistory, brandRule, SCRIPT_SCHEMA, CHECK_SCHEMA, IDEAS_SCHEMA } from './context.js'
+import { loadContext, buildSystem, buildHistory, brandRule, targetSeconds, lengthRule, hardIssues, SCRIPT_SCHEMA, CHECK_SCHEMA, IDEAS_SCHEMA } from './context.js'
 
 const czk = (usd, studio) => Math.round(usd * (Number(studio.usd_czk) || 23) * 100) / 100
 const clampShot = (n) => Math.max(3, Math.min(10, Math.round(Number(n) || 5)))
@@ -36,7 +36,8 @@ async function writeScript(job, settings, redo) {
   const ctx = await loadContext(ep.series_id)
   const system = buildSystem(ctx, studio)
   const history = buildHistory({ ...ctx, episodes: ctx.episodes.filter((e) => e.number !== ep.number) })
-  const task = `Díl číslo ${ep.number}. ${brandRule(ep)}\nZadání: ${ep.seed || ep.logline || 'vymysli díl, který přirozeně navazuje na děj'}\nDrž se fáze děje, ve které seriál podle dosavadních dílů je; má-li zadání majitele jiný směr, platí zadání.`
+  const target = targetSeconds(ep, studio)
+  const task = `Díl číslo ${ep.number}. ${brandRule(ep)}\n${lengthRule(target)}\nZadání: ${ep.seed || ep.logline || 'vymysli díl, který přirozeně navazuje na děj'}\nDrž se fáze děje, ve které seriál podle dosavadních dílů je; má-li zadání majitele jiný směr, platí zadání.`
   let usd = 0
 
   let ask = `${history}\n\n${task}\n\nNapiš scénář dílu. Kromě záběrů připrav popisky k příspěvku (Instagram, Facebook, název a popis pro YouTube — česky, bez přehnaných hashtagů) a do „canon“ zapiš, co nového od tohoto dílu v seriálu platí (fakta, události, nové běžící vtipy).`
@@ -50,10 +51,11 @@ async function writeScript(job, settings, redo) {
   const check = async (s) => {
     const r = await askJson({
       model: studio.model_checker, effort: 'medium', system, schema: CHECK_SCHEMA, maxTokens: 16000,
-      user: `${history}\n\n${task}\n\nZkontroluj tento scénář jako dramaturg, který hlídá předlohy: mluví postavy tak, jak mají? Neodporuje něco tomu, co se už stalo? Nepředbíhá díl fázi děje (pokud o to majitel v zadání nežádá)? Drží délka záběrů a celého dílu? Mluví v každém záběru nejvýš jedna postava? Odpovídají klíče postav obsazení? Je dodrženo pravidlo o značce a hranice humoru? Funguje pointa? Hrají všichni s vážnou tváří — nesměje se někdo vtipu, nevysvětluje ho a neplyne humor jen z hlášky místo ze situace?\n„block“ dej jen výhradě, kvůli které by díl neměl jít do výroby; ostatní jsou „warn“. „shot“ je pořadí záběru od 1, nebo 0 pro celý díl.\n\nScénář:\n${JSON.stringify(s)}`,
+      user: `${history}\n\n${task}\n\nZkontroluj tento scénář jako dramaturg, který hlídá předlohy: mluví postavy tak, jak mají? Neodporuje něco tomu, co se už stalo? Nepředbíhá díl fázi děje (pokud o to majitel v zadání nežádá)? Drží délka záběrů a celého dílu? Mluví Baba lámaně, většinou v infinitivech, a ne spisovně? Je „say“ slovo od slova tatáž replika jako „line“, jen psaná tak, jak se česky vysloví? Popisuje „image_prompt“ nehybný začátek záběru, na který „prompt“ naváže, a drží navazující záběry stejné místo a světlo? Mluví v každém záběru nejvýš jedna postava? Odpovídají klíče postav obsazení? Je dodrženo pravidlo o značce a hranice humoru? Funguje pointa? Hrají všichni s vážnou tváří — nesměje se někdo vtipu, nevysvětluje ho a neplyne humor jen z hlášky místo ze situace?\n„block“ dej jen výhradě, kvůli které by díl neměl jít do výroby; ostatní jsou „warn“. „shot“ je pořadí záběru od 1, nebo 0 pro celý díl.\n\nScénář:\n${JSON.stringify(s)}`,
     })
     usd += r.usd
-    return r.data
+    const hard = hardIssues(s, target)
+    return hard.length ? { ...r.data, ok: false, issues: [...hard, ...(r.data.issues || [])] } : r.data
   }
   let report = await check(draft.data)
   if ((report.issues || []).some((i) => i.severity === 'block')) {
@@ -65,11 +67,12 @@ async function writeScript(job, settings, redo) {
 
   const s = draft.data
   const keys = new Set(ctx.assets.map((a) => a.key))
+  const withImages = await hasColumn('mkt_episode_shots', 'image_prompt')   // dokud neproběhla SQL 20261226j, bez obrázků
   const shots = (s.shots || []).map((x, i) => ({
     episode_id: ep.id, idx: i + 1, location_key: keys.has(x.location_key) ? x.location_key : '',
     characters: (x.characters || []).filter((k) => keys.has(k)), action: x.action || '', camera: x.camera || '',
-    dialogue: x.line?.trim() ? [{ speaker: x.speaker || 'vypravec', text: x.line.trim() }] : [],
-    prompt: x.prompt || '', duration_s: clampShot(x.duration_s), status: 'pending',
+    dialogue: x.line?.trim() ? [{ speaker: x.speaker || 'vypravec', text: x.line.trim(), say: x.say?.trim() || '' }] : [],
+    prompt: x.prompt || '', ...(withImages ? { image_prompt: x.image_prompt || '' } : {}), duration_s: clampShot(x.duration_s), status: 'pending',
   }))
   if (!shots.length) throw new Error('Scénář nemá žádný záběr.')
   must(await sb.from('mkt_episode_shots').delete().eq('episode_id', ep.id), 'smazání starých záběrů')

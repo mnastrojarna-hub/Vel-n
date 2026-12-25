@@ -8,30 +8,50 @@ const base = (studio) => String(studio.kling_base || 'https://api-singapore.klin
 const headers = () => ({ Authorization: `Bearer ${env('KLING_API_KEY')}`, 'Content-Type': 'application/json' })
 export const unitsPerSecond = (studio) => (String(studio.resolution || '1080p') === '720p' ? 1.0 : 1.5)
 
-function fail(r, what) {
+const noImageCredit = 'Na účtu Kling chybí kredit na obrázky. Kling má na obrázky zvláštní balíček (Image Generation), balíček na video na ně neplatí — dokup ho na kling.ai/dev/pricing a dej „Zkusit znovu“.'
+
+function fail(r, what, noCredit = 'Na účtu Kling došel kredit — je potřeba dokoupit balíček na video (Video Generation).') {
   const code = Number(r.data?.code) || 0
   const msg = r.data?.message || r.text || ''
+  if (code === 1304 || code === 1305) throw new UserError('Kling odmítl spojení kvůli seznamu povolených adres — u klíče na kling.ai/dev/api-key vypni „IP Allowlist“.')
+  if (code >= 1100 && code <= 1102) throw new UserError(noCredit)
+  if (code === 1103) throw new UserError(`Kling účet nemá povolený tento model: ${msg}`)
   if (r.status === 401 || r.status === 403) throw new UserError('Kling odmítl přístupový klíč (KLING_API_KEY).')
-  if (code === 1101 || code === 1102) throw new UserError('Na účtu Kling došel kredit — je potřeba dokoupit balíček.')
   if (code === 1301) throw new UserError(`Kling záběr odmítl kvůli pravidlům obsahu: ${msg}`)
   throw new Error(`Kling ${what}: HTTP ${r.status}${code ? ` kód ${code}` : ''} ${String(msg).slice(0, 200)}`)
 }
 
-/** Zadá výrobu záběru; vrátí id úlohy. Při plné frontě (kód 1303) čeká a zkouší znovu. */
-export async function submitShot({ prompt, refs, seconds, tag }, studio) {
-  if (!env('KLING_API_KEY')) throw new UserError('Chybí přístup ke Kling (KLING_API_KEY v GitHub Secrets).')
-  const model = studio.kling_model || 'kling-4.0'
+/** Zadá výrobu záběru; vrátí id úlohy. firstFrame = schválený obrázek, od kterého se video začne hýbat. */
+export function submitShot({ prompt, refs, seconds, tag, firstFrame = null }, studio) {
   const body = {
-    contents: [{ type: 'prompt', text: prompt }, ...refs.map((r) => ({ type: 'refer_image', url: r.url, id: r.id }))],
+    contents: [{ type: 'prompt', text: prompt }, ...(firstFrame ? [{ type: 'first_frame', url: firstFrame, id: 'start' }] : []), ...refs.map((r) => ({ type: 'refer_image', url: r.url, id: r.id }))],
     settings: { aspect_ratio: '9:16', resolution: studio.resolution || '1080p', duration: seconds, audio: 'native' },
     options: { external_task_id: tag, watermark_info: { enabled: false } },
   }
+  return submit(`omni-video/${studio.kling_model || 'kling-4.0'}`, body, studio, 'zadání záběru')
+}
+
+/** Zadá jeden obrázek na výšku (první okamžik záběru); vrátí id úlohy. */
+export function submitImage({ prompt, refs, tag }, studio) {
+  const body = {
+    contents: [{ type: 'prompt', text: prompt }, ...refs.map((r) => ({ type: 'refer_image', url: r.url, id: r.id }))],
+    settings: { result_type: 'single', n: 1, resolution: '2k', aspect_ratio: '9:16' },
+    options: { external_task_id: tag, watermark_info: { enabled: false } },
+  }
+  return submit(`image-generation/${studio.image_model || 'kling-4.0'}`, body, studio, 'zadání obrázku', noImageCredit)
+}
+
+/** Má smysl počkat a zkusit to znovu? Došlý kredit (1100–1102) i obsah (1301) chodí také s HTTP 429, ale čekání nepomůže. */
+export const isBusy = (status, code) => !((code >= 1000 && code <= 1301) || code === 1304) && (status === 429 || code === 1302 || code === 1303 || status >= 500 || status === 0)
+
+/** Odeslání úlohy; při plné frontě (kód 1303) čeká a zkouší znovu. */
+async function submit(path, body, studio, what, noCredit) {
+  if (!env('KLING_API_KEY')) throw new UserError('Chybí přístup ke Kling (KLING_API_KEY v GitHub Secrets).')
   for (let i = 0; i < 12; i++) {
-    const r = await http(`${base(studio)}/omni-video/${model}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) }, 60000)
+    const r = await http(`${base(studio)}/${path}`, { method: 'POST', headers: headers(), body: JSON.stringify(body) }, 60000)
     const id = r.data?.data?.id || r.data?.data?.task_id
     if (r.ok && id) return String(id)
-    const busy = r.status === 429 || Number(r.data?.code) === 1303 || r.status >= 500 || r.status === 0
-    if (!busy) fail(r, 'zadání záběru')
+    if (!isBusy(r.status, Number(r.data?.code) || 0)) fail(r, what, noCredit)
     await sleep(20000)
   }
   throw new Error('Kling je dlouhodobě zahlcený (fronta plná) — zkusí se později.')
@@ -51,7 +71,7 @@ export async function pollTasks(ids, studio) {
       if (/^succe/.test(st)) {
         const url = t.outputs?.find?.((o) => o.url)?.url || t.task_result?.videos?.[0]?.url
         const units = (t.billing || []).reduce((a, b) => a + (Number(b.amount) || 0), 0)
-        out[id] = url ? { state: 'done', url, units } : { state: 'failed', message: 'hotovo, ale bez adresy videa' }
+        out[id] = url ? { state: 'done', url, units } : { state: 'failed', message: 'hotovo, ale bez adresy souboru' }
       } else if (st === 'failed') out[id] = { state: 'failed', message: t.message || t.task_status_msg || 'výroba selhala' }
       else out[id] = { state: 'wait' }
     }

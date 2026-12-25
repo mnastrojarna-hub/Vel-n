@@ -136,7 +136,9 @@ Odvozeno z hlášek výše; scenárista ho dostane jako pevné pravidlo.
 2. Vynechává „jsem / je“: „Já profesionál.“
 3. Podstatná jména nechává v 1. pádě: „hodně peníze“, „málo provaz“.
 4. Rod plete, nejčastěji na mužský: „pokročilý technika“.
-5. Sloveso často v infinitivu, hlavně v zápalu: „Já opravit. Ty držet. Koza hlídat.“
+5. Sloveso většinou v infinitivu — zhruba ve dvou větách ze tří: „Já opravit. Ty držet. Koza
+   hlídat. Proč ty kupovat nový?“ Ostatní věty jsou bez slovesa („Já profesionál.“) nebo
+   s chybným tvarem. Celá replika nikdy není gramaticky správně.
 6. Odborné výrazy říká přesně a správně: „točivý moment“, „předpětí pružiny“.
 7. Krátké věty, nejvýš 6–8 slov. Dvě krátké věty místo souvětí.
 8. Oslovení „brácho“; občas „bhai“, „arre“, „shukriya“ — nejvýš jedno na díl.

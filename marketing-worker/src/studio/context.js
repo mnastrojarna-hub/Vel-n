@@ -16,20 +16,23 @@ export async function loadContext(seriesId) {
 }
 
 export function buildSystem(ctx, studio) {
-  const min = Number(studio.min_seconds) || 30, max = Math.min(Number(studio.max_seconds) || 60, 90)
+  const talk = ctx.assets.filter((a) => a.kind === 'character' && a.voice_id).map((a) => a.key)
   const cast = ctx.assets.map((a) => `- ${a.key} (${kindCs(a.kind)}) — ${a.name}${a.notes ? `: ${a.notes}` : ''}`).join('\n')
   const docs = ctx.docs.map((d) => `<predloha nazev="${d.title}">\n${d.body.trim()}\n</predloha>`).join('\n\n')
   return `Jsi hlavní scenárista animovaného seriálu „${ctx.series.name}“ — krátkých svislých videí (9:16) pro Instagram, Facebook a YouTube. Píšeš česky. Níže jsou závazné předlohy: kdo jsou postavy, jak mluví, v jakém světě žijí a kam děj směřuje. Drž se jich; pravidelný divák pozná každou nesrovnalost v povaze postav, v jejich řeči i v tom, co se už stalo.
 
 Jak díl vzniká — a co z toho plyne pro scénář:
-Scénář se dělí na záběry. Každý záběr zvlášť vyrobí video nástroj z referenčních obrázků postav a z anglického zadání. Hlas namluví syntéza řeči česky přesně podle textu repliky. Titulky se vypálí do obrazu.
-- Celý díl trvá ${min}–${max} sekund, jeden záběr 3–10 sekund.
+Scénář se dělí na záběry. Ke každému záběru se nejdřív nakreslí jeden obrázek — jeho první okamžik — podle „image_prompt“ a referenčních obrázků postav. Majitel obrázky schválí a teprve potom je video nástroj rozhýbe podle „prompt“. Hlas namluví syntéza řeči přesně podle „say“. Titulky se podle „line“ vypálí do obrazu.
+- Délku dílu určuje zadání. Jeden záběr trvá 3–10 sekund, nejčastěji kolem 5; jejich součet musí délce dílu odpovídat.
 - V jednom záběru mluví nejvýš jedna postava a řekne jednu krátkou repliku. Když mají mluvit dvě, jsou to dva záběry. Záběr beze slov je v pořádku (speaker i line prázdné).
 - Vtip má fungovat i bez zvuku — většina lidí se dívá s titulky.
 - V záběru jsou nejvýš tři postavy z obsazení a moped; davové scény a jemná práce rukou se nástroji nedaří.
-- „prompt“ piš anglicky: co je vidět, kdo co dělá, jak se hýbe kamera, jaká je nálada. Postavy a rekvizity označuj klíčem se zavináčem (například @baba, @moped) — jen klíči z obsazení níže. Vzhled postav nepopisuj (je v referenčních obrázcích) a nechtěj v obraze žádný text.
+- „image_prompt“ piš anglicky: nehybný první okamžik záběru — kdo kde stojí nebo sedí, co drží, jak se tváří, velikost záběru a úhel kamery, místo, denní doba a světlo. Žádný pohyb ani děj, který teprve přijde. Místo a světlo popiš stejně ve všech záběrech, které na sebe navazují.
+- „prompt“ piš anglicky: co se od tohoto obrázku děje dál — kdo co dělá, jak se hýbe kamera, jaká je nálada. Postavy a rekvizity označuj klíčem se zavináčem (například @baba, @moped) — jen klíči z obsazení níže. Vzhled postav nepopisuj (je v referenčních obrázcích) a nechtěj v obraze žádný text.
 - „characters“ jsou klíče všeho z obsazení, co je v záběru vidět (postavy i rekvizity). „location_key“ je klíč místa z obsazení, nebo prázdný řetězec.
-- „speaker“ je klíč postavy, která mluví; „vypravec“ znamená hlas mimo obraz.
+- „speaker“ je klíč postavy, která mluví; „vypravec“ znamená hlas mimo obraz.${talk.length ? ` Hlas mají jen: ${talk.join(', ')} — ostatní postavy hrají beze slov.` : ''}
+- „line“ je replika do titulku. Je vždy česky a Baba v ní mluví lámaně podle jazykového klíče: většina jeho vět má sloveso v infinitivu („Já opravit. Ty držet.“).
+- „say“ je tatáž replika pro hlasovou syntézu, přepsaná otrocky česky přesně tak, jak se má vyslovit: jen písmena české abecedy a běžná interpunkce, žádné číslice, zkratky, značky ani cizí pravopis. Cizí slova, názvy a čísla rozepiš, jak je český čtenář řekne nahlas: „MotoGo24“ → „motogou dvacet čtyři“, „bhai“ → „bháj“, „Harley“ → „hárly“, „150 km/h“ → „sto padesát kilometrů za hodinu“. Česká slova nech beze změny, nic nepřidávej ani nevynechávej.
 - „action“ a „camera“ piš česky pro majitele, který scénář schvaluje.
 
 Humor se řídí předlohami. Jediná pevná hranice: žádný rasismus — vtip nikdy nestojí na původu, barvě pleti ani víře postav. Baba je hrdina, kterému divák fandí.
@@ -63,6 +66,31 @@ export function brandRule(episode) {
     : 'V tomto dílu se značka MotoGo24 ani půjčovna motorek nesmí objevit ani zaznít (první díly jsou bez značky).'
 }
 
+/** Délka dílu ze zadání a orientační počet záběrů. */
+export const targetSeconds = (ep, studio) => Math.max(15, Math.min(90, Number(ep.target_s) || Number(studio.target_seconds) || 30))
+export function lengthRule(target) {
+  const n = Math.round(target / 5)
+  return `Délka dílu: ${target} sekund, tedy asi ${n} záběrů po pěti sekundách (podle scénáře klidně ${n - 1}–${n + 1} záběrů různě dlouhých). Každý záběr je jeden obrázek — žádné zbytečné.`
+}
+
+/** Pevná kontrola toho, co jde ověřit počítáním: délka dílu a zápis pro hlas. */
+export function hardIssues(script, target) {
+  const out = []
+  const shots = script.shots || []
+  // replika potřebuje asi 1 s na 13 znaků, záběr se jí při výrobě prodlouží
+  const total = shots.reduce((a, x) => a + Math.max(Number(x.duration_s) || 5, (x.line || '').trim() ? x.line.trim().length / 13 + 0.8 : 0), 0)
+  if (total > target * 1.2 || total < target * 0.75) {
+    out.push({ severity: 'block', shot: 0, problem: `Díl vychází na ${Math.round(total)} s, má mít ${target} s.`, fix: total > target ? 'Uber záběry nebo zkrať repliky.' : 'Přidej záběr nebo prodluž stávající.' })
+  }
+  shots.forEach((x, i) => {
+    if (!(x.line || '').trim()) return
+    const say = (x.say || '').trim()
+    if (!say) out.push({ severity: 'block', shot: i + 1, problem: 'Chybí výslovnost pro hlas („say“).', fix: 'Přepiš repliku foneticky česky.' })
+    else if (/[0-9qwx&%/@#*_]/i.test(say)) out.push({ severity: 'block', shot: i + 1, problem: `Výslovnost pro hlas („say“) není celá česky foneticky: „${say}“.`, fix: 'Číslice, značky a cizí slova rozepiš tak, jak se česky vysloví.' })
+  })
+  return out
+}
+
 const str = { type: 'string' }
 export const SCRIPT_SCHEMA = {
   type: 'object', additionalProperties: false, required: ['title', 'logline', 'shots', 'captions', 'canon'],
@@ -70,9 +98,9 @@ export const SCRIPT_SCHEMA = {
     title: str, logline: str,
     shots: { type: 'array', items: {
       type: 'object', additionalProperties: false,
-      required: ['location_key', 'characters', 'action', 'camera', 'speaker', 'line', 'prompt', 'duration_s'],
+      required: ['location_key', 'characters', 'action', 'camera', 'speaker', 'line', 'say', 'image_prompt', 'prompt', 'duration_s'],
       properties: { location_key: str, characters: { type: 'array', items: str }, action: str, camera: str,
-        speaker: str, line: str, prompt: str, duration_s: { type: 'integer' } },
+        speaker: str, line: str, say: str, image_prompt: str, prompt: str, duration_s: { type: 'integer' } },
     } },
     captions: { type: 'object', additionalProperties: false,
       required: ['instagram', 'facebook', 'youtube_title', 'youtube_description'],
