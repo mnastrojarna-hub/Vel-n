@@ -2,7 +2,6 @@
 // Téma „e-maily a zprávy“ pro get_knowledge (2026-12-17): mapa zpráv k rezervaci, platbám (QR / převod,
 // kryptoměna), předplatnému a výbavě. Vyčleněno z hard-rules bod 28 a doplněno o šablony subscription_*,
 // crypto_* a QR mimo rezervaci motorky. Slouží k VÝKLADU — co reálně odešlo, ověřuje nástroj.
-
 export const EMAILS_TOPIC_CS = `E-MAILY A ZPRÁVY MOTOGO24 — MAPA (pořadí, předmět, kdy přijde, v jaké fázi zákazník je, co má udělat). Konkrétní rezervaci vždy ověř nástroji; mapa neříká, že něco odešlo. Zprávy k rezervaci chodí e-mailem a přihlášenému zákazníkovi i do aplikace (Zprávy); kódy navíc SMS / WhatsApp. Webové varianty šablon mají předponu \`web_\`.
 
 FÁZE 1 — REZERVACE VYTVOŘENA, NEZAPLACENO:
@@ -57,4 +56,4 @@ PŘESNÉ PŘEDMĚTY E-MAILŮ (výchozí znění; obsluha je může ve Velínu up
 - Poukaz: „Váš dárkový poukaz od MotoGo24“. Objednávka e-shopu: „Objednávka č. … přijata — MOTO GO 24“, „Objednávka č. … odeslána — MOTO GO 24“.
 - Výbava bez motorky: „Platba za výpůjčku výbavy č. … přijata — MotoGo24“ → „Nahraj doklad totožnosti k výpůjčce výbavy č. … — MotoGo24“ → „Výpůjčka výbavy č. … je potvrzená — MotoGo24“ (smlouva v příloze) → „Přístupové kódy k výpůjčce výbavy č. … — MotoGo24“ → „Díky za výpůjčku výbavy č. … — MotoGo24“; nedokončená: „Dokonči výpůjčku výbavy č. … — MotoGo24“.
 - Předplatné: „Vítejte v MotoGo24 Předplatném — tarif … je aktivní“ (smlouva + doklad v příloze), „Platba za předplatné … — …“, „Splátka …/12 zaplacena — MotoGo24 Předplatné“, „Platbu za předplatné se nepodařilo provést“, „Vaše předplatné se … obnoví na další rok“, „Předplatné obnoveno do …“, „Vaše předplatné končí …“, „Potvrzení odstoupení od smlouvy“.
-- POTVRZENÍ SMLOUVY: smlouvu zákazník nepodepisuje zvlášť — uzavírá ji zaškrtnutím souhlasu ve formuláři a zaplacením; znění mu přijde e-mailem v příloze potvrzení (motorka i výbava až po nahrání dokladů, předplatné po zaplacení). Při převzetí pak podepisuje jen předávací protokol (samoobslužná pobočka: prstem na displeji; obslužná: s obsluhou).`
+- POTVRZENÍ SMLOUVY: smlouvu zákazník nepodepisuje zvlášť — uzavírá ji zaškrtnutím souhlasu ve formuláři a zaplacením; znění mu přijde e-mailem v příloze potvrzení (motorka i výbava až po nahrání dokladů, předplatné po zaplacení). Při převzetí pak podepisuje jen předávací protokol (samoobslužná pobočka: prstem na displeji; obslužná: s obsluhou).`;
