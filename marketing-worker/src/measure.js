@@ -28,7 +28,12 @@ export async function measure(_job, settings) {
   // první běh dopočítá 14 měsíců zpětně (kvůli sezónnímu poměru), další jen posledních 35 dní
   const { count } = await sb.from('mkt_daily_facts').select('day', { count: 'exact', head: true })
   const from = addDays(today, count ? -35 : -430)
-  const rows = must(await sb.rpc('mkt_day_summary', { p_from: from, p_to: today }), 'denní čísla')
+  // po 30 dnech — celé období v jednom dotazu narazí na časový limit databáze
+  const rows = []
+  for (let a = from; a <= today; a = addDays(a, 30)) {
+    const b = addDays(a, 29)
+    rows.push(...must(await sb.rpc('mkt_day_summary', { p_from: a, p_to: b < today ? b : today }), `denní čísla ${a}`))
+  }
   const all = must(await sb.from('mkt_daily_facts').select('day, bookings_paid').gte('day', addDays(today, -440)).limit(1000), 'historie')
   const history = new Map(all.map((r) => [r.day, Number(r.bookings_paid || 0)]))
   for (const r of rows) history.set(r.day, Number(r.bookings_paid || 0))
