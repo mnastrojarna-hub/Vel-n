@@ -1,4 +1,4 @@
-# Baba Nab — bible postavy, část 2: projev a humor (V1.2)
+# Baba Nab — bible postavy, část 2: projev a humor (V1.3)
 
 První oddíly jsou doslova z textu majitele (V1.0, 2026-12-23). Oddíl „Doplňky pro
 automatickou výrobu“ je návrh, zatím neschválený.
@@ -52,6 +52,8 @@ Návrhy podle zadání z 2026-12-25 (šroubovák):
 - „Jeden šroubovák. Celý motor. Kde problém?“
 - „Brýle? Já vidět dobře.“
 - „Kufr? Brácho, máš strom. Strom má liána.“
+- „Sto padesát koně? A kde ty je dáváš?“
+- „Ty jedeš sám? Kde rodina?“
 
 ## Způsob pohybu a herecký projev
 
@@ -83,7 +85,7 @@ a klidná věta: „Dobře. Teď druhý varianta.“
 
 ## Typická struktura epizody
 
-Baba narazí na obyčejný evropský problém. → Nabídne pomoc. → Zjistí, že Evropané mají
+Baba narazí na obyčejný evropský problém. → Nechápe a prostě se zeptá. → Nabídne pomoc. → Zjistí, že Evropané mají
 komplikovaný systém řešení. → Představí vlastní radikálně jednoduché řešení. → Ostatní
 se jej pokoušejí zastavit. → Situace eskaluje. → Nastane nečekaný nebo katastrofálně
 absurdní výsledek. → Baba s úsměvem pronese krátké profesionální zhodnocení.

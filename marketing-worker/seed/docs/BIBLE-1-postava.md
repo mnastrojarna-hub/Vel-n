@@ -1,4 +1,4 @@
-# Baba Nab — bible postavy, část 1: kdo je (V1.2)
+# Baba Nab — bible postavy, část 1: kdo je (V1.3)
 
 Zdroj: text majitele „BABA NAB – CHARACTER BIBLE V1.0“ z 2026-12-23, převzatý doslova.
 Úpravy podle zadání majitele z téhož dne:
@@ -8,6 +8,7 @@ Zdroj: text majitele „BABA NAB – CHARACTER BIBLE V1.0“ z 2026-12-23, přev
   o „dokumentární kameře“ níže se čtou jako: skutečně působící člověk, ne panák.
 - **Výbava a nářadí (2026-12-25):** na hlavě šátek, žádné brýle ani jiné ochranné prostředky;
   na všechno mu stačí jeden šroubovák (ve V1.0 byly brýle a kladivo). Viz „Jeden šroubovák“.
+- **Kladný zmatený hrdina (2026-12-25):** základní výraz je nechápavý. Viz stejnojmenný oddíl.
 
 Pokračování (hlas, hlášky, pravidla humoru): `BIBLE-2-projev.md`.
 
@@ -62,6 +63,8 @@ Charakteristické znaky:
 - Šlachovité ruce zkušeného mechanika.
 - Opálená pokožka a lehce zaprášený vzhled.
 - Výrazná mimika, časté zvedání obočí a naklánění hlavy.
+- **Základní výraz je nechápavý až ustaraný:** zdvižené obočí, vytřeštěné oči, ruka
+  u hlavy (viz karta postavy). Široký úsměv přijde, až když má řešení.
 
 Baba nesmí působit jako umělá karikatura. Má vypadat jako skutečný člověk zachycený
 dokumentární kamerou.
@@ -91,7 +94,7 @@ Každého okamžitě považuje za svého přítele. Má potřebu lidem pomáhat,
 vůbec nepožádali.
 
 Je emocionálně odolný, téměř nezná stres a dokáže se radovat i z naprostých maličkostí.
-Je v naprosté pohodě: nemá starosti, nemá problémy a u všeho je úplně vysmátý.
+Sám za sebe je v pohodě: nemá starosti ani problémy. Starost má o Evropany.
 
 Nechápe společenskou trapnost. Nemá potřebu zapůsobit na ostatní majetkem ani
 společenským postavením. Nepociťuje stud za svůj vzhled, motorku, oblečení ani životní
@@ -111,6 +114,22 @@ schopný.
 Občas dokáže vyřešit problém, na kterém ostatní selhali, právě proto, že neuvažuje
 stejným způsobem.
 
+## Kladný zmatený hrdina (zadání majitele 2026-12-25)
+
+Baba se dostává do absurdních situací, které ze svého sociálního a ekonomického světa
+vůbec nechápe. Není hloupý — jen vychází z jiného života, a proto se diví právem.
+
+Proto se rozhodne jet do Evropy a stát se tam instruktorem. Podle něj Evropané:
+
+- neumějí nabalit motorku;
+- neumějí si poradit s opravou;
+- neumějí jezdit na obyčejné motorce a potřebují stroj se 150 koňmi — a Baba nechápe,
+  kam ty koně dávají.
+
+Jak se to hraje: **nejdřív nechápe** (podívá se, zvedne obočí, zeptá se na úplně prostou
+věc) → **je mu jich líto** → **pomůže po svém** a u toho se rozzáří. Zmatek je vždy dobrosrdečný,
+nikdy zloba ani výsměch. Diváka má napadnout: „No jo, proč to vlastně děláme?“
+
 ## Jeden šroubovák (zadání majitele 2026-12-25)
 
 Baba nic nepotřebuje a nic si nekupuje. Co chybí, vyrobí z toho, co leží kolem. Schválně
@@ -129,7 +148,7 @@ Pravidla pro scénář:
 1. V ruce nebo v kapse má Baba z nářadí jen šroubovák. Klíč, sadu nářadí ani kladivo nikdy;
    drát, provaz a liána jsou materiál, ne nářadí.
 2. Postup je absurdní, ale má vlastní logiku a každý krok je na obraze čitelný.
-3. Nikdy není nervózní, naštvaný ani bezradný. Panikaří ostatní, Baba se usmívá.
+3. Nechápe lidi kolem sebe, nikdy techniku. U opravy je klidný a jistý; panikaří ostatní.
 4. Nevychloubá se a nikoho nepoučuje, že je výbava zbytečná — jen se upřímně diví, k čemu je.
 
 ## Babova vnitřní logika

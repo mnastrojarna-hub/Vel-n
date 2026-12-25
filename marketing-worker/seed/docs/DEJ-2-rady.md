@@ -4,7 +4,7 @@ Hrubá linka (návrh, 2026-12-23). Každý řádek je námět, ze kterého scen�
 jeden nebo víc dílů. Mezi díly jde kdykoli vložit další ze stejné řady — linka drží
 směr, ne přesné pořadí.
 
-## Řada 0 — Vesnice (4–5 dílů): proč vůbec vyjel
+## Řada 0 — Vesnice (5–6 dílů): proč vůbec vyjel
 
 1. **Instruktor.** Babova autoškola: pět žáků na jednom mopedu, závěrečná zkouška =
    dovézt skříň přes brod. Všichni projdou.
@@ -13,9 +13,11 @@ směr, ne přesné pořadí.
 3. **Malý problém.** Cizinci píchne kolo, volá satelitem pomoc, čeká se tři dny. Baba
    opraví šroubovákem za čtyři minuty. Cizinec mu pak vysvětluje nosnost, jízdní režimy
    a bezpečnost. Baba poslouchá s rostoucím soucitem.
-4. **Poukaz.** Cizinec z vděčnosti nechá dárkový poukaz. Rodinná rada ho čte jako
+4. **Sto padesát koní.** Cizinec se chlubí výkonem. Baba obchází motorku, klepe na nádrž,
+   nakoukne do výfuku a hledá koně. Pak se rozhodne: „Já jet Evropa. Já instruktor.“
+5. **Poukaz.** Cizinec z vděčnosti nechá dárkový poukaz. Rodinná rada ho čte jako
    prosbu o pomoc: „Oni mají motorky za milion. A neumí jet. Musíme.“
-5. **Balíme.** „Co nebereme?“ — „Nic.“ Na moped jde dům i s dveřmi. Vesnice mává.
+6. **Balíme.** „Co nebereme?“ — „Nic.“ Na moped jde dům i s dveřmi. Vesnice mává.
    Za hodinu jsou pořád na dohled.
 
 ## Řada 1 — Cesta (12–15 dílů, libovolně rozšiřitelná)
@@ -118,5 +120,5 @@ Seriál jde s rokem, takže se dá spojit s tím, co půjčovna zrovna prodává
 2. Navrhne 5–10 námětů z aktuální řady; každý uvádí téma, typ motorkáře, Babovo
    pravidlo a poslední větu.
 3. Majitel vybere (zpočátku), pak scénář → kontrola → výroba (`1-studio.md`).
-4. První tři pilotní díly doporučuji: „Motorka za milion“, „Malý problém“, „Balíme“ —
+4. První tři pilotní díly doporučuji: „Motorka za milion“, „Malý problém“, „Sto padesát koní“ —
    představí postavu, moped i důvod cesty a ověří vzhled, hlas i rytmus.

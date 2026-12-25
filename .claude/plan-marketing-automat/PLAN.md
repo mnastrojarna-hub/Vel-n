@@ -81,7 +81,7 @@ dosavadní správci. Sezóna začíná zhruba v dubnu → fáze 0–1 v lednu, 2
 Rozhodnutí (stav po odpovědích majitele 2026-12-23):
 1. **Seriál — rozhodnuto:** kreslený, „realisticky kreslený“; postava Baba Nab;
    humor bez mantinelů, jen bez rasismu (`marketing-worker/seed/docs/BIBLE-2-projev.md`); manželka se jmenuje Rány.
-   Zbývá: poukaz jako spouštěč cesty, jméno mopedu a dětí.
+   Zbývá: jméno mopedu a dětí.
 2. **Nástroje — rozhodnuto:** video Kling AI (záloha Google Flow), hlas ElevenLabs,
    referenční obrázky ChatGPT, scénáře Claude přes API; díl 30 s až 1 minuta
    (`4-predlohy.md`, poslední oddíl).
@@ -95,8 +95,8 @@ Rozhodnutí (stav po odpovědích majitele 2026-12-23):
 6. **Google Ads napřímo — rozhodnuto.** Windsor.ai vyřazen.
 7. **Profily — rozhodnuto (2026-12-25):** vše vychází na profilech MotoGo24.
 8. **Baba — rozhodnuto (2026-12-25):** na hlavě šátek, nikdy brýle ani jiné ochranné
-   prostředky; jediné nářadí je šroubovák; vždy v pohodě (`BIBLE-1-postava.md`, „Jeden
-   šroubovák“). Humor „jen bez rasismu“ potvrzen.
+   prostředky; jediné nářadí je šroubovák; kladný zmatený hrdina s nechápavým výrazem, jede do Evropy
+   dělat instruktora (`BIBLE-1-postava.md`). Humor „jen bez rasismu“ potvrzen.
 
 Účty a přístupy (zadává jen majitel, nikdy do chatu ani do repa):
 - Meta: firemní stránka na Facebooku + profesionální účet na Instagramu propojené

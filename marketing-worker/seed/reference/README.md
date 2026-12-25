@@ -33,7 +33,7 @@ warm dusty colour palette, high detail, no text, no logos.
 
 - červený vzorovaný šátek uvázaný na hlavě s uzlem vzadu, zpod něj tmavé rozcuchané vlasy;
 - velký zahnutý nos, hustý černý knír, krátké prošedivělé vousy, vrásky od smíchu;
-- široký úsměv s mezerou mezi zuby;
+- základní výraz nechápavý až ustaraný; široký úsměv s mezerou mezi zuby jen když má řešení;
 - hnědá vesta s kapsami, v kapse jediné nářadí — šroubovák s červenou rukojetí, nikdy klíč;
 - béžový shalwar kameez s vyhrnutými rukávy a ohrnutými nohavicemi;
 - červený vzorovaný šátek kolem krku, hnědé kožené sandály, černé digitální hodinky
@@ -96,15 +96,5 @@ Obsazení tedy je: Baba, Rány, šest dětí (pět kluků, jedna holka), moped. 
 celé archy se čtyřmi pohledy; pro přesnější shodu postav ve videu bude lepší nahrát
 ve Velínu ke každé postavě i samostatný výřez zepředu.
 
-### Lepší karta Baby (doporučeno, udělá majitel v ChatGPT)
-
-Karta `10b` je ruční retuš a Baba na ní vypadá ustaraně, i když má být v pohodě. Nová karta:
-nahrát `10b` do ChatGPT s tímto zadáním a výsledek vložit ve Velínu → Marketing → Předlohy → Baba Nab.
-
-```
-Redraw this exact character sheet with the same man, outfit, style, lighting and plain light grey
-background. Four full-body views: front, back, left profile, right profile, relaxed standing pose,
-arms loose. Change only the expression: completely relaxed and carefree, a wide warm grin with one
-missing front tooth. Red patterned cloth headwrap tied at the back. No goggles, no glasses, no helmet,
-no gloves. The only tool is one red-handled screwdriver in the vest chest pocket, no wrench. No text.
-```
+Výraz na kartě `10b` (nechápavý, ustaraný, ruka u hlavy) je podle majitele správně
+(2026-12-25) — je to základní výraz postavy, nepředělávat na veselý.

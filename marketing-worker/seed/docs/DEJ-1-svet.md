@@ -6,15 +6,18 @@ Postava: `BIBLE-1-postava.md`, `BIBLE-2-projev.md`.
 ## Výchozí myšlenka: obrácená pomoc
 
 Baba Nab, instruktor a mechanik z pákistánské vesnice, potká cizince na motorce za
-milion, který na ní veze jen sám sebe a neumí si opravit píchlé kolo. Usoudí, že Evropa
-má vážný problém: lidé tam mají drahé motorky a neumí na nich nic odvézt. Naloží na
-svůj moped 50 cm³ rodinu, dům a stádo a vyrazí **na pomoc**. Baba je dobrovolník,
-Evropané jsou potřební. Každý díl = Baba najde další příznak evropské motorkářské
-bezmoci a pomůže.
+milion, který na ní veze jen sám sebe a neumí si opravit píchlé kolo. Baba nechápe. Čím
+víc se ptá, tím je to horší: Evropané neumějí nabalit motorku, neumějí si ji opravit,
+neumějí jezdit na obyčejné a potřebují 150 koní. (Kam je dávají?) Je mu jich líto, a tak
+**se rozhodne stát v Evropě instruktorem**. Naloží na svůj moped 50 cm³ rodinu, dům
+a stádo a vyrazí. Baba je dobrovolník, Evropané jsou potřební. Každý díl = Baba narazí na
+další věc, kterou nechápe, a pomůže.
 
-## Co cestu spustí a kam vede (návrh)
+## Co cestu spustí a kam vede
 
-Cizinec nechá Babovi z vděčnosti za opravu **dárkový poukaz MotoGo24**. Baba neví, co
+Spouštěč (majitel 2026-12-25): Baba Evropany nechápe a **sám se rozhodne** jet je učit.
+
+Proč zrovna do Mezné (návrh): cizinec nechá Babovi z vděčnosti za opravu **dárkový poukaz MotoGo24**. Baba neví, co
 to je, a přečte ho jako prosbu o pomoc s adresou. Cíl cesty je tedy od prvního dílu
 daný — Mezná — a značka je v příběhu přirozeně, bez reklamní věty. Na konci cesty se
 ukáže, že poukaz opravdu platí. V prvních 10 dílech bez reklamy by poukaz byl jen
@@ -108,6 +111,7 @@ aby se neopakovaly.
 - Nejmladší chybí a na konci dílu vyleze z nečekaného místa.
 - Koza se podívá do kamery ve chvíli, kdy divák pochopí, že Baba má pravdu.
 - „Dobře. Teď druhý varianta.“ po každé katastrofě.
+- „Kam dávají ty koně?“ — u každé silné motorky Baba hledá, kde je těch 150 koní.
 - Vše se přepočítává na kozy („Motorka za milion? To je vesnice koz.“).
 - Když sesedne manželka, moped vystřelí; když nasedne, zvedne přední kolo.
 - Baba zakleje → Rány mu uštědří rány. („Rány mu usadila rány.“)
@@ -137,7 +141,8 @@ aby se neopakovaly.
 
 1. ~~Kreslený, nebo realistický obraz?~~ Rozhodnuto 2026-12-23: kreslený,
    „realisticky kreslený“ (`4-predlohy.md`).
-2. Poukaz jako spouštěč cesty — ano / jinak?
+2. ~~Co cestu spustí?~~ Rozhodnuto 2026-12-25: Babovo vlastní rozhodnutí stát se
+   instruktorem. Zbývá: smí být poukaz důvodem, proč míří právě do Mezné?
 3. Manželka = **Rány** (rozhodnuto). Zbývá jméno mopedu a dětí; smějí v seriálu
    vystupovat skuteční lidé z MotoGo24?
 4. ~~Mantinely humoru~~ Rozhodnuto 2026-12-23: žádné, jen bez rasismu
