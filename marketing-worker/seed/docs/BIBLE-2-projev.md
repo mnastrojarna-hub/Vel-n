@@ -56,6 +56,9 @@ Návrhy podle zadání z 2026-12-25 (šroubovák):
 - „Ty jedeš sám? Kde rodina?“
 - „Ty máš papír na jezdit. A proč ty ležíš v příkop?“
 - „Já žádný škola. Já jenom jet a nespadnout.“
+- „Padesát kubík. Celý hora. Ty máš tisíc a jedeš pro rohlík?“
+- „Oni ne zlý. Oni jenom hloupý. Já naučit.“
+- „Já pást ovce. Ovce taky nejdřív neumět.“
 - „Tady zatáčka má plot? U nás dole kilometr nic.“
 - „Za ten peníze já koupit celý vesnice moped.“
 

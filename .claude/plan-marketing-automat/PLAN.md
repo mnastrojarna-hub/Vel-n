@@ -13,8 +13,8 @@ Další soubory: `1-studio.md` (seriál a sociální sítě), `2-spravce-kampani
 
 ## Zadání majitele (shrnutí)
 
-- **A) Studio.** Sitcom se stálou postavou **Baba Nab** — hubený instruktor z pákistánské
-  vesnice, který na přeloženém mopedu 50 cm³ jede Evropě „pomoci“. Nemá cíl, cestou potkává různé lidi.
+- **A) Studio.** Sitcom se stálou postavou **Baba Nab** — hubený vysokohorský pastevec
+  z Pákistánu, který na přeloženém mopedu 50 cm³ jede Evropě „pomoci“. Nemá cíl, cestou potkává různé lidi.
   Systém vymýšlí epizody, vyrábí videa (obraz, český hlas, titulky), majitel ve Velínu
   schvaluje / vrací s komentářem (psaným nebo diktovaným) / nastavuje datum. Publikace
   na Instagram, Facebook a YouTube bez ruční práce. První epizody se ladí ručně.
@@ -96,7 +96,8 @@ Rozhodnutí (stav po odpovědích majitele 2026-12-23):
 7. **Profily — rozhodnuto (2026-12-25):** vše vychází na profilech MotoGo24.
 8. **Baba — rozhodnuto (2026-12-25):** na hlavě šátek, nikdy brýle ani jiné ochranné
    prostředky; jediné nářadí je šroubovák; kladný zmatený hrdina s nechápavým výrazem, jede naučit Evropany
-   jezdit na motorce, sám bez autoškoly (`BIBLE-1-postava.md`). Humor „jen bez rasismu“ potvrzen.
+   jezdit na motorce, sám bez autoškoly; je to obyčejný pastevec, autoškola
+   může vzniknout až na konci (`BIBLE-1-postava.md`). Humor „jen bez rasismu“ potvrzen.
 9. **Humor s vážnou tváří — rozhodnuto (2026-12-25):** nikdo v seriálu se vtipu nesměje,
    vtip vychází z absurdní situace (`BIBLE-2-projev.md`, „S vážnou tváří“).
 10. **Cesta — rozhodnuto (2026-12-25):** Baba jede do Evropy bez cíle, nemíří do Mezné

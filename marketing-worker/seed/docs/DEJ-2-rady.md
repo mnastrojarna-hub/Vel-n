@@ -7,8 +7,8 @@ a potkává různé lidi.
 
 ## Řada 0 — Vesnice (6 dílů): proč vůbec vyjel
 
-1. **Cesta pro mléko.** Úzký průsmyk, pod ním kilometrový sráz, na mopedu rodina, skříň
-   a ovce. Baba jede jednou rukou a druhou zdraví souseda. Obyčejné ráno.
+1. **Za stádem.** Obyčejné ráno pastevce: úzký průsmyk, pod ním kilometrový sráz, na
+   mopedu rodina, skříň a ovce. Baba jede jednou rukou a druhou zdraví souseda.
 2. **Motorka za milion.** Do vesnice přijede cizinec. Tři kufry, v nich nabíječky
    a pláštěnka. Baba: „Kde rodina? Kde koza? Ty jedeš sám?“
 3. **Malý problém.** Cizinci píchne kolo, volá satelitem pomoc, čeká se tři dny. Baba
@@ -100,7 +100,9 @@ ztracený zákazník bez signálu · vracení motorky čistší, než byla půj�
 
 ## Řada 4 a dál — Akademie a svět
 
-- **Baba Nab moto akademie.** Lekce 1: provaz. Lekce 2: víc provazu. Žáci jsou typy
+- **Baba Nab moto akademie — možné vyvrcholení (majitel 2026-12-25).** Z učení po cestě
+  nakonec vznikne v Evropě opravdová autoškola. Baba nechápe, proč k ní potřebuje povolení,
+  učebnu a sám řidičák. Lekce 1: provaz. Lekce 2: víc provazu. Žáci jsou typy
   motorkářů; každý něco naučí i Babu.
 - **Baba hodnotí.** Posuzuje typy motorek jediným měřítkem: kolik uvezou koz.
 - **Výprava se žáky.** Alpy, moře; Baba vzadu, a přesto první v cíli.
@@ -131,5 +133,5 @@ Seriál jde s rokem, takže se dá spojit s tím, co půjčovna zrovna prodává
 2. Navrhne 5–10 námětů z aktuální řady; každý uvádí téma, typ motorkáře, Babovo
    pravidlo a poslední větu.
 3. Majitel vybere (zpočátku), pak scénář → kontrola → výroba (`1-studio.md`).
-4. První tři pilotní díly doporučuji: „Cesta pro mléko“, „Motorka za milion“, „Papír na ježdění“ —
+4. První tři pilotní díly doporučuji: „Za stádem“, „Motorka za milion“, „Papír na ježdění“ —
    představí postavu, moped i důvod cesty a ověří vzhled, hlas i rytmus.

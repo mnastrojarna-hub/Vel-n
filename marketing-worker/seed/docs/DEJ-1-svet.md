@@ -8,10 +8,11 @@ Postava: `BIBLE-1-postava.md`, `BIBLE-2-projev.md`.
 **Baba jede naučit Evropany jezdit na motorce.** (Majitel 2026-12-25; jedna věta, na které
 stojí celý seriál.)
 
-Doma má moped 50 cm³ za pár rupií. Naloží na něj rodinu, dům a stádo ovcí, opraví ho
-šroubovákem a každý den s ním jede úzkým průsmykem nad kilometrovým srázem. Autoškolu nikdy
-nedělal. Pak potká cizince: motorka za milion, 150 koní, kufry, autoškola — a neumí ji
-nabalit, neumí ji opravit a leží s ní v příkopu. Baba nechápe. Usoudí, že to v Evropě
+Baba je obyčejný vysokohorský pastevec. Má moped 50 cm³ za pár rupií, naloží na něj rodinu,
+dům a stádo ovcí, opraví ho šroubovákem a každý den s ním jede úzkým průsmykem nad
+kilometrovým srázem. Autoškolu nikdy nedělal a větší motorku si neumí představit k ničemu.
+
+Pak potká cizince: motorka za milion, 150 koní, kufry, autoškola — a neumí ji nabalit, neumí ji opravit a leží s ní v příkopu. Baba nechápe. Usoudí, že to v Evropě
 nikdo neumí, a vyrazí je to naučit. Baba je dobrovolník, Evropané jsou potřební.
 
 Každý díl = další absurdní věc, kterou Evropan dělá normálně a Baba ji nechápe. Srovnání,
@@ -20,15 +21,16 @@ ze kterého se náměty berou, je v bibli („Kladný zmatený hrdina“).
 ## Co cestu spustí a kam vede (rozhodl majitel 2026-12-25)
 
 Baba Evropany nechápe a **sám se rozhodne** jet je učit. **Nemá žádný cíl:** jede do Evropy
-a cestou potkává různé lidi. Nemíří do Mezné ani k MotoGo24 a žádná adresa, poukaz ani
-úkol ho nikam nevedou. Každý díl = nové místo, nový člověk, nová věc, kterou nechápe.
+a cestou potkává různé lidi, které učí jezdit. Autoškolu nemá; až **na konci** z toho může
+vzniknout skutečná Babova autoškola v Evropě (`DEJ-2-rady.md`, řada 4).
+Nemíří do Mezné ani k MotoGo24 a žádná adresa, poukaz ani úkol ho nikam nevedou. Každý díl = nové místo, nový člověk, nová věc, kterou nechápe.
 Proto může seriál pokračovat bez konce a díly jdou vkládat v libovolném pořadí.
 
 ## Obsazení
 
 | Postava | Jedna věta | K čemu slouží |
 |---|---|---|
-| **Baba Nab** | hubený, jistý si vším, chce pomoci | hrdina |
+| **Baba Nab** | hubený vysokohorský pastevec, jistý si vším, chce naučit Evropany jezdit | hrdina |
 | **Moped** (jméno zatím není; „Begum“ majitel zvažuje) | 50 cm³, uveze vše, má náladu | druhá hlavní postava; silueta naloženého mopedu je znak seriálu |
 | **Manželka Rány** (rozhodl majitel; z „Rání“ = královna, psáno Rány kvůli slovní hříčce) | mohutná, klidná, jediná, koho Baba poslouchá; když Baba zakleje, uštědří mu rány | skutečná hlava výpravy: pokladna, navigace, zvedák při výměně kola, protiváha v zatáčce |
 | **Šest dětí** | každé má jednu vlastnost | viz níže |
@@ -109,7 +111,8 @@ aby se neopakovaly.
 - „Dobře. Teď druhý varianta.“ po každé katastrofě.
 - „Kam dávají ty koně?“ — u každé silné motorky Baba hledá, kde je těch 150 koní.
 - „Ty máš papír?“ — každý, kdo Babovi ukáže řidičák, hned nato udělá chybu.
-- Kilometrový sráz: co je pro Evropana strašná zatáčka, je pro Babu cesta pro mléko.
+- Kilometrový sráz: co je pro Evropana strašná zatáčka, je pro Babu cesta za stádem.
+- Evropany bere jako stádo: počítá je, hlídá, aby se nikdo neztratil, a na motorkáře píská.
 - Vše se přepočítává na rupie a kozy („Motorka za milion? To je vesnice koz.“).
 - Když sesedne manželka, moped vystřelí; když nasedne, zvedne přední kolo.
 - Baba zakleje → Rány mu uštědří rány. („Rány mu usadila rány.“)
@@ -124,7 +127,8 @@ aby se neopakovaly.
 1. **Motorka v každém díle.** Bez motorkářského tématu se díl zahodí.
 2. Zhruba v každém třetím díle má Baba opravdu pravdu; zhruba v každém pátém jeho
    metoda velkolepě selže; jinak napůl.
-3. Evropané reagují realisticky a nejsou hloupí — jsou jen zvyklí jinak.
+3. Evropané reagují realisticky. Že jsou hloupí, si myslí Baba; divák vidí, že jsou jen
+   zvyklí jinak — a občas mu dá za pravdu.
 4. MotoGo24 není cíl cesty ani domovská základna. Po prvních 10 dílech smí být půjčovna
    občas jedním z míst, na která Baba náhodou narazí; nikdy ji nikdo nevychvaluje.
    **Prvních zhruba 10 dílů je úplně bez reklamy** (majitel 2026-12-23): žádná
@@ -139,8 +143,8 @@ aby se neopakovaly.
 
 1. ~~Kreslený, nebo realistický obraz?~~ Rozhodnuto 2026-12-23: kreslený,
    „realisticky kreslený“ (`4-predlohy.md`).
-2. ~~Co cestu spustí a kam vede?~~ Rozhodnuto 2026-12-25: Babovo vlastní rozhodnutí stát
-   se instruktorem; jede do Evropy bez cíle, do Mezné nemíří.
+2. ~~Co cestu spustí a kam vede?~~ Rozhodnuto 2026-12-25: Baba, obyčejný pastevec,
+   jede Evropany naučit jezdit; bez cíle, do Mezné nemíří. Autoškola vznikne nejvýš na konci.
 3. Manželka = **Rány** (rozhodnuto). Zbývá jméno mopedu a dětí.
 4. ~~Mantinely humoru~~ Rozhodnuto 2026-12-23: žádné, jen bez rasismu
    (`BIBLE-2-projev.md`).

@@ -1,4 +1,4 @@
-# Baba Nab — bible postavy, část 1: kdo je (V1.4)
+# Baba Nab — bible postavy, část 1: kdo je (V1.5)
 
 Zdroj: text majitele „BABA NAB – CHARACTER BIBLE V1.0“ z 2026-12-23, převzatý doslova.
 Úpravy podle zadání majitele z téhož dne:
@@ -33,8 +33,9 @@ Vždy s motocyklovou tématikou — jsme motopůjčovna a mají se u toho bavit 
 - Jméno: Baba Nab
 - Věk: přibližně 48–55 let
 - Původ: venkovská oblast Pákistánu, fiktivní vesnice
-- Povolání: samozvaný motocyklový instruktor, mechanik, cestovatel a odborník prakticky
-  na všechno. Autoškolu ani řidičák nikdy neměl a neví, k čemu by byly.
+- Povolání: **obyčejný vysokohorský pastevec s mopedem** (majitel 2026-12-25; ve V1.0 byl
+  profesionální instruktor). Není učitel ani mechanik z povolání — jezdí a opravuje, protože
+  jinak by se nedostal za stádem. Autoškolu ani řidičák nikdy neměl a neví, k čemu by byly.
 - Rodina: manželka a šest dětí
 - Výška: přibližně 168 cm
 - Hmotnost: přibližně 53 kg
@@ -59,7 +60,7 @@ Charakteristické znaky:
 - Řídké, nepravidelné vousy s šedinami.
 - Výrazný, lehce neupravený knír.
 - Chybějící přední zuby, ideálně jeden výrazný zbývající zub.
-- Šlachovité ruce zkušeného mechanika.
+- Šlachovité ruce pastevce, který si všechno opraví sám.
 - Opálená pokožka a lehce zaprášený vzhled.
 - Výrazná mimika, časté zvedání obočí a naklánění hlavy.
 - **Základní výraz je nechápavý až ustaraný:** zdvižené obočí, vytřeštěné oči, ruka
@@ -119,7 +120,9 @@ stejným způsobem.
 Baba se dostává do absurdních situací, které ze svého sociálního a ekonomického světa
 vůbec nechápe. Není hloupý — jen vychází z jiného života, a proto se diví právem.
 
-**Jede naučit Evropany jezdit na motorce.** Jednoduše. Jeho důkazy:
+Doma pase ovce a kozy vysoko v horách a k tomu má moped. Nechápe, proč by někdo měl mít
+motorku větší než 50, nejvýš 100 kubíků. Když zjistí, že Evropané mají úplně absurdní
+vybavení a **stejně neumějí jezdit**, **jede je to naučit**. Jednoduše. Jeho důkazy:
 
 | Baba | Evropan |
 |---|---|
@@ -129,7 +132,9 @@ vůbec nechápe. Není hloupý — jen vychází z jiného života, a proto se d
 | každý den jezdí úzkými horskými průsmyky, pod sebou kilometrový sráz | rozseká se na každém rohu |
 | **autoškolu nikdy nedělal** | autoškolu má, a řídit neumí |
 
-Z toho plyne jeho závěr: čím víc papírů, peněz a koní, tím hůř se jezdí. Každý řádek
+Z toho plyne jeho závěr: čím víc papírů, peněz a koní, tím hůř se jezdí. Holt jsou asi
+prostě hloupí — říká to bez zloby, s upřímnou starostí, jako o ztracené ovci. Myslí tím jejich ježdění
+a vybavení, nikdy původ. Každý řádek
 tabulky unese desítky dílů.
 
 Jak se to hraje: **nejdřív nechápe** (podívá se, zvedne obočí, zeptá se na úplně prostou
