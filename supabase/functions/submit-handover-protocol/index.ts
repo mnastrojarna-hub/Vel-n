@@ -46,7 +46,7 @@ import {
 } from './util.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
-const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+const SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
 
 // Stavy, ve kterých lze podepsat. Kiosk navíc `completed`: podpis pořízený na
 // displeji během výpadku sítě dorazí z trvalé fronty třeba až po nočním

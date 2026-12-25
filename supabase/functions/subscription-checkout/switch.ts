@@ -79,7 +79,7 @@ export async function switchMonthly(ctx: Ctx): Promise<Response> {
   // SQL bez P13 (chybí can_switch_monthly / subscription_bind_card) → přechod není k dispozici
   let mine: Row | null = null
   try {
-    const u = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+    const u = createClient(Deno.env.get('SUPABASE_URL') ?? '', (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) ?? '',
       { global: { headers: { Authorization: ctx.req.headers.get('Authorization') || '' } } })
     const { data } = await u.rpc('get_my_subscription', {})
     const d = (data || {}) as Row

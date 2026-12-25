@@ -65,7 +65,7 @@ async function externalRefundOpsMail(supabase: any, a: {
     const left = a.balanceHaleru == null ? 'zůstatek ostatních plateb nejde zjistit (Stripe)' : `na platbách rezervace zbývá ${a.balanceHaleru / 100} Kč`
     await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-email`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`, apikey: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))}`, apikey: (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || '' },
       body: JSON.stringify({ to: 'info@motogo24.cz',
         subject: a.cancelled
           ? `⚠️ Vratka ${a.refundHaleru / 100} Kč ze Stripe dashboardu u zrušené rezervace #${num} — vystavte dobropis`
@@ -201,7 +201,7 @@ async function nonCzkIgnored(supabase: any, eventType: string, id: string, curre
   } catch { /* ignore */ }
   try {
     const url = Deno.env.get('SUPABASE_URL') ?? ''
-    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const key = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
     await fetch(`${url}/functions/v1/send-email`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, apikey: key },
       body: JSON.stringify({ to: 'info@motogo24.cz', subject: `⚠️ Platba v cizí měně (${String(currency ?? '')}) — nepotvrzeno`,
@@ -239,7 +239,7 @@ Deno.serve(async (req: Request) => {
 
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL') ?? '',
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
   )
 
   // D6: zaplacenou změnu se nepodařilo zapsat kvůli přechodné chybě → na konci 500 (Stripe zopakuje).
@@ -857,7 +857,7 @@ Deno.serve(async (req: Request) => {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
+                'Authorization': `Bearer ${(Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))}`,
               },
               body: JSON.stringify(webhookRecoveryBody(linkedBooking.id, latestRefund?.id || null)),
             }).catch(e => { console.warn('Webhook process-refund recovery failed:', e?.message); return null })
@@ -933,7 +933,7 @@ Deno.serve(async (req: Request) => {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
+                'Authorization': `Bearer ${(Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))}`,
               },
               body: JSON.stringify({
                 booking_id: linkedBooking.id,

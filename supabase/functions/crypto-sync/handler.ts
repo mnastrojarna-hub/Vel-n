@@ -31,8 +31,8 @@ type Row = Record<string, unknown>
 export async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
-  const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-  const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') || ''
+  const SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || ''
+  const ANON_KEY = (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) || ''
   const sb = createClient(SUPABASE_URL, SERVICE_KEY)
 
   // ── Auth: service key / service_role claim / klíč z app_settings / admin JWT (jako fio-sync) ──

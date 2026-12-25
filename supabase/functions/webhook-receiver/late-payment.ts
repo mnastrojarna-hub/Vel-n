@@ -83,7 +83,7 @@ export async function refundLatePaymentOnCancelled(sb: Sb, stripe: Stripe, booki
   } catch { /* ignore */ }
   try {
     const url = Deno.env.get('SUPABASE_URL') ?? ''
-    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const key = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
     const num = bookingId.slice(-8).toUpperCase()
     await fetch(`${url}/functions/v1/send-email`, {
       method: 'POST',

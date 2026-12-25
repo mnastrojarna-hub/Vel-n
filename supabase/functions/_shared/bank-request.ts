@@ -154,7 +154,7 @@ export function bankRequestFallbackHtml(a: MailArgs): string {
 /** E-mail zákazníkovi: šablona (přeloží send-email), při neúspěchu záložní HTML. Nikdy nevyhodí. */
 export async function sendBankRequestMail(a: MailArgs): Promise<boolean> {
   const url = a.env?.url ?? (Deno.env.get('SUPABASE_URL') || '')
-  const key = a.env?.key ?? (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '')
+  const key = a.env?.key ?? ((Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || '')
   if (!a.email) return false
   const order = a.kind === 'shop_order'
   const d = a.details

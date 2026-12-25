@@ -488,7 +488,7 @@ const xmlEscape = (s: string) =>
 async function sendOpsMail(subject: string, html: string) {
   try {
     const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
-    const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
     await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + SERVICE_KEY, apikey: SERVICE_KEY },
@@ -1252,7 +1252,7 @@ async function serve(req: Request): Promise<Response> {
 
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL') ?? '',
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
   )
   let cancelLockBooking: string | null = null // HOTFIX storno 2026-10-29: uvolní se ve finally
   // Oprava i2 (2026-11-05): kontext pro vnější catch (mail obsluze u selhané zákaznické vratky z appky)

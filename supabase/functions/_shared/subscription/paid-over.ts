@@ -56,7 +56,7 @@ export async function refundNotRevivedBooking(sb: Sb, a: { bookingId: string; pi
   let ok = false, detail = ''
   if (total > 0) {
     try {
-      const url = Deno.env.get('SUPABASE_URL') ?? '', key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+      const url = Deno.env.get('SUPABASE_URL') ?? '', key = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
       const r = await fetchImpl(`${url}/functions/v1/process-refund`, { method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, apikey: key },
         body: JSON.stringify({ booking_id: a.bookingId, amount: total, reason: 'subscription_late_payment', source: 'subscription' }) })
@@ -73,7 +73,7 @@ export async function refundNotRevivedBooking(sb: Sb, a: { bookingId: string; pi
   if (!ok && total > 0) {
     // vratka neprošla ani napodruhé → člověk (peníze jsou stržené za zrušenou rezervaci)
     try {
-      const url = Deno.env.get('SUPABASE_URL') ?? '', key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+      const url = Deno.env.get('SUPABASE_URL') ?? '', key = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
       await fetchImpl(`${url}/functions/v1/send-email`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, apikey: key },
         body: JSON.stringify({ to: 'info@motogo24.cz', subject: `⚠️ Předplatné: vratka pozdní platby se nepodařila — rezervace #${a.bookingId.slice(-8).toUpperCase()}`,
           idempotency_key: `sub-notrev-${a.bookingId}-${String(a.piId || a.sessionId || 'x').slice(-24)}`,

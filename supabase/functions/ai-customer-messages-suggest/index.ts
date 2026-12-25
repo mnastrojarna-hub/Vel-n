@@ -28,7 +28,7 @@ import { loadThreadContext } from './context.ts'
 import { type AgentConfig, buildSystem, loadKnowledgeInputs } from './prompt.ts'
 import { ANTHROPIC_MODEL, runAgent } from './llm.ts'
 
-const sb = createClient(Deno.env.get('SUPABASE_URL') || '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '')
+const sb = createClient(Deno.env.get('SUPABASE_URL') || '', (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || '')
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',

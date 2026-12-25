@@ -40,7 +40,7 @@ async function log(sb: Sb, action: string, status: string, data: Record<string, 
 async function opsMail(subject: string, html: string) {
   try {
     const url = Deno.env.get('SUPABASE_URL') ?? ''
-    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const key = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
     await fetch(`${url}/functions/v1/send-email`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, apikey: key },
       body: JSON.stringify({ to: OPS_EMAIL, subject, raw_html: html }),

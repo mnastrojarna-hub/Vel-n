@@ -17,7 +17,7 @@ export type Row = Record<string, unknown>
 export type Settings = { master: Row; studio: Row; publish: Row; ads: Row; measure: Row; runtime: Row }
 
 export function serviceClient(): SupabaseClient {
-  return createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
+  return createClient(Deno.env.get('SUPABASE_URL') ?? '', (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? '', {
     auth: { persistSession: false, autoRefreshToken: false },
   })
 }

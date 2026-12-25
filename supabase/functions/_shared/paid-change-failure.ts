@@ -133,7 +133,7 @@ export async function handlePaidChangeFailure(sb: Sb, a: {
   bank?: { account?: string | null } | null
 }): Promise<FailureMode> {
   const url = Deno.env.get('SUPABASE_URL') ?? ''
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  const key = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
   // expect_refund: co se s doplatkem stane (souběžný dotaz complete_extension ho ukáže, než
   // první dokončovatel zapíše skutečný výsledek do response_data).
   const expect: FailureMode = a.paidCzk > 0 ? (a.autoRefund !== false && !a.review && !!a.stripe ? 'auto' : 'staff') : 'none'

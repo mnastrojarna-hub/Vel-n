@@ -21,6 +21,7 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
+const scanLogDb = () => createClient(Deno.env.get('SUPABASE_URL') || '', (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || '', { auth: { persistSession: false } })
 const MAX_B64_CHARS = 12_000_000 // ≈ 9 MB obrázku; web/Velín/appka posílají ≤ 1600–1800 px JPEG
 const jsonErr = (error: string, status: number) =>
   new Response(JSON.stringify({ success: false, error }), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
@@ -257,6 +258,13 @@ serve(async (req) => {
     await debugLog('mindee_ocr', docType, 'success',
       { document_type: docType, user_id: user_id || null, job_id: jobId, api_version: 'v2' },
       { fields_found: Object.keys(data).length, fields: Object.keys(data), duration_ms: durationMs })
+
+    // Server si úspěšné přečtení dokladu zaznamená — jen s ním si zákazník smí v profilu
+    // nastavit razítko ověření (SQL 20261225l). Chybějící tabulka = beze změny chování.
+    const fieldsFound = Object.keys(data).filter(k => !!data[k]).length
+    if (user_id && fieldsFound > 0 && ['id', 'dl', 'passport'].includes(docType)) {
+      try { await scanLogDb().from('doc_scan_ok').insert({ user_id, doc_type: docType }) } catch (_) { /* jen záznam */ }
+    }
 
     return new Response(JSON.stringify({
       success: true, data,

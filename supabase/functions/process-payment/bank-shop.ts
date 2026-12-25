@@ -49,7 +49,7 @@ async function requestForOrder(sb: Sb, a: OrderReq): Promise<Response | null> {
   // Zálohová faktura s VS požadavku (účetní doklad + příloha e-mailu); selhání platbu neblokuje.
   let invoice: { number: string | null; path: string | null } | null = null
   try {
-    const url = Deno.env.get('SUPABASE_URL') ?? '', key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const url = Deno.env.get('SUPABASE_URL') ?? '', key = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
     const gi = await fetch(`${url}/functions/v1/generate-invoice`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, apikey: key },
       body: JSON.stringify({ type: 'shop_proforma', order_id: a.orderId, send_email: false, language: lang,

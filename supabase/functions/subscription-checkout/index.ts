@@ -42,7 +42,7 @@ Deno.serve((req: Request) => withReasons(req, serve, { cors: CORS, source: 'subs
 async function serve(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ success: false, error: 'method_not_allowed' }, 405)
-  const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
+  const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? '')
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim()
   let user: Ctx['user'] | null = null
   try {

@@ -8,7 +8,7 @@ import { bindingNoticeHtml, freshTemplateTranslation, hasTranslationSrc } from '
 declare const EdgeRuntime: { waitUntil?: (p: Promise<unknown>) => void } | undefined
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
-const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+const SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || ''
 
 export type Mode = 'cs' | 'fresh' | 'cs_binding'
 export interface Picked { content: string; title: string; docLang: string; mode: Mode }
