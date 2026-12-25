@@ -63,7 +63,7 @@ export async function issueRoundingDoc(sb: Sb, bookingId: string, r: number, upd
     }
   } catch { /* nezjištěno → vystavit (generate-invoice stejnou částku do 15 min deduplikuje) */ }
   const url = env.url ?? Deno.env.get('SUPABASE_URL') ?? ''
-  const key = env.key ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  const key = env.key ?? (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
   if (!url || !key) {
     await logDebug(sb, 'rounding_doc_skipped', 'error', { booking_id: bookingId, card_rounding: r }, 'SUPABASE_URL / service key missing')
     return 'failed'

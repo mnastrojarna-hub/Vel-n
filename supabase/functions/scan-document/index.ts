@@ -21,7 +21,7 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
-const scanLogDb = () => createClient(Deno.env.get('SUPABASE_URL') || '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '', { auth: { persistSession: false } })
+const scanLogDb = () => createClient(Deno.env.get('SUPABASE_URL') || '', (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || '', { auth: { persistSession: false } })
 const MAX_B64_CHARS = 12_000_000 // ≈ 9 MB obrázku; web/Velín/appka posílají ≤ 1600–1800 px JPEG
 const jsonErr = (error: string, status: number) =>
   new Response(JSON.stringify({ success: false, error }), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })

@@ -60,7 +60,7 @@ export async function freeVerifiedByFloor(sb: Sb, b: Record<string, unknown>, ac
 async function freeMismatchMail(b: Record<string, unknown>, f: { floor: number; full: number }, enforced: boolean) {
   try {
     const url = Deno.env.get('SUPABASE_URL') ?? ''
-    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const key = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
     const num = String(b.id || '').slice(-8).toUpperCase()
     await fetch(`${url}/functions/v1/send-email`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, apikey: key },

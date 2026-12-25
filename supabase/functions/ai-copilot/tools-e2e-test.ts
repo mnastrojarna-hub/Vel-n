@@ -132,7 +132,7 @@ export async function execE2ETest(name: string, input: R, sb: SB): Promise<unkno
     // === CHECK EDGE FUNCTIONS HEALTH ===
     case 'check_edge_functions': {
       const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
-      const anonKey = Deno.env.get('SUPABASE_ANON_KEY') || ''
+      const anonKey = (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) || ''
       const functions = [
         'admin-auth', 'ai-copilot', 'generate-document', 'generate-invoice',
         'process-payment', 'process-refund', 'send-booking-email', 'send-message',

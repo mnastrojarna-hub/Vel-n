@@ -51,7 +51,7 @@ export async function waiveShopFlow(sb: Sb, orderId: string, due: number, saved:
     if (o?.payment_status === 'paid') return refuse(409, 'already_paid', { already_paid: true }, CS.already_paid_shop)
     if (!o || Number(o.total) > 0) return refuse(409, 'amount_mismatch', { server_total: Number(o?.total ?? 0) })
   }
-  await confirmShopPayment(createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''),
+  await confirmShopPayment(createClient(Deno.env.get('SUPABASE_URL') ?? '', (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''),
     orderId, `waive:${orderId}`, null, 'free')
   await log(sb, 'card_minimum_waived_shop', 'ok', { order_id: orderId, due })
   return respond(200, { success: true, free: true, waived: true, due, card_rounding: round2(-due), charge: 0, order_id: orderId, ...savedShape(saved),

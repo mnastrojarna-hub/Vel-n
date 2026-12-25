@@ -128,7 +128,7 @@ export function fmtDate(v: unknown, lang: SubLang = 'cs'): string {
 }
 
 export const FN_URL = () => Deno.env.get('SUPABASE_URL') ?? ''
-export const SVC_KEY = () => Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+export const SVC_KEY = () => (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
 export const svcHeaders = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${SVC_KEY()}`, apikey: SVC_KEY() })
 
 /** Web `/moje-predplatne` v doméně jazyka (cs → .cz, ostatní → .com). */

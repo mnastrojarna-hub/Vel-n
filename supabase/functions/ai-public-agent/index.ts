@@ -42,7 +42,7 @@ import { annotateGearLookup, withGearFacts } from '../_shared/agent-knowledge/ge
 import { classifyAnthropicError } from '../_shared/anthropic-errors.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
-const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+const SUPABASE_SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || ''
 const ANTHROPIC_API_KEY = Deno.env.get('ANTHROPIC_API_KEY') || ''
 const ANTHROPIC_MODEL = 'claude-sonnet-4-6'
 // Adaptivní myšlení (Sonnet 4.6) — model si sám určí, kdy a kolik přemýšlet. Zapnuto kvůli

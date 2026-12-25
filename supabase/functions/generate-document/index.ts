@@ -27,7 +27,7 @@ import { loadCompany } from '../_shared/company.ts'
 import { type OldDoc, splitOldVersions } from './versions.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
-const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+const SUPABASE_SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || ''
 const ALL_ADMIN_ROLES = ['superadmin', 'manager', 'operator', 'viewer', 'admin']
 // Právní dokumenty: bez platné DB šablony se NEgenerují (EDGE-DOC-15).
 const LEGAL_SLUGS = new Set(['vop', 'rental_contract', 'gdpr', GEAR_CONTRACT_SLUG])

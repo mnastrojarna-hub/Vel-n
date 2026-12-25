@@ -25,7 +25,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { isServiceRole } from '../_shared/auth.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
-const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+const SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || ''
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -287,7 +287,7 @@ serve(async (req) => {
   let adminMatch = false
   if (!svcMatch && !roleMatch && !appMatch && bearer.length > 0) {
     try {
-      const caller = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_ANON_KEY') || '', {
+      const caller = createClient(SUPABASE_URL, (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) || '', {
         global: { headers: { Authorization: `Bearer ${bearer}` } },
       })
       const { data: isAdmin } = await caller.rpc('is_admin')

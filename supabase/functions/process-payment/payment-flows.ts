@@ -247,7 +247,7 @@ export async function handleWebBookingCheckout(
     // doklad o ceně i o slevě (dobropis nepotřebujeme, žádné peníze se nehýbou).
     try {
       const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
-      const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+      const SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
       await fetch(`${SUPABASE_URL}/functions/v1/generate-invoice`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SERVICE_KEY}`, 'apikey': SERVICE_KEY },
@@ -368,7 +368,7 @@ export async function handleWebBookingCheckout(
   // a strženo by bylo 15 Kč.
   if (!rounding) try {
     const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
-    const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
     await fetch(`${SUPABASE_URL}/functions/v1/generate-invoice`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SERVICE_KEY}`, 'apikey': SERVICE_KEY },
@@ -497,7 +497,7 @@ async function handleWebProductCheckout(
 
   const supabaseAdmin = createClient(
     Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))!
   )
 
   // Načti objednávku + položky (RPC create_web_shop_order je už vytvořilo)
@@ -671,7 +671,7 @@ async function handleWebProductCheckout(
   // (jinak by e-mailem odešla ZF na 10 Kč, zatímco strženo by bylo 15 Kč).
   if (!shopRounding) try {
     const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
-    const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
     await fetch(`${SUPABASE_URL}/functions/v1/generate-invoice`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SERVICE_KEY}`, 'apikey': SERVICE_KEY },
@@ -731,7 +731,7 @@ export async function handleWebShopCheckout(
     : []
   const supabaseAdmin = createClient(
     Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))!
   )
   let quote: Record<string, unknown> | null = null
   if (codes.length) {
@@ -844,7 +844,7 @@ export async function handleWebShopCheckout(
   // mail po platbě (z webhook-receiver/confirmShopPayment) s DP + HTML voucher přílohami.
   try {
     const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
-    const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
     const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SERVICE_KEY}`, 'apikey': SERVICE_KEY }
 
     await fetch(`${SUPABASE_URL}/functions/v1/generate-invoice`, {

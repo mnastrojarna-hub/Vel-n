@@ -14,7 +14,7 @@ import { isServiceRole } from '../_shared/auth.ts'
  */
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
-const SUPABASE_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+const SUPABASE_SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || ''
 const FCM_PROJECT_ID = Deno.env.get('FCM_PROJECT_ID') || ''
 const FCM_SA_JSON_B64 = Deno.env.get('FCM_SERVICE_ACCOUNT_JSON') || ''
 

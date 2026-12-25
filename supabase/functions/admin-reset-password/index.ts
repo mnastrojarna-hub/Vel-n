@@ -33,7 +33,7 @@ serve(async (req: Request): Promise<Response> => {
 
     // Ověř volajícího admina
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
-    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const serviceKey = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
 
     const adminClient = createClient(supabaseUrl, serviceKey)
 
