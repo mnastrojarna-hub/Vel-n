@@ -2,11 +2,17 @@
 //   node src/redo.js 1        → obrázky dílu č. 1, které neprošly kontrolou
 //   node src/redo.js 1:3,5    → obrázky 3 a 5 dílu č. 1
 //   node src/redo.js 1:all    → celý díl č. 1 znovu: nová výtvarná příprava a všechny obrázky (začátek, prostředek, konec)
+//   node src/redo.js voice:baba → „konkurz“ hlasů pro postavu (několik vysokých hlasů s ukázkou na výběr ve Velínu)
 // Jde to ve schvalování obrázků i videa (hotové klipy vrácených záběrů přestávají platit). Nic neschvaluje
 // a nic nezveřejňuje — díl se po kreslení vrátí majiteli ke schválení obrázků.
 import { sb, must } from './db.js'
 
 const [num, list] = String(process.argv[2] || '').split(':')
+if (num === 'voice') {
+  must(await sb.from('mkt_jobs').insert({ kind: 'voice', payload: { key: list || 'baba', audition: true, source: 'redo' } }), 'úloha')
+  console.log(`Konkurz hlasů pro postavu „${list || 'baba'}“ zařazen.`)
+  process.exit(0)
+}
 const ep = must(await sb.from('mkt_episodes').select('id, number, title, status, version').eq('number', Number(num)).order('created_at', { ascending: false }).limit(1), 'díl')[0]
 if (!ep) { console.log(`Díl č. ${num} neexistuje.`); process.exit(0) }
 if (!['images_review', 'video_review'].includes(ep.status)) { console.log(`Díl ${ep.number} je ve stavu „${ep.status}“ — obrázky jdou vrátit jen ve schvalování obrázků nebo videa.`); process.exit(0) }
@@ -15,7 +21,8 @@ if (busy.length) { console.log('Na dílu se už pracuje.'); process.exit(0) }
 const shots = must(await sb.from('mkt_episode_shots').select('id, idx, meta, clip_path').eq('episode_id', ep.id).order('idx'), 'záběry')
 const fresh = list === 'all'
 const want = list && !fresh ? new Set(list.split(',').map(Number)) : null
-const pick = shots.filter((s) => fresh || (want ? want.has(s.idx) : s.meta?.image_check?.ok === false))
+const failed = (s) => s.meta?.image_check?.ok === false || ['mid', 'end'].some((at) => s.meta?.frames?.[at]?.check?.ok === false)   // začátek, prostředek nebo konec
+const pick = shots.filter((s) => fresh || (want ? want.has(s.idx) : failed(s)))
 if (!pick.length) { console.log('Žádný obrázek k překreslení.'); process.exit(0) }
 must(await sb.from('mkt_episode_shots').update({ image_status: 'redo', image_note: null, image_error: null, image_task_id: null }).in('id', pick.map((s) => s.id)), 'záběry')
 const filmed = pick.filter((s) => s.clip_path).map((s) => s.id)

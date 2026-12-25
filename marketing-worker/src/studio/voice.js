@@ -2,11 +2,13 @@
 // výchozí i s ukázkou. Hledá mluvčí s pákistánským (nebo aspoň jihoasijským) přízvukem — přízvuk si hlas drží
 // i v češtině. Srozumitelnost ověřuje přepisem ukázky zpět do textu.
 // payload: { key: 'baba' } = najít JINÝ hlas pro tuto postavu; bez klíče = doplnit hlasy, které chybí;
-// { key: 'baba', sample: true } = jen nová ukázka stávajícího hlasu (po změně výšky hlasu).
+// { key: 'baba', sample: true } = jen nová ukázka stávajícího hlasu (po změně výšky hlasu);
+// { key: 'baba', audition: true } = „konkurz“: několik přirozeně vysokých hlasů bez ohledu na přízvuk, každý
+// s ukázkou a změřenou výškou — majitel si vybere poslechem ve Velínu (hlas postavy se sám nemění).
 import { sb, must, upload, http, saveSetting, loadSettings } from '../db.js'
 import { env, UserError } from '../env.js'
 import { speak, spokenText } from './tts.js'
-import { shiftPitch, pitchOf } from './pitch.js'
+import { shiftPitch, pitchOf, voiceHz } from './pitch.js'
 
 const ROLES = {
   baba: { gender: 'male', ages: ['middle_aged', 'middle-aged', 'old'], text: 'Hele, brácho, já být Baba Babu. Ty mít problém? Výborný! Já opravit. Jeden šroubovák, celý motor. Proč ty kupovat nový?' },
@@ -20,6 +22,8 @@ const PICKED = {
   male: [['HkrBPy9A2svfb9tZ9YaL', 'Sufi'], ['EQyuUD4RSoXnvNrRCvfZ', 'Maal Singh'], ['fBXc7vfuym7wUXyB57Eo', 'Jaskirat'], ['1PuVf16QHAMH3JccjqB0', 'Raqib'], ['or7B7ER8jJv0zLEHTMQu', 'Mitul']],
   female: [['vT0wMbLG5dssaBsksrb6', 'Noor']],
 }
+// konkurz: co hledat v knihovně, když má být hlas vysoký a komický (přízvuk nerozhoduje)
+const HIGH = ['high pitched', 'cartoon', 'squeaky', 'goblin', 'funny old man', 'nasal', 'quirky character']
 const picked = (role, tried) => PICKED[role.gender].filter(([id]) => !tried.includes(id)).map(([voice_id, name]) => ({ voice_id, name, accent: 'paňdžábský' }))
 const base = () => env('ELEVENLABS_BASE_URL') || 'https://api.elevenlabs.io'
 const key = () => ({ 'xi-api-key': env('ELEVENLABS_API_KEY') })
@@ -91,6 +95,35 @@ export async function voice(job, settings) {
   for (const a of assets) {
     if (a.voice_id && !job.payload?.key) continue
     const role = ROLES[a.key] || { ...ROLES.baba, gender: /dcera/.test(a.key) ? 'female' : 'male', ages: ['young'] }
+    if (job.payload?.audition) {
+      const found = new Map()
+      for (const search of HIGH) {
+        const p = new URLSearchParams({ search, page_size: '30', sort: 'usage_character_count_1y', include_custom_rates: 'false', include_live_moderated: 'false' })
+        const r = await http(`${base()}/v1/shared-voices?${p}`, { headers: key() })
+        if (denied(r)) throw new UserError(`ElevenLabs nedovolil hledat hlasy (${reason(r)}). U klíče na elevenlabs.io → Developers → API Keys zapni oprávnění „Voices“ (čtení), nebo vypni „Restrict Key“. Jinak jde hlas vybrat poslechem přímo na elevenlabs.io (Voices) a jeho Voice ID vložit u postavy do pole „Hlas“.`)
+        let n = 0
+        for (const v of r.ok ? r.data.voices || [] : []) {
+          if (n >= 3) break
+          if (found.has(v.voice_id) || v.live_moderation_enabled || Number(v.rate ?? 1) > 1) continue
+          found.set(v.voice_id, v); n++
+        }
+      }
+      const said = spokenText({ text: role.text }, studio), list = []
+      for (const v of found.values()) {
+        let id = v.voice_id, s = null
+        try { s = await speak(said, id, studio) } catch { id = await addToAccount(v, a.name); if (id) { try { s = await speak(said, id, studio) } catch { /* hlas nejde použít */ } } }
+        if (!s) { console.log(`  ${v.name}: nejde použít`); continue }
+        usd += s.usd
+        const hz = await voiceHz(s.audio)
+        list.push({ voice_id: id, library_id: v.voice_id, name: v.name, note: [v.gender, v.age, v.accent, v.descriptive].filter(Boolean).join(', ').replace(/_/g, ' '), hz, sample: await upload(`voices/konkurz/${a.key}-${v.voice_id}-${Date.now()}.mp3`, s.audio, 'audio/mpeg') })
+        console.log(`  ${a.key}: ${v.name} — ${hz ? `${hz} Hz` : 'výška nezměřena'}`)
+      }
+      if (!list.length) throw new UserError('Žádný z nalezených hlasů se nepodařilo použít. Hlasy z knihovny ElevenLabs potřebují placený tarif (Starter nebo vyšší).')
+      list.sort((x, y) => y.hz - x.hz)   // od nejvyššího
+      must(await sb.from('mkt_assets').update({ updated_at: new Date().toISOString(), ext: { ...a.ext, voice_options: { at: new Date().toISOString(), list } } }).eq('id', a.id), 'uložení hlasů na výběr')
+      result[a.key] = `na výběr ${list.length} hlasů (${list[list.length - 1].hz}–${list[0].hz} Hz)`
+      continue
+    }
     if (job.payload?.sample) {
       if (!a.voice_id) throw new UserError(`Postava ${a.name} zatím nemá hlas.`)
       const s = await speak(spokenText({ text: role.text }, studio), a.voice_id, studio)

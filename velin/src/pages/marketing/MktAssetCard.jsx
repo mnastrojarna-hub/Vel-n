@@ -52,6 +52,16 @@ export default function MktAssetCard({ asset: a, onSaved }) {
     if (!r.ok) { setErr(errText(r)); return }
     kickWorker(); setNote('Hledá se hlas v ElevenLabs — za pár minut se tu objeví i s ukázkou.')
   }
+  // konkurz: několik vysokých hlasů z ElevenLabs s ukázkou — vybere se poslechem
+  const options = a.ext?.voice_options?.list || []
+  async function audition() {
+    setBusy(true); setErr(null)
+    const r = await enqueue('voice', { key: a.key, audition: true }); setBusy(false)
+    if (!r.ok) { setErr(errText(r)); return }
+    kickWorker(); setNote('Hledají se vysoké hlasy v ElevenLabs — za pár minut se tu objeví na výběr i s ukázkami.')
+  }
+  const useVoice = (o) => save({ voice_id: o.voice_id, ext: { ...(a.ext || {}), voice_pitch: 0,
+    voice: { name: o.name, accent: o.note || '', sample: o.sample, library_id: o.library_id || o.voice_id, tried: [...new Set([...(v?.tried || []), o.voice_id])] } } })
   const setPrimary = (n) => save({ images: imgs.map((i, k) => ({ ...(typeof i === 'string' ? { path: i } : i), primary: k === n })) })
   const remove = (n) => {
     if (!window.confirm('Odebrat obrázek z karty?')) return
@@ -97,7 +107,22 @@ export default function MktAssetCard({ asset: a, onSaved }) {
             {a.voice_id ? `Hlas: ${voiceNow ? `${voiceNow.name}${voiceNow.accent ? ` (${voiceNow.accent})` : ''}` : a.voice_id}${pitch ? ` · výška ${pitch > 0 ? '+' : ''}${pitch}` : ''}` : 'Hlas zatím není nastavený'}
             {voiceNow?.sample && <audio src={fileUrl(voiceNow.sample)} controls preload="none" className="block mt-1" style={{ width: '100%', height: 36 }} />}
             <button disabled={busy} onClick={findVoice} className="underline cursor-pointer mt-1 block" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18', fontWeight: 800 }}>{a.voice_id ? 'Najít jiný hlas' : 'Najít hlas'}</button>
+            <button disabled={busy} onClick={audition} className="underline cursor-pointer mt-1 block" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18', fontWeight: 800 }}>Nabídnout vysoké hlasy na výběr</button>
             {note && <div style={{ color: '#1d4ed8' }}>{note}</div>}
+            {options.length > 0 && (
+              <div className="mt-2">
+                <div className="font-extrabold" style={{ color: '#1a2e22' }}>Hlasy na výběr (od nejvyššího) — poslechněte si a zvolte:</div>
+                {options.map(o => (
+                  <div key={o.voice_id} className="mt-2">
+                    <div style={{ color: '#0f1a14' }}>{o.name}{o.hz > 0 && ` · ${o.hz} Hz`}{o.note && <span style={{ color: '#6b7280' }}> · {o.note}</span>}{o.voice_id === a.voice_id && <span style={{ color: '#15803d', fontWeight: 800 }}> · používá se</span>}</div>
+                    <div className="flex items-center gap-2 mt-1">
+                      <audio src={fileUrl(o.sample)} controls preload="none" style={{ flex: 1, minWidth: 0, height: 36 }} />
+                      {o.voice_id !== a.voice_id && <Button small green disabled={busy} onClick={() => useVoice(o)}>Použít</Button>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}</div>
       )}

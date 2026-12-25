@@ -41,7 +41,11 @@ export async function images(job, settings) {
   await checkBudget(studio, (todo.length + (framesOn ? 2 * shots.filter((s) => todo.includes(s) || lacksFrames(s)).length : 0)) * (checking ? 2.5 * (20 * unit * rate + 2) : 20 * unit * rate))
   const notes = new Map(todo.map((s) => [s.idx, !fresh && s.image_status === 'redo' ? s.image_note || '' : '']))   // přání majitele platí i pro kontrolu
   cost += (await rewriteShots(studio, todo.filter((s) => notes.get(s.idx)), (s) => s.image_note, { frames: framesOn })) * rate
-  const starts = todo.filter((s) => !(s.keep_start && s.image_path))   // přání se prvního obrázku netýká → zůstává
+  const polish = job.payload?.source === 'redo'   // obsluha: vylepšit, co neprošlo kontrolou
+  const badFrame = (s, at) => !!frame(s, at)?.path && frame(s, at).check?.ok === false
+  // první obrázek zůstává, když se ho přání netýká, nebo když prošel a obsluha vrací záběr jen kvůli dalším snímkům
+  const starts = todo.filter((s) => !(s.keep_start && s.image_path)
+    && !(polish && !fresh && !notes.get(s.idx) && s.image_path && s.meta?.image_check?.ok === true && FRAMES.some((at) => badFrame(s, at))))
   const work = shots.filter((s) => todo.includes(s) || lacksFrames(s))  // záběry, kde je co kreslit
 
   // výtvarná příprava: jednou na scénář (nový scénář ji zahodí i s místy); doplní i chybějící klíčové snímky
@@ -153,7 +157,6 @@ export async function images(job, settings) {
     await saveArt()
 
     // 2) záběry. Vrácený obrázek se nekreslí od nuly: naváže se na to, co o něm řekl majitel nebo minulá kontrola.
-    const polish = job.payload?.source === 'redo'
     const resumeFrom = (s) => {
       if (fresh || !s.image_path || s.image_status !== 'redo') return null
       const c = s.meta?.image_check, by = c?.by || 'kling'
@@ -215,10 +218,14 @@ export async function images(job, settings) {
       }
       // prostředek a konec záběru = úprava jeho prvního obrázku (stejná kamera, místo i postavy)
       const frames = { ...(s.meta?.frames || {}) }
-      if (framesOn) await Promise.all(FRAMES.filter((at) => frames[at]?.prompt && !frames[at].path).map(async (at) => {
+      if (framesOn) await Promise.all(FRAMES.filter((at) => frames[at]?.prompt && (!frames[at].path || (polish && todo.includes(s) && badFrame(s, at)))).map(async (at) => {
+        // snímek, který minule neprošel, naváže na svůj nejlepší pokus a na to, co mu kontrola vytkla
+        const c = frames[at].path ? frames[at].check : null, by = c?.by || 'openai'
+        const resume = c && { brief: c.next_prompt || frames[at].prompt, history: [{ score: c.score ?? 0, problems: c.problems || [], mode: 'new', engine: by }],
+          best: { path: frames[at].path, brief: frames[at].prompt, n: 0, engine: by, check: { ok: false, score: c.score ?? 0, problems: c.problems || [], next: c.next === 'edit' && c.edit ? 'edit' : 'redraw', edit: c.edit || '' } } }
         const refs = shotRefs(s, assets).slice(0, 4).map((x) => ({ id: x.id, path: x.path, url: publicUrl(x.path) }))
         const f = await make({
-          name: `image-${s.idx}-${at}`, brief: frames[at].prompt, limit: Math.min(max, 3),
+          name: `image-${s.idx}-${at}`, brief: resume?.brief || frames[at].prompt, start: resume || null, limit: Math.min(max, 3),
           compose: (brief, scene, edit) => (edit
             ? { prompt: buildEditPrompt({ ...s, image_prompt: `${s.image_prompt || s.prompt} Later in the same shot: ${brief}` }, assets, series, edit.text), refs: [{ id: 'prev', path: edit.path, url: publicUrl(edit.path) }, ...refs] }
             : { prompt: buildFramePrompt(s, assets, series, brief, at), refs: [{ id: 'prev', path: s.image_path, url: publicUrl(s.image_path) }, ...refs] }),

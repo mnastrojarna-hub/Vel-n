@@ -35,7 +35,7 @@ on:
         required: false
         default: ''
       redo:
-        description: 'Znovu nakreslit obrázky dílu: „číslo dílu“ (ty, které neprošly kontrolou) nebo „číslo:3,5“ (vybrané)'
+        description: 'Znovu nakreslit obrázky dílu: „číslo dílu“ (ty, které neprošly kontrolou), „číslo:3,5“ (vybrané), „číslo:all“ (vše); „voice:baba“ = hlasy na výběr'
         required: false
         default: ''
   schedule:

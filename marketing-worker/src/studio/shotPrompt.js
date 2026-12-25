@@ -68,7 +68,7 @@ const PLAUSIBLE = 'The result must be physically plausible: people and objects r
 export function buildFramePrompt(shot, assets, series, change, at = 'end') {
   const d = describe(shot, assets, shot.image_prompt || shot.prompt)
   return [
-    `A later moment of the same film shot, vertical 9:16. @prev is the opening frame of this shot. Draw the ${at === 'mid' ? 'middle' : 'final'} moment of the shot: the same camera position and framing, the same place, light and colours, the same characters in the same outfits with the same props as in @prev. Only this is different from @prev:`,
+    `A later moment of the same film shot, vertical 9:16. @prev is the opening frame of this shot. Draw the ${at === 'mid' ? 'middle' : 'final'} moment of the shot: the same camera position and framing, the same place, light and colours, the same characters in the same outfits with the same props as in @prev. Everything in the background — animals, trees, buildings, stones, mountains — stays exactly where it is in @prev, the same number in the same positions. Only this is different from @prev:`,
     change,
     `For orientation, the opening frame shows: ${d.text}`,
     ...d.notes,

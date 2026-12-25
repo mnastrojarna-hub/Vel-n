@@ -15,6 +15,7 @@ import { submitShot, pollTasks, lipSync, unitsPerSecond } from './kling.js'
 import { assemble } from './assemble.js'
 import { shiftPitch, pitchOf } from './pitch.js'
 import { frameMatch, framesOk } from './clipCheck.js'
+import { minScore } from './imageCheck.js'
 
 const now = () => new Date().toISOString()
 
@@ -60,9 +61,11 @@ export async function produce(job, settings) {
 
   // 2) záběry — zadat, pak čekat
   const pending = new Map()
+  // prostředek, který kontrolou neprošel o víc než bod, by video vedl přes vadný obraz — to radši rovnou ze začátku do konce
+  const midUsable = (f) => f.check?.ok !== false || (f.check.score ?? 0) >= minScore(studio) - 1
   // klíčové snímky záběru v pořadí; null = starší režim bez nich (studio.video_mode 'omni' nebo záběr bez obrázku)
   const framesOf = (s) => (studio.video_mode !== 'omni' && s.image_path
-    ? [{ id: 'start', path: s.image_path }, ...['mid', 'end'].filter((at) => s.meta?.frames?.[at]?.path).map((at) => ({ id: at, path: s.meta.frames[at].path }))] : null)
+    ? [{ id: 'start', path: s.image_path }, ...['mid', 'end'].filter((at) => s.meta?.frames?.[at]?.path && (at === 'end' || midUsable(s.meta.frames.mid))).map((at) => ({ id: at, path: s.meta.frames[at].path }))] : null)
   const picture = async (p) => { const f = await fetch(publicUrl(p)); return f.ok ? Buffer.from(await f.arrayBuffer()) : null }
   const submit = async (s) => {
     const seconds = Math.max(3, Math.min(15, Math.ceil(Math.max(Number(s.duration_s) || 5, (s.meta?.voice_s || 0) + 0.8))))

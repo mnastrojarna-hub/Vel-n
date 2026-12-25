@@ -64,7 +64,7 @@ export default function MktShots({ shots, stage, notes, setNotes, onSaved }) {
                   <div className="text-sm" style={{ color: '#0f1a14' }}>{s.action}</div>
                   {(s.dialogue || []).map((l, i) => <div key={i} className="text-sm mt-1 font-bold" style={{ color: '#1a2e22' }}>{SPEAKER(l)}„{l.text}“{l.say && l.say !== l.text && <span className="text-xs font-normal" style={{ color: '#6b7280' }}> · hlas řekne: {l.say}</span>}</div>)}
                   {s.meta?.image_check && s.image_status === 'done' && <ImageCheck c={s.meta.image_check} label={framesOf(s).length > 1 ? 'Začátek' : ''} />}
-                  {s.image_status === 'done' && framesOf(s).filter(f => f.check).map(f => <ImageCheck key={f.at} c={f.check} label={f.label} />)}
+                  {s.image_status === 'done' && framesOf(s).filter(f => f.check).map(f => <ImageCheck key={f.at} c={f.check} label={f.label} unused={f.at === 'mid' && f.check.ok === false && (f.check.score ?? 0) < 7} />)}
                   {s.clip_path && s.status === 'done' && s.meta?.clip_check?.ok === false && <div className="text-xs mt-1" style={{ color: '#b91c1c' }}>⚠ Video se nedrží schválených obrázků ({s.meta.clip_check.first < 0.7 ? 'začíná jinak' : 'končí jinak'}) — zvažte přetočení záběru.</div>}
                 {(s.image_error || s.error) && <div className="text-xs mt-1" style={{ color: '#b91c1c' }}>{s.image_error || s.error}</div>}
                   {(stage === 'script' || stage === 'images') && (
@@ -88,12 +88,12 @@ const framesOf = (s) => [{ at: 'start', label: 'Začátek', path: s.image_path }
   ...['mid', 'end'].filter(at => s.meta?.frames?.[at]?.path).map(at => ({ at, label: FRAME[at], path: s.meta.frames[at].path, check: s.meta.frames[at].check }))]
 
 /** Výsledek nezávislé kontroly obrázku proti scénáři (dělá ji pracovník před tím, než obrázek uvidí majitel). */
-function ImageCheck({ c, label = '' }) {
+function ImageCheck({ c, label = '', unused = false }) {
   const head = label ? `${label}: ` : ''
   if (c.skipped) return <div className="text-xs mt-1" style={{ color: '#92400e' }}>{head}kontrola neproběhla: {c.skipped}</div>
   const by = c.by === 'openai' ? ' · kreslil GPT' : ''
   const tries = c.tries > 1 ? c.ok ? ` · ${c.tries}. pokus` : ` · nejlepší z ${c.tries} pokusů` : ''
   return c.ok
     ? <div className="text-xs mt-1" style={{ color: '#15803d' }}>✓ {head}{label ? 'odpovídá scénáři' : 'Kontrola: odpovídá scénáři'} ({c.score}/10){tries}{by}{c.problems?.length > 0 && <span style={{ color: '#6b7280' }}> — drobnosti: {c.problems.join(' · ')}</span>}</div>
-    : <div className="text-xs mt-1" style={{ color: '#b91c1c' }}>⚠ {head}{label ? 'nesedí' : 'Kontrola: nesedí'} ({c.score}/10){tries}{by} — {(c.problems || []).join(' · ')}</div>
+    : <div className="text-xs mt-1" style={{ color: '#b91c1c' }}>⚠ {head}{label ? 'nesedí' : 'Kontrola: nesedí'} ({c.score}/10){tries}{by}{unused && ' · do videa se nepoužije'} — {(c.problems || []).join(' · ')}</div>
 }
