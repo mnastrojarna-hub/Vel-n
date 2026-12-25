@@ -42,7 +42,7 @@ import { spdQr } from '../_shared/bank-request.ts'
 import { authClassify } from '../_shared/auth.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
-const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+const SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || ''
 const OPS_EMAIL = 'info@motogo24.cz'
 
 // Účet / IBAN / banka: app_settings.company_info.{bank_account,bank_iban,bank_name}; bez nastavení

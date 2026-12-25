@@ -9,7 +9,7 @@ import { CRYPTO_TEXTS, type CryptoLang, type TargetKind, whenLabel } from './tex
 import { payStatusUrl, refundUrl } from './links.ts'
 
 export type MailEnv = { url: string; key: string }
-const envOf = (e?: MailEnv): MailEnv => e ?? { url: Deno.env.get('SUPABASE_URL') || '', key: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '' }
+const envOf = (e?: MailEnv): MailEnv => e ?? { url: Deno.env.get('SUPABASE_URL') || '', key: (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || '' }
 
 async function send(env: MailEnv, payload: Record<string, unknown>): Promise<boolean> {
   try {

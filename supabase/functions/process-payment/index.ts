@@ -127,7 +127,7 @@ Deno.serve(async (req: Request) => {
       }
       const supabaseAdmin = createClient(
         Deno.env.get('SUPABASE_URL')!,
-        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+        (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))!
       )
       try {
         const session = await stripe.checkout.sessions.retrieve(sessionId)
@@ -196,7 +196,7 @@ Deno.serve(async (req: Request) => {
                 ? await paidMailType(supabaseAdmin, { id: bookingId }, booking?.booking_source || 'web', 'gear')
                 : 'booking_reserved'
               const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
-              const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+              const SERVICE_KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
               await fetch(`${SUPABASE_URL}/functions/v1/send-booking-email`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SERVICE_KEY}`, 'apikey': SERVICE_KEY },
@@ -237,10 +237,10 @@ Deno.serve(async (req: Request) => {
     // (stránka /potvrzeni; logika + D2 dorovnání před potvrzením ve verify-shop-session.ts)
     if ((body as Record<string, unknown>).action === 'verify_shop_session') {
       return await verifyShopSession(body as unknown as Record<string, unknown>, {
-        sb: createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!),
+        sb: createClient(Deno.env.get('SUPABASE_URL')!, (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))!),
         stripe: stripe as unknown as StripeSessionsLike,
         supabaseUrl: Deno.env.get('SUPABASE_URL') ?? '',
-        serviceKey: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+        serviceKey: (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? '',
       })
     }
 
@@ -252,14 +252,14 @@ Deno.serve(async (req: Request) => {
       if (!(await isTrustedCaller(req))) return forbidden(CORS, 'trusted_caller_only')
       const supabaseAdmin = createClient(
         Deno.env.get('SUPABASE_URL')!,
-        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+        (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))!
       )
       return await handleSosPaymentLink(body, supabaseAdmin)
     }
 
     // --- D6 (2026-10-16): dokončení zaplacené změny rezervace (appka, trvalá fronta) ---
     if ((body as unknown as Record<string, unknown>).action === 'complete_extension') {
-      const sbCx = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
+      const sbCx = createClient(Deno.env.get('SUPABASE_URL') ?? '', (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? '')
       return await handleCompleteExtension(req, body as unknown as Record<string, unknown>, sbCx)
     }
 
@@ -267,7 +267,7 @@ Deno.serve(async (req: Request) => {
     if (body.source === 'web' && body.booking_id) {
       const supabaseAdmin = createClient(
         Deno.env.get('SUPABASE_URL')!,
-        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+        (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))!
       )
       return await handleWebBookingCheckout(body, supabaseAdmin)
     }
@@ -318,7 +318,7 @@ Deno.serve(async (req: Request) => {
       const appShape = isAppSource(rawBody.source) && paymentMode !== 'checkout'
         && (paymentType === 'shop' || (paymentType === 'extension' && !!change && typeof change === 'object'))
       if (!appShape) return bankNotAllowed()
-      bankAppCaps = await loadPayCaps(createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''), paySource(rawBody.source))
+      bankAppCaps = await loadPayCaps(createClient(Deno.env.get('SUPABASE_URL') ?? '', (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''), paySource(rawBody.source))
       const bt = (bankAppCaps?.bank_transfer || null) as Record<string, unknown> | null
       if (!bt || bt.enabled !== true) return bankNotAllowed()
     }
@@ -341,7 +341,7 @@ Deno.serve(async (req: Request) => {
     if (paymentType === 'booking' && booking_id) {
       const tmpSupabase = createClient(
         Deno.env.get('SUPABASE_URL') ?? '',
-        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+        (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
       )
       await applySubscriberDelivery(tmpSupabase, booking_id)
       const { data: bk } = await tmpSupabase.from('bookings')
@@ -372,7 +372,7 @@ Deno.serve(async (req: Request) => {
       if (who.kind === 'none') return refuse(401, 'auth_required')
       const sbShop = createClient(
         Deno.env.get('SUPABASE_URL') ?? '',
-        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+        (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
       )
       // `*`: sloupec card_rounding existuje až po SQL 20261016p1 (detekce nasazení).
       const { data: ord } = await sbShop.from('shop_orders')
@@ -455,7 +455,7 @@ Deno.serve(async (req: Request) => {
       if (!Number.isFinite(amt)) return refuse(400, 'invalid_amount')
       const sbChk = createClient(
         Deno.env.get('SUPABASE_URL') ?? '',
-        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+        (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
       )
       // `*`: sloupce card_rounding / restore_count existují až po SQL 20261016p1/p2 (detekce nasazení).
       const { data: bkc, error: bkcErr } = await sbChk.from('bookings')
@@ -553,7 +553,7 @@ Deno.serve(async (req: Request) => {
 
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+      (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
     )
 
     const customerId = await getOrCreateStripeCustomer(supabase, req)
@@ -679,7 +679,7 @@ Deno.serve(async (req: Request) => {
       if (!dryErr && gearBk && gearAdd) {
         const d = await gearAddDryRun(createClient(
           Deno.env.get('SUPABASE_URL') ?? '',
-          Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+          (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) ?? '',
           { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } }
         ), booking_id, gearAdd)
         if (d.state === 'ok') gearAddDue = d.due
@@ -690,7 +690,7 @@ Deno.serve(async (req: Request) => {
       if (!dryErr && cur && !gearBk) {
         const sd = await subExtraDry(supabase, createClient(
           Deno.env.get('SUPABASE_URL') ?? '',
-          Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+          (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) ?? '',
           { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } }
         ), booking_id, c, cur)
         if (sd.state === 'ok') subDueAmt = sd.due
@@ -739,7 +739,7 @@ Deno.serve(async (req: Request) => {
         try {
           const userClient = createClient(
             Deno.env.get('SUPABASE_URL') ?? '',
-            Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+            (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) ?? '',
             { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } }
           )
           const sw = c._swap as { m?: string; d?: string; t?: string } | undefined
@@ -994,7 +994,7 @@ Deno.serve(async (req: Request) => {
         if (!bankAllowed(bankAppCaps, bSrc, gearAddOf(c) ? 'gear_add' : 'change')) return bankNotAllowed()
         let bDue = extDue, bSrv = metadata.srv || null
         if (appFormat) {
-          const uc = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+          const uc = createClient(Deno.env.get('SUPABASE_URL') ?? '', (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) ?? '',
             { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } })
           const v = cur ? await priceAppChange(uc, booking_id, c, cur as unknown as Record<string, unknown>) : null
           if (!v || Math.abs(v.net - extDue) > 1) return refuse(409, 'validation_unavailable')
@@ -1008,7 +1008,7 @@ Deno.serve(async (req: Request) => {
       if (payCrypto && dueClass.kind !== 'waive' && dueClass.kind !== 'free') {
         let cDue = extDue, cSrv = metadata.srv || null
         if (appFormat) {
-          const uc = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+          const uc = createClient(Deno.env.get('SUPABASE_URL') ?? '', (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) ?? '',
             { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } })
           const v = cur ? await priceAppChange(uc, booking_id, c, cur as unknown as Record<string, unknown>) : null
           if (!v || Math.abs(v.net - extDue) > 1) return refuse(409, 'validation_unavailable')
@@ -1022,7 +1022,7 @@ Deno.serve(async (req: Request) => {
       let waiveSrv = metadata.srv || null
       if (dueClass.kind === 'waive' && appFormat) {
         // App formát: cenu spočítal klient → odpustit jen po serverovém přecenění.
-        const userClient = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+        const userClient = createClient(Deno.env.get('SUPABASE_URL') ?? '', (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) ?? '',
           { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } })
         const v = cur ? await priceAppChange(userClient, booking_id, c, cur as unknown as Record<string, unknown>) : null
         if (v && v.net > 0 && v.net <= 1 && Math.abs(v.net - extDue) <= 1) {
@@ -1428,7 +1428,7 @@ Deno.serve(async (req: Request) => {
     const checkoutLang = async (): Promise<string> => {
       if (body.locale) return body.locale
       try {
-        const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
+        const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? '')
         const { data } = paymentType === 'shop'
           ? await sb.from('shop_orders').select('language').eq('id', order_id!).maybeSingle()
           : await sb.from('bookings').select('language').eq('id', booking_id!).maybeSingle()
@@ -1544,7 +1544,7 @@ Deno.serve(async (req: Request) => {
     try {
       const supabase = createClient(
         Deno.env.get('SUPABASE_URL') ?? '',
-        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+        (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
       )
       await supabase.from('debug_log').insert({
         source: 'process-payment', action: 'stripe_error',

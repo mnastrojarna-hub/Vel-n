@@ -16,7 +16,7 @@ export async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return fail('method_not_allowed', 405)
   const url = Deno.env.get('SUPABASE_URL') || ''
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+  const key = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || ''
   const sb = createClient(url, key)
   const body = (await req.json().catch(() => ({}))) as Row
   const action = typeof body?.action === 'string' ? body.action : ''
@@ -51,7 +51,7 @@ export async function handle(req: Request): Promise<Response> {
 /** Mince k nabídce. RPC běží pod JWT volajícího (admin vidí i při vypnutém přepínači). */
 async function options(req: Request, caller: Caller, body: Row): Promise<Response> {
   const source = body.source === 'app' || body.source === 'app_ios' ? body.source : 'web'
-  const anon = Deno.env.get('SUPABASE_ANON_KEY') || ''
+  const anon = (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) || ''
   const auth = req.headers.get('Authorization') || ''
   const client = caller.kind === 'user' || caller.kind === 'admin'
     ? createClient(Deno.env.get('SUPABASE_URL') || '', anon, { global: { headers: { Authorization: auth } } })
@@ -68,7 +68,7 @@ async function options(req: Request, caller: Caller, body: Row): Promise<Respons
     let hold: Record<string, unknown> = {}
     const qb = Number(d.quote_minutes_booking) || null
     if (isUuid(body.booking_id) && qb && d.enabled === true) {
-      const sb = createClient(Deno.env.get('SUPABASE_URL') || '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '')
+      const sb = createClient(Deno.env.get('SUPABASE_URL') || '', (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) || '')
       if (await bookingAccess(sb, caller, body.booking_id) === 'ok') hold = (await bookingHold(sb, body.booking_id, qb)) || {}
     }
     return json({ success: true, enabled: d.enabled === true && assets.length > 0, assets,

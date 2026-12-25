@@ -118,7 +118,7 @@ export async function openCryptoRefund(supabase: any, a: {
     const t = assetText(row.asset)
     try {
       const SB = Deno.env.get('SUPABASE_URL') ?? ''
-      const KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+      const KEY = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
       const res = await fetch(`${SB}/functions/v1/send-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + KEY, apikey: KEY },

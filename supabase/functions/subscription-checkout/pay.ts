@@ -15,7 +15,7 @@ const idOf = (v: unknown): string | null => typeof v === 'string' ? v : (v && ty
 const isUpgradeInv = (i: Row) => !!((i.metadata || {}) as Row).mg_upgrade
 
 function userClient(req: Request) {
-  return createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+  return createClient(Deno.env.get('SUPABASE_URL') ?? '', (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) ?? '',
     { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } })
 }
 

@@ -19,7 +19,7 @@ type Json = (o: unknown, status?: number) => Response
 export const isRequestAction = (body: Row | null | undefined) => body?.action === 'request' || body?.action === 'request_cancel'
 
 function callerClient(req: Request): Sb {
-  const anon = Deno.env.get('SUPABASE_ANON_KEY') || ''
+  const anon = (Deno.env.get('SB_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')) || ''
   return createClient(Deno.env.get('SUPABASE_URL') || '', anon, {
     global: { headers: { Authorization: req.headers.get('Authorization') || `Bearer ${anon}` } },
   })

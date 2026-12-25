@@ -113,7 +113,7 @@ export async function modifiedRefundMissingMail(sb: Sb, bookingId: string, refun
       error_message: 'Úprava s vratkou: dobropis / vratka chybí — zákazníkovi řečeno „dokončuje obsluha“.' })
   } catch { /* ignore */ }
   const num = bookingId.slice(-8).toUpperCase()
-  const url = Deno.env.get('SUPABASE_URL') ?? '', key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  const url = Deno.env.get('SUPABASE_URL') ?? '', key = (Deno.env.get('SB_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) ?? ''
   try {
     await fetch(`${url}/functions/v1/send-email`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, apikey: key },
