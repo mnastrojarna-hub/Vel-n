@@ -40,10 +40,17 @@ skutečným podmínkám (jízda jen v zemích zelené karty).
 | **Technik z kontroly / strážník** | hledá v tabulkách, tabulka nestačí | střet s pravidly, vždy bez zloby |
 | **Krabice** (samoobslužná pobočka) | půjčuje motorky na kód, i v noci | Baba s ní mluví a nosí jí čaj |
 
-Děti (návrh): **tlumočnice** s telefonem (mluví bezchybně česky z videí — překládá,
-když je to potřeba pro děj); **účetní** (vše přepočítá na kozy); **malý mechanik**
-(nejlepší z rodiny, Baba si přisvojí zásluhy); **dvojčata**, která celou cestu spí
-v hrnci; **ztracený**, který v každém díle chybí a na konci vyleze ze zavazadla.
+Děti — podle referenčních obrázků majitele (2026-12-25) je jich šest: **pět kluků a
+jedna holka**. Role jsou návrh, podoba je závazná (klíč = název předlohy ve Velínu):
+
+- **dcera** (`dcera`, modrý šátek a šaty, sešit) — **účetní a tlumočnice**: vše přepočítá
+  na kozy, hlásí počet ovcí a mluví bezchybně česky z videí (překládá, když to děj potřebuje);
+- **kluk ve vestě** (`syn_vesta`, hnědá vesta, nejstarší) — **malý mechanik**, nejlepší
+  z rodiny, Baba si přisvojí zásluhy;
+- **kluk s prakem** (`syn_prak`) — **střelec a zvěd**, trefí všechno kromě toho, na co míří;
+- **kluk v zelené košili** (`syn_zeleny`) — **spáč**, usne kdekoli, nejčastěji v hrnci;
+- **kluk s brašnou** (`syn_brasna`) — **sběratel**, v brašně má vždy přesně tu věc, která chybí;
+- **nejmladší** (`nejmladsi`) — **ztracený**: v každém díle chybí a na konci vyleze ze zavazadla.
 
 Jména pákistánské rodiny a zaměstnanců doladit s majitelem (skuteční lidé z MotoGo24
 jen s jejich souhlasem).
@@ -97,8 +104,8 @@ aby se neopakovaly.
 
 ## Běžící vtipy
 
-- Počet ovcí se mění; účetní dcera ho vždy hlásí, nikdo nereaguje.
-- Ztracené dítě vyleze na konci dílu z nečekaného místa.
+- Počet ovcí se mění; dcera ho vždy hlásí, nikdo nereaguje.
+- Nejmladší chybí a na konci dílu vyleze z nečekaného místa.
 - Koza se podívá do kamery ve chvíli, kdy divák pochopí, že Baba má pravdu.
 - „Dobře. Teď druhý varianta.“ po každé katastrofě.
 - Vše se přepočítává na kozy („Motorka za milion? To je vesnice koz.“).

@@ -71,3 +71,26 @@ na čele. Platí obrázky; brýle doplnit jen tehdy, když je majitel chce.
 
 Každý nový obrázek generovat s 01 a 02 jako referencí, aby vše vypadalo jako z jedné
 ruky.
+
+## Doplnění 2026-12-25 — karty postav (10–18)
+
+Majitel dodal karty jednotlivých postav. Tyto karty mají přednost před obrázky 01–05
+tam, kde se liší. Do Velínu (Marketing → Předlohy) je nahraje úloha „Načíst předlohy“;
+tam se dají vyměnit nebo doplnit bez zásahu do repozitáře.
+
+| Soubor | Předloha (klíč) | Co je na něm |
+|---|---|---|
+| `10-baba-karta-s-brylemi.png` | `baba` (hlavní) | Baba ve čtyřech pohledech, šátek na hlavě a brýle |
+| `02-baba-karta-ctyri-pohledy.png` | `baba` (druhá) | starší karta s turbanem — majitel vybere, která platí |
+| `11-rany-karta.png` | `rany` | manželka Rány |
+| `12-moped-karta-finalni.png` | `moped` | moped ve čtyřech pohledech — navržen jako závazný |
+| `13-dite-dcera-karta.png` | `dcera` | dcera |
+| `14-dite-syn-vesta-karta.png` | `syn_vesta` | kluk ve vestě |
+| `15-dite-syn-prak.png` | `syn_prak` | kluk s prakem (jen jedna póza — chybí karta ve více pohledech) |
+| `16-dite-syn-zelena-kosile-karta.png` | `syn_zeleny` | kluk v zelené košili |
+| `17-dite-syn-brasna-karta.png` | `syn_brasna` | kluk s brašnou |
+| `18-dite-nejmladsi-karta.png` | `nejmladsi` | nejmladší |
+
+Obsazení tedy je: Baba, Rány, šest dětí (pět kluků, jedna holka), moped. Karty jsou
+celé archy se čtyřmi pohledy; pro přesnější shodu postav ve videu bude lepší nahrát
+ve Velínu ke každé postavě i samostatný výřez zepředu.

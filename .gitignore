@@ -18,3 +18,8 @@ __pycache__/
 .pytest_cache/
 raspberry/motogo-box/.venv/
 velin/dist/
+
+# marketing-worker je samostatný Node projekt spouštěný přes GitHub Actions (marketing-worker.yml) —
+# manifest MUSÍ být v gitu (stejně jako u slevomat-bot).
+!marketing-worker/package.json
+!marketing-worker/package-lock.json

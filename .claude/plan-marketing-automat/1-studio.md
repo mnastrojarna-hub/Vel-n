@@ -2,12 +2,12 @@
 
 ## Postava a děj
 
-Postava je **Baba Nab** — bible od majitele: `BIBLE-1-postava.md`, `BIBLE-2-projev.md`.
-Dějová linka, obsazení a náměty dílů: `DEJ-1-svet.md`, `DEJ-2-rady.md`.
+Postava je **Baba Nab** — bible od majitele: `marketing-worker/seed/docs/BIBLE-1-postava.md`, `marketing-worker/seed/docs/BIBLE-2-projev.md`.
+Dějová linka, obsazení a náměty dílů: `marketing-worker/seed/docs/DEJ-1-svet.md`, `marketing-worker/seed/docs/DEJ-2-rady.md`.
 
 Vždy motorkářské téma. Baba je hrdina, který jede Evropě pomoci; vtip míří na evropské
 zvyky a motorkářskou marnivost. Otevřená rozhodnutí (kreslený × realistický obraz,
-mantinely humoru, jména) jsou na konci `DEJ-1-svet.md`.
+mantinely humoru, jména) jsou na konci `marketing-worker/seed/docs/DEJ-1-svet.md`.
 
 ## Co drží sérii pohromadě
 
@@ -24,7 +24,7 @@ jiný model než autor).
 ## Formát dílu
 
 Svisle 9:16, 30–60 s, 4–8 záběrů po 5–8 s: úvodní gag → stupňování → pointa →
-krátká značka MotoGo24 (prvních zhruba 10 dílů bez ní — `DEJ-1-svet.md`). Krátké záběry jsou levnější a snáz udrží stejný vzhled postavy.
+krátká značka MotoGo24 (prvních zhruba 10 dílů bez ní — `marketing-worker/seed/docs/DEJ-1-svet.md`). Krátké záběry jsou levnější a snáz udrží stejný vzhled postavy.
 Jeden zdrojový soubor pro Reels, Facebook i Shorts; popisek a štítky pro každou síť zvlášť.
 
 ## Výrobní linka
@@ -58,7 +58,7 @@ Jeden zdrojový soubor pro Reels, Facebook i Shorts; popisek a štítky pro kaž
 - **Video: Kling AI** (má oficiální API), záloha Google Flow. Referenční obrázky
   v ChatGPT. Podrobnosti a zkouška: `4-predlohy.md`.
 - **Zvuk: ElevenLabs** — český hlas a časové značky pro titulky v jedné odpovědi.
-  Přízvuk je potřeba vyzkoušet předem (`BIBLE-2-projev.md`).
+  Přízvuk je potřeba vyzkoušet předem (`marketing-worker/seed/docs/BIBLE-2-projev.md`).
 - Role (scenárista, výtvarník scén, kontroloři) a dlouhodobé předlohy: `4-predlohy.md`.
 
 ## Velín → Marketing → Studio

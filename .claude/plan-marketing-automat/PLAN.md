@@ -3,11 +3,11 @@
 Stav 2026-12-23: **jen návrh z brainstormingu, nic není postaveno ani schváleno.**
 Další soubory: `1-studio.md` (seriál a sociální sítě), `2-spravce-kampani.md`,
 `3-mereni.md` (jak poznat, co opravdu vydělává), `RESEARCH.md` (zadání pro rešerši),
-`BIBLE-1-postava.md` + `BIBLE-2-projev.md` (postava Baba Nab od majitele),
-`DEJ-1-svet.md` + `DEJ-2-rady.md` (dějová linka a náměty dílů),
+`marketing-worker/seed/docs/BIBLE-1-postava.md` + `marketing-worker/seed/docs/BIBLE-2-projev.md` (postava Baba Nab od majitele),
+`marketing-worker/seed/docs/DEJ-1-svet.md` + `marketing-worker/seed/docs/DEJ-2-rady.md` (dějová linka a náměty dílů),
 `4-predlohy.md` (role a dlouhodobé předlohy, výchozí obrázky, nástroje),
 `5-proveditelnost.md` (jde to postavit, rozhodující zkoušky, rizika),
-`reference/` (referenční obrázky od majitele + `README.md` s popisem a rozpory).
+`marketing-worker/seed/reference/` (referenční obrázky od majitele + `README.md` s popisem a rozpory).
 
 ## Zadání majitele (shrnutí)
 
@@ -78,7 +78,7 @@ dosavadní správci. Sezóna začíná zhruba v dubnu → fáze 0–1 v lednu, 2
 
 Rozhodnutí (stav po odpovědích majitele 2026-12-23):
 1. **Seriál — rozhodnuto:** kreslený, „realisticky kreslený“; postava Baba Nab;
-   humor bez mantinelů, jen bez rasismu (`BIBLE-2-projev.md`); manželka se jmenuje Rány.
+   humor bez mantinelů, jen bez rasismu (`marketing-worker/seed/docs/BIBLE-2-projev.md`); manželka se jmenuje Rány.
    Zbývá: poukaz jako spouštěč cesty, jméno mopedu a dětí.
 2. **Nástroje — rozhodnuto:** video Kling AI (záloha Google Flow), hlas ElevenLabs,
    referenční obrázky ChatGPT, scénáře Claude přes API; díl 30 s až 1 minuta

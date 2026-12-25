@@ -43,10 +43,10 @@ se kterými verzemi vznikl — po změně stylu tak jde poznat, které díly jso
 
 ## Dodané referenční obrázky (2026-12-23)
 
-Majitel dodal pět obrázků — uložené v `reference/`, popis, závazné znaky Baby, pevný
-odstavec stylu a seznam rozporů (hlavně pětkrát jiný moped) v `reference/README.md`.
+Majitel dodal pět obrázků — uložené v `marketing-worker/seed/reference/`, popis, závazné znaky Baby, pevný
+odstavec stylu a seznam rozporů (hlavně pětkrát jiný moped) v `marketing-worker/seed/reference/README.md`.
 Styl je stylizovaná 3D animace jako z celovečerního animovaného filmu; zadání níže
-psaná pro „kreslený“ styl se tím nahrazují odstavcem stylu z `reference/README.md`.
+psaná pro „kreslený“ styl se tím nahrazují odstavcem stylu z `marketing-worker/seed/reference/README.md`.
 
 ## Výchozí obrázky — nestačí jeden, je potřeba sada
 
