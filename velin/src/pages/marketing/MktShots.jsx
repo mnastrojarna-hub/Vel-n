@@ -81,6 +81,6 @@ function ImageCheck({ c }) {
   const by = c.by === 'openai' ? ' · kreslil GPT' : ''
   const tries = c.tries > 1 ? c.ok ? ` · ${c.tries}. pokus` : ` · nejlepší z ${c.tries} pokusů` : ''
   return c.ok
-    ? <div className="text-xs mt-1" style={{ color: '#15803d' }}>✓ Kontrola: odpovídá scénáři ({c.score}/10){tries}{by}</div>
+    ? <div className="text-xs mt-1" style={{ color: '#15803d' }}>✓ Kontrola: odpovídá scénáři ({c.score}/10){tries}{by}{c.problems?.length > 0 && <span style={{ color: '#6b7280' }}> — drobnosti: {c.problems.join(' · ')}</span>}</div>
     : <div className="text-xs mt-1" style={{ color: '#b91c1c' }}>⚠ Kontrola: nesedí ({c.score}/10){tries}{by} — {(c.problems || []).join(' · ')}</div>
 }
