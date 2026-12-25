@@ -19,21 +19,34 @@ export type Outcome =
 
 const MAX_ATTEMPTS = 3
 const STUCK_MS = 45 * 60_000   // rozpracované nahrání, které se do 45 minut nedokončí, končí chybou
+const RUN_MS = 90_000          // po této době si běh nebere další příspěvek (zbytek vezme příští)
+
+/** Zapíše rozpracované nahrání HNED, jak je známé — když běh spadne, příští naváže a nenahraje video podruhé. */
+export type Save = (containerId: string) => Promise<void>
 
 export async function runPublish(sb: SupabaseClient, s: Settings): Promise<Row> {
-  const { data, error } = await sb.rpc('mkt_claim_due_posts', { p_limit: 6 })
-  if (error) return { success: false, error: 'claim_failed', detail: error.message }
-  const posts = (data || []) as Post[]
+  const t0 = Date.now()
   const out: Row[] = []
-  for (const p of posts) {
+  const seen = new Set<string>()
+  // Příspěvky se berou po jednom: kdyby si jich běh vzal víc najednou, ty čekající by si mezitím mohl vzít jiný běh.
+  while (Date.now() - t0 < RUN_MS && out.length < 6) {
+    const { data, error } = await sb.rpc('mkt_claim_due_posts', { p_limit: 1 })
+    if (error) return { success: false, error: 'claim_failed', detail: error.message, posts: out }
+    const p = ((data || []) as Post[])[0]
+    if (!p || seen.has(p.id)) break
+    seen.add(p.id)
+    const save: Save = async (containerId) => {
+      p.container_id = containerId || null
+      await sb.from('mkt_posts').update({ container_id: containerId || null, updated_at: new Date().toISOString() }).eq('id', p.id)
+    }
     let o: Outcome
     try {
       const cfg = ((s.publish as Record<string, Row>)[p.network] || {}) as Row
       if (cfg.enabled !== true) o = { state: 'failed', error: 'Síť není ve Velínu zapnutá (Marketing → Sítě).' }
       else if (!p.media_path) o = { state: 'failed', error: 'Příspěvek nemá video.' }
-      else if (p.network === 'instagram') o = await publishInstagram(s, p)
-      else if (p.network === 'facebook') o = await publishFacebook(s, p)
-      else if (p.network === 'youtube') o = await publishYoutube(s, p)
+      else if (p.network === 'instagram') o = await publishInstagram(s, p, save)
+      else if (p.network === 'facebook') o = await publishFacebook(s, p, save)
+      else if (p.network === 'youtube') o = await publishYoutube(s, p, save)
       else o = { state: 'failed', error: `Neznámá síť: ${p.network}` }
     } catch (e) {
       o = { state: 'failed', error: String((e as Error).message || e).slice(0, 300), retry: true }
@@ -52,7 +65,10 @@ export async function runPublish(sb: SupabaseClient, s: Settings): Promise<Row> 
       // přechodná chyba (síť, limit) se zkusí znovu při dalším běhu, nejvýš MAX_ATTEMPTS×
       const again = o.retry === true && p.attempts < MAX_ATTEMPTS
       await sb.from('mkt_posts').update({ status: again ? 'scheduled' : 'failed', container_id: again ? p.container_id : null,
-        error: o.error, updated_at: now }).eq('id', p.id)
+        error: o.error, updated_at: now,
+        // další pokus až za chvíli — ať si ho tento běh nevezme hned znovu
+        ...(again ? { publish_at: new Date(Date.now() + 4 * 60_000).toISOString() } : {}) }).eq('id', p.id)
+      if (!again && p.episode_id) await closeEpisode(sb, p.episode_id)   // zbylé sítě už mohly vyjít
     }
     out.push({ id: p.id, network: p.network, state: o.state, error: o.state === 'failed' ? o.error : undefined })
   }

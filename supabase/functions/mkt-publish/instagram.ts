@@ -3,11 +3,11 @@
 // (3) zveřejnění → (4) odkaz. Zpracování trvá desítky sekund až minuty, proto stav „pending“.
 import { apiError, call, env, publicUrl, type Settings } from '../_shared/mkt/core.ts'
 import { graph } from '../_shared/mkt/net.ts'
-import type { Outcome, Post } from './run.ts'
+import type { Outcome, Post, Save } from './run.ts'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-export async function publishInstagram(s: Settings, p: Post): Promise<Outcome> {
+export async function publishInstagram(s: Settings, p: Post, save: Save): Promise<Outcome> {
   const token = env('MKT_META_TOKEN')
   const ig = String(((s.publish as { instagram?: { ig_user_id?: string } }).instagram?.ig_user_id) || '')
   if (!token) return { state: 'failed', error: 'Chybí přístup k Instagramu (MKT_META_TOKEN).' }
@@ -24,6 +24,7 @@ export async function publishInstagram(s: Settings, p: Post): Promise<Outcome> {
     const r = await call(graph(s, `${ig}/media`), { method: 'POST', body: form })
     container = String(r.data.id || '')
     if (!r.ok || !container) return { state: 'failed', error: `Instagram nepřijal video: ${apiError(r)}`, retry: r.status === 0 || r.status >= 500 }
+    await save(container)
   }
 
   // až ~40 s čekání v tomto běhu; jinak se dokončí příště

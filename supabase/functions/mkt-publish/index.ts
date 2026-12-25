@@ -31,8 +31,12 @@ serve(async (req: Request): Promise<Response> => {
     if (!masterOn(settings)) return json({ success: false, error: 'master_off' })
     if (action === 'publish') {
       if (typeof body.post_id === 'string' && UUID.test(body.post_id)) {
-        await sb.from('mkt_posts').update({ publish_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-          .eq('id', body.post_id).eq('status', 'scheduled')
+        // čekající posune na teď; příspěvek s chybou zkusí od začátku znovu (Velín se předtím ptá)
+        const now = Date.now()
+        await sb.from('mkt_posts').update({
+          status: 'scheduled', attempts: 0, error: null,
+          publish_at: new Date(now - 10_000).toISOString(), updated_at: new Date(now).toISOString(),
+        }).eq('id', body.post_id).in('status', ['scheduled', 'failed'])
       }
       return json(await runPublish(sb, settings))
     }
