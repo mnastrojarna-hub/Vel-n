@@ -16,11 +16,24 @@ import 'sos_provider.dart';
 }
 
 /// Bikes worth checking: not the broken one, no trailer, not in
-/// maintenance, branch open.
-List<Motorcycle> sosReplacementCandidates(List<Motorcycle> all, String? currentMotoId) => [
-      for (final m in all)
-        if (m.id != currentMotoId && !m.isTrailer && m.status != 'maintenance' && m.branchIsOpen != false) m,
-    ];
+/// maintenance, branch open — and standing at the branch the customer left
+/// from (owner 2026-12-25; the server refuses a bike from another branch).
+/// The home branch is the broken bike's branch; unknown → no branch filter.
+List<Motorcycle> sosReplacementCandidates(List<Motorcycle> all, String? currentMotoId) {
+  String? homeBranch;
+  for (final m in all) {
+    if (m.id == currentMotoId) homeBranch = m.branchId;
+  }
+  return [
+    for (final m in all)
+      if (m.id != currentMotoId &&
+          !m.isTrailer &&
+          m.status != 'maintenance' &&
+          m.branchIsOpen != false &&
+          (homeBranch == null || m.branchId == homeBranch))
+        m,
+  ];
+}
 
 /// The server refused the bike: `sos_swap_bookings` RAISEs "Vybraná motorka
 /// není do konce pronájmu volná — vyberte prosím jinou." (P0001). A retry

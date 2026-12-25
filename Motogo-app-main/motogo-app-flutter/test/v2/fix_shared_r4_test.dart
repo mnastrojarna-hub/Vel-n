@@ -82,6 +82,18 @@ void main() {
       expect(sosReplacementCandidates(all, null).map((m) => m.id), ['cur', 'ok', 'ok2']);
     });
 
+    test('only bikes standing at the branch the customer left from are offered', () {
+      const all = [
+        Motorcycle(id: 'cur', model: 'Current', branchId: 'A'),
+        Motorcycle(id: 'same', model: 'Same branch', branchId: 'A'),
+        Motorcycle(id: 'other', model: 'Other branch', branchId: 'B'),
+        Motorcycle(id: 'none', model: 'No branch'),
+      ];
+      expect(sosReplacementCandidates(all, 'cur').map((m) => m.id), ['same']);
+      // unknown broken bike → no branch filter (the server still decides)
+      expect(sosReplacementCandidates(all, null).map((m) => m.id), ['cur', 'same', 'other', 'none']);
+    });
+
     test('isSosMotoTakenError: only the availability RAISE of sos_swap_bookings', () {
       expect(isSosMotoTakenError(const PostgrestException(message: _taken, code: 'P0001')), isTrue);
       expect(
