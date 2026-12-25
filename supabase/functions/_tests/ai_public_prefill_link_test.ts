@@ -55,10 +55,12 @@ Deno.test('výbava: stránka Půjčení oblečení, každý druh jednou, čas je
   assert(!('pickup_time' in r.prefill))
 })
 
-Deno.test('předplatné: tarif a úhrada v adrese, bez prefill; bez tarifu chyba', () => {
+Deno.test('předplatné: tarif a úhrada v adrese, kontakt jen v prefill; bez tarifu chyba', () => {
   const r = buildPrefillLink({ kind: 'subscription', plan: 'STANDARD', billing: 'annual', name: 'Jan' }, 'cs') as Record<string, any>
   const u = new URL(r.url)
   assertEquals([u.pathname, u.searchParams.get('tarif'), u.searchParams.get('platba')], ['/predplatne/koupit', 'standard', 'annual'])
-  assert(!('prefill' in r))
+  assertEquals(r.prefill, { kind: 'subscription', name: 'Jan' })
+  assertEquals(u.searchParams.get('ai'), '1')
+  assert(!r.url.includes('Jan'))
   assert('error' in (buildPrefillLink({ kind: 'subscription' }, 'cs') as Record<string, unknown>))
 })

@@ -95,7 +95,7 @@ async function translateToLang(fields: Record<string, string>, lang: string): Pr
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 4096,
+      max_tokens: 16000, // dlouhé články blogu se do 4096 nevešly → JSON uťatý → překlad vždy selhal
       system: buildSystemPrompt(lang, langName),
       messages: [{ role: 'user', content: userPayload }],
     }),
@@ -122,6 +122,7 @@ async function translateToLang(fields: Record<string, string>, lang: string): Pr
   }
 
   const data = await response.json()
+  if (data?.stop_reason === 'max_tokens') throw new Error(`Text je na jeden překlad moc dlouhý (${lang})`)
   const text = (data?.content?.[0]?.text || '').trim()
   // Tolerantní parsování: pokud model přidá fences nebo whitespace, stáhneme JSON blok.
   let parsed: Record<string, string>

@@ -37,7 +37,7 @@ $content = '<main id="content" class="sub-buy-page"><div class="container">' . $
     . '<noscript><p>' . subE('ui.noscript') . '</p></noscript>'
     . '</div></div></main>';
 
-$js = bankQrAssets() . cryptoPayAssets() . subAssets(['/js/subscription-auth.js', '/js/subscription-pay.js', '/js/subscription-identity.js', '/js/subscription-discount.js', '/js/subscription-company.js', '/js/subscription-buy.js'], true);
+$js = bankQrAssets() . cryptoPayAssets() . subAssets(['/js/subscription-auth.js', '/js/subscription-pay.js', '/js/subscription-identity.js', '/js/subscription-discount.js', '/js/subscription-company.js', '/js/ai-prefill.js', '/js/subscription-buy.js'], true);
 
 renderPage(subT('ui.buy_title') . ' | MotoGo24', $content . $js, '/predplatne/koupit', [
     'description' => subT('page.seo_desc', subOfferParams(subOffer())),

@@ -1,6 +1,6 @@
 /* ===== MotoGo24 — předvyplnění formuláře z AI chatu (2026-12-18) =====
    AI asistent rezervace sám NEZAKLÁDÁ: posbírá údaje a pošle odkaz /rezervace?…&ai=1 nebo
-   /pujceni-obleceni?…&ai=1. Osobní údaje do adresy nepatří — chat (js/ai-widget.js) je uloží
+   /pujceni-obleceni?…&ai=1, /predplatne/koupit?…&ai=1. Osobní údaje do adresy nepatří — chat (js/ai-widget.js) je uloží
    v prohlížeči zákazníka do localStorage['mg_ai_prefill'] = { v:1, ts, d:{ kind, … } } a tento
    soubor jimi vyplní VLASTNÍ pole formuláře. Nic nepočítá ani neodesílá: ceny, dostupnost,
    předstih i pravidla si formulář ověří sám jako při ručním zadání. Souhlasy, heslo a doklady
@@ -153,6 +153,33 @@
     if (p.code) { check('gr-voucher-on', true); text('gr-voucher', p.code); }
   }
 
-  if (d.getElementById('rezervace-app') || typeof (w.MG || {})._rezBindNav === 'function') moto();
+  // ---------- koupě předplatného (/predplatne/koupit) ----------
+  // Stránka se kreslí postupně (přihlášení → formulář) — po každém vykreslení si zavolá S.aiPrefill(el).
+  function sub() {
+    var S = w.MGSub, p = read('subscription'), codeDone = false;
+    if (!p || !S) return;
+    S.aiPrefill = function (root) {
+      function q(sel) { return root.querySelector(sel); }
+      function put(sel, v) { var el = q(sel); v = str(v); if (el && v && !el.value) { el.value = v; fire(el, 'input'); } }
+      put('input[name="name"]', p.name); put('input[name="email"]', p.email); put('input[name="phone"]', phone(p.phone));
+      put('[name="id_full_name"]', p.name); put('[name="id_phone"]', phone(p.phone));
+      put('[name="id_street"]', p.street); put('[name="id_city"]', p.city); put('[name="id_zip"]', p.zip);
+      put('[name="dob"]', p.dob);
+      var c = p.company, on = q('[name="co_on"]');
+      if (on && c && typeof c === 'object' && (c.name || c.ico) && !q('[name="co_company_name"]').value && !q('[name="co_ico"]').value) {
+        if (!on.checked) on.click();
+        put('[name="co_company_name"]', c.name); put('[name="co_ico"]', c.ico); put('[name="co_dic"]', c.dic); put('[name="co_company_address"]', c.address);
+      }
+      var dc = q('[data-dc-on]'), ap = q('[data-dc-apply]');
+      if (p.code && dc && ap && !codeDone) {
+        codeDone = true;
+        if (!dc.checked) dc.click();
+        put('[data-dc-input]', p.code); ap.click();
+      }
+    };
+  }
+
+  if (d.getElementById('sub-buy')) sub();
+  else if (d.getElementById('rezervace-app') || typeof (w.MG || {})._rezBindNav === 'function') moto();
   else gear();
 })();
