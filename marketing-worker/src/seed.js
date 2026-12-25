@@ -12,7 +12,7 @@ const DOCS = [
   ['BIBLE-1-postava.md', 'bible', 'bible-postava', 'Bible postavy — kdo je Baba Nab', 10],
   ['BIBLE-2-projev.md', 'language', 'bible-projev', 'Bible postavy — jak mluví, humor', 20],
   ['DEJ-1-svet.md', 'storyline', 'dej-svet', 'Děj — svět, obsazení, běžící vtipy', 30],
-  ['DEJ-2-rady.md', 'season', 'dej-rady', 'Děj — řady a náměty dílů', 40],
+  ['DEJ-2-rady.md', 'season', 'dej-rady', 'Děj — fáze a náměty dílů', 40],
 ]
 
 export async function seed() {

@@ -101,7 +101,9 @@ Rozhodnutí (stav po odpovědích majitele 2026-12-23):
 9. **Humor s vážnou tváří — rozhodnuto (2026-12-25):** nikdo v seriálu se vtipu nesměje,
    vtip vychází z absurdní situace (`BIBLE-2-projev.md`, „S vážnou tváří“).
 10. **Cesta — rozhodnuto (2026-12-25):** Baba jede do Evropy bez cíle, nemíří do Mezné
-    ani k MotoGo24; půjčovna nejvýš jako náhodné místo po 10. dílu (`DEJ-1-svet.md`).
+    ani k MotoGo24; půjčovna nejvýš jako náhodné místo v Evropě (`DEJ-1-svet.md`).
+11. **Oblouk seriálu — schválil majitel (2026-12-25):** představení → zápletka → vrtá mu to
+    hlavou → cesta → Evropa (hlavní kulturní šok) → usadí se (`DEJ-2-rady.md`).
 
 Účty a přístupy (zadává jen majitel, nikdy do chatu ani do repa):
 - Meta: firemní stránka na Facebooku + profesionální účet na Instagramu propojené

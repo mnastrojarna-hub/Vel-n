@@ -1,6 +1,6 @@
 # Baba Nab — dějová linka, část 1: svět, obsazení, motor epizod
 
-Návrh k doladění s majitelem (2026-12-23). Řady a náměty dílů: `DEJ-2-rady.md`.
+Návrh k doladění s majitelem (2026-12-23). Fáze a náměty dílů: `DEJ-2-rady.md`.
 Postava: `BIBLE-1-postava.md`, `BIBLE-2-projev.md`.
 
 ## Výchozí myšlenka: obrácená pomoc
@@ -22,9 +22,10 @@ ze kterého se náměty berou, je v bibli („Kladný zmatený hrdina“).
 
 Baba Evropany nechápe a **sám se rozhodne** jet je učit. **Nemá žádný cíl:** jede do Evropy
 a cestou potkává různé lidi, které učí jezdit. Autoškolu nemá; až **na konci** z toho může
-vzniknout skutečná Babova autoškola v Evropě (`DEJ-2-rady.md`, řada 4).
+vzniknout skutečná Babova autoškola v Evropě (`DEJ-2-rady.md`, fáze 6).
 Nemíří do Mezné ani k MotoGo24 a žádná adresa, poukaz ani úkol ho nikam nevedou. Každý díl = nové místo, nový člověk, nová věc, kterou nechápe.
-Proto může seriál pokračovat bez konce a díly jdou vkládat v libovolném pořadí.
+Cesta i Evropa tak můžou pokračovat bez konce. Děj má šest fází, které jdou po sobě:
+představení → zápletka → vrtá mu to hlavou → cesta → Evropa → usadí se (`DEJ-2-rady.md`).
 
 ## Obsazení
 
@@ -129,7 +130,7 @@ aby se neopakovaly.
    metoda velkolepě selže; jinak napůl.
 3. Evropané reagují realisticky. Že jsou hloupí, si myslí Baba; divák vidí, že jsou jen
    zvyklí jinak — a občas mu dá za pravdu.
-4. MotoGo24 není cíl cesty ani domovská základna. Po prvních 10 dílech smí být půjčovna
+4. MotoGo24 není cíl cesty ani domovská základna. Až v Evropě (fáze 5) smí být půjčovna
    občas jedním z míst, na která Baba náhodou narazí; nikdy ji nikdo nevychvaluje.
    **Prvních zhruba 10 dílů je úplně bez reklamy** (majitel 2026-12-23): žádná
    značka, zmínka ani závěrečné logo MotoGo24 — nejdřív se má chytit publikum. Všechna

@@ -28,7 +28,7 @@ díle stejný — to je hlavní pojistka konzistence.
 | # | Předloha | Obsah | Stav |
 |---|---|---|---|
 | 1 | Bible postavy | kdo je Baba, jak mluví, pravidla humoru | hotovo (`BIBLE-*`) |
-| 2 | Dějová linka | řady, obsazení, náměty | návrh (`DEJ-*`) |
+| 2 | Dějová linka | fáze, obsazení, náměty | návrh (`DEJ-*`) |
 | 3 | Kánon | co se stalo, kde rodina je, počet ovcí, žáci, použité hlášky | roste po každém díle |
 | 4 | **Vizuální bible** | styl kresby jedním pevným odstavcem, paleta (konkrétní barvy), linka a stínování, světlo, pravidla kamery, pozadí, co v obraze nesmí být (text, loga), vzhled titulků, úvodní a závěrečná značka, poměr stran | vznikne z výchozího obrázku |
 | 5 | **Karty postav** | u každé postavy sada obrázků + pevný popis (stejná slova v každém zadání) | vzniknou z výchozího obrázku |

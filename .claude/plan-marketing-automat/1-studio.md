@@ -15,7 +15,7 @@ mantinely humoru, jména) jsou na konci `marketing-worker/seed/docs/DEJ-1-svet.m
 |---|---|---|
 | **Bible** | povahy, způsob mluvy, co postava nikdy neudělá, vizuální styl, zakázaná témata | jen majitel |
 | **Kánon** | co se už stalo, kde na cestě je, běžící vtipy, vztahy | zapisuje se po každém zveřejněném díle |
-| **Oblouk řady** | 10–12 dílů: cesta → hranice → první setkání s Českem → MotoGo24 | schvaluje majitel |
+| **Oblouk řady** | fáze: představení → zápletka → vrtá mu to hlavou → cesta → Evropa → usadí se | schvaluje majitel |
 | **Karty postav a míst** | referenční obrázky ze všech stran, výrazy, stálá prostředí | vzniknou jednou, pak se jen přikládají |
 
 Každý nový díl prochází kontrolou návaznosti proti kánonu a bibli (samostatný krok,

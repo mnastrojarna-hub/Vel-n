@@ -16,7 +16,7 @@ export async function ideas(job, settings) {
   const hint = String(job.payload?.hint || '').trim()
   const r = await askJson({
     model: studio.model_writer, effort: 'high', system: buildSystem(ctx, studio), schema: IDEAS_SCHEMA,
-    user: `${buildHistory(ctx)}\n\nNavrhni ${count} námětů na další díly, které navazují na děj a neopakují to, co už bylo. U každého: krátký název, jednu větu o čem díl je (logline) a zadání pro scénář (seed) — pointa a hlavní vtip ve dvou až třech větách.${hint ? `\n\nPřání majitele: ${hint}` : ''}`,
+    user: `${buildHistory(ctx)}\n\nNavrhni ${count} námětů na další díly, které navazují na děj a neopakují to, co už bylo. Podle dosavadních dílů nejdřív urči, ve které fázi děje (viz předloha s fázemi) seriál právě je; náměty ber z ní, žádnou fázi nepřeskakuj a z pozdějších nic neprozrazuj. U každého: krátký název, jednu větu o čem díl je (logline) a zadání pro scénář (seed) — pointa a hlavní vtip ve dvou až třech větách.${hint ? `\n\nPřání majitele: ${hint}` : ''}`,
   })
   const rows = (r.data.ideas || []).slice(0, count).map((i) => ({
     series_id: series.id, status: 'idea', title: String(i.title).slice(0, 200), logline: String(i.logline).slice(0, 500),
@@ -36,7 +36,7 @@ async function writeScript(job, settings, redo) {
   const ctx = await loadContext(ep.series_id)
   const system = buildSystem(ctx, studio)
   const history = buildHistory({ ...ctx, episodes: ctx.episodes.filter((e) => e.number !== ep.number) })
-  const task = `Díl číslo ${ep.number}. ${brandRule(ep)}\nZadání: ${ep.seed || ep.logline || 'vymysli díl, který přirozeně navazuje na děj'}`
+  const task = `Díl číslo ${ep.number}. ${brandRule(ep)}\nZadání: ${ep.seed || ep.logline || 'vymysli díl, který přirozeně navazuje na děj'}\nDrž se fáze děje, ve které seriál podle dosavadních dílů je; má-li zadání majitele jiný směr, platí zadání.`
   let usd = 0
 
   let ask = `${history}\n\n${task}\n\nNapiš scénář dílu. Kromě záběrů připrav popisky k příspěvku (Instagram, Facebook, název a popis pro YouTube — česky, bez přehnaných hashtagů) a do „canon“ zapiš, co nového od tohoto dílu v seriálu platí (fakta, události, nové běžící vtipy).`
@@ -50,7 +50,7 @@ async function writeScript(job, settings, redo) {
   const check = async (s) => {
     const r = await askJson({
       model: studio.model_checker, effort: 'medium', system, schema: CHECK_SCHEMA, maxTokens: 16000,
-      user: `${history}\n\n${task}\n\nZkontroluj tento scénář jako dramaturg, který hlídá předlohy: mluví postavy tak, jak mají? Neodporuje něco tomu, co se už stalo? Drží délka záběrů a celého dílu? Mluví v každém záběru nejvýš jedna postava? Odpovídají klíče postav obsazení? Je dodrženo pravidlo o značce a hranice humoru? Funguje pointa? Hrají všichni s vážnou tváří — nesměje se někdo vtipu, nevysvětluje ho a neplyne humor jen z hlášky místo ze situace?\n„block“ dej jen výhradě, kvůli které by díl neměl jít do výroby; ostatní jsou „warn“. „shot“ je pořadí záběru od 1, nebo 0 pro celý díl.\n\nScénář:\n${JSON.stringify(s)}`,
+      user: `${history}\n\n${task}\n\nZkontroluj tento scénář jako dramaturg, který hlídá předlohy: mluví postavy tak, jak mají? Neodporuje něco tomu, co se už stalo? Nepředbíhá díl fázi děje (pokud o to majitel v zadání nežádá)? Drží délka záběrů a celého dílu? Mluví v každém záběru nejvýš jedna postava? Odpovídají klíče postav obsazení? Je dodrženo pravidlo o značce a hranice humoru? Funguje pointa? Hrají všichni s vážnou tváří — nesměje se někdo vtipu, nevysvětluje ho a neplyne humor jen z hlášky místo ze situace?\n„block“ dej jen výhradě, kvůli které by díl neměl jít do výroby; ostatní jsou „warn“. „shot“ je pořadí záběru od 1, nebo 0 pro celý díl.\n\nScénář:\n${JSON.stringify(s)}`,
     })
     usd += r.usd
     return r.data
