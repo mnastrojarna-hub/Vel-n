@@ -22,16 +22,17 @@ export async function rewriteShots(studio, shots, comments) {
   if (!shots.length) return 0
   const r = await askJson({
     model: studio.model_writer, effort: 'medium', maxTokens: 16000,
-    system: `Upravuješ zadání záběrů animovaného seriálu podle komentáře majitele. „image_prompt“ je anglický popis prvního okamžiku záběru (nehybný obrázek: kdo kde je, postoj, velikost záběru, místo, světlo), „prompt“ anglické zadání pohybu pro video (navazuje na ten obrázek). Postavy a rekvizity se označují @klíč. „line“ je česká replika do titulku (prázdná = beze slov), „say“ tatáž replika přepsaná foneticky česky pro hlasovou syntézu. Změň jen to, co komentář žádá, ale drž všechna pole ve shodě. V obraze nechtěj žádný text.`,
+    system: `Upravuješ zadání záběrů animovaného seriálu podle komentáře majitele. „image_prompt“ je anglický popis prvního okamžiku záběru (nehybný obrázek: kdo kde je, postoj, velikost záběru, místo, světlo), „prompt“ anglické zadání pohybu pro video (navazuje na ten obrázek). Postavy a rekvizity se označují @klíč. „line“ je česká replika do titulku (prázdná = beze slov), „say“ tatáž replika přepsaná foneticky česky pro hlasovou syntézu. Změň jen to, co komentář žádá, ale drž všechna pole ve shodě. V obraze nechtěj žádný text. „image_edit“: když jde přání splnit úpravou současného obrázku (změna detailu, pózy, předmětu, výrazu — kompozice, kamera a místo zůstávají), napiš anglicky krátký pokyn, co přesně se má na obrázku změnit a že všechno ostatní zůstává; když přání chce jiný záběr, kompozici nebo místo, nebo se obrázku netýká, nech prázdné.`,
     user: `Záběry k úpravě (u každého je komentář majitele v „comment“):\n${JSON.stringify(shots.map((s) => ({ idx: s.idx, comment: comments(s), image_prompt: s.image_prompt || '', prompt: s.prompt, line: s.dialogue?.[0]?.text || '', say: s.dialogue?.[0]?.say || '', action: s.action })))}`,
     schema: { type: 'object', additionalProperties: false, required: ['shots'], properties: { shots: { type: 'array', items: {
-      type: 'object', additionalProperties: false, required: ['idx', 'image_prompt', 'prompt', 'line', 'say'],
-      properties: { idx: { type: 'integer' }, image_prompt: { type: 'string' }, prompt: { type: 'string' }, line: { type: 'string' }, say: { type: 'string' } } } } } },
+      type: 'object', additionalProperties: false, required: ['idx', 'image_prompt', 'image_edit', 'prompt', 'line', 'say'],
+      properties: { idx: { type: 'integer' }, image_prompt: { type: 'string' }, image_edit: { type: 'string' }, prompt: { type: 'string' }, line: { type: 'string' }, say: { type: 'string' } } } } } },
   })
   for (const x of r.data.shots || []) {
     const s = shots.find((q) => q.idx === x.idx)
     if (!s) continue
     s.prompt = x.prompt || s.prompt
+    s.image_edit = String(x.image_edit || '').trim()   // jen pro tento běh: obrázek se upraví místo nového kreslení
     s.dialogue = x.line?.trim() ? [{ speaker: s.dialogue?.[0]?.speaker || 'vypravec', text: x.line.trim(), say: x.say?.trim() || '' }] : []
     const patch = { prompt: s.prompt, dialogue: s.dialogue }
     if (s.image_prompt !== undefined) { s.image_prompt = x.image_prompt || s.image_prompt; patch.image_prompt = s.image_prompt }

@@ -78,8 +78,9 @@ export default function MktShots({ shots, stage, notes, setNotes, onSaved }) {
 /** Výsledek nezávislé kontroly obrázku proti scénáři (dělá ji pracovník před tím, než obrázek uvidí majitel). */
 function ImageCheck({ c }) {
   if (c.skipped) return <div className="text-xs mt-1" style={{ color: '#92400e' }}>Kontrola neproběhla: {c.skipped}</div>
+  const by = c.by === 'openai' ? ' · kreslil GPT' : ''
   const tries = c.tries > 1 ? c.ok ? ` · ${c.tries}. pokus` : ` · nejlepší z ${c.tries} pokusů` : ''
   return c.ok
-    ? <div className="text-xs mt-1" style={{ color: '#15803d' }}>✓ Kontrola: odpovídá scénáři ({c.score}/10){tries}</div>
-    : <div className="text-xs mt-1" style={{ color: '#b91c1c' }}>⚠ Kontrola: nesedí ({c.score}/10){tries} — {(c.problems || []).join(' · ')}</div>
+    ? <div className="text-xs mt-1" style={{ color: '#15803d' }}>✓ Kontrola: odpovídá scénáři ({c.score}/10){tries}{by}</div>
+    : <div className="text-xs mt-1" style={{ color: '#b91c1c' }}>⚠ Kontrola: nesedí ({c.score}/10){tries}{by} — {(c.problems || []).join(' · ')}</div>
 }

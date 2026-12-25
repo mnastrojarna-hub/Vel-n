@@ -16,9 +16,10 @@ const NUMS = [
   ['monthly_budget_czk', 'Rozpočet na výrobu videí měsíčně (Kč)', 0, 1000000], ['brand_free_episodes', 'Prvních dílů bez zmínky o MotoGo24', 0, 1000],
   ['target_seconds', 'Délka nového dílu (s) — u dílu jde změnit', 15, 90],
   ['image_max_attempts', 'Nejvíc pokusů na jeden obrázek (kontrola ho vrací, dokud nesedí)', 1, 8],
+  ['image_kling_attempts', 'Kolik prvních pokusů kreslí Kling — další kreslí GPT, je-li uložen klíč OpenAI (0 = vše GPT)', 0, 8],
   ['clip_audio_volume', 'Ruchy z videa pod hlasem (0 = vypnout, 1 = naplno)', 0, 1],
 ]
-const DEF = { clip_audio_volume: 0.35, target_seconds: 30, image_max_attempts: 4 }
+const DEF = { clip_audio_volume: 0.35, target_seconds: 30, image_max_attempts: 4, image_kling_attempts: 2 }
 const SAY = 'MotoGo24 = motogou dvacet čtyři\nMotoGo = motogou'
 
 export default function MktStudioForm({ ctx }) {

@@ -4,6 +4,7 @@ export const env = (k) => (process.env[k] || '').trim()
 export const SECRET_NAMES = [
   'ANTHROPIC_API_KEY',        // Claude: scénáře, kontrola, vyhodnocení kampaní
   'KLING_API_KEY',            // Kling AI: video
+  'OPENAI_API_KEY',           // OpenAI: druhý kreslíř obrázků scén (nepovinné)
   'ELEVENLABS_API_KEY',       // ElevenLabs: hlas
   'GOOGLE_ADS_SA_JSON',       // Google Ads: klíč servisního účtu (celý JSON) — doporučená cesta
   'GOOGLE_ADS_CLIENT_ID',     // Google Ads: druhá cesta (OAuth) — tři hodnoty

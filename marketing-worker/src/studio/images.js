@@ -11,8 +11,9 @@ import path from 'node:path'
 import { sb, must, upload, publicUrl, sleep } from '../db.js'
 import { UserError } from '../env.js'
 import { submitImage, pollTasks } from './kling.js'
-import { buildImagePrompt, buildPlatePrompt, shotRefs } from './shotPrompt.js'
-import { direct, checkShot, checkPlate } from './imageCheck.js'
+import { buildImagePrompt, buildEditPrompt, buildPlatePrompt, shotRefs } from './shotPrompt.js'
+import { direct, checkShot, checkPlate, stored } from './imageCheck.js'
+import { drawOpenai, hasOpenai } from './openaiImage.js'
 import { updShot, addCost, money, checkBudget, rewriteShots } from './common.js'
 
 const run = promisify(execFile)
@@ -53,38 +54,68 @@ export async function images(job, settings) {
   const deadline = Date.now() + WAIT_MS
   const wait = poller(studio, deadline)
 
-  /** Jeden obrázek: nakreslit → zkontrolovat → podle výhrad upravit zadání → znovu. Vrací nejlepší pokus. */
-  async function make({ name, brief, compose, review, resume = null, onTask = null, limit = max }) {
-    let best = null, scene = true, last = 'obrázek se nepodařilo vyrobit', spent = 0, n = 0
-    const history = []   // výhrady předchozích pokusů — kontrolor podle nich pozná, co generátor nezvládá
+  const klingFirst = Math.max(0, Math.round(Number(studio.image_kling_attempts ?? 2)))
+  let second = hasOpenai() && studio.image_second_engine !== 'off'   // druhý kreslíř (OpenAI) nastupuje po pokusech Klingu
+
+  /**
+   * Jeden obrázek: nakreslit → zkontrolovat → opravit → znovu. Oprava = úprava nejlepšího dosavadního pokusu
+   * (když kontrola řekne, že stačí změnit detail), jinak nový obrázek podle opraveného zadání.
+   * start = { best, history } navazuje na předchozí kolo. Vrací nejlepší pokus.
+   */
+  async function make({ name, brief, compose, review, resume = null, onTask = null, limit = max, start = null, engines = true }) {
+    let best = start?.best || null, scene = true, last = 'obrázek se nepodařilo vyrobit', spent = 0, n = 0
+    if (best?.check.ok) return { ...best, tries: 0, spent }   // nové posouzení obrázek uznalo — není co kreslit
+    const history = [...(start?.history || [])]   // výhrady předchozích pokusů — kontrolor podle nich pozná, co kreslíř nezvládá
+    const tried = new Set()                       // úpravu téhož obrázku zkouší každý kreslíř jen jednou
     while (n < limit && Date.now() < deadline) {
       n++
-      const { prompt, refs } = compose(brief, scene)
-      const id = (n === 1 && resume) || await submitImage({ prompt, refs, tag: `${ep.id.slice(0, 8)}-${name}-${Date.now()}` }, studio)
-      if (onTask) await onTask(id)
-      const r = await wait(id)
-      if (r.state !== 'done') { last = r.message || last; continue }
-      const file = await fetch(r.url)
-      if (!file.ok) { last = 'obrázek se nepodařilo stáhnout'; continue }
-      const pic = await toJpeg(Buffer.from(await file.arrayBuffer()), file.headers.get('content-type') || '')
+      const engine = engines && second && n + (start?.done || 0) > klingFirst ? 'openai' : 'kling'   // pokusy minulého kola se počítají
+      const c = best?.check
+      const edit = best && c && !c.ok && c.next === 'edit' && c.edit && !tried.has(`${best.path}|${engine}`) ? { path: best.path, text: c.edit } : null
+      if (edit) tried.add(`${edit.path}|${engine}`)
+      const { prompt, refs } = compose(brief, scene, edit)
+      let raw
+      if (engine === 'openai') {
+        try {
+          const r = await drawOpenai({ prompt, studio, refs: await Promise.all(refs.map(async (x) => ({ id: x.id, ...(await stored(x.path, x.id === 'prev' ? 2048 : 1280)) }))) })
+          raw = { body: r.body, type: 'image/jpeg' }
+          spent += r.usd * rate
+        } catch (e) {
+          last = e.message
+          if (e instanceof UserError) { second = false; n--; console.log(`  druhý kreslíř (OpenAI) je pro tento běh vypnutý: ${e.message}`) }
+          continue
+        }
+      } else {
+        const id = (n === 1 && resume) || await submitImage({ prompt, refs, tag: `${ep.id.slice(0, 8)}-${name}-${Date.now()}` }, studio)
+        if (onTask) await onTask(id)
+        const r = await wait(id)
+        if (r.state !== 'done') { last = r.message || last; continue }
+        const file = await fetch(r.url)
+        if (!file.ok) { last = 'obrázek se nepodařilo stáhnout'; continue }
+        raw = { body: Buffer.from(await file.arrayBuffer()), type: file.headers.get('content-type') || '' }
+        spent += (r.units || 16 + 0.8 * refs.length) * unit * rate
+      }
+      const pic = await toJpeg(raw.body, raw.type)
       const saved = await upload(`${dir}/${name}-${Date.now()}.${pic.ext}`, pic.body, pic.type)
-      spent += (r.units || 16 + 0.8 * refs.length) * unit * rate
       let check = { ok: true, score: null, problems: [] }
+      const how = `${engine === 'openai' ? 'GPT' : 'Kling'}${edit ? ', úprava' : ''}`
       if (review) {
         try { check = await review(pic.body, brief, history, limit); spent += check.usd * rate } catch (e) { check = { ok: true, score: null, problems: [], skipped: String(e.message).slice(0, 200) } }
-        console.log(`  ${name} pokus ${n}: ${check.skipped ? `kontrola neproběhla (${check.skipped})` : `${check.ok ? 'sedí' : 'nesedí'} ${check.score}/10${check.problems.length ? ` — ${check.problems.join(' | ')}` : ''}`}`)
+        console.log(`  ${name} pokus ${n} (${how}): ${check.skipped ? `kontrola neproběhla (${check.skipped})` : `${check.ok ? 'sedí' : 'nesedí'} ${check.score}/10${check.problems.length ? ` — ${check.problems.join(' | ')}` : ''}${!check.ok && check.next === 'edit' ? ` → úprava: ${check.edit}` : ''}`}`)
       }
-      const cand = { path: saved, brief, check, n }
-      if (check.ok || !best || (check.score ?? 0) > (best.check.score ?? 0)) best = cand
+      if (check.ok || !best || (check.score ?? 0) > (best.check.score ?? 0)) best = { path: saved, brief, check, n, engine }
       if (check.ok) break
-      history.push({ score: check.score, problems: check.problems })
+      history.push({ score: check.score, problems: check.problems, mode: edit ? 'edit' : 'new', engine })
       brief = check.image_prompt || brief
       scene = check.use_scene
     }
     cost += spent
+    if (best && best.n === 0 && best.check.score < 0) best = null   // obrázek, který majitel vrátil, se nikdy neponechá
     return best ? { ...best, tries: n, spent } : { error: last, spent }
   }
-  const verdict = (r) => checking && ({ ok: r.check.ok, score: r.check.score, problems: r.check.problems, tries: r.tries, kept: r.n, of: max, ...(r.check.skipped ? { skipped: r.check.skipped } : {}), at: new Date().toISOString() })
+  // u obrázku, který neprošel, zůstává i návod na další kolo (úprava / nové zadání) — příští kreslení na něj naváže
+  const verdict = (r) => checking && ({ ok: r.check.ok, score: r.check.score, problems: r.check.problems, tries: r.tries, kept: r.n, of: max, by: r.engine,
+    ...(r.check.ok ? {} : { next: r.check.next, edit: r.check.edit, next_prompt: r.check.image_prompt }), ...(r.check.skipped ? { skipped: r.check.skipped } : {}), at: new Date().toISOString() })
 
   const failed = []
   let doubtful = 0
@@ -93,23 +124,49 @@ export async function images(job, settings) {
     const placeOf = (s) => art?.places.find((p) => p.shots.includes(s.idx)) || null
     await Promise.all((art?.places || []).filter((p) => !art.plates[p.id] && todo.some((s) => placeOf(s) === p)).map(async (p) => {
       const loc = Object.values(assets).filter((a) => a.kind === 'location' && a.images?.length && todo.some((s) => placeOf(s) === p && s.location_key === a.key)).slice(0, 2)
-      const r = await make({ name: `place-${p.id}`, brief: p.description, limit: Math.min(max, 2),
-        compose: (brief) => ({ prompt: buildPlatePrompt(brief, series), refs: loc.map((a) => ({ id: a.key, url: publicUrl(a.images[0].path) })) }),
+      const r = await make({ name: `place-${p.id}`, brief: p.description, limit: Math.min(max, 2), engines: false,
+        compose: (brief) => ({ prompt: buildPlatePrompt(brief, series), refs: loc.map((a) => ({ id: a.key, path: a.images[0].path, url: publicUrl(a.images[0].path) })) }),
         review: checking && ((body, brief) => checkPlate({ studio, description: brief, body })) })
       if (!r.error) art.plates[p.id] = r.path   // bez obrázku místa se záběry kreslí jen podle popisu
     }))
     await saveArt()
 
-    // 2) záběry
+    // 2) záběry. Vrácený obrázek se nekreslí od nuly: naváže se na to, co o něm řekl majitel nebo minulá kontrola.
+    const resumeFrom = (s) => {
+      if (!s.image_path || s.image_status !== 'redo') return null
+      const c = s.meta?.image_check, by = c?.by || 'kling'
+      if (notes.get(s.idx)) {   // přání majitele: jde-li splnit úpravou, upraví se současný obrázek; ten se ale nikdy neponechá
+        const check = { ok: false, score: -1, problems: [`Přání majitele: ${notes.get(s.idx)}`], next: s.image_edit ? 'edit' : 'redraw', edit: s.image_edit || '' }
+        return { best: { path: s.image_path, brief: s.image_prompt, check, n: 0, engine: by }, history: [{ score: -1, problems: check.problems, mode: 'new', engine: by }] }
+      }
+      if (!c || c.ok !== false) return null
+      const check = { ok: false, score: c.score ?? 0, problems: c.problems || [], next: c.next === 'edit' && c.edit ? 'edit' : 'redraw', edit: c.edit || '' }
+      return { done: Number(c.tries) || 0, brief: c.next_prompt || s.image_prompt, best: { path: s.image_path, brief: s.image_prompt, check, n: 0, engine: by }, history: [{ score: check.score, problems: check.problems, mode: 'new', engine: by }] }
+    }
     await Promise.all(todo.map(async (s) => {
       const place = placeOf(s), plate = place ? art.plates[place.id] : null
+      const start = resumeFrom(s)
+      if (start && checking && !notes.get(s.idx) && !s.meta.image_check.next) {
+        // starší výsledek kontroly nemá návod na další kolo → současný obrázek se nejdřív posoudí znovu
+        try {
+          const f = await fetch(publicUrl(s.image_path))
+          if (f.ok) {
+            const chk = await checkShot({ studio, shot: s, brief: s.image_prompt || s.prompt, place, plate, assets, body: Buffer.from(await f.arrayBuffer()) })
+            cost += chk.usd * rate
+            console.log(`  image-${s.idx} nové posouzení současného obrázku: ${chk.ok ? 'sedí' : 'nesedí'} ${chk.score}/10${chk.problems.length ? ` — ${chk.problems.join(' | ')}` : ''}${!chk.ok && chk.next === 'edit' ? ` → úprava: ${chk.edit}` : ''}`)
+            Object.assign(start, { brief: chk.image_prompt || start.brief, history: chk.ok ? [] : [{ score: chk.score, problems: chk.problems, mode: 'new', engine: start.best.engine }] })
+            start.best.check = chk
+          }
+        } catch (e) { console.log(`  image-${s.idx}: nové posouzení se nepovedlo (${e.message})`) }
+      }
       const r = await make({
-        name: `image-${s.idx}`, brief: s.image_prompt || s.prompt,
+        name: `image-${s.idx}`, brief: start?.brief || s.image_prompt || s.prompt, start,
         resume: s.image_status === 'generating' && s.image_task_id ? s.image_task_id : null,   // přerušený pokus se neplatí znovu
         onTask: (id) => updShot(s.id, { image_status: 'generating', image_task_id: id, image_error: null }),
-        compose: (brief, scene) => {
-          const refs = shotRefs(s, assets).map((x) => ({ id: x.id, url: publicUrl(x.path) }))
-          if (plate && scene) refs.push({ id: 'scene', url: publicUrl(plate) })
+        compose: (brief, scene, edit) => {
+          const refs = shotRefs(s, assets).map((x) => ({ id: x.id, path: x.path, url: publicUrl(x.path) }))
+          if (edit) return { prompt: buildEditPrompt({ ...s, image_prompt: brief }, assets, series, edit.text), refs: [{ id: 'prev', path: edit.path, url: publicUrl(edit.path) }, ...refs.slice(0, 5)] }
+          if (plate && scene) refs.push({ id: 'scene', path: plate, url: publicUrl(plate) })
           return { prompt: buildImagePrompt({ ...s, image_prompt: brief }, assets, series, !!(plate && scene)), refs }
         },
         review: checking && ((body, brief, history, max) => checkShot({ studio, shot: s, brief, place, plate, assets, note: notes.get(s.idx), body, history, max })),

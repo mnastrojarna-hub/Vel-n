@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildShotPrompt, buildImagePrompt, buildPlatePrompt, shotRefs } from '../src/studio/shotPrompt.js'
+import { buildShotPrompt, buildImagePrompt, buildPlatePrompt, buildEditPrompt, shotRefs } from '../src/studio/shotPrompt.js'
 
 const assets = {
   baba: { key: 'baba', prompt: 'Baba: headwrap, no goggles, one screwdriver.', images: [{ path: 'reference/a.png' }, { path: 'reference/b.png', primary: true }] },
@@ -41,4 +41,15 @@ test('video ze schváleného obrázku začíná přesně jím', () => {
   const s = { prompt: '@baba runs', characters: ['baba'], location_key: '' }
   assert.match(buildShotPrompt(s, assets, series, true), /^@start is the approved opening frame/)
   assert.doesNotMatch(buildShotPrompt(s, assets, series), /@start/)
+})
+
+test('úprava obrázku: mění se jen zadaná věc, současný obrázek je @prev', async () => {
+  const { openaiPrompt, openaiUsd } = await import('../src/studio/openaiImage.js')
+  const a = { baba: { key: 'baba', prompt: 'Thin man.', images: [{ path: 'b.png' }] } }
+  const p = buildEditPrompt({ characters: ['baba'], image_prompt: '@baba squats by the wheel' }, a, { style_prompt: 'Stylized 3D.' }, 'Put his palm on the tyre.')
+  assert.match(p, /@prev is the current picture[\s\S]*change only this:\n\nPut his palm on the tyre\.[\s\S]*@baba squats by the wheel[\s\S]*Stylized 3D\./)
+  assert.equal(openaiPrompt('x', []), 'x')
+  assert.match(openaiPrompt('@prev stays', [{ id: 'prev' }, { id: 'baba' }]), /^Input images, in this order: image 1 is @prev; image 2 is @baba\..*\n\n@prev stays$/)
+  // 200 tokenů textu, 4000 tokenů obrázků na vstupu, 2060 na výstupu
+  assert.equal(openaiUsd({ input_tokens: 4200, input_tokens_details: { image_tokens: 4000, text_tokens: 200 }, output_tokens: 2060 }).toFixed(4), '0.0948')
 })

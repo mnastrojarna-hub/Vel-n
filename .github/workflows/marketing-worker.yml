@@ -16,6 +16,7 @@ name: Marketing — pracovník (videa, kampaně, měření)
 #   SUPABASE_SERVICE_ROLE_KEY  (už existuje)   přístup pracovníka do databáze a úložiště
 #   ANTHROPIC_API_KEY          (už existuje)   Claude — scénáře, kontrola, vyhodnocení kampaní
 #   KLING_API_KEY                              Kling AI — obrázky scén a video
+#   OPENAI_API_KEY             (nepovinné)     OpenAI — druhý kreslíř obrázků scén (GPT Image), když Kling nestačí
 #   ELEVENLABS_API_KEY                         ElevenLabs — hlas
 #   GOOGLE_ADS_SA_JSON                         Google Ads — celý JSON klíče servisního účtu (doporučeno), NEBO
 #   GOOGLE_ADS_CLIENT_ID + GOOGLE_ADS_CLIENT_SECRET + GOOGLE_ADS_REFRESH_TOKEN   (druhá cesta přes OAuth)
@@ -31,6 +32,10 @@ on:
         default: 'false'
       report:
         description: 'Jen vypsat díl do protokolu (číslo dílu nebo „last“) — k ladění, nic nevyrábí'
+        required: false
+        default: ''
+      redo:
+        description: 'Znovu nakreslit obrázky dílu: „číslo dílu“ (ty, které neprošly kontrolou) nebo „číslo:3,5“ (vybrané)'
         required: false
         default: ''
   schedule:
@@ -52,6 +57,7 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       KLING_API_KEY: ${{ secrets.KLING_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
       GOOGLE_ADS_SA_JSON: ${{ secrets.GOOGLE_ADS_SA_JSON }}
       GOOGLE_ADS_CLIENT_ID: ${{ secrets.GOOGLE_ADS_CLIENT_ID }}
@@ -64,6 +70,7 @@ jobs:
         env:
           CHECK_ONLY: ${{ github.event.inputs.check }}
           REPORT: ${{ github.event.inputs.report }}
+          REDO: ${{ github.event.inputs.redo }}
         run: |
           set -u
           echo "run=false" >> "$GITHUB_OUTPUT"; echo "video=false" >> "$GITHUB_OUTPUT"
@@ -77,14 +84,15 @@ jobs:
           esac
           # které přístupy jsou uložené (jen ano / ne) → Velín → Marketing → Nastavení
           has() { if [ -n "${1:-}" ]; then echo true; else echo false; fi; }
-          status=$(printf '{"key":"worker_status","value":{"at":"%s","run":"gha-%s","secrets":{"ANTHROPIC_API_KEY":%s,"KLING_API_KEY":%s,"ELEVENLABS_API_KEY":%s,"GOOGLE_ADS_SA_JSON":%s,"GOOGLE_ADS_CLIENT_ID":%s,"GOOGLE_ADS_CLIENT_SECRET":%s,"GOOGLE_ADS_REFRESH_TOKEN":%s,"SKLIK_API_KEY":%s}}}' \
-            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" "$(has "${ANTHROPIC_API_KEY:-}")" "$(has "${KLING_API_KEY:-}")" "$(has "${ELEVENLABS_API_KEY:-}")" \
+          status=$(printf '{"key":"worker_status","value":{"at":"%s","run":"gha-%s","secrets":{"ANTHROPIC_API_KEY":%s,"KLING_API_KEY":%s,"OPENAI_API_KEY":%s,"ELEVENLABS_API_KEY":%s,"GOOGLE_ADS_SA_JSON":%s,"GOOGLE_ADS_CLIENT_ID":%s,"GOOGLE_ADS_CLIENT_SECRET":%s,"GOOGLE_ADS_REFRESH_TOKEN":%s,"SKLIK_API_KEY":%s}}}' \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" "$(has "${ANTHROPIC_API_KEY:-}")" "$(has "${KLING_API_KEY:-}")" "$(has "${OPENAI_API_KEY:-}")" "$(has "${ELEVENLABS_API_KEY:-}")" \
             "$(has "${GOOGLE_ADS_SA_JSON:-}")" "$(has "${GOOGLE_ADS_CLIENT_ID:-}")" "$(has "${GOOGLE_ADS_CLIENT_SECRET:-}")" "$(has "${GOOGLE_ADS_REFRESH_TOKEN:-}")" "$(has "${SKLIK_API_KEY:-}")")
           api -X POST -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates,return=minimal" \
             "$SUPABASE_URL/rest/v1/mkt_settings?on_conflict=key" -d "$status" >/dev/null || true
           if [ "${CHECK_ONLY:-}" = "true" ]; then echo "Jen kontrola přístupů — hotovo."; exit 0; fi
           only=""   # při vypnutém Marketingu smí jen příprava: výchozí předlohy (seed) a hledání hlasu (voice)
           if ! echo "$master" | grep -q '"enabled" *: *true'; then only="&kind=in.(seed,voice)"; echo "Hlavní vypínač Marketingu je vypnutý — smí jen příprava (předlohy, hlas)."; fi
+          if [ -n "${REDO:-}" ] && [ -z "$only" ]; then echo "Obrázky dílu se vrátí ke kreslení."; echo "run=true" >> "$GITHUB_OUTPUT"; echo "video=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           queued=$(api "$SUPABASE_URL/rest/v1/mkt_jobs?status=eq.queued&select=kind&limit=50$only" || echo '[]')
           if [ "$queued" = "[]" ] || [ -z "$queued" ]; then echo "Fronta je prázdná — končím."; exit 0; fi
           echo "run=true" >> "$GITHUB_OUTPUT"
@@ -109,8 +117,11 @@ jobs:
       - name: Pracovník
         if: steps.gate.outputs.run == 'true'
         working-directory: marketing-worker
+        env:
+          REDO: ${{ github.event.inputs.redo }}
         run: |
           npm ci --omit=dev --no-audit --no-fund
+          if [ -n "${REDO:-}" ]; then node src/redo.js "$REDO"; fi
           node src/main.js
 
       - name: Výpis dílu (ladění)

@@ -49,6 +49,19 @@ export function buildImagePrompt(shot, assets, series, withScene = false) {
   ].filter(Boolean).join('\n\n')
 }
 
+/** Oprava hotového obrázku: přiložen je jako @prev, mění se jen to, co je v „change“. */
+export function buildEditPrompt(shot, assets, series, change) {
+  const d = describe(shot, assets, shot.image_prompt || shot.prompt)
+  return [
+    'Corrected version of one existing picture, vertical 9:16. @prev is the current picture. Keep its camera position, framing, place, light, colours, characters, outfits and everything else exactly as it is, and change only this:',
+    change,
+    `For orientation, the picture is meant to show: ${d.text}`,
+    ...d.notes,
+    'The result must be physically plausible: people and objects rest on what supports them, nothing floats or passes through anything, every vehicle is complete. One single picture, no collage, no text.',
+    styleOf(series),
+  ].filter(Boolean).join('\n\n')
+}
+
 /** Video. fromImage = přiložen je schválený obrázek jako první snímek (@start). */
 export function buildShotPrompt(shot, assets, series, fromImage = false) {
   const d = describe(shot, assets, shot.prompt)
