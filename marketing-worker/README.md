@@ -6,7 +6,7 @@ příspěvky na Instagram / Facebook / YouTube, správce kampaní (Google Ads, S
 | Část | Kde | Co dělá |
 |---|---|---|
 | Obrazovky | `velin/src/pages/Marketing.jsx`, `pages/marketing/` | schvalování, plánování, nastavení |
-| Databáze | `supabase/migrations/20261226a–k_mkt_*` | tabulky `mkt_*`, RPC, plánovač `mkt-tick` (každých 5 min) |
+| Databáze | `supabase/migrations/20261226a–m_mkt_*` | tabulky `mkt_*`, RPC, plánovač `mkt-tick` (každých 5 min) |
 | Edge funkce | `supabase/functions/mkt-admin`, `mkt-publish` | stav přístupů, probuzení pracovníka, zveřejňování, statistiky |
 | Pracovník | tato složka + `.github/workflows/marketing-worker.yml` | Claude, Kling, ElevenLabs, ffmpeg, Google Ads, Sklik, počasí |
 
@@ -46,7 +46,9 @@ Předlohy: hlas jednotlivých postav.
 5. Kampaně nechat ve stínovém režimu (jen návrhy), dokud návrhy nedávají smysl; teprve pak povolit zápis.
 
 ## Obrázky, hlas a výslovnost
-- `images.js`: jeden obrázek na záběr (jeho první okamžik) z `image_prompt` a vzorů postav; další záběry ze stejného místa dostanou hotový obrázek jako vzor `@scene`. Video pak začíná přesně schváleným obrázkem (`first_frame`).
+- `images.js`: jeden obrázek na záběr (jeho první okamžik) z `image_prompt` a vzorů postav. Prostředí drží obrázek prázdného místa (`@scene`, bez postav) — hotový záběr se jako vzor nedává, generátor z něj kopíruje postoje i kompozici. Video pak začíná přesně schváleným obrázkem (`first_frame`).
+- `imageCheck.js`: výtvarná příprava (místa dílu, jednoznačná zadání) a nezávislá kontrola každého obrázku proti scénáři — nesedí → opravené zadání → znovu, nejvýš `studio.image_max_attempts` (výchozí 4); majitel vidí u obrázku výsledek kontroly.
+- Ladění: Actions → Run workflow → `report` = číslo dílu vypíše scénář, zadání a cesty k obrázkům do protokolu běhu.
 - Replika má dvě podoby: `text` do titulku a `say` pro hlas, psané česky tak, jak se to vysloví. Slovník `studio.say_dict` (Nastavení → Výslovnost, „slovo = výslovnost“) se použije vždy navrch.
 - Délku dílu a zápis pro hlas hlídá kód (`hardIssues` v `context.js`), ne jen kontrola modelem.
 

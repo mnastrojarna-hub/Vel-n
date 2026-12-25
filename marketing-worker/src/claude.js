@@ -25,7 +25,8 @@ export function usageUsd(model, u = {}) {
 
 /**
  * Jedna otázka → JSON podle schématu.
- * @param {{model?: string, effort?: string, system: string, user: string, schema: object, maxTokens?: number}} o
+ * @param {{model?: string, effort?: string, system: string, user: string | object[], schema: object, maxTokens?: number}} o
+ *   user = text, nebo bloky obsahu (text a obrázky) pro kontrolu obrázků
  * @returns {Promise<{data: any, usd: number, model: string, tokens_in: number, tokens_out: number}>}
  */
 export async function askJson({ model, effort = 'high', system, user, schema, maxTokens = 32000 }) {

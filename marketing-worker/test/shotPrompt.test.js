@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildShotPrompt, buildImagePrompt, shotRefs } from '../src/studio/shotPrompt.js'
+import { buildShotPrompt, buildImagePrompt, buildPlatePrompt, shotRefs } from '../src/studio/shotPrompt.js'
 
 const assets = {
   baba: { key: 'baba', prompt: 'Baba: headwrap, no goggles, one screwdriver.', images: [{ path: 'reference/a.png' }, { path: 'reference/b.png', primary: true }] },
@@ -31,7 +31,9 @@ test('obrázek: nehybný začátek bez textu; podle scény jen když je přilož
   assert.match(p, /@baba kneels/)
   assert.doesNotMatch(p, /runs|@scene/)
   assert.match(p, /no text, letters or captions/)
-  assert.match(buildImagePrompt(s, assets, series, true), /@scene is another frame/)
+  assert.match(buildImagePrompt(s, assets, series, true), /@scene shows the empty location.*do not copy the framing/)
+  assert.match(p, /physically plausible/)
+  assert.match(buildPlatePrompt('Empty lane.', series), /No people, no animals, no vehicles[\s\S]*Empty lane\./)
   assert.match(buildImagePrompt({ ...s, image_prompt: '' }, assets, series), /@baba runs/)   // starší scénář bez zadání obrázku
 })
 

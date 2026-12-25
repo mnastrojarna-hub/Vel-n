@@ -26,14 +26,24 @@ function describe(shot, assets, raw) {
 }
 const styleOf = (series) => `${series.style_prompt || ''}${series.negative_prompt ? ` Avoid: ${series.negative_prompt}` : ''}`.trim()
 
-/** Obrázek = první okamžik záběru. withScene = přiložen je i hotový obrázek ze stejného místa (@scene). */
+/** Prázdné místo bez postav — vzor prostředí pro všechny záběry, které se na něm odehrávají. */
+export function buildPlatePrompt(description, series) {
+  return [
+    'One single still picture of an empty location: a wide establishing view, vertical 9:16. No people, no animals, no vehicles. No collage, no split screen, no text, letters or captions anywhere.',
+    description,
+    styleOf(series),
+  ].filter(Boolean).join('\n\n')
+}
+
+/** Obrázek = první okamžik záběru. withScene = přiložen je obrázek prázdného místa (@scene). */
 export function buildImagePrompt(shot, assets, series, withScene = false) {
   const d = describe(shot, assets, shot.image_prompt || shot.prompt)
   return [
     'One single still picture: the opening frame of a vertical 9:16 film shot. No collage, no split screen, no model sheet, no text, letters or captions anywhere.',
     d.text,
     ...d.notes,
-    withScene ? '@scene is another frame of the same episode at the same place: match its location, light, weather, time of day and colours. Do not copy its composition, poses or camera angle.' : '',
+    withScene ? '@scene shows the empty location of this shot. Use it only for what the place looks like: terrain, buildings, vegetation, mountains, colours, light and weather. Compose a new picture with the camera position, framing and subjects described above; do not copy the framing of @scene.' : '',
+    'Everything must be physically plausible: people and objects rest on what supports them, nothing floats or passes through anything, every vehicle is complete and its parts connect correctly, hands and limbs are anatomically correct.',
     'Keep faces and the important action in the upper three quarters of the frame; subtitles will cover the lower part.',
     styleOf(series),
   ].filter(Boolean).join('\n\n')

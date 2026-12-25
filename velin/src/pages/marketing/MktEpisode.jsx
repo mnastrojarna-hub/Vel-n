@@ -12,7 +12,7 @@ import MktSchedule from './MktSchedule'
 const STAGE = { script_review: 'script', images_review: 'images', video_review: 'video' }
 const STEP = { idea: 0, script_draft: 1, script_review: 1, drawing: 2, images_review: 2, producing: 3, video_review: 3, approved: 4, scheduled: 4, published: 4 }
 const WORKING = {
-  script_draft: 'Scenárista pracuje na scénáři (obvykle pár minut).', drawing: 'Kreslí se obrázky scén (obvykle pár minut).',
+  script_draft: 'Scenárista pracuje na scénáři (obvykle pár minut).', drawing: 'Kreslí se obrázky scén a každý prochází kontrolou proti scénáři; co nesedí, kreslí se znovu (obvykle 10–20 minut).',
   producing: 'Z obrázků se vyrábí video (obvykle 10–30 minut).',
 }
 const TEXT = {
