@@ -56,6 +56,7 @@ export async function images(job, settings) {
   /** Jeden obrázek: nakreslit → zkontrolovat → podle výhrad upravit zadání → znovu. Vrací nejlepší pokus. */
   async function make({ name, brief, compose, review, resume = null, onTask = null, limit = max }) {
     let best = null, scene = true, last = 'obrázek se nepodařilo vyrobit', spent = 0, n = 0
+    const history = []   // výhrady předchozích pokusů — kontrolor podle nich pozná, co generátor nezvládá
     while (n < limit && Date.now() < deadline) {
       n++
       const { prompt, refs } = compose(brief, scene)
@@ -70,12 +71,13 @@ export async function images(job, settings) {
       spent += (r.units || 16 + 0.8 * refs.length) * unit * rate
       let check = { ok: true, score: null, problems: [] }
       if (review) {
-        try { check = await review(pic.body, brief); spent += check.usd * rate } catch (e) { check = { ok: true, score: null, problems: [], skipped: String(e.message).slice(0, 200) } }
+        try { check = await review(pic.body, brief, history, limit); spent += check.usd * rate } catch (e) { check = { ok: true, score: null, problems: [], skipped: String(e.message).slice(0, 200) } }
         console.log(`  ${name} pokus ${n}: ${check.skipped ? `kontrola neproběhla (${check.skipped})` : `${check.ok ? 'sedí' : 'nesedí'} ${check.score}/10${check.problems.length ? ` — ${check.problems.join(' | ')}` : ''}`}`)
       }
       const cand = { path: saved, brief, check, n }
       if (check.ok || !best || (check.score ?? 0) > (best.check.score ?? 0)) best = cand
       if (check.ok) break
+      history.push({ score: check.score, problems: check.problems })
       brief = check.image_prompt || brief
       scene = check.use_scene
     }
@@ -110,7 +112,7 @@ export async function images(job, settings) {
           if (plate && scene) refs.push({ id: 'scene', url: publicUrl(plate) })
           return { prompt: buildImagePrompt({ ...s, image_prompt: brief }, assets, series, !!(plate && scene)), refs }
         },
-        review: checking && ((body, brief) => checkShot({ studio, shot: s, brief, place, plate, assets, note: notes.get(s.idx), body })),
+        review: checking && ((body, brief, history, max) => checkShot({ studio, shot: s, brief, place, plate, assets, note: notes.get(s.idx), body, history, max })),
       })
       const price = money(Number(s.cost_czk || 0) + r.spent)
       if (r.error) {

@@ -80,7 +80,7 @@ U prázdného místa (bez postav) posuzuj jen body 5 a 6 a to, že v obraze nejs
 
 „major“ = divák nebo majitel by to poznal jako chybu, nebo by z obrázku nešel rozhýbat děj záběru. „minor“ = drobnost, kvůli které se nevyplatí kreslit znovu. „verdict“ je „pass“ jen bez jediné výhrady „major“. „score“ 0–10 (10 = přesně podle scénáře, 7 = použitelné s drobnostmi, pod 5 = podstatné věci špatně). Výhrady piš česky, krátce a konkrétně (co je vidět × co mělo být).
 
-„image_prompt“: při „fail“ napiš anglicky nové úplné zadání obrázku pro další pokus. Zachovej děj a postavy podle scénáře, ale napiš jednoznačněji přesně to, co se nepovedlo (počty, kdo kde sedí a čeho se dotýká, kde je země, kam míří vozidlo, příčinu toho, co je ve vzduchu). Když generátor něco opakovaně nezvládá, zjednoduš kompozici nebo zvol snazší úhel kamery, který scénáři pořád vyhovuje. Nejvýš 130 slov, postavy označuj @klíčem, nic o stylu kresby. Při „pass“ vrať zadání beze změny.
+„image_prompt“: při „fail“ napiš anglicky nové úplné zadání obrázku pro další pokus. Zachovej děj a postavy podle scénáře, ale napiš jednoznačněji přesně to, co se nepovedlo (počty, kdo kde sedí a čeho se dotýká, kde je země, kam míří vozidlo, příčinu toho, co je ve vzduchu). Když dostaneš výhrady z předchozích pokusů a stejná vada se vrací, generátor ji podle dosavadního zadání nezvládne — neopakuj totéž důrazněji, ale změň přístup: zvol jednodušší kompozici nebo snazší úhel a velikost záběru, které ději pořád vyhovují (místo velkého celku s drobnými postavami třeba celek), a to, co je pro děj nezbytné (kdo kde sedí, které kolo je na zemi a které ve vzduchu), napiš hned v první větě. Velikost záběru, kterou generátor ani po změně nezvládl, už dál nevyžaduj a neuváděj ji jako „major“, pokud je děj záběru vidět. Nejvýš 130 slov, postavy označuj @klíčem, nic o stylu kresby. Při „pass“ vrať zadání beze změny.
 „use_scene“: false jen tehdy, když obrázek zjevně okopíroval pohled z obrázku místa a kvůli tomu nesedí kamera nebo rozmístění; jinak true.`
 
 const CHECK_SCHEMA = { type: 'object', additionalProperties: false, required: ['problems', 'verdict', 'score', 'image_prompt', 'use_scene'], properties: {
@@ -96,11 +96,12 @@ async function judge(studio, content) {
 }
 
 /** Kontrola obrázku záběru. body = hotový obrázek; place / plate = popis a obrázek prázdného místa; note = přání majitele. */
-export async function checkShot({ studio, shot, brief, place, plate, assets, note, body }) {
+export async function checkShot({ studio, shot, brief, place, plate, assets, note, body, history = [], max = 0 }) {
   const used = shotAssets(shot, assets)
   const content = [{ type: 'text', text: [
     `ZÁBĚR ${shot.idx}`, `Děj podle scénáře: ${shot.action}`, `Kamera: ${shot.camera}`, shot.dialogue?.[0]?.text ? `Replika: ${shot.dialogue[0].text}` : '',
     `Pohyb, který má z obrázku vyjít: ${shot.prompt}`, `Zadání obrázku: ${brief}`, place ? `Místo: ${place.description}` : '', note ? `Přání majitele k obrázku: ${note}` : '',
+    history.length ? `Toto je pokus ${history.length + 1}${max ? ` z ${max}` : ''}. Co nesedělo na předchozích pokusech (obrázky už nevidíš):\n${history.map((h, i) => `${i + 1}. (${h.score}/10) ${h.problems.join(' | ')}`).join('\n')}` : '',
     `Podoba (klíč: popis):\n${used.filter((a) => a.prompt?.trim()).map((a) => `@${a.key}: ${a.prompt.trim()}`).join('\n')}`,
   ].filter(Boolean).join('\n') }, ...block('OBRÁZEK KE KONTROLE:', await shrink(body, 1568))]
   for (const a of used.filter((x) => x.images?.length).slice(0, 5)) {
