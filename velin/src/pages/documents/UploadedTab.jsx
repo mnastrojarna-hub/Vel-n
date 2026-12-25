@@ -177,7 +177,7 @@ function PreviewModal({ doc, onClose }) {
         <div className="py-8 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
       ) : html ? (
         <div className="border rounded-lg overflow-auto" style={{ maxHeight: 500, background: '#fff' }}>
-          <iframe srcDoc={html} style={{ width: '100%', height: 450, border: 'none' }} title="Náhled" />
+          <iframe sandbox="" srcDoc={html} style={{ width: '100%', height: 450, border: 'none' }} title="Náhled" />
         </div>
       ) : (
         <div className="py-8 text-center" style={{ color: '#1a2e22', fontSize: 13 }}>

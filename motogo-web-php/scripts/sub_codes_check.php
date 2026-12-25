@@ -1,4 +1,5 @@
 <?php
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 /**
  * MotoGo24 Předplatné — důkaz úplnosti hlášek (majitel 2026-12-17: srozumitelná hláška ve 100 % případů).
  * Projde SQL migrace předplatného a zdroje edge funkcí, vypíše každý kód odmítnutí, který server umí vrátit,

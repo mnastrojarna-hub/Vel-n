@@ -1,4 +1,5 @@
 <?php
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // Hrubá kontrola kompatibility webu s PHP 7.4 (hosting jazykových domén). Spuštění: php motogo-web-php/scripts/php74_scan.php motogo-web-php → musí vypsat „hits: 0“.
 $root = $argv[1];
 $newFns = array_flip(['str_contains','str_starts_with','str_ends_with','fdiv','get_debug_type','get_resource_id','array_is_list','enum_exists','fsync','fdatasync','array_find','array_find_key','array_any','array_all','json_validate','mb_str_pad','mb_trim','mb_ltrim','mb_rtrim','mb_ucfirst','mb_lcfirst','str_increment','str_decrement','ini_parse_quantity','memory_reset_peak_usage','array_key_first_','iterator_apply_','preg_last_error_msg','libxml_get_external_entity_loader','curl_upkeep','openssl_cipher_key_length','sodium_crypto_stream_xchacha20_xor_ic']);

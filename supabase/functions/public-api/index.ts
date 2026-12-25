@@ -178,15 +178,21 @@ async function handleListMotorcycles(req: Request): Promise<Response> {
   return jsonResponse({ count: result.length, motorcycles: result })
 }
 
+// Jen veřejné sloupce (audit 2026-12-25): nikdy VIN, pořizovací cena, servisní a interní údaje.
+const MOTO_PUBLIC_COLS = 'id,brand,model,category,color,year,status,branch_id,is_trailer,engine_cc,engine_type,power_kw,power_hp,torque_nm,top_speed_kmh,weight_kg,seat_height_mm,seats_count,fuel_tank_l,fuel_type,fuel_consumption_l100km,transmission,drivetrain,brake_type,has_abs,has_asc,license_required,license_groups,description,features,ideal_usage,suitable_for,image_url,images,image_alts,videos,manual_url,manual_external_url,min_rental_days,max_rental_days,price_mon,price_tue,price_wed,price_thu,price_fri,price_sat,price_sun,price_weekday,price_weekend,deposit_amount,translations,unavailable_until'
+const BRANCH_PUBLIC_COLS = 'id, name, address, city, zip, phone, email, opening_hours, gps_lat, gps_lng, active, is_open, type, translations'
+
 async function handleMotorcycleDetail(id: string): Promise<Response> {
   // branches má jen gps_lat/gps_lng (latitude/longitude neexistují → dotaz padal).
   const { data, error } = await sb.from('motorcycles')
-    .select('*, branches(id, name, address, city, gps_lat, gps_lng, is_open)')
+    .select(MOTO_PUBLIC_COLS + ', branches(id, name, address, city, gps_lat, gps_lng, is_open)')
     .eq('id', id)
+    .in('status', ['active', 'maintenance'])
     .maybeSingle()
   if (error) return jsonResponse({ error: error.message }, 500)
   // Motorka na zavřené pobočce se navenek nenabízí → jako neexistující.
-  if (!data || (data.branches as Record<string, unknown> | null)?.is_open === false) {
+  const row = data as unknown as Record<string, unknown> | null
+  if (!row || (row.branches as Record<string, unknown> | null)?.is_open === false) {
     return jsonResponse({ error: 'Not found' }, 404)
   }
   return jsonResponse(data)
@@ -199,7 +205,7 @@ async function handleAvailability(id: string): Promise<Response> {
 }
 
 async function handleBranches(): Promise<Response> {
-  const { data, error } = await sb.from('branches').select('*').order('name')
+  const { data, error } = await sb.from('branches').select(BRANCH_PUBLIC_COLS).order('name')
   if (error) return jsonResponse({ error: error.message }, 500)
   // Neaktivní / zavřená pobočka se nikde nenabízí (stejně jako web a AI agent).
   const branches = (data || []).filter((b: Record<string, unknown>) => b.active !== false && b.is_open !== false)

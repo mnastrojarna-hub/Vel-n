@@ -1,4 +1,4 @@
-"""Pevné servisní kódy 39301A–H (kóje 1–7 + šatna) v `submit_code` — bez Velína i bez sítě."""
+"""Pevné servisní kódy <prefix>A–H (kóje 1–7 + šatna) v `submit_code` — bez Velína i bez sítě."""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -53,16 +53,24 @@ class FakeCtrl:
         self.events.append(event)
 
 
+@pytest.fixture(autouse=True)
+def _prefix():
+    """Prefix přichází jen z místní konfigurace jednotky — v testech smyšlený."""
+    fixed_codes.configure("serv77")
+    yield
+    fixed_codes.configure("")
+
+
 def brno():
     return [FakeZone(n) for n in range(1, 8)] + [FakeZone(8, "accessories")]
 
 
-@pytest.mark.parametrize("code,letter", [("39301A", "A"), ("39301g", "G"), (" 39301 H ", None), ("39301H", "H")])
+@pytest.mark.parametrize("code,letter", [("SERV77A", "A"), ("SERV77g", "G"), (" SERV77 H ", None), ("SERV77H", "H")])
 def test_target(code, letter):
     assert fixed_codes.target(code.strip()) == letter
 
 
-@pytest.mark.parametrize("code", ["39301", "39301I", "39301AA", "393011", "49301A", ""])
+@pytest.mark.parametrize("code", ["SERV77", "SERV77I", "SERV77AA", "SERV771", "XERV77A", ""])
 def test_target_rejects(code):
     assert fixed_codes.target(code) is None
 
@@ -71,7 +79,7 @@ def test_target_rejects(code):
 @pytest.mark.parametrize("letter,zone", [(ch, i + 1) for i, ch in enumerate("ABCDEFG")])
 async def test_letters_open_boxes(letter, zone):
     ctrl = FakeCtrl(brno())
-    res = await cc.submit_code(ctrl, f"39301{letter.lower()}", "ui")
+    res = await cc.submit_code(ctrl, f"SERV77{letter.lower()}", "ui")
     assert res["ok"] and res["zone"] == zone and res["kind"] == "service_door"
     assert ctrl.zones[zone].calls == [(None, "service", fixed_codes.SOURCE)]
     assert res["message"] == f"Otevřeno — Kóje {zone}."
@@ -81,7 +89,7 @@ async def test_letters_open_boxes(letter, zone):
 async def test_h_opens_wardrobe_by_kind():
     zones = [FakeZone(n) for n in range(1, 9)] + [FakeZone(9, "accessories")]
     ctrl = FakeCtrl(zones)
-    res = await cc.submit_code(ctrl, "39301H", "ui")
+    res = await cc.submit_code(ctrl, "SERV77H", "ui")
     assert res["ok"] and res["zone"] == 9 and ctrl.zones[9].calls
     assert not ctrl.zones[8].calls
 
@@ -89,9 +97,9 @@ async def test_h_opens_wardrobe_by_kind():
 @pytest.mark.asyncio
 async def test_missing_zone_and_failure():
     ctrl = FakeCtrl([FakeZone(1, result=(False, "door_open"))])
-    res = await cc.submit_code(ctrl, "39301C", "ui")
+    res = await cc.submit_code(ctrl, "SERV77C", "ui")
     assert not res["ok"] and res["error"] == "zone_not_configured"
-    res = await cc.submit_code(ctrl, "39301A", "ui")
+    res = await cc.submit_code(ctrl, "SERV77A", "ui")
     assert not res["ok"] and res["error"] == "door_open" and ctrl.events
 
 
@@ -99,16 +107,57 @@ async def test_missing_zone_and_failure():
 async def test_lockout_not_ready_and_diag_window_block():
     # 2026-10-05 (hlášení majitele): pevný servisní kód projde i během PIN lockoutu a lockout zruší
     ctrl = FakeCtrl(brno(), locked="x")
-    res = await cc.submit_code(ctrl, "39301A", "ui")
+    res = await cc.submit_code(ctrl, "SERV77A", "ui")
     assert res["ok"] and ctrl.pin_guard.locked is None and ctrl.zones[1].calls
     assert any(e.detail.get("cleared") and e.detail.get("via") == "fixed" for e in ctrl.events)
-    assert (await cc.submit_code(FakeCtrl(brno(), ready=False), "39301A", "ui"))["error"] == "not_ready"
+    assert (await cc.submit_code(FakeCtrl(brno(), ready=False), "SERV77A", "ui"))["error"] == "not_ready"
     ctrl = FakeCtrl(brno())
     ctrl.api = SimpleNamespace(resolve_code=_none)
     ctrl.storage = SimpleNamespace(load_code_cache=lambda: None)
-    res = await cc.submit_code(ctrl, "39301A", "diag_ui", diagnostics_only=True)
+    res = await cc.submit_code(ctrl, "SERV77A", "diag_ui", diagnostics_only=True)
     assert not res["ok"] and not ctrl.zones[1].calls
 
 
 async def _none(code):
     return None
+
+
+@pytest.mark.parametrize("prefix", ["", None, "   ", "abc", "12345"])
+def test_disabled_without_or_with_short_prefix(prefix):
+    assert fixed_codes.configure(prefix) is False
+    assert fixed_codes.target("SERV77A") is None and fixed_codes.target(f"{prefix or ''}A".strip()) is None
+
+
+@pytest.mark.asyncio
+async def test_disabled_code_goes_the_normal_way():
+    """Vypnuté pevné kódy: kód se řeší běžnou cestou (dotaz na Velín), žádné servisní otevření."""
+    fixed_codes.configure("")
+
+    class Api:
+        def __init__(self):
+            self.asked = []
+
+        async def resolve_code(self, code):
+            self.asked.append(code)
+            raise RuntimeError("offline")
+
+    ctrl = FakeCtrl(brno())
+    ctrl.api = Api()
+    try:
+        res = await cc.submit_code(ctrl, "SERV77A", "ui")
+    except Exception:                                  # FakeCtrl nemá zbytek běžné cesty — stačí, že se na ni šlo
+        res = {}
+    assert res.get("kind") != "service_door" and not any(z.calls for z in ctrl.zones.values())
+    assert cc.fixed_codes.target("SERV77A") is None
+
+
+def test_local_config_loads_prefix(tmp_path, monkeypatch):
+    from motogo_box.config import load_local
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("service:\n  fixed_code_prefix: 'serv77'\n", encoding="utf-8")
+    monkeypatch.delenv("MOTOGO_FIXED_CODE_PREFIX", raising=False)
+    assert load_local(str(cfg)).service.fixed_code_prefix == "serv77"
+    cfg.write_text("device:\n  id: ''\n", encoding="utf-8")
+    assert load_local(str(cfg)).service.fixed_code_prefix == ""
+    monkeypatch.setenv("MOTOGO_FIXED_CODE_PREFIX", "ENVPFX1")
+    assert load_local(str(cfg)).service.fixed_code_prefix == "ENVPFX1"

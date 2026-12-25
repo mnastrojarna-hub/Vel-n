@@ -6,6 +6,7 @@ import Card from '../../components/ui/Card'
 import Badge from '../../components/ui/Badge'
 import SearchInput from '../../components/ui/SearchInput'
 import SOSTimeline from '../sos/SOSTimeline'
+import { safeHttpUrl } from '../../lib/htmlEscape'
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'Vše' },
@@ -274,7 +275,7 @@ export default function CustomerSOSTab({ userId }) {
                         <div className="text-sm font-extrabold uppercase tracking-wide mb-2" style={{ color: '#1a2e22' }}>Fotky ({inc.photos.length})</div>
                         <div className="flex gap-2 flex-wrap">
                           {inc.photos.map((url, i) => (
-                            <a key={i} href={url} target="_blank" rel="noopener noreferrer">
+                            <a key={i} href={safeHttpUrl(url) || undefined} target="_blank" rel="noopener noreferrer">
                               <img src={url} alt={`SOS foto ${i + 1}`} className="rounded-lg" style={{ width: 80, height: 80, objectFit: 'cover', border: '1px solid #d4e8e0' }} />
                             </a>
                           ))}

@@ -1,4 +1,5 @@
 <?php
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // ===== MotoGo24 — Merge pages_<lang>_a/b/c.php → pages_<lang>.php =====
 // Sloučí dílčí překlady (parts a/b/c) do finálního souboru per jazyk.
 // Toleruje chybějící parts a merguje deep s existujícím `pages_<lang>.php`,

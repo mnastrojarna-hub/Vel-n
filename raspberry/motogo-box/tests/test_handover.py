@@ -375,7 +375,11 @@ async def test_lock_never_blocks_service_or_fixed_codes(ctrl):
     await hm.on_wardrobe_closed(8, "b1")
     res = await cc.submit_code(ctrl, "SERVIS1", "ui")
     assert res["ok"] and res["kind"] == "service" and res["service_token"] in ctrl.service_tokens
-    res = await cc.submit_code(ctrl, "39301H", "ui")                # pevný servisní kód šatny
+    cc.fixed_codes.configure("serv77")                               # prefix jen z místní konfigurace
+    try:
+        res = await cc.submit_code(ctrl, "SERV77H", "ui")                # pevný servisní kód šatny
+    finally:
+        cc.fixed_codes.configure("")
     assert res["ok"] and res["kind"] == "service_door" and ctrl.zones[8].grants == [(None, "service", "fixed_service_code")]
     assert hm.lock.active() and "ACCESS_DENIED" not in ctrl.kinds()   # servis zámek nemění a nic neodmítá
     assert hm.lock.release(None, "all_off") is True and hm.lock.state is None   # servisní „Vše vypnout“ (controller.all_off)

@@ -183,7 +183,7 @@ function InvoiceViewModal({ invoice, onClose }) {
         <div className="py-8 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
       ) : html ? (
         <div className="border rounded-lg overflow-auto" style={{ maxHeight: 550, background: '#fff' }}>
-          <iframe srcDoc={html} style={{ width: '100%', height: 500, border: 'none' }} title="Náhled faktury" />
+          <iframe sandbox="" srcDoc={html} style={{ width: '100%', height: 500, border: 'none' }} title="Náhled faktury" />
         </div>
       ) : (
         <div className="py-8 text-center" style={{ color: '#1a2e22', fontSize: 13 }}>

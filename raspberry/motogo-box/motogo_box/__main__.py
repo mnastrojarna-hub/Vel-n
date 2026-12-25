@@ -28,6 +28,9 @@ async def _run_controller() -> None:
     local = load_local()
     _setup_logging(local.log_level)
     log = logging.getLogger("motogo.main")
+    from . import fixed_codes
+    if fixed_codes.configure(local.service.fixed_code_prefix):
+        log.info("Pevné servisní kódy dveří jsou zapnuté (service.fixed_code_prefix v místní konfiguraci)")
     os.makedirs(local.paths.data_dir, exist_ok=True)
     storage = Storage(os.path.join(local.paths.data_dir, "motogo.db"))
     device_id = storage.kv_get("device_id") or local.device.id

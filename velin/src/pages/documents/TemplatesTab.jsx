@@ -7,6 +7,7 @@ import Modal from '../../components/ui/Modal'
 import RichTextEditor from '../../components/ui/RichTextEditor'
 import { sanitizeHtml } from '../../lib/sanitize'
 import { OPERATOR, loadCompanyInfo, companyDocVars } from '../../lib/company'
+import { fillDocVars } from '../../lib/htmlEscape'
 
 const SAMPLE_VARS = {
   customer_name: 'Jan Novák',
@@ -286,10 +287,7 @@ function RegenerateModal({ template, onClose }) {
         ...companyDocVars(), // provozovatel = aktuální app_settings.company_info, jinak OPERATOR
       }
 
-      let filledHtml = template.content_html || ''
-      for (const [k, v] of Object.entries(vars)) {
-        filledHtml = filledHtml.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), v)
-      }
+      const filledHtml = fillDocVars(template.content_html || '', vars)
 
       // Store generated document
       const blob = new Blob([filledHtml], { type: 'text/html' })

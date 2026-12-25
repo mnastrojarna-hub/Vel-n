@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { MAPY_CZ_API_KEY, mapyLinkUrl } from '../../lib/mapyCz'
 import Card from '../ui/Card'
+import { esc, jsonForScript } from '../../lib/htmlEscape'
 
 /* Mapa motorek — zobrazuje sdílené polohy z tabulky moto_locations */
 export default function MotoMap({ singleMotoId = null }) {
@@ -47,6 +48,7 @@ export default function MotoMap({ singleMotoId = null }) {
             title="Mapa motorek"
             width="100%" height="100%"
             style={{ border: 'none' }}
+            sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
             srcDoc={buildMotoMapHtml(locations)}
           />
           {/* Overlay s polohy */}
@@ -110,7 +112,7 @@ export default function MotoMap({ singleMotoId = null }) {
 function buildMotoMapHtml(locations) {
   const valid = locations.filter(l => l.lat && l.lng).map(l => ({
     lat: Number(l.lat), lng: Number(l.lng),
-    label: [l.motorcycles?.model, l.motorcycles?.spz].filter(Boolean).join(' • '),
+    label: esc([l.motorcycles?.model, l.motorcycles?.spz].filter(Boolean).join(' • ')),
   }))
   if (valid.length === 0) return ''
   const center = valid[0]
@@ -125,7 +127,7 @@ function buildMotoMapHtml(locations) {
 <body><div id="m"></div>
 <a class="lg-credit" href="https://mapy.cz/" target="_blank"><img src="https://api.mapy.cz/img/api/logo.svg" alt="Mapy.cz"/></a>
 <script>
-var markers = ${JSON.stringify(valid)};
+var markers = ${jsonForScript(valid)};
 var map = L.map("m", { zoomControl: true }).setView([${center.lat}, ${center.lng}], 10);
 L.tileLayer(${JSON.stringify(tileUrl)}, { minZoom: 0, maxZoom: 19, attribution: '<a href="https://api.mapy.cz/copyright" target="_blank">Mapy.cz &amp; Seznam.cz a.s.</a>' }).addTo(map);
 var group = L.featureGroup();

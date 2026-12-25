@@ -60,6 +60,40 @@ function _pageCacheSkipPath($path) {
     return false;
 }
 
+// Parametry, které web opravdu čte (filtry, stránkování, hledání) + běžné měřicí parametry reklam.
+// Cokoli jiného se do mezipaměti neukládá ani z ní nečte — jinak by šlo smyčkou ?x=1, ?x=2 …
+// zaplnit disk hostingu (bezpečnostní kontrola 2026-12-25).
+function _pageCacheQueryOk() {
+    $qs = (string)($_SERVER['QUERY_STRING'] ?? '');
+    if ($qs === '') return true;
+    if (strlen($qs) > 300) return false;
+    parse_str($qs, $q);
+    if (count($q) > 8) return false;
+    static $known = null;
+    if ($known === null) {
+        $known = array_flip(['lang', 'currency', 'slug', 'id', 'seo', 'kw_min', 'kw_max', 'cena_min', 'cena_max',
+            'tarif', 'pobocka', 'landing', 'format', 'flow', 'doc_slug', 'abs', 'vitejte', 'tag', 't', 'start', 'end',
+            'ridicak', 'return_delivery', 'razeni', 'q', 'page', 'moto', 'kategorie', 'jezdci', 'delivery', 'ai',
+            'gclid', 'gbraid', 'wbraid', 'gad_source', 'gad_campaignid', 'fbclid', 'msclkid', 'sznclid', 'srsltid',
+            'yclid', '_gl', 'ref']);
+    }
+    foreach ($q as $k => $v) {
+        if (!is_string($v)) return false;
+        if (!isset($known[$k]) && strncmp((string)$k, 'utm_', 4) !== 0) return false;
+    }
+    return true;
+}
+
+// Úklid: občas smaže soubory starší než TTL; při přeplnění (útok) na dobu TTL zastaví ukládání.
+function _pageCacheGc($dir) {
+    $n = 0; $del = 0; $now = time();
+    foreach ((array)@glob($dir . '/*.html') as $f) {
+        if ($del < 2000 && @filemtime($f) < $now - PAGE_CACHE_TTL) { if (@unlink($f)) { $del++; continue; } }
+        $n++;
+    }
+    if ($n > 1500) @touch($dir . '/.full'); else @unlink($dir . '/.full');
+}
+
 function _pageCacheKey($path) {
     $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
     parse_str($_SERVER['QUERY_STRING'] ?? '', $q);
@@ -125,6 +159,7 @@ function pageCacheMaybeServe($path) {
     }
 
     if (!_pageCacheEnabled()) return;
+    if (!_pageCacheQueryOk()) return;
 
     $key = _pageCacheKey($path);
     $file = $dir . '/' . $key . '.html';
@@ -148,7 +183,7 @@ function pageCacheMaybeServe($path) {
         header('X-Page-Cache: MISS');
     }
     ob_start();
-    register_shutdown_function(function () use ($file) {
+    register_shutdown_function(function () use ($file, $dir) {
         $status = http_response_code();
         if ($status !== 200 && $status !== false) return; // necachuj chyby
         $out = ob_get_contents();
@@ -158,6 +193,9 @@ function pageCacheMaybeServe($path) {
         // Necachuj pokud bezi admin/login flow (cookies mohly byt nastaveny
         // pozdeji v requestu — re-check po renderingu)
         if (!_pageCacheEnabled()) return;
+        if (mt_rand(1, 50) === 1) _pageCacheGc($dir);
+        $full = $dir . '/.full';
+        if (is_file($full) && @filemtime($full) > time() - PAGE_CACHE_TTL) return; // přeplněno → neukládat
         @file_put_contents($file, $out, LOCK_EX);
         // Output flush probehne automaticky po shutdown.
     });

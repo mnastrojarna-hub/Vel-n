@@ -1,4 +1,5 @@
 import { companyDocVars } from '../../lib/company'
+import { escOnce, fillDocVars } from '../../lib/htmlEscape'
 
 export function getClientTemplate(slug, dbTemplates) {
   if (dbTemplates && dbTemplates[slug]) return dbTemplates[slug]
@@ -39,7 +40,7 @@ export function buildAccessoriesBlock(booking, moto) {
   const rows = []
   const textParts = []
   const addRow = (label, size) => {
-    rows.push(`<tr><td style="${td};background:#f8faf9;font-weight:600">${label}${childSuffix}</td><td style="${td}">${size}</td><td style="${td};text-align:center;width:60px">☐</td></tr>`)
+    rows.push(`<tr><td style="${td};background:#f8faf9;font-weight:600">${label}${childSuffix}</td><td style="${td}">${escOnce(size)}</td><td style="${td};text-align:center;width:60px">☐</td></tr>`)
     textParts.push(`${label} ${size}`)
   }
   let hasRider = false
@@ -124,10 +125,7 @@ export function buildDocVars(booking, customer, bookingId) {
 }
 
 export function fillTemplate(html, vars) {
-  for (const [key, val] of Object.entries(vars)) {
-    html = html.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), val)
-  }
-  return html
+  return fillDocVars(html, vars)
 }
 
 export function rebuildFromFilledData(doc) {
@@ -135,6 +133,6 @@ export function rebuildFromFilledData(doc) {
   // Elektronicky podepsaný protokol nese kompletní finální HTML (vč. podpisů) →
   // vrať ho přímo, ať náhled i stažení ukazují přesně podepsaný dokument.
   if (doc.filled_data._signed_html) return doc.filled_data._signed_html
-  const v = doc.filled_data
+  const v = Object.fromEntries(Object.entries(doc.filled_data).map(([k, x]) => [k, escOnce(x)]))
   return `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Dokument</title></head><body style="margin:0;padding:0;font-family:'Segoe UI',sans-serif;color:#1a1a1a"><div style="max-width:780px;margin:0 auto;padding:32px"><h2>${v.company_name || 'MotoGo24'}</h2><p>Zakaznik: ${v.customer_name || '\u2014'}</p><p>Motocykl: ${v.moto_model || '\u2014'} (${v.moto_spz || ''})</p><p>Obdobi: ${v.start_date || '\u2014'} — ${v.end_date || '\u2014'} (${v.days || '\u2014'} dni)</p><p>Cena: ${v.total_price || '\u2014'} Kč</p></div></body></html>`
 }

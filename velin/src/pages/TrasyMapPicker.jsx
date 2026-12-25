@@ -130,6 +130,7 @@ var layer=L.layerGroup().addTo(map);
 function icon(cls,txt){return L.divIcon({html:'<div class="pin '+cls+'">'+txt+'</div>',className:'',iconSize:[26,26],iconAnchor:[13,13]});}
 function send(o){o.__mg='trasy-map';parent.postMessage(o,'*');}
 map.on('click',function(e){send({type:'click',lat:e.latlng.lat,lng:e.latlng.lng});});
+function hx(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
 window.addEventListener('message',function(e){
   var d=e.data; if(!d||d.__mg!=='trasy-map'||d.type!=='render') return;
   layer.clearLayers();
@@ -139,7 +140,7 @@ window.addEventListener('message',function(e){
   (d.waypoints||[]).forEach(function(w,i){
     pts.push([w.lat,w.lng]);
     var m=L.marker([w.lat,w.lng],{icon:icon('wp',String(i+1)),draggable:true}).addTo(layer);
-    m.bindTooltip(w.label||('Bod '+(i+1)));
+    m.bindTooltip(hx(w.label||('Bod '+(i+1))));
     m.on('dragend',function(ev){var p=ev.target.getLatLng();send({type:'move',kind:'wp',index:i,lat:p.lat,lng:p.lng});});
   });
   /* Trasa se kreslí JEN po silnici (geometrie z Mapy.com routingu). Dokud
@@ -152,7 +153,7 @@ window.addEventListener('message',function(e){
   (d.pois||[]).forEach(function(p,i){
     pts.push([p.lat,p.lng]);
     var m=L.marker([p.lat,p.lng],{icon:icon('poi','●'),draggable:true}).addTo(layer);
-    m.bindTooltip(p.name||('Bod zájmu '+(i+1)));
+    m.bindTooltip(hx(p.name||('Bod zájmu '+(i+1))));
     m.on('dragend',function(ev){var q=ev.target.getLatLng();send({type:'move',kind:'poi',index:i,lat:q.lat,lng:q.lng});});
   });
   if(d.fit&&pts.length>1){try{map.fitBounds(pts,{padding:[30,30],maxZoom:15});}catch(err){}}

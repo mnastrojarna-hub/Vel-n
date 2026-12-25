@@ -240,7 +240,7 @@ export default function CreditNotesTab() {
       {viewInvoice && viewHtml && (
         <Modal open title={`Dobropis ${viewInvoice.number || ''}`} onClose={() => { setViewInvoice(null); setViewHtml(null) }} wide>
           <div className="border rounded-lg overflow-auto" style={{ maxHeight: 550, background: '#fff', borderColor: '#fca5a5' }}>
-            <iframe srcDoc={viewHtml} style={{ width: '100%', height: 500, border: 'none' }} title="Náhled dobropisu" />
+            <iframe sandbox="" srcDoc={viewHtml} style={{ width: '100%', height: 500, border: 'none' }} title="Náhled dobropisu" />
           </div>
           <div className="flex justify-end gap-3 mt-4">
             <Button onClick={() => openPrintWindow(viewHtml)}>Tisk / PDF</Button>

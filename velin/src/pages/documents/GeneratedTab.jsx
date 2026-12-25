@@ -19,6 +19,7 @@ import { withBookingKind, kindCol } from './bookingKindQuery'
 import { GEAR_PILL, isGearBooking } from '../../lib/bookingKind'
 import { loadCompanyInfo, companyDocVars } from '../../lib/company'
 import { storedIfIssuedBeforeSwitch, STORED_MISSING_NOTE } from '../../lib/storedDocument'
+import { fillDocVars } from '../../lib/htmlEscape'
 
 const PER_PAGE = 25
 
@@ -135,11 +136,7 @@ export default function GeneratedTab() {
     const template = doc._template?.content_html
     const data = doc.filled_data
     if (!template || !data) return null
-    let html = template
-    for (const [k, v] of Object.entries(data)) {
-      html = html.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), v || '')
-    }
-    return html
+    return fillDocVars(template, data)
   }
 
   async function download(doc) {
@@ -400,10 +397,7 @@ function GenerateDocModal({ onClose, onGenerated }) {
         ...companyDocVars(), // provozovatel = aktuální app_settings.company_info, jinak OPERATOR
       }
 
-      let filledHtml = template.content_html || ''
-      for (const [k, v] of Object.entries(vars)) {
-        filledHtml = filledHtml.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), v)
-      }
+      const filledHtml = fillDocVars(template.content_html || '', vars)
 
       // Render HTML → PDF v prohlížeči a upload do Storage. Při selhání PDF
       // konverze fallbackuje na .html (uploadHtmlAsPdf vrátí path s odpovídající příponou).

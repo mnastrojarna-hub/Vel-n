@@ -179,7 +179,7 @@ export default function CustomDocumentsSection() {
       {preview && (
         <Modal open title={`Náhled: ${preview.title}`} onClose={() => setPreview(null)} wide>
           <div className="border rounded-lg overflow-hidden" style={{ background: '#fff' }}>
-            <iframe srcDoc={buildPreviewHtml(preview.content_html)} style={{ width: '100%', height: '70vh', border: 'none', background: '#fff', display: 'block' }} title="Náhled" />
+            <iframe sandbox="" srcDoc={buildPreviewHtml(preview.content_html)} style={{ width: '100%', height: '70vh', border: 'none', background: '#fff', display: 'block' }} title="Náhled" />
           </div>
           <div className="flex justify-end mt-4"><Button onClick={() => setPreview(null)}>Zavřít</Button></div>
         </Modal>

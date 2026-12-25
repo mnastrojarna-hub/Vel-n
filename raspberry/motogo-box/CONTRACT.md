@@ -641,7 +641,7 @@ class BoxController:
                           odometer: str | None = None) -> dict
         # {"ok":bool,"kind":"motorcycle|accessories|service|invalid","error":str|None,"message":str,"zone":int|None,
         #  "locked_until":float|None,"doors":[ServiceDoor…] (jen service), "service_token":str|None}
-        # kroky: normalize; PinGuard.locked → servisní přístup (lokální diag. kód / 39301A–H / servisní heslo online) lockout
+        # kroky: normalize; PinGuard.locked → servisní přístup (lokální diag. kód / <prefix>A–H / servisní heslo online) lockout
         #   zruší a pokračuje, jinak error 'locked' (2026-10-05); 6 číslic nebo neprázdné (servisní heslo) ; api.resolve_code →
         # None (síť) → LocalResolver; invalid → register_failure; service → vydej service_token (10 min);
         # 2026-10-05: RPC `{error:'invalid_code', reason}` (`ResolveResult.from_rpc`, `RPC_REASON_ERRORS`; starší
@@ -662,7 +662,7 @@ class BoxController:
         #   — bez ACCESS_DENIED, bez lockoutu (není v INVALID_CODE_ERRORS); PROTOCOL_SHOWN jen při prvním zobrazení položky.
         #   kind accessories → grant_access beze změny (HandoverManager si uloží rr.protocol per booking pro on_wardrobe_closed);
         #   open_result_text accessories = „Šatna otevřena — dveře č. N, vemte za kliku.“ (N = `door_number(zc)`, od 1.2.3; 2026-09-27; motorcycle = „Dveře č. N otevřeny — běžte ke dveřím č. N.“, N = box_number)
-        # 2026-09-28 (§28 zámek přejímky): po resolve zákaznického kódu (ne servisní heslo, ne pevné 39301A–H, ne diagnostika)
+        # 2026-09-28 (§28 zámek přejímky): po resolve zákaznického kódu (ne servisní heslo, ne pevné <prefix>A–H, ne diagnostika)
         #   `handover.lock.blocks(rr.booking_id)` → ACCESS_DENIED (success=false, warn, code_kind=rr.kind, booking_id, detail
         #   {source, reason:'handover_in_progress', locked_booking_id, offline}) + {**base, kind: rr.kind, booking_id, error:
         #   'handover_in_progress', message: error_text(...)} — bez lockoutu, nepočítá se jako neplatný kód; jinak
@@ -958,7 +958,7 @@ aiohttp na `local.web.host:port` (default 127.0.0.1:8080):
   (ve `finally` vždy `None`): lokální diagnostický kód, servisní heslo s účelem `diagnostics` nebo běžné servisní heslo
   (spustí JEN diagnostiku, bez servisního tokenu); zákaznický PIN/kód rezervace je tu `invalid_code` a počítá se do
   lockoutu; neplatný → 403 `{ok:false, error, message, locked_until}`. Od 2026-10-05 (1.2.5) lockout NEblokuje lokální
-  diagnostický kód, servisní heslo ani pevné servisní kódy 39301A–H — projdou a lockout zruší (`PinGuard.clear`, PIN_LOCKOUT
+  diagnostický kód, servisní heslo ani pevné servisní kódy <prefix>A–H — projdou a lockout zruší (`PinGuard.clear`, PIN_LOCKOUT
   info `detail {source, cleared, via}`); dřív technik u zablokovaného displeje 15 min nic nezadal. Odpověď `{ok, started, id, mode}` / `{ok:false, error:'already_running', id, mode}`.
 - **Předávací protokol (2026-09-25, §28; bez service_token — zákazník):** `POST /api/protocol/submit {"booking_id","code"?,"form",
   "signature"}` (`signature` = PNG data-URL ≤ 150 kB dekódovaných bajtů; `form` = `{mileage, accessories[], moto_equipment[]}` —
@@ -1260,7 +1260,7 @@ Třídy `SimRelayModule`, `SimShelly` použitelné v testech in-process (`await 
   `controller_codes.submit_code` cizí kód → `handover_in_progress` + ACCESS_DENIED bez lockoutu, vlastní kód šatny i motorky
   projde a obnoví aktivitu; uvolnění grantem kóje motorky, podpisem z displeje i `protocol_signed` s then_open; neúspěšné
   otevření zámek nechává; vypršení po `handover_lock_s` bez aktivity (dotyk protokolu prodlužuje); servisní heslo a pevný
-  kód 39301H nikdy neblokuje; `release(None)` = servisní all_off.
+  kód <prefix>H nikdy neblokuje; `release(None)` = servisní all_off.
 - `test_handover_submit.py`: `submit` s then_open uloží + otevře; `submit` + `protocol_signed` = jedno otevření (atomický pop);
   kód motorky téže rezervace povinný (`code_mismatch` + register_failure, vlastní kód šatny se netrestá, `locked`); validace
   podpisu (`missing_signature`/`signature_too_large`); fronta `protocol_queue` přežije síť (pending) i 4xx (failed +
@@ -2011,7 +2011,7 @@ zóny (§16). (3) Dismissnutá položka se sama znovu neukáže — jen kódem m
 rezervace. (4) `protocol is None` → hradlo se neuplatní (fail-open, offline filosofie SPEC); `absent` (v seznamu `protocols[]` chybí)
 → fail-open BEZ paměti (nikdy se nezapíše do `signed`); `required=true` s prázdným `data.gear` → hradlo ANO (jen podpis).
 (5) Zdroj pravdy o podpisu odjinud je `protocols[]` ze sync; `protocol_signed` (expirace 10 min) je urychlení. (6) `_sessions_active()`
-se nemění; klid pro aktualizace/přestavbu = zóny ∨ `handover.busy()`. (7) Servisní kódy 39301A–H, servisní heslo a `open_door`
+se nemění; klid pro aktualizace/přestavbu = zóny ∨ `handover.busy()`. (7) Servisní kódy <prefix>A–H, servisní heslo a `open_door`
 z Velína protokol nespouští ani nevyžadují (`booking_id=None`). (8) Aktivace rezervace zůstává při `ACCESS_GRANTED` kódem motorky
 (DB `_activate_booking_on_door_open`) — podpis ji nespouští. (9) Snapshot/status ani `kiosk_logs` nikdy nenesou PNG podpisu; cache
 `protocols[]` drží jen blízké nepodepsané rezervace (§22). (10) Podpis pořízený na displeji se nikdy neztratí, ale kóje se otevře
@@ -2022,7 +2022,7 @@ i když ho edge později (nebo hned) trvale odmítne — náprava = oprava na se
 platný kód JINÉ rezervace → `handover_in_progress` („Nejprve musí být dokončena předchozí přejímka…“) + ACCESS_DENIED, bez
 lockoutu. Cíl: nikdo se nehromadí v šatně, každý podepíše a jde jeden po druhém. Zámek NIKDY nezasekne kiosk: bez aktivity
 (kód, dotyk/podpis protokolu, další zavření šatny) vyprší po `handover_lock_s` (300 s, `tick`); servisní hesla, pevné kódy
-39301A–H a diagnostika ho neberou v potaz; servisní „Vše vypnout“ (`BoxController.all_off`) ho uvolní; HW přestavba/aktualizace
+<prefix>A–H a diagnostika ho neberou v potaz; servisní „Vše vypnout“ (`BoxController.all_off`) ho uvolní; HW přestavba/aktualizace
 se během něj odkládá (`busy()`); neúspěšné otevření kóje ho nechává (zákazník zadá kód znovu). Persist v kv `handover` (`lock`),
 snapshot `handover.lock` (§14), UI pruh `#handover-lock` (§16). Hláška šatny (dveře otevřené se zákaznickou relací) je od téhož
 dne MODÁLNÍ přes celý displej až do zavření dveří (§16) — dál odvozená jen ze živého stavu zóny, ne položka.
@@ -2171,11 +2171,11 @@ def message(release_at, now=None) -> str                    # česky; čas/datum
 async def refuse(ctrl, rr, base, source) -> dict            # ACCESS_DENIED (info) + {**base, kind, booking_id, error, release_at, message}
 ```
 
-**Pořadí kontrol v `submit_code`** (§12): prázdný kód → lockout → lokální diagnostický kód → `not_ready` → pevné 39301A–H →
+**Pořadí kontrol v `submit_code`** (§12): prázdný kód → lockout → lokální diagnostický kód → `not_ready` → pevné <prefix>A–H →
 `resolve_code` (online RPC; síť → `LocalResolver` s hradlem z `codes[].release_at`) → okno diagnostiky (`pickup_too_early` →
 `invalid_code`) → **nok `pickup_too_early` → `refuse` (bez `register_failure`)** → neplatný kód (lockout) / systémová chyba →
 servisní heslo / diagnostika → **pojistka `blocks(rr)` → `refuse`** → zámek přejímky → zóna → stav tachometru → „nejdřív šatna“ →
-protokol → `grant_access`. Hradlo tedy předchází zámku přejímky, výzvě šatny i protokolu; servisní kódy (heslo, 39301A–H,
+protokol → `grant_access`. Hradlo tedy předchází zámku přejímky, výzvě šatny i protokolu; servisní kódy (heslo, <prefix>A–H,
 `open_door` z Velína) ho nemají.
 
 **Podpis protokolu z displeje** (`handover_submit._verify_code`, §28): kód TÉŽE rezervace s `pickup_too_early` (nebo ok s budoucím

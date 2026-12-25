@@ -1,4 +1,5 @@
 <?php
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // ===== MotoGo24 — Build lang/pages_cs.php =====
 // Extrahuje strukturu defaults z vsech CMS stranek a vyrobi pages_cs.php
 // jako referenci pro paralelni preklad do en/de/es/fr/nl/pl.

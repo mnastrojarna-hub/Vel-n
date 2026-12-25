@@ -4,6 +4,7 @@ import SOSTimeline from './SOSTimeline'
 import MapyAddressAutocomplete from '../../components/shared/MapyAddressAutocomplete'
 import { MAPY_CZ_API_KEY, mapyLinkUrl, mapyNavigateUrl } from '../../lib/mapyCz'
 import { DAMAGE_LABELS, InfoRow, TYPE_LABELS, TYPE_ICONS } from './SOSDetailConstants'
+import { safeHttpUrl } from '../../lib/htmlEscape'
 
 export function DamageCard({ incident, isAccident }) {
   if (!isAccident || !incident.damage_severity) return null
@@ -96,6 +97,9 @@ export function BookingCard({ booking }) {
 export function MapCard({ incident }) {
   if (!incident.latitude || !incident.longitude) return null
   const tileUrl = `https://api.mapy.cz/v1/maptiles/basic/256/{z}/{x}/{y}?apikey=${MAPY_CZ_API_KEY}`
+  // Souřadnice posílá appka zákazníka → do skriptu jen jako čísla.
+  const lat = Number(incident.latitude), lng = Number(incident.longitude)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -103,9 +107,9 @@ export function MapCard({ incident }) {
 <body><div id="m"></div>
 <a class="lg-credit" href="https://mapy.cz/" target="_blank"><img src="https://api.mapy.cz/img/api/logo.svg" alt="Mapy.cz"/></a>
 <script>
-var map=L.map("m",{zoomControl:true}).setView([${incident.latitude}, ${incident.longitude}], 15);
+var map=L.map("m",{zoomControl:true}).setView([${lat}, ${lng}], 15);
 L.tileLayer(${JSON.stringify(tileUrl)},{minZoom:0,maxZoom:19,attribution:'<a href="https://api.mapy.cz/copyright" target="_blank">Mapy.cz &amp; Seznam.cz a.s.</a>'}).addTo(map);
-L.marker([${incident.latitude}, ${incident.longitude}]).addTo(map);
+L.marker([${lat}, ${lng}]).addTo(map);
 </script></body></html>`
   return (
         <Card>
@@ -114,7 +118,7 @@ L.marker([${incident.latitude}, ${incident.longitude}]).addTo(map);
             <div className="text-sm font-bold mb-2" style={{ color: '#0f1a14' }}>{incident.address}</div>
           )}
           <div className="rounded-lg overflow-hidden" style={{ height: 200 }}>
-            <iframe title="Poloha" width="100%" height="200" frameBorder="0" style={{ border: 0 }} srcDoc={html} />
+            <iframe title="Poloha" width="100%" height="200" frameBorder="0" style={{ border: 0 }} sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={html} />
           </div>
           <div className="flex items-center gap-2 mt-2 flex-wrap">
             <span className="text-sm font-mono" style={{ color: '#1a2e22' }}>
@@ -210,7 +214,7 @@ export function PhotosCard({ incident, isPhotoOnly, relatedIncidents, showLinkPh
           )}
           <div className="flex flex-wrap gap-2">
             {incident.photos.map((photo, i) => (
-              <a key={i} href={photo} target="_blank" rel="noopener noreferrer">
+              <a key={i} href={safeHttpUrl(photo) || undefined} target="_blank" rel="noopener noreferrer">
                 <img src={photo} alt={`Foto ${i + 1}`} className="rounded-lg object-cover" style={{ width: 100, height: 100 }} />
               </a>
             ))}

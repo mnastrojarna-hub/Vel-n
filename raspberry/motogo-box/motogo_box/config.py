@@ -125,6 +125,13 @@ class DiagnosticsCfg:
 
 
 @dataclass
+class ServiceCfg:
+    """Servis na místě — pevné servisní kódy dveří (`fixed_codes.py`). Tajné, jen v místním config.yaml jednotky."""
+
+    fixed_code_prefix: str = ""     # prázdný = pevné kódy vypnuté; min. 6 znaků, kód = prefix + A–G (kóje 1–7) / H (šatna)
+
+
+@dataclass
 class ScreenCfg:
     """Zrcadlení obrazovky do Velína (`screen_mirror.py`, CONTRACT §29) — Chromium s `--remote-debugging-port` jen na loopbacku."""
 
@@ -147,6 +154,7 @@ class LocalConfig:
     health: HealthCfg = field(default_factory=HealthCfg)
     diagnostics: DiagnosticsCfg = field(default_factory=DiagnosticsCfg)
     screen: ScreenCfg = field(default_factory=ScreenCfg)
+    service: ServiceCfg = field(default_factory=ServiceCfg)
     log_level: str = "INFO"
 
 
@@ -211,10 +219,14 @@ def load_local(path: str | None = None) -> LocalConfig:
         intervals=_fill(IntervalsCfg, raw.get("intervals")),
         health=_fill(HealthCfg, raw.get("health")),
         diagnostics=_fill(DiagnosticsCfg, raw.get("diagnostics")),
+        service=_fill(ServiceCfg, raw.get("service")),
         log_level=str(raw.get("log_level") or "INFO"),
     )
     if os.environ.get("MOTOGO_DIAG_CODE"):
         cfg.diagnostics.code = os.environ["MOTOGO_DIAG_CODE"]
+    if os.environ.get("MOTOGO_FIXED_CODE_PREFIX"):
+        cfg.service.fixed_code_prefix = os.environ["MOTOGO_FIXED_CODE_PREFIX"]
+    cfg.service.fixed_code_prefix = str(cfg.service.fixed_code_prefix or "")
     if os.environ.get("MOTOGO_DEVICE_ID"):
         cfg.device.id = os.environ["MOTOGO_DEVICE_ID"]
     if os.environ.get("MOTOGO_DEVICE_TOKEN"):

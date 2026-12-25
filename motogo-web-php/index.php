@@ -3,6 +3,11 @@
 
 require_once __DIR__ . '/config.php';
 
+// Parametry v adrese web čte jen jako text. `?kategorie[]=1` (pole) by na PHP 8 shodilo stránku
+// chybou typu — takové parametry zahodíme hned na vstupu (bezpečnostní kontrola 2026-12-25).
+foreach ($_GET as $_gk => $_gv) { if (!is_string($_gv)) unset($_GET[$_gk]); }
+unset($_gk, $_gv);
+
 // SEO bulletproof — robots.txt a sitemap.xml MUSI fungovat za vsech okolnosti.
 // Nektere externi SEO checkery hlasily 'robots.txt Neexistuje' / 'Sitemap
 // Neexistuje' — root cause: pokud kterakoliv linka pred routou (i18n init,
