@@ -29,6 +29,10 @@ on:
         description: 'Jen ohlásit do Velínu, které přístupy jsou uložené (nic nevyrábět)'
         required: false
         default: 'false'
+      report:
+        description: 'Jen vypsat díl do protokolu (číslo dílu nebo „last“) — k ladění, nic nevyrábí'
+        required: false
+        default: ''
   schedule:
     - cron: '13,43 * * * *'
 
@@ -59,12 +63,14 @@ jobs:
         id: gate
         env:
           CHECK_ONLY: ${{ github.event.inputs.check }}
+          REPORT: ${{ github.event.inputs.report }}
         run: |
           set -u
           echo "run=false" >> "$GITHUB_OUTPUT"; echo "video=false" >> "$GITHUB_OUTPUT"
           if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then echo "Chybí SUPABASE_SERVICE_ROLE_KEY — končím."; exit 0; fi
           api() { curl -sS -m 30 -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" "$@"; }
           master=$(api "$SUPABASE_URL/rest/v1/mkt_settings?key=eq.master&select=value" || true)
+          if [ -n "${REPORT:-}" ]; then echo "Jen výpis dílu."; exit 0; fi
           case "$master" in
             \[*) ;;
             *) echo "Databázová část Marketingu ještě není nasazená — končím."; exit 0 ;;
@@ -85,12 +91,12 @@ jobs:
           if echo "$queued" | grep -qE '"(script|revise|images|produce|reshoot)"'; then echo "video=true" >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/checkout@v4
-        if: steps.gate.outputs.run == 'true'
+        if: steps.gate.outputs.run == 'true' || github.event.inputs.report != ''
         with:
           sparse-checkout: marketing-worker
 
       - uses: actions/setup-node@v4
-        if: steps.gate.outputs.run == 'true'
+        if: steps.gate.outputs.run == 'true' || github.event.inputs.report != ''
         with:
           node-version: '22'
 
@@ -106,3 +112,12 @@ jobs:
         run: |
           npm ci --omit=dev --no-audit --no-fund
           node src/main.js
+
+      - name: Výpis dílu (ladění)
+        if: github.event.inputs.report != ''
+        working-directory: marketing-worker
+        env:
+          REPORT: ${{ github.event.inputs.report }}
+        run: |
+          npm ci --omit=dev --no-audit --no-fund
+          node src/report.js "$REPORT"
