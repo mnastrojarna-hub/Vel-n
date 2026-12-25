@@ -15,6 +15,8 @@ import { shotAssets } from './shotPrompt.js'
 const run = promisify(execFile)
 const str = { type: 'string' }
 const model = (studio) => studio.image_checker_model || studio.model_checker
+/** Nejnižší známka kontroly, se kterou jde obrázek majiteli bez výhrad. */
+export const minScore = (studio) => Math.max(0, Math.min(10, Number(studio.image_min_score ?? 8)))
 
 /** Zmenšený JPEG pro kontrolu (méně tokenů); bez ffmpeg zůstane původní soubor. */
 export async function shrink(body, edge) {
@@ -78,11 +80,11 @@ Projdi postupně:
 7. Tón: postavy se tváří vážně, nikdo se nesměje ani nemrká do kamery.
 U prázdného místa (bez postav) posuzuj jen body 5 a 6 a to, že v obraze nejsou lidé, zvířata ani vozidla.
 
-„major“ = divák nebo majitel by to poznal jako chybu, nebo by z obrázku nešel rozhýbat děj záběru. „minor“ = drobnost, kvůli které se nevyplatí kreslit znovu. „verdict“ je „pass“ jen bez jediné výhrady „major“. „score“ 0–10 (10 = přesně podle scénáře, 7 = použitelné s drobnostmi, pod 5 = podstatné věci špatně). Výhrady piš česky, krátce a konkrétně (co je vidět × co mělo být).
+„major“ = divák nebo majitel by to poznal jako chybu, nebo by z obrázku nešel rozhýbat děj záběru. „minor“ = drobnost, kvůli které se nevyplatí kreslit znovu. „verdict“ je „pass“ jen bez jediné výhrady „major“. „score“ 0–10: 9–10 = přesně podle scénáře; 8 = hotovo pro majitele, zbývají jen kosmetické drobnosti, kterých si divák nevšimne; 7 = děj sedí, ale je tam viditelná drobná vada, která stojí za opravu (díl vozidla jinak než na vzoru nebo nesmyslně, chybějící či přebývající předmět postavy, noha nebo ruka jinde, než má být, špatný výraz); 5–6 = jedna podstatná věc špatně; pod 5 = několik podstatných věcí špatně. Majiteli se bez výhrad předá jen obrázek se známkou 8 a víc. Výhrady piš česky, krátce a konkrétně (co je vidět × co mělo být).
 
 „image_prompt“: při „fail“ napiš anglicky nové úplné zadání obrázku pro další pokus. Zachovej děj a postavy podle scénáře, ale napiš jednoznačněji přesně to, co se nepovedlo (počty, kdo kde sedí a čeho se dotýká, kde je země, kam míří vozidlo, příčinu toho, co je ve vzduchu). Když dostaneš výhrady z předchozích pokusů a stejná vada se vrací, generátor ji podle dosavadního zadání nezvládne — neopakuj totéž důrazněji, ale změň přístup: zvol jednodušší kompozici nebo snazší úhel a velikost záběru, které ději pořád vyhovují (místo velkého celku s drobnými postavami třeba celek), a to, co je pro děj nezbytné (kdo kde sedí, které kolo je na zemi a které ve vzduchu), napiš hned v první větě. Velikost záběru, kterou generátor ani po změně nezvládl, už dál nevyžaduj a neuváděj ji jako „major“, pokud je děj záběru vidět. Nejvýš 130 slov, postavy označuj @klíčem, nic o stylu kresby. Při „pass“ vrať zadání beze změny.
-„next“: jak má vzniknout další pokus. „edit“ = další pokus UPRAVÍ tento obrázek — zvol, když kompozice, kamera, místo a postavy sedí a vadí jen místní věci (póza, poloha nohou nebo rukou, které kolo je na zemi, předmět navíc nebo chybějící, výraz, směr pohledu). „redraw“ = nakreslí se úplně znovu podle „image_prompt“ — zvol, když je špatně kompozice, kamera nebo místo, když chybí postava, nebo když úprava v předchozím pokusu vadu neodstranila. Při „pass“ vrať „redraw“.
-„edit“: jen při „next“ = „edit“, jinak prázdné. Anglicky, krátce a přesně, co se má na TOMTO obrázku změnit, a že všechno ostatní zůstává (nejvýš 70 slov), např. „Lower both of Rany's legs so that both sandals rest flat on the grass. The front wheel stays in the air. Keep everything else unchanged.“
+„next“ a „edit“ vyplň vždy, když je známka pod 8 (i při „pass“). „next“: jak má vzniknout další pokus. „edit“ = další pokus UPRAVÍ tento obrázek — zvol, když kompozice, kamera, místo a postavy sedí a vadí jen místní věci (póza, poloha nohou nebo rukou, které kolo je na zemi, předmět navíc nebo chybějící, výraz, směr pohledu). „redraw“ = nakreslí se úplně znovu podle „image_prompt“ — zvol, když je špatně kompozice, kamera nebo místo, když chybí postava, nebo když úprava v předchozím pokusu vadu neodstranila. Při známce 8 a víc vrať „redraw“.
+„edit“: jen při „next“ = „edit“, jinak prázdné. Anglicky, krátce a přesně, co se má na TOMTO obrázku změnit (všechny vytčené vady najednou, nejdůležitější první), a že všechno ostatní zůstává (nejvýš 90 slov), např. „Lower both of Rany's legs so that both sandals rest flat on the grass. The front wheel stays in the air. Keep everything else unchanged.“
 „use_scene“: false jen tehdy, když obrázek zjevně okopíroval pohled z obrázku místa a kvůli tomu nesedí kamera nebo rozmístění; jinak true.`
 
 const CHECK_SCHEMA = { type: 'object', additionalProperties: false, required: ['problems', 'verdict', 'score', 'image_prompt', 'next', 'edit', 'use_scene'], properties: {
@@ -90,10 +92,11 @@ const CHECK_SCHEMA = { type: 'object', additionalProperties: false, required: ['
   verdict: { type: 'string', enum: ['pass', 'fail'] }, score: { type: 'integer' }, image_prompt: str, next: { type: 'string', enum: ['edit', 'redraw'] }, edit: str, use_scene: { type: 'boolean' },
 } }
 
-async function judge(studio, content) {
+async function judge(studio, content, min) {
   const r = await askJson({ model: model(studio), effort: 'medium', maxTokens: 12000, system: CHECK_SYSTEM, schema: CHECK_SCHEMA, user: content })
   const d = r.data, major = (d.problems || []).filter((p) => p.severity === 'major')
-  return { ok: d.verdict === 'pass' && !major.length, score: Math.max(0, Math.min(10, Number(d.score) || 0)), usd: r.usd, use_scene: d.use_scene !== false,
+  const score = Math.max(0, Math.min(10, Number(d.score) || 0))
+  return { ok: d.verdict === 'pass' && !major.length && score >= min, score, usd: r.usd, use_scene: d.use_scene !== false,
     problems: (major.length ? major : d.problems || []).map((p) => p.text).slice(0, 5), image_prompt: String(d.image_prompt || '').trim(),
     next: d.next === 'edit' && String(d.edit || '').trim() ? 'edit' : 'redraw', edit: String(d.edit || '').trim() }
 }
@@ -111,10 +114,10 @@ export async function checkShot({ studio, shot, brief, place, plate, assets, not
     content.push(...block(`VZOR @${a.key} (karta — může ukazovat víc pohledů na tutéž postavu nebo věc):`, await stored((a.images.find((i) => i.primary) || a.images[0]).path)))
   }
   if (plate) content.push(...block('OBRÁZEK MÍSTA (prázdné místo, jen pro srovnání prostředí):', await stored(plate)))
-  return judge(studio, content)
+  return judge(studio, content, minScore(studio))
 }
 
-/** Kontrola obrázku prázdného místa. */
+/** Kontrola obrázku prázdného místa (stačí bez podstatné vady — slouží jen jako vzor prostředí). */
 export async function checkPlate({ studio, description, body }) {
-  return judge(studio, [{ type: 'text', text: `PRÁZDNÉ MÍSTO (bez postav) — vzor prostředí pro záběry.\nPopis místa a zároveň zadání obrázku: ${description}` }, ...block('OBRÁZEK KE KONTROLE:', await shrink(body, 1280))])
+  return judge(studio, [{ type: 'text', text: `PRÁZDNÉ MÍSTO (bez postav) — vzor prostředí pro záběry.\nPopis místa a zároveň zadání obrázku: ${description}` }, ...block('OBRÁZEK KE KONTROLE:', await shrink(body, 1280))], 0)
 }

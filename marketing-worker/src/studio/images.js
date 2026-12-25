@@ -132,6 +132,7 @@ export async function images(job, settings) {
     await saveArt()
 
     // 2) záběry. Vrácený obrázek se nekreslí od nuly: naváže se na to, co o něm řekl majitel nebo minulá kontrola.
+    const polish = job.payload?.source === 'redo'
     const resumeFrom = (s) => {
       if (!s.image_path || s.image_status !== 'redo') return null
       const c = s.meta?.image_check, by = c?.by || 'kling'
@@ -139,7 +140,7 @@ export async function images(job, settings) {
         const check = { ok: false, score: -1, problems: [`Přání majitele: ${notes.get(s.idx)}`], next: s.image_edit ? 'edit' : 'redraw', edit: s.image_edit || '' }
         return { best: { path: s.image_path, brief: s.image_prompt, check, n: 0, engine: by }, history: [{ score: -1, problems: check.problems, mode: 'new', engine: by }] }
       }
-      if (!c || c.ok !== false) return null
+      if (!c || (!polish && c.ok !== false)) return null   // „redo“ z obsluhy vylepšuje i obrázek, který kontrolou prošel
       const check = { ok: false, score: c.score ?? 0, problems: c.problems || [], next: c.next === 'edit' && c.edit ? 'edit' : 'redraw', edit: c.edit || '' }
       return { done: Number(c.tries) || 0, brief: c.next_prompt || s.image_prompt, best: { path: s.image_path, brief: s.image_prompt, check, n: 0, engine: by }, history: [{ score: check.score, problems: check.problems, mode: 'new', engine: by }] }
     }
