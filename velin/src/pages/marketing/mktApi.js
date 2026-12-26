@@ -136,5 +136,7 @@ export const listCampaignDays = (fromDay) => safe(() => supabase.from('mkt_ad_sn
   .eq('level', 'campaign').gte('day', fromDay).order('day', { ascending: false }).limit(5000))
 
 // ── Měření ───────────────────────────────────────────────────────────────────
+// Kliky z reklam připojené k rezervacím (hlášení zaplacených rezervací Googlu); bez SQL vrací missing → karta se neukáže
+export const listAdClicks = () => safe(() => supabase.from('mkt_ad_clicks').select('status').limit(5000))
 export const listFacts = (fromDay) => safe(() => supabase.from('mkt_daily_facts').select('*').gte('day', fromDay).order('day'))
 export const listWeather = (fromDay) => safe(() => supabase.from('mkt_weather_daily').select('*').gte('day', fromDay).order('day'))

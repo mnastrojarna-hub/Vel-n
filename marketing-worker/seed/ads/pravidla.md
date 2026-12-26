@@ -2,15 +2,24 @@
 
 Jedno pravidlo = jeden řádek začínající „- “. Úloha `seed` přidá do Velínu (Marketing → Kampaně → Pravidla)
 ta pravidla, která tam ještě nejsou. Pravidlo, které už neplatí, ve Velínu VYPNĚTE (nemažte — smazané by se
-při dalším načtení předloh vrátilo) a odsud ho odstraňte.
+při dalším načtení předloh vrátilo) a odsud ho odstraňte. Když majitel pravidlo změní, nové znění se sem
+napíše jako nový řádek a staré se uvede dole jako „- NAHRAZENO: <staré znění>“ — úloha `seed` ho ve Velínu
+sama vypne (jen když ho tam mezitím nikdo neupravil).
 
 Majitel 2026-12-26:
 
 - Žádnou kampaň nespouštěj ani neobnovuj bez výslovného pokynu majitele.
-- Prahu vždy vyluč z cílení všech kampaní.
+- Praha: z vyhledávacích kampaní ji vyluč. V Performance Max smí zůstat, dokud přináší zaplacené rezervace — sleduj ji tam zvlášť a dolaď podle výsledků. Středočeský kraj se nevylučuje.
 - Na konkurenci se necílí: hledání názvů jiných půjčoven motorek vždy vyluč.
 - Hledání naší značky (MotoGo24, motogo, moto go, moto.go a podobné tvary) vždy vyluč — reklama má platit jen za nové zákazníky.
 - Žádné kampaně pro zahraničí ani v cizích jazycích; cílíme na českou klientelu v Česku.
 - Dětské motorky nepatří do reklam: žádné texty, odkazy ani fotky dětských motorek.
 - Všechny reklamy vedou na úvodní stránku webu; zvláštní vstupní stránky pro města se nedělají.
 - Hlavní klíčová slova: půjčovna motorek, pronájem motorek, motopůjčovna, pronajímání motorek a jejich běžné tvary.
+- Pobočka Velké Němčice má vlastní kampaň na jižní Moravu (nová pobočka MotoGo24 — půjčovna motorek, motopůjčovna, jižní Morava, Brno).
+- Do reklam jen prémiové fotky motorek a kvalitní bannery. Nepatří tam přívěsný vozík, detaily budíků, svatební fotky ani dětské motorky; co si Google vybírá sám, musí brát jen z podkladů, které jsme mu dali.
+- Hlavní měřená akce je zaplacená rezervace. Stažení aplikace a kliknutí na telefon se počítají jen jako vedlejší akce.
+
+Nahrazená znění (majitel 2026-12-26, téhož dne upřesnil):
+
+- NAHRAZENO: Prahu vždy vyluč z cílení všech kampaní.

@@ -6,14 +6,16 @@ import { http } from '../db.js'
 import { env, UserError } from '../env.js'
 
 const VERSION = 'v26'
-let cached = { token: '', until: 0 }
+const SCOPE_ADS = 'https://www.googleapis.com/auth/adwords'
+export const SCOPE_DATA = 'https://www.googleapis.com/auth/datamanager'   // nahrávání zaplacených rezervací (Data Manager API)
+let cached = {}   // rozsah → { token, until }
 let mode = ''   // '' = servisní účet, je-li uložený; 'oauth' = přihlášení Google účtem (trojice)
 const hasOAuth = () => !!(env('GOOGLE_ADS_CLIENT_ID') && env('GOOGLE_ADS_CLIENT_SECRET') && env('GOOGLE_ADS_REFRESH_TOKEN'))
 const usingSa = () => mode !== 'oauth' && !!env('GOOGLE_ADS_SA_JSON')
 /** Servisní účet se k účtu Google Ads nedostal a je uložené i přihlášení Google účtem → přepne na něj (true = přepnuto). */
 export function switchToOAuth() {
   if (!usingSa() || !hasOAuth()) return false
-  mode = 'oauth'; cached = { token: '', until: 0 }
+  mode = 'oauth'; cached = {}
   console.log('Servisní účet k účtu Google Ads přístup nemá — zkouším přihlášení Google účtem.')
   return true
 }
@@ -22,26 +24,30 @@ export const digits = (s) => String(s || '').replace(/\D/g, '')
 export const fromMicros = (v) => Math.round(Number(v || 0) / 10000) / 100
 export const toMicros = (czk) => String(Math.round(Number(czk) * 100) * 10000)
 
-async function token() {
-  if (cached.token && Date.now() < cached.until) return cached.token
+async function token(scope = SCOPE_ADS) {
+  const c = cached[scope]
+  if (c && Date.now() < c.until) return c.token
   let form
   if (usingSa()) {
     let sa
     try { sa = JSON.parse(env('GOOGLE_ADS_SA_JSON')) } catch { throw new UserError('GOOGLE_ADS_SA_JSON není platný JSON klíče servisního účtu.') }
     const iat = Math.floor(Date.now() / 1000)
     const unsigned = `${b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${b64(JSON.stringify({
-      iss: sa.client_email, scope: 'https://www.googleapis.com/auth/adwords', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3000 }))}`
+      iss: sa.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3000 }))}`
     const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(sa.private_key).toString('base64url')
     form = new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${sig}` })
   } else {
+    if (scope !== SCOPE_ADS) throw new UserError('Hlášení rezervací Googlu jde jen se servisním účtem (GOOGLE_ADS_SA_JSON).')
     form = new URLSearchParams({ grant_type: 'refresh_token', client_id: env('GOOGLE_ADS_CLIENT_ID'),
       client_secret: env('GOOGLE_ADS_CLIENT_SECRET'), refresh_token: env('GOOGLE_ADS_REFRESH_TOKEN') })
   }
   const r = await http('https://oauth2.googleapis.com/token', { method: 'POST', body: form })
   if (!r.ok || !r.data.access_token) throw new UserError(`Google přihlášení selhalo: ${r.data.error_description || r.data.error || r.text}`)
-  cached = { token: r.data.access_token, until: Date.now() + 45 * 60_000 }
-  return cached.token
+  cached[scope] = { token: r.data.access_token, until: Date.now() + 45 * 60_000 }
+  return r.data.access_token
 }
+/** Přístupový token servisního účtu pro jiné rozhraní Googlu (Data Manager). */
+export const accessToken = (scope) => token(scope)
 
 const errText = (r) => {
   const e = r.data?.error || r.data?.[0]?.error || r.data
@@ -143,3 +149,19 @@ export const setStatus = (acc, campaignId, status, validateOnly) => call(acc, 'c
 export const addNegative = (acc, campaignId, text, match, validateOnly) => call(acc, 'campaignCriteria:mutate', { validateOnly,
   operations: [{ create: { campaign: res(acc, 'campaigns', campaignId), negative: true, keyword: { text, matchType: String(match || 'phrase').toUpperCase() } } }] })
 export const removeCriterion = (acc, resourceName, validateOnly) => call(acc, 'campaignCriteria:mutate', { validateOnly, operations: [{ remove: resourceName }] })
+
+// ── Měření: akce „zaplacená rezervace“, do které náš server nahrává (ads/conversions.js) ──
+const actionName = (name) => String(name).replace(/['\\]/g, '')
+/** Číslo konverzní akce pro nahrávání ze serveru podle názvu; null = zatím neexistuje. */
+export async function findUploadAction(acc, name) {
+  const rows = await gaql(acc, `SELECT conversion_action.id, conversion_action.status, conversion_action.type FROM conversion_action WHERE conversion_action.name = '${actionName(name)}'`)
+  const live = rows.find((r) => r.conversionAction?.status !== 'REMOVED' && r.conversionAction?.type === 'UPLOAD_CLICKS')
+  return live ? String(live.conversionAction.id) : null
+}
+/** Založí ji jako VEDLEJŠÍ (nabídky neřídí, dokud ji majitel v Google Ads neoznačí jako hlavní). validateOnly = jen zkouška. */
+export async function createUploadAction(acc, name, validateOnly = false) {
+  const d = await call(acc, 'conversionActions:mutate', { validateOnly, operations: [{ create: { name: actionName(name), type: 'UPLOAD_CLICKS', category: 'PURCHASE',
+    status: 'ENABLED', primaryForGoal: false, countingType: 'MANY_PER_CLICK', clickThroughLookbackWindowDays: '90',
+    valueSettings: { defaultValue: 0, defaultCurrencyCode: 'CZK', alwaysUseDefaultValue: false } } }] })
+  return validateOnly ? null : String(d.results?.[0]?.resourceName || '').split('/').pop()
+}
