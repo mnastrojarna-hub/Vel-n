@@ -15,7 +15,6 @@
 // AŽ nasazením SQL 20261130a1–b2 (funkce to pozná podle RPC fio_sync_begin / tabulky
 // bank_payment_requests); do té doby se chová přesně jako dřív.
 // Auth: service key / service_role JWT / klíč z app_settings / admin JWT. Secret: FIO_API_TOKEN.
-import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
-import { handle } from './handler.ts'
-
-serve(handle)
+import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { handle } from './handler.ts';
+serve(handle);

@@ -12,29 +12,46 @@
 //   MKT_GITHUB_TOKEN (spouštění workflow), MKT_META_TOKEN (Instagram + Facebook),
 //   MKT_YT_CLIENT_ID, MKT_YT_CLIENT_SECRET, MKT_YT_REFRESH_TOKEN (YouTube).
 // Moduly: status.ts, kick.ts, test.ts; společné _shared/mkt/core.ts.
-import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
-import { CORS, json, loadSettings, mktCaller, serviceClient, type Row } from '../_shared/mkt/core.ts'
-import { buildStatus } from './status.ts'
-import { kickWorker } from './kick.ts'
-import { testService } from './test.ts'
-
-serve(async (req: Request): Promise<Response> => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
-  if (req.method !== 'POST') return json({ success: false, error: 'method_not_allowed' }, 405)
-  const sb = serviceClient()
-  const caller = await mktCaller(req, sb)
-  if (!caller.kind) return json({ success: false, error: 'forbidden' }, 403)
-  const body = (await req.json().catch(() => ({}))) as Row
-  const action = typeof body.action === 'string' ? body.action : 'status'
+import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { CORS, json, loadSettings, mktCaller, serviceClient } from '../_shared/mkt/core.ts';
+import { buildStatus } from './status.ts';
+import { kickWorker } from './kick.ts';
+import { testService } from './test.ts';
+serve(async (req)=>{
+  if (req.method === 'OPTIONS') return new Response('ok', {
+    headers: CORS
+  });
+  if (req.method !== 'POST') return json({
+    success: false,
+    error: 'method_not_allowed'
+  }, 405);
+  const sb = serviceClient();
+  const caller = await mktCaller(req, sb);
+  if (!caller.kind) return json({
+    success: false,
+    error: 'forbidden'
+  }, 403);
+  const body = await req.json().catch(()=>({}));
+  const action = typeof body.action === 'string' ? body.action : 'status';
   try {
-    const { missing, settings } = await loadSettings(sb)
-    if (action === 'status') return json(await buildStatus(sb, missing, settings))
-    if (missing) return json({ success: false, error: 'sql_missing' })
-    if (action === 'kick') return json(await kickWorker(sb, settings, caller.kind, body.check === true))
-    if (action === 'test') return json(await testService(settings, String(body.service || '')))
-    return json({ success: false, error: 'unknown_action' }, 400)
+    const { missing, settings } = await loadSettings(sb);
+    if (action === 'status') return json(await buildStatus(sb, missing, settings));
+    if (missing) return json({
+      success: false,
+      error: 'sql_missing'
+    });
+    if (action === 'kick') return json(await kickWorker(sb, settings, caller.kind, body.check === true));
+    if (action === 'test') return json(await testService(settings, String(body.service || '')));
+    return json({
+      success: false,
+      error: 'unknown_action'
+    }, 400);
   } catch (e) {
-    console.error('mkt-admin', action, (e as Error).message)
-    return json({ success: false, error: 'internal', detail: String((e as Error).message || e).slice(0, 300) }, 500)
+    console.error('mkt-admin', action, e.message);
+    return json({
+      success: false,
+      error: 'internal',
+      detail: String(e.message || e).slice(0, 300)
+    }, 500);
   }
-})
+});
