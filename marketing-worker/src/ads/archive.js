@@ -195,7 +195,8 @@ export async function adsArchive(job, settings) {
     const list = await google.accessibleCustomers()
     if (!list.length) await noteLogin(false)
     if (list.length !== 1) throw new UserError(list.length ? `Přihlášení vidí ${list.length} účtů Google Ads — vyplňte ve Velínu (Marketing → Nastavení) číslo toho, který se má zálohovat.`
-      : `Přihlášení ke Googlu funguje, ale nevidí žádný účet Google Ads — ${ADD_USER}.`)
+      : google.loginInfo().kind === 'oauth' ? 'Google účet, kterým jste se přihlásil ve Velínu (Nastavení → Google Ads — přihlášení Google účtem), nemá přístup k žádnému účtu Google Ads — přihlaste se tam znovu tím účtem, kterým do Google Ads běžně chodíte.'
+        : `Přihlášení ke Googlu funguje, ale nevidí žádný účet Google Ads — ${ADD_USER}.`)
     customer = list[0]; found = true
   }
   let acc = { customer_id: customer, login_customer_id: login }

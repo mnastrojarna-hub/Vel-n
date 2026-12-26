@@ -7,6 +7,16 @@ import { env, UserError } from '../env.js'
 
 const VERSION = 'v26'
 let cached = { token: '', until: 0 }
+let mode = ''   // '' = servisní účet, je-li uložený; 'oauth' = přihlášení Google účtem (trojice)
+const hasOAuth = () => !!(env('GOOGLE_ADS_CLIENT_ID') && env('GOOGLE_ADS_CLIENT_SECRET') && env('GOOGLE_ADS_REFRESH_TOKEN'))
+const usingSa = () => mode !== 'oauth' && !!env('GOOGLE_ADS_SA_JSON')
+/** Servisní účet se k účtu Google Ads nedostal a je uložené i přihlášení Google účtem → přepne na něj (true = přepnuto). */
+export function switchToOAuth() {
+  if (!usingSa() || !hasOAuth()) return false
+  mode = 'oauth'; cached = { token: '', until: 0 }
+  console.log('Servisní účet k účtu Google Ads přístup nemá — zkouším přihlášení Google účtem.')
+  return true
+}
 const b64 = (x) => Buffer.from(x).toString('base64url')
 export const digits = (s) => String(s || '').replace(/\D/g, '')
 export const fromMicros = (v) => Math.round(Number(v || 0) / 10000) / 100
@@ -15,7 +25,7 @@ export const toMicros = (czk) => String(Math.round(Number(czk) * 100) * 10000)
 async function token() {
   if (cached.token && Date.now() < cached.until) return cached.token
   let form
-  if (env('GOOGLE_ADS_SA_JSON')) {
+  if (usingSa()) {
     let sa
     try { sa = JSON.parse(env('GOOGLE_ADS_SA_JSON')) } catch { throw new UserError('GOOGLE_ADS_SA_JSON není platný JSON klíče servisního účtu.') }
     const iat = Math.floor(Date.now() / 1000)
@@ -39,12 +49,13 @@ const errText = (r) => {
   return `HTTP ${r.status} ${first ? `${JSON.stringify(first.errorCode)} ${first.message}` : (e?.message || r.text)}`.slice(0, 400)
 }
 
-async function call(acc, pathname, body) {
+async function call(acc, pathname, body, again = true) {
   const headers = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' }
   if (digits(acc.login_customer_id)) headers['login-customer-id'] = digits(acc.login_customer_id)
   const r = await http(`https://googleads.googleapis.com/${VERSION}/customers/${digits(acc.customer_id)}/${pathname}`,
     { method: 'POST', headers, body: JSON.stringify(body) }, 90000)
   if (!r.ok) {
+    if (again && r.status === 403 && switchToOAuth()) return call(acc, pathname, body, false)
     const e = new Error(`Google Ads: ${errText(r)}`)
     e.status = r.status   // podrobnosti chyby potřebuje záloha historie (sama vynechá pole, které Google nezná)
     e.errors = ((r.data?.error || r.data?.[0]?.error)?.details || []).flatMap((d) => d.errors || [])
@@ -54,11 +65,11 @@ async function call(acc, pathname, body) {
 }
 
 /** E-mail servisního účtu (není tajný) — ten je potřeba přidat mezi uživatele účtu Google Ads. */
-export const loginEmail = () => { try { return String(JSON.parse(env('GOOGLE_ADS_SA_JSON')).client_email || '') } catch { return '' } }
+export const loginEmail = () => { try { return usingSa() ? String(JSON.parse(env('GOOGLE_ADS_SA_JSON')).client_email || '') : '' } catch { return '' } }
 
 /** Čím se pracovník hlásí (bez tajných údajů): servisní účet / Google účet; `robot` = adresa v klíči je adresa servisního účtu. */
 export function loginInfo() {
-  if (!env('GOOGLE_ADS_SA_JSON')) return { kind: 'oauth' }
+  if (!usingSa()) return { kind: 'oauth' }
   try {
     const sa = JSON.parse(env('GOOGLE_ADS_SA_JSON'))
     return { kind: 'sa', type: String(sa.type || '').replace(/[^a-z_]/gi, '').slice(0, 30), robot: /\.gserviceaccount\.com$/i.test(String(sa.client_email || '').trim()), has_key: !!sa.private_key }
@@ -69,7 +80,8 @@ export function loginInfo() {
 export async function accessibleCustomers() {
   const r = await http(`https://googleads.googleapis.com/${VERSION}/customers:listAccessibleCustomers`, { headers: { Authorization: `Bearer ${await token()}` } }, 60000)
   if (!r.ok) throw new Error(`Google Ads: ${errText(r)}`)
-  return (r.data.resourceNames || []).map(digits).filter(Boolean)
+  const list = (r.data.resourceNames || []).map(digits).filter(Boolean)
+  return !list.length && switchToOAuth() ? accessibleCustomers() : list
 }
 
 /** Dotaz GAQL → všechny řádky (stránkuje). */
