@@ -22,7 +22,8 @@ const TABS = ['Přehled', 'Videa', 'Příspěvky', 'Sítě', 'Kampaně', 'Měře
 export default function Marketing({ admin }) {
   const mkt = useMarketingState()
   const [params, setParams] = useSearchParams()
-  const [tab, setTab] = useState(() => (TABS.includes(params.get('tab')) ? params.get('tab') : 'Přehled'))
+  // návrat z přihlášení u Googlu (Nastavení → Google Ads) nese ?state=gads-… → rovnou Nastavení
+  const [tab, setTab] = useState(() => (TABS.includes(params.get('tab')) ? params.get('tab') : (params.get('state') || '').startsWith('gads-') ? 'Nastavení' : 'Přehled'))
   const tabParam = params.get('tab')
   useEffect(() => { if (TABS.includes(tabParam)) setTab(tabParam) }, [tabParam])
   const [settings, setSettings] = useState(null)

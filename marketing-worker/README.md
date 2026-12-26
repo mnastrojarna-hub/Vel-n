@@ -27,7 +27,7 @@ Vše je po nasazení **vypnuté** (hlavní vypínač `mkt_settings.master`, sít
 | `GOOGLE_ADS_SA_JSON` | Google Ads | Google Cloud → projekt se zapnutým Google Ads API a schválenou úrovní **Explorer** (stránka Google Ads API Overview; developer token Google 9. 9. 2026 zrušil) → servisní účet → klíč JSON (vložit celý obsah); e-mail účtu přidat v Google Ads → Správce → Přístup a zabezpečení |
 | `SKLIK_API_KEY` | Sklik | Sklik → Nastavení → Správa klíčů API Fénix (práva čtení i zápis) |
 
-Místo servisního účtu jde Google Ads připojit trojicí `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN`.
+Místo servisního účtu jde Google Ads připojit trojicí `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN` (přihlášení Google účtem, OAuth) — cesta pro účty, kde zásady organizace nedovolí vytvořit klíč servisního účtu nebo přidat jeho e-mail do Google Ads. Postup: v Google Cloud (stejný projekt se schváleným Google Ads API) vytvořit „OAuth client ID“ typu **Web application**, do „Authorized redirect URIs“ dát adresu, kterou ukáže Velín (`<adresa Velínu>/marketing`), a aplikaci na „OAuth consent screen“ zveřejnit („Publish app“ — v režimu Testing přihlášení po 7 dnech vyprší; typ Internal zveřejňovat netřeba). Pak Velín → Marketing → Nastavení → „Google Ads — přihlášení Google účtem“ (`MktGoogleAdsLogin.jsx`, jen superadmin): Client ID → přihlášení u Googlu účtem s přístupem do Google Ads → Client secret → Velín vydá tři hodnoty ke zkopírování do GitHub Secrets. Výměna probíhá jen v prohlížeči (Google ji z prohlížeče dovoluje), Velín ani server nic neukládají.
 
 ### B) Supabase → Edge Functions → Secrets
 | Secret | K čemu | Kde ho vzít |
