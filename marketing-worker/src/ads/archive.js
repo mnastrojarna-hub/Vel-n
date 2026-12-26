@@ -188,6 +188,8 @@ const ADD_USER = 'e-mail servisního účtu je potřeba přidat mezi uživatele 
 export async function adsArchive(job, settings) {
   const ads = settings.ads || {}
   if (!hasGoogleAds()) throw new UserError('Pro zálohu Google Ads chybí přístup (GOOGLE_ADS_SA_JSON v GitHub Secrets).')
+  const li = google.loginInfo()
+  console.log(`Přihlášení ke Googlu: ${li.kind === 'sa' ? `klíč servisního účtu (typ „${li.type}“, adresa servisního účtu: ${li.robot ? 'ano' : 'NE'}, soukromý klíč: ${li.has_key ? 'ano' : 'NE'})` : li.kind === 'oauth' ? 'Google účtem (trojice GOOGLE_ADS_CLIENT_ID / _SECRET / _REFRESH_TOKEN)' : 'GOOGLE_ADS_SA_JSON není platný JSON'}`)
   let customer = google.digits(ads.google_ads?.customer_id), login = google.digits(ads.google_ads?.login_customer_id), found = false
   if (!customer) {
     const list = await google.accessibleCustomers()

@@ -56,6 +56,15 @@ async function call(acc, pathname, body) {
 /** E-mail servisního účtu (není tajný) — ten je potřeba přidat mezi uživatele účtu Google Ads. */
 export const loginEmail = () => { try { return String(JSON.parse(env('GOOGLE_ADS_SA_JSON')).client_email || '') } catch { return '' } }
 
+/** Čím se pracovník hlásí (bez tajných údajů): servisní účet / Google účet; `robot` = adresa v klíči je adresa servisního účtu. */
+export function loginInfo() {
+  if (!env('GOOGLE_ADS_SA_JSON')) return { kind: 'oauth' }
+  try {
+    const sa = JSON.parse(env('GOOGLE_ADS_SA_JSON'))
+    return { kind: 'sa', type: String(sa.type || '').replace(/[^a-z_]/gi, '').slice(0, 30), robot: /\.gserviceaccount\.com$/i.test(String(sa.client_email || '').trim()), has_key: !!sa.private_key }
+  } catch { return { kind: 'bad' } }
+}
+
 /** Účty, ke kterým má přihlášení přímý přístup (čísla bez pomlček). */
 export async function accessibleCustomers() {
   const r = await http(`https://googleads.googleapis.com/${VERSION}/customers:listAccessibleCustomers`, { headers: { Authorization: `Bearer ${await token()}` } }, 60000)
