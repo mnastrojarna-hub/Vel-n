@@ -1,4 +1,4 @@
-// Úlohy „ads_apply“ (provést schválený návrh) a „ads_rollback“ (vrátit provedenou změnu).
+// Úlohy „ads_apply“ (provést schválený návrh nebo založit novou kampaň — build.js) a „ads_rollback“ (vrátit změnu).
 // Postup zápisu: (1) zápis musí být zapnutý a režim jiný než „shadow“, (2) aktuální stav se načte znovu
 // ze systému a návrh znovu projde pojistkami, (3) zkouška nanečisto (Google validateOnly / Sklik dryRun),
 // (4) ostrý zápis, (5) kontrolní načtení. Stav před a po se ukládá do mkt_ad_changes — z něj se vrací.
@@ -9,6 +9,7 @@ import { syncAll, googleAcc, normStatus } from './sync.js'
 import { campaignFacts } from './run.js'
 import * as google from './google.js'
 import * as sklik from './sklik.js'
+import { adsBuild } from './build.js'
 
 const now = () => new Date().toISOString()
 
@@ -44,6 +45,7 @@ function writeAllowed(ads, platform) {
 }
 
 export async function adsApply(job, settings) {
+  if (job.payload?.build_id) return adsBuild(job, settings, writeAllowed)   // založení nové kampaně (vždy pozastavené)
   const ads = settings.ads || {}
   const p = must(await sb.from('mkt_ad_proposals').select('*').eq('id', job.payload?.proposal_id).single(), 'návrh')
   if (p.status !== 'approved') return { result: { skipped: `stav ${p.status}` } }

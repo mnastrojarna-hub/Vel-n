@@ -150,6 +150,12 @@ export const addNegative = (acc, campaignId, text, match, validateOnly) => call(
   operations: [{ create: { campaign: res(acc, 'campaigns', campaignId), negative: true, keyword: { text, matchType: String(match || 'phrase').toUpperCase() } } }] })
 export const removeCriterion = (acc, resourceName, validateOnly) => call(acc, 'campaignCriteria:mutate', { validateOnly, operations: [{ remove: resourceName }] })
 
+// Zakládání kampaní (ads/build.js): jeden nedělitelný zápis kampaně se vším všudy + číselník oblastí.
+export const mutateAll = (acc, mutateOperations, validateOnly) => call(acc, 'googleAds:mutate', { validateOnly, partialFailure: false, mutateOperations })
+const GEO_FIELDS = 'geo_target_constant.id, geo_target_constant.name, geo_target_constant.country_code, geo_target_constant.target_type, geo_target_constant.status'
+export const geoConstants = (acc, ids) => gaql(acc, `SELECT ${GEO_FIELDS} FROM geo_target_constant WHERE geo_target_constant.id IN (${ids.map(Number).filter(Number.isInteger).join(', ')})`)
+export const czRegions = (acc) => gaql(acc, `SELECT ${GEO_FIELDS} FROM geo_target_constant WHERE geo_target_constant.country_code = 'CZ' AND geo_target_constant.target_type = 'Region' AND geo_target_constant.status = 'ENABLED'`)
+
 // ── Měření: akce „zaplacená rezervace“, do které náš server nahrává (ads/conversions.js) ──
 const actionName = (name) => String(name).replace(/['\\]/g, '')
 /** Číslo konverzní akce pro nahrávání ze serveru podle názvu; null = zatím neexistuje. */
