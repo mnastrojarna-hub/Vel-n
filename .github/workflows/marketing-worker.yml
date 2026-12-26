@@ -35,7 +35,7 @@ on:
         required: false
         default: ''
       redo:
-        description: 'Znovu nakreslit obrázky dílu: „číslo dílu“ (ty, které neprošly kontrolou), „číslo:3,5“ (vybrané), „číslo:all“ (vše); „voice:baba“ = hlasy na výběr; „voices“ = seznam hlasů ElevenLabs pro výběr ve Velínu; „seed:update“ = předlohy z repozitáře'
+        description: 'Znovu nakreslit obrázky dílu: „číslo dílu“ (ty, které neprošly kontrolou), „číslo:3,5“ (vybrané), „číslo:all“ (vše); „voice:baba“ = hlasy na výběr; „voice:baba=<Voice ID>“ = nastavit hlas postavy; „voices“ = seznam hlasů ElevenLabs pro výběr ve Velínu; „seed:update“ = předlohy z repozitáře'
         required: false
         default: ''
   schedule:

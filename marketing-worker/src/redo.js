@@ -3,6 +3,7 @@
 //   node src/redo.js 1:3,5    → obrázky 3 a 5 dílu č. 1
 //   node src/redo.js 1:all    → celý díl č. 1 znovu: nová výtvarná příprava a všechny obrázky (začátek, prostředek, konec)
 //   node src/redo.js voice:baba → „konkurz“ hlasů pro postavu (několik vysokých hlasů s ukázkou na výběr ve Velínu)
+//   node src/redo.js voice:baba=<Voice ID> → nastaví hlas postavy podle Voice ID z ElevenLabs a zadá ukázku s větou postavy
 //   node src/redo.js voices     → načte seznam hlasů knihovny ElevenLabs pro výběr ve Velínu (jazyk → muž / žena → hlas)
 //   node src/redo.js seed:update → předlohy seriálu z repozitáře přepíšou ty ve Velínu (staré znění se zazálohuje) a vyřadí se postavy, které už v seriálu nejsou
 // Jde to ve schvalování obrázků i videa (hotové klipy vrácených záběrů přestávají platit). Nic neschvaluje
@@ -13,6 +14,16 @@ const [num, list] = String(process.argv[2] || '').split(':')
 if (num === 'voices') {
   must(await sb.from('mkt_jobs').insert({ kind: 'voice', payload: { catalog: true, source: 'redo' } }), 'úloha')
   console.log('Načtení seznamu hlasů zařazeno.')
+  process.exit(0)
+}
+if (num === 'voice' && String(list || '').includes('=')) {
+  const [key, id] = list.split('=')
+  if (!/^[A-Za-z0-9]{10,40}$/.test(id)) { console.log(`„${id}“ nevypadá jako Voice ID z ElevenLabs.`); process.exit(1) }
+  const rows = must(await sb.from('mkt_assets').select('id, name').eq('kind', 'character').eq('key', key), 'postava')
+  if (!rows.length) { console.log(`Postava „${key}“ v předlohách není.`); process.exit(1) }
+  must(await sb.from('mkt_assets').update({ voice_id: id, updated_at: new Date().toISOString() }).eq('id', rows[0].id), 'uložení hlasu')
+  must(await sb.from('mkt_jobs').insert({ kind: 'voice', payload: { key, sample: true, source: 'redo' } }), 'úloha')
+  console.log(`${rows[0].name}: hlas ${id} nastaven, ukázka zařazena.`)
   process.exit(0)
 }
 if (num === 'voice') {
