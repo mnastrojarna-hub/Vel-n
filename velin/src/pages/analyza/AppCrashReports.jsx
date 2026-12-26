@@ -17,6 +17,7 @@
  */
 import { useEffect, useState, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
+import { crashReportText, deliverText } from './crashExport'
 
 const SEV = {
   critical: { label: 'Kritická (restart appky)', bg: '#fde8e8', fg: '#9a2a2a', dot: '#dc2626' },
@@ -155,6 +156,14 @@ export default function AppCrashReports() {
   const [filter, setFilter] = useState('fatal')
   const [lastLoaded, setLastLoaded] = useState(null)
   const [deleting, setDeleting] = useState(false)
+  const [copied, setCopied] = useState(null)
+
+  /// Stručný text zobrazených hlášení (sloučené stejné chyby, bez jmen) do schránky — pro opravu v appce.
+  async function copyForFix() {
+    const how = await deliverText(crashReportText(rows), 'chyby-aplikace.txt')
+    setCopied(how === 'copied' ? 'Zkopírováno — vložte do chatu.' : 'Staženo jako soubor chyby-aplikace.txt.')
+    setTimeout(() => setCopied(null), 6000)
+  }
   const filterRef = useRef(filter)
   filterRef.current = filter
 
@@ -237,6 +246,16 @@ export default function AppCrashReports() {
         >
           Obnovit
         </button>
+        {rows.length > 0 && (
+          <button
+            onClick={copyForFix}
+            className="max-lg:min-h-[40px]"
+            title="Zkopíruje zobrazená hlášení jako stručný text (stejné chyby sloučené, bez jmen uživatelů)"
+            style={{ padding: '6px 14px', background: '#1a2e22', color: '#74FB71', border: 'none', borderRadius: 8, fontWeight: 700, cursor: 'pointer', fontSize: 13 }}
+          >
+            {copied || 'Zkopírovat pro opravu'}
+          </button>
+        )}
         {rows.length > 0 && (
           <button
             onClick={deleteAll}
