@@ -13,7 +13,7 @@ export const ACTION_NAME = 'MotoGo24 – zaplacená rezervace (server)'
 const API = 'https://datamanager.googleapis.com/v1'
 const PAID = ['paid', 'partial_refund']           // stejné pojetí „zaplaceno“ jako denní čísla (mkt_day_summary)
 const MAX_ATTEMPTS = 8, MAX_AGE_DAYS = 88, STUCK_DAYS = 3
-const clean = (t) => String(t || '').replace(/\d{5,}/g, '…').slice(0, 300)   // do protokolu nikdy čísla účtů ani projektů
+const clean = (t) => String(t || '').replace(/\d{5,}/g, '…').slice(0, 600)   // do protokolu nikdy čísla účtů ani projektů
 
 /** Řádek (klik + rezervace) → událost pro Google; null = zatím není co hlásit (nezaplaceno, zkušební, nulová částka). */
 export function toEvent(row) {
@@ -44,7 +44,11 @@ export function verdict(data, sentAt, now = Date.now()) {
 async function dm(method, path, body) {
   const r = await http(`${API}/${path}`, { method, headers: { Authorization: `Bearer ${await google.accessToken(google.SCOPE_DATA)}`, 'Content-Type': 'application/json' },
     ...(body ? { body: JSON.stringify(body) } : {}) }, 90000)
-  if (!r.ok) throw new Error(`Google Data Manager: HTTP ${r.status} ${r.data?.error?.status || ''} ${r.data?.error?.message || r.text}`.slice(0, 400))
+  if (!r.ok) {
+    // podrobnosti chyby: které pole a proč (bez nich je odpověď jen „There was a problem with the request“)
+    const why = (r.data?.error?.details || []).flatMap((d) => [...(d.fieldViolations || []).map((v) => `${v.field}: ${v.description}`), ...(d.reason ? [d.reason] : [])])
+    throw new Error(`Google Data Manager: HTTP ${r.status} ${r.data?.error?.status || ''} ${r.data?.error?.message || r.text}${why.length ? ` [${why.slice(0, 6).join('; ')}]` : ''}`.slice(0, 600))
+  }
   return r.data
 }
 const ingest = (acc, actionId, events, validateOnly = false) => dm('POST', 'events:ingest', { destinations: [destination(acc, actionId)], events, validateOnly })
