@@ -14,6 +14,7 @@
 | `mkt_episode_schedule(p_episode, p_publish_at, p_networks)` / `mkt_episode_unschedule(p_episode)` | naplánování na sítě / zrušení (dokud se nezačalo zveřejňovat) |
 | `mkt_proposal_decide(p_id, p_verdict)` / `mkt_proposal_rollback(p_id)` | rozhodnutí o návrhu kampaně; `ads_apply` se zařadí jen při `write_enabled` a režimu ≠ shadow / vrácení změny |
 | `mkt_day_summary(p_from, p_to)` | denní souhrn rezervací, návštěv a reklam (jen server; `20261226i`: limit 60 s, `visits` = různí lidé za den, `visits_by` bez `internal`; pracovník volá po 30 dnech) |
+| `mkt_attach_click(p_booking_id, p_kind, p_click_id, p_clicked_at)` | **NEW `20261227a`** — web (`js/mkt-click.js`) připojí klik na reklamu k rezervaci; volá ji i nepřihlášený návštěvník (anon), SECURITY DEFINER, nic nevrací (nejde z ní zjistit, zda rezervace existuje). Platí první zápis; jen rezervace mladší 7 dní, jen klik, který rezervaci předcházel (tolerance hodin 15 min) a není starší 90 dní; neplatný tvar tiše zahodí |
 | `mkt_claim_jobs(p_worker, p_limit)` / `mkt_claim_due_posts(p_limit)` | výdej práce pracovníkovi / příspěvků funkci `mkt-publish` (`SKIP LOCKED`, uvízlé úlohy po 45 min, příspěvky po 4 min) — jen server |
 | `mkt_tick()` | plánovač (cron); při vypnutém `master` nedělá nic |
 
