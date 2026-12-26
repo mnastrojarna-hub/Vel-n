@@ -69,6 +69,7 @@ export default function MktAdsArchive({ ctx }) {
           <div className="mt-1 flex items-center gap-2 flex-wrap"><code style={{ overflowWrap: 'anywhere' }}>{login.login_email}</code><Button small onClick={copy}>Zkopírovat e-mail</Button>
             <a href="https://ads.google.com/aw/accountaccess/users" target="_blank" rel="noreferrer" className="font-extrabold" style={{ color: '#1a8a18' }}>Otevřít Google Ads ↗</a></div>
           <div className="mt-1" style={{ color: '#6b7280' }}>Potom klepněte nahoře na „Zálohovat celou historii“. Kdyby Google Ads přidání odmítl, použijte Nastavení → „Google Ads — přihlášení Google účtem“.</div>
+          <div className="mt-1" style={{ color: '#6b7280' }}>Už ho tam máte a záloha ho pořád nevidí? Na téže stránce Google Ads zkontrolujte, že je v seznamu uživatelů (ne mezi žádostmi čekajícími na schválení druhým správcem) a že nemá úroveň „Jen e-mail“.</div>
         </div>
       )}
 
