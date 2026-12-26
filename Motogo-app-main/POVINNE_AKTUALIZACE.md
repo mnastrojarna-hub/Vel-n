@@ -79,6 +79,17 @@ Cíl: žádný uživatel nesmí zůstat na staré verzi. Mechanismus má 3 vrstv
   `b26340f`) — NEVYDÁVAT. Před budoucím iOS vydáním: doplnit Apple ID
   (placeholdery níže), vydat iOS ≥ min_app_version dřív, než se min zvedne.
 
+## Vydání 5.0.9+127 — z jaké kampaně přišla rezervace z appky (záznam 26. 12. 2026)
+
+- Android: appka si JEN se souhlasem uživatele s marketingem (`profiles.marketing_consent`) jednou přečte, z jaké
+  kampaně byla nainstalována (Google Play Install Referrer — `core/install_source.dart`, nativně
+  `InstallReferrerReader.kt`, knihovna `com.android.installreferrer:installreferrer`), a k rezervaci vytvořené
+  v appce to pošle přes RPC `mkt_attach_app_source` (SQL `20261229a`). Velín → Marketing → Měření → „Odkud přišly
+  rezervace“ pak ukáže rezervaci z appky u správné kampaně. Instalace bez kampaně se neposílá; reklamním systémům nic.
+- iPhone takový údaj nemá — Dart kód je v obou stromech stejný, na iOS jen tiše skončí.
+- Na vzhledu ani postupu se nic nemění. Nepovinná aktualizace; bez SQL `20261229a` appka nic neposílá a chová se jako 5.0.8.
+- Odkaz na Google Play na webu nese označení kampaně z adresy stránky (`motogo-web-php/js/mkt-click.js`).
+
 ## Vydání 5.0.7+125 — vše v appce, bez odchodu na web (záznam 18. 12. 2026)
 
 - Nahrazuje 5.0.6 (ta se do obchodů nevydává): k obsahu 5.0.6 přidává firemní údaje v Profil → Můj účet,

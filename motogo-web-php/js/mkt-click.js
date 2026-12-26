@@ -32,8 +32,22 @@
       body: JSON.stringify({ p_booking_id: id, p_kind: p[0], p_click_id: p[1], p_clicked_at: new Date(Number(p[2]) * 1000).toISOString() })
     }).then(function (r) { if (r.ok) { try { sessionStorage.setItem(key, '1'); } catch (e) {} } }).catch(function () {});
   }
+  /* Odkaz na aplikaci v Google Play ponese označení kampaně z adresy této stránky (nic se neukládá).
+     Aplikace si ho přečte jen se souhlasem uživatele s marketingem a připojí ho k rezervaci z aplikace. */
+  function playLinks() {
+    if (!q) return;
+    var ok = /^[A-Za-z0-9._ -]{1,80}$/, s = (q.get('utm_source') || '').toLowerCase(), m = (q.get('utm_medium') || '').toLowerCase(), c = q.get('utm_campaign') || '';
+    if (!ok.test(s) && found) { s = 'google'; m = 'cpc'; }
+    if (!ok.test(s)) return;
+    var ref = 'utm_source=' + encodeURIComponent(s) + (ok.test(m) ? '&utm_medium=' + encodeURIComponent(m) : '') + (ok.test(c) ? '&utm_campaign=' + encodeURIComponent(c) : '');
+    var links = document.querySelectorAll('a[href*="play.google.com/store/apps/details"]');
+    for (var i = 0; i < links.length; i++) {
+      var h = links[i].getAttribute('href') || '';
+      if (h.indexOf('id=com.motogo24.app') >= 0 && h.indexOf('referrer=') < 0) links[i].setAttribute('href', h + '&referrer=' + encodeURIComponent(ref));
+    }
+  }
   function run() {
-    store(); attach();
+    store(); attach(); playLinks();
     document.addEventListener('click', function (e) {
       if (e.target && e.target.closest && e.target.closest('[data-consent-action]')) setTimeout(function () { store(); attach(); }, 200);
     });

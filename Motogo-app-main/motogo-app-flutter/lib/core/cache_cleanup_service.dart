@@ -52,6 +52,7 @@ class CacheCleanupService {
     'mg_engage_token', // App funnel token
     'mg_engage_sent', // App funnel — co už bylo odesláno
     'mg_v2_ai_coach_seen', // nápověda v2 už zobrazena
+    'mg_install_source_v1', // z jaké kampaně byla appka nainstalována (čte se jen jednou)
     _versionKey, // app version marker (update detection)
   };
 

@@ -108,6 +108,8 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler(null)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cz.motogo24/pdf")
             .setMethodCallHandler(null)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cz.motogo24/install")
+            .setMethodCallHandler(null)
     }
 
     override fun onDestroy() {
@@ -128,6 +130,15 @@ class MainActivity : FlutterFragmentActivity() {
                 if (call.method == "clearAll") {
                     clearDeliveredNotifications()
                     result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        // Dart: InstallSource — z jaké kampaně byla appka nainstalována (ptá se jen se souhlasem s marketingem).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cz.motogo24/install")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "referrer") {
+                    InstallReferrerReader.read(this, result)
                 } else {
                     result.notImplemented()
                 }

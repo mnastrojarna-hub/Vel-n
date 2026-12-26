@@ -12,6 +12,7 @@ import '../../core/i18n/i18n_provider.dart';
 import '../../core/i18n/app_lang.dart';
 import '../../core/debug_logger.dart';
 import '../../core/supabase_client.dart';
+import '../../core/install_source.dart';
 import '../../core/pending_booking_fab_provider.dart';
 import '../../core/shell_fabs.dart' show cancelPendingBookingFlow;
 import '../auth/widgets/toast_helper.dart';
@@ -831,6 +832,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
         _draftKind = _DraftKind.unknown;
         return null;
       }
+
+      // Z jaké kampaně byla appka nainstalována → přehled „Odkud přišly rezervace“ (Velín).
+      // Jen Android a jen se souhlasem s marketingem; bez čekání — platbu nikdy nezdrží.
+      unawaited(InstallSource.attach(bookingId));
 
       // Save extras to booking_extras table (fire-and-forget, like original).
       // Ceny ze SNAPSHOTU z začátku téhle metody (od [loyaltyFreeGearLevel]

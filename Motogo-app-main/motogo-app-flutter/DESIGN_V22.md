@@ -24,6 +24,14 @@ Tabulka je převzatá beze změny (odkazy „§1“ … „§9“ míří do pů
 
 Původní `DESIGN_V22.md` (iterace 2.2, rozšíření `DESIGN_V21.md` → `DESIGN_V2.md` → `appdesign_spec.md`; ~150 kB, z repa odešel při úklidu) popisoval návrhové tabule a port do Flutteru: rampu 20 barev hodností (R1, SQL `20261016_loyalty_colors_ramp` dosud nenasazené), systém ploch „bílé sekce, tmavé hero“ a barevné tokeny (R5), jednotný zelený pás termínu v kalendářích (R4), tlačítko „Zaznamenat jízdu“ a nahrávání jízdy (R3), tabuli Stavy se ~290 stavy výsledků, poděkování a chyb s pravidlem „co · proč · jak opravit · funkční akce · nikdy se nezasekne“ (R2), standard tlačítka zpět/zavřít 44 px (R6), opravy detailů po tabulích, poznámky k portu, otevřené otázky majitele (§9) a kontrolní seznam. Oslava level-upu zůstává beze změny. Podrobnosti jsou v historii gitu (soubor existoval do úklidu repa).
 
+## 5.0.9 — rozhodnutí majitele 2026-12-26
+
+Změna pro verzi appky 5.0.9+127 (Android i iOS; majitel: „určitě udělej rezervace v apce“, „verzi aplikací 5.0.9, kde to bude“). Na vzhledu, obsahu ani postupu se **nic nemění** — nepřibyla žádná obrazovka, tlačítko ani dotaz.
+
+- **Z jaké kampaně přišla rezervace z appky (jen Android):** appka si jednou přečte, z jaké kampaně byla nainstalována (Google Play Install Referrer), a připojí to k rezervaci vytvořené v appce (`core/install_source.dart` → RPC `mkt_attach_app_source`). Čte se **jen se souhlasem uživatele s marketingem** (Profil → souhlasy, `profiles.marketing_consent`); bez souhlasu se Google Play vůbec neptá. Instalace bez kampaně se neposílá. Údaj slouží jen přehledu „Odkud přišly rezervace“ ve Velínu, reklamním systémům se neposílá.
+- **iPhone** takový údaj od Applu nedostává — kód je v obou stromech stejný a na iOS tiše skončí.
+- Bez SQL `20261229a` appka nic neposílá (chování 5.0.8).
+
 ## 5.0.6 — rozhodnutí majitele 2026-12-17
 
 Změna pro verzi appky 5.0.6+124 (Android i iOS). Je to **výslovná výjimka** z pravidla „v2 = jen upgrade vzhledu“ (majitel: „v aplikaci musí jít všechno úplně stejně jako na webu“); platí v obou vzhledech.
