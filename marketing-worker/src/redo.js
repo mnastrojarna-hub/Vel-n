@@ -7,6 +7,8 @@
 //   node src/redo.js voice:baba → „konkurz“ hlasů pro postavu (několik vysokých hlasů s ukázkou na výběr ve Velínu)
 //   node src/redo.js voice:baba=<Voice ID> → nastaví hlas postavy podle Voice ID z ElevenLabs a zadá ukázku s větou postavy
 //   node src/redo.js voices     → načte seznam hlasů knihovny ElevenLabs pro výběr ve Velínu (jazyk → muž / žena → hlas)
+//   node src/redo.js ads         → stáhne stav kampaní (zkouška přístupu ke Google Ads / Skliku)
+//   node src/redo.js ads:archive → záloha celé historie účtu Google Ads do neveřejného úložiště (jen čte)
 //   node src/redo.js seed:update → předlohy seriálu z repozitáře přepíšou ty ve Velínu (staré znění se zazálohuje) a vyřadí se postavy, které už v seriálu nejsou
 // Jde to ve schvalování obrázků i videa (hotové klipy vrácených záběrů přestávají platit). Nic neschvaluje
 // a nic nezveřejňuje — díl se po kreslení vrátí majiteli ke schválení obrázků.
@@ -31,6 +33,14 @@ if (num === 'voice' && String(list || '').includes('=')) {
 if (num === 'voice') {
   must(await sb.from('mkt_jobs').insert({ kind: 'voice', payload: { key: list || 'baba', audition: true, source: 'redo' } }), 'úloha')
   console.log(`Konkurz hlasů pro postavu „${list || 'baba'}“ zařazen.`)
+  process.exit(0)
+}
+if (num === 'ads') {
+  const archive = list === 'archive'
+  if (list && !archive) { console.log(`Neznámý příkaz „ads:${list}“ (ads nebo ads:archive).`); process.exit(1) }
+  if (must(await sb.from('mkt_jobs').select('id').eq('kind', 'ads_sync').in('status', ['queued', 'running']), 'úlohy').length) { console.log('Stahování kampaní už běží nebo čeká ve frontě.'); process.exit(0) }
+  must(await sb.from('mkt_jobs').insert({ kind: 'ads_sync', payload: archive ? { archive: true, source: 'redo' } : { trigger: 'manual', source: 'redo' } }), 'úloha')
+  console.log(archive ? 'Záloha celé historie Google Ads zařazena.' : 'Stažení stavu kampaní zařazeno.')
   process.exit(0)
 }
 if (num === 'seed') {

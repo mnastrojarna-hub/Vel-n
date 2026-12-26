@@ -44,11 +44,24 @@ async function call(acc, pathname, body) {
   if (digits(acc.login_customer_id)) headers['login-customer-id'] = digits(acc.login_customer_id)
   const r = await http(`https://googleads.googleapis.com/${VERSION}/customers/${digits(acc.customer_id)}/${pathname}`,
     { method: 'POST', headers, body: JSON.stringify(body) }, 90000)
-  if (!r.ok) throw new Error(`Google Ads: ${errText(r)}`)
+  if (!r.ok) {
+    const e = new Error(`Google Ads: ${errText(r)}`)
+    e.status = r.status   // podrobnosti chyby potřebuje záloha historie (sama vynechá pole, které Google nezná)
+    e.errors = ((r.data?.error || r.data?.[0]?.error)?.details || []).flatMap((d) => d.errors || [])
+    throw e
+  }
   return r.data
 }
 
-async function gaql(acc, query) {
+/** Účty, ke kterým má přihlášení přímý přístup (čísla bez pomlček). */
+export async function accessibleCustomers() {
+  const r = await http(`https://googleads.googleapis.com/${VERSION}/customers:listAccessibleCustomers`, { headers: { Authorization: `Bearer ${await token()}` } }, 60000)
+  if (!r.ok) throw new Error(`Google Ads: ${errText(r)}`)
+  return (r.data.resourceNames || []).map(digits).filter(Boolean)
+}
+
+/** Dotaz GAQL → všechny řádky (stránkuje). */
+export async function gaql(acc, query) {
   const rows = []
   let pageToken = ''
   do {

@@ -4,6 +4,7 @@ import { sb, must, pragueDay, addDays } from '../db.js'
 import { env, hasGoogleAds } from '../env.js'
 import * as google from './google.js'
 import * as sklik from './sklik.js'
+import { adsArchive } from './archive.js'
 
 export const googleAcc = (ads) => ({ customer_id: ads.google_ads?.customer_id, login_customer_id: ads.google_ads?.login_customer_id })
 /** Sjednocení stavů: enabled / paused / other. */
@@ -71,7 +72,8 @@ export async function syncAll(settings, days = 35) {
   return out
 }
 
-export async function adsSync(_job, settings) {
+export async function adsSync(job, settings) {
+  if (job?.payload?.archive === true) return adsArchive(job, settings)   // záloha celé historie Google Ads (Kampaně → Záloha historie)
   const result = await syncAll(settings)
   if (!Object.keys(result).length) return { result: { note: 'Žádná reklamní platforma není zapnutá (Marketing → Kampaně).' } }
   return { result }
