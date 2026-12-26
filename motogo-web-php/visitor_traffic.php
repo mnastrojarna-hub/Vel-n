@@ -119,10 +119,41 @@ function visitorTrafficMaybeLog($path, $lang) {
     if (preg_match('#\.(css|js|mjs|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|eot|xml|txt|json|pdf|mp4|webm|mp3|webmanifest)$#i', $path)) return;
     if (preg_match('#^/(api|\.well-known|favicon|opensearch|manifest)#i', $path)) return;
 
-    register_shutdown_function(function () use ($path, $lang, $ua) {
+    // Stránka potvrzení rezervace (?booking_id=<uuid>): k rezervaci se zapíše, která dnešní návštěva
+    // ji přivedla (RPC mkt_attach_visit — přehled „Odkud přišly rezervace“ ve Velínu, bez cookies).
+    $bid = isset($_GET['booking_id']) && is_string($_GET['booking_id']) ? strtolower($_GET['booking_id']) : '';
+    if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $bid)) $bid = '';
+
+    register_shutdown_function(function () use ($path, $lang, $ua, $bid, $hostHdr) {
         if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
         visitorTrafficSend($path, $lang, $ua);
+        if ($bid !== '') visitorAttachBooking($bid, $hostHdr, $ua);
     });
+}
+
+/**
+ * Zapíše k rezervaci zdroj návštěvy (kampaň z utm_* / odkud člověk přišel) podle denního otisku
+ * návštěvníka. Nic se neukládá do zařízení; chybí-li RPC v databázi, volání tiše skončí.
+ */
+function visitorAttachBooking($bookingId, $host, $ua) {
+    $hash = visitorDailyHash($ua);
+    if ($hash === null || $host === '' || !function_exists('curl_init')) return;
+    $ch = curl_init();
+    curl_setopt_array($ch, [
+        CURLOPT_URL => SUPABASE_URL . '/rest/v1/rpc/mkt_attach_visit',
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => json_encode(['p_booking_id' => $bookingId, 'p_host' => $host, 'p_visitor_hash' => $hash]),
+        CURLOPT_HTTPHEADER => [
+            'apikey: ' . SUPABASE_ANON_KEY,
+            'Authorization: Bearer ' . SUPABASE_ANON_KEY,
+            'Content-Type: application/json',
+        ],
+        CURLOPT_TIMEOUT => 3,
+        CURLOPT_CONNECTTIMEOUT => 2,
+    ]);
+    @curl_exec($ch);
+    @curl_close($ch);
 }
 
 /** IP klienta (první z X-Forwarded-For, jinak REMOTE_ADDR). */

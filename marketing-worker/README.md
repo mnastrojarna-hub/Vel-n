@@ -49,6 +49,36 @@ Předlohy: hlas jednotlivých postav.
 4. Videa → délka → „Napsat scénář“ → schválit → zkontrolovat obrázky (vrátit jde každý zvlášť) → schválit → zkontrolovat video → naplánovat.
 5. Kampaně nechat ve stínovém režimu (jen návrhy), dokud návrhy nedávají smysl; teprve pak povolit zápis.
 
+## Zakládání kampaní Google Ads
+
+Nová vyhledávací kampaň vzniká z návrhu (`mkt_ad_builds.spec`): Velín → Marketing → Kampaně → „Nové kampaně“ →
+„Nahrát návrh ze souboru“ (soubor `{ "campaigns": [ … ] }` — názvy, slova ani částky kampaní do repa NEPATŘÍ).
+Po schválení majitelem ji pracovník založí **vždy pozastavenou** (`src/ads/build.js`, úloha `ads_apply`
+s `payload.build_id`); spuštění je další krok majitele („Spustit kampaň“ = běžný návrh `enable_campaign`,
+který před zápisem projde stropy v `guard.js`). Zakládat jde jen se zapnutým zápisem (Nastavení → režim „po schválení“).
+
+Pojistky návrhu (`src/ads/buildSpec.js`, testy `test/adsBuild.test.js`) — návrh, který je poruší, se nezaloží:
+jen vyhledávací kampaň; cíl jen úvodní stránka motogo24.cz; oblast jen v Česku (sousední země se vždy vyloučí,
+čísla oblastí se ověřují u Googlu); jen lidé, kteří v oblasti opravdu jsou; denní rozpočet do denního stropu;
+strop ceny za klik; žádná vlastní značka ani dětské motorky ve slovech a textech; vylučující slovo nesmí
+zastavit vlastní klíčové slovo; délky nadpisů a popisků. Celá kampaň se zapisuje jedním nedělitelným
+požadavkem (nejdřív zkouška `validateOnly`), takže nevznikne napůl. Důvody neúspěchu jsou jen ve Velínu,
+do protokolu běhu jde obecná věta.
+
+Tvar jedné kampaně: `name`, `type: "search"`, `daily_budget_czk`, `cpc_cap_czk`, `final_url`,
+`geo: { include: [čísla oblastí], exclude: […], radius: [{ lat, lng, km }] }`, `negatives: [{ text, match }]`,
+`callouts: […]`, `groups: [{ name, keywords: [{ text, match }], ads: [{ headlines, descriptions, path1, path2 }] }]`,
+volitelně `area` a `note` (jen popis pro Velín). Zkouška nanečisto na obecném vzorku: workflow `redo` = `build`
+(vypíše i čísla krajů).
+
+## Odkud přišly rezervace (bez cookies)
+
+Web k rezervaci zapíše návštěvu téhož dne, která ji přivedla (`motogo-web-php/visitor_traffic.php` →
+RPC `mkt_attach_visit` → `mkt_booking_sources`): označení kampaně z adresy odkazu (`utm_*`, u Google Ads
+číslo kampaně) nebo odkud člověk přišel. Nic se neukládá do zařízení a Googlu se z toho nic neposílá —
+je to jen přehled ve Velínu → Marketing → Měření („Odkud přišly rezervace“, RPC `mkt_sources_summary`).
+Klik z dřívějšího dne se nepřiřadí (otisk návštěvníka se mění každý den).
+
 ## Obrázky, hlas a výslovnost
 - `images.js`: ke každému záběru **klíčové snímky** — začátek (`image_path`), konec a u děje ve dvou fázích i prostředek (`meta.frames.mid|end = {prompt, path, check}`). Konec a prostředek vznikají úpravou začátku (`buildFramePrompt`, stejná kamera, místo i postavy) a procházejí stejnou kontrolou (`checkFrame`). Prostředí drží obrázek prázdného místa (`@scene`, bez postav) — hotový záběr se jako vzor jinému záběru nedává, generátor z něj kopíruje postoje i kompozici.
 - `direct.js`: výtvarná příprava dílu — místa, jednoznačné zadání začátku, rozdíl konce / prostředku proti začátku, zadání pohybu (`meta.motion`) a návaznost záběrů (stejný směr jízdy, začátek navazuje na konec předchozího, vážné tváře).
