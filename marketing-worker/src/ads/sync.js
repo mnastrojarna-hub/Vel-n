@@ -41,6 +41,9 @@ export async function syncAll(settings, days = 35) {
       try {
         row = await ensureAccount('google_ads', row.external_id, await google.account(acc))
         const rows = await google.campaignDays(acc, from, today)
+        // podíl zobrazení a ztráta kvůli rozpočtu — navíc; když je Google nevydá, stahuje se dál bez nich
+        const shares = await google.campaignShares(acc, addDays(today, -14), today).catch(() => [])
+        for (const x of shares) { const r = rows.find((d) => d.id === x.id && d.day === x.day); if (r) r.meta = { ...r.meta, is: { share: x.share, lost_budget: x.lost_budget, lost_rank: x.lost_rank } } }
         const all = [...rows, ...todayRows(await google.campaigns(acc), rows, today)]
         await saveRows(row, 'campaign', all.map((r) => ({ ...r, external_id: r.id })))
         const terms = await google.searchTerms(acc, addDays(today, -14), today)

@@ -1,0 +1,40 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { budgetUse, sumOwn, latestTerms } from '../src/ads/runFacts.js'
+import { campaignFacts } from '../src/ads/run.js'
+
+const day = (d, cost, lost, share) => ({ day: d, cost_czk: cost, meta: lost == null ? {} : { is: { lost_budget: lost, share } } })
+
+test('čerpání rozpočtu: průměr, dny na stropu, ztráta kvůli rozpočtu', () => {
+  const u = budgetUse([day('2027-04-01', 600, 0.4, 0.5), day('2027-04-02', 0), day('2027-04-03', 580, 0.2, 0.7), day('2027-04-04', 300, 0.0999, 0.9)], 600)
+  assert.deepEqual(u, { days: 3, avg_daily_cost: 493, spent_pct_of_budget: 82, days_at_limit: 2, lost_to_budget_pct: 23, search_share_pct: 70 })
+  assert.equal(budgetUse([day('2027-04-01', 0)], 600), null)
+  assert.equal(budgetUse([day('2027-04-01', 100)], null), null)
+  assert.equal(budgetUse([day('2027-04-01', 100)], 600).lost_to_budget_pct, null)
+})
+test('vlastní výsledky: součty podle kampaně, jen zaplacené do tržeb, zkušební ven', () => {
+  const b = (payment_status, total_price, is_test = false) => ({ payment_status, total_price, is_test })
+  const rows = [
+    { utm_source: 'google', utm_medium: 'cpc', utm_campaign: '111', bookings: b('paid', 3000) },
+    { utm_source: 'google', utm_medium: 'cpc', utm_campaign: '111', bookings: [b('unpaid', 2000)] },
+    { utm_source: 'google', utm_medium: 'cpc', utm_campaign: '111', bookings: b('paid', 9999, true) },
+    { utm_source: 'google', utm_medium: 'cpc', utm_campaign: '222', bookings: b('partial_refund', 1500.4) },
+    { utm_source: null, utm_medium: null, utm_campaign: null, bookings: b('paid', 700) },
+  ]
+  assert.deepEqual(sumOwn(rows), [
+    { source: 'google', medium: 'cpc', campaign: '111', bookings: 2, paid: 1, revenue: 3000 },
+    { source: 'google', medium: 'cpc', campaign: '222', bookings: 1, paid: 1, revenue: 1500 },
+  ])
+  assert.deepEqual(sumOwn(null), [])
+})
+test('hledané výrazy: z opakovaných stažení zůstane to poslední, nejdražší napřed', () => {
+  const t = (d, name, cost) => ({ day: d, account_id: 'a', parent_id: '1', name, cost_czk: cost })
+  const out = latestTerms([t('2027-04-01', 'pujcovna motorek', 500), t('2027-04-04', 'pujcovna motorek', 120), t('2027-04-04', 'bazar motorek', 300)], 5)
+  assert.deepEqual(out.map((x) => [x.name, x.cost_czk]), [['bazar motorek', 300], ['pujcovna motorek', 120]])
+})
+test('fakta kampaně nesou čerpání rozpočtu', () => {
+  const rows = [1, 2, 3].map((i) => ({ platform: 'google_ads', external_id: '9', name: 'K', status: 'enabled', channel: 'search', budget_czk: 600,
+    day: `2027-04-0${i}`, cost_czk: 590, clicks: 40, impressions: 400, conversions: 1, conv_value_czk: 0, meta: { budget_id: 'b', is: { lost_budget: 0.5, share: 0.4 } } }))
+  const [c] = campaignFacts(rows, '2027-04-03')
+  assert.equal(c.budget_use.days_at_limit, 3); assert.equal(c.budget_use.lost_to_budget_pct, 50)
+})

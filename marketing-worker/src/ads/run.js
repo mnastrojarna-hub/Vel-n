@@ -5,6 +5,8 @@ import { sb, must, pragueDay, addDays } from '../db.js'
 import { askJson } from '../claude.js'
 import { syncAll, normStatus } from './sync.js'
 import { guardProposal } from './guard.js'
+import { budgetUse, ownResults, latestTerms } from './runFacts.js'
+import { SYSTEM, VERDICT_SCHEMA } from './runPrompt.js'
 
 const sum = (rows, k) => rows.reduce((a, r) => a + Number(r[k] || 0), 0)
 const r0 = (v) => Math.round(v)
@@ -27,36 +29,10 @@ export function campaignFacts(rows, today) {
     return { platform: last.platform, id: last.external_id, name: last.name, status: normStatus(last.status), channel: last.channel,
       budget_czk: last.budget_czk == null ? null : Number(last.budget_czk), shared_budget: last.meta?.shared_budget === true,
       budget_id: last.meta?.budget_id ?? null, type: last.meta?.type ?? null,
-      last_7d: agg(span(d7, today)), prev_7d: agg(span(d14, d7)), last_28d: agg(span(d28, today)) }
+      last_7d: agg(span(d7, today)), prev_7d: agg(span(d14, d7)), last_28d: agg(span(d28, today)),
+      budget_use: budgetUse(span(d14, today), last.budget_czk == null ? null : Number(last.budget_czk)) }
   })
 }
-
-const VERDICT_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['summary_md', 'proposals'],
-  properties: {
-    summary_md: { type: 'string' },
-    proposals: { type: 'array', items: { type: 'object', additionalProperties: false,
-      required: ['platform', 'action', 'campaign_id', 'new_daily_budget_czk', 'keyword', 'match_type', 'reason', 'expected', 'review_after_days'],
-      properties: { platform: { type: 'string', enum: ['google_ads', 'sklik'] },
-        action: { type: 'string', enum: ['set_budget', 'pause_campaign', 'enable_campaign', 'add_negative', 'note'] },
-        campaign_id: { type: 'string' }, new_daily_budget_czk: { type: 'number' }, keyword: { type: 'string' },
-        match_type: { type: 'string', enum: ['exact', 'phrase', 'broad', ''] }, reason: { type: 'string' },
-        expected: { type: 'string' }, review_after_days: { type: 'integer' } } } },
-  },
-}
-
-const SYSTEM = `Jsi správce reklamních kampaní půjčovny motorek MotoGo24 (Česko; pobočky Mezná u Pelhřimova a Velké Němčice u Brna; rezervace online, sezóna zhruba duben–říjen, silná závislost na počasí a víkendech). Jednou až dvakrát týdně dostaneš fakta spočítaná z reklamních systémů a ze skutečných rezervací a tržeb a máš rozhodnout, co s kampaněmi udělat.
-
-Jak číst data:
-- Konverze hlášené reklamními systémy jsou neúplné (část návštěvníků odmítne měření, rezervace vzniká i po telefonu nebo později z jiného zařízení). Rozhodující jsou skutečné rezervace a tržby z vlastního systému; čísla reklamních systémů ber jako vodítko o podílu jednotlivých kampaní, ne jako pravdu o celku.
-- „expected“ je obvyklá úroveň pro daný den (stejné dny v týdnu, sezóna). Výkyv posuzuj proti ní, ne proti minulému týdnu — a vždy se podívej na počasí.
-- Před sezónou a o hezkých víkendech má smysl přidat, v dešti a mimo sezónu ubrat. Krátké období s málo daty není důvod k velké změně.
-
-Co smíš navrhnout: změnu denního rozpočtu kampaně (set_budget), pozastavení (pause_campaign), zapnutí (enable_campaign), vylučující slovo (add_negative) a poznámku pro majitele bez zásahu (note — sem patří vše, co neumíš provést sám: nové kampaně, texty inzerátů, cílení, podezření na chybu měření).
-Každý návrh musí stát na konkrétních číslech z dat a musí říct, co se má stát a za kolik dní se to má zpětně zkontrolovat. Když data nedávají důvod ke změně, nenavrhuj nic a napiš to — nečinnost je platný výsledek.
-Stropy útraty a nejvyšší krok změny hlídá kód; návrh nad ně se zastaví, takže je respektuj. „campaign_id“ ber přesně z dat. U polí, která se akce netýkají, dej prázdný řetězec nebo nulu.
-
-„summary_md“ je zpráva pro majitele česky (markdown, do 250 slov): co se dělo, proč, co navrhuješ a co naopak záměrně ne.`
 
 export async function adsRun(job, settings) {
   const ads = settings.ads || {}
@@ -75,8 +51,18 @@ export async function adsRun(job, settings) {
       await sb.from('mkt_ad_runs').update({ status: 'done', report_md: note, facts: { sync }, finished_at: new Date().toISOString() }).eq('id', run.id)
       return { result: { note } }
     }
-    const terms = must(await sb.from('mkt_ad_snapshots').select('name, parent_id, clicks, cost_czk, conversions, account_id').eq('level', 'search_term')
-      .gte('day', addDays(today, -3)).order('cost_czk', { ascending: false }).limit(60), 'hledané výrazy')
+    // plánovaný běh se nevolá naprázdno: dokud žádná kampaň neběží a nic neutrácí, nestojí vyhodnocení nic
+    if (job.payload?.trigger === 'cron' && !campaigns.some((c) => c.status === 'enabled' || c.last_28d.cost > 0)) {
+      const note = 'Žádná kampaň neběží a za poslední čtyři týdny nic neutratila — není co vyhodnocovat. Vyhodnocování se rozběhne samo, jakmile kampaně spustíte.'
+      await sb.from('mkt_ad_runs').update({ status: 'done', report_md: note, facts: { sync }, finished_at: new Date().toISOString() }).eq('id', run.id)
+      return { result: { note: 'nic neběží' } }
+    }
+    const terms = latestTerms(must(await sb.from('mkt_ad_snapshots').select('name, parent_id, clicks, cost_czk, conversions, account_id, day').eq('level', 'search_term')
+      .gte('day', addDays(today, -3)).order('day', { ascending: false }).order('cost_czk', { ascending: false }).limit(1500), 'hledané výrazy'))
+    const own = await ownResults(addDays(today, -28))
+    if (own) {
+      for (const c of campaigns) { const o = own.find((x) => x.campaign === String(c.id)); if (o) c.own_28d = { bookings: o.bookings, paid: o.paid, revenue: o.revenue } }
+    }
     const days = must(await sb.from('mkt_daily_facts').select('*').gte('day', addDays(today, -56)).order('day'), 'denní čísla')
     const weather = must(await sb.from('mkt_weather_daily').select('day, tmax, tmin, precip_mm, is_forecast').gte('day', addDays(today, -14)).order('day'), 'počasí')
     const rules = must(await sb.from('mkt_ad_rules').select('body').eq('active', true).order('created_at'), 'pravidla')
@@ -93,6 +79,7 @@ export async function adsRun(job, settings) {
       search_terms_14d: terms.map((t) => ({ term: t.name, campaign_id: t.parent_id, platform: platformOf[t.account_id], clicks: t.clicks, cost: r0(t.cost_czk), conversions: t.conversions })),
       business_days: days.map((d) => ({ day: d.day, bookings_paid: d.bookings_paid, revenue: r0(d.revenue_czk), new_customers: d.new_customers,
         visits: d.visits, visits_paid: d.visits_by?.paid ?? 0, ad_cost: r0(d.ad_cost_czk), expected_bookings: d.expected, expected_range: [d.expected_low, d.expected_high] })),
+      own_other_28d: own ? own.filter((x) => !campaigns.some((c) => String(c.id) === x.campaign)).slice(0, 25) : null,
       weather, owner_rules: rules.map((r) => r.body), previous_proposals: past, sync,
     }
     const r = await askJson({ model: ads.model, effort: 'high', system: SYSTEM, schema: VERDICT_SCHEMA,

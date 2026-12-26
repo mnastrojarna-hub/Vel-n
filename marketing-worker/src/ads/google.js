@@ -127,6 +127,14 @@ export async function campaignDays(acc, from, to) {
     impressions: Number(r.metrics?.impressions || 0), clicks: Number(r.metrics?.clicks || 0), cost_czk: fromMicros(r.metrics?.costMicros),
     conversions: Number(r.metrics?.conversions || 0), conv_value_czk: Number(r.metrics?.conversionsValue || 0) }))
 }
+/** Podíl zobrazení ve vyhledávání a jeho ztráta kvůli rozpočtu, den po dni (jen u kampaní, kde ho Google počítá). */
+export async function campaignShares(acc, from, to) {
+  const q = `SELECT campaign.id, segments.date, metrics.search_impression_share, metrics.search_budget_lost_impression_share, metrics.search_rank_lost_impression_share FROM campaign WHERE segments.date BETWEEN '${from}' AND '${to}' AND campaign.status != 'REMOVED'`
+  const n = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : null)
+  return (await gaql(acc, q)).map((r) => ({ id: String(r.campaign.id), day: r.segments.date, share: n(r.metrics?.searchImpressionShare),
+    lost_budget: n(r.metrics?.searchBudgetLostImpressionShare), lost_rank: n(r.metrics?.searchRankLostImpressionShare) }))
+    .filter((x) => x.share != null || x.lost_budget != null)
+}
 /** Hledané výrazy za období (součet), jen ty, které něco stály. */
 export async function searchTerms(acc, from, to) {
   const q = `SELECT search_term_view.search_term, campaign.id, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM search_term_view WHERE segments.date BETWEEN '${from}' AND '${to}' AND metrics.cost_micros > 0`
