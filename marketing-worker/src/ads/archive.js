@@ -176,8 +176,10 @@ export async function packAll(reports, info, fetcher) {
       await writeFile(dir, `j/json/${r.n}.json`, JSON.stringify(r.rows))
     }
     await writeFile(dir, 't/CTI_ME.txt', text); await writeFile(dir, 'j/CTI_ME.txt', text)
-    const images = await saveImages(imageList(reports), `${dir}/o/obrazky`, fetcher)
-    return { tables: await pack(`${dir}/t`), json: await pack(`${dir}/j`), images: images ? { ...(await pack(`${dir}/o`)), count: images } : null }
+    const img = await saveImages(imageList(reports), `${dir}/o`, fetcher)
+    const parts = []
+    for (let p = 1; p <= img.parts; p++) parts.push(await pack(`${dir}/o/${p}`))
+    return { tables: await pack(`${dir}/t`), json: await pack(`${dir}/j`), images: img.count ? { count: img.count, parts } : null }
   } finally { await rmDir(dir) }
 }
 
@@ -223,7 +225,12 @@ export async function adsArchive(job, settings) {
   await ensureBucket()
   const base = `google-ads/${customer}/${at.slice(0, 19).replace(/[:T]/g, '-')}/google-ads-${today}`
   const files = { tables: await savePrivate(`${base}-tabulky.${packed.tables.ext}`, packed.tables.buf, packed.tables.type), json: await savePrivate(`${base}-data.${packed.json.ext}`, packed.json.buf, packed.json.type) }
-  if (packed.images) files.images = { ...(await savePrivate(`${base}-obrazky.${packed.images.ext}`, packed.images.buf, packed.images.type)), count: packed.images.count }
+  if (packed.images) {   // obrázky jsou navíc — kdyby se některý balík neuložil, tabulky a data zůstávají
+    files.images = { count: packed.images.count, parts: [] }
+    try {
+      for (const [i, p] of packed.images.parts.entries()) files.images.parts.push(await savePrivate(`${base}-obrazky-${i + 1}.${p.ext}`, p.buf, p.type))
+    } catch (e) { files.images.error = hide(e.message); console.log(`  obrázky: uloženo ${files.images.parts.length} z ${packed.images.parts.length} balíků — ${hide(e.message)}`) }
+  }
   const ok = got.reports.filter((r) => !r.error), rows = ok.reduce((s, r) => s + r.rows.length, 0)
   console.log(`Záloha uložena: ${ok.length} přehledů, ${rows} řádků, obrázků ${packed.images?.count || 0}, nedostupných přehledů ${got.reports.length - ok.length}${got.partial ? ' — NEÚPLNÁ' : ''}.`)
   return { result: {

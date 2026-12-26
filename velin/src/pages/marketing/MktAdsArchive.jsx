@@ -53,6 +53,9 @@ export default function MktAdsArchive({ ctx }) {
   }
 
   const camps = a?.campaigns || []
+  const img = a?.files?.images, imgParts = img?.parts || (img?.url ? [img] : [])   // obrázky bývají ve více balících
+  const links = [['Tabulky pro Excel', a?.files?.tables], ['Úplná data', a?.files?.json],
+    ...imgParts.map((f, i) => [`Obrázky z reklam${imgParts.length > 1 ? ` ${i + 1}/${imgParts.length}` : ` (${img.count})`}`, f])].filter(([, f]) => f?.url)
   const login = ctx.settings.google_ads_status   // zapisuje pracovník: e-mail servisního účtu a jestli účet Google Ads vidí
   const copy = async () => { try { await navigator.clipboard.writeText(login.login_email); setMsg({ t: 'E-mail zkopírován.' }) } catch { window.prompt('Zkopírujte e-mail:', login.login_email) } }
   return (
@@ -78,10 +81,9 @@ export default function MktAdsArchive({ ctx }) {
           <div className="text-sm">
             <b>{a.account}</b> — zálohováno {dt(a.at)}{a.from ? `, data od ${a.from} do ${a.to}` : ', účet zatím nemá žádná čísla'}; {num(a.rows)} řádků v {a.reports.filter(r => !r.error).length} přehledech.
             {a.partial && <b style={{ color: '#92400e' }}> Záloha je neúplná — spusťte ji znovu.</b>}
+            {img?.error && <b style={{ color: '#92400e' }}> Část obrázků se nepodařilo uložit.</b>}
             <div className="mt-2 flex gap-3 flex-wrap">
-              {[['tables', 'Tabulky pro Excel'], ['json', 'Úplná data'], ['images', a.files?.images ? `Obrázky z reklam (${a.files.images.count})` : '']].filter(([k]) => a.files?.[k]?.url).map(([k, l]) => (
-                <a key={k} href={a.files[k].url} target="_blank" rel="noreferrer" className="font-extrabold" style={{ color: '#1a8a18' }}>⬇ {l} ({mb(a.files[k].bytes)})</a>
-              ))}
+              {links.map(([l, f]) => <a key={f.path} href={f.url} target="_blank" rel="noreferrer" className="font-extrabold" style={{ color: '#1a8a18' }}>⬇ {l} ({mb(f.bytes)})</a>)}
             </div>
           </div>
 

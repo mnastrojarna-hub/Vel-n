@@ -18,7 +18,7 @@ function fake(log = []) {
     const from = / FROM (\w+)/.exec(query)[1], year = /BETWEEN '(\d{4})/.exec(query)?.[1]
     if (query.includes('campaign.primary_status')) throw bad(400, "Unrecognized field in the query: 'campaign.primary_status'.")
     if (from === 'shopping_performance_view') throw bad(400, 'The resource is not available for this customer.')
-    if (from === 'video' && query.includes('metrics.video_views')) throw bad(400, "Cannot select the following metrics: 'video_views'.")
+    if (from === 'video' && query.includes('metrics.video_trueview_views')) throw bad(400, "Cannot select the following metrics: 'video_trueview_views'.")
     if (from === 'customer' && query.includes('segments.year')) return [2024, 2025, 2026].map((y) => ({ segments: { year: y }, metrics: { impressions: '10' } }))
     if (from === 'customer' && query.includes('segments.month')) return [{ customer: { id: '1' }, segments: { month: `${year}-05-01` }, metrics: { impressions: '1000', clicks: '100', costMicros: '2500000000', conversions: 4.5, conversionsValue: 30000 } }]
     if (from === 'customer' && query.includes('segments.date')) return [{ customer: { id: '1' }, segments: { date: `${year}-05-10` }, metrics: { impressions: '1000', clicks: '100', costMicros: '2500000000' } }]
@@ -70,7 +70,7 @@ test('celá záloha: přehledy, souhrn, soubory', async () => {
   assert.equal(got.partial, false)
   assert.equal(got.reports.length, STATE.length + STATS.length + 1)
   assert.match(got.reports.find((r) => r.n === 'produkty_rok').error, /not available/)
-  assert.deepEqual(got.reports.find((r) => r.n === 'videa_rok').dropped, ['metrics.video_views'])
+  assert.deepEqual(got.reports.find((r) => r.n === 'videa_rok').dropped, ['metrics.video_trueview_views'])
   assert.equal(got.reports.find((r) => r.n === 'kampane_den').rows.length, 3)
   assert.equal(got.reports.find((r) => r.n === 'mista_cileni_rok').rows[0].rok, 2024)
   assert.equal(got.reports.find((r) => r.n === 'nazvy_mist').rows.length, 2)
@@ -85,6 +85,9 @@ test('celá záloha: přehledy, souhrn, soubory', async () => {
   assert.deepEqual(imageList(got.reports).map((i) => i.name), ['55_Fotka_CZ', 'video_abc_Jizda'])
   const packed = await packAll(got.reports, { name: 'Půjčovna', at: TODAY, from: sum.from, to: sum.to }, async () => ({ buf: Buffer.from('img'), ext: 'jpg' }))
   assert.equal(packed.images.count, 2)
+  assert.equal(packed.images.parts.length, 1)
+  const big = await packAll(got.reports, { name: 'P', at: TODAY }, async () => ({ buf: Buffer.alloc(30e6, 1), ext: 'jpg' }))
+  assert.equal(big.images.parts.length, 2, 'velké obrázky se rozdělí do více balíků')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mkt-test-'))
   try {
     fs.writeFileSync(path.join(dir, 't.zip'), packed.tables.buf)

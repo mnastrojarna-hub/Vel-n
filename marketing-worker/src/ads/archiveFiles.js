@@ -67,19 +67,24 @@ async function fetchImage(url) {
   } catch { return null } finally { clearTimeout(t) }
 }
 
-/** Stáhne obrázky do složky (6 souběžně); vrací počet uložených. */
+const PART_BYTES = 38e6   // úložiště nepřijme soubor nad ~50 MB → obrázky jdou do více balíků
+
+/** Stáhne obrázky (6 souběžně) do složek <dir>/<číslo balíku>/obrazky → { count, parts }. */
 export async function saveImages(list, dir, fetcher = fetchImage) {
-  await fs.mkdir(dir, { recursive: true })
-  let i = 0, saved = 0
+  let i = 0, count = 0, part = 1, used = 0
   const worker = async () => {
     while (i < list.length) {
       const item = list[i++], got = await fetcher(item.url)
       if (!got) continue
-      await fs.writeFile(path.join(dir, `${item.name}.${got.ext}`), got.buf); saved++
+      if (used && used + got.buf.length > PART_BYTES) { part++; used = 0 }
+      used += got.buf.length; count++
+      const target = path.join(dir, String(part), 'obrazky')
+      await fs.mkdir(target, { recursive: true })
+      await fs.writeFile(path.join(target, `${item.name}.${got.ext}`), got.buf)
     }
   }
   await Promise.all(Array.from({ length: 6 }, worker))
-  return saved
+  return { count, parts: count ? part : 0 }
 }
 
 /** Zabalí složku do .zip (bez programu zip do .tar.gz) → { buf, ext }. */
