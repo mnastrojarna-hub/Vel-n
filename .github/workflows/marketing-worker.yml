@@ -17,6 +17,7 @@ name: Marketing — pracovník (videa, kampaně, měření)
 #   ANTHROPIC_API_KEY          (už existuje)   Claude — scénáře, kontrola, vyhodnocení kampaní
 #   KLING_API_KEY                              Kling AI — obrázky scén a video
 #   OPENAI_API_KEY             (nepovinné)     OpenAI — druhý kreslíř obrázků scén (GPT Image), když Kling nestačí
+#   GEMINI_API_KEY             (nepovinné)     Google Gemini API — druhý výrobce videa (studio.video_provider = google)
 #   ELEVENLABS_API_KEY                         ElevenLabs — hlas
 #   GOOGLE_ADS_SA_JSON                         Google Ads — celý JSON klíče servisního účtu (doporučeno), NEBO
 #   GOOGLE_ADS_CLIENT_ID + GOOGLE_ADS_CLIENT_SECRET + GOOGLE_ADS_REFRESH_TOKEN   (druhá cesta přes OAuth)
@@ -35,7 +36,7 @@ on:
         required: false
         default: ''
       redo:
-        description: 'Znovu nakreslit obrázky dílu: „číslo dílu“ (ty, které neprošly kontrolou), „číslo:3,5“ (vybrané), „číslo:all“ (vše); „voice:baba“ = hlasy na výběr; „voice:baba=<Voice ID>“ = nastavit hlas postavy; „voices“ = seznam hlasů ElevenLabs pro výběr ve Velínu; „seed:update“ = předlohy z repozitáře'
+        description: 'Znovu nakreslit obrázky dílu: „číslo dílu“ (ty, které neprošly kontrolou), „číslo:3,5“ (vybrané), „číslo:all“ (vše); „voice:baba“ = hlasy na výběr; „voice:baba=<Voice ID>“ = nastavit hlas postavy; „voices“ = seznam hlasů ElevenLabs pro výběr ve Velínu; „video:1“ = celé video dílu 1 znovu ze schválených obrázků, „video:1:google“ / „video:1:kling“ = totéž zvoleným výrobcem; „seed:update“ = předlohy z repozitáře'
         required: false
         default: ''
   schedule:
@@ -58,6 +59,7 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       KLING_API_KEY: ${{ secrets.KLING_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
       GOOGLE_ADS_SA_JSON: ${{ secrets.GOOGLE_ADS_SA_JSON }}
       GOOGLE_ADS_CLIENT_ID: ${{ secrets.GOOGLE_ADS_CLIENT_ID }}
@@ -84,8 +86,8 @@ jobs:
           esac
           # které přístupy jsou uložené (jen ano / ne) → Velín → Marketing → Nastavení
           has() { if [ -n "${1:-}" ]; then echo true; else echo false; fi; }
-          status=$(printf '{"key":"worker_status","value":{"at":"%s","run":"gha-%s","secrets":{"ANTHROPIC_API_KEY":%s,"KLING_API_KEY":%s,"OPENAI_API_KEY":%s,"ELEVENLABS_API_KEY":%s,"GOOGLE_ADS_SA_JSON":%s,"GOOGLE_ADS_CLIENT_ID":%s,"GOOGLE_ADS_CLIENT_SECRET":%s,"GOOGLE_ADS_REFRESH_TOKEN":%s,"SKLIK_API_KEY":%s}}}' \
-            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" "$(has "${ANTHROPIC_API_KEY:-}")" "$(has "${KLING_API_KEY:-}")" "$(has "${OPENAI_API_KEY:-}")" "$(has "${ELEVENLABS_API_KEY:-}")" \
+          status=$(printf '{"key":"worker_status","value":{"at":"%s","run":"gha-%s","secrets":{"ANTHROPIC_API_KEY":%s,"KLING_API_KEY":%s,"OPENAI_API_KEY":%s,"GEMINI_API_KEY":%s,"ELEVENLABS_API_KEY":%s,"GOOGLE_ADS_SA_JSON":%s,"GOOGLE_ADS_CLIENT_ID":%s,"GOOGLE_ADS_CLIENT_SECRET":%s,"GOOGLE_ADS_REFRESH_TOKEN":%s,"SKLIK_API_KEY":%s}}}' \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" "$(has "${ANTHROPIC_API_KEY:-}")" "$(has "${KLING_API_KEY:-}")" "$(has "${OPENAI_API_KEY:-}")" "$(has "${GEMINI_API_KEY:-}")" "$(has "${ELEVENLABS_API_KEY:-}")" \
             "$(has "${GOOGLE_ADS_SA_JSON:-}")" "$(has "${GOOGLE_ADS_CLIENT_ID:-}")" "$(has "${GOOGLE_ADS_CLIENT_SECRET:-}")" "$(has "${GOOGLE_ADS_REFRESH_TOKEN:-}")" "$(has "${SKLIK_API_KEY:-}")")
           api -X POST -H "Content-Type: application/json" -H "Prefer: resolution=merge-duplicates,return=minimal" \
             "$SUPABASE_URL/rest/v1/mkt_settings?on_conflict=key" -d "$status" >/dev/null || true

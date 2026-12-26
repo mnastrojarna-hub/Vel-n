@@ -153,6 +153,7 @@ export default function MktEpisode({ id, ctx, onClose }) {
               </div>
             </div>
           )}
+          {e.script?.video_provider && ['producing', 'failed', 'video_review'].includes(e.status) && <div className="mb-2"><Muted>Video tohoto dílu vyrábí {e.script.video_provider === 'google' ? 'Google' : 'Kling'} — zvoleno jen pro tento díl, ostatní díly se řídí Nastavením.</Muted></div>}
           {e.status === 'failed' && (
             <div className="flex gap-2 flex-wrap">
               <Button green disabled={busy || !ctx.masterOn} onClick={() => act(() => retryEpisode(id), 'Zkouší se to znovu — hotové obrázky a záběry se neplatí podruhé.')}>Zkusit znovu</Button>

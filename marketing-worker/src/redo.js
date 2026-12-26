@@ -2,6 +2,8 @@
 //   node src/redo.js 1        → obrázky dílu č. 1, které neprošly kontrolou
 //   node src/redo.js 1:3,5    → obrázky 3 a 5 dílu č. 1
 //   node src/redo.js 1:all    → celý díl č. 1 znovu: nová výtvarná příprava a všechny obrázky (začátek, prostředek, konec)
+//   node src/redo.js video:1        → celé video dílu č. 1 znovu ze schválených obrázků (nová verze; dosavadní klipy zůstávají v úložišti)
+//   node src/redo.js video:1:google → totéž a video tohoto dílu od teď vyrábí Google (nebo „kling“) bez ohledu na nastavení studia
 //   node src/redo.js voice:baba → „konkurz“ hlasů pro postavu (několik vysokých hlasů s ukázkou na výběr ve Velínu)
 //   node src/redo.js voice:baba=<Voice ID> → nastaví hlas postavy podle Voice ID z ElevenLabs a zadá ukázku s větou postavy
 //   node src/redo.js voices     → načte seznam hlasů knihovny ElevenLabs pro výběr ve Velínu (jazyk → muž / žena → hlas)
@@ -34,6 +36,20 @@ if (num === 'voice') {
 if (num === 'seed') {
   must(await sb.from('mkt_jobs').insert({ kind: 'seed', payload: { update: list === 'update', source: 'redo' } }), 'úloha')
   console.log(`Nahrání předloh zařazeno${list === 'update' ? ' (texty z repozitáře přepíšou ty ve Velínu)' : ''}.`)
+  process.exit(0)
+}
+if (num === 'video') {
+  const [, n, provider] = String(process.argv[2]).split(':')
+  if (provider && !['google', 'kling'].includes(provider)) { console.log(`Neznámý výrobce videa „${provider}“ (google nebo kling).`); process.exit(1) }
+  const e = must(await sb.from('mkt_episodes').select('id, number, title, status, version, images_approved_at, script').eq('number', Number(n)).order('created_at', { ascending: false }).limit(1), 'díl')[0]
+  if (!e) { console.log(`Díl č. ${n} neexistuje.`); process.exit(1) }
+  if (!e.images_approved_at || !['failed', 'video_review'].includes(e.status)) { console.log(`Díl ${e.number} je ve stavu „${e.status}“ — video jde znovu vyrobit jen se schválenými obrázky, po chybě výroby nebo ve schvalování videa.`); process.exit(1) }
+  if (must(await sb.from('mkt_jobs').select('id').eq('episode_id', e.id).in('status', ['queued', 'running']), 'úlohy').length) { console.log('Na dílu se už pracuje.'); process.exit(1) }
+  must(await sb.from('mkt_episode_shots').update({ status: 'redo', redo_note: null, task_id: null, attempts: 0, error: null }).eq('episode_id', e.id), 'záběry')
+  // volba výrobce se zapíše k dílu — platí i pro „Zkusit znovu“ a pozdější přetočení záběrů
+  must(await sb.from('mkt_episodes').update({ status: 'producing', version: e.version + 1, error: null, updated_at: new Date().toISOString(), ...(provider ? { script: { ...e.script, video_provider: provider } } : {}) }).eq('id', e.id).eq('status', e.status), 'díl')
+  must(await sb.from('mkt_jobs').insert({ kind: 'reshoot', episode_id: e.id, payload: { source: 'redo' } }), 'úloha')
+  console.log(`Díl ${e.number} „${e.title}“: celé video se vyrobí znovu ze schválených obrázků${provider ? ` (tento díl od teď vyrábí ${provider === 'google' ? 'Google' : 'Kling'})` : ''}.`)
   process.exit(0)
 }
 const ep = must(await sb.from('mkt_episodes').select('id, number, title, status, version').eq('number', Number(num)).order('created_at', { ascending: false }).limit(1), 'díl')[0]
