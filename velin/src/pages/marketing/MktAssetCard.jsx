@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Button from '../../components/ui/Button'
 import { saveAsset, uploadAssetImage, enqueue, kickWorker, fileUrl } from './mktApi'
 import { L, Notice, inputCls, inputStyle, errText } from './mktUi'
+import MktVoicePicker from './MktVoicePicker'
 
 // Karta postavy / rekvizity / místa: obrázky (první = hlavní vzor pro video), popis podoby a hlas.
 const KIND = { character: 'postava', prop: 'rekvizita', location: 'místo', style: 'styl' }
@@ -12,6 +13,8 @@ export default function MktAssetCard({ asset: a, onSaved }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
   const [note, setNote] = useState(null)
+  const [pick, setPick] = useState(false)   // otevřený výběr hlasu z knihovny
+  const [asked, setAsked] = useState(false) // ukázka hlasu je zadaná, čeká se na ni
   const [lost, setLost] = useState({})   // obrázky, jejichž soubor v úložišti (zatím) není
   const imgs = a.images || []
   const primary = imgs.findIndex(i => i?.primary)
@@ -62,6 +65,20 @@ export default function MktAssetCard({ asset: a, onSaved }) {
   }
   const useVoice = (o) => save({ voice_id: o.voice_id, ext: { ...(a.ext || {}), voice_pitch: 0,
     voice: { name: o.name, accent: o.note || '', sample: o.sample, library_id: o.library_id || o.voice_id, tried: [...new Set([...(v?.tried || []), o.voice_id])] } } })
+  // ukázka hlasu s větou postavy (po výběru hlasu z knihovny, nebo když ukázka chybí)
+  async function makeSample(lead = '') {
+    const r = await enqueue('voice', { key: a.key, sample: true })
+    if (r.ok) kickWorker()
+    setAsked(r.ok && !r.data?.already)
+    setNote(lead + (!r.ok ? `Ukázku se nepodařilo zadat (${errText(r)}).` : r.data?.already
+      ? 'Ukázka se teď nezadala, protože ještě běží jiná úloha s hlasy — až doběhne, klikněte na „Namluvit ukázku“.'
+      : 'Ukázka s větou postavy se připravuje — za pár minut ji tu půjde přehrát.'))
+  }
+  async function pickVoice(o) {
+    const ok = await save({ voice_id: o.voice_id, ext: { ...(a.ext || {}), voice_pitch: 0,
+      voice: { name: o.name, accent: o.about || '', sample: null, library_id: o.voice_id, owner: o.owner || '', tried: [...new Set([...(v?.tried || []), o.voice_id])] } } })
+    if (ok) { setPick(false); makeSample(`Hlas „${o.name}“ je nastavený. `) }
+  }
   const setPrimary = (n) => save({ images: imgs.map((i, k) => ({ ...(typeof i === 'string' ? { path: i } : i), primary: k === n })) })
   const remove = (n) => {
     if (!window.confirm('Odebrat obrázek z karty?')) return
@@ -106,6 +123,9 @@ export default function MktAssetCard({ asset: a, onSaved }) {
           <div className="mt-1">
             {a.voice_id ? `Hlas: ${voiceNow ? `${voiceNow.name}${voiceNow.accent ? ` (${voiceNow.accent})` : ''}` : a.voice_id}${pitch ? ` · výška ${pitch > 0 ? '+' : ''}${pitch}` : ''}` : 'Hlas zatím není nastavený'}
             {voiceNow?.sample && <audio src={fileUrl(voiceNow.sample)} controls preload="none" className="block mt-1" style={{ width: '100%', height: 36 }} />}
+            {a.voice_id && !voiceNow?.sample && !asked && <button disabled={busy} onClick={() => makeSample()} className="underline cursor-pointer mt-1 block" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18', fontWeight: 800 }}>Namluvit ukázku</button>}
+            <button disabled={busy} onClick={() => setPick(!pick)} className="underline cursor-pointer mt-1 block" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18', fontWeight: 800 }}>{pick ? 'Zavřít výběr hlasu' : 'Vybrat hlas z knihovny (jazyk → muž / žena → hlas)'}</button>
+            {pick && <MktVoicePicker current={a.voice_id} busy={busy} onPick={pickVoice} />}
             <button disabled={busy} onClick={findVoice} className="underline cursor-pointer mt-1 block" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18', fontWeight: 800 }}>{a.voice_id ? 'Najít jiný hlas' : 'Najít hlas'}</button>
             <button disabled={busy} onClick={audition} className="underline cursor-pointer mt-1 block" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18', fontWeight: 800 }}>Nabídnout vysoké hlasy na výběr</button>
             {note && <div style={{ color: '#1d4ed8' }}>{note}</div>}

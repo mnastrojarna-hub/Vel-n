@@ -129,3 +129,16 @@ test('video: kola jedoucího vozidla se točí', () => {
   assert.match(p, /both of its wheels roll/)
   assert.match(p, /never slides on frozen wheels/)
 })
+
+test('seznam hlasů pro výběr ve Velínu: řádek nese ukázku v daném jazyce a údaje k použití hlasu', async () => {
+  const { catalogEntry, catalogPath, CATALOG_LANGS } = await import('../src/studio/voiceCatalog.js')
+  const v = { voice_id: 'abc', public_owner_id: 'own', name: 'Honza', age: 'middle_aged', accent: 'standard', descriptive: 'calm', use_case: 'narrative_story',
+    description: ' Klidný\n  český hlas. ', preview_url: 'https://x/en.mp3', verified_languages: [{ language: 'en', preview_url: 'https://x/en2.mp3' }, { language: 'cs', preview_url: 'https://x/cs.mp3' }] }
+  const e = catalogEntry(v, 'cs')
+  assert.equal(e.preview, 'https://x/cs.mp3')
+  assert.deepEqual([e.voice_id, e.owner, e.name, e.age, e.accent, e.tags, e.note], ['abc', 'own', 'Honza', 'middle aged', 'standard', 'calm, narrative story', 'Klidný český hlas.'])
+  assert.equal(catalogEntry({ ...v, verified_languages: null }, 'cs').preview, 'https://x/en.mp3')
+  assert.equal(catalogEntry({ voice_id: 'x' }, 'cs').preview, '')
+  assert.equal(catalogPath('cs'), 'voices/katalog-cs.json')
+  assert.ok(CATALOG_LANGS.includes('cs'))
+})

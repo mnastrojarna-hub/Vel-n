@@ -5,10 +5,12 @@
 // { key: 'baba', sample: true } = jen nová ukázka stávajícího hlasu (po změně výšky hlasu);
 // { key: 'baba', audition: true } = „konkurz“: několik přirozeně vysokých hlasů bez ohledu na přízvuk, každý
 // s ukázkou a změřenou výškou — majitel si vybere poslechem ve Velínu (hlas postavy se sám nemění).
+// { catalog: true } = jen načíst seznam hlasů knihovny pro výběr ve Velínu (voiceCatalog.js).
 import { sb, must, upload, http, saveSetting, loadSettings } from '../db.js'
 import { env, UserError } from '../env.js'
 import { speak, spokenText } from './tts.js'
 import { shiftPitch, pitchOf, voiceHz } from './pitch.js'
+import { voiceCatalog } from './voiceCatalog.js'
 
 const ROLES = {
   baba: { gender: 'male', ages: ['middle_aged', 'middle-aged', 'old'], text: 'Hele, brácho, já být Baba Babu. Ty mít problém? Výborný! Já opravit. Jeden šroubovák, celý motor. Proč ty kupovat nový?' },
@@ -87,6 +89,7 @@ async function understood(audio, text) {
 
 export async function voice(job, settings) {
   if (!env('ELEVENLABS_API_KEY')) throw new UserError('Chybí přístup k ElevenLabs (ELEVENLABS_API_KEY v GitHub Secrets).')
+  if (job.payload?.catalog) return voiceCatalog(job)
   const studio = settings.studio
   const wanted = job.payload?.key ? [job.payload.key] : Object.keys(ROLES)
   const assets = must(await sb.from('mkt_assets').select('*').eq('kind', 'character').in('key', wanted), 'postavy')
@@ -126,12 +129,18 @@ export async function voice(job, settings) {
     }
     if (job.payload?.sample) {
       if (!a.voice_id) throw new UserError(`Postava ${a.name} zatím nemá hlas.`)
-      const s = await speak(spokenText({ text: role.text }, studio), a.voice_id, studio)
+      const old = a.ext?.voice || {}, said = spokenText({ text: role.text }, studio)
+      let id = a.voice_id, s
+      try { s = await speak(said, id, studio) } catch (e) {
+        // hlas vybraný z knihovny může jít použít až po přidání do účtu
+        id = old.owner ? await addToAccount({ public_owner_id: old.owner, voice_id: old.library_id || a.voice_id }, a.name) : null
+        if (!id) throw e
+        s = await speak(said, id, studio)
+      }
       usd += s.usd
       const sample = await upload(`voices/${a.key}-${Date.now()}.mp3`, await shiftPitch(s.audio, pitchOf(a)), 'audio/mpeg')
-      const old = a.ext?.voice || {}
-      must(await sb.from('mkt_assets').update({ updated_at: new Date().toISOString(),
-        ext: { ...a.ext, voice: { name: old.name || a.voice_id, accent: old.accent || '', ...old, sample, tried: [...new Set([...(old.tried || []), a.voice_id])] } } }).eq('id', a.id), 'uložení ukázky')
+      must(await sb.from('mkt_assets').update({ voice_id: id, updated_at: new Date().toISOString(),
+        ext: { ...a.ext, voice: { name: old.name || a.voice_id, accent: old.accent || '', ...old, sample, tried: [...new Set([...(old.tried || []), a.voice_id, id])] } } }).eq('id', a.id), 'uložení ukázky')
       result[a.key] = `nová ukázka, výška hlasu ${pitchOf(a)}`
       continue
     }
