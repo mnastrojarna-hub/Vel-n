@@ -117,3 +117,13 @@ test('denní limit Googlu: zbytek se označí jako nestažený a záloha jako ne
   assert.equal(got.partial, true)
   assert.equal(got.reports.filter((r) => r.error).length, got.reports.length - 4)   // 3 stažené + číselník míst (bez dotazu)
 })
+
+test('záloha: doplněné přehledy mají jedinečné názvy a Performance Max v nich nechybí', () => {
+  const all = [...STATE, ...STATS], names = all.map((r) => r.n)
+  assert.equal(new Set(names).size, names.length)
+  for (const n of ['hledane_vyrazy_vsech_kampani_mesic', 'skupiny_podkladu_obsah_cisla_rok', 'umisteni_performance_max_rok', 'ucet_konverze_den', 'cile_konverzi_kampani', 'automaticka_doporuceni']) assert.ok(names.includes(n), n)
+  const terms = STATS.find((r) => r.n === 'hledane_vyrazy_vsech_kampani_mesic')
+  assert.match(buildQuery(terms, terms.a, 2026, TODAY), /^SELECT campaign_search_term_view\.search_term, campaign\.id, .*segments\.month FROM campaign_search_term_view WHERE segments\.date BETWEEN '2026-01-01'/)
+  assert.ok(!terms.a.some((f) => /keyword|match/.test(f)))   // segmenty klíčových slov by Performance Max z přehledu vyřadily
+  assert.ok(STATE.find((r) => r.n === 'kampane').a.includes('campaign.asset_automation_settings'))
+})

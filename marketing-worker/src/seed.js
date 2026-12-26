@@ -4,10 +4,12 @@
 // S payload.update (obsluha po změně koncepce seriálu, `node src/redo.js seed:update`) texty z repozitáře
 // PŘEPÍŠE — dosavadní znění předtím uloží do úložiště marketing/backup/docs/ — a postavy ze seznamu RETIRED
 // vyřadí z obsazení (active=false; rozepsané díly s nimi dál počítají, scenárista je už nedostane).
+// Vždy také doplní trvalá pravidla majitele pro správce kampaní (seed/ads/pravidla.md), která ve Velínu chybí.
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { sb, must, upload } from './db.js'
+import { seedRules } from './ads/rulesSeed.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const SEED = path.join(HERE, '..', 'seed')
@@ -53,5 +55,6 @@ export async function seed(job) {
   if (update) {
     retired = (must(await sb.from('mkt_assets').update({ active: false, updated_at: new Date().toISOString() }).eq('series_id', series.id).eq('active', true).in('key', RETIRED).select('key'), 'vyřazení postav') || []).length
   }
-  return { result: { docs_added: docs, images_uploaded: images, ...(update ? { docs_updated: updated, cast_retired: retired } : {}) } }
+  const rules = await seedRules(sb, must, path.join(SEED, 'ads', 'pravidla.md'))
+  return { result: { docs_added: docs, images_uploaded: images, rules_added: rules, ...(update ? { docs_updated: updated, cast_retired: retired } : {}) } }
 }

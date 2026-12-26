@@ -2,6 +2,8 @@
 //   n název souboru, t český popis, f zdroj, k pole, bez kterých přehled nemá smysl,
 //   a ostatní pole (když některé Google nezná nebo ho v dané kombinaci nedovolí, vynechá se a přehled se stáhne bez něj),
 //   p období: 'den' / 'mesic' (řádek za den / měsíc), 'rok' (součet za rok), nic = dnešní stav bez čísel.
+import { MORE_STATS, MORE_STATE, MORE_CAMPAIGN } from './archiveReportsMore.js'
+
 const M = ['impressions', 'clicks', 'cost_micros', 'conversions', 'conversions_value', 'all_conversions', 'all_conversions_value', 'view_through_conversions', 'interactions'].map((x) => `metrics.${x}`)
 const SHARE = ['search_impression_share', 'search_top_impression_share', 'search_absolute_top_impression_share', 'search_budget_lost_impression_share',
   'search_rank_lost_impression_share', 'content_impression_share', 'content_budget_lost_impression_share', 'content_rank_lost_impression_share'].map((x) => `metrics.${x}`)
@@ -41,12 +43,13 @@ export const STATS = [
   { n: 'publika_sestavy_rok', t: 'Výsledky podle publik (úroveň sestavy)', f: 'ad_group_audience_view', p: 'rok', k: ['ad_group_criterion.criterion_id', 'ad_group.id', 'campaign.id'], a: [...GROUP, 'ad_group_criterion.type', 'ad_group_criterion.display_name', ...M] },
   { n: 'produkty_rok', t: 'Nákupy Google — produkty', f: 'shopping_performance_view', p: 'rok', k: ['segments.product_item_id', 'campaign.id'], a: [...CAMP, 'segments.product_title', ...M] },
   { n: 'videa_rok', t: 'Videoreklamy', f: 'video', p: 'rok', k: ['video.id', 'campaign.id'], a: [...CAMP, 'video.title', 'video.duration_millis', 'metrics.video_trueview_views', ...M.slice(0, 5)] },
+  ...MORE_STATS,
 ]
 
 /** Dnešní stav účtu: nastavení, texty a podklady (včetně odstraněných). */
 export const STATE = [
   { n: 'ucet', t: 'Nastavení účtu', f: 'customer', k: ['customer.id'], a: pre('customer', 'descriptive_name currency_code time_zone manager test_account status auto_tagging_enabled tracking_url_template final_url_suffix optimization_score conversion_tracking_setting.conversion_tracking_status') },
-  { n: 'kampane', t: 'Všechny kampaně a jejich nastavení (i odstraněné)', f: 'campaign', k: ['campaign.id'], a: [...pre('campaign', 'name status serving_status primary_status advertising_channel_type advertising_channel_sub_type bidding_strategy_type bidding_strategy start_date_time end_date_time campaign_budget network_settings.target_google_search network_settings.target_search_network network_settings.target_content_network network_settings.target_partner_search_network geo_target_type_setting.positive_geo_target_type geo_target_type_setting.negative_geo_target_type target_cpa.target_cpa_micros target_roas.target_roas maximize_conversions.target_cpa_micros maximize_conversion_value.target_roas manual_cpc.enhanced_cpc_enabled target_spend.cpc_bid_ceiling_micros tracking_url_template final_url_suffix optimization_score labels'),
+  { n: 'kampane', t: 'Všechny kampaně a jejich nastavení (i odstraněné)', f: 'campaign', k: ['campaign.id'], a: [...pre('campaign', 'name status serving_status primary_status advertising_channel_type advertising_channel_sub_type bidding_strategy_type bidding_strategy start_date_time end_date_time campaign_budget network_settings.target_google_search network_settings.target_search_network network_settings.target_content_network network_settings.target_partner_search_network geo_target_type_setting.positive_geo_target_type geo_target_type_setting.negative_geo_target_type target_cpa.target_cpa_micros target_roas.target_roas maximize_conversions.target_cpa_micros maximize_conversion_value.target_roas manual_cpc.enhanced_cpc_enabled target_spend.cpc_bid_ceiling_micros tracking_url_template final_url_suffix optimization_score labels'), ...MORE_CAMPAIGN,
     ...pre('campaign_budget', 'name amount_micros period explicitly_shared')] },
   { n: 'rozpocty', t: 'Rozpočty kampaní (dnešní výše)', f: 'campaign_budget', k: ['campaign_budget.id'], a: pre('campaign_budget', 'name amount_micros total_amount_micros status delivery_method period explicitly_shared reference_count recommended_budget_amount_micros') },
   { n: 'strategie_nabidek', t: 'Sdílené strategie nabídek', f: 'bidding_strategy', k: ['bidding_strategy.id'], a: pre('bidding_strategy', 'name type status campaign_count target_cpa.target_cpa_micros target_roas.target_roas') },
@@ -79,4 +82,5 @@ export const STATE = [
     a: pre('change_event', 'change_resource_name resource_change_operation client_type user_email changed_fields old_resource new_resource campaign ad_group') },
   { n: 'zmeny_90_dni', t: 'Co se změnilo za posledních 90 dní (bez podrobností)', f: 'change_status', recent: ['change_status.last_change_date_time', 89], k: ['change_status.last_change_date_time', 'change_status.resource_type'],
     a: pre('change_status', 'resource_status campaign ad_group') },
+  ...MORE_STATE,
 ]
