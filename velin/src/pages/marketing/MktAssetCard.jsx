@@ -43,7 +43,9 @@ export default function MktAssetCard({ asset: a, onSaved }) {
     if (a.kind === 'character' && (!Number.isFinite(p) || p < -12 || p > 12)) { setErr('Výška hlasu: zadejte číslo −12 až 12.'); return }
     const { pitch: _, ...rest } = f
     const changed = a.kind === 'character' && a.voice_id && p !== pitch
-    const ok = await save({ ...rest, name: f.name.trim(), voice_id: f.voice_id.trim(), ...(a.kind === 'character' ? { ext: { ...(a.ext || {}), voice_pitch: p } } : {}) }, true)
+    const id = f.voice_id.trim(), newVoice = a.kind === 'character' && id && id !== (a.voice_id || '')   // Voice ID vložené ručně
+    const ok = await save({ ...rest, name: f.name.trim(), voice_id: id, ...(a.kind === 'character' ? { ext: { ...(a.ext || {}), voice_pitch: p } } : {}) }, true)
+    if (ok && newVoice) { makeSample('Hlas je uložený. '); return }
     if (!ok || !changed) return
     // ukázka má znít jako ve videu → po změně výšky se namluví znovu
     const r = await enqueue('voice', { key: a.key, sample: true })

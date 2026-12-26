@@ -78,6 +78,13 @@ async function addToAccount(v, name) {
   return r.ok ? r.data.voice_id || v.voice_id : null
 }
 
+/** Jméno a popis hlasu podle Voice ID (hlas vložený ve Velínu ručně); nejde-li přečíst, zůstane jen ID. */
+async function voiceInfo(id) {
+  const r = await http(`${base()}/v1/voices/${encodeURIComponent(id)}`, { headers: key() })
+  const l = (r.ok && r.data.labels) || {}
+  return { name: (r.ok && r.data.name) || id, accent: [l.age, l.accent].filter(Boolean).join(', ').replace(/_/g, ' ') }
+}
+
 /** Rozumí ukázce přepis řeči? null = nejde ověřit (klíč na to nemá právo). */
 async function understood(audio, text) {
   const form = new FormData()
@@ -129,7 +136,9 @@ export async function voice(job, settings) {
     }
     if (job.payload?.sample) {
       if (!a.voice_id) throw new UserError(`Postava ${a.name} zatím nemá hlas.`)
-      const old = a.ext?.voice || {}, said = spokenText({ text: role.text }, studio)
+      const prev = a.ext?.voice || {}, said = spokenText({ text: role.text }, studio)
+      // Voice ID vložené ručně: jméno a ukázka předchozího hlasu k němu nepatří
+      const old = [...(prev.tried || []), prev.library_id].includes(a.voice_id) ? prev : { ...(await voiceInfo(a.voice_id)), tried: prev.tried || [] }
       let id = a.voice_id, s
       try { s = await speak(said, id, studio) } catch (e) {
         // hlas vybraný z knihovny může jít použít až po přidání do účtu
