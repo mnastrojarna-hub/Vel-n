@@ -51,6 +51,10 @@ export const enqueue = (kind, payload = {}) => rpc('enqueue', 'mkt_enqueue', { p
 export const listJobs = (limit = 40) => safe(() => supabase.from('mkt_jobs')
   .select('id, kind, episode_id, status, attempts, result, error, cost_czk, created_at, started_at, finished_at')
   .order('created_at', { ascending: false }).limit(limit))
+/** Zálohy historie Google Ads = úlohy ads_sync s payload.archive (výsledek nese souhrn a odkazy ke stažení). */
+export const listAdArchives = () => safe(() => supabase.from('mkt_jobs')
+  .select('id, status, result, error, created_at, finished_at').eq('kind', 'ads_sync').contains('payload', { archive: true })
+  .order('created_at', { ascending: false }).limit(5))
 export const monthCost = async () => {
   const d = new Date(); const from = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString()
   const r = await safe(() => supabase.from('mkt_jobs').select('kind, cost_czk').gte('created_at', from).gt('cost_czk', 0).limit(2000))

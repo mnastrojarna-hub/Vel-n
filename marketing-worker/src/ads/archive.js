@@ -181,18 +181,29 @@ export async function packAll(reports, info, fetcher) {
   } finally { await rmDir(dir) }
 }
 
+/** Stav přihlášení ke Google Ads pro Velín (neveřejné nastavení): kterého uživatele přidat, když účet není vidět. */
+const noteLogin = (ok) => saveSetting('google_ads_status', { ok, login_email: google.loginEmail(), at: new Date().toISOString() }).catch(() => {})
+const ADD_USER = 'e-mail servisního účtu je potřeba přidat mezi uživatele účtu Google Ads (Velín → Marketing → Kampaně ho ukáže ke zkopírování)'
+
 export async function adsArchive(job, settings) {
   const ads = settings.ads || {}
   if (!hasGoogleAds()) throw new UserError('Pro zálohu Google Ads chybí přístup (GOOGLE_ADS_SA_JSON v GitHub Secrets).')
   let customer = google.digits(ads.google_ads?.customer_id), login = google.digits(ads.google_ads?.login_customer_id), found = false
   if (!customer) {
     const list = await google.accessibleCustomers()
+    if (!list.length) await noteLogin(false)
     if (list.length !== 1) throw new UserError(list.length ? `Přihlášení vidí ${list.length} účtů Google Ads — vyplňte ve Velínu (Marketing → Nastavení) číslo toho, který se má zálohovat.`
-      : 'Přihlášení ke Googlu funguje, ale nevidí žádný účet Google Ads — e-mail servisního účtu (v souboru klíče řádek „client_email“) je potřeba přidat mezi uživatele účtu Google Ads.')
+      : `Přihlášení ke Googlu funguje, ale nevidí žádný účet Google Ads — ${ADD_USER}.`)
     customer = list[0]; found = true
   }
   let acc = { customer_id: customer, login_customer_id: login }
-  const [me] = await google.gaql(acc, 'SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.manager FROM customer LIMIT 1')
+  let me
+  try { [me] = await google.gaql(acc, 'SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.manager FROM customer LIMIT 1') } catch (e) {
+    if (e.status !== 403) throw e
+    await noteLogin(false)
+    throw new UserError(`Google Ads přístup k účtu odmítl — ${ADD_USER}; je-li účet pod správcovským účtem, vyplňte ve Velínu i jeho číslo.`)
+  }
+  await noteLogin(true)
   if (me?.customer?.manager) {   // správcovský účet čísla nemá — vezme se jeho jediný reklamní účet
     const kids = await google.gaql(acc, "SELECT customer_client.id, customer_client.manager, customer_client.status FROM customer_client WHERE customer_client.manager = false AND customer_client.status = 'ENABLED'")
     if (kids.length !== 1) throw new UserError(`Číslo účtu patří správcovskému účtu, pod kterým je ${kids.length} reklamních účtů — vyplňte ve Velínu číslo reklamního účtu a číslo správcovského účtu zvlášť.`)
