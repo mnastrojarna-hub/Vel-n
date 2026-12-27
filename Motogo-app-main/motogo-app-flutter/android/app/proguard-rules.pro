@@ -22,3 +22,8 @@
 # Záznam jízdy (RideEngineKeeper): vlastní FlutterFragment vytváří builder
 # i FragmentManager (obnova stavu) reflexí přes konstruktor bez parametrů.
 -keep class com.motogo24.app.KeepEngineFlutterFragment { public <init>(); }
+
+# Zdroj instalace z Google Play (InstallReferrerReader): knihovna nemá vlastní pravidla
+# a se službou Google Play mluví přes AIDL — držíme ji celou (je malá).
+-keep class com.android.installreferrer.** { *; }
+-keep class com.google.android.finsky.externalreferrer.** { *; }
