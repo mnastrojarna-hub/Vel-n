@@ -71,6 +71,10 @@ export async function syncAll(settings, days = 35) {
     }
   }
 
+  // do protokolu běhu jen výsledek bez čísel účtu (počty řádků smí, názvy a částky ne)
+  if (out.google_ads && !out.google_ads.startsWith('ok')) console.log(`Google Ads — ${out.google_ads.replace(/\d{5,}/g, '…').slice(0, 300)}`)
+  else if (!out.google_ads) console.log('Google Ads — ve Velínu není zapnuté (Marketing → Kampaně).')
+
   if (ads.sklik?.enabled === true) {
     if (!env('SKLIK_API_KEY')) out.sklik = 'chybí přístup (SKLIK_API_KEY)'
     else {
