@@ -13,11 +13,13 @@ export const ACTION_NAME = 'MotoGo24 – zaplacená rezervace (server)'
 const API = 'https://datamanager.googleapis.com/v1'
 const PAID = ['paid', 'partial_refund']           // stejné pojetí „zaplaceno“ jako denní čísla (mkt_day_summary)
 const MAX_ATTEMPTS = 8, MAX_AGE_DAYS = 88, STUCK_DAYS = 3
+export const GOOGLE_KINDS = ['gclid', 'gbraid', 'wbraid']   // Googlu jdou jen kliky z Googlu — klik z jiné sítě se mu nikdy neposílá
 const clean = (t) => String(t || '').replace(/\d{5,}/g, '…').slice(0, 600)   // do protokolu nikdy čísla účtů ani projektů
 
 /** Řádek (klik + rezervace) → událost pro Google; null = zatím není co hlásit (nezaplaceno, zkušební, nulová částka). */
 export function toEvent(row) {
   const b = row.bookings || {}, value = Math.round(Number(b.total_price || 0) * 100) / 100
+  if (!GOOGLE_KINDS.includes(row.click_kind)) return null
   if (!PAID.includes(String(b.payment_status)) || b.is_test === true || !(value > 0) || !b.created_at) return null
   return { adIdentifiers: { [row.click_kind]: row.click_id }, eventTimestamp: `${new Date(b.created_at).toISOString().slice(0, 19)}Z`,
     transactionId: row.booking_id, conversionValue: value, currency: 'CZK', eventSource: 'WEB',
@@ -60,7 +62,7 @@ export async function reportConversions(settings) {
   if (!hasGoogleAds() || !google.digits(ads.google_ads?.customer_id)) return { error: 'chybí přístup ke Google Ads nebo číslo účtu' }
   const since = new Date(Date.now() - MAX_AGE_DAYS * 86400000).toISOString()
   const got = await sb.from('mkt_ad_clicks').select('booking_id, click_kind, click_id, status, attempts, request_id, sent_at, bookings(payment_status, total_price, created_at, is_test)')
-    .in('status', ['waiting', 'sent']).gte('clicked_at', since).order('created_at').limit(200)
+    .in('status', ['waiting', 'sent']).in('click_kind', GOOGLE_KINDS).gte('clicked_at', since).order('created_at').limit(200)
   if (got.error) { if (isMissingSql(got.error)) return null; throw new Error(`kliky z reklam: ${got.error.message}`) }
   const acc = googleAcc(ads)
   // akce se zakládá hned po zapnutí, ne až s první rezervací — Google do čerstvě založené akce nahrát nedovolí

@@ -145,7 +145,7 @@ export const listCampaignDays = (fromDay) => safe(() => supabase.from('mkt_ad_sn
 
 // ── Měření ───────────────────────────────────────────────────────────────────
 // Kliky z reklam připojené k rezervacím (hlášení zaplacených rezervací Googlu); bez SQL vrací missing → karta se neukáže
-export const listAdClicks = () => safe(() => supabase.from('mkt_ad_clicks').select('status').limit(5000))
+export const listAdClicks = () => safe(() => supabase.from('mkt_ad_clicks').select('status').in('click_kind', ['gclid', 'gbraid', 'wbraid']).limit(5000))
 // Nové kampaně (návrh ze souboru → založení pozastavené → spuštění) a přehled původu rezervací bez cookies
 export const listBuilds = () => safe(() => supabase.from('mkt_ad_builds').select('*').neq('status', 'rejected').order('created_at'))
 export const importBuilds = (items) => rpc('ad_build_import', 'mkt_ad_build_import', { p_items: items })
