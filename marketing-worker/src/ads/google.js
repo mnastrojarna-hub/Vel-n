@@ -125,8 +125,16 @@ export async function campaigns(acc) {
  * k zobrazování, omezené a ostatní + důvody jako obecné kódy Googlu (bez názvů a částek).
  */
 export async function campaignHealth(acc) {
-  const rows = await gaql(acc, "SELECT campaign.id, campaign.primary_status, campaign.primary_status_reasons FROM campaign WHERE campaign.status = 'ENABLED'")
-  const out = { enabled: rows.length, eligible: 0, limited: 0, other: 0, reasons: {} }
+  const out = { enabled: 0, eligible: 0, limited: 0, other: 0, reasons: {}, note: '' }
+  let rows
+  try {
+    rows = await gaql(acc, "SELECT campaign.id, campaign.primary_status, campaign.primary_status_reasons FROM campaign WHERE campaign.status = 'ENABLED'")
+  } catch (e) {   // podrobný stav Google nevydal → aspoň jestli kampaň běží (serving_status)
+    out.note = String(e.message || e).replace(/\d{5,}/g, '…').slice(0, 200)
+    rows = (await gaql(acc, "SELECT campaign.id, campaign.serving_status FROM campaign WHERE campaign.status = 'ENABLED'"))
+      .map((r) => ({ campaign: { primaryStatus: r.campaign?.servingStatus === 'SERVING' ? 'ELIGIBLE' : String(r.campaign?.servingStatus || '') } }))
+  }
+  out.enabled = rows.length
   for (const r of rows) {
     const st = String(r.campaign?.primaryStatus || '')
     if (st === 'ELIGIBLE') out.eligible += 1

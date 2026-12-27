@@ -59,8 +59,11 @@ export async function syncAll(settings, days = 35) {
         await saveRows(row, 'search_term', terms.map((t) => ({ ...t, day: today, external_id: `${t.campaign_id}|${t.term}`.slice(0, 300), parent_id: t.campaign_id, name: t.term })))
         await sb.from('mkt_ad_accounts').update({ last_sync_at: new Date().toISOString(), last_error: null }).eq('id', row.id)
         out.google_ads = `ok (${all.length} řádků, ${terms.length} hledaných výrazů)`
-        const health = healthText(await google.campaignHealth(acc).catch(() => null), all, today)
-        if (health) { out.google_ads += ` · ${health}`; console.log(`Google Ads — ${health}`) }   // jen počty
+        try {   // jen počty a obecné kódy stavu — čísla účtů se v hlášení chyby skrývají
+          const h = await google.campaignHealth(acc), health = healthText(h, all, today)
+          out.google_ads += ` · ${health}`
+          console.log(`Google Ads — ${health}${h.note ? ` [podrobný stav nedostupný: ${h.note}]` : ''}`)
+        } catch (e) { console.log(`Google Ads — stav kampaní se nepodařilo zjistit: ${String(e.message || e).replace(/\d{5,}/g, '…').slice(0, 200)}`) }
       } catch (e) {
         await sb.from('mkt_ad_accounts').update({ last_error: String(e.message).slice(0, 500) }).eq('id', row.id)
         out.google_ads = `chyba: ${e.message}`
