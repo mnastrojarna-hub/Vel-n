@@ -7,6 +7,7 @@ import { syncAll, normStatus } from './sync.js'
 import { guardProposal } from './guard.js'
 import { budgetUse, weekdayUse, ownResults, latestTerms } from './runFacts.js'
 import { SYSTEM, VERDICT_SCHEMA } from './runPrompt.js'
+import { loadRampLimits } from './rampDb.js'
 
 const sum = (rows, k) => rows.reduce((a, r) => a + Number(r[k] || 0), 0)
 const r0 = (v) => Math.round(v)
@@ -87,10 +88,12 @@ export async function adsRun(job, settings) {
       .order('created_at', { ascending: false }).limit(25), 'dřívější návrhy')
     const { monthSpend, monthSpendBy } = spendThisMonth(snaps, platformOf, today)
     const daysInMonth = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate()
-    const guardCtx = { ads, campaigns, monthSpend, monthSpendBy, daysLeft: daysInMonth - Number(today.slice(8, 10)) + 1 }
+    const ramp = await loadRampLimits(ads, today)   // postupný náběh: horní mez rozpočtu kampaní založených z Velínu
+    const guardCtx = { ads, campaigns, monthSpend, monthSpendBy, daysLeft: daysInMonth - Number(today.slice(8, 10)) + 1, ramp }
     const facts = {
       today, weekday: new Date(`${today}T12:00:00Z`).getUTCDay(),
       limits: { daily_cap_czk: ads.daily_cap_czk, monthly_cap_czk: ads.monthly_cap_czk, max_change_pct: ads.max_change_pct, month_spend_czk: r0(monthSpend),
+        ramp_max_budget: Object.fromEntries([...ramp].map(([k, v]) => [k.slice(k.indexOf(':') + 1), v])),
         // platformy s vlastním měsíčním stropem (Facebook a Instagram): strop a útrata od začátku měsíce
         platforms: Object.fromEntries(Object.keys(monthSpendBy).filter((k) => Number(ads[k]?.monthly_cap_czk) > 0).map((k) => [k, { monthly_cap_czk: Number(ads[k].monthly_cap_czk), month_spend_czk: r0(monthSpendBy[k]) }])) },
       campaigns,

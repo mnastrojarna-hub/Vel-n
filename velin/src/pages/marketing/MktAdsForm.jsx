@@ -4,6 +4,7 @@ import { saveSetting } from './mktApi'
 import { Notice, L, Muted, Toggle, inputCls, inputStyle, errText, czk, isoDay } from './mktUi'
 import { Fold } from './mktFold'
 import { ModelSelect } from './MktStudioForm'
+import { RampFields, rampRows, rampOnOf, rampValue } from './MktRamp'
 
 // Správce kampaní: režim, povolení zápisu, stropy, dny běhu a připojené platformy. Mění jen majitel (superadmin).
 const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
@@ -19,6 +20,7 @@ export default function MktAdsForm({ ctx }) {
     hours: Object.fromEntries(DAYS.map((_, i) => [i + 1, String(a.run_hours?.[i + 1] ?? '')])),
     g_on: a.google_ads?.enabled === true, g_id: a.google_ads?.customer_id || '', g_login: a.google_ads?.login_customer_id || '', s_on: a.sklik?.enabled === true, m_sync: a.meta_ads?.sync === true,
     m_on: a.meta_ads?.enabled === true, m_cap: String(a.meta_ads?.monthly_cap_czk ?? ''), run_from: /^\d{4}-\d{2}-\d{2}$/.test(a.run_from || '') ? a.run_from : '',
+    ramp: rampRows(a), ramp_on: rampOnOf(a),
   }))
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -46,10 +48,12 @@ export default function MktAdsForm({ ctx }) {
     if (f.g_login && digits(f.g_login).length !== 10) { setMsg({ bad: true, t: 'Google Ads: číslo správcovského účtu má 10 číslic.' }); return }
     const mCap = f.m_cap.trim() === '' ? null : Number(f.m_cap.replace(',', '.'))
     if (mCap != null && (!Number.isFinite(mCap) || mCap < 0 || mCap > 10000000)) { setMsg({ bad: true, t: 'Facebook a Instagram — měsíční strop: zadejte číslo 0–10000000 (nebo nechte prázdné).' }); return }
+    const rv = rampValue(f.ramp, f.ramp_on)
+    if (rv.error) { setMsg({ bad: true, t: rv.error }); return }
     if (f.m_on && !a.meta_ads?.enabled && !window.confirm('Zapojit Facebook a Instagram do správce kampaní? Kampaně se začnou pravidelně vyhodnocovat stejně jako Google Ads a vzniknou návrhy změn rozpočtů. Do Facebooku se zapíše jen to, co schválíte (nebo co dovoluje zvolený režim), vždy v mezích stropů.')) return
     if (f.write_enabled && !a.write_enabled && !window.confirm('Povolit zápis do reklamních systémů? Schválené návrhy se od této chvíle opravdu provedou (v mezích stropů). První změnu udělejte malou a zkontrolujte ji přímo v Google Ads / Skliku.')) return
     setBusy(true); setMsg(null)
-    const r = await saveSetting('ads', { ...a, ...n, run_hour: Math.round(n.run_hour), mode: f.mode, write_enabled: f.write_enabled, auto_tier: f.auto_tier, model: f.model, run_days: [...f.run_days].sort(), run_from: f.run_from || '', ...(perDay ? { run_hours } : {}),
+    const r = await saveSetting('ads', { ...a, ...n, run_hour: Math.round(n.run_hour), mode: f.mode, write_enabled: f.write_enabled, auto_tier: f.auto_tier, model: f.model, run_days: [...f.run_days].sort(), run_from: f.run_from || '', ...(perDay ? { run_hours } : {}), ...(rv.value.steps.length || a.ramp ? { ramp: rv.value } : {}),
       google_ads: { ...a.google_ads, enabled: f.g_on, customer_id: digits(f.g_id), login_customer_id: digits(f.g_login) }, sklik: { ...a.sklik, enabled: f.s_on }, meta_ads: { ...a.meta_ads, sync: f.m_sync, enabled: f.m_on, ...(mCap != null ? { monthly_cap_czk: mCap } : {}) } })
     setBusy(false)
     if (!r.ok) { setMsg({ bad: true, t: errText(r) }); return }
@@ -76,6 +80,7 @@ export default function MktAdsForm({ ctx }) {
               <input className={inputCls} style={{ ...inputStyle, width: 56 }} inputMode="numeric" placeholder="—" value={f.hours[d] ?? ''} onChange={e => set('hours', { ...f.hours, [d]: e.target.value })} /> h</label>)}</div></div>}
           <div><L>Pravidelně vyhodnocovat až od (prázdné = hned)</L><input type="date" className={inputCls} style={inputStyle} value={f.run_from} onChange={e => set('run_from', e.target.value)} />
             <div className="mt-1"><Muted>Do tohoto dne se samo nic nevyhodnocuje. Tlačítko „Vyhodnotit teď“ v Kampaních funguje kdykoli.</Muted></div></div>
+          <RampFields rows={f.ramp} setRows={v => set('ramp', v)} on={f.ramp_on} setOn={v => set('ramp_on', v)} ro={ro} />
           <div><L>Model správce</L><ModelSelect value={f.model} disabled={ro} onChange={v => set('model', v)} /></div>
           <div className="grid grid-cols-1 gap-2"><Toggle label="Google Ads" checked={f.g_on} disabled={ro} onChange={v => set('g_on', v)} />
             <input className={inputCls} style={inputStyle} placeholder="Číslo účtu 123-456-7890" value={f.g_id} onChange={e => set('g_id', e.target.value)} />

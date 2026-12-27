@@ -3,7 +3,7 @@
 // → zkouška nanečisto → ostrý nedělitelný zápis → kontrolní načtení (kampaň musí být POZASTAVENÁ).
 // Návrh (názvy, slova, částky) je neveřejný: do protokolu běhu jdou jen počty, podrobnosti chyby jen do
 // databáze (Velín → Kampaně → Nové kampaně). Zkouška „build“ (redo) pracuje s obecným vzorkem níže.
-import { sb, must } from '../db.js'
+import { sb, must, pragueDay } from '../db.js'
 import { UserError } from '../env.js'
 import { checkBuild, toOperations, explainErrors, ABROAD } from './buildSpec.js'
 import { googleAcc, normStatus, syncAll } from './sync.js'
@@ -11,6 +11,7 @@ import * as google from './google.js'
 import { ensureAndRecord, ensureBrandExcluded } from './brandList.js'
 import { FAR_CITY_IDS } from './farCities.js'
 import { metaBuild } from './metaBuild.js'
+import { rampStart } from './ramp.js'
 
 const now = () => new Date().toISOString()
 const HIDDEN = 'Založení kampaně se nepovedlo — důvod je ve Velínu (Marketing → Kampaně → Nové kampaně). V účtu se nic nezměnilo.'
@@ -43,6 +44,8 @@ export async function adsBuild(job, settings, writeAllowed) {
     const acc = googleAcc(ads)
     const g = checkBuild(b.spec, { ads, names: (await google.campaigns(acc)).map((c) => c.name) })
     if (!g.ok) await fail('guard', g.reasons)
+    const start = rampStart(ads, 'google_ads', g.clean, pragueDay())   // postupný náběh: kampaň vznikne s dnešním procentem plánu
+    if (start) g.clean.daily_budget_czk = start.budget
     const geo = await geoReasons(acc, g.clean.geo)
     if (geo.length) await fail('geo', geo)
     const { ops, labels } = toOperations(g.clean, acc.customer_id)
@@ -56,7 +59,7 @@ export async function adsBuild(job, settings, writeAllowed) {
       after: { campaign_id: made?.id ?? null, status: made ? normStatus(made.status) : null, budget_czk: made?.budget_czk ?? null },
       response: { created: (response?.mutateOperationResponses || []).length, build_id: b.id } }), 'záznam změny')
     if (!ok) await fail('verify', ['kampaň byla odeslána, ale kontrolní načtení ji nenašlo pozastavenou — zkontrolujte účet Google Ads'])
-    await save({ status: 'built', campaign_id: String(made.id), built_at: now(), result: { counts: g.counts, at: now() } })
+    await save({ status: 'built', campaign_id: String(made.id), built_at: now(), result: { counts: g.counts, at: now(), ...(start ? { ramp: start.ramp } : {}) } })
     try { await ensureAndRecord(acc, account?.id) } catch { /* vlastní značka v celém účtu: znovu a povinně před spuštěním kampaně (apply.js) */ }
     try { await syncAll(settings, 2) } catch { /* nová kampaň se do přehledu dostane při příštím stažení */ }
     return { result: { built: true, ...g.counts } }

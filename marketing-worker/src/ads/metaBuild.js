@@ -4,11 +4,12 @@
 // zkouška nanečisto → kampaň (POZASTAVENÁ) → sestavy → reklamy → kontrolní načtení. Když kterýkoli krok
 // po založení kampaně selže, kampaň se smaže (vše, nebo nic). Token Meta zná jen server (edge mkt-admin,
 // akce meta_ads). Návrh je neveřejný: do protokolu běhu jdou jen počty, důvod chyby jen do databáze.
-import { sb, must } from '../db.js'
+import { sb, must, pragueDay } from '../db.js'
 import { UserError } from '../env.js'
 import { checkMetaBuild, campaignParams, adsetParams, creativeParams, adParams } from './metaBuildSpec.js'
 import { campaigns as liveCampaigns } from './metaAds.js'
 import { askServer, all, hide } from './metaAsk.js'
+import { rampStart } from './ramp.js'
 
 const now = () => new Date().toISOString()
 const HIDDEN = 'Založení kampaně se nepovedlo — důvod je ve Velínu (Marketing → Kampaně → Nové kampaně).'
@@ -71,6 +72,8 @@ export async function metaBuild(b, settings, writeAllowed) {
     account = (await pickAccount(b.spec?.account)).id
     const g = checkMetaBuild(b.spec, { ads, names: (await liveCampaigns(account)).map((c) => c.name) })
     if (!g.ok) throw new Stop('guard', g.reasons)
+    const start = rampStart(ads, 'meta_ads', g.clean, pragueDay())   // postupný náběh: kampaň vznikne s dnešním procentem plánu
+    if (start) g.clean.daily_budget_czk = start.budget
     const who = await step('context', { part: 'context', id: account }, 'měřicí kód, stránka a Instagram')
     if (!who.page_id) throw new Stop('context', ['token nemá přiřazenou stránku na Facebooku, za kterou by reklamy běžely'])
     if (g.clean.goal === 'purchase' && !who.pixel_id) throw new Stop('context', ['u reklamního účtu není měřicí kód webu — bez něj nejde cílit na zaplacené rezervace'])
@@ -81,7 +84,7 @@ export async function metaBuild(b, settings, writeAllowed) {
     const acc = must(await sb.from('mkt_ad_accounts').select('id').eq('platform', 'meta_ads').eq('external_id', account).single(), 'účet')
     must(await sb.from('mkt_ad_changes').insert({ account_id: acc.id, action: 'create_campaign', before: null, ok: true,
       after: { campaign_id: String(made.campaign), status: 'paused', budget_czk: live.budget_czk }, response: { adsets: made.adsets, ads: made.ads, build_id: b.id } }), 'záznam změny')
-    await save({ status: 'built', campaign_id: String(made.campaign), built_at: now(), result: { counts: g.counts, account, at: now() } })
+    await save({ status: 'built', campaign_id: String(made.campaign), built_at: now(), result: { counts: g.counts, account, at: now(), ...(start ? { ramp: start.ramp } : {}) } })
     return { result: { built: true, ...g.counts } }
   } catch (e) {
     const reasons = e instanceof Stop ? e.reasons.slice(0, 40) : [String(e.message || e).slice(0, 300)]

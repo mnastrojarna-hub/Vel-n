@@ -8,6 +8,7 @@ import { reportConversions, testConversions } from './ads/conversions.js'
 import { metaSpend } from './ads/sync.js'
 import { reportMetaConversions } from './ads/metaConversions.js'
 import { sourcesExport } from './sourcesExport.js'
+import { rampRun } from './ads/rampRun.js'
 
 async function weather(place) {
   const lat = Number(place?.lat) || 49.3473, lon = Number(place?.lon) || 15.25
@@ -58,5 +59,7 @@ export async function measure(job, settings) {
   if (settings.ads?.meta_ads?.sync === true) {
     try { out.meta_spend = await metaSpend(10) } catch (e) { out.meta_spend_error = String(e.message).replace(/\d{5,}/g, '…').slice(0, 200) }
   }
+  // postupný náběh rozpočtu kampaní založených z Velínu (jen při povoleném zápisu; každý krok projde pojistkami)
+  try { const r = await rampRun(settings, today); if (r) out.ramp = r } catch (e) { out.ramp_error = String(e.message).replace(/\d{5,}/g, '…').slice(0, 200) }
   return { result: out }
 }

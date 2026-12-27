@@ -8,7 +8,7 @@ import { czk } from './mktUi'
 // (marketing-worker/src/ads/metaBuild.js) vždy pozastavenou.
 export const isMeta = (b) => (b?.platform || b?.spec?.platform) === 'meta_ads'
 export const metaCount = (s) => ({ adsets: Array.isArray(s?.adsets) ? s.adsets.length : 0, ads: Array.isArray(s?.ads) ? s.ads.length : 0 })
-export const metaLine = (s) => { const c = metaCount(s); return `${czk(s?.daily_budget_czk)} denně · okruhů ${c.adsets} · bannerů ${c.ads} · reklam ${c.adsets * c.ads}` }
+export const metaLine = (s, note = '') => { const c = metaCount(s); return `${czk(s?.daily_budget_czk)} denně${note} · okruhů ${c.adsets} · bannerů ${c.ads} · reklam ${c.adsets * c.ads}` }
 const GENDER = { men: 'muži', women: 'ženy', all: 'všichni' }
 const GOAL = { purchase: 'zaplacená rezervace', link_clicks: 'prokliky na web' }
 const MAX = 4 * 1024 * 1024

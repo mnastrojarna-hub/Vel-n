@@ -81,10 +81,15 @@ Přepínač Velín → Nastavení → Správce kampaní → „Facebook a Instag
 (`mkt_settings.ads.meta_ads.enabled`, výchozí vypnuto) zařadí kampaně na Facebooku do stejného pravidelného
 vyhodnocení jako Google Ads (úloha `ads_run`, stejné dny a hodiny): kde útrata přináší zaplacené rezervace
 (vlastní měření `own_28d`), navrhne se přidat, kde ne, ubrat. Vlastní měsíční strop Facebooku
-(`ads.meta_ads.monthly_cap_czk`, výchozí 150 000 Kč) hlídá `guard.js` NAVÍC k celkovým stropům; vylučující
+(`ads.meta_ads.monthly_cap_czk`; 150 000 Kč je cíl pro sedm poboček, pro dvě pobočky 43 000 Kč — nová pobočka =
+nová kampaň s okruhem 80 km a strop + asi 21 500 Kč) hlídá `guard.js` NAVÍC k celkovým stropům; vylučující
 slova Facebook nemá a kampaň bez rozpočtu na úrovni kampaně automat nespouští. Pravidelné vyhodnocení (Google Ads
 i Facebook) začíná až od data `ads.run_from` (Velín → Nastavení → Správce kampaní, výchozí 2027-03-20); ruční
-„Vyhodnotit teď“ běží kdykoli. Zápis jde přes edge
+„Vyhodnotit teď“ běží kdykoli. **Postupný náběh rozpočtu** (`ads.ramp`, `src/ads/ramp.js`, `rampRun.js`): kampaň založená
+z Velínu (Google i Facebook) vznikne s dnešním procentem plánovaného denního rozpočtu (výchozí kalendář: do 26. 3. 2027
+10 %, od 27. 3. 20 %, od 1. 4. 50 %, od 1. 5. 100 %) a denní úloha `measure` jí rozpočet zvedá běžným návrhem změny —
+jen při povoleném zápisu, vždy přes pojistky (krok nejvýš `max_change_pct`, stropy útraty). Dokud neplatí 100 %,
+pojistka nepustí rozpočet nad plán × dnešní procento; snížení od správce kampaní zůstává zachované. Zápis jde přes edge
 `mkt-admin` (akce `meta_ads`, soubor `ads.ts`) — token Meta zná jen server a ostrý zápis server pustí jen se
 zapnutým zápisem, režimem jiným než „shadow“ a zapnutým Facebookem. Klient pracovníka: `src/ads/metaAds.js`.
 

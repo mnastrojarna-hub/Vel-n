@@ -4,6 +4,7 @@ import { listBuilds, importBuilds, decideBuild, launchBuild, kickWorker, sources
 import { Pill, Notice, Muted, PLATFORMS, errText, czk, dt, isoDay } from './mktUi'
 import { Fold } from './mktFold'
 import { isMeta, metaLine, packImages, MetaDetail } from './MktBuildsMeta'
+import { rampToday, rampNote } from './MktRamp'
 
 // Nové kampaně (Google Ads; Facebook a Instagram — MktBuildsMeta.jsx): návrh se nahraje ze souboru, majitel
 // ho schválí a pracovník kampaň založí VŽDY pozastavenou (marketing-worker/src/ads/build.js, metaBuild.js).
@@ -96,7 +97,7 @@ export default function MktBuilds({ ctx }) {
   }
   const create = (b) => window.confirm(`Založit kampaň „${b.name}“ (${where(b)})?\n\nZaloží se POZASTAVENÁ — nic neutrácí, dokud ji nespustíte. Před zápisem se návrh ještě jednou zkontroluje.`)
     && run(() => decideBuild(b.id, 'approve'), () => 'Zakládá se — za pár minut obnovte stránku.', true)
-  const launch = (b) => window.confirm(`SPUSTIT kampaň „${b.name}“?\n\nZačne utrácet až ${czk(b.spec?.daily_budget_czk)} denně. Před spuštěním se zkontrolují stropy útraty.`)
+  const launch = (b) => window.confirm(`SPUSTIT kampaň „${b.name}“?\n\nZačne utrácet až ${czk(rampToday(ads, b))} denně${rampToday(ads, b) < Number(b.spec?.daily_budget_czk) ? ` (postupný náběh; plný plán je ${czk(b.spec?.daily_budget_czk)} denně)` : ''}. Před spuštěním se zkontrolují stropy útraty.`)
     && run(() => launchBuild(b.id), d => (d?.already ? 'Spuštění už je zadané.' : 'Spouští se — průběh uvidíte níže v návrzích změn.'), true)
 
   const waiting = rows.filter(b => b.status === 'draft').length, built = rows.filter(b => b.status === 'built').length
@@ -116,7 +117,7 @@ export default function MktBuilds({ ctx }) {
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div className="flex-1" style={{ minWidth: 220 }}>
                 <div className="text-sm font-extrabold">{b.name} <span className="text-xs font-normal" style={{ color: '#6b7280' }}>{where(b)}</span></div>
-                <div className="text-sm" style={{ color: '#1a2e22' }}>{meta ? metaLine(b.spec) : `${czk(b.spec?.daily_budget_czk)} denně · klik nejvýš ${czk(b.spec?.cpc_cap_czk)} · sestav ${c.groups} · slov ${c.keywords} · reklam ${c.ads} · vylučujících slov ${c.negatives}`}</div>
+                <div className="text-sm" style={{ color: '#1a2e22' }}>{meta ? metaLine(b.spec, rampNote(ads, b)) : `${czk(b.spec?.daily_budget_czk)} denně${rampNote(ads, b)} · klik nejvýš ${czk(b.spec?.cpc_cap_czk)} · sestav ${c.groups} · slov ${c.keywords} · reklam ${c.ads} · vylučujících slov ${c.negatives}`}</div>
                 {b.status === 'built' && <div className="text-xs" style={{ color: '#6b7280' }}>Založena {dt(b.built_at)} — je pozastavená ({where(b)}).</div>}
                 {b.status === 'failed' && <div className="text-sm mt-1" style={{ color: '#991b1b' }}>{(b.result?.reasons || ['Důvod se nepodařilo zjistit.']).map((r, i) => <div key={i}>• {r}</div>)}</div>}
                 <button type="button" className="text-xs font-bold mt-1" style={{ color: '#1a8a18' }} onClick={() => setOpen(open === b.id ? null : b.id)}>{open === b.id ? 'Skrýt podrobnosti' : meta ? 'Zobrazit cílení, texty a bannery' : 'Zobrazit slova a texty'}</button>

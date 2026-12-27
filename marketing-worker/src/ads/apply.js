@@ -12,6 +12,7 @@ import * as sklik from './sklik.js'
 import * as meta from './metaAds.js'
 import { adsBuild } from './build.js'
 import { ensureAndRecord } from './brandList.js'
+import { loadRampLimits } from './rampDb.js'
 
 const now = () => new Date().toISOString()
 
@@ -76,7 +77,7 @@ export async function adsApply(job, settings) {
     const { monthSpend, monthSpendBy } = spendThisMonth(snaps, platformOf, today)
     const daysInMonth = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate()
     const g = guardProposal({ platform: p.platform, action: p.action, campaign_id: p.target?.campaign_id, to: p.change?.to,
-      keyword: p.change?.keyword, match_type: p.change?.match_type }, { ads, campaigns, monthSpend, monthSpendBy, daysLeft: daysInMonth - Number(today.slice(8, 10)) + 1 })
+      keyword: p.change?.keyword, match_type: p.change?.match_type }, { ads, campaigns, monthSpend, monthSpendBy, daysLeft: daysInMonth - Number(today.slice(8, 10)) + 1, ramp: await loadRampLimits(ads, today) })
     if (!g.ok) { await done('failed', { stage: 'guard', reasons: g.reasons }); throw new UserError(`Pojistka změnu zastavila: ${g.reasons.join('; ')}`) }
     const c = live.find((x) => String(x.id) === String(p.target?.campaign_id))
     const before = { status: c.status, budget_czk: c.budget_czk }
