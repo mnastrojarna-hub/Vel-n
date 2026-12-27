@@ -5,6 +5,7 @@
 import { sb, must, http, pragueDay, addDays } from './db.js'
 import { expectedFor } from './baseline.js'
 import { reportConversions, testConversions } from './ads/conversions.js'
+import { sourcesExport } from './sourcesExport.js'
 
 async function weather(place) {
   const lat = Number(place?.lat) || 49.3473, lon = Number(place?.lon) || 15.25
@@ -23,6 +24,7 @@ async function weather(place) {
 }
 
 export async function measure(job, settings) {
+  if (job?.payload?.sources_export) return sourcesExport(job, settings)   // podklad k rozboru: rezervace a odkud přišly (jen čte)
   if (job?.payload?.conversions_test) return { result: { google_conversions_test: await testConversions(settings) } }
   const today = pragueDay()
   const out = {}

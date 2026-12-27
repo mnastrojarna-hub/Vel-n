@@ -3,6 +3,8 @@
 //   campaigns | adsets | ads (id = act_…)      kampaně, sestavy a reklamy včetně archivovaných
 //   insights (id = act_…, body.view)           výkon za celou dostupnou dobu: month (kampaň × měsíc), ad (reklama),
 //                                              region, agegender, placement (kampaň × kraj / věk a pohlaví / umístění)
+//   customconversions | adspixels | customaudiences (id = act_…)   měření: vlastní konverze, měřicí kódy webu, okruhy lidí
+//   pixel_stats (id = měřicí kód)               které události web měřicímu kódu poslal (Facebook drží jen poslední týdny)
 //   ig (id = stránka)                          účet Instagramu připojený ke stránce
 //   ig_media (id = účet Instagramu)            příspěvky Instagramu
 //   ig_insights (body.ids)                     ohlas příspěvků Instagramu (dosah, uložení, sdílení, zhlédnutí)
@@ -11,7 +13,7 @@
 import { type Row, type Settings } from '../_shared/mkt/core.ts'
 import { firstOk, get, list, page, row, str, uniq } from './mediaLib.ts'
 
-export const STAT_PARTS = new Set(['campaigns', 'adsets', 'ads', 'insights', 'ig', 'ig_media', 'ig_insights'])
+export const STAT_PARTS = new Set(['campaigns', 'adsets', 'ads', 'insights', 'ig', 'ig_media', 'ig_insights', 'customconversions', 'adspixels', 'customaudiences', 'pixel_stats'])
 const LONG = 60000   // výkon za celou dobu počítá Facebook déle
 
 const ST_CAMPAIGN = ['ACTIVE', 'PAUSED', 'ARCHIVED', 'IN_PROCESS', 'WITH_ISSUES']
@@ -23,6 +25,13 @@ const STRUCT: Record<string, { fields: string; st: string[]; limit: number }> = 
   campaigns: { st: ST_CAMPAIGN, limit: 100, fields: 'id,name,objective,status,effective_status,created_time,start_time,stop_time,daily_budget,lifetime_budget,buying_type,bid_strategy' },
   adsets: { st: ST_ADSET, limit: 50, fields: 'id,name,campaign_id,status,effective_status,created_time,start_time,end_time,daily_budget,lifetime_budget,optimization_goal,billing_event,bid_strategy,destination_type,promoted_object,targeting' },
   ads: { st: ST_AD, limit: 100, fields: 'id,name,campaign_id,adset_id,status,effective_status,created_time,creative{id}' },
+}
+
+/** Měření účtu: co se měří a na koho se cílí připomínání. Když Facebook plnou podobu nevydá, čte se jen název. */
+const MEASURE: Record<string, string> = {
+  customconversions: 'id,name,custom_event_type,rule,pixel{id,name},creation_time,last_fired_time,is_archived',
+  adspixels: 'id,name,creation_time,last_fired_time,is_unavailable',
+  customaudiences: 'id,name,subtype,description,rule,retention_days,time_created',
 }
 
 const BASE = 'campaign_id,campaign_name,objective,spend,impressions,clicks,inline_link_clicks,actions,action_values,account_currency'
@@ -79,6 +88,17 @@ export async function metaStats(s: Settings, token: string, part: string, id: st
   if (STRUCT[part]) {
     const c = STRUCT[part], q = `${id}/${part}?limit=${c.limit}&fields=${c.fields}`
     const { r, variant } = await firstOk(s, [`${q}&effective_status=${json(c.st)}`, q], token, after, from)
+    return page(r, list(r.data.data), { variant })
+  }
+  if (MEASURE[part]) {
+    const q = `${id}/${part}?limit=100&fields=`
+    const { r, variant } = await firstOk(s, [q + MEASURE[part], `${q}id,name`], token, after, from)
+    return page(r, list(r.data.data), { variant })
+  }
+  if (part === 'pixel_stats') {
+    if (!/^\d{5,30}$/.test(id)) return { success: false, error: 'missing_id' }
+    const q = `${id}/stats?aggregation=event&limit=1000`, start = Math.floor(Date.now() / 1000) - 89 * 86400
+    const { r, variant } = await firstOk(s, [`${q}&start_time=${start}`, q], token, after, from)
     return page(r, list(r.data.data), { variant })
   }
   if (part === 'insights') {

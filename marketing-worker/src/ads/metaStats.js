@@ -4,11 +4,12 @@ import { all } from './metaAsk.js'
 
 const STRUCT = [['campaigns', 'Kampaně'], ['adsets', 'Sestavy reklam'], ['ads', 'Reklamy']]
 export const VIEWS = [['month', 'Výkon po měsících'], ['ad', 'Výkon reklam'], ['region', 'Výkon po krajích'], ['agegender', 'Výkon podle věku a pohlaví'], ['placement', 'Výkon podle umístění']]
+const MEASURE = [['customconversions', 'Vlastní konverze'], ['adspixels', 'Měřicí kódy webu'], ['customaudiences', 'Okruhy lidí']]
 const SCOPE = { archived: 'bez smazaných reklam', live: 'bez smazaných a archivovaných reklam' }
 
 /** Stáhne přehled všech reklamních účtů → { campaigns, adsets, ads, month, ad, region, agegender, placement, notes }. */
 export async function collectStats(ask, accounts) {
-  const out = { campaigns: [], adsets: [], ads: [], notes: [] }
+  const out = { campaigns: [], adsets: [], ads: [], customconversions: [], adspixels: [], customaudiences: [], pixelEvents: [], notes: [] }
   for (const [v] of VIEWS) out[v] = []
   const note = (what, r) => {
     if (r.error) out.notes.push(`${what}: ${r.error}`)
@@ -18,6 +19,10 @@ export async function collectStats(ask, accounts) {
   for (const a of accounts) {
     for (const [part, what] of STRUCT) { const r = await all(ask, part, a.id); note(what, r); out[part].push(...r.items.map((x) => ({ ...x, account: a.name }))) }
     for (const [view, what] of VIEWS) { const r = await all(ask, 'insights', a.id, { view }); note(what, r); out[view].push(...r.items.map((x) => ({ ...x, account: a.name }))) }
+    for (const [part, what] of MEASURE) { const r = await all(ask, part, a.id); note(what, r); out[part].push(...r.items.map((x) => ({ ...x, account: a.name }))) }
+  }
+  for (const p of out.adspixels) {   // které události web měřicímu kódu poslal (Facebook drží jen poslední týdny)
+    const r = await all(ask, 'pixel_stats', p.id); note('Události měřicího kódu', r); out.pixelEvents.push(...r.items.map((x) => ({ ...x, pixel: p.name || p.id })))
   }
   return out
 }
@@ -32,6 +37,17 @@ const LEAD = ['lead', 'onsite_conversion.lead_grouped', 'offsite_conversion.fb_p
 const INSTALL = ['omni_app_install', 'mobile_app_install', 'app_install']
 const pick = (list, types) => { for (const t of types) { const a = (list || []).find((x) => x.action_type === t); if (a) return Number(a.value) } return '' }
 const every = (list) => (list || []).map((a) => `${a.action_type}=${a.value}`).join('; ')
+
+/** Hodinové počty událostí měřicího kódu → součty po dnech: [{ kod, den, udalost, pocet }]. */
+export function pixelDays(rows) {
+  const m = new Map()
+  for (const r of rows || []) for (const e of r.data || []) {
+    const k = [r.pixel, day(r.start_time), e.value].join('\u0001')
+    m.set(k, (m.get(k) || 0) + (Number(e.count) || 0))
+  }
+  return [...m].map(([k, pocet]) => { const [kod, den, udalost] = k.split('\u0001'); return { kod, den, udalost, pocet } }).sort((a, b) => a.den.localeCompare(b.den) || b.pocet - a.pocet)
+}
+const text = (v) => (v == null ? '' : typeof v === 'string' ? v : JSON.stringify(v)).slice(0, 4000)
 
 /** Sloupce výkonu jednoho řádku; vybrané akce mají vlastní sloupec, všechny jsou v „akce_vse“. */
 export function metrics(r) {
@@ -68,7 +84,7 @@ export function statTables(st, accounts, creativeFiles = new Map()) {
     ['kampane', st.campaigns.map((c) => ({ id: c.id, nazev: c.name || '', cil: c.objective || '', ...state(c), zacatek: day(c.start_time), konec: day(c.stop_time), ...budget(c),
       nakup: c.buying_type || '', strategie: c.bid_strategy || '', ucet: c.account || '' }))],
     ['sestavy', st.adsets.map((s) => ({ id: s.id, nazev: s.name || '', kampan_id: s.campaign_id || '', kampan: camp.get(s.campaign_id) || '', ...state(s), zacatek: day(s.start_time), konec: day(s.end_time),
-      ...budget(s), optimalizace: s.optimization_goal || '', platba_za: s.billing_event || '', strategie: s.bid_strategy || '', kam_vede: s.destination_type || '', ...targeting(s.targeting) }))],
+      ...budget(s), optimalizace: s.optimization_goal || '', platba_za: s.billing_event || '', strategie: s.bid_strategy || '', kam_vede: s.destination_type || '', mereny_cil: text(s.promoted_object), ...targeting(s.targeting) }))],
     ['reklamy', st.ads.map((a) => ({ id: a.id, nazev: a.name || '', kampan_id: a.campaign_id || '', kampan: camp.get(a.campaign_id) || '', sestava_id: a.adset_id || '', sestava: set.get(a.adset_id) || '',
       ...state(a), kreativa_id: a.creative?.id || '', obrazky: creativeFiles.get(a.creative?.id) || '' }))],
     ['vykon_mesice', st.month.map((r) => ({ mesic: day(r.date_start).slice(0, 7), ...span(r), ...who(r), cil: r.objective || '', ...metrics(r), ucet: r.account || '' }))],
@@ -77,5 +93,11 @@ export function statTables(st, accounts, creativeFiles = new Map()) {
     ['vykon_kraje', st.region.map((r) => ({ ...who(r), kraj: r.region || '', ...span(r), ...metrics(r) }))],
     ['vykon_vek_pohlavi', st.agegender.map((r) => ({ ...who(r), vek: r.age || '', pohlavi: r.gender || '', ...span(r), ...metrics(r) }))],
     ['vykon_umisteni', st.placement.map((r) => ({ ...who(r), platforma: r.publisher_platform || '', umisteni: r.platform_position || '', ...span(r), ...metrics(r) }))],
+    ['mereni_kody', (st.adspixels || []).map((p) => ({ id: p.id, nazev: p.name || '', vytvoreno: day(p.creation_time), naposledy_prijal_udalost: day(p.last_fired_time), nedostupny: p.is_unavailable ?? '', ucet: p.account || '' }))],
+    ['mereni_udalosti', pixelDays(st.pixelEvents)],
+    ['mereni_vlastni_konverze', (st.customconversions || []).map((c) => ({ id: c.id, nazev: c.name || '', druh_udalosti: c.custom_event_type || '', pravidlo: text(c.rule), kod: c.pixel?.name || c.pixel?.id || '',
+      vytvoreno: day(c.creation_time), naposledy: day(c.last_fired_time), archivovana: c.is_archived ?? '', ucet: c.account || '' }))],
+    ['okruhy_lidi', (st.customaudiences || []).map((a) => ({ id: a.id, nazev: a.name || '', druh: a.subtype || '', popis: a.description || '', pravidlo: text(a.rule), dni: a.retention_days ?? '',
+      vytvoreno: a.time_created ? day(new Date(Number(a.time_created) * 1000).toISOString()) : '', ucet: a.account || '' }))],
   ]
 }

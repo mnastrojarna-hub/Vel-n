@@ -59,6 +59,10 @@ export const listAdArchives = () => safe(() => supabase.from('mkt_jobs')
 export const listMetaMedia = () => safe(() => supabase.from('mkt_jobs')
   .select('id, status, result, error, created_at, finished_at').eq('kind', 'ads_sync').contains('payload', { meta_media: true })
   .order('created_at', { ascending: false }).limit(5))
+/** Podklady „rezervace a odkud přišly“ = úlohy measure s payload.sources_export (výsledek nese počty a odkaz ke stažení). */
+export const listSourceExports = () => safe(() => supabase.from('mkt_jobs')
+  .select('id, status, result, error, created_at, finished_at').eq('kind', 'measure').contains('payload', { sources_export: true })
+  .order('created_at', { ascending: false }).limit(5))
 export const monthCost = async () => {
   const d = new Date(); const from = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString()
   const r = await safe(() => supabase.from('mkt_jobs').select('kind, cost_czk').gte('created_at', from).gt('cost_czk', 0).limit(2000))

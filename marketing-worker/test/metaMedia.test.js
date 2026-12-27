@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { collect, plan, metaMedia } from '../src/ads/metaMedia.js'
+import { pixelDays, statTables } from '../src/ads/metaStats.js'
 
 // napodobený server: dvě stránky příspěvků, jeden reklamní účet
 const server = (over = {}) => async (b) => {
@@ -28,6 +29,11 @@ const server = (over = {}) => async (b) => {
     return { ok: true, variant: 1, scope: b.view === 'region' ? 'live' : 'all', next: null, items: [{ ...row, ...(b.view === 'ad' ? { ad_id: '3001', ad_name: 'Reklama', adset_id: '2001' } : {}),
       ...(b.view === 'region' ? { region: 'Vysočina' } : {}), ...(b.view === 'agegender' ? { age: '25-34', gender: 'male' } : {}), ...(b.view === 'placement' ? { publisher_platform: 'instagram', platform_position: 'feed' } : {}) }] }
   }
+  if (b.part === 'adspixels') return { ok: true, variant: 0, next: null, items: [{ id: '777000111', name: 'Kód webu', creation_time: '2026-05-01T08:00:00+0000', last_fired_time: '2026-12-20T08:00:00+0000' }] }
+  if (b.part === 'customconversions') return { ok: true, variant: 0, next: null, items: [{ id: '888000222', name: 'Poptávka', custom_event_type: 'LEAD', rule: '{"url":{"i_contains":"dekujeme"}}', pixel: { id: '777000111', name: 'Kód webu' } }] }
+  if (b.part === 'customaudiences') return { ok: true, variant: 0, next: null, items: [{ id: '999000333', name: 'Návštěvníci 30', subtype: 'WEBSITE', retention_days: 30, time_created: 1780000000 }] }
+  if (b.part === 'pixel_stats') return { ok: true, variant: 0, next: null, items: [
+    { start_time: '2026-12-20T08:00:00+0000', data: [{ value: 'PageView', count: 40 }, { value: 'Lead', count: 1 }] }, { start_time: '2026-12-20T09:00:00+0000', data: [{ value: 'PageView', count: 10 }] }] }
   return { ok: false, error: 'neznámá část' }
 }
 
@@ -38,6 +44,11 @@ test('collect: projde všechny stránky a části', async () => {
   assert.deepEqual([got.igAccounts.length, got.igPosts.length, got.igPosts[0].reach, got.igPosts[1].reach], [1, 2, 500, undefined])
   assert.deepEqual([got.stats.campaigns.length, got.stats.adsets.length, got.stats.ads.length, got.stats.month.length, got.stats.placement.length], [1, 1, 1, 1, 1])
   assert.equal(got.posts[1].page, 'Stránka')
+  assert.deepEqual([got.stats.adspixels.length, got.stats.customconversions.length, got.stats.customaudiences.length, got.stats.pixelEvents.length], [1, 1, 1, 2])
+  assert.deepEqual(pixelDays(got.stats.pixelEvents), [{ kod: 'Kód webu', den: '2026-12-20', udalost: 'PageView', pocet: 50 }, { kod: 'Kód webu', den: '2026-12-20', udalost: 'Lead', pocet: 1 }])
+  const tables = new Map(statTables(got.stats, got.accounts))
+  assert.equal(tables.get('mereni_vlastni_konverze')[0].druh_udalosti, 'LEAD'); assert.equal(tables.get('okruhy_lidi')[0].dni, 30); assert.equal(tables.get('mereni_kody')[0].naposledy_prijal_udalost, '2026-12-20')
+  assert.ok('mereny_cil' in tables.get('sestavy')[0])
 })
 
 test('collect: chybějící token = srozumitelná chyba bez opakování', async () => {
@@ -73,8 +84,8 @@ test('metaMedia: uloží balíky do neveřejného úložiště, do protokolu jen
     assert.deepEqual([m.files.posts.length, m.files.ads.length, m.files.instagram.length], [1, 1, 1])
   } finally { console.log = log }
   assert.equal(lines.length, 1)
-  assert.match(lines[0], /^Facebook — stránek 1, příspěvků 2 \(obrázků 3\), příspěvků Instagramu 2 \(obrázků 2\), reklamních účtů 1, kampaní 1, sestav 1, reklam 1, řádků výkonu 5, obrázků reklam 1, textů reklam 1 \(staženo obrázků 2\); poznámek 1: Výkon po krajích: bez smazaných a archivovaných reklam$/)
-  assert.ok(!/Stránka|Účet|Nadpis|První|cdn|podepsany|Kampaň A|1234|Jihlava|moto\b/.test(lines.join(' ')))
+  assert.match(lines[0], /^Facebook — stránek 1, příspěvků 2 \(obrázků 3\), příspěvků Instagramu 2 \(obrázků 2\), reklamních účtů 1, kampaní 1, sestav 1, reklam 1, řádků výkonu 5, obrázků reklam 1, textů reklam 1 \(staženo obrázků 2\), měřicích kódů 1, vlastních konverzí 1, okruhů lidí 1; poznámek 1: Výkon po krajích: bez smazaných a archivovaných reklam$/)
+  assert.ok(!/Stránka|Účet|Nadpis|První|cdn|podepsany|Kampaň A|1234|Jihlava|moto\b|Kód webu|Poptávka|Návštěvníci/.test(lines.join(' ')))
 })
 
 test('příspěvky: odmítnutá značka další stránky → pokračuje se podle data, bez opakování', async () => {
