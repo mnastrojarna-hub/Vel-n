@@ -89,6 +89,14 @@ Cíl: žádný uživatel nesmí zůstat na staré verzi. Mechanismus má 3 vrstv
 - iPhone takový údaj nemá — Dart kód je v obou stromech stejný, na iOS jen tiše skončí.
 - Na vzhledu ani postupu se nic nemění. Nepovinná aktualizace; bez SQL `20261229a` appka nic neposílá a chová se jako 5.0.8.
 - Odkaz na Google Play na webu nese označení kampaně z adresy stránky (`motogo-web-php/js/mkt-click.js`).
+- Opravy podle hlášení z Velínu → Analýza → Aplikace (doplněno 27. 12. 2026, obě platformy):
+  - „pád“ `PostgrestException 504` v katalogu motorek a `RealtimeSubscribeException: timedOut` — appka nespadla,
+    jen chyba rozpracovaného načtení propadla do hlášení, když se seznam mezitím začal načítat znovu. Všechny živé
+    seznamy (motorky, rezervace, kódy dveří, zprávy, SOS, plovoucí tlačítka) teď jdou přes `core/guarded_stream.dart`;
+    tažení dolů na Domů a u předplatného chybu zachytí (obrazovka ukáže „Zkusit znovu“). Přechodná chyba serveru
+    (502 / 503 / 504) a vypršení živého spojení se už nehlásí jako kritický pád, jen jako varování;
+  - mapy (přidání místa, mapa míst, detail trasy) posouvají kameru přes `moveMapSafe` — stejná pojistka, jakou má
+    od 10/2026 mapa jízdy (`LateInitializationError` hned po otevření mapy).
 
 ## Vydání 5.0.7+125 — vše v appce, bez odchodu na web (záznam 18. 12. 2026)
 

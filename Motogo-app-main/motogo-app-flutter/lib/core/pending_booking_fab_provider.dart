@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+import 'guarded_stream.dart';
 import 'payment_pending_marker.dart';
 import 'supabase_client.dart';
 import '../features/payment/stripe_service.dart'
@@ -238,7 +239,7 @@ Future<bool> _expiredIntentStillRunning(String id) async {
 /// zobrazenou rezervaci NEshodí (držíme poslední známý stav) — reálně
 /// rozdělaná rezervace nesmí blikat.
 final pendingBookingFabProvider =
-    StreamProvider.autoDispose<PendingBooking?>((ref) async* {
+    StreamProvider.autoDispose<PendingBooking?>((ref) => guardedStream(() async* {
   final user = MotoGoSupabase.currentUser;
   if (user == null) {
     yield null;
@@ -275,7 +276,7 @@ final pendingBookingFabProvider =
       ticks++;
     }
   }
-});
+}));
 
 /// Cancel a pending booking — mirrors dismissBookingFab() from
 /// reservations-ui.js: sets status=cancelled in DB.

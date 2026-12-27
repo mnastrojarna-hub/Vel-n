@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth_guard.dart';
+import '../../core/guarded_stream.dart';
 import '../../core/supabase_client.dart';
 import 'moto_model.dart';
 
@@ -52,7 +53,7 @@ Future<List<Motorcycle>> _fetchMotorcycles() async {
 /// pobočka, kóje, ceník…) se v katalogu, hledání, rezervačním formuláři i
 /// změně/výměně motorky projeví hned, bez restartu appky. API stejné jako
 /// dřívější FutureProvider (`.future`, `valueOrNull`, `invalidate`).
-final motorcyclesProvider = StreamProvider<List<Motorcycle>>((ref) async* {
+final motorcyclesProvider = StreamProvider<List<Motorcycle>>((ref) => guardedStream(() async* {
   try {
     yield await _fetchMotorcycles();
   } catch (e) {
@@ -85,7 +86,7 @@ final motorcyclesProvider = StreamProvider<List<Motorcycle>>((ref) async* {
     if (await handleAuthError(e)) return;
     return;
   }
-});
+}));
 
 /// Fetches booked date ranges for a specific motorcycle.
 /// Mirrors RPC get_moto_booked_dates(p_moto_id).

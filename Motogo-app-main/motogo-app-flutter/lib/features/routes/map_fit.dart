@@ -77,6 +77,22 @@ void _fitAttempt(
   }
 }
 
+/// Bezpečný posun kamery na jedno místo — stejná pojistka jako [fitMapSafe]:
+/// když mapa ještě není hotová (první snímek po otevření obrazovky, poloha
+/// dorazila dřív než mapa), chyba neprojde ven a posun se po dalším snímku
+/// zopakuje. Hotová mapa = obyčejné `ctrl.move`.
+void moveMapSafe(MapController ctrl, LatLng center, double zoom, [int attempt = 0]) {
+  if (!center.latitude.isFinite || !center.longitude.isFinite || !zoom.isFinite) return;
+  try {
+    ctrl.move(center, zoom);
+  } catch (_) {
+    if (attempt >= _fitRetries) return;
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) => moveMapSafe(ctrl, center, zoom, attempt + 1));
+    binding.ensureVisualUpdate();
+  }
+}
+
 void _retryNextFrame(
   MapController ctrl,
   List<LatLng> pts,

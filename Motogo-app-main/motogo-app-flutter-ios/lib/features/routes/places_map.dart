@@ -167,7 +167,7 @@ class PlacesMapViewState extends State<PlacesMapView> {
     final me = widget.me;
     if (me != null && old.me == null && !_userMoved) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _ctrl.move(me, math.max(_zoom, 10.5));
+        if (mounted) moveMapSafe(_ctrl, me, math.max(_zoom, 10.5));
       });
     }
   }
@@ -179,7 +179,7 @@ class PlacesMapViewState extends State<PlacesMapView> {
   }
 
   /// Přesune kameru na dané místo (volá ji celoobrazovková mapa z hledání).
-  void moveTo(LatLng p, {double zoom = 13}) => _ctrl.move(p, zoom);
+  void moveTo(LatLng p, {double zoom = 13}) => moveMapSafe(_ctrl, p, zoom);
 
   /// Přizpůsobí kameru celé čáře (mapa tras po volbě trasy z karet dole).
   /// [padding] nechává místo pod hlavičkou a nad spodním panelem.
@@ -192,7 +192,7 @@ class PlacesMapViewState extends State<PlacesMapView> {
   /// Vycentruje na polohu jezdce, pokud je známá.
   void centerOnMe() {
     final me = widget.me;
-    if (me != null) _ctrl.move(me, math.max(_zoom, 11));
+    if (me != null) moveMapSafe(_ctrl, me, math.max(_zoom, 11));
   }
 
   /// Hrana shlukovací buňky ve stupních — na nižším zoomu hrubší mřížka.

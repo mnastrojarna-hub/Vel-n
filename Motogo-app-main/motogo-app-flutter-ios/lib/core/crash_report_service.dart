@@ -232,6 +232,7 @@ class CrashReportService {
   /// non-fatal pattern. The app does NOT restart for any of these:
   /// - Google Fonts runtime fetch failure (offline) — text falls back.
   /// - Transient network / DNS errors (host lookup, socket, timeout).
+  /// - Transient server / realtime errors (HTTP 502/503/504, subscribe timeout).
   /// - Expired/revoked refresh token — handled by the auth listener (sign-out).
   /// - RenderFlex layout overflow — cosmetic, app continues.
   /// - Secure-storage keystore rotation (BadPaddingException) — recovered by
@@ -268,6 +269,16 @@ class CrashReportService {
       return CrashSeverity.warning;
     }
 
+    // Přechodná chyba serveru nebo živého spojení (504 Gateway Timeout, 502,
+    // 503, vypršení přihlášení k odběru změn): appka běží dál, obrazovka
+    // nabídne „Zkusit znovu" a živé seznamy se připojí znovu samy.
+    if (has('gateway timeout') ||
+        has('bad gateway') ||
+        has('service unavailable') ||
+        has('realtimesubscribeexception')) {
+      return CrashSeverity.warning;
+    }
+
     if (has('authapiexception') ||
         has('refresh token') ||
         has('refresh_token')) {
@@ -291,6 +302,12 @@ class CrashReportService {
 
     return CrashSeverity.critical;
   }
+
+  /// Jen pro testy: jak by se hlášení dané chyby zařadilo.
+  @visibleForTesting
+  static CrashSeverity severityFor(String errorType, String message,
+          [CrashSeverity requested = CrashSeverity.critical]) =>
+      _effectiveSeverity(errorType, message, requested);
 
   // ── Internal flush logic ──
 

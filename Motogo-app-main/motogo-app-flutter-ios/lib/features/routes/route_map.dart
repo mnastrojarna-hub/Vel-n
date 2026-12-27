@@ -83,7 +83,7 @@ class _RouteMapViewState extends State<RouteMapView> {
         widget.activePoi! >= 0 &&
         widget.activePoi! < widget.pois.length) {
       final p = widget.pois[widget.activePoi!].point;
-      _ctrl.move(p, 13.5);
+      moveMapSafe(_ctrl, p, 13.5);
     }
   }
 

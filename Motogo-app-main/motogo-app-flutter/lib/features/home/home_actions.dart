@@ -17,7 +17,12 @@ Future<void> refreshHome(WidgetRef ref) async {
   ref.invalidate(gearPricesProvider);
   ref.invalidate(gearBranchesProvider);
   ref.invalidate(gearClosuresProvider);
-  await ref.read(motorcyclesProvider.future);
+  try {
+    await ref.read(motorcyclesProvider.future);
+  } catch (_) {
+    // Chybu ukáže seznam sám („Zkusit znovu“). Bez zachycení by z tažení
+    // dolů propadla jako nezachycená a hlásila se jako pád appky.
+  }
 }
 
 /// Warm-up tabu „Trasy" (PM-8, beze změny z `HomeScreen.initState`): těžké

@@ -9,6 +9,7 @@ import '../../core/i18n/i18n_provider.dart';
 import '../../core/supabase_client.dart';
 import '../../core/native/gps_service.dart';
 import 'routes_provider.dart' show mapyApiKey, reverseGeocode;
+import 'map_fit.dart';
 import 'ride_pause_actions.dart';
 import 'ride_rec_phase.dart';
 import 'ride_recorder.dart';
@@ -200,7 +201,7 @@ class _PoiSubmitScreenState extends State<PoiSubmitScreen> {
       _located = true;
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
-        _ctrl.move(_point, 14);
+        moveMapSafe(_ctrl, _point, 14);
         final name = await reverseGeocode(_point);
         if (mounted && name != null && _nameCtrl.text.isEmpty) {
           _nameCtrl.text = name;
@@ -225,7 +226,7 @@ class _PoiSubmitScreenState extends State<PoiSubmitScreen> {
       _point = LatLng(p.latitude, p.longitude);
       _located = true;
     });
-    _ctrl.move(_point, 14);
+    moveMapSafe(_ctrl, _point, 14);
     final name = await reverseGeocode(_point);
     if (mounted && name != null && _nameCtrl.text.isEmpty) _nameCtrl.text = name;
   }

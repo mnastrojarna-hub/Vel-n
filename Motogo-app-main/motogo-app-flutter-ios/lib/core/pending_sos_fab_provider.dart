@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'guarded_stream.dart';
 import 'supabase_client.dart';
 
 /// Pending SOS replacement data — mirrors apiCheckPendingSosReplacement()
@@ -26,7 +27,7 @@ class PendingSosReplacement {
 /// Checks for pending SOS replacement — mirrors _checkAndShowSosFab().
 /// Returns the incident if replacement is in progress, null otherwise.
 final pendingSosFabProvider =
-    StreamProvider.autoDispose<PendingSosReplacement?>((ref) async* {
+    StreamProvider.autoDispose<PendingSosReplacement?>((ref) => guardedStream(() async* {
   final user = MotoGoSupabase.currentUser;
   if (user == null) {
     yield null;
@@ -48,7 +49,7 @@ final pendingSosFabProvider =
     // Non-critical FAB — silently ignore realtime errors
     return;
   }
-});
+}));
 
 Future<PendingSosReplacement?> _fetchPending(String userId) async {
   try {

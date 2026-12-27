@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth_guard.dart';
+import '../../core/guarded_stream.dart';
 import '../../core/realtime_resilience.dart';
 import '../../core/supabase_client.dart';
 import '../auth/auth_provider.dart';
@@ -115,7 +116,7 @@ class AdminMessage {
 }
 
 /// Threads with realtime — mirrors apiFetchMyThreads + realtime subscription.
-final threadsProvider = StreamProvider<List<MessageThread>>((ref) async* {
+final threadsProvider = StreamProvider<List<MessageThread>>((ref) => guardedStream(() async* {
   final user = MotoGoSupabase.currentUser;
   if (user == null) { yield []; return; }
 
@@ -129,7 +130,7 @@ final threadsProvider = StreamProvider<List<MessageThread>>((ref) async* {
         .eq('customer_id', user.id),
     () => _fetchThreads(user.id),
   );
-});
+}));
 
 Future<List<MessageThread>> _fetchThreads(String userId) async {
   try {
@@ -149,7 +150,7 @@ Future<List<MessageThread>> _fetchThreads(String userId) async {
 /// Sleduje přihlášeného uživatele (odznak nepřečtených visí trvale na AppShell
 /// → po přihlášení/odhlášení se musí znovu vytvořit; select jen na user.id, aby
 /// obnovení tokenu stream nepřestavovalo).
-final adminMessagesProvider = StreamProvider<List<AdminMessage>>((ref) async* {
+final adminMessagesProvider = StreamProvider<List<AdminMessage>>((ref) => guardedStream(() async* {
   ref.watch(authStateProvider.select((s) => s.valueOrNull?.user.id));
   final user = MotoGoSupabase.currentUser;
   if (user == null) { yield []; return; }
@@ -168,7 +169,7 @@ final adminMessagesProvider = StreamProvider<List<AdminMessage>>((ref) async* {
     map: (rows) => rows.map((e) => AdminMessage.fromJson(e)).toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
   );
-});
+}));
 
 Future<List<AdminMessage>> _fetchAdminMessages(String userId) async {
   try {

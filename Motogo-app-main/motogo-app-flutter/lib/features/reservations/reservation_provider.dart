@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../core/auth_guard.dart';
 import '../../core/friendly_error.dart' show FriendlyError;
+import '../../core/guarded_stream.dart';
 import '../../core/supabase_client.dart';
 import '../catalog/catalog_provider.dart';
 import 'reservation_models.dart';
@@ -64,7 +65,7 @@ final googleReviewUrlProvider = FutureProvider<String>((ref) async {
 /// Fetches all user bookings with realtime subscription.
 /// Mirrors apiFetchMyBookings() + realtime channel.
 final reservationsProvider =
-    StreamProvider<List<Reservation>>((ref) async* {
+    StreamProvider<List<Reservation>>((ref) => guardedStream(() async* {
   // Motorka rezervace (pobočka, kóje, stav) se může změnit i bez změny řádku
   // bookings (přesun motorky ve Velíně) → po realtime změně motorek načíst znovu.
   ref.listen(motorcyclesProvider, (prev, next) {
@@ -103,7 +104,7 @@ final reservationsProvider =
     // silently; user keeps seeing the last fetched list.
     return;
   }
-});
+}));
 
 Future<List<Reservation>> _fetchBookings(String userId) async {
   try {
@@ -196,7 +197,7 @@ final reservationByIdProvider =
 /// Stream je jen podnět k obnovení: RLS (2026-10-10) pouští zákazníkovi jen
 /// VYDANÉ kódy, stav zadržených (bez čísla) čte `_fetchDoorCodes` přes RPC.
 final doorCodesProvider =
-    StreamProvider.family<List<DoorCode>, String>((ref, bookingId) async* {
+    StreamProvider.family<List<DoorCode>, String>((ref, bookingId) => guardedStream(() async* {
   // Initial fetch — chyba (offline, slabé LTE) jde do AsyncError: karta pak
   // ukáže proč + Zkusit znovu / Zprávy / Zavolat, už načtené kódy zůstanou
   // vidět (skipError) s pruhem „starší data". Dřív se chyba spolkla na []
@@ -223,7 +224,7 @@ final doorCodesProvider =
     if (await handleAuthError(e)) return;
     return;
   }
-});
+}));
 
 /// Aktivní kódy rezervace přes RPC `get_my_door_codes` — vrací i ZADRŽENÉ
 /// kódy (`door_code` NULL + `withheld_reason`), které přímý select po

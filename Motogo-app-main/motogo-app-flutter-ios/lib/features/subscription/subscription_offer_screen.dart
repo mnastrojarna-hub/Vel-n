@@ -78,7 +78,9 @@ class _OfferState extends ConsumerState<SubscriptionOfferScreen> {
     Future<void> refresh() async {
       ref.invalidate(subscriptionOfferProvider);
       ref.invalidate(mySubscriptionProvider);
-      await ref.read(subscriptionOfferProvider.future);
+      try {
+        await ref.read(subscriptionOfferProvider.future);
+      } catch (_) {/* chybu ukáže obrazovka sama */}
     }
 
     final terms = offer ?? SubOffer.lastLoaded ?? SubOffer.empty;

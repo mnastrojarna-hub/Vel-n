@@ -34,7 +34,9 @@ class SubscriptionManageScreen extends ConsumerWidget {
     Future<void> refresh() async {
       ref.invalidate(mySubscriptionProvider);
       ref.invalidate(subscriptionOfferProvider);
-      await ref.read(mySubscriptionProvider.future);
+      try {
+        await ref.read(mySubscriptionProvider.future);
+      } catch (_) {/* chybu ukáže obrazovka sama */}
     }
 
     final s = a.valueOrNull;

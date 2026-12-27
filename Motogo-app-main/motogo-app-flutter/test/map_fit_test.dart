@@ -89,4 +89,37 @@ void main() {
     await tester.pump();
     expect(c.calls, 0);
   });
+
+  testWidgets('moveMapSafe: hotová mapa = jeden obyčejný posun', (tester) async {
+    final c = _FakeCtrl();
+    moveMapSafe(c, _a, 14);
+    await tester.pump();
+    expect(c.calls, 1);
+    expect(c.moves.single, (center: _a, zoom: 14.0));
+  });
+
+  testWidgets('moveMapSafe: mapa ještě není hotová → chyba neprojde ven, po snímku se posune', (tester) async {
+    final c = _FakeCtrl(failFirst: 2);
+    moveMapSafe(c, _b, 11);
+    expect(c.moves, isEmpty);
+    await tester.pump();
+    expect(c.moves, isEmpty);
+    await tester.pump();
+    expect(c.moves.single, (center: _b, zoom: 11.0));
+    await tester.pump();
+    expect(c.calls, 3, reason: 'po úspěchu se už nic neopakuje');
+  });
+
+  testWidgets('moveMapSafe: mapa se nepřipraví nikdy → konečný počet pokusů; neplatné místo se přeskočí', (tester) async {
+    final c = _FakeCtrl(failFirst: 1000);
+    moveMapSafe(c, _a, 14);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump();
+    }
+    expect(c.calls, 4);
+    final d = _FakeCtrl();
+    moveMapSafe(d, const LatLng(double.nan, 15), 14);
+    await tester.pump();
+    expect(d.calls, 0);
+  });
 }

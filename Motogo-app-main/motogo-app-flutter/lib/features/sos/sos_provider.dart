@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../../core/auth_guard.dart';
+import '../../core/guarded_stream.dart';
 import '../../core/realtime_resilience.dart';
 import '../../core/supabase_client.dart';
 import '../reservations/reservation_models.dart';
@@ -145,7 +146,7 @@ class SosTimelineEntry {
 /// Výpadek realtime spojení (websocket, chvíle bez signálu) už provider
 /// neshodí do chyby na celou session (dřív zmizel banner aktivního incidentu
 /// a detail ukazoval „vyřešeno"): drží poslední data a znovu se připojí.
-final activeSosProvider = StreamProvider<SosIncident?>((ref) async* {
+final activeSosProvider = StreamProvider<SosIncident?>((ref) => guardedStream(() async* {
   final user = MotoGoSupabase.currentUser;
   if (user == null) { yield null; return; }
 
@@ -158,7 +159,7 @@ final activeSosProvider = StreamProvider<SosIncident?>((ref) async* {
         .eq('user_id', user.id),
     () => _fetchActiveIncident(user.id),
   );
-});
+}));
 
 Future<SosIncident?> _fetchActiveIncident(String userId) async {
   try {
@@ -178,7 +179,7 @@ Future<SosIncident?> _fetchActiveIncident(String userId) async {
 }
 
 /// Timeline entries for an incident (realtime).
-final sosTimelineProvider = StreamProvider.family<List<SosTimelineEntry>, String>((ref, incidentId) async* {
+final sosTimelineProvider = StreamProvider.family<List<SosTimelineEntry>, String>((ref, incidentId) => guardedStream(() async* {
   yield await _fetchTimeline(incidentId);
   yield* resilientRealtime(
     () => MotoGoSupabase.client
@@ -187,7 +188,7 @@ final sosTimelineProvider = StreamProvider.family<List<SosTimelineEntry>, String
         .eq('incident_id', incidentId),
     () => _fetchTimeline(incidentId),
   );
-});
+}));
 
 Future<List<SosTimelineEntry>> _fetchTimeline(String incidentId) async {
   final res = await MotoGoSupabase.client
