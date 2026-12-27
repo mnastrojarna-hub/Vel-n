@@ -183,11 +183,14 @@ export const addNegative = (acc, campaignId, text, match, validateOnly) => call(
 export const removeCriterion = (acc, resourceName, validateOnly) => call(acc, 'campaignCriteria:mutate', { validateOnly, operations: [{ remove: resourceName }] })
 
 // Zakládání kampaní (ads/build.js): jeden nedělitelný zápis kampaně se vším všudy + číselník oblastí.
-/** Kolik obrázků má vyhledávací kampaň u reklam — vlastních, jinak společných pro celý účet. Bez nich se nespouští. */
+/** Kolik obrázků má vyhledávací kampaň u reklam — vlastních, v sestavách, jinak společných pro celý účet. Bez nich se nespouští. */
 export async function imageAssets(acc, campaignId) {
-  const own = await gaql(acc, `SELECT asset.id FROM campaign_asset WHERE campaign.id = ${digits(campaignId) || 0} AND campaign_asset.field_type = 'AD_IMAGE' AND campaign_asset.status = 'ENABLED'`)
+  const id = digits(campaignId) || 0
+  const own = await gaql(acc, `SELECT campaign.id, campaign_asset.asset FROM campaign_asset WHERE campaign.id = ${id} AND campaign_asset.field_type = 'AD_IMAGE' AND campaign_asset.status = 'ENABLED'`)
   if (own.length) return own.length
-  return (await gaql(acc, "SELECT asset.id FROM customer_asset WHERE customer_asset.field_type = 'AD_IMAGE' AND customer_asset.status = 'ENABLED'")).length
+  const group = await gaql(acc, `SELECT campaign.id, ad_group_asset.asset FROM ad_group_asset WHERE campaign.id = ${id} AND ad_group_asset.field_type = 'AD_IMAGE' AND ad_group_asset.status = 'ENABLED'`)
+  if (group.length) return group.length
+  return (await gaql(acc, "SELECT customer_asset.asset FROM customer_asset WHERE customer_asset.field_type = 'AD_IMAGE' AND customer_asset.status = 'ENABLED'")).length
 }
 export const mutateAll = (acc, mutateOperations, validateOnly) => call(acc, 'googleAds:mutate', { validateOnly, partialFailure: false, mutateOperations })
 const GEO_FIELDS = 'geo_target_constant.id, geo_target_constant.name, geo_target_constant.country_code, geo_target_constant.target_type, geo_target_constant.status'
