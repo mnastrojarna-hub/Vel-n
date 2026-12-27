@@ -3,6 +3,7 @@
 // Kampaň se VŽDY zakládá pozastavená; zapnutí je samostatný krok majitele, který hlídají stropy útraty.
 // Trvalá pravidla majitele hlídaná kódem: cíl reklamy jen úvodní stránka, žádné zahraničí, žádná vlastní
 // značka ani dětské motorky ve slovech a textech, jen lidé, kteří v oblasti opravdu jsou.
+import { FAR_CITY_IDS } from './farCities.js'
 
 const HOME = /^https:\/\/(www\.)?motogo24\.cz\/?$/i
 const BRAND = /moto\s*\.?\s*go/i
@@ -77,7 +78,7 @@ export function checkBuild(spec, ctx) {
   if (!HOME.test(clean(s.final_url))) bad('reklamy smí vést jen na úvodní stránku motogo24.cz')
 
   const g = s.geo || {}
-  const include = ids(g.include), exclude = [...new Set([...ids(g.exclude), ...ABROAD])].filter((x) => !include.includes(x))
+  const include = ids(g.include), exclude = [...new Set([...ids(g.exclude), ...ABROAD, ...FAR_CITY_IDS])].filter((x) => !include.includes(x))   // zahraničí a velká vzdálená města vždy
   const radius = (Array.isArray(g.radius) ? g.radius : []).map((r) => ({ lat: num(r?.lat), lng: num(r?.lng), km: Math.round(num(r?.km)) }))
   if (!include.length && !radius.length) bad('chybí oblast, kde se má kampaň ukazovat')
   if (include.some((x) => ABROAD.includes(x))) bad('kampaně pro zahraničí se nezakládají')

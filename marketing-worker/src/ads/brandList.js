@@ -1,4 +1,6 @@
 // Vlastní značka vyloučená v CELÉM účtu Google Ads — jeden seznam vylučujících slov na úrovni účtu.
+// Ve stejném seznamu jsou i názvy velkých vzdálených měst (farCities.js) — hledání „půjčovna motorek <město>“,
+// kde pobočku nemáme, se vylučuje všude včetně Performance Max.
 // Platí pro vyhledávání ve všech kampaních včetně Performance Max (tam jinak Google utrácí za lidi,
 // kteří hledají přímo nás a přišli by i bez reklamy). Pravidlo majitele: na vlastní značku se necílí nikde.
 //   seznam = SharedSet typu ACCOUNT_LEVEL_NEGATIVE_KEYWORDS (v účtu smí být jen jeden),
@@ -7,16 +9,19 @@
 // požadavkem; volá se před spuštěním kampaně a po jejím založení (apply.js, build.js).
 import * as google from './google.js'
 import { sb } from '../db.js'
+import { FAR_CITY_WORDS } from './farCities.js'
 
 /** Tvary vlastní značky, jak je lidé píšou. Frázová shoda: vyloučí každé hledání, které tvar obsahuje. */
 export const BRAND_WORDS = ['motogo', 'motogo24', 'moto go', 'moto go24', 'motogou', 'moto gou', 'moto.go',
   'motogo.cz', 'motogo24.cz', 'motogo24.com']
+/** Vše, co má být vyloučené v celém účtu: vlastní značka + názvy velkých vzdálených měst. */
+export const ACCOUNT_WORDS = [...BRAND_WORDS, ...FAR_CITY_WORDS]
 const SET_NAME = 'Vlastní značka (celý účet)'
 
 const norm = (s) => String(s || '').toLowerCase().trim().replace(/\s+/g, ' ')
 
 /** Která slova v seznamu chybí (na typu shody nezáleží — slovo se nepřidává dvakrát). */
-export function missingWords(have, want = BRAND_WORDS) {
+export function missingWords(have, want = ACCOUNT_WORDS) {
   const h = new Set((have || []).map(norm))
   return want.filter((w) => !h.has(norm(w)))
 }
@@ -48,7 +53,7 @@ export async function brandState(acc) {
 }
 
 /**
- * Zajistí, že vlastní značka je vyloučená v celém účtu. dry = jen zkouška (nic nezapíše).
+ * Zajistí, že vlastní značka a názvy vzdálených měst jsou vyloučené v celém účtu. dry = jen zkouška (nic nezapíše).
  * @returns {{had: number, added: number, attached: boolean, created: boolean}}  jen počty — slova jsou v kódu
  */
 export async function ensureBrandExcluded(acc, dry = false) {

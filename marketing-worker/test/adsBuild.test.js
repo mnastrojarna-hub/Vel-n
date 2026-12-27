@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { checkBuild, toOperations, negativeBlocks, explainErrors, ABROAD, SUFFIX } from '../src/ads/buildSpec.js'
+import { FAR_CITIES, FAR_CITY_IDS, FAR_CITY_WORDS } from '../src/ads/farCities.js'
 
 const ADS = { google_ads: { enabled: true }, daily_cap_czk: 4000 }
 const spec = (patch = {}) => ({
@@ -17,7 +18,7 @@ test('návrh v pořádku: úklid slov, vždy vyloučené sousední země, počty
   const g = check()
   assert.equal(g.ok, true, g.reasons.join('; '))
   assert.deepEqual(g.clean.groups[0].keywords, [{ text: 'půjčovna motorek brno', match: 'phrase' }, { text: 'motopůjčovna brno', match: 'phrase' }])
-  assert.deepEqual(g.clean.geo.exclude, [20215, ...ABROAD])
+  assert.deepEqual(g.clean.geo.exclude, [20215, ...ABROAD, ...FAR_CITY_IDS])   // zahraničí a velká vzdálená města vždy
   assert.equal(g.clean.final_url, 'https://www.motogo24.cz/')
   assert.deepEqual(g.counts, { groups: 1, keywords: 2, ads: 1, negatives: 2, callouts: 1, areas: 2 })
 })
@@ -61,7 +62,7 @@ test('operace: kampaň je vždy pozastavená, jen vyhledávání Google, jen lid
   assert.equal(c.finalUrlSuffix, SUFFIX)
   assert.equal(ops[0].campaignBudgetOperation.create.amountMicros, '660000000')
   const crit = ops.filter((o) => o.campaignCriterionOperation).map((o) => o.campaignCriterionOperation.create)
-  assert.equal(crit.filter((x) => x.negative && x.location).length, 1 + ABROAD.length)
+  assert.equal(crit.filter((x) => x.negative && x.location).length, 1 + ABROAD.length + FAR_CITY_IDS.length)
   assert.equal(crit.filter((x) => x.proximity)[0].proximity.geoPoint.latitudeInMicroDegrees, 49004300)
   assert.equal(crit.filter((x) => x.negative && x.keyword).length, 2)
   const ad = ops.find((o) => o.adGroupAdOperation).adGroupAdOperation.create
@@ -76,4 +77,26 @@ test('chyba Googlu se převede na popisek operace', () => {
   const out = explainErrors({ errors: [{ message: 'Keyword text is not allowed.', location: { fieldPathElements: [{ fieldName: 'mutate_operations', index: i }] } }] }, labels)
   assert.match(out[0], /sestava „Brno“, slovo „motopůjčovna brno“: Keyword text is not allowed\./)
   assert.deepEqual(explainErrors(new Error('síť'), labels), ['síť'])
+})
+
+test('velká vzdálená města: vyloučená v každé zakládané kampani, blízká města a obecná slova zůstávají', () => {
+  assert.equal(new Set(FAR_CITY_IDS).size, FAR_CITY_IDS.length)
+  assert.ok(FAR_CITY_IDS.every((x) => Number.isInteger(x) && x >= 1000000))   // města, ne kraje ani země
+  assert.equal(new Set(FAR_CITY_WORDS).size, FAR_CITY_WORDS.length)
+  // kraje s pobočkami, Praha (vlastní pravidlo) a Středočeský kraj se tu vyloučit nesmí
+  for (const near of ['brno', 'znojmo', 'břeclav', 'hodonín', 'jihlava', 'pelhřimov', 'třebíč', 'tábor', 'české budějovice', 'jindřichův hradec', 'sezimovo ústí', 'praha', 'kladno', 'kolín']) {
+    for (const what of ['půjčovna motorek', 'pronájem motorek', 'motopůjčovna']) {
+      const kw = { text: `${what} ${near}`, match: 'phrase' }
+      assert.equal(FAR_CITY_WORDS.find((w) => negativeBlocks({ text: w, match: 'phrase' }, kw)), undefined, kw.text)
+    }
+  }
+  // hlavní slova bez města se nezastaví
+  for (const text of ['půjčovna motorek', 'pronájem motorek', 'motopůjčovna', 'pronajímání motorek', 'půjčovna skútrů'])
+    assert.equal(FAR_CITY_WORDS.find((w) => negativeBlocks({ text: w, match: 'phrase' }, { text, match: 'phrase' })), undefined)
+  // hledání s názvem vzdáleného města se zastaví
+  for (const text of ['půjčovna motorek ostrava', 'pronájem motorek plzeň', 'motopůjčovna hradec králové', 'půjčovna motorek ústí nad labem'])
+    assert.ok(FAR_CITY_WORDS.some((w) => negativeBlocks({ text: w, match: 'phrase' }, { text, match: 'phrase' })), text)
+  // kampaň, která na některé z měst výslovně cílí (budoucí pobočka), ho nevyloučí
+  const own = check({ geo: { include: [FAR_CITIES[0].ids[0]] } })
+  assert.ok(!own.clean.geo.exclude.includes(FAR_CITIES[0].ids[0]))
 })

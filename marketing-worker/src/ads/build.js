@@ -9,6 +9,7 @@ import { checkBuild, toOperations, explainErrors, ABROAD } from './buildSpec.js'
 import { googleAcc, normStatus, syncAll } from './sync.js'
 import * as google from './google.js'
 import { ensureAndRecord, ensureBrandExcluded } from './brandList.js'
+import { FAR_CITY_IDS } from './farCities.js'
 
 const now = () => new Date().toISOString()
 const HIDDEN = 'Založení kampaně se nepovedlo — důvod je ve Velínu (Marketing → Kampaně → Nové kampaně). V účtu se nic nezměnilo.'
@@ -85,6 +86,8 @@ export async function buildTest(settings) {
     const regions = await google.czRegions(acc)
     out.regions = regions.map((r) => `${r.geoTargetConstant.id}=${r.geoTargetConstant.name}`).sort()
     out.abroad = (await google.geoConstants(acc, ABROAD)).map((r) => `${r.geoTargetConstant.id}=${r.geoTargetConstant.name}`)
+    const far = await google.geoConstants(acc, FAR_CITY_IDS)   // vzdálená města: Google je musí znát a nabízet, jinak by zakládání stálo
+    out.far = `vzdálená města: ${far.filter((r) => r.geoTargetConstant?.status === 'ENABLED' && r.geoTargetConstant?.countryCode === 'CZ').length} z ${FAR_CITY_IDS.length} v pořádku`
     const { ops, labels } = toOperations(g.clean, acc.customer_id)
     try { await google.mutateAll(acc, ops, true); out.validate = `prošlo (${ops.length} operací)` } catch (e) { out.validate = explainErrors(e, labels) }
     try {   // vlastní značka v celém účtu (i Performance Max) — jen počty a zkouška zápisu chybějících slov
