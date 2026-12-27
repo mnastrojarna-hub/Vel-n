@@ -8,6 +8,7 @@ import { UserError } from '../env.js'
 import { checkBuild, toOperations, explainErrors, ABROAD } from './buildSpec.js'
 import { googleAcc, normStatus, syncAll } from './sync.js'
 import * as google from './google.js'
+import { ensureAndRecord, ensureBrandExcluded } from './brandList.js'
 
 const now = () => new Date().toISOString()
 const HIDDEN = 'Založení kampaně se nepovedlo — důvod je ve Velínu (Marketing → Kampaně → Nové kampaně). V účtu se nic nezměnilo.'
@@ -53,6 +54,7 @@ export async function adsBuild(job, settings, writeAllowed) {
       response: { created: (response?.mutateOperationResponses || []).length, build_id: b.id } }), 'záznam změny')
     if (!ok) await fail('verify', ['kampaň byla odeslána, ale kontrolní načtení ji nenašlo pozastavenou — zkontrolujte účet Google Ads'])
     await save({ status: 'built', campaign_id: String(made.id), built_at: now(), result: { counts: g.counts, at: now() } })
+    try { await ensureAndRecord(acc, account?.id) } catch { /* vlastní značka v celém účtu: znovu a povinně před spuštěním kampaně (apply.js) */ }
     try { await syncAll(settings, 2) } catch { /* nová kampaň se do přehledu dostane při příštím stažení */ }
     return { result: { built: true, ...g.counts } }
   } catch (e) {
@@ -85,6 +87,10 @@ export async function buildTest(settings) {
     out.abroad = (await google.geoConstants(acc, ABROAD)).map((r) => `${r.geoTargetConstant.id}=${r.geoTargetConstant.name}`)
     const { ops, labels } = toOperations(g.clean, acc.customer_id)
     try { await google.mutateAll(acc, ops, true); out.validate = `prošlo (${ops.length} operací)` } catch (e) { out.validate = explainErrors(e, labels) }
+    try {   // vlastní značka v celém účtu (i Performance Max) — jen počty a zkouška zápisu chybějících slov
+      const b = await ensureBrandExcluded(acc, true)
+      out.brand = `seznam ${b.created ? 'zatím není' : 'existuje'}, připojený k účtu: ${b.attached ? 'ano' : 'ne'}, slov ${b.had}, chybí ${b.added} — zkouška doplnění prošla`
+    } catch (e) { out.brand = String(e.message || e).replace(/\d{5,}/g, '…').slice(0, 300) }
   } catch (e) { out.error = String(e.message || e).replace(/\d{5,}/g, '…').slice(0, 300) }
   console.log(`Zakládání kampaní — zkouška nanečisto: ${JSON.stringify(out)}`)
   return { result: { build_test: out.validate || out.error || out.guard } }

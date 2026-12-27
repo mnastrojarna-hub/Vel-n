@@ -10,6 +10,7 @@ import { campaignFacts } from './run.js'
 import * as google from './google.js'
 import * as sklik from './sklik.js'
 import { adsBuild } from './build.js'
+import { ensureAndRecord } from './brandList.js'
 
 const now = () => new Date().toISOString()
 
@@ -70,6 +71,13 @@ export async function adsApply(job, settings) {
     const c = live.find((x) => String(x.id) === String(p.target?.campaign_id))
     const before = { status: c.status, budget_czk: c.budget_czk }
 
+    if (p.platform === 'google_ads' && p.action === 'enable_campaign') {
+      // žádná kampaň se nespustí, dokud není v celém účtu vyloučená vlastní značka (platí i pro Performance Max)
+      try { await ensureAndRecord(googleAcc(ads), p.account_id, p.id) } catch (e) {
+        await done('failed', { stage: 'brand', error: String(e.message || e).slice(0, 300) })
+        throw new UserError('Vlastní značku se nepodařilo vyloučit v celém účtu, kampaň proto zůstala pozastavená. Důvod je u návrhu ve Velínu.')
+      }
+    }
     await execute(p.platform, ads, p.action, c, g.change, true)                 // nanečisto
     const response = await execute(p.platform, ads, p.action, c, g.change, false)   // naostro
     const after = (await liveCampaigns(p.platform, ads)).find((x) => String(x.id) === String(c.id))
