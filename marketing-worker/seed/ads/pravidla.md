@@ -32,6 +32,11 @@ Majitel 2026-12-27:
 - Skútry a dětské motorky jsou doplňkový sortiment — žádná reklama na ně nemíří: nepatří do klíčových slov, textů, odkazů ani na fotky a bannery. Hledání skútrů se vylučuje (skútr, skutr, scooter a jejich tvary).
 - Žádná reklama na Googlu není bez obrázku. Vyhledávací kampaň má vždy obrázky motorek (bez textu a loga), logo a název firmy; bez nich se nezakládá ani nespouští. Performance Max a bannerová kampaň dostávají jen naše hotové bannery a fotky.
 
+Majitel 2026-12-28:
+
+- Fotka u reklamy má sedět k tomu, co člověk hledá — rozhoduje typ motorky a příležitost, ne značka: k chopperům a Harley chopper (Honda VTX), k naked a silničním naked (Kawasaki Z900), k dalekým cestám, víkendu a dovolené cestovní motorka s kufry, k obecnému hledání cestovní enduro. Obrázky proto patří k sestavám slov, ne společně ke kampani; nová slova zařazuj do sestavy podle typu motorky.
+- Reklama na Facebooku a Instagramu má vždy tlačítko „Rezervovat“ a vede na úvodní stránku.
+
 Nahrazená znění (majitel 2026-12-26, téhož dne upřesnil):
 
 - NAHRAZENO: Prahu vždy vyluč z cílení všech kampaní.

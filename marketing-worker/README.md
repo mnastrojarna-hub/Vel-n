@@ -73,16 +73,22 @@ do protokolu běhu jde obecná věta.
 **Obrázky k vyhledávacím reklamám** (`src/ads/buildMedia.js`): soubor s návrhem nese obrázky stejně jako u Facebooku
 (`{ "campaigns": [ … ], "images": { "klíč": "<base64>" } }`), Velín je uloží do úložiště `marketing` (složka `ads/`)
 a do návrhu zapíše adresy. Google bere u vyhledávání jen fotky BEZ textu a loga: čtverec (nejméně 300×300, povinný)
-a šířku 1,91:1 (nejméně 600×314); logo je čtverec nejméně 128×128. Pracovník je připojí ke kampani (`AD_IMAGE`,
-`BUSINESS_LOGO`, `BUSINESS_NAME`). Když Google logo a název firmy u účtu odmítne (vyžadují ověření inzerenta), kampaň
-vznikne s obrázky bez nich a důvod je ve Velínu (`result.brand_refused`). Před spuštěním vyhledávací kampaně se
-u Googlu ověří, že obrázky má (`google.imageAssets`, `apply.js`) — bez nich zůstane pozastavená. Jestli Google
-obrázek u konkrétního hledání ukáže, rozhoduje on (účet musí mít mimo jiné nedávnou útratu ve vyhledávání).
+a šířku 1,91:1 (nejméně 600×314); logo je čtverec nejméně 128×128. Velikost obrázku u reklamy určuje Google sám
+(jeden čtverec, na mobilu i tři čtverce vedle sebe, na počítači až jeden na šířku a tři čtverce) — proto tři čtverce
+a jeden na šířku na sestavu. **Fotka podle toho, co člověk hledá (majitel 2026-12-28):** obrázky se dávají k sestavám
+slov (`groups[].images` → `AD_IMAGE` u sestavy; chopper k chopperům, naked k naked, cestovní s kufry k dalekým cestám,
+k obecnému hledání cestovní enduro) — pak nesmí být zároveň u kampaně a musí je mít každá sestava; Google bere nejvýš
+20 obrázků na kampaň včetně obrázků sestav. Starší tvar (`images` u kampaně, stejné pro všechna slova) funguje dál.
+Logo a název firmy se připojují ke kampani (`BUSINESS_LOGO`, `BUSINESS_NAME`); když je Google u účtu odmítne (vyžadují
+ověření inzerenta), kampaň vznikne s obrázky bez nich a důvod je ve Velínu (`result.brand_refused`). Před spuštěním
+vyhledávací kampaně se u Googlu ověří, že obrázek má každá zapnutá sestava (`google.imageCover`, `apply.js`) — jinak
+zůstane pozastavená. Jestli Google obrázek u konkrétního hledání ukáže, rozhoduje on (účet musí mít mimo jiné nedávnou
+útratu ve vyhledávání).
 
 Tvar jedné kampaně: `name`, `type: "search"`, `daily_budget_czk`, `cpc_cap_czk`, `final_url`,
 `geo: { include: [čísla oblastí], exclude: […], radius: [{ lat, lng, km }] }`, `negatives: [{ text, match }]`,
-`callouts: […]`, `groups: [{ name, keywords: [{ text, match }], ads: [{ headlines, descriptions, path1, path2 }] }]`,
-`images: [klíče obrázků ze souboru]`, `logo`, `business_name`, volitelně `area` a `note` (jen popis pro Velín). Zkouška nanečisto na obecném vzorku: workflow `redo` = `build`
+`callouts: […]`, `groups: [{ name, keywords: [{ text, match }], ads: [{ headlines, descriptions, path1, path2 }], images: [klíče obrázků] }]`,
+(nebo `images: [klíče obrázků]` u kampaně), `logo`, `business_name`, volitelně `area` a `note` (jen popis pro Velín). Zkouška nanečisto na obecném vzorku: workflow `redo` = `build`
 (vypíše i čísla krajů).
 
 ## Facebook a Instagram ve správci kampaní (od 2026-12-28, SQL `20270101a`)
@@ -110,7 +116,8 @@ nese i obrázky: `{ "campaigns": [ … ], "images": { "klíč": "<obrázek v bas
 (jen úvodní stránka), volitelně `account` (`act_…`, když má token víc účtů v korunách), `area`, `note`,
 `adsets: [{ name, geo: { lat, lng, km ≤ 80 }, age: [od, do], gender: men | women | all,
 audiences: { include: [čísla okruhů lidí], exclude: […] } }]`, `ads: [{ name (malá písmena, číslice,
-pomlčky — podle něj se měří banner), text, headline, description, cta, image_feed, image_story }]`.
+pomlčky — podle něj se měří banner), text, headline, description, cta, image_feed, image_story }]`. Tlačítko reklamy
+je vždy „Rezervovat“ (`cta` = `BOOK_TRAVEL`, výchozí; jiné než `BOOK_TRAVEL` / `BOOK_NOW` pojistka odmítne).
 Pracovník (`src/ads/metaBuild.js`, pojistky `metaBuildSpec.js`, testy `test/metaBuild.test.js`) založí kampaň
 **vždy pozastavenou** s denním rozpočtem na úrovni kampaně; v každé sestavě (jeden okruh — víc okruhů v jedné
 Facebook odmítá) jsou všechny reklamy. Vždy: jen Česko (sousední země vyloučené), věk a pohlaví napevno
