@@ -36,7 +36,7 @@ on:
         required: false
         default: ''
       redo:
-        description: 'Znovu nakreslit obrázky dílu: „číslo dílu“ (ty, které neprošly kontrolou), „číslo:3,5“ (vybrané), „číslo:all“ (vše); „voice:baba“ = hlasy na výběr; „voice:baba=<Voice ID>“ = nastavit hlas postavy; „voices“ = seznam hlasů ElevenLabs pro výběr ve Velínu; „video:1“ = celé video dílu 1 znovu ze schválených obrázků, „video:1:google“ / „video:1:kling“ = totéž zvoleným výrobcem; „seed:update“ = předlohy z repozitáře; „ads“ = zkouška přístupu ke kampaním; „ads:archive“ = záloha celé historie Google Ads'
+        description: 'Znovu nakreslit obrázky dílu: „číslo dílu“ (ty, které neprošly kontrolou), „číslo:3,5“ (vybrané), „číslo:all“ (vše); „voice:baba“ = hlasy na výběr; „voice:baba=<Voice ID>“ = nastavit hlas postavy; „voices“ = seznam hlasů ElevenLabs pro výběr ve Velínu; „video:1“ = celé video dílu 1 znovu ze schválených obrázků, „video:1:google“ / „video:1:kling“ = totéž zvoleným výrobcem; „seed:update“ = předlohy z repozitáře; „ads“ = zkouška přístupu ke kampaním; „ads:archive“ = záloha celé historie Google Ads; „rez“ = podklad k rozboru reklamy: rezervace a odkud přišly (jen čte); „fb:build“ = zkouška zakládání kampaní na Facebooku nanečisto (nic nezakládá)'
         required: false
         default: ''
   schedule:

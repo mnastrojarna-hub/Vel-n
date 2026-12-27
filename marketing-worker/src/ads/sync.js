@@ -7,6 +7,9 @@ import * as sklik from './sklik.js'
 import { adsArchive } from './archive.js'
 import { buildTest } from './build.js'
 import { metaMedia } from './metaMedia.js'
+import { syncMeta } from './metaSync.js'
+import { hide } from './metaAsk.js'
+import { metaBuildTest } from './metaBuild.js'
 
 export const googleAcc = (ads) => ({ customer_id: ads.google_ads?.customer_id, login_customer_id: ads.google_ads?.login_customer_id })
 /** Sjednocení stavů: enabled / paused / other. */
@@ -25,6 +28,9 @@ async function saveRows(account, level, rows) {
     must(await sb.from('mkt_ad_snapshots').upsert(data.slice(i, i + 500), { onConflict: 'account_id,day,level,external_id' }), 'uložení čísel kampaní')
   }
 }
+const mark = (id, error) => sb.from('mkt_ad_accounts').update(error ? { last_error: String(error).slice(0, 500) } : { last_sync_at: new Date().toISOString(), last_error: null }).eq('id', id)
+/** Denní útrata z Facebooku a Instagramu (jen čte): ads.meta_ads.sync; se správcem kampaní (ads.meta_ads.enabled) se stahuje vždy. */
+export const metaSpend = (days = 35) => syncMeta({ ensureAccount, saveRows, mark }, days)
 /** Dnešní řádek pro každou kampaň (i bez provozu), aby byl vždy znát aktuální stav a rozpočet. */
 const todayRows = (list, days, today) => list.filter((c) => !days.some((d) => d.id === c.id && d.day === today)).map((c) => ({ ...c, day: today }))
 
@@ -92,11 +98,16 @@ export async function syncAll(settings, days = 35) {
       }
     }
   }
+  if (ads.meta_ads?.sync === true || ads.meta_ads?.enabled === true) {
+    out.meta_ads = await metaSpend(days).catch((e) => `chyba: ${hide(e.message)}`)
+    console.log(`Facebook a Instagram — ${hide(out.meta_ads)}`)
+  }
   return out
 }
 
 export async function adsSync(job, settings) {
   if (job?.payload?.build_test === true) return buildTest(settings)   // zkouška zakládání kampaní nanečisto (nic nezapisuje)
+  if (job?.payload?.meta_build_test === true) return metaBuildTest(settings)   // zkouška zakládání kampaní na Facebooku nanečisto
   if (job?.payload?.meta_media === true) return metaMedia(job, settings)   // záloha podkladů z Facebooku (příspěvky, bannery reklam; jen čte)
   if (job?.payload?.archive === true) return adsArchive(job, settings)   // záloha celé historie Google Ads (Kampaně → Záloha historie)
   const result = await syncAll(settings)

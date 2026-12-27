@@ -1,20 +1,22 @@
 import { useState, useEffect } from 'react'
-import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { listAdAccounts, listAdRuns, listProposals, listCampaignDays, enqueue, kickWorker } from './mktApi'
-import { Spinner, Notice, H, Muted, PLATFORMS, errText, czk, num, dt, daysAgo } from './mktUi'
+import { Spinner, Notice, Muted, PLATFORMS, errText, czk, num, dt, daysAgo } from './mktUi'
+import { Fold, Group } from './mktFold'
 import MktProposals from './MktProposals'
 import MktRules from './MktRules'
 import MktAdsArchive from './MktAdsArchive'
 import MktMetaMedia from './MktMetaMedia'
 import MktBuilds from './MktBuilds'
 
-// Kampaně: poslední zpráva správce, návrhy změn k rozhodnutí, stav kampaní za 28 dní a trvalá pravidla.
+// Kampaně: sbalitelné bloky ve třech skupinách — řízení (správce, nové kampaně, návrhy změn, zpráva, stav za 28 dní),
+// historie a podklady (zálohy Google Ads, Facebook a Instagram) a trvalá pravidla.
 const MODE = {
   shadow: 'Stínový režim — jen navrhuje, do reklamních systémů se nic nezapisuje.',
   approve: 'Změny se provádějí až po vašem schválení.',
   auto: 'Drobnosti (vylučující slova) provádí sám, ostatní po vašem schválení.',
 }
+const MODE_SHORT = { shadow: 'Stínový režim — jen navrhuje', approve: 'Mění až po schválení', auto: 'Drobnosti sám, ostatní po schválení' }
 const CHANNEL = { search: 'vyhledávání', display: 'obsahová síť', pmax: 'Performance Max', video: 'video', shopping: 'nákupy' }
 
 /** Zpráva správce: odstavce, odrážky, nadpisy a **tučně** — vždy jako text, nikdy jako HTML. */
@@ -60,8 +62,10 @@ export default function MktAds({ ctx }) {
     return () => { alive = false }
   }, [ctx.tick, again])
   if (!d) return <Spinner />
-  const on = ['google_ads', 'sklik'].filter(p => ads[p]?.enabled)
+  const on = ['google_ads', 'sklik', 'meta_ads'].filter(p => ads[p]?.enabled)
   const run = openRun ? d.runs.find(r => r.id === openRun) : d.runs[0]
+  const failing = d.accounts.some(a => a.last_error), live = d.camps.filter(c => c.status === 'enabled').length
+  const sum = (k) => d.camps.reduce((a, c) => a + Number(c[k] || 0), 0)
   const platformOf = (id) => PLATFORMS[d.accounts.find(a => a.id === id)?.platform] || ''
 
   async function start(kind) {
@@ -75,12 +79,15 @@ export default function MktAds({ ctx }) {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4">
-      <Card>
-        <H right={<div className="flex gap-2 flex-wrap">
+    <div className="grid grid-cols-1 gap-3">
+      <Group all>Řízení kampaní</Group>
+      <Fold id="ads.manager" title="Správce kampaní" defaultOpen
+        summary={`${MODE_SHORT[ads.mode] || MODE_SHORT.shadow} · stropy ${czk(ads.daily_cap_czk)} denně / ${czk(ads.monthly_cap_czk)} měsíčně`}
+        badge={failing ? { label: 'Chyba stahování', bg: '#fee2e2', color: '#b91c1c' } : !on.length ? { label: 'Žádná platforma není zapnutá' } : null}
+        right={<>
           <Button small green onClick={() => start('ads_run')} disabled={busy || !ctx.masterOn || !on.length}>Vyhodnotit teď</Button>
-          <Button small onClick={() => start('ads_sync')} disabled={busy || !ctx.masterOn || !on.length}>Jen stáhnout stav</Button>
-        </div>}>Správce kampaní</H>
+          <Button small onClick={() => start('ads_sync')} disabled={busy || !ctx.masterOn || (!on.length && ads.meta_ads?.sync !== true)}>Jen stáhnout stav</Button>
+        </>}>
         <div className="text-sm"><b>Režim:</b> {MODE[ads.mode] || MODE.shadow}{ads.mode !== 'shadow' && ads.write_enabled !== true && <b style={{ color: '#92400e' }}> Zápis je ale vypnutý.</b>}</div>
         <div className="text-sm mt-1"><b>Stropy:</b> {czk(ads.daily_cap_czk)} denně, {czk(ads.monthly_cap_czk)} měsíčně, krok změny rozpočtu nejvýš {num(ads.max_change_pct)} %.</div>
         {!on.length && <div className="mt-2"><Muted>Žádná reklamní platforma není zapnutá (Nastavení → Kampaně).</Muted></div>}
@@ -89,31 +96,33 @@ export default function MktAds({ ctx }) {
             {PLATFORMS[a.platform]} {a.name || a.external_id}: {a.last_error ? `chyba — ${a.last_error}` : `staženo ${dt(a.last_sync_at)}`}
           </div>
         ))}
-        {msg && <div className="mt-3"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
-      </Card>
+      </Fold>
+      {msg && <Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice>}
 
       <MktBuilds ctx={ctx} />
       <MktProposals rows={d.props} ads={ads} onChanged={() => setAgain(x => x + 1)} />
 
-      <Card>
-        <H right={d.runs.length > 1 && (
-          <select value={run?.id || ''} onChange={e => setOpenRun(e.target.value)} className="text-xs rounded-btn" style={{ padding: '5px 8px', border: '1px solid #d4e8e0', background: '#f1faf7' }}>
+      <Fold id="ads.report" title="Zpráva správce" defaultOpen
+        summary={run ? `${dt(run.started_at)} · ${run.trigger === 'cron' ? 'automaticky' : 'ručně'}${run.status === 'running' ? ' · právě se vyhodnocuje' : ''}` : 'Zatím neproběhlo žádné vyhodnocení'}
+        badge={run?.error ? { label: 'Chyba', bg: '#fee2e2', color: '#b91c1c' } : null}
+        right={d.runs.length > 1 && (
+          <select value={run?.id || ''} onChange={e => setOpenRun(e.target.value)} aria-label="Vybrat starší zprávu" className="text-xs rounded-btn" style={{ padding: '5px 8px', border: '1px solid #d4e8e0', background: '#f1faf7' }}>
             {d.runs.map(r => <option key={r.id} value={r.id}>{dt(r.started_at)}{r.status === 'failed' ? ' — chyba' : ''}</option>)}
           </select>
-        )}>Zpráva správce</H>
+        )}>
         {!run && <Muted>Zatím neproběhlo žádné vyhodnocení.</Muted>}
         {run && (
           <>
-            <div className="text-xs mb-2" style={{ color: '#6b7280' }}>{dt(run.started_at)} · {run.trigger === 'cron' ? 'automaticky' : 'ručně'}{run.cost_usd != null && ` · ${Number(run.cost_usd).toFixed(2)} $`}</div>
+            {run.cost_usd != null && <div className="text-xs mb-2" style={{ color: '#6b7280' }}>Cena vyhodnocení {Number(run.cost_usd).toFixed(2)} $</div>}
             {run.status === 'running' && <Muted>Právě se vyhodnocuje…</Muted>}
             {run.error && <Notice tone="bad">{run.error}</Notice>}
             {run.report_md && <Report text={run.report_md} />}
           </>
         )}
-      </Card>
+      </Fold>
 
-      <Card>
-        <H>Kampaně za posledních 28 dní</H>
+      <Fold id="ads.last28" title="Kampaně za posledních 28 dní" defaultOpen
+        summary={d.camps.length ? `běží ${live} z ${d.camps.length} · útrata ${czk(sum('cost'))} · konverzí ${num(sum('conv'), 1)}` : 'Zatím nejsou stažená žádná data'}>
         {!d.camps.length ? <Muted>Zatím nejsou stažená žádná data.</Muted> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm" style={{ borderCollapse: 'collapse', minWidth: 640 }}>
@@ -130,12 +139,13 @@ export default function MktAds({ ctx }) {
           </div>
         )}
         <div className="mt-2"><Muted>Konverze hlásí reklamní systémy; část zákazníků bez souhlasu s cookies v nich chybí. Skutečné rezervace jsou v záložce Měření.</Muted></div>
-      </Card>
+      </Fold>
 
+      <Group>Historie a podklady ke stažení</Group>
       <MktAdsArchive ctx={ctx} />
-
       <MktMetaMedia ctx={ctx} />
 
+      <Group>Pravidla</Group>
       <MktRules />
     </div>
   )

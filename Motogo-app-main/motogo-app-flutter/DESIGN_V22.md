@@ -24,6 +24,15 @@ Tabulka je převzatá beze změny (odkazy „§1“ … „§9“ míří do pů
 
 Původní `DESIGN_V22.md` (iterace 2.2, rozšíření `DESIGN_V21.md` → `DESIGN_V2.md` → `appdesign_spec.md`; ~150 kB, z repa odešel při úklidu) popisoval návrhové tabule a port do Flutteru: rampu 20 barev hodností (R1, SQL `20261016_loyalty_colors_ramp` dosud nenasazené), systém ploch „bílé sekce, tmavé hero“ a barevné tokeny (R5), jednotný zelený pás termínu v kalendářích (R4), tlačítko „Zaznamenat jízdu“ a nahrávání jízdy (R3), tabuli Stavy se ~290 stavy výsledků, poděkování a chyb s pravidlem „co · proč · jak opravit · funkční akce · nikdy se nezasekne“ (R2), standard tlačítka zpět/zavřít 44 px (R6), opravy detailů po tabulích, poznámky k portu, otevřené otázky majitele (§9) a kontrolní seznam. Oslava level-upu zůstává beze změny. Podrobnosti jsou v historii gitu (soubor existoval do úklidu repa).
 
+## 5.0.10 — rozhodnutí majitele 2026-12-27
+
+Změna pro verzi appky 5.0.10+128 (Android i iOS). Výslovná výjimka z pravidla „v2 = jen upgrade vzhledu“ — na obrazovce po zaplacení přibyl jeden nepovinný dotaz.
+
+- **„Odkud o nás víš?“** (majitel: „jakmile přijde nový člověk, tak bude zaškrtávat, odkud o nás ví … u historických zákazníků … se ptát nebudeme“): karta na obrazovce po zaplacení rezervace motorky v obou vzhledech (`features/payment/heard_from_card.dart`; nový vzhled pod „Co bude dál“, starý nad řádkem o e-mailu). Ukáže se JEN novému zákazníkovi po zaplacení první rezervace — rozhoduje server (RPC `heard_from_ask`: žádná starší zaplacená rezervace, žádná dřívější odpověď), který vrací i nabízené odpovědi a jejich pořadí. Jedno klepnutí = odpověď (RPC `heard_from_answer`); „Jinde“ nabídne krátký nepovinný text; po odpovědi poděkování a možnost změnit. Nic neblokuje — kdo neodpoví, pokračuje jako dřív.
+- Bez SQL `20261231a`, při chybě nebo když server řekne „neptat se“, karta nezabírá žádné místo a obrazovka je stejná jako v 5.0.9.
+- **Na všech děkovacích obrazovkách rezervace** (majitel: „aby to bylo na všech možných děkovacích stránkách“): po platbě kartou, převodem i kryptoměnou (všechny končí na téže obrazovce, s doklady i bez) a na potvrzení výpůjčky jen výbavy (`gear_rental/gear_done_screen.dart`, oba vzhledy). Když server platbu ještě nevidí, karta se zeptá znovu (po 3, 8 a 20 s). Objednávka e-shopu ani poukaz otázku nemají. Skutečnou obrazovku s kartou hlídá `test/heard_confirmation_screen_test.dart`.
+- Stejná otázka je na webu na stránce potvrzení; odpovědi čte majitel ve Velínu → Marketing → Měření → „Odkud o nás zákazníci vědí“.
+
 ## 5.0.9 — rozhodnutí majitele 2026-12-26
 
 Změna pro verzi appky 5.0.9+127 (Android i iOS; majitel: „určitě udělej rezervace v apce“, „verzi aplikací 5.0.9, kde to bude“). Na vzhledu, obsahu ani postupu se **nic nemění** — nepřibyla žádná obrazovka, tlačítko ani dotaz.

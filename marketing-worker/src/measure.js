@@ -5,6 +5,10 @@
 import { sb, must, http, pragueDay, addDays } from './db.js'
 import { expectedFor } from './baseline.js'
 import { reportConversions, testConversions } from './ads/conversions.js'
+import { metaSpend } from './ads/sync.js'
+import { reportMetaConversions } from './ads/metaConversions.js'
+import { sourcesExport } from './sourcesExport.js'
+import { rampRun } from './ads/rampRun.js'
 
 async function weather(place) {
   const lat = Number(place?.lat) || 49.3473, lon = Number(place?.lon) || 15.25
@@ -23,6 +27,7 @@ async function weather(place) {
 }
 
 export async function measure(job, settings) {
+  if (job?.payload?.sources_export) return sourcesExport(job, settings)   // podklad k rozboru: rezervace a odkud přišly (jen čte)
   if (job?.payload?.conversions_test) return { result: { google_conversions_test: await testConversions(settings) } }
   const today = pragueDay()
   const out = {}
@@ -49,5 +54,12 @@ export async function measure(job, settings) {
   for (let i = 0; i < facts.length; i += 200) must(await sb.from('mkt_daily_facts').upsert(facts.slice(i, i + 200), { onConflict: 'day' }), 'uložení denních čísel')
   out.days = facts.length
   try { const c = await reportConversions(settings); if (c) out.google_conversions = c } catch (e) { out.google_conversions_error = String(e.message).slice(0, 200) }
+  try { const m = await reportMetaConversions(settings); if (m) out.meta_conversions = m } catch (e) { out.meta_conversions_error = String(e.message).replace(/\d{5,}/g, '…').slice(0, 200) }
+  // denní útrata z Facebooku a Instagramu (jen čte, jen když je zapnutá ve Velínu) — ať je přehled „útrata × tržby“ každý den čerstvý
+  if (settings.ads?.meta_ads?.sync === true) {
+    try { out.meta_spend = await metaSpend(10) } catch (e) { out.meta_spend_error = String(e.message).replace(/\d{5,}/g, '…').slice(0, 200) }
+  }
+  // postupný náběh rozpočtu kampaní založených z Velínu (jen při povoleném zápisu; každý krok projde pojistkami)
+  try { const r = await rampRun(settings, today); if (r) out.ramp = r } catch (e) { out.ramp_error = String(e.message).replace(/\d{5,}/g, '…').slice(0, 200) }
   return { result: out }
 }

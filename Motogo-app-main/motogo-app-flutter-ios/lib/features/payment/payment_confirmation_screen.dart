@@ -18,6 +18,7 @@ import 'payment_provider.dart';
 import 'payment_ui_helpers.dart';
 import '../../core/v2/flag/v2_scope.dart';
 import 'v2/confirmation_view_v2.dart';
+import 'heard_from_card.dart';
 import '../gear_rental/gear_contract.dart' show gearPaymentIdsProvider;
 import '../gear_rental/gear_done_screen.dart';
 import '../reservations/gear/gear_booking_api.dart' show fetchGearBookingJson;
@@ -361,6 +362,11 @@ class _PaymentConfirmationScreenState
                 ref.invalidate(reservationsProvider);
                 context.push(Routes.docs);
               },
+              heard: HeardFromCard(
+                bookingId: ref.watch(lastConfirmedBookingProvider),
+                api: ref.watch(heardFromApiProvider),
+                padding: const EdgeInsets.only(top: 16),
+              ),
             )
           : Scaffold(
       backgroundColor: MotoGoColors.dark,
@@ -530,6 +536,14 @@ class _PaymentConfirmationScreenState
                   StaggeredReveal(index: 2, child: _DocsStatusCard(info: _info)),
                   const SizedBox(height: 16),
                 ],
+
+                // „Odkud o nás víš?“ — jen nový zákazník (rozhoduje server).
+                HeardFromCard(
+                  bookingId: ref.watch(lastConfirmedBookingProvider),
+                  api: ref.watch(heardFromApiProvider),
+                  padding: const EdgeInsets.only(bottom: 16),
+                  onDark: true,
+                ),
 
                 // Email confirmation info
                 StaggeredReveal(

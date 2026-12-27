@@ -1,4 +1,4 @@
-// Dotazy na server (edge mkt-admin, akce meta_media) pro zálohu podkladů z Facebooku a Instagramu.
+// Dotazy na server (edge mkt-admin; výchozí akce meta_media = záloha podkladů z Facebooku a Instagramu).
 // Token Meta zná jen server; pracovník od něj dostává řádky a adresy obrázků po stránkách.
 import { SUPABASE_URL } from '../db.js'
 import { env, UserError } from '../env.js'
@@ -8,13 +8,13 @@ export const hide = (s) => String(s || '').replace(/\d{5,}/g, '…').slice(0, 30
 export const safe = (s) => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 50)
 
 /** Dotaz na server (edge mkt-admin). Vrací { ok, items, next } nebo { ok: false, error, missing }. */
-export async function askServer(body, fetcher = fetch) {
+export async function askServer(body, fetcher = fetch, action = 'meta_media') {
   const key = env('SUPABASE_SERVICE_ROLE_KEY')
   const r = await fetcher(`${SUPABASE_URL}/functions/v1/mkt-admin`, { method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` }, body: JSON.stringify({ action: 'meta_media', ...body }) })
+    headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` }, body: JSON.stringify({ ...body, action }) })
   const d = await r.json().catch(() => ({}))
-  if (d.error === 'unknown_action') throw new UserError('Server tuto zálohu ještě neumí — funkce mkt-admin není nasazená v nové verzi.')
-  if (d.error === 'unknown_part') return { ok: false, error: 'server tuto část ještě neumí (funkce mkt-admin se nasazuje) — zkuste to za pár minut' }
+  if (d.error === 'unknown_action') throw new UserError('Server tuto akci ještě neumí — funkce mkt-admin není nasazená v nové verzi.')
+  if (d.error === 'unknown_part' || d.error === 'unknown_view') return { ok: false, error: 'server tuto část ještě neumí (funkce mkt-admin se nasazuje) — zkuste to za pár minut' }
   if (!r.ok || d.success !== true) throw new Error(`server odpověděl ${r.status}${d.error ? ` (${hide(d.error)})` : ''}`)
   return d
 }

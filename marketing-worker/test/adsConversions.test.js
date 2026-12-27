@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { toEvent, destination, verdict, ACTION_NAME } from '../src/ads/conversions.js'
+import { toEvent, destination, verdict, ACTION_NAME, GOOGLE_KINDS } from '../src/ads/conversions.js'
 
 const row = (b, extra = {}) => ({ booking_id: '11111111-2222-3333-4444-555555555555', click_kind: 'gclid', click_id: 'Cj0KCQiA-test_click_id_1234567890', attempts: 0,
   bookings: { payment_status: 'paid', total_price: 4578.5, created_at: '2027-04-03T10:15:30.123+02:00', is_test: false, ...b }, ...extra })
@@ -36,4 +36,11 @@ test('konverze: výsledek nahrání — přijato, zpracovává se, zkusit znovu,
   assert.deepEqual(verdict(st('FAILED', 'PROCESSING_ERROR_REASON_TOO_RECENT_CLICK'), fresh, now), { state: 'retry', reason: 'TOO_RECENT_CLICK' })
   assert.deepEqual(verdict(st('FAILED'), fresh, now), { state: 'retry', reason: 'FAILED' })
   assert.deepEqual(verdict(st('FAILED', 'PROCESSING_ERROR_REASON_EXPIRED_CLICK'), fresh, now), { state: 'rejected', reason: 'EXPIRED_CLICK' })
+})
+
+test('klik z jiné sítě než Google se Googlu nikdy neposílá', () => {
+  const paid = { payment_status: 'paid', total_price: 2500, created_at: '2027-04-01T10:00:00Z', is_test: false }
+  for (const k of GOOGLE_KINDS) assert.ok(toEvent({ booking_id: 'b', click_kind: k, click_id: 'x'.repeat(30), bookings: paid }))
+  assert.equal(toEvent({ booking_id: 'b', click_kind: 'fbclid', click_id: 'x'.repeat(30), bookings: paid }), null)
+  assert.equal(toEvent({ booking_id: 'b', click_id: 'x'.repeat(30), bookings: paid }), null)
 })

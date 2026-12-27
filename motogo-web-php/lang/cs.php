@@ -104,7 +104,7 @@ return [
     'cookies.cat.analytics' => 'Analytika (Google Analytics)',
     'cookies.cat.analyticsDesc' => 'Anonymní statistiky návštěvnosti a chování uživatelů (Google Analytics 4 přes Google Tag Manager). Pomáhají nám web zlepšovat.',
     'cookies.cat.marketing' => 'Marketing (Google Ads, Sklik)',
-    'cookies.cat.marketingDesc' => 'Měření konverzí a remarketing v Google Ads a Seznam Sklik. Aktivuje se až po platbě.',
+    'cookies.cat.marketingDesc' => 'Měření konverzí a remarketing v Google Ads, Seznam Sklik a na Facebooku a Instagramu (Meta). Aktivuje se až po platbě.',
     'cookies.always' => 'Vždy aktivní',
     'footer.terms' => 'Obchodní podmínky',
     'footer.contract' => 'Smlouva o pronájmu',

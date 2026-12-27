@@ -260,6 +260,7 @@ import 'translations_ext_79_bank_fr.dart';
 import 'translations_ext_79_bank_nl.dart';
 import 'translations_ext_79_bank_pl.dart';
 import 'translations_ext_79_bank_uk.dart';
+import 'translations_ext_80_heard.dart';
 
 /// Deep-merges translation maps so all language keys are combined.
 final translations = _mergeAll([
@@ -526,6 +527,7 @@ final translations = _mergeAll([
   translationsExt79BankNl,
   translationsExt79BankPl,
   translationsExt79BankUk,
+  translationsExt80Heard,
 ]);
 
 Map<String, Map<String, String>> _mergeAll(

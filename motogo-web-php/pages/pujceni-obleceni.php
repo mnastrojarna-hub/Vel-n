@@ -14,6 +14,7 @@
 require_once __DIR__ . '/../landing.php';
 require_once __DIR__ . '/../bank-qr.php'; // platba QR kódem / převodem
 require_once __DIR__ . '/../crypto-pay.php'; // platba kryptoměnou (skrytá, dokud ji Velín nezapne)
+require_once __DIR__ . '/../heard-from.php'; // „Odkud o nás víte?“ — jen nový zákazník po zaplacení první rezervace
 require_once __DIR__ . '/../data/gear-rental-texts.php';
 
 $sb = new SupabaseClient();
@@ -151,6 +152,7 @@ $data = [
 $content .= bankQrAssets();
 $grCrypto = cryptoPayAssets([], ($_GET['flow'] ?? '') === 'crypto');
 $content .= $grCrypto;
+$content .= heardFromAssets(['host' => '[data-gr-done]', 'ok' => '[data-gr-done] .gr-ok-ico']); // potvrzení zaplacené výpůjčky
 $content .= '<script type="application/json" id="gr-data">' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
 
 renderPage(lpPlain($T['seo_title'] ?? ''), $content, '/pujceni-obleceni', [

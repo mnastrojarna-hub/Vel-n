@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
-import { Notice, H, L, Muted, inputCls, inputStyle } from './mktUi'
+import { Notice, L, Muted, inputCls, inputStyle } from './mktUi'
+import { Fold } from './mktFold'
 
 // Připojení Google Ads přihlášením Google účtem (OAuth) — pro účty, kde nejde vytvořit klíč servisního účtu.
 // Vše se děje jen v prohlížeči majitele: Velín nic neukládá ani neposílá na server. Výsledkem jsou tři hodnoty,
@@ -76,8 +76,7 @@ export default function MktGoogleAdsLogin({ saved }) {
 
   const field = (value, set, extra) => <input className={inputCls} style={inputStyle} value={value} onChange={e => set(e.target.value)} autoComplete="off" spellCheck={false} {...extra} />
   return (
-    <Card>
-      <H>Google Ads — přihlášení Google účtem</H>
+    <Fold id="set.gads_login" title="Google Ads — přihlášení Google účtem" summary={saved ? 'Přístup ke Google Ads je uložený — tento krok není potřeba' : 'Náhradní cesta, když v Google Cloud nejde vytvořit klíč servisního účtu'}>
       <Muted>Pro případ, že v Google Cloud nejde vytvořit klíč servisního účtu. Jednou se přihlásíte svým Google účtem a Velín vám vydá tři hodnoty pro GitHub. Nic se neukládá ve Velínu ani na serveru.{saved ? ' Přístup ke Google Ads je teď na GitHubu uložený.' : ''}</Muted>
       {msg && <div className="mt-2"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
       {!open && !out && <div className="mt-3"><Button small onClick={() => setOpen(true)}>Připojit Google Ads přihlášením</Button></div>}
@@ -116,6 +115,6 @@ export default function MktGoogleAdsLogin({ saved }) {
           <div className="mt-2"><Muted>Hodnoty jsou jen v tomto okně — po jeho zavření zmizí a přihlášení by se muselo zopakovat.</Muted></div>
         </div>
       )}
-    </Card>
+    </Fold>
   )
 }

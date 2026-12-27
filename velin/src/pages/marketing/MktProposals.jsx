@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { decideProposal, rollbackProposal, kickWorker } from './mktApi'
-import { Pill, Notice, H, Muted, PLATFORMS, PROPOSAL_STATUS, errText, czk, dt } from './mktUi'
+import { Pill, Notice, Muted, PLATFORMS, PROPOSAL_STATUS, errText, czk, dt } from './mktUi'
+import { Fold } from './mktFold'
 
 // Návrhy změn kampaní: čekající k rozhodnutí nahoře, pod nimi historie s možností vrátit provedenou změnu.
 const ACTION = { set_budget: 'Změnit denní rozpočet', pause_campaign: 'Pozastavit kampaň', enable_campaign: 'Zapnout kampaň', add_negative: 'Vyloučit hledaný výraz', note: 'Doporučení' }
@@ -64,8 +64,9 @@ export default function MktProposals({ rows, ads, onChanged }) {
   )
 
   return (
-    <Card>
-      <H>Návrhy změn ({open.length})</H>
+    <Fold id="ads.proposals" title="Návrhy změn" defaultOpen={open.length > 0}
+      summary={open.length ? null : `Žádný návrh nečeká na rozhodnutí${rest.length ? ` · v historii ${rest.length}` : ''}`}
+      badge={open.length ? { label: `${open.length} ${open.length === 1 ? 'čeká' : 'čekají'} na rozhodnutí` } : null}>
       {msg && <div className="mb-2"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
       {!open.length && <Muted>Žádný návrh nečeká na rozhodnutí.</Muted>}
       {open.map(p => row(p, true))}
@@ -75,6 +76,6 @@ export default function MktProposals({ rows, ads, onChanged }) {
           {all && rest.map(p => row(p, false))}
         </div>
       )}
-    </Card>
+    </Fold>
   )
 }

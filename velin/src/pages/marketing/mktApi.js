@@ -59,6 +59,10 @@ export const listAdArchives = () => safe(() => supabase.from('mkt_jobs')
 export const listMetaMedia = () => safe(() => supabase.from('mkt_jobs')
   .select('id, status, result, error, created_at, finished_at').eq('kind', 'ads_sync').contains('payload', { meta_media: true })
   .order('created_at', { ascending: false }).limit(5))
+/** Podklady „rezervace a odkud přišly“ = úlohy measure s payload.sources_export (výsledek nese počty a odkaz ke stažení). */
+export const listSourceExports = () => safe(() => supabase.from('mkt_jobs')
+  .select('id, status, result, error, created_at, finished_at').eq('kind', 'measure').contains('payload', { sources_export: true })
+  .order('created_at', { ascending: false }).limit(5))
 export const monthCost = async () => {
   const d = new Date(); const from = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString()
   const r = await safe(() => supabase.from('mkt_jobs').select('kind, cost_czk').gte('created_at', from).gt('cost_czk', 0).limit(2000))
@@ -138,15 +142,43 @@ export const deleteRule = (id) => safe(() => supabase.from('mkt_ad_rules').delet
 export const listCampaignDays = (fromDay) => safe(() => supabase.from('mkt_ad_snapshots')
   .select('account_id, day, external_id, name, status, channel, budget_czk, impressions, clicks, cost_czk, conversions, conv_value_czk, meta')
   .eq('level', 'campaign').gte('day', fromDay).order('day', { ascending: false }).limit(5000))
+// Útrata kampaní v období (jen dny s útratou). Server vrací nejvýš 1000 řádků na dotaz, proto po stránkách.
+export async function campaignSpend(from, to) {
+  const rows = []
+  for (let i = 0; i < 20; i++) {
+    const r = await safe(() => supabase.from('mkt_ad_snapshots').select('account_id, external_id, name, cost_czk, day')
+      .eq('level', 'campaign').gt('cost_czk', 0).gte('day', from).lte('day', to).order('id').range(i * 1000, i * 1000 + 999))
+    if (!r.ok) return r
+    rows.push(...(r.data || []))
+    if ((r.data || []).length < 1000) break
+  }
+  return { ok: true, data: rows }
+}
 
 // ── Měření ───────────────────────────────────────────────────────────────────
 // Kliky z reklam připojené k rezervacím (hlášení zaplacených rezervací Googlu); bez SQL vrací missing → karta se neukáže
-export const listAdClicks = () => safe(() => supabase.from('mkt_ad_clicks').select('status').limit(5000))
+export const listAdClicks = () => safe(() => supabase.from('mkt_ad_clicks').select('status').in('click_kind', ['gclid', 'gbraid', 'wbraid']).limit(5000))
+// Hlášení zaplacených rezervací Facebooku: kliky z Facebooku / Instagramu, zkouška měřicího kódu (jen čte) a kontrola,
+// že zásady ochrany osobních údajů předání Metě popisují (bez toho vypínač nejde zapnout)
+export const listMetaClicks = () => safe(() => supabase.from('mkt_ad_clicks').select('status').eq('click_kind', 'fbclid').limit(5000))
+export const metaPixelCheck = () => edge('mkt-admin', { action: 'meta_conv', part: 'pixel' })
+export const gdprMentionsMeta = () => safe(() => supabase.from('document_templates').select('id', { count: 'exact', head: true }).eq('type', 'gdpr').ilike('content_html', '%z reklamy na Facebooku nebo Instagramu%'))
 // Nové kampaně (návrh ze souboru → založení pozastavené → spuštění) a přehled původu rezervací bez cookies
 export const listBuilds = () => safe(() => supabase.from('mkt_ad_builds').select('*').neq('status', 'rejected').order('created_at'))
 export const importBuilds = (items) => rpc('ad_build_import', 'mkt_ad_build_import', { p_items: items })
 export const decideBuild = (id, verdict) => rpc('ad_build_decide', 'mkt_ad_build_decide', { p_id: id, p_verdict: verdict })
 export const launchBuild = (id) => rpc('ad_build_launch', 'mkt_ad_build_launch', { p_id: id })
 export const sourcesSummary = (from, to) => safe(() => supabase.rpc('mkt_sources_summary', { p_from: from, p_to: to }))
+// Rezervace a útrata po bannerech (reklamách); bez SQL 20270101a vrací missing → karta se neukáže a návrhy pro Facebook nejdou nahrát
+export const sourcesAds = (from, to) => safe(() => supabase.rpc('mkt_sources_ads', { p_from: from, p_to: to }))
+/** Obrázek reklamy z návrhu kampaně do úložiště „marketing“ (ads/<otisk obsahu>) — stejný obsah = stejná adresa. */
+export async function uploadAdImage(path, blob) {
+  try {
+    const { error } = await supabase.storage.from('marketing').upload(path, blob, { contentType: blob.type, upsert: false })
+    if (error && !/exist|duplicate|409/i.test(`${error.message} ${error.statusCode || ''} ${error.error || ''}`)) return { ok: false, code: error.message }
+    return { ok: true, data: path }   // „už existuje“ = tentýž obrázek už nahraný
+  } catch (e) { return { ok: false, lost: true, code: e?.message || 'network' } }
+}
+export const heardFromSummary = (from, to) => safe(() => supabase.rpc('heard_from_summary', { p_from: from, p_to: to }))
 export const listFacts = (fromDay) => safe(() => supabase.from('mkt_daily_facts').select('*').gte('day', fromDay).order('day'))
 export const listWeather = (fromDay) => safe(() => supabase.from('mkt_weather_daily').select('*').gte('day', fromDay).order('day'))

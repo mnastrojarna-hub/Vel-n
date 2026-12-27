@@ -99,10 +99,11 @@ export async function metaMedia(job, settings, deps = {}) {
   const rows = VIEWS.reduce((a, [v]) => a + st[v].length, 0)
   const counts = { pages: got.pages.length, posts: got.posts.length, post_images: count.posts, ig_posts: got.igPosts.length, ig_images: count.instagram,
     ad_accounts: got.accounts.length, campaigns: st.campaigns.length, adsets: st.adsets.length, ads: st.ads.length, stat_rows: rows,
-    ad_images: got.adImages.length, creatives: got.creatives.length, ad_files: count.ads }
+    ad_images: got.adImages.length, creatives: got.creatives.length, ad_files: count.ads,
+    pixels: (st.adspixels || []).length, custom_conversions: (st.customconversions || []).length, audiences: (st.customaudiences || []).length }
   const text = `stránek ${counts.pages}, příspěvků ${counts.posts} (obrázků ${counts.post_images}), příspěvků Instagramu ${counts.ig_posts} (obrázků ${counts.ig_images}), `
     + `reklamních účtů ${counts.ad_accounts}, kampaní ${counts.campaigns}, sestav ${counts.adsets}, reklam ${counts.ads}, řádků výkonu ${counts.stat_rows}, `
-    + `obrázků reklam ${counts.ad_images}, textů reklam ${counts.creatives} (staženo obrázků ${counts.ad_files})`
+    + `obrázků reklam ${counts.ad_images}, textů reklam ${counts.creatives} (staženo obrázků ${counts.ad_files}), měřicích kódů ${counts.pixels}, vlastních konverzí ${counts.custom_conversions}, okruhů lidí ${counts.audiences}`
   console.log(`Facebook — ${text}${got.notes.length ? `; poznámek ${got.notes.length}: ${got.notes.map((n) => hide(n)).join(' | ')}` : ''}`)   // jen počty a obecné důvody
   return { result: { note: `Záloha Facebooku a Instagramu: ${text}.`, meta_media: { at, ...counts, files, notes: got.notes } } }
 }

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { budgetUse, sumOwn, latestTerms, weekdayUse } from '../src/ads/runFacts.js'
-import { campaignFacts } from '../src/ads/run.js'
+import { campaignFacts, startsLater } from '../src/ads/run.js'
 
 const day = (d, cost, lost, share) => ({ day: d, cost_czk: cost, meta: lost == null ? {} : { is: { lost_budget: lost, share } } })
 
@@ -59,4 +59,14 @@ test('healthText: do protokolu jdou jen počty a obecné kódy stavu', async () 
   assert.equal(t, 'zapnutých kampaní 3, z toho se smí zobrazovat 2, omezených 1, jiný stav 0 (budget_constrained 1×); se zobrazením dnes 1, včera 2')
   assert.ok(!/Tajný|987/.test(t))
   assert.equal(healthText(null, rows, '2027-03-30'), '')
+})
+
+test('pravidelné vyhodnocení začíná až od zadaného data; ruční spuštění běží vždy', () => {
+  const ads = { run_from: '2027-03-20' }, cron = { payload: { trigger: 'cron' } }
+  assert.equal(startsLater(ads, cron, '2027-03-19'), '2027-03-20')
+  assert.equal(startsLater(ads, cron, '2027-03-20'), null)
+  assert.equal(startsLater(ads, cron, '2027-04-01'), null)
+  assert.equal(startsLater(ads, { payload: {} }, '2027-01-05'), null)   // ruční „Vyhodnotit teď“
+  assert.equal(startsLater({}, cron, '2027-01-05'), null)               // bez data = hned
+  assert.equal(startsLater({ run_from: 'brzy' }, cron, '2027-01-05'), null)
 })

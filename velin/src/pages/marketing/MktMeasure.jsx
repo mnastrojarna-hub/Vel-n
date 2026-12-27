@@ -4,8 +4,13 @@ import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { listFacts, listWeather, enqueue, kickWorker } from './mktApi'
 import { Spinner, Notice, H, Muted, errText, czk, num, dayShort, daysAgo } from './mktUi'
+import { Fold, Group } from './mktFold'
 import MktConversions from './MktConversions'
+import MktMetaConversions from './MktMetaConversions'
 import MktSources from './MktSources'
+import MktSourcesAds from './MktSourcesAds'
+import MktSourcesExport from './MktSourcesExport'
+import MktHeardFrom from './MktHeardFrom'
 
 // Měření: skutečné zaplacené rezervace proti očekávání (stejné dny v týdnu + loňská sezóna), návštěvnost podle
 // zdroje, útrata za reklamu a počasí. Data počítá pracovník jednou denně (mkt_daily_facts).
@@ -39,7 +44,6 @@ export default function MktMeasure({ ctx }) {
   const [rows, setRows] = useState(null)
   const [weather, setWeather] = useState(new Map())
   const [msg, setMsg] = useState(null)
-  const [table, setTable] = useState(false)
   useEffect(() => {
     let alive = true
     Promise.all([listFacts(daysAgo(days)), listWeather(daysAgo(days))]).then(([f, w]) => {
@@ -60,6 +64,7 @@ export default function MktMeasure({ ctx }) {
   const src = {}
   rows.forEach(r => Object.entries(r.visits_by || {}).forEach(([k, v]) => { src[k] = (src[k] || 0) + Number(v) }))
   const srcTotal = Object.values(src).reduce((a, b) => a + b, 0)
+  const topSrc = Object.entries(src).sort((a, b) => b[1] - a[1])[0]?.[0]
 
   async function compute() {
     setMsg(null)
@@ -69,14 +74,12 @@ export default function MktMeasure({ ctx }) {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4">
+    <div className="grid grid-cols-1 gap-3">
       <div className="flex gap-1.5 flex-wrap items-center">
         {RANGES.map(([n, l]) => <button key={n} onClick={() => setDays(n)} className="rounded-btn text-xs font-extrabold uppercase tracking-wide cursor-pointer" style={{ padding: '6px 12px', border: 'none', background: days === n ? '#1a2e22' : '#f1faf7', color: days === n ? '#fff' : '#1a2e22' }}>{l}</button>)}
         <Button small onClick={compute} disabled={!ctx.masterOn}>Přepočítat</Button>
       </div>
       {msg && <Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice>}
-      <MktConversions ctx={ctx} />
-      <MktSources ctx={ctx} />
       {!rows.length ? <Card><Muted>Zatím nejsou spočítaná žádná data. Po zapnutí Marketingu se počítají každý den sama.</Muted></Card> : (
         <>
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
@@ -104,9 +107,13 @@ export default function MktMeasure({ ctx }) {
             </ResponsiveContainer>
             <Muted>Očekávání vychází ze stejných dnů v týdnu za posledních 8 týdnů a z loňské sezóny. Když skutečnost dlouhodobě leží nad rozmezím, něco funguje — i když to reklamní systém nezměřil.</Muted>
           </Card>
+          <Group all>Podrobnosti</Group>
+          <MktSources ctx={ctx} />
+          <MktSourcesAds ctx={ctx} />
+          <MktHeardFrom ctx={ctx} />
+          <MktSourcesExport ctx={ctx} />
           {cost > 0 && (
-            <Card>
-              <H>Útrata za reklamu za den (Kč)</H>
+            <Fold id="measure.cost" title="Útrata za reklamu za den" summary={`celkem ${czk(cost)} za zvolené období`}>
               <ResponsiveContainer width="100%" height={160}>
                 <BarChart data={rows} margin={{ top: 5, right: 8, bottom: 0, left: -8 }}>
                   <CartesianGrid vertical={false} stroke="#eef5f1" />
@@ -116,11 +123,10 @@ export default function MktMeasure({ ctx }) {
                   <Bar dataKey="ad_cost_czk" fill={GREEN} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
-            </Card>
+            </Fold>
           )}
           {srcTotal > 0 && (
-            <Card>
-              <H>Odkud přišli návštěvníci webu</H>
+            <Fold id="measure.visits" title="Odkud přišli návštěvníci webu" summary={`${num(srcTotal)} návštěv · nejvíc ${SRC[topSrc] || topSrc}`}>
               {Object.entries(src).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
                 <div key={k} className="flex items-center gap-3 py-1 text-sm">
                   <div style={{ width: 120 }}>{SRC[k] || k}</div>
@@ -128,19 +134,20 @@ export default function MktMeasure({ ctx }) {
                   <div style={{ width: 110, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{num(v)} ({num((v / srcTotal) * 100)} %)</div>
                 </div>
               ))}
-            </Card>
+            </Fold>
           )}
-          <Card>
-            <button onClick={() => setTable(x => !x)} className="text-sm font-extrabold underline cursor-pointer" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18' }}>{table ? 'Skrýt tabulku' : 'Zobrazit jako tabulku'}</button>
-            {table && (
-              <div className="overflow-x-auto mt-3"><table className="w-full text-xs" style={{ borderCollapse: 'collapse', minWidth: 560, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+          <Fold id="measure.days" title="Jednotlivé dny" summary={`${rows.length} dní · tabulka den po dni`}>
+            <div className="overflow-x-auto"><table className="w-full text-xs" style={{ borderCollapse: 'collapse', minWidth: 560, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                 <thead><tr style={{ color: '#6b7280' }}><th style={{ textAlign: 'left', padding: 5 }}>Den</th><th>Zaplacené</th><th>Očekáváno</th><th>Tržba</th><th>Noví</th><th>Návštěvníci</th><th>Reklama</th><th>Max. teplota</th></tr></thead>
                 <tbody>{[...rows].reverse().map(r => <tr key={r.day} style={{ borderTop: '1px solid #eef5f1' }}><td style={{ textAlign: 'left', padding: 5 }}>{dayShort(r.day)}</td><td>{r.bookings_paid}</td><td>{r.expected == null ? '—' : num(r.expected, 1)}</td><td>{czk(r.revenue_czk)}</td><td>{r.new_customers}</td><td>{num(r.visits)}</td><td>{czk(r.ad_cost_czk)}</td><td>{weather.get(r.day)?.tmax != null ? `${num(weather.get(r.day).tmax)} °C` : '—'}</td></tr>)}</tbody>
-              </table></div>
-            )}
-          </Card>
+            </table></div>
+          </Fold>
         </>
       )}
+      {!rows.length && <><MktSources ctx={ctx} /><MktSourcesAds ctx={ctx} /><MktHeardFrom ctx={ctx} /><MktSourcesExport ctx={ctx} /></>}
+      <Group all={!rows.length}>Nastavení měření</Group>
+      <MktConversions ctx={ctx} />
+      <MktMetaConversions ctx={ctx} />
     </div>
   )
 }

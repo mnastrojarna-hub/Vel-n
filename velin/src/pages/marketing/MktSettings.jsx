@@ -3,6 +3,7 @@ import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { saveSetting, adminStatus, adminTest, kickWorker, listJobs } from './mktApi'
 import { Notice, Pill, H, Muted, Toggle, JOB_KIND, JOB_STATUS, errText, czk, dt } from './mktUi'
+import { Fold, Group } from './mktFold'
 import MktStudioForm from './MktStudioForm'
 import MktAdsForm from './MktAdsForm'
 import MktGoogleAdsLogin from './MktGoogleAdsLogin'
@@ -25,6 +26,13 @@ const Row = ({ ok, name, label }) => (
   </div>
 )
 
+// Shrnutí seznamu přístupů do hlavičky bloku: kolik je uložených a jestli něco chybí.
+const tally = (list) => {
+  if (list.some(v => v == null)) return { summary: 'Stav zatím není zjištěný' }
+  const ok = list.filter(Boolean).length, miss = list.length - ok
+  return { summary: `uložených ${ok} z ${list.length}`, badge: miss ? { label: `chybí ${miss}` } : { label: 'vše uloženo', bg: '#dcfce7', color: '#166534' } }
+}
+
 export default function MktSettings({ ctx }) {
   const [st, setSt] = useState(null)
   const [stErr, setStErr] = useState(null)
@@ -39,6 +47,7 @@ export default function MktSettings({ ctx }) {
   useEffect(() => { refresh() }, [refresh, ctx.tick])
 
   const sec = st?.worker?.secrets
+  const failed = jobs.filter(j => j.status === 'failed').length
   // Google Ads: stačí servisní účet, nebo trojice OAuth
   const has = (n) => (!sec ? null : n === 'GOOGLE_ADS_SA_JSON' ? !!(sec[n] || (sec.GOOGLE_ADS_CLIENT_ID && sec.GOOGLE_ADS_CLIENT_SECRET && sec.GOOGLE_ADS_REFRESH_TOKEN)) : !!sec[n])
 
@@ -54,7 +63,7 @@ export default function MktSettings({ ctx }) {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4">
+    <div className="grid grid-cols-1 gap-3">
       {msg && <Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice>}
       <Card>
         <H>Hlavní vypínač</H>
@@ -62,29 +71,31 @@ export default function MktSettings({ ctx }) {
         <div className="mt-1"><Muted>{ctx.superadmin ? 'Vypnutí okamžitě zastaví zveřejňování, výrobu videí i práci s kampaněmi. Rozběhnutá výroba jednoho videa se dokončí.' : 'Přepnout ho může jen majitel (superadmin).'}</Muted></div>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <H>Přístupy v Supabase</H>
+      <Group all>Přístupy a klíče</Group>
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 items-start">
+        <Fold id="set.edge" title="Přístupy v Supabase" {...tally(EDGE.map(([n]) => (st?.edge ? !!st.edge[n] : null)))}>
           <Muted>Zadávají se v Supabase → Edge Functions → Secrets.</Muted>
           {stErr && <div className="mt-2"><Notice tone="bad">Stav přístupů se nepodařilo zjistit — {stErr}</Notice></div>}
           <div className="mt-2">{EDGE.map(([n, l]) => <Row key={n} name={n} label={l} ok={st?.edge ? !!st.edge[n] : null} />)}</div>
           <div className="mt-3"><Button small disabled={busy || !st?.edge?.MKT_GITHUB_TOKEN} onClick={() => run(async () => { const r = await adminTest('github'); return r.ok && r.data.ok === false ? { ok: false, code: r.data.lines?.[0] } : r }, d => d.lines?.[0] || 'V pořádku.')}>Vyzkoušet GitHub</Button></div>
-        </Card>
-        <Card>
-          <H>Přístupy na GitHubu</H>
+        </Fold>
+        <Fold id="set.worker" title="Přístupy na GitHubu" {...tally(WORKER.map(([n]) => has(n)))}>
           <Muted>Zadávají se v GitHub → repozitář → Settings → Secrets and variables → Actions. Bez přístupu MKT_GITHUB_TOKEN se pracovník spouští jen podle plánu GitHubu; ručně ho spustíte v GitHub → Actions → „Marketing — pracovník“ → Run workflow. Stav se zjistí při jeho běhu{st?.worker?.at ? ` (naposledy ${dt(st.worker.at)})` : ' — zatím neběžel'}.</Muted>
           <div className="mt-2">{WORKER.map(([n, l]) => <Row key={n} name={n} label={l} ok={has(n)} />)}</div>
           <div className="mt-3"><Button small disabled={busy || !st?.edge?.MKT_GITHUB_TOKEN} onClick={() => run(() => kickWorker(true), () => 'Pracovník zjišťuje přístupy — do minuty klepněte na Obnovit stav.')}>Zjistit přístupy</Button>{' '}
             <Button small disabled={busy} onClick={refresh}>Obnovit stav</Button></div>
-        </Card>
+        </Fold>
       </div>
 
       {ctx.superadmin && <MktGoogleAdsLogin saved={has('GOOGLE_ADS_SA_JSON') === true} />}
+
+      <Group>Jak má marketing pracovat</Group>
       <MktStudioForm ctx={ctx} />
       <MktAdsForm ctx={ctx} />
 
-      <Card>
-        <H>Poslední práce</H>
+      <Group>Provoz</Group>
+      <Fold id="set.jobs" title="Poslední práce" summary={jobs.length ? `${JOB_KIND[jobs[0].kind] || jobs[0].kind} · ${dt(jobs[0].finished_at || jobs[0].started_at || jobs[0].created_at)}` : 'Zatím nic neběželo'}
+        badge={failed ? { label: `${failed}× chyba`, bg: '#fee2e2', color: '#b91c1c' } : null}>
         {!jobs.length && <Muted>Zatím nic neběželo.</Muted>}
         {jobs.map(j => (
           <div key={j.id} className="flex items-start justify-between gap-3 py-1.5 text-sm" style={{ borderBottom: '1px solid #eef5f1' }}>
@@ -93,7 +104,7 @@ export default function MktSettings({ ctx }) {
             <Pill s={JOB_STATUS[j.status] || JOB_STATUS.queued} />
           </div>
         ))}
-      </Card>
+      </Fold>
     </div>
   )
 }

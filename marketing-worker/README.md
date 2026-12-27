@@ -33,6 +33,8 @@ Místo servisního účtu jde Google Ads připojit trojicí `GOOGLE_ADS_CLIENT_I
 
 **Záloha podkladů z Facebooku a Instagramu** (`src/ads/metaMedia.js`, `metaAsk.js`, `metaStats.js`; jen čte): úloha `ads_sync` s `payload.meta_media = true` — Velín → Marketing → Kampaně → „Stáhnout bannery a příspěvky z Facebooku“, nebo ručně `redo` = `fb`. Token Meta zná jen server: edge `mkt-admin`, akce `meta_media` (`media.ts`, `mediaStats.ts`, `mediaLib.ts`; jen pro server) vrací po stránkách řádky a adresy obrázků — příspěvky stránky s ohlasem (`published_posts`), příspěvky Instagramu s ohlasem (`media`, `insights`), obrázky a texty reklam (`adimages`, `adcreatives`) a přehled všech reklamních účtů přiřazených tokenu: kampaně, sestavy, reklamy a výkon za celou dobu, kterou Facebook drží (nejvýš 37 měsíců) — po měsících, po reklamách, po krajích, podle věku a pohlaví a podle umístění. Co Facebook v plné podobě nevydá (dosah za dlouhé období, smazané reklamy), čte se v užší podobě a balík to má v poznámce. Pracovník obrázky stáhne a s tabulkami uloží tři balíky do neveřejného úložiště `marketing-private` (`facebook/…`): „Příspěvky“ (`prispevky.csv`), „Instagram“ (`instagram.csv`) a „Reklamy“ (`reklamy_obrazky.csv`, `reklamy_texty.csv`, `ucty.csv`, `kampane.csv`, `sestavy.csv`, `reklamy.csv`, `vykon_mesice.csv`, `vykon_reklamy.csv`, `vykon_kraje.csv`, `vykon_vek_pohlavi.csv`, `vykon_umisteni.csv`); odkazy ukáže Velín. Do protokolu běhu jdou jen počty.
 
+Podklad k rozboru reklamy „rezervace a odkud přišly“ (Velín → Marketing → Měření → „Připravit podklad“, ručně `redo` = `rez`): pracovník projde rezervace od začátku roku, ke každé webové zpětně dohledá návštěvu, která ji přivedla (záznam návštěv bez cookies), a uloží tabulky do neveřejného úložiště. Jen čte; v tabulkách není číslo rezervace ani údaj o zákazníkovi, do protokolu jdou jen počty.
+
 ### B) Supabase → Edge Functions → Secrets
 | Secret | K čemu | Kde ho vzít |
 |---|---|---|
@@ -72,6 +74,44 @@ Tvar jedné kampaně: `name`, `type: "search"`, `daily_budget_czk`, `cpc_cap_czk
 `callouts: […]`, `groups: [{ name, keywords: [{ text, match }], ads: [{ headlines, descriptions, path1, path2 }] }]`,
 volitelně `area` a `note` (jen popis pro Velín). Zkouška nanečisto na obecném vzorku: workflow `redo` = `build`
 (vypíše i čísla krajů).
+
+## Facebook a Instagram ve správci kampaní (od 2026-12-28, SQL `20270101a`)
+
+Přepínač Velín → Nastavení → Správce kampaní → „Facebook a Instagram — zapojit do správce kampaní“
+(`mkt_settings.ads.meta_ads.enabled`, výchozí vypnuto) zařadí kampaně na Facebooku do stejného pravidelného
+vyhodnocení jako Google Ads (úloha `ads_run`, stejné dny a hodiny): kde útrata přináší zaplacené rezervace
+(vlastní měření `own_28d`), navrhne se přidat, kde ne, ubrat. Vlastní měsíční strop Facebooku
+(`ads.meta_ads.monthly_cap_czk`; 150 000 Kč je cíl pro sedm poboček, pro dvě pobočky 43 000 Kč — nová pobočka =
+nová kampaň s okruhem 80 km a strop + asi 21 500 Kč) hlídá `guard.js` NAVÍC k celkovým stropům; vylučující
+slova Facebook nemá a kampaň bez rozpočtu na úrovni kampaně automat nespouští. Pravidelné vyhodnocení (Google Ads
+i Facebook) začíná až od data `ads.run_from` (Velín → Nastavení → Správce kampaní, výchozí 2027-03-20); ruční
+„Vyhodnotit teď“ běží kdykoli. **Postupný náběh rozpočtu** (`ads.ramp`, `src/ads/ramp.js`, `rampRun.js`): kampaň založená
+z Velínu (Google i Facebook) vznikne s dnešním procentem plánovaného denního rozpočtu (výchozí kalendář: do 26. 3. 2027
+10 %, od 27. 3. 20 %, od 1. 4. 50 %, od 1. 5. 100 %) a denní úloha `measure` jí rozpočet zvedá běžným návrhem změny —
+jen při povoleném zápisu, vždy přes pojistky (krok nejvýš `max_change_pct`, stropy útraty). Dokud neplatí 100 %,
+pojistka nepustí rozpočet nad plán × dnešní procento; snížení od správce kampaní zůstává zachované. Zápis jde přes edge
+`mkt-admin` (akce `meta_ads`, soubor `ads.ts`) — token Meta zná jen server a ostrý zápis server pustí jen se
+zapnutým zápisem, režimem jiným než „shadow“ a zapnutým Facebookem. Klient pracovníka: `src/ads/metaAds.js`.
+
+**Nová kampaň na Facebooku** vzniká stejně jako u Google Ads z návrhu ve Velínu („Nové kampaně“), jen soubor
+nese i obrázky: `{ "campaigns": [ … ], "images": { "klíč": "<obrázek v base64>" } }`. Velín obrázky uloží do
+úložiště `marketing` (`ads/<otisk obsahu>.jpg`) a do návrhu zapíše adresu. Tvar kampaně: `platform: "meta_ads"`,
+`name`, `daily_budget_czk`, `goal` (`purchase` = zaplacená rezervace, výchozí / `link_clicks`), `final_url`
+(jen úvodní stránka), volitelně `account` (`act_…`, když má token víc účtů v korunách), `area`, `note`,
+`adsets: [{ name, geo: { lat, lng, km ≤ 80 }, age: [od, do], gender: men | women | all,
+audiences: { include: [čísla okruhů lidí], exclude: […] } }]`, `ads: [{ name (malá písmena, číslice,
+pomlčky — podle něj se měří banner), text, headline, description, cta, image_feed, image_story }]`.
+Pracovník (`src/ads/metaBuild.js`, pojistky `metaBuildSpec.js`, testy `test/metaBuild.test.js`) založí kampaň
+**vždy pozastavenou** s denním rozpočtem na úrovni kampaně; v každé sestavě (jeden okruh — víc okruhů v jedné
+Facebook odmítá) jsou všechny reklamy. Vždy: jen Česko (sousední země vyloučené), věk a pohlaví napevno
+(`advantage_audience = 0`), výpis + příběhy + krátká videa s vlastním obrázkem pro výpis a pro příběhy,
+odkaz `utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.name}}`. Když krok
+po založení kampaně selže, rozdělaná kampaň se smaže (vše, nebo nic). Zkouška nanečisto: workflow `redo` =
+`fb:build` (přístup, měřicí kód, stránka, Instagram, ověření kampaně — nic nezakládá, do protokolu jen ano / ne).
+
+**Měření po bannerech:** web ukládá k návštěvě i `utm_content` (název reklamy), `mkt_attach_visit` ho zapíše
+k rezervaci a pracovník stahuje útratu i po reklamách (`mkt_ad_snapshots` úroveň `ad`, edge pohled `ad_day`).
+Velín → Měření → „Který banner přivedl rezervace“ (RPC `mkt_sources_ads`).
 
 ## Odkud přišly rezervace (bez cookies)
 

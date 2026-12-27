@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
-import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { listRules, addRule, setRuleActive, deleteRule } from './mktApi'
-import { Notice, H, Muted, Toggle, Dictate, errText } from './mktUi'
+import { Notice, Muted, Toggle, Dictate, errText } from './mktUi'
+import { Fold, plural } from './mktFold'
 
 // Trvalá pravidla pro správce kampaní (např. „značkovou kampaň nikdy nepozastavovat“) — dostane je při každém vyhodnocení.
 export default function MktRules() {
@@ -13,8 +13,7 @@ export default function MktRules() {
   useEffect(() => { load() }, [])
   async function run(fn) { setErr(null); const r = await fn(); if (!r.ok) setErr(errText(r)); load(); return r.ok }
   return (
-    <Card>
-      <H>Pravidla pro správce</H>
+    <Fold id="ads.rules" title="Pravidla pro správce" summary={rows ? `${plural(rows.length, ['pravidlo', 'pravidla', 'pravidel'])}, zapnutých ${rows.filter(r => r.active).length}` : null}>
       <Muted>Co má správce vždy dodržet. Dostane je při každém vyhodnocení.</Muted>
       {err && <div className="mt-2"><Notice tone="bad">{err}</Notice></div>}
       {(rows || []).map(r => (
@@ -25,6 +24,6 @@ export default function MktRules() {
       ))}
       <div className="mt-3"><Dictate rows={2} value={text} onChange={setText} placeholder="Např. Kampaň na značku nikdy nepozastavovat." /></div>
       <div className="mt-2"><Button small green disabled={!text.trim()} onClick={async () => { if (await run(() => addRule(text.trim()))) setText('') }}>Přidat pravidlo</Button></div>
-    </Card>
+    </Fold>
   )
 }

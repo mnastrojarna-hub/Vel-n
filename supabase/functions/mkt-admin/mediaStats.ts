@@ -2,7 +2,11 @@
 // Přehled reklam Meta a Instagramu pro zálohu (jen čtení) — volá se z media.ts, tedy jen ze serveru:
 //   campaigns | adsets | ads (id = act_…)      kampaně, sestavy a reklamy včetně archivovaných
 //   insights (id = act_…, body.view)           výkon za celou dostupnou dobu: month (kampaň × měsíc), ad (reklama),
-//                                              region, agegender, placement (kampaň × kraj / věk a pohlaví / umístění)
+//                                              region, agegender, placement (kampaň × kraj / věk a pohlaví / umístění),
+//                                              day (kampaň × den; body.from / body.to = období RRRR-MM-DD),
+//                                              ad_day (reklama × den — útrata po bannerech)
+//   customconversions | adspixels | customaudiences (id = act_…)   měření: vlastní konverze, měřicí kódy webu, okruhy lidí
+//   pixel_stats (id = měřicí kód)               které události web měřicímu kódu poslal (Facebook drží jen poslední týdny)
 //   ig (id = stránka)                          účet Instagramu připojený ke stránce
 //   ig_media (id = účet Instagramu)            příspěvky Instagramu
 //   ig_insights (body.ids)                     ohlas příspěvků Instagramu (dosah, uložení, sdílení, zhlédnutí)
@@ -11,7 +15,7 @@
 import { type Row, type Settings } from '../_shared/mkt/core.ts'
 import { firstOk, get, list, page, row, str, uniq } from './mediaLib.ts'
 
-export const STAT_PARTS = new Set(['campaigns', 'adsets', 'ads', 'insights', 'ig', 'ig_media', 'ig_insights'])
+export const STAT_PARTS = new Set(['campaigns', 'adsets', 'ads', 'insights', 'ig', 'ig_media', 'ig_insights', 'customconversions', 'adspixels', 'customaudiences', 'pixel_stats'])
 const LONG = 60000   // výkon za celou dobu počítá Facebook déle
 
 const ST_CAMPAIGN = ['ACTIVE', 'PAUSED', 'ARCHIVED', 'IN_PROCESS', 'WITH_ISSUES']
@@ -25,6 +29,13 @@ const STRUCT: Record<string, { fields: string; st: string[]; limit: number }> = 
   ads: { st: ST_AD, limit: 100, fields: 'id,name,campaign_id,adset_id,status,effective_status,created_time,creative{id}' },
 }
 
+/** Měření účtu: co se měří a na koho se cílí připomínání. Když Facebook plnou podobu nevydá, čte se jen název. */
+const MEASURE: Record<string, string> = {
+  customconversions: 'id,name,custom_event_type,rule,pixel{id,name},creation_time,last_fired_time,is_archived',
+  adspixels: 'id,name,creation_time,last_fired_time,is_unavailable',
+  customaudiences: 'id,name,subtype,description,rule,retention_days,time_created',
+}
+
 const BASE = 'campaign_id,campaign_name,objective,spend,impressions,clicks,inline_link_clicks,actions,action_values,account_currency'
 const VIEWS: Record<string, { level: string; extra: string; q: string; reach: boolean }> = {
   month: { level: 'campaign', extra: '', q: '&time_increment=monthly', reach: true },
@@ -32,6 +43,8 @@ const VIEWS: Record<string, { level: string; extra: string; q: string; reach: bo
   region: { level: 'campaign', extra: '', q: '&breakdowns=region', reach: false },
   agegender: { level: 'campaign', extra: '', q: '&breakdowns=age,gender', reach: false },
   placement: { level: 'campaign', extra: '', q: '&breakdowns=publisher_platform,platform_position', reach: false },
+  day: { level: 'campaign', extra: '', q: '&time_increment=1', reach: false },
+  ad_day: { level: 'ad', extra: ',ad_id,ad_name', q: '&time_increment=1', reach: false },
 }
 /** Bez tohoto filtru výkon vynechá smazané a archivované reklamy. */
 const adsIn = (st: string[]) => `&filtering=${json([{ field: 'ad.effective_status', operator: 'IN', value: st }])}`
@@ -81,10 +94,23 @@ export async function metaStats(s: Settings, token: string, part: string, id: st
     const { r, variant } = await firstOk(s, [`${q}&effective_status=${json(c.st)}`, q], token, after, from)
     return page(r, list(r.data.data), { variant })
   }
+  if (MEASURE[part]) {
+    const q = `${id}/${part}?limit=100&fields=`
+    const { r, variant } = await firstOk(s, [q + MEASURE[part], `${q}id,name`], token, after, from)
+    return page(r, list(r.data.data), { variant })
+  }
+  if (part === 'pixel_stats') {
+    if (!/^\d{5,30}$/.test(id)) return { success: false, error: 'missing_id' }
+    const q = `${id}/stats?aggregation=event&limit=1000`, start = Math.floor(Date.now() / 1000) - 89 * 86400
+    const { r, variant } = await firstOk(s, [`${q}&start_time=${start}`, q], token, after, from)
+    return page(r, list(r.data.data), { variant })
+  }
   if (part === 'insights') {
     const v = VIEWS[str(body.view)]
     if (!v) return { success: false, error: 'unknown_view' }
-    const q = (fields: string, filter: string) => `${id}/insights?level=${v.level}&date_preset=maximum&limit=100${v.q}${filter}&fields=${fields}`
+    const iso = (x: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(str(x)) ? str(x) : '')
+    const span = iso(body.from) && iso(body.to) ? `time_range=${json({ since: iso(body.from), until: iso(body.to) })}` : 'date_preset=maximum'
+    const q = (fields: string, filter: string) => `${id}/insights?level=${v.level}&${span}&limit=100${v.q}${filter}&fields=${fields}`
     const f = BASE + v.extra, paths = [...(v.reach ? [q(`${f},reach`, ALL_ADS)] : []), q(f, ALL_ADS), q(f, KEPT_ADS), q(f, '')]
     const { r, variant } = await firstOk(s, paths, token, after, from, LONG)
     const left = paths.length - 1 - variant   // 0 = jen běžící a pozastavené, 1 = i archivované, jinak vše
