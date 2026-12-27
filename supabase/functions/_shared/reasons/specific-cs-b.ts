@@ -1,6 +1,6 @@
 // ===== _shared/reasons/specific-cs-b.ts — česká věta pro zákazníka ke konkrétnímu kódu (přesnější než rodina) =====
 // Zástupné znaky {plan_name} apod. doplní explain() z parametrů odpovědi; bez nich platí text rodiny.
-export const SPEC_CS_B: Record<string, string> = {
+export const SPEC_CS_B = {
   'not_cancelled': 'Rezervace není zrušená.',
   'not_found': 'Záznam se nepodařilo najít.',
   'not_in_conflict': 'Rezervace není v rozporu s předplatným, není co řešit.',
@@ -58,5 +58,5 @@ export const SPEC_CS_B: Record<string, string> = {
   'upgrade_amount_mismatch': 'Částka doplatku za vyšší tarif se mezitím změnila. Načtěte prosím nabídku znovu.',
   'voucher_unavailable': 'Poukaz už nelze použít.',
   'withdrawal_expired': 'Lhůta 14 dní pro odstoupení od smlouvy už uplynula.',
-  'wrong_status': 'Tuto akci teď nelze provést — rezervace je ve stavu „{status}“ (platba: {payment_status}).',
-}
+  'wrong_status': 'Tuto akci teď nelze provést — rezervace je ve stavu „{status}“ (platba: {payment_status}).'
+};
