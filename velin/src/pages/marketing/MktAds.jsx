@@ -62,7 +62,7 @@ export default function MktAds({ ctx }) {
     return () => { alive = false }
   }, [ctx.tick, again])
   if (!d) return <Spinner />
-  const on = ['google_ads', 'sklik'].filter(p => ads[p]?.enabled)
+  const on = ['google_ads', 'sklik', 'meta_ads'].filter(p => ads[p]?.enabled)
   const run = openRun ? d.runs.find(r => r.id === openRun) : d.runs[0]
   const failing = d.accounts.some(a => a.last_error), live = d.camps.filter(c => c.status === 'enabled').length
   const sum = (k) => d.camps.reduce((a, c) => a + Number(c[k] || 0), 0)

@@ -10,6 +10,7 @@ import { googleAcc, normStatus, syncAll } from './sync.js'
 import * as google from './google.js'
 import { ensureAndRecord, ensureBrandExcluded } from './brandList.js'
 import { FAR_CITY_IDS } from './farCities.js'
+import { metaBuild } from './metaBuild.js'
 
 const now = () => new Date().toISOString()
 const HIDDEN = 'Založení kampaně se nepovedlo — důvod je ve Velínu (Marketing → Kampaně → Nové kampaně). V účtu se nic nezměnilo.'
@@ -33,6 +34,7 @@ export async function adsBuild(job, settings, writeAllowed) {
   const ads = settings.ads || {}
   const b = must(await sb.from('mkt_ad_builds').select('*').eq('id', job.payload?.build_id).single(), 'návrh kampaně')
   if (b.status !== 'approved') return { result: { skipped: `stav ${b.status}` } }
+  if (b.platform === 'meta_ads') return metaBuild(b, settings, writeAllowed)   // Facebook a Instagram
   writeAllowed(ads, 'google_ads')
   const save = async (patch) => must(await sb.from('mkt_ad_builds').update(patch).eq('id', b.id), 'zápis návrhu kampaně')
   must(await sb.from('mkt_ad_builds').update({ status: 'building' }).eq('id', b.id).eq('status', 'approved'), 'zamknutí návrhu kampaně')

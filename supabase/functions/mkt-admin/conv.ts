@@ -15,7 +15,7 @@ const SITE = 'https://www.motogo24.cz/'
 const digits = (v: unknown): string => (/^\d{5,30}$/.test(str(v)) ? str(v) : '')
 
 /** Měřicí kód webu: zadaný ve Velínu (ads.meta_conversions.pixel_id), jinak ten z reklamních účtů tokenu, který naposledy něco přijal. */
-async function findPixel(s: Settings, token: string): Promise<{ id: string; error: string }> {
+export async function findPixel(s: Settings, token: string): Promise<{ id: string; error: string }> {
   const fixed = digits(row((s.ads as Row).meta_conversions).pixel_id)
   if (fixed) return { id: fixed, error: '' }
   const accs = await get(s, 'me/adaccounts?limit=50&fields=account_id', token)

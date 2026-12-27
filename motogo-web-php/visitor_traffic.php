@@ -208,22 +208,34 @@ function visitorTrafficSend($path, $lang, $ua) {
         'utm_campaign'    => $utm('utm_campaign'),
     ];
 
-    $url = SUPABASE_URL . '/rest/v1/visitor_log';
-    $ch = curl_init();
-    curl_setopt_array($ch, [
-        CURLOPT_URL => $url,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode($payload),
-        CURLOPT_HTTPHEADER => [
-            'apikey: ' . SUPABASE_ANON_KEY,
-            'Authorization: Bearer ' . SUPABASE_ANON_KEY,
-            'Content-Type: application/json',
-            'Prefer: return=minimal',
-        ],
-        CURLOPT_TIMEOUT => 3,
-        CURLOPT_CONNECTTIMEOUT => 2,
-    ]);
-    @curl_exec($ch);
-    @curl_close($ch);
+    // Označení reklamy (který banner) — jen když ho odkaz nese. Sloupec přibyl 2026-12-28 (SQL 20270101a);
+    // dokud v databázi není, zápis se zopakuje bez něj, aby se návštěva neztratila.
+    $content = $utm('utm_content');
+    $send = function ($row) {
+        $ch = curl_init();
+        curl_setopt_array($ch, [
+            CURLOPT_URL => SUPABASE_URL . '/rest/v1/visitor_log',
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode($row),
+            CURLOPT_HTTPHEADER => [
+                'apikey: ' . SUPABASE_ANON_KEY,
+                'Authorization: Bearer ' . SUPABASE_ANON_KEY,
+                'Content-Type: application/json',
+                'Prefer: return=minimal',
+            ],
+            CURLOPT_TIMEOUT => 3,
+            CURLOPT_CONNECTTIMEOUT => 2,
+        ]);
+        @curl_exec($ch);
+        $code = (int) @curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        @curl_close($ch);
+        return $code;
+    };
+    if ($content !== null && $content !== '') {
+        $code = $send($payload + ['utm_content' => $content]);
+        if ($code >= 400 && $code < 500) $send($payload);
+    } else {
+        $send($payload);
+    }
 }

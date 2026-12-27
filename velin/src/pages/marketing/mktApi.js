@@ -169,6 +169,16 @@ export const importBuilds = (items) => rpc('ad_build_import', 'mkt_ad_build_impo
 export const decideBuild = (id, verdict) => rpc('ad_build_decide', 'mkt_ad_build_decide', { p_id: id, p_verdict: verdict })
 export const launchBuild = (id) => rpc('ad_build_launch', 'mkt_ad_build_launch', { p_id: id })
 export const sourcesSummary = (from, to) => safe(() => supabase.rpc('mkt_sources_summary', { p_from: from, p_to: to }))
+// Rezervace a útrata po bannerech (reklamách); bez SQL 20270101a vrací missing → karta se neukáže a návrhy pro Facebook nejdou nahrát
+export const sourcesAds = (from, to) => safe(() => supabase.rpc('mkt_sources_ads', { p_from: from, p_to: to }))
+/** Obrázek reklamy z návrhu kampaně do úložiště „marketing“ (ads/<otisk obsahu>) — stejný obsah = stejná adresa. */
+export async function uploadAdImage(path, blob) {
+  try {
+    const { error } = await supabase.storage.from('marketing').upload(path, blob, { contentType: blob.type, upsert: false })
+    if (error && !/exist|duplicate|409/i.test(`${error.message} ${error.statusCode || ''} ${error.error || ''}`)) return { ok: false, code: error.message }
+    return { ok: true, data: path }   // „už existuje“ = tentýž obrázek už nahraný
+  } catch (e) { return { ok: false, lost: true, code: e?.message || 'network' } }
+}
 export const heardFromSummary = (from, to) => safe(() => supabase.rpc('heard_from_summary', { p_from: from, p_to: to }))
 export const listFacts = (fromDay) => safe(() => supabase.from('mkt_daily_facts').select('*').gte('day', fromDay).order('day'))
 export const listWeather = (fromDay) => safe(() => supabase.from('mkt_weather_daily').select('*').gte('day', fromDay).order('day'))

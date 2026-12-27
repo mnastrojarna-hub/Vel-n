@@ -3,7 +3,8 @@
 //   campaigns | adsets | ads (id = act_…)      kampaně, sestavy a reklamy včetně archivovaných
 //   insights (id = act_…, body.view)           výkon za celou dostupnou dobu: month (kampaň × měsíc), ad (reklama),
 //                                              region, agegender, placement (kampaň × kraj / věk a pohlaví / umístění),
-//                                              day (kampaň × den; body.from / body.to = období RRRR-MM-DD)
+//                                              day (kampaň × den; body.from / body.to = období RRRR-MM-DD),
+//                                              ad_day (reklama × den — útrata po bannerech)
 //   customconversions | adspixels | customaudiences (id = act_…)   měření: vlastní konverze, měřicí kódy webu, okruhy lidí
 //   pixel_stats (id = měřicí kód)               které události web měřicímu kódu poslal (Facebook drží jen poslední týdny)
 //   ig (id = stránka)                          účet Instagramu připojený ke stránce
@@ -43,6 +44,7 @@ const VIEWS: Record<string, { level: string; extra: string; q: string; reach: bo
   agegender: { level: 'campaign', extra: '', q: '&breakdowns=age,gender', reach: false },
   placement: { level: 'campaign', extra: '', q: '&breakdowns=publisher_platform,platform_position', reach: false },
   day: { level: 'campaign', extra: '', q: '&time_increment=1', reach: false },
+  ad_day: { level: 'ad', extra: ',ad_id,ad_name', q: '&time_increment=1', reach: false },
 }
 /** Bez tohoto filtru výkon vynechá smazané a archivované reklamy. */
 const adsIn = (st: string[]) => `&filtering=${json([{ field: 'ad.effective_status', operator: 'IN', value: st }])}`

@@ -1,7 +1,8 @@
 // Denní útrata kampaní na Facebooku a Instagramu → mkt_ad_snapshots (platforma meta_ads). Jen čte.
 // Token Meta zná jen server (edge mkt-admin, akce meta_media); sem chodí jen řádky. Zapíná se ve Velínu
 // (Nastavení → Kampaně → „Facebook a Instagram — stahovat denní útratu“ = mkt_settings.ads.meta_ads.sync).
-// Do správce kampaní (návrhy a změny) tyto kampaně nevstupují — ten pracuje jen s platformami s „enabled“.
+// Do správce kampaní (návrhy a změny rozpočtů) vstupují až po zapnutí ads.meta_ads.enabled (od 2026-12-28);
+// pak se útrata stahuje vždy, i bez přepínače „sync“.
 // Do protokolu běhu jdou jen počty řádků, nikdy názvy, čísla účtů ani částky.
 import { pragueDay, addDays } from '../db.js'
 import { askServer, all, hide } from './metaAsk.js'
@@ -28,6 +29,22 @@ export function dayRow(x, byId) {
     cost_czk: num(x.spend), conversions: firstAction(x.actions), conv_value_czk: firstAction(x.action_values), meta: { all_clicks: num(x.clicks) } }
 }
 
+/** Řádek „reklama × den“ (útrata po bannerech): name = název reklamy, parent_id = číslo kampaně. */
+export function adRow(x) {
+  return { external_id: String(x.ad_id), parent_id: String(x.campaign_id), day: String(x.date_start), name: String(x.ad_name || ''), impressions: num(x.impressions),
+    clicks: num(x.inline_link_clicks), cost_czk: num(x.spend), conversions: firstAction(x.actions), conv_value_czk: firstAction(x.action_values), meta: { all_clicks: num(x.clicks) } }
+}
+/** Útrata po reklamách — navíc k útratě kampaní; když ji server nebo databáze ještě neumí, nic se nestane. */
+async function saveAds(io, acc, ask, id, from, today) {
+  try {
+    const perAd = await all(ask, 'insights', id, { view: 'ad_day', from, to: today })
+    if (perAd.error || perAd.missing) return 0
+    const rows = perAd.items.filter((x) => x.ad_id && x.campaign_id && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date_start)) && (!x.account_currency || x.account_currency === 'CZK')).map(adRow)
+    if (rows.length) await io.saveRows(acc, 'ad', rows)
+    return rows.length
+  } catch { return 0 }
+}
+
 /** Řádky jednoho účtu: dny s provozem + dnešní řádek běžících a pozastavených kampaní bez provozu (stav, rozpočet). */
 export function accountRows(camps, days, today) {
   const byId = new Map(camps.map((c) => [String(c.id), c]))
@@ -48,7 +65,7 @@ export async function syncMeta(io, days = 35, ask = askServer, today = pragueDay
   const accs = await all(ask, 'accounts')
   if (accs.missing) return 'chybí token Facebooku (Supabase → Edge Functions → Secrets → MKT_META_TOKEN)'
   if (accs.error) return `chyba: ${accs.error}`
-  let n = 0, ok = 0, other = 0
+  let n = 0, ok = 0, other = 0, adRows = 0
   const errs = []
   for (const a of accs.items) {
     if (a.currency && a.currency !== 'CZK') { other++; continue }
@@ -62,6 +79,7 @@ export async function syncMeta(io, days = 35, ask = askServer, today = pragueDay
       await io.saveRows(acc, 'campaign', rows)
       await io.mark(acc.id, null)
       n += rows.length; ok++
+      adRows += await saveAds(io, acc, ask, a.id, from, today)
     } catch (e) {
       const t = hide(e.message)
       await io.mark(acc.id, t)
@@ -70,5 +88,5 @@ export async function syncMeta(io, days = 35, ask = askServer, today = pragueDay
   }
   if (!accs.items.length) return 'token nemá přiřazený žádný reklamní účet'
   const tail = `${other ? `, v jiné měně přeskočeno ${other}` : ''}`
-  return errs.length ? `chyba: ${errs[0]}${ok ? ` (v pořádku účtů ${ok}, řádků ${n})` : ''}` : `ok (${n} řádků, účtů ${ok}${tail})`
+  return errs.length ? `chyba: ${errs[0]}${ok ? ` (v pořádku účtů ${ok}, řádků ${n})` : ''}` : `ok (${n} řádků, účtů ${ok}${adRows ? `, po reklamách ${adRows}` : ''}${tail})`
 }

@@ -61,3 +61,38 @@ test('poznámka projde vždy a nic nemění', () => {
   const r = guardProposal({ platform: 'sklik', action: 'note' }, ctx)
   assert.equal(r.ok, true); assert.deepEqual(r.change, {})
 })
+
+// Facebook a Instagram: vlastní měsíční strop platformy vedle celkového, bez vylučujících slov
+const adsM = { daily_cap_czk: 20000, monthly_cap_czk: 350000, max_change_pct: 20, google_ads: { enabled: true }, meta_ads: { enabled: true, monthly_cap_czk: 150000 } }
+const campM = [
+  { platform: 'google_ads', id: '1', name: 'Hledání', status: 'enabled', budget_czk: 5000, shared_budget: false },
+  { platform: 'meta_ads', id: '10', name: 'Jižní Morava', status: 'enabled', budget_czk: 2000, shared_budget: false },
+  { platform: 'meta_ads', id: '11', name: 'Vysočina', status: 'paused', budget_czk: 1600, shared_budget: false },
+  { platform: 'meta_ads', id: '12', name: 'Stará, rozpočet na sestavách', status: 'paused', budget_czk: null, shared_budget: false },
+]
+const m = (p, extra = {}) => guardProposal({ platform: 'meta_ads', ...p }, { ads: adsM, campaigns: campM, monthSpend: 100000, monthSpendBy: { google_ads: 60000, meta_ads: 40000 }, daysLeft: 20, ...extra })
+
+test('Facebook: zvýšení do stropu platformy projde, nad něj se zastaví', () => {
+  assert.equal(m({ action: 'set_budget', campaign_id: '10', to: 2400 }).ok, true)   // 40 000 + 2 400 × 20 = 88 000
+  const r = m({ action: 'set_budget', campaign_id: '10', to: 2400 }, { monthSpendBy: { meta_ads: 110000 } })   // 110 000 + 48 000
+  assert.equal(r.ok, false); assert.match(r.reasons.join(' '), /Facebook a Instagram.*150000/)
+})
+test('Facebook: zapnutí kampaně počítá do stropu platformy její rozpočet', () => {
+  assert.equal(m({ action: 'enable_campaign', campaign_id: '11' }).ok, true)   // 40 000 + 3 600 × 20 = 112 000
+  assert.equal(m({ action: 'enable_campaign', campaign_id: '11' }, { monthSpendBy: { meta_ads: 90000 } }).ok, false)   // 90 000 + 72 000
+})
+test('Facebook: strop platformy se netýká změn na Googlu a útrata Googlu se do něj nepočítá', () => {
+  const r = guardProposal({ platform: 'google_ads', action: 'set_budget', campaign_id: '1', to: 6000 },
+    { ads: adsM, campaigns: campM, monthSpend: 100000, monthSpendBy: { google_ads: 60000, meta_ads: 149000 }, daysLeft: 20 })
+  assert.equal(r.ok, true)
+})
+test('Facebook: kampaň bez rozpočtu na úrovni kampaně se nezapne ani nezmění, vylučující slova nejsou', () => {
+  assert.match(m({ action: 'enable_campaign', campaign_id: '12' }).reasons.join(' '), /nemá denní rozpočet na úrovni kampaně/)
+  assert.equal(m({ action: 'set_budget', campaign_id: '12', to: 500 }).ok, false)
+  assert.match(m({ action: 'add_negative', campaign_id: '10', keyword: 'bazar' }).reasons.join(' '), /nemají/)
+  assert.equal(m({ action: 'pause_campaign', campaign_id: '10' }).ok, true)
+})
+test('Facebook: vypnutá platforma se zastaví', () => {
+  const r = guardProposal({ platform: 'meta_ads', action: 'pause_campaign', campaign_id: '10' }, { ads: { ...adsM, meta_ads: { sync: true } }, campaigns: campM, monthSpend: 0, daysLeft: 5 })
+  assert.equal(r.ok, false)
+})

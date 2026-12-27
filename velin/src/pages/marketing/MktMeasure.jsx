@@ -8,6 +8,7 @@ import { Fold, Group } from './mktFold'
 import MktConversions from './MktConversions'
 import MktMetaConversions from './MktMetaConversions'
 import MktSources from './MktSources'
+import MktSourcesAds from './MktSourcesAds'
 import MktSourcesExport from './MktSourcesExport'
 import MktHeardFrom from './MktHeardFrom'
 
@@ -108,6 +109,7 @@ export default function MktMeasure({ ctx }) {
           </Card>
           <Group all>Podrobnosti</Group>
           <MktSources ctx={ctx} />
+          <MktSourcesAds ctx={ctx} />
           <MktHeardFrom ctx={ctx} />
           <MktSourcesExport ctx={ctx} />
           {cost > 0 && (
@@ -142,7 +144,7 @@ export default function MktMeasure({ ctx }) {
           </Fold>
         </>
       )}
-      {!rows.length && <><MktSources ctx={ctx} /><MktHeardFrom ctx={ctx} /><MktSourcesExport ctx={ctx} /></>}
+      {!rows.length && <><MktSources ctx={ctx} /><MktSourcesAds ctx={ctx} /><MktHeardFrom ctx={ctx} /><MktSourcesExport ctx={ctx} /></>}
       <Group all={!rows.length}>Nastavení měření</Group>
       <MktConversions ctx={ctx} />
       <MktMetaConversions ctx={ctx} />

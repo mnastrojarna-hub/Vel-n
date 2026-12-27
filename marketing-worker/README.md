@@ -75,6 +75,37 @@ Tvar jedné kampaně: `name`, `type: "search"`, `daily_budget_czk`, `cpc_cap_czk
 volitelně `area` a `note` (jen popis pro Velín). Zkouška nanečisto na obecném vzorku: workflow `redo` = `build`
 (vypíše i čísla krajů).
 
+## Facebook a Instagram ve správci kampaní (od 2026-12-28, SQL `20270101a`)
+
+Přepínač Velín → Nastavení → Správce kampaní → „Facebook a Instagram — zapojit do správce kampaní“
+(`mkt_settings.ads.meta_ads.enabled`, výchozí vypnuto) zařadí kampaně na Facebooku do stejného pravidelného
+vyhodnocení jako Google Ads (úloha `ads_run`, stejné dny a hodiny): kde útrata přináší zaplacené rezervace
+(vlastní měření `own_28d`), navrhne se přidat, kde ne, ubrat. Vlastní měsíční strop Facebooku
+(`ads.meta_ads.monthly_cap_czk`, výchozí 150 000 Kč) hlídá `guard.js` NAVÍC k celkovým stropům; vylučující
+slova Facebook nemá a kampaň bez rozpočtu na úrovni kampaně automat nespouští. Zápis jde přes edge
+`mkt-admin` (akce `meta_ads`, soubor `ads.ts`) — token Meta zná jen server a ostrý zápis server pustí jen se
+zapnutým zápisem, režimem jiným než „shadow“ a zapnutým Facebookem. Klient pracovníka: `src/ads/metaAds.js`.
+
+**Nová kampaň na Facebooku** vzniká stejně jako u Google Ads z návrhu ve Velínu („Nové kampaně“), jen soubor
+nese i obrázky: `{ "campaigns": [ … ], "images": { "klíč": "<obrázek v base64>" } }`. Velín obrázky uloží do
+úložiště `marketing` (`ads/<otisk obsahu>.jpg`) a do návrhu zapíše adresu. Tvar kampaně: `platform: "meta_ads"`,
+`name`, `daily_budget_czk`, `goal` (`purchase` = zaplacená rezervace, výchozí / `link_clicks`), `final_url`
+(jen úvodní stránka), volitelně `account` (`act_…`, když má token víc účtů v korunách), `area`, `note`,
+`adsets: [{ name, geo: { lat, lng, km ≤ 80 }, age: [od, do], gender: men | women | all,
+audiences: { include: [čísla okruhů lidí], exclude: […] } }]`, `ads: [{ name (malá písmena, číslice,
+pomlčky — podle něj se měří banner), text, headline, description, cta, image_feed, image_story }]`.
+Pracovník (`src/ads/metaBuild.js`, pojistky `metaBuildSpec.js`, testy `test/metaBuild.test.js`) založí kampaň
+**vždy pozastavenou** s denním rozpočtem na úrovni kampaně; v každé sestavě (jeden okruh — víc okruhů v jedné
+Facebook odmítá) jsou všechny reklamy. Vždy: jen Česko (sousední země vyloučené), věk a pohlaví napevno
+(`advantage_audience = 0`), výpis + příběhy + krátká videa s vlastním obrázkem pro výpis a pro příběhy,
+odkaz `utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.name}}`. Když krok
+po založení kampaně selže, rozdělaná kampaň se smaže (vše, nebo nic). Zkouška nanečisto: workflow `redo` =
+`fb:build` (přístup, měřicí kód, stránka, Instagram, ověření kampaně — nic nezakládá, do protokolu jen ano / ne).
+
+**Měření po bannerech:** web ukládá k návštěvě i `utm_content` (název reklamy), `mkt_attach_visit` ho zapíše
+k rezervaci a pracovník stahuje útratu i po reklamách (`mkt_ad_snapshots` úroveň `ad`, edge pohled `ad_day`).
+Velín → Měření → „Který banner přivedl rezervace“ (RPC `mkt_sources_ads`).
+
 ## Odkud přišly rezervace (bez cookies)
 
 Web k rezervaci zapíše návštěvu téhož dne, která ji přivedla (`motogo-web-php/visitor_traffic.php` →

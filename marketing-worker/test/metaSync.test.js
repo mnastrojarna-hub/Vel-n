@@ -70,3 +70,16 @@ test('chybějící token a chyba Facebooku se ohlásí, čísla účtů se skryj
   assert.equal(f.marks[0][0], 'u1')
   assert.ok(f.marks[0][1])
 })
+
+test('útrata po reklamách: řádek reklama × den s číslem kampaně; když ji databáze neumí, stažení kampaní nespadne', async () => {
+  const AD = { ad_id: '501', ad_name: 'duvody-ducati', campaign_id: '1001', date_start: '2027-04-02', spend: '120.5', impressions: '900', inline_link_clicks: '14', clicks: '20' }
+  const insights = async (b) => ({ ok: true, items: b.view === 'ad_day' ? [AD, { ...AD, ad_id: '' }] : [DAY], next: null })
+  const f = fake({ insights })
+  assert.equal(await syncMeta(f.io, 35, f.ask, '2027-04-03'), 'ok (3 řádků, účtů 1, po reklamách 1, v jiné měně přeskočeno 1)')
+  const ad = f.saved.find((s) => s.level === 'ad').rows[0]
+  assert.deepEqual([ad.external_id, ad.parent_id, ad.name, ad.day, ad.cost_czk, ad.clicks], ['501', '1001', 'duvody-ducati', '2027-04-02', 120.5, 14])
+  const g = fake({ insights })
+  g.io.saveRows = async (acc, level) => { if (level === 'ad') throw new Error('check constraint') }
+  assert.equal(await syncMeta(g.io, 35, g.ask, '2027-04-03'), 'ok (3 řádků, účtů 1, v jiné měně přeskočeno 1)')
+  assert.deepEqual(g.marks, [['u1', null]])
+})

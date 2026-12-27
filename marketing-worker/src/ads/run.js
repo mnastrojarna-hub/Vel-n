@@ -35,6 +35,17 @@ export function campaignFacts(rows, today) {
   })
 }
 
+/** Útrata od začátku měsíce: celkem a po platformách (pro stropy útraty). */
+export function spendThisMonth(snaps, platformOf, today) {
+  const monthSpendBy = {}
+  for (const s of snaps) {
+    if (s.day < `${today.slice(0, 7)}-01`) continue
+    const p = platformOf[s.account_id] || 'other'
+    monthSpendBy[p] = (monthSpendBy[p] || 0) + Number(s.cost_czk || 0)
+  }
+  return { monthSpend: Object.values(monthSpendBy).reduce((a, b) => a + b, 0), monthSpendBy }
+}
+
 export async function adsRun(job, settings) {
   const ads = settings.ads || {}
   const today = pragueDay()
@@ -69,13 +80,14 @@ export async function adsRun(job, settings) {
     const rules = must(await sb.from('mkt_ad_rules').select('body').eq('active', true).order('created_at'), 'pravidla')
     const past = must(await sb.from('mkt_ad_proposals').select('platform, action, target, change, reason, status, created_at, applied_at, review')
       .order('created_at', { ascending: false }).limit(25), 'dřívější návrhy')
-    const monthStart = `${today.slice(0, 7)}-01`
-    const monthSpend = sum(snaps.filter((s) => s.day >= monthStart), 'cost_czk')
+    const { monthSpend, monthSpendBy } = spendThisMonth(snaps, platformOf, today)
     const daysInMonth = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate()
-    const guardCtx = { ads, campaigns, monthSpend, daysLeft: daysInMonth - Number(today.slice(8, 10)) + 1 }
+    const guardCtx = { ads, campaigns, monthSpend, monthSpendBy, daysLeft: daysInMonth - Number(today.slice(8, 10)) + 1 }
     const facts = {
       today, weekday: new Date(`${today}T12:00:00Z`).getUTCDay(),
-      limits: { daily_cap_czk: ads.daily_cap_czk, monthly_cap_czk: ads.monthly_cap_czk, max_change_pct: ads.max_change_pct, month_spend_czk: r0(monthSpend) },
+      limits: { daily_cap_czk: ads.daily_cap_czk, monthly_cap_czk: ads.monthly_cap_czk, max_change_pct: ads.max_change_pct, month_spend_czk: r0(monthSpend),
+        // platformy s vlastním měsíčním stropem (Facebook a Instagram): strop a útrata od začátku měsíce
+        platforms: Object.fromEntries(Object.keys(monthSpendBy).filter((k) => Number(ads[k]?.monthly_cap_czk) > 0).map((k) => [k, { monthly_cap_czk: Number(ads[k].monthly_cap_czk), month_spend_czk: r0(monthSpendBy[k]) }])) },
       campaigns,
       search_terms_14d: terms.map((t) => ({ term: t.name, campaign_id: t.parent_id, platform: platformOf[t.account_id], clicks: t.clicks, cost: r0(t.cost_czk), conversions: t.conversions })),
       business_days: days.map((d) => ({ day: d.day, bookings_paid: d.bookings_paid, revenue: r0(d.revenue_czk), new_customers: d.new_customers,
@@ -89,9 +101,10 @@ export async function adsRun(job, settings) {
     // staré nerozhodnuté návrhy nahrazuje nový běh
     await sb.from('mkt_ad_proposals').update({ status: 'expired' }).eq('status', 'proposed')
     const accountId = Object.fromEntries(accounts.map((a) => [a.platform, a.id]))
+    const accountOf = new Map(snaps.map((s) => [`${platformOf[s.account_id]}:${s.external_id}`, s.account_id]))   // Facebook může mít víc účtů
     const rows = (r.data.proposals || []).slice(0, 30).map((p) => {
       const g = guardProposal({ platform: p.platform, action: p.action, campaign_id: p.campaign_id, to: p.new_daily_budget_czk, keyword: p.keyword, match_type: p.match_type }, guardCtx)
-      return { run_id: run.id, account_id: accountId[p.platform] ?? null, platform: p.platform, action: p.action, target: g.target, change: g.change,
+      return { run_id: run.id, account_id: accountOf.get(`${p.platform}:${p.campaign_id}`) ?? accountId[p.platform] ?? null, platform: p.platform, action: p.action, target: g.target, change: g.change,
         reason: p.reason || '', expected: p.expected || '', tier: g.tier, status: g.status, guard: g.ok && !g.change.clamped ? null : { reasons: g.reasons, clamped: g.change.clamped === true },
         review_after: addDays(today, Math.max(3, Math.min(60, Number(p.review_after_days) || 14))) }
     })
