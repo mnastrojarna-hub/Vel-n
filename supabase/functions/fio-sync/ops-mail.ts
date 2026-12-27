@@ -10,7 +10,13 @@ function opsRow(label: string, value: string): string {
     <td style="padding:6px 0;text-align:right;color:#0f1a14;font-weight:700;font-size:14px">${value}</td></tr>`
 }
 
+// Majitel 2026-12-27: e-maily o párování plateb se NEPOSÍLAJÍ (vše je vidět ve Velínu → Finance → Banka).
+// Zpět je zapne secret FIO_PAIRING_MAILS=1. Upozornění „synchronizace neběží“ a na platnost tokenu
+// jdou jinou cestou (SQL fio_health_alerts) a zůstávají.
+const PAIRING_MAILS = Deno.env.get('FIO_PAIRING_MAILS') === '1'
+
 export async function sendOpsMail(env: Env, subject: string, html: string) {
+  if (!PAIRING_MAILS) return
   try {
     await edgePost(env, 'send-email', { to: OPS_EMAIL, subject, raw_html: html })
   } catch (e) { console.warn('[fio-sync] ops mail failed:', (e as Error).message) }
