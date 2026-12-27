@@ -102,7 +102,7 @@ return [
     'cookies.cat.analytics' => 'Аналітика (Google Analytics)',
     'cookies.cat.analyticsDesc' => 'Анонімна статистика відвідуваності та поведінки користувачів (Google Analytics 4 через Google Tag Manager). Допомагає нам покращувати сайт.',
     'cookies.cat.marketing' => 'Маркетинг (Google Ads, Sklik)',
-    'cookies.cat.marketingDesc' => 'Вимірювання конверсій і ремаркетинг у Google Ads та Seznam Sklik. Активується лише після оплати.',
+    'cookies.cat.marketingDesc' => 'Вимірювання конверсій і ремаркетинг у Google Ads, Seznam Sklik, а також у Facebook та Instagram (Meta). Активується лише після оплати.',
     'cookies.always' => 'Завжди активні',
     'footer.terms' => 'Умови надання послуг',
     'footer.contract' => 'Договір оренди',

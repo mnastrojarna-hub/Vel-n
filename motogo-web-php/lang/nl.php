@@ -97,7 +97,7 @@ return [
     'cookies.cat.analytics' => 'Analyse (Google Analytics)',
     'cookies.cat.analyticsDesc' => 'Anonieme statistieken over verkeer en gedrag (Google Analytics 4 via Google Tag Manager). Helpt ons de site te verbeteren.',
     'cookies.cat.marketing' => 'Marketing (Google Ads, Sklik)',
-    'cookies.cat.marketingDesc' => 'Conversietracking en remarketing in Google Ads en Sklik. Wordt geactiveerd na betaling.',
+    'cookies.cat.marketingDesc' => 'Conversietracking en remarketing in Google Ads, Sklik en op Facebook en Instagram (Meta). Wordt geactiveerd na betaling.',
     'cookies.always' => 'Altijd actief',
     'footer.terms' => 'Algemene voorwaarden',
     'footer.contract' => 'Huurovereenkomst',

@@ -303,9 +303,10 @@ function buildSameAs() {
  *                    Google Analytics 4 + Google Ads Conversion Tag (na purchase event).
  *   - marketing=1  → Sklik retargeting (c.imedia.cz/js/retargeting.js).
  *
- * Klik na reklamu (`js/mkt-click.js`): identifikátor kliku Google Ads se ukládá JEN při marketing=1
- *   (cookie `mg_adclick`, 90 dní) a na /potvrzeni se připojí k rezervaci (RPC `mkt_attach_click`);
- *   Googlu ho se zaplacenou částkou posílá server (marketing-worker), ne prohlížeč.
+ * Klik na reklamu (`js/mkt-click.js`): identifikátor kliku Google Ads (cookie `mg_adclick`) a Facebooku /
+ *   Instagramu (cookie `mg_fbclick`) se ukládá JEN při marketing=1 (90 dní) a na /potvrzeni se připojí
+ *   k rezervaci (RPC `mkt_attach_click`); reklamní síti ho se zaplacenou částkou posílá server
+ *   (marketing-worker), ne prohlížeč.
  *
  * Purchase event (po Stripe platbě) je v `js/pages-potvrzeni.js` jako prostý
  * `dataLayer.push({event:'purchase', …})`. Pokud GTM není načten (uživatel
@@ -342,7 +343,7 @@ function renderConsentManager() {
 
     // Settings panel — kategorie analytics se renderuje jen pokud je pro ni co zapínat.
     $rowAnalytics = $hasGtm ? '<label class="mg-consent-row"><span><strong>' . $catAnalytics . '</strong><br><small>' . $catAnalyticsDesc . '</small></span><input type="checkbox" id="mg-consent-analytics"></label>' : '';
-    // Marketing je k zapnutí vždy: i bez Skliku se pod ním ukládá klik na reklamu Google Ads (js/mkt-click.js).
+    // Marketing je k zapnutí vždy: i bez Skliku se pod ním ukládá klik na reklamu Google Ads a Facebooku / Instagramu (js/mkt-click.js).
     $rowMarketing = '<label class="mg-consent-row"><span><strong>' . $catMarketing . '</strong><br><small>' . $catMarketingDesc . '</small></span><input type="checkbox" id="mg-consent-marketing"></label>';
 
     $html = '

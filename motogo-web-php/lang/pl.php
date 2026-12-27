@@ -97,7 +97,7 @@ return [
     'cookies.cat.analytics' => 'Analityka (Google Analytics)',
     'cookies.cat.analyticsDesc' => 'Anonimowe statystyki ruchu i zachowań (Google Analytics 4 przez Google Tag Manager). Pomaga nam ulepszać stronę.',
     'cookies.cat.marketing' => 'Marketing (Google Ads, Sklik)',
-    'cookies.cat.marketingDesc' => 'Śledzenie konwersji i remarketing w Google Ads i Sklik. Aktywuje się po płatności.',
+    'cookies.cat.marketingDesc' => 'Śledzenie konwersji i remarketing w Google Ads, Sklik oraz na Facebooku i Instagramie (Meta). Aktywuje się po płatności.',
     'cookies.always' => 'Zawsze aktywne',
     'footer.terms' => 'Warunki handlowe',
     'footer.contract' => 'Umowa najmu',
