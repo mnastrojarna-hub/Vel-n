@@ -6,6 +6,7 @@ import { Spinner, Notice, H, Muted, PLATFORMS, errText, czk, num, dt, daysAgo } 
 import MktProposals from './MktProposals'
 import MktRules from './MktRules'
 import MktAdsArchive from './MktAdsArchive'
+import MktMetaMedia from './MktMetaMedia'
 import MktBuilds from './MktBuilds'
 
 // Kampaně: poslední zpráva správce, návrhy změn k rozhodnutí, stav kampaní za 28 dní a trvalá pravidla.
@@ -132,6 +133,8 @@ export default function MktAds({ ctx }) {
       </Card>
 
       <MktAdsArchive ctx={ctx} />
+
+      <MktMetaMedia ctx={ctx} />
 
       <MktRules />
     </div>

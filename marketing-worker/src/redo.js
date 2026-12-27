@@ -9,6 +9,7 @@
 //   node src/redo.js voices     → načte seznam hlasů knihovny ElevenLabs pro výběr ve Velínu (jazyk → muž / žena → hlas)
 //   node src/redo.js ads         → stáhne stav kampaní (zkouška přístupu ke Google Ads / Skliku)
 //   node src/redo.js ads:archive → záloha celé historie účtu Google Ads do neveřejného úložiště (jen čte)
+//   node src/redo.js fb          → záloha podkladů z Facebooku: příspěvky a bannery reklam do neveřejného úložiště (jen čte)
 //   node src/redo.js conv        → zkouška nanečisto: hlášení zaplacených rezervací do Google Ads (nic nezakládá ani neposílá)
 //   node src/redo.js build       → zkouška nanečisto: zakládání kampaní Google Ads na obecném vzorku (nic nezakládá)
 //   node src/redo.js seed:update → předlohy seriálu z repozitáře přepíšou ty ve Velínu (staré znění se zazálohuje) a vyřadí se postavy, které už v seriálu nejsou
@@ -43,6 +44,11 @@ if (num === 'ads') {
   if (must(await sb.from('mkt_jobs').select('id').eq('kind', 'ads_sync').in('status', ['queued', 'running']), 'úlohy').length) { console.log('Stahování kampaní už běží nebo čeká ve frontě.'); process.exit(0) }
   must(await sb.from('mkt_jobs').insert({ kind: 'ads_sync', payload: archive ? { archive: true, source: 'redo' } : { trigger: 'manual', source: 'redo' } }), 'úloha')
   console.log(archive ? 'Záloha celé historie Google Ads zařazena.' : 'Stažení stavu kampaní zařazeno.')
+  process.exit(0)
+}
+if (num === 'fb') {
+  must(await sb.from('mkt_jobs').insert({ kind: 'ads_sync', payload: { meta_media: true, source: 'redo' } }), 'úloha')
+  console.log('Záloha podkladů z Facebooku zařazena.')
   process.exit(0)
 }
 if (num === 'build') {

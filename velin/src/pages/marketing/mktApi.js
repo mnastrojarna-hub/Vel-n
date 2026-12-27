@@ -55,6 +55,10 @@ export const listJobs = (limit = 40) => safe(() => supabase.from('mkt_jobs')
 export const listAdArchives = () => safe(() => supabase.from('mkt_jobs')
   .select('id, status, result, error, created_at, finished_at').eq('kind', 'ads_sync').contains('payload', { archive: true })
   .order('created_at', { ascending: false }).limit(5))
+/** Zálohy podkladů z Facebooku = úlohy ads_sync s payload.meta_media (výsledek nese počty a odkazy ke stažení). */
+export const listMetaMedia = () => safe(() => supabase.from('mkt_jobs')
+  .select('id, status, result, error, created_at, finished_at').eq('kind', 'ads_sync').contains('payload', { meta_media: true })
+  .order('created_at', { ascending: false }).limit(5))
 export const monthCost = async () => {
   const d = new Date(); const from = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString()
   const r = await safe(() => supabase.from('mkt_jobs').select('kind, cost_czk').gte('created_at', from).gt('cost_czk', 0).limit(2000))
