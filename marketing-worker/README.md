@@ -82,7 +82,9 @@ Přepínač Velín → Nastavení → Správce kampaní → „Facebook a Instag
 vyhodnocení jako Google Ads (úloha `ads_run`, stejné dny a hodiny): kde útrata přináší zaplacené rezervace
 (vlastní měření `own_28d`), navrhne se přidat, kde ne, ubrat. Vlastní měsíční strop Facebooku
 (`ads.meta_ads.monthly_cap_czk`, výchozí 150 000 Kč) hlídá `guard.js` NAVÍC k celkovým stropům; vylučující
-slova Facebook nemá a kampaň bez rozpočtu na úrovni kampaně automat nespouští. Zápis jde přes edge
+slova Facebook nemá a kampaň bez rozpočtu na úrovni kampaně automat nespouští. Pravidelné vyhodnocení (Google Ads
+i Facebook) začíná až od data `ads.run_from` (Velín → Nastavení → Správce kampaní, výchozí 2027-03-20); ruční
+„Vyhodnotit teď“ běží kdykoli. Zápis jde přes edge
 `mkt-admin` (akce `meta_ads`, soubor `ads.ts`) — token Meta zná jen server a ostrý zápis server pustí jen se
 zapnutým zápisem, režimem jiným než „shadow“ a zapnutým Facebookem. Klient pracovníka: `src/ads/metaAds.js`.
 

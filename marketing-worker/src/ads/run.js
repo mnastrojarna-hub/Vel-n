@@ -46,9 +46,14 @@ export function spendThisMonth(snaps, platformOf, today) {
   return { monthSpend: Object.values(monthSpendBy).reduce((a, b) => a + b, 0), monthSpendBy }
 }
 
+/** Pravidelné (plánované) vyhodnocení začíná až od data ads.run_from (RRRR-MM-DD); ruční „Vyhodnotit teď“ běží vždy. */
+export const startsLater = (ads, job, today) => (job?.payload?.trigger === 'cron' && /^\d{4}-\d{2}-\d{2}$/.test(String(ads?.run_from || '')) && today < ads.run_from ? ads.run_from : null)
+
 export async function adsRun(job, settings) {
   const ads = settings.ads || {}
   const today = pragueDay()
+  const later = startsLater(ads, job, today)
+  if (later) return { result: { skipped: `pravidelné vyhodnocení začíná ${later}` } }
   const run = must(await sb.from('mkt_ad_runs').insert({ trigger: job.payload?.trigger === 'cron' ? 'cron' : 'manual', mode: ads.mode || 'shadow',
     model: ads.model || null }).select('id').single(), 'založení běhu')
   const fail = async (error) => { await sb.from('mkt_ad_runs').update({ status: 'failed', error: String(error).slice(0, 900), finished_at: new Date().toISOString() }).eq('id', run.id) }
