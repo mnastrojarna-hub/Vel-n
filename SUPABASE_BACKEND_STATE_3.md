@@ -22,7 +22,7 @@
 | `mkt_attach_visit(p_booking_id, p_host, p_visitor_hash)` | **NEW `20261228b`** — web (`visitor_traffic.php`, stránka s `booking_id`) připojí k rezervaci návštěvu téhož dne, která ji přivedla; volá ji i anon, SECURITY DEFINER, nic nevrací. Platí první zápis; jen rezervace mladší 7 dní; hledá ve `visitor_log` stejný denní otisk na stejné doméně od 24 h před vznikem rezervace do 15 min po něm — nejdřív poslední návštěvu s `utm_*`, jinak první návštěvu |
 | `mkt_sources_summary(p_from, p_to)` | **NEW `20261228b`** — přehled pro Velín (jen obsluha Marketingu): rezervace vzniklé v období podle zdroje, typu a kampaně (`source`, `medium`, `campaign`, `campaign_name` z `mkt_ad_snapshots`, `bookings`, `paid`, `revenue`); rezervace bez zapsaného zdroje jsou `app` (z aplikace) nebo `unknown`; testovací se nepočítají; nejvýš 800 dní |
 | `mkt_claim_jobs(p_worker, p_limit)` / `mkt_claim_due_posts(p_limit)` | výdej práce pracovníkovi / příspěvků funkci `mkt-publish` (`SKIP LOCKED`, uvízlé úlohy po 45 min, příspěvky po 4 min) — jen server |
-| `mkt_tick()` | plánovač (cron); při vypnutém `master` nedělá nic |
+| `mkt_tick()` | plánovač (cron); při vypnutém `master` nedělá nic; vyhodnocení kampaní zařadí v dny `ads.run_days` od hodiny `ads.run_hours[den]`, jinak `ads.run_hour` (od 2026-12-27) |
 
 ### Sjednocení plateb web × appka (2026-12-19, `20261219a–k` (10 souborů: a, b, c, d, e, f, g, h, i, k; schváleno majitelem 2026-12-18, APLIKUJE AUTO-DEPLOY po merge; ověřeno na místním PG16 nad kopií živého schématu s `20261215*`–`20261218*`: každý soubor 2× bez chyby, zkoušky `zkouska_20261219.sql` 74 OK / 0 FAIL, zkoušky předplatného 439 OK))
 | Funkce | Popis |
