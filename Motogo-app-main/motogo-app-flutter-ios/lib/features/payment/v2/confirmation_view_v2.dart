@@ -53,6 +53,10 @@ class ConfirmationViewV2 extends StatelessWidget {
   final VoidCallback onClose;
   final VoidCallback onDocs;
 
+  /// „Odkud o nás víš?“ (`HeardFromCard`) — pod „Co bude dál“; sama se ukáže
+  /// jen novému zákazníkovi, jinak nezabírá místo.
+  final Widget? heard;
+
   const ConfirmationViewV2({
     super.key,
     required this.restored,
@@ -73,6 +77,7 @@ class ConfirmationViewV2 extends StatelessWidget {
     required this.onRetry,
     required this.onClose,
     required this.onDocs,
+    this.heard,
   });
 
   @override
@@ -99,7 +104,10 @@ class ConfirmationViewV2 extends StatelessWidget {
           : MgStateAction(tr.tr('successCta'), onClose),
       secondary: missing ? MgStateAction(tr.tr('successCta'), onClose) : null,
       children: [
-        PayStepsCardV2(title: tr.tr('v2UxPsNext'), steps: _steps(tr)),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          PayStepsCardV2(title: tr.tr('v2UxPsNext'), steps: _steps(tr)),
+          if (heard != null) heard!,
+        ]),
         PayCardV2(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           // Open at first glance (old look always showed them, incl. the

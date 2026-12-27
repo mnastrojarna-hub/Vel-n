@@ -152,5 +152,6 @@ export const importBuilds = (items) => rpc('ad_build_import', 'mkt_ad_build_impo
 export const decideBuild = (id, verdict) => rpc('ad_build_decide', 'mkt_ad_build_decide', { p_id: id, p_verdict: verdict })
 export const launchBuild = (id) => rpc('ad_build_launch', 'mkt_ad_build_launch', { p_id: id })
 export const sourcesSummary = (from, to) => safe(() => supabase.rpc('mkt_sources_summary', { p_from: from, p_to: to }))
+export const heardFromSummary = (from, to) => safe(() => supabase.rpc('heard_from_summary', { p_from: from, p_to: to }))
 export const listFacts = (fromDay) => safe(() => supabase.from('mkt_daily_facts').select('*').gte('day', fromDay).order('day'))
 export const listWeather = (fromDay) => safe(() => supabase.from('mkt_weather_daily').select('*').gte('day', fromDay).order('day'))

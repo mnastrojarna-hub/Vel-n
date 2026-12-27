@@ -1,0 +1,15 @@
+/* „Odkud o nás víte?“ — karta na stránce potvrzení (js/heard-from.js) */
+.heard-card{max-width:760px;margin:1.5rem auto 0;padding:1.1rem 1.25rem 1.25rem;background:#fff;border:2px solid #dfe7e1;border-radius:22px;text-align:center}
+.heard-card h2{font-size:1.2rem;line-height:1.3;margin:0 0 .2rem;color:#1a2e22}
+.heard-card p{margin:0 0 .85rem;color:#4d5c53;font-size:.95rem}
+.heard-opts{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center}
+.heard-opt{appearance:none;-webkit-appearance:none;cursor:pointer;font:inherit;font-size:.95rem;font-weight:600;line-height:1.25;color:#1a2e22;background:#f3f7f4;border:2px solid #d5e0d8;border-radius:999px;padding:.6rem 1rem;min-height:44px;transition:background .15s,border-color .15s}
+.heard-opt:hover,.heard-opt:focus-visible{background:#e3f9e2;border-color:#5edc5a;outline:0}
+.heard-opt[aria-pressed="true"]{background:#74fb71;border-color:#5edc5a}
+.heard-opt:disabled{opacity:.55;cursor:default}
+.heard-other{display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:.85rem}
+.heard-other input{flex:1 1 220px;max-width:360px;min-height:44px;font:inherit;padding:.5rem .9rem;border:2px solid #d5e0d8;border-radius:999px;background:#fff;color:#1a2e22}
+.heard-other input:focus{border-color:#5edc5a;outline:0}
+.heard-send{appearance:none;-webkit-appearance:none;cursor:pointer;font:inherit;font-weight:700;color:#1a2e22;background:#74fb71;border:2px solid #5edc5a;border-radius:999px;padding:.55rem 1.4rem;min-height:44px}
+.heard-thanks{font-weight:700;font-size:1.05rem;color:#1a2e22;margin:0}
+.heard-change{appearance:none;-webkit-appearance:none;background:none;border:0;padding:.4rem .6rem;margin-top:.2rem;font:inherit;font-size:.9rem;color:#4d5c53;text-decoration:underline;cursor:pointer}

@@ -79,6 +79,14 @@ Cíl: žádný uživatel nesmí zůstat na staré verzi. Mechanismus má 3 vrstv
   `b26340f`) — NEVYDÁVAT. Před budoucím iOS vydáním: doplnit Apple ID
   (placeholdery níže), vydat iOS ≥ min_app_version dřív, než se min zvedne.
 
+## Vydání 5.0.10+128 — „Odkud o nás víš?“ (záznam 27. 12. 2026)
+
+- Obě platformy: na obrazovce po zaplacení rezervace motorky se NOVÉMU zákazníkovi (první zaplacená rezervace, ještě
+  neodpověděl) ukáže karta „Odkud o nás víš?“ — jedno klepnutí, „Jinde“ s krátkým textem (`features/payment/heard_from_card.dart`,
+  RPC `heard_from_ask` / `heard_from_answer`, SQL `20261231a`). Komu ji ukázat a jaké odpovědi nabídnout, rozhoduje server.
+- Nepovinná aktualizace. Bez SQL `20261231a` se karta neukáže a appka se chová jako 5.0.9.
+- Obsahuje vše z 5.0.9+127 — pokud 5.0.9 ještě nebyla sestavena, stačí sestavit rovnou 5.0.10.
+
 ## Vydání 5.0.9+127 — z jaké kampaně přišla rezervace z appky (záznam 26. 12. 2026)
 
 - Android: appka si JEN se souhlasem uživatele s marketingem (`profiles.marketing_consent`) jednou přečte, z jaké

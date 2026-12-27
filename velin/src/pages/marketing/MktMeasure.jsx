@@ -8,6 +8,7 @@ import { Fold, Group } from './mktFold'
 import MktConversions from './MktConversions'
 import MktSources from './MktSources'
 import MktSourcesExport from './MktSourcesExport'
+import MktHeardFrom from './MktHeardFrom'
 
 // Měření: skutečné zaplacené rezervace proti očekávání (stejné dny v týdnu + loňská sezóna), návštěvnost podle
 // zdroje, útrata za reklamu a počasí. Data počítá pracovník jednou denně (mkt_daily_facts).
@@ -106,6 +107,7 @@ export default function MktMeasure({ ctx }) {
           </Card>
           <Group all>Podrobnosti</Group>
           <MktSources ctx={ctx} />
+          <MktHeardFrom ctx={ctx} />
           <MktSourcesExport ctx={ctx} />
           {cost > 0 && (
             <Fold id="measure.cost" title="Útrata za reklamu za den" summary={`celkem ${czk(cost)} za zvolené období`}>
@@ -139,7 +141,7 @@ export default function MktMeasure({ ctx }) {
           </Fold>
         </>
       )}
-      {!rows.length && <><MktSources ctx={ctx} /><MktSourcesExport ctx={ctx} /></>}
+      {!rows.length && <><MktSources ctx={ctx} /><MktHeardFrom ctx={ctx} /><MktSourcesExport ctx={ctx} /></>}
       <Group all={!rows.length}>Nastavení měření</Group>
       <MktConversions ctx={ctx} />
     </div>
