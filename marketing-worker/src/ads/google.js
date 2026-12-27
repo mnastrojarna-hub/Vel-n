@@ -120,6 +120,22 @@ const CAMPAIGN_FIELDS = 'campaign.id, campaign.name, campaign.status, campaign.a
 export async function campaigns(acc) {
   return (await gaql(acc, `SELECT ${CAMPAIGN_FIELDS} FROM campaign WHERE campaign.status != 'REMOVED'`)).map(campaignRow)
 }
+/**
+ * Běží zapnuté kampaně? Jen počty (do protokolu běhu smí jen počty): zapnuté, z nich způsobilé
+ * k zobrazování, omezené a ostatní + důvody jako obecné kódy Googlu (bez názvů a částek).
+ */
+export async function campaignHealth(acc) {
+  const rows = await gaql(acc, "SELECT campaign.id, campaign.primary_status, campaign.primary_status_reasons FROM campaign WHERE campaign.status = 'ENABLED'")
+  const out = { enabled: rows.length, eligible: 0, limited: 0, other: 0, reasons: {} }
+  for (const r of rows) {
+    const st = String(r.campaign?.primaryStatus || '')
+    if (st === 'ELIGIBLE') out.eligible += 1
+    else if (st === 'LIMITED') out.limited += 1
+    else out.other += 1
+    if (st !== 'ELIGIBLE') for (const x of r.campaign?.primaryStatusReasons || []) out.reasons[x] = (out.reasons[x] || 0) + 1
+  }
+  return out
+}
 /** Denní čísla kampaní (den bez provozu Google nevrací). */
 export async function campaignDays(acc, from, to) {
   const q = `SELECT ${CAMPAIGN_FIELDS}, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, segments.date FROM campaign WHERE segments.date BETWEEN '${from}' AND '${to}' AND campaign.status != 'REMOVED'`

@@ -27,6 +27,15 @@ async function saveRows(account, level, rows) {
 /** Dnešní řádek pro každou kampaň (i bez provozu), aby byl vždy znát aktuální stav a rozpočet. */
 const todayRows = (list, days, today) => list.filter((c) => !days.some((d) => d.id === c.id && d.day === today)).map((c) => ({ ...c, day: today }))
 
+/** Jedna věta „běží kampaně?“ — jen počty a obecné kódy stavu, žádné názvy ani částky. */
+export function healthText(h, rows, today) {
+  if (!h) return ''
+  const shown = (day) => new Set(rows.filter((r) => r.day === day && Number(r.impressions) > 0).map((r) => r.id)).size
+  const why = Object.entries(h.reasons || {}).map(([k, n]) => `${String(k).toLowerCase()} ${n}×`).join(', ')
+  return `zapnutých kampaní ${h.enabled}, z toho se smí zobrazovat ${h.eligible}, omezených ${h.limited}, jiný stav ${h.other}${why ? ` (${why})` : ''}; `
+    + `se zobrazením dnes ${shown(today)}, včera ${shown(addDays(today, -1))}`
+}
+
 export async function syncAll(settings, days = 35) {
   const ads = settings.ads || {}
   const today = pragueDay(), from = addDays(today, -days)
@@ -50,6 +59,8 @@ export async function syncAll(settings, days = 35) {
         await saveRows(row, 'search_term', terms.map((t) => ({ ...t, day: today, external_id: `${t.campaign_id}|${t.term}`.slice(0, 300), parent_id: t.campaign_id, name: t.term })))
         await sb.from('mkt_ad_accounts').update({ last_sync_at: new Date().toISOString(), last_error: null }).eq('id', row.id)
         out.google_ads = `ok (${all.length} řádků, ${terms.length} hledaných výrazů)`
+        const health = healthText(await google.campaignHealth(acc).catch(() => null), all, today)
+        if (health) { out.google_ads += ` · ${health}`; console.log(`Google Ads — ${health}`) }   // jen počty
       } catch (e) {
         await sb.from('mkt_ad_accounts').update({ last_error: String(e.message).slice(0, 500) }).eq('id', row.id)
         out.google_ads = `chyba: ${e.message}`

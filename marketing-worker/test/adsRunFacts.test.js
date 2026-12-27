@@ -50,3 +50,13 @@ test('weekdayUse: útrata a narážení na rozpočet podle dne v týdnu', () => 
   assert.equal(w[1].at_limit, 0)
   assert.equal(weekdayUse(rows.slice(0, 2), 600), null)   // málo dní = žádný úsudek
 })
+
+test('healthText: do protokolu jdou jen počty a obecné kódy stavu', async () => {
+  const { healthText } = await import('../src/ads/sync.js')
+  const rows = [{ id: '1', day: '2027-03-30', impressions: 12, name: 'Tajný název', cost_czk: 987 }, { id: '2', day: '2027-03-30', impressions: 0 },
+    { id: '1', day: '2027-03-29', impressions: 3 }, { id: '2', day: '2027-03-29', impressions: 4 }, { id: '1', day: '2027-03-30', impressions: 5 }]
+  const t = healthText({ enabled: 3, eligible: 2, limited: 1, other: 0, reasons: { BUDGET_CONSTRAINED: 1 } }, rows, '2027-03-30')
+  assert.equal(t, 'zapnutých kampaní 3, z toho se smí zobrazovat 2, omezených 1, jiný stav 0 (budget_constrained 1×); se zobrazením dnes 1, včera 2')
+  assert.ok(!/Tajný|987/.test(t))
+  assert.equal(healthText(null, rows, '2027-03-30'), '')
+})
