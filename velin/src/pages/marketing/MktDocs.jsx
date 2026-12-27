@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
-import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { listSeries, listDocs, saveDoc, addDoc, saveSeries, listAssets, listCanon, addCanon, setCanonActive, enqueue, kickWorker } from './mktApi'
-import { Spinner, Notice, H, L, Muted, Toggle, Dictate, inputCls, inputStyle, errText, dt } from './mktUi'
+import { Spinner, Notice, L, Muted, Toggle, Dictate, inputCls, inputStyle, errText, dt } from './mktUi'
+import { Fold, Group, plural } from './mktFold'
 import MktAssetCard from './MktAssetCard'
 
 // Předlohy = dlouhodobá paměť seriálu. Scenárista je dostane celé při každém díle: bible postavy, svět a děj,
@@ -39,13 +39,14 @@ export default function MktDocs({ ctx }) {
   const hasImages = d.assets.some(a => (a.images || []).length)
 
   return (
-    <div className="grid grid-cols-1 gap-4">
+    <div className="grid grid-cols-1 gap-3">
       {msg && <Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice>}
-      <Card>
-        <H right={<div className="flex gap-2 flex-wrap">
+      <Group all>Paměť seriálu</Group>
+      <Fold id="docs.bible" title="Bible a děj" defaultOpen summary={d.docs.length ? `${plural(d.docs.length, ['text', 'texty', 'textů'])}, používaných ${d.docs.filter(x => x.active).length}` : 'Zatím prázdné'}
+        right={<>
           <Button small onClick={seed} disabled={busy}>Načíst výchozí předlohy</Button>
           {d.serie && <Button small onClick={() => run(async () => { const r = await addDoc({ series_id: d.serie.id, kind: 'notes', slug: `poznamka-${Date.now()}`, title: 'Nová poznámka', body: '', sort: 100 }); if (r.ok) setEdit(r.data); return r })}>Přidat dokument</Button>}
-        </div>}>Bible a děj</H>
+        </>}>
         {!d.docs.length && <Muted>Zatím prázdné. Tlačítkem „Načíst výchozí předlohy“ se nahraje připravená bible postavy, svět, děj a obrázky postav (funguje i s vypnutým Marketingem, nic to nestojí). Už upravené texty se nikdy nepřepíšou.</Muted>}
         {d.docs.map(x => (
           <div key={x.id} className="py-2" style={{ borderBottom: '1px solid #eef5f1' }}>
@@ -63,28 +64,25 @@ export default function MktDocs({ ctx }) {
             )}
           </div>
         ))}
-      </Card>
+      </Fold>
 
       {d.serie && style && (
-        <Card>
-          <H>Styl obrazu</H>
+        <Fold id="docs.style" title="Styl obrazu" summary="Pevný odstavec, který dostane každý záběr">
           <Muted>Pevný odstavec (anglicky), který dostane každý záběr. Změna stylu uprostřed seriálu je na obraze vidět — měňte opatrně.</Muted>
           <div className="grid grid-cols-1 gap-3 mt-3">
             <div><L>Styl</L><textarea className={inputCls} style={inputStyle} rows={4} value={style.style_prompt} onChange={e => setStyle({ ...style, style_prompt: e.target.value })} /></div>
             <div><L>Čemu se vyhnout</L><textarea className={inputCls} style={inputStyle} rows={2} value={style.negative_prompt} onChange={e => setStyle({ ...style, negative_prompt: e.target.value })} /></div>
           </div>
           <div className="mt-3"><Button small green disabled={busy} onClick={() => run(() => saveSeries(d.serie.id, style), 'Styl je uložený.')}>Uložit styl</Button></div>
-        </Card>
+        </Fold>
       )}
 
-      <Card>
-        <H>Postavy, rekvizity a místa</H>
+      <Fold id="docs.assets" title="Postavy, rekvizity a místa" defaultOpen summary={d.assets.length ? plural(d.assets.length, ['karta', 'karty', 'karet']) : 'Zatím prázdné'}>
         <Muted>Obrázky jdou do každého záběru jako vzor podoby. Hlas = Voice ID z ElevenLabs (jen u mluvících postav).{!hasImages && ' Obrázky se nahrají načtením výchozích předloh.'}</Muted>
         <div className="grid grid-cols-1 gap-3 mt-3 lg:grid-cols-2">{d.assets.map(a => <MktAssetCard key={a.id} asset={a} onSaved={load} />)}</div>
-      </Card>
+      </Fold>
 
-      <Card>
-        <H>Kánon — co v seriálu platí</H>
+      <Fold id="docs.canon" title="Kánon — co v seriálu platí" summary={d.canon.length ? `${plural(d.canon.length, ['položka', 'položky', 'položek'])}, platných ${d.canon.filter(c => c.active).length}` : 'Zatím prázdné'}>
         <Muted>Důležité události ze schválených dílů si scenárista pamatuje sám. Sem přidejte, co má platit navíc.</Muted>
         <div className="mt-3"><Dictate rows={2} value={canon} onChange={setCanon} placeholder="Např. Moped se jmenuje Fatima." /></div>
         <div className="mt-2"><Button small green disabled={busy || !canon.trim() || !d.serie} onClick={async () => { if (await run(() => addCanon({ series_id: d.serie.id, kind: 'fact', body: canon.trim() }), 'Přidáno do kánonu.')) setCanon('') }}>Přidat</Button></div>
@@ -93,7 +91,7 @@ export default function MktDocs({ ctx }) {
             <Toggle label={c.body} checked={c.active} onChange={v => run(() => setCanonActive(c.id, v))} /><span className="text-xs" style={{ color: '#6b7280' }}>{KIND[c.kind] || c.kind}</span>
           </div>
         ))}
-      </Card>
+      </Fold>
     </div>
   )
 }

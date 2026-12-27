@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { saveSetting } from './mktApi'
-import { Notice, H, L, Muted, Toggle, inputCls, inputStyle, errText } from './mktUi'
+import { Notice, L, Muted, Toggle, inputCls, inputStyle, errText, czk } from './mktUi'
+import { Fold } from './mktFold'
 
 // Výroba videí a měření: rozpočet, délka dílu, modely, hlas, počasí. Klíče, které formulář nezná, se zachovají.
 export const MODELS = [['claude-opus-5-6', 'Claude Opus 5.6 (doporučeno)'], ['claude-fable-5-2', 'Claude Fable 5.2 (nejschopnější, dvojnásobná cena)'], ['claude-sonnet-5-6', 'Claude Sonnet 5.6 (levnější)']]
@@ -57,8 +57,8 @@ export default function MktStudioForm({ ctx }) {
   const input = (k, extra = {}) => <input className={inputCls} style={inputStyle} value={f[k]} onChange={e => set(k, e.target.value)} {...extra} />
 
   return (
-    <Card>
-      <H>Výroba videí</H>
+    <Fold id="set.studio" title="Výroba videí"
+      summary={[`díl ${s.target_seconds ?? DEF.target_seconds} s`, `video vyrábí ${s.video_provider === 'google' ? 'Google' : 'Kling'}`, Number(s.monthly_budget_czk) > 0 && `rozpočet ${czk(s.monthly_budget_czk)} měsíčně`, s.subtitles !== false && 'titulky v obraze'].filter(Boolean).join(' · ')}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {NUMS.map(([k, l]) => <div key={k}><L>{l}</L>{input(k, { inputMode: 'numeric' })}</div>)}
         <div><L>Scenárista</L><ModelSelect value={f.model_writer} onChange={v => set('model_writer', v)} /></div>
@@ -76,6 +76,6 @@ export default function MktStudioForm({ ctx }) {
       </div>
       {msg && <div className="mt-3"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
       <div className="mt-4"><Button green onClick={save} disabled={busy}>Uložit</Button></div>
-    </Card>
+    </Fold>
   )
 }

@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { saveSetting } from './mktApi'
-import { Notice, H, L, Muted, Toggle, inputCls, inputStyle, errText } from './mktUi'
+import { Notice, L, Muted, Toggle, inputCls, inputStyle, errText, czk } from './mktUi'
+import { Fold } from './mktFold'
 import { ModelSelect } from './MktStudioForm'
 
 // Správce kampaní: režim, povolení zápisu, stropy, dny běhu a připojené platformy. Mění jen majitel (superadmin).
 const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
+const MODE_SHORT = { shadow: 'jen navrhuje (stínový režim)', approve: 'mění až po schválení', auto: 'drobnosti sám, ostatní po schválení' }
 const NUMS = [['daily_cap_czk', 'Denní strop všech kampaní (Kč)', 0, 1000000], ['monthly_cap_czk', 'Měsíční strop (Kč)', 0, 10000000], ['max_change_pct', 'Největší změna rozpočtu najednou (%)', 1, 50], ['run_hour', 'Hodina spuštění (0–23)', 0, 23]]
 
 export default function MktAdsForm({ ctx }) {
@@ -52,8 +53,9 @@ export default function MktAdsForm({ ctx }) {
   }
 
   return (
-    <Card>
-      <H>Správce kampaní</H>
+    <Fold id="set.ads" title="Správce kampaní"
+      summary={[MODE_SHORT[a.mode] || MODE_SHORT.shadow, `stropy ${czk(a.daily_cap_czk)} denně / ${czk(a.monthly_cap_czk)} měsíčně`, (a.run_days || [1, 4]).length ? `vyhodnocuje ${(a.run_days || [1, 4]).map(d => DAYS[d - 1]).join(', ')}` : 'samo nevyhodnocuje'].join(' · ')}
+      badge={a.mode && a.mode !== 'shadow' && a.write_enabled !== true ? { label: 'Zápis je vypnutý' } : !a.google_ads?.enabled && !a.sklik?.enabled ? { label: 'Žádná platforma není zapnutá' } : null}>
       {ro && <div className="mb-3"><Notice>Toto nastavení mění jen majitel (superadmin).</Notice></div>}
       <fieldset disabled={ro} style={{ border: 'none', padding: 0, margin: 0, minWidth: 0 }}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -77,6 +79,6 @@ export default function MktAdsForm({ ctx }) {
         {msg && <div className="mt-3"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
         {!ro && <div className="mt-4"><Button green onClick={save} disabled={busy}>Uložit kampaně</Button></div>}
       </fieldset>
-    </Card>
+    </Fold>
   )
 }

@@ -1,14 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
-import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { listAdArchives, enqueue, kickWorker } from './mktApi'
-import { Notice, H, Muted, errText, num, dt } from './mktUi'
+import { Notice, Muted, errText, num, dt } from './mktUi'
+import { Fold, SubFold, Downloads } from './mktFold'
+import MktAdsHistory from './MktAdsHistory'
 
 // Záloha celé historie účtu Google Ads: spuštění, souhrn (roky, kampaně) a odkazy ke stažení.
 // Data leží v neveřejném úložišti; odkazy vydává pracovník a vidí je jen přihlášený správce.
-const CHANNEL = { search: 'vyhledávání', display: 'obsahová síť', performance_max: 'Performance Max', video: 'video', shopping: 'nákupy', demand_gen: 'Demand Gen', discovery: 'Discovery', multi_channel: 'aplikace' }
-const STATUS = { enabled: 'běží', paused: 'pozastavená', removed: 'odstraněná' }
-const mb = (b) => `${num(Number(b || 0) / 1e6, 1)} MB`
 const money = (v, cur) => `${Math.round(Number(v || 0)).toLocaleString('cs-CZ')} ${cur === 'CZK' || !cur ? 'Kč' : cur}`
 const th = { padding: 6, whiteSpace: 'nowrap' }
 
@@ -33,7 +31,6 @@ export default function MktAdsArchive({ ctx }) {
   const [jobs, setJobs] = useState(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
-  const [all, setAll] = useState(false)
   const load = useCallback(async () => { const r = await listAdArchives(); if (r.ok) setJobs(r.data || []); else { setJobs([]); setMsg({ bad: true, t: errText(r) }) } }, [])
   useEffect(() => { load() }, [load, ctx.tick])
 
@@ -54,19 +51,23 @@ export default function MktAdsArchive({ ctx }) {
 
   const camps = a?.campaigns || []
   const img = a?.files?.images, imgParts = img?.parts || (img?.url ? [img] : [])   // obrázky bývají ve více balících
-  const links = [['Tabulky pro Excel', a?.files?.tables], ['Úplná data', a?.files?.json],
-    ...imgParts.map((f, i) => [`Obrázky z reklam${imgParts.length > 1 ? ` ${i + 1}/${imgParts.length}` : ` (${img.count})`}`, f])].filter(([, f]) => f?.url)
+  const downloads = [{ label: 'Tabulky pro Excel', note: 'všechny přehledy jako tabulky', files: [a?.files?.tables] }, { label: 'Úplná data', note: 'pro podrobný rozbor', files: [a?.files?.json] },
+    { label: 'Obrázky z reklam', note: img?.count ? `${num(img.count)} obrázků` : '', files: imgParts }]
+  const period = (d) => { const [y, m, day] = String(d || '').split('-'); return y ? `${Number(day)}. ${Number(m)}. ${y}` : '' }
+  const summary = running ? 'Záloha právě běží…' : a ? `Zálohováno ${dt(a.at)}${a.from ? ` · data ${period(a.from)} – ${period(a.to)}` : ''} · kampaní ${camps.length}` : 'Záloha zatím neproběhla'
   const login = ctx.settings.google_ads_status   // zapisuje pracovník: e-mail servisního účtu a jestli účet Google Ads vidí
+  const needsLogin = login?.ok === false && login.login_email && !running
   const copy = async () => { try { await navigator.clipboard.writeText(login.login_email); setMsg({ t: 'E-mail zkopírován.' }) } catch { window.prompt('Zkopírujte e-mail:', login.login_email) } }
   return (
-    <Card>
-      <H right={<Button small onClick={start} disabled={busy || running || !ctx.masterOn || !ctx.superadmin}>{running ? 'Záloha běží…' : 'Zálohovat celou historii'}</Button>}>Google Ads — záloha celé historie</H>
+    <Fold id="ads.archive" title="Google Ads — záloha celé historie" summary={summary}
+      badge={last?.status === 'failed' ? { label: 'Poslední záloha se nepovedla', bg: '#fee2e2', color: '#b91c1c' } : needsLogin ? { label: 'Zbývá krok v Google Ads' } : a?.partial ? { label: 'Neúplná' } : null}
+      right={<Button small onClick={start} disabled={busy || running || !ctx.masterOn || !ctx.superadmin}>{running ? 'Záloha běží…' : 'Zálohovat celou historii'}</Button>}>
       <Muted>Stáhne vše, co Google o účtu vydá: kampaně, sestavy, inzeráty, klíčová slova, hledané výrazy, obrázky a čísla den po dni za všechny roky. Jen čte, v reklamách nic nemění. Soubory jsou v neveřejném úložišti.</Muted>
       {msg && <div className="mt-2"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
       {last?.status === 'failed' && <div className="mt-2"><Notice tone="bad">Poslední záloha ({dt(last.finished_at)}) se nepovedla — {last.error}</Notice></div>}
       {running && last.error && <div className="mt-2"><Notice tone="bad">Pokus se nepovedl, zkusí se znovu — {last.error}</Notice></div>}
       {jobs && !a && !running && last?.status !== 'failed' && <div className="mt-2"><Muted>Záloha zatím neproběhla.</Muted></div>}
-      {login?.ok === false && login.login_email && !running && (
+      {needsLogin && (
         <div className="mt-2 text-sm" style={{ padding: 12, borderRadius: 14, background: '#fff7ed', border: '1px solid #fed7aa' }}>
           <b>Zbývá jeden krok v Google Ads:</b> přidat tohoto uživatele (Správce → Přístup a zabezpečení → modré „+“), úroveň přístupu <b>Standardní</b>:
           <div className="mt-1 flex items-center gap-2 flex-wrap"><code style={{ overflowWrap: 'anywhere' }}>{login.login_email}</code><Button small onClick={copy}>Zkopírovat e-mail</Button>
@@ -77,36 +78,31 @@ export default function MktAdsArchive({ ctx }) {
       )}
 
       {a && (
-        <div className="mt-3 grid gap-4">
+        <div className="mt-3 grid grid-cols-1 gap-4">
           <div className="text-sm">
-            <b>{a.account}</b> — zálohováno {dt(a.at)}{a.from ? `, data od ${a.from} do ${a.to}` : ', účet zatím nemá žádná čísla'}; {num(a.rows)} řádků v {a.reports.filter(r => !r.error).length} přehledech.
+            <b>{a.account}</b> — zálohováno {dt(a.at)}{a.from ? `, data od ${period(a.from)} do ${period(a.to)}` : ', účet zatím nemá žádná čísla'}; {num(a.rows)} řádků v {a.reports.filter(r => !r.error).length} přehledech.
             {a.partial && <b style={{ color: '#92400e' }}> Záloha je neúplná — spusťte ji znovu.</b>}
             {img?.error && <b style={{ color: '#92400e' }}> Část obrázků se nepodařilo uložit.</b>}
-            <div className="mt-2 flex gap-3 flex-wrap">
-              {links.map(([l, f]) => <a key={f.path} href={f.url} target="_blank" rel="noreferrer" className="font-extrabold" style={{ color: '#1a8a18' }}>⬇ {l} ({mb(f.bytes)})</a>)}
-            </div>
           </div>
+          <Downloads items={downloads} />
 
-          {a.years?.length > 0 && <div><div className="text-sm font-extrabold mb-1">Roky</div>
-            <Table head={['Rok', ...HEAD]} rows={a.years.map(y => [<b key="y">{y.year}</b>, ...cells(y, cur)])} /></div>}
+          {a.years?.length > 0 && <SubFold id="ads.archive.years" title="Roky" count={`(${a.years.length})`} defaultOpen>
+            <Table head={['Rok', ...HEAD]} rows={a.years.map(y => [<b key="y">{y.year}</b>, ...cells(y, cur)])} /></SubFold>}
 
-          {camps.length > 0 && <div><div className="text-sm font-extrabold mb-1">Kampaně za celou historii ({camps.length})</div>
-            <Table head={['Kampaň', ...HEAD]} rows={(all ? camps : camps.slice(0, 12)).map(c => [
-              <span key="c"><b>{c.name}</b><div className="text-xs" style={{ color: '#6b7280' }}>{CHANNEL[c.channel] || c.channel}{c.status && ` · ${STATUS[c.status] || c.status}`} · {c.from} – {c.to}</div></span>, ...cells(c, cur)])} />
-            {camps.length > 12 && <div className="mt-2"><Button small onClick={() => setAll(v => !v)}>{all ? 'Jen největší' : `Zobrazit všech ${camps.length}`}</Button></div>}</div>}
+          {camps.length > 0 && <SubFold id="ads.archive.camps" title="Kampaně za celou historii" count={`(${camps.length})`} defaultOpen>
+            <MktAdsHistory camps={camps} cur={cur} /></SubFold>}
 
-          <details className="text-sm">
-            <summary className="cursor-pointer font-extrabold">Co všechno záloha obsahuje</summary>
-            <div className="mt-2 grid gap-1">{a.reports.map(r => (
+          <SubFold id="ads.archive.reports" title="Co všechno záloha obsahuje" count={`(${a.reports.length} přehledů)`}>
+            <div className="grid gap-1 text-sm">{a.reports.map(r => (
               <div key={r.n} className="flex justify-between gap-3" style={{ borderBottom: '1px solid #eef5f1', color: r.error ? '#b91c1c' : undefined }}>
                 <span>{r.t}{r.dropped?.length > 0 && <span style={{ color: '#6b7280' }}> (údajů, které Google nevydal: {r.dropped.length})</span>}</span>
                 <span className="whitespace-nowrap" style={{ fontVariantNumeric: 'tabular-nums' }}>{r.error ? 'nedostupné' : num(r.rows)}</span>
               </div>
             ))}</div>
-          </details>
+          </SubFold>
           <Muted>Konverze a jejich hodnotu hlásí Google podle toho, jak bylo v účtu nastavené měření — návratnost je proto jen tak přesná, jak přesné bylo měření. Výši rozpočtů Google vydává jen dnešní; skutečná denní útrata je v tabulkách celá. Odkazy ke stažení platí rok.</Muted>
         </div>
       )}
-    </Card>
+    </Fold>
   )
 }

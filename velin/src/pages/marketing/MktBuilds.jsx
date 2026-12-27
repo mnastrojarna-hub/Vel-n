@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
-import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { listBuilds, importBuilds, decideBuild, launchBuild, kickWorker } from './mktApi'
-import { Pill, Notice, H, Muted, errText, czk, dt } from './mktUi'
+import { Pill, Notice, Muted, errText, czk, dt } from './mktUi'
+import { Fold } from './mktFold'
 
 // Nové kampaně Google Ads: návrh se nahraje ze souboru, majitel ho schválí a pracovník kampaň založí VŽDY
 // pozastavenou (marketing-worker/src/ads/build.js). Spuštění je další krok — projde stropy útraty.
@@ -85,9 +85,12 @@ export default function MktBuilds({ ctx }) {
   const launch = (b) => window.confirm(`SPUSTIT kampaň „${b.name}“?\n\nZačne utrácet až ${czk(b.spec?.daily_budget_czk)} denně. Před spuštěním se zkontrolují stropy útraty.`)
     && run(() => launchBuild(b.id), d => (d?.already ? 'Spuštění už je zadané.' : 'Spouští se — průběh uvidíte níže v návrzích změn.'), true)
 
+  const waiting = rows.filter(b => b.status === 'draft').length, built = rows.filter(b => b.status === 'built').length
+  const summary = rows.length ? [built && `založených (pozastavených) ${built}`, rows.length - built - waiting > 0 && `ostatních ${rows.length - built - waiting}`].filter(Boolean).join(' · ') || 'návrhy ke schválení' : 'Zatím tu žádný návrh není'
   return (
-    <Card>
-      <H right={boss && <label className="text-sm font-bold cursor-pointer" style={{ color: '#1a8a18' }}>Nahrát návrh ze souboru<input type="file" accept=".json,application/json" className="hidden" disabled={busy} onChange={upload} /></label>}>Nové kampaně</H>
+    <Fold id="ads.builds" title="Nové kampaně" defaultOpen={rows.length > 0} summary={summary}
+      badge={waiting ? { label: `${waiting} ${waiting === 1 ? 'návrh čeká' : waiting < 5 ? 'návrhy čekají' : 'návrhů čeká'} na vás` } : null}
+      right={boss && <label className="text-sm font-bold cursor-pointer" style={{ color: '#1a8a18' }}>Nahrát návrh ze souboru<input type="file" accept=".json,application/json" className="hidden" disabled={busy} onChange={upload} /></label>}>
       <Muted>Kampaň se v Google Ads založí vždy pozastavená. Utrácet začne, až ji tady sami spustíte.</Muted>
       {!writes && <div className="mt-2"><Notice>Zápis do Google Ads je vypnutý — návrhy si můžete prohlédnout, založit je půjde po zapnutí v Nastavení.</Notice></div>}
       {msg && <div className="mt-2"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
@@ -115,6 +118,6 @@ export default function MktBuilds({ ctx }) {
           </div>
         )
       })}
-    </Card>
+    </Fold>
   )
 }

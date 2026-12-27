@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import Card from '../../components/ui/Card'
 import { listAdClicks, saveSetting } from './mktApi'
-import { Notice, H, Muted, Toggle, errText, num } from './mktUi'
+import { Notice, Muted, Toggle, errText, num } from './mktUi'
+import { Fold } from './mktFold'
 
 // Hlášení zaplacených rezervací do Google Ads (marketing-worker/src/ads/conversions.js). Karta se ukáže, až existuje
 // tabulka mkt_ad_clicks; zapíná jen majitel (nastavení ads.conversions.enabled), výchozí stav je vypnuto.
@@ -33,12 +33,12 @@ export default function MktConversions({ ctx }) {
   }
 
   return (
-    <Card>
-      <H>Zaplacené rezervace do Google Ads</H>
+    <Fold id="measure.conv" title="Zaplacené rezervace do Google Ads" summary={parts.length ? `Rezervace z reklamy — ${parts.join(' · ')}` : 'Google se dozví o zaplacené rezervaci z reklamy a její částce'}
+      badge={on ? { label: 'Hlášení zapnuté', bg: '#dcfce7', color: '#166534' } : { label: 'Hlášení vypnuté', bg: '#f3f4f6', color: '#4b5563' }}>
       <Toggle label={on ? 'Hlášení je zapnuté' : 'Hlášení je vypnuté'} checked={on} disabled={busy || !ctx.superadmin} onChange={toggle} />
       <div className="mt-2"><Muted>Google se dozví o každé zaplacené rezervaci z reklamy i její částku — také o platbě převodem. Posílá se jen klik na reklamu, částka, čas a číslo rezervace, a jen u návštěvníků, kteří souhlasili s marketingovými cookies. Zapíná jen majitel.</Muted></div>
       {msg && <div className="mt-2"><Notice tone="bad">{msg}</Notice></div>}
       {parts.length > 0 && <div className="mt-2 text-sm" style={{ color: '#1a2e22' }}>Rezervace z reklamy — {parts.join(' · ')}</div>}
-    </Card>
+    </Fold>
   )
 }

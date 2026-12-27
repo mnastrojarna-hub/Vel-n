@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
-import Card from '../../components/ui/Card'
 import { sourcesSummary } from './mktApi'
-import { H, Muted, czk, num, daysAgo, isoDay } from './mktUi'
+import { Muted, czk, num, daysAgo, isoDay } from './mktUi'
+import { Fold } from './mktFold'
 
 // Odkud přišly rezervace — bez cookies (RPC mkt_sources_summary nad mkt_booking_sources). Web k rezervaci
 // zapíše návštěvu téhož dne, která ji přivedla (označení kampaně z adresy odkazu). Jen přehled pro majitele,
@@ -22,8 +22,8 @@ export default function MktSources({ ctx }) {
   const total = rows.reduce((a, r) => a + Number(r.revenue || 0), 0)
   const label = (r) => `${SOURCE[r.source] || r.source}${r.medium ? ` — ${MEDIUM[r.medium] || r.medium}` : ''}`
   return (
-    <Card>
-      <H right={<select className="text-sm" value={days} onChange={e => setDays(Number(e.target.value))}>{[7, 30, 90, 365].map(d => <option key={d} value={d}>posledních {d} dní</option>)}</select>}>Odkud přišly rezervace</H>
+    <Fold id="measure.sources" title="Odkud přišly rezervace" defaultOpen summary={rows.length ? `posledních ${days} dní · tržba ${czk(total)} · zdrojů ${rows.length}` : `posledních ${days} dní · žádná rezervace`}
+      right={<select className="text-sm" value={days} onChange={e => setDays(Number(e.target.value))}>{[7, 30, 90, 365].map(d => <option key={d} value={d}>posledních {d} dní</option>)}</select>}>
       <Muted>Počítá se bez cookies, u všech návštěvníků: podle odkazu, kterým člověk ten den na web přišel. Klik z dřívějšího dne se nepřiřadí — takové rezervace jsou v řádku „přímo“ nebo „nezjištěno“.</Muted>
       {rows.length === 0 ? <div className="mt-2"><Muted>V tomto období žádná rezervace.</Muted></div> : (
         <div className="mt-2 overflow-x-auto">
@@ -42,6 +42,6 @@ export default function MktSources({ ctx }) {
           </table>
         </div>
       )}
-    </Card>
+    </Fold>
   )
 }
