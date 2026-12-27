@@ -5,7 +5,7 @@ import { sb, must, pragueDay, addDays } from '../db.js'
 import { askJson } from '../claude.js'
 import { syncAll, normStatus } from './sync.js'
 import { guardProposal } from './guard.js'
-import { budgetUse, ownResults, latestTerms } from './runFacts.js'
+import { budgetUse, weekdayUse, ownResults, latestTerms } from './runFacts.js'
 import { SYSTEM, VERDICT_SCHEMA } from './runPrompt.js'
 
 const sum = (rows, k) => rows.reduce((a, r) => a + Number(r[k] || 0), 0)
@@ -30,7 +30,8 @@ export function campaignFacts(rows, today) {
       budget_czk: last.budget_czk == null ? null : Number(last.budget_czk), shared_budget: last.meta?.shared_budget === true,
       budget_id: last.meta?.budget_id ?? null, type: last.meta?.type ?? null,
       last_7d: agg(span(d7, today)), prev_7d: agg(span(d14, d7)), last_28d: agg(span(d28, today)),
-      budget_use: budgetUse(span(d14, today), last.budget_czk == null ? null : Number(last.budget_czk)) }
+      budget_use: budgetUse(span(d14, today), last.budget_czk == null ? null : Number(last.budget_czk)),
+      by_weekday: weekdayUse(span(d28, today), last.budget_czk == null ? null : Number(last.budget_czk)) }
   })
 }
 

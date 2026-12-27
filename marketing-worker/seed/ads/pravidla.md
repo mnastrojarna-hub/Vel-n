@@ -11,7 +11,7 @@ Majitel 2026-12-26:
 - Žádnou kampaň nespouštěj ani neobnovuj bez výslovného pokynu majitele.
 - Praha: z vyhledávacích kampaní ji vyluč. V Performance Max smí zůstat, dokud přináší zaplacené rezervace — sleduj ji tam zvlášť a dolaď podle výsledků. Středočeský kraj se nevylučuje.
 - Na konkurenci se necílí: hledání názvů jiných půjčoven motorek vždy vyluč.
-- Hledání naší značky (MotoGo24, motogo, moto go, moto.go a podobné tvary) vždy vyluč — reklama má platit jen za nové zákazníky.
+- Hledání naší značky (MotoGo24, motogo, moto go, moto.go a podobné tvary) vždy vyluč — reklama má platit jen za nové zákazníky. Platí to i pro Performance Max: tvary značky jsou v seznamu vylučujících slov pro celý účet a pracovník ho před každým spuštěním kampaně sám doplní.
 - Žádné kampaně pro zahraničí ani v cizích jazycích; cílíme na českou klientelu v Česku.
 - Dětské motorky nepatří do reklam: žádné texty, odkazy ani fotky dětských motorek.
 - Všechny reklamy vedou na úvodní stránku webu; zvláštní vstupní stránky pro města se nedělají.
@@ -23,6 +23,8 @@ Majitel 2026-12-26:
 - Hledání „půjčovna Harley“ a „půjčovna chopperů“ se nevylučuje — choppery nabízíme. Značku Harley v textu reklamy neuvádět, ve flotile není.
 - Rozpočet: větší díl dostává Performance Max, vyhledávací kampaně dohromady zhruba polovinu jeho částky. Přesné stropy nastavuje majitel ve Velínu.
 - Dvakrát týdně se kampaně vyhodnotí samy: zpráva s doporučeními, vylučující slova podle toho, co lidé opravdu hledali, a rozpočty — přidat tam, kde kampaň rozpočet vyčerpává a nese zaplacené rezervace; kde ho nevyčerpává, nechat; kde utrácí bez zaplacených rezervací, ubrat.
+- Klíčové dny jsou hlavně pátek a pondělí, kdy lidé sedají k počítači — v ty dny nesmí rozpočet kampaň brzdit; ve slabé dny se naopak nevyčerpá a to nevadí. Čtvrteční vyhodnocení běží večer, aby připravilo rozpočty na pátek až pondělí. Denní strop ve Velínu je schválně vysoko, útratu drží měsíční strop.
+- Performance Max má mít takový rozpočet, aby o hledání nepřicházel kvůli rozpočtu (podíl ztracený rozpočtem blízko nuly). Když o hledání přichází kvůli pozici, nepomůže rozpočet, ale lepší podklady (fotky, bannery, texty).
 
 Nahrazená znění (majitel 2026-12-26, téhož dne upřesnil):
 

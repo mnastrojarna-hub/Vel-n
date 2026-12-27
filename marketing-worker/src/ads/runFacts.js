@@ -22,6 +22,27 @@ export function budgetUse(rows, budget) {
     lost_to_budget_pct: lost.length ? Math.round(avg(lost) * 100) : null, search_share_pct: share.length ? Math.round(avg(share) * 100) : null }
 }
 
+const WEEK = ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne']
+
+/**
+ * Útrata podle dne v týdnu (dny s provozem z předaného období) — které dny jsou silné a jestli v nich
+ * kampaň naráží na denní rozpočet. Majitel: klíčové dny (hlavně pátek a pondělí) nesmí rozpočet brzdit.
+ */
+export function weekdayUse(rows, budget) {
+  const by = new Map()
+  for (const r of rows || []) {
+    const cost = Number(r.cost_czk)
+    if (!(cost > 0)) continue
+    const d = WEEK[(new Date(`${r.day}T12:00:00Z`).getUTCDay() + 6) % 7]
+    const x = by.get(d) || { day: d, days: 0, cost: 0, at_limit: 0, conv: 0 }
+    x.days += 1; x.cost += cost; x.conv += Number(r.conversions) || 0
+    if (budget > 0 && cost >= budget * 0.95) x.at_limit += 1
+    by.set(d, x)
+  }
+  if (by.size < 3) return null
+  return WEEK.filter((d) => by.has(d)).map((d) => { const x = by.get(d); return { day: d, days: x.days, avg_cost: Math.round(x.cost / x.days), at_limit: x.at_limit, conversions: Math.round(x.conv * 10) / 10 } })
+}
+
 /** Řádky zdrojů rezervací → součty podle kampaně (utm_campaign) a zdroje. Zkušební rezervace se nepočítají. */
 export function sumOwn(rows) {
   const by = new Map()

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { budgetUse, sumOwn, latestTerms } from '../src/ads/runFacts.js'
+import { budgetUse, sumOwn, latestTerms, weekdayUse } from '../src/ads/runFacts.js'
 import { campaignFacts } from '../src/ads/run.js'
 
 const day = (d, cost, lost, share) => ({ day: d, cost_czk: cost, meta: lost == null ? {} : { is: { lost_budget: lost, share } } })
@@ -37,4 +37,16 @@ test('fakta kampaně nesou čerpání rozpočtu', () => {
     day: `2027-04-0${i}`, cost_czk: 590, clicks: 40, impressions: 400, conversions: 1, conv_value_czk: 0, meta: { budget_id: 'b', is: { lost_budget: 0.5, share: 0.4 } } }))
   const [c] = campaignFacts(rows, '2027-04-03')
   assert.equal(c.budget_use.days_at_limit, 3); assert.equal(c.budget_use.lost_to_budget_pct, 50)
+})
+
+test('weekdayUse: útrata a narážení na rozpočet podle dne v týdnu', () => {
+  const days = ['2027-04-05', '2027-04-06', '2027-04-07', '2027-04-08', '2027-04-09', '2027-04-12', '2027-04-16']
+  const cost = [600, 200, 0, 300, 590, 580, 610]
+  const rows = days.map((day, i) => ({ day, cost_czk: cost[i], conversions: 1 }))
+  const w = weekdayUse(rows, 600)
+  assert.deepEqual(w.map((x) => x.day), ['po', 'út', 'čt', 'pá'])   // středa bez útraty se nepočítá
+  assert.deepEqual(w[0], { day: 'po', days: 2, avg_cost: 590, at_limit: 2, conversions: 2 })
+  assert.deepEqual(w[3], { day: 'pá', days: 2, avg_cost: 600, at_limit: 2, conversions: 2 })
+  assert.equal(w[1].at_limit, 0)
+  assert.equal(weekdayUse(rows.slice(0, 2), 600), null)   // málo dní = žádný úsudek
 })
