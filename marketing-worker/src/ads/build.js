@@ -114,6 +114,14 @@ export async function buildTest(settings) {
   const ads = settings.ads || {}, acc = googleAcc(ads)
   const g = checkBuild(SAMPLE, { ads: { ...ads, google_ads: { ...ads.google_ads, enabled: true } }, names: [] })
   const out = { guard: g.ok ? 'v pořádku' : g.reasons }
+  try {   // co je teď ve Velínu — jen počty podle stavu (názvy a částky do protokolu nepatří)
+    const n = {}
+    for (const r of must(await sb.from('mkt_ad_builds').select('platform, status, spec').neq('status', 'rejected').limit(200), 'návrhy kampaní')) {
+      const foto = r.platform === 'meta_ads' ? '' : (r.spec?.groups || []).some((x) => x?.images?.length) ? ', fotky u sestav' : r.spec?.images?.length ? ', fotky u kampaně' : ', bez fotek'
+      const k = `${r.platform} ${r.status}${foto}`; n[k] = (n[k] || 0) + 1
+    }
+    out.builds = Object.entries(n).map(([k, v]) => `${k}: ${v}`).sort().join(' | ') || 'žádné'
+  } catch { out.builds = 'nejde zjistit' }
   try {
     const regions = await google.czRegions(acc)
     out.regions = regions.map((r) => `${r.geoTargetConstant.id}=${r.geoTargetConstant.name}`).sort()
