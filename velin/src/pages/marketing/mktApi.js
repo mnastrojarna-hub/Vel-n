@@ -51,6 +51,14 @@ export const enqueue = (kind, payload = {}) => rpc('enqueue', 'mkt_enqueue', { p
 export const listJobs = (limit = 40) => safe(() => supabase.from('mkt_jobs')
   .select('id, kind, episode_id, status, attempts, result, error, cost_czk, created_at, started_at, finished_at')
   .order('created_at', { ascending: false }).limit(limit))
+/** Zálohy historie Google Ads = úlohy ads_sync s payload.archive (výsledek nese souhrn a odkazy ke stažení). */
+export const listAdArchives = () => safe(() => supabase.from('mkt_jobs')
+  .select('id, status, result, error, created_at, finished_at').eq('kind', 'ads_sync').contains('payload', { archive: true })
+  .order('created_at', { ascending: false }).limit(5))
+/** Zálohy podkladů z Facebooku = úlohy ads_sync s payload.meta_media (výsledek nese počty a odkazy ke stažení). */
+export const listMetaMedia = () => safe(() => supabase.from('mkt_jobs')
+  .select('id, status, result, error, created_at, finished_at').eq('kind', 'ads_sync').contains('payload', { meta_media: true })
+  .order('created_at', { ascending: false }).limit(5))
 export const monthCost = async () => {
   const d = new Date(); const from = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString()
   const r = await safe(() => supabase.from('mkt_jobs').select('kind, cost_czk').gte('created_at', from).gt('cost_czk', 0).limit(2000))
@@ -132,5 +140,13 @@ export const listCampaignDays = (fromDay) => safe(() => supabase.from('mkt_ad_sn
   .eq('level', 'campaign').gte('day', fromDay).order('day', { ascending: false }).limit(5000))
 
 // ── Měření ───────────────────────────────────────────────────────────────────
+// Kliky z reklam připojené k rezervacím (hlášení zaplacených rezervací Googlu); bez SQL vrací missing → karta se neukáže
+export const listAdClicks = () => safe(() => supabase.from('mkt_ad_clicks').select('status').limit(5000))
+// Nové kampaně (návrh ze souboru → založení pozastavené → spuštění) a přehled původu rezervací bez cookies
+export const listBuilds = () => safe(() => supabase.from('mkt_ad_builds').select('*').neq('status', 'rejected').order('created_at'))
+export const importBuilds = (items) => rpc('ad_build_import', 'mkt_ad_build_import', { p_items: items })
+export const decideBuild = (id, verdict) => rpc('ad_build_decide', 'mkt_ad_build_decide', { p_id: id, p_verdict: verdict })
+export const launchBuild = (id) => rpc('ad_build_launch', 'mkt_ad_build_launch', { p_id: id })
+export const sourcesSummary = (from, to) => safe(() => supabase.rpc('mkt_sources_summary', { p_from: from, p_to: to }))
 export const listFacts = (fromDay) => safe(() => supabase.from('mkt_daily_facts').select('*').gte('day', fromDay).order('day'))
 export const listWeather = (fromDay) => safe(() => supabase.from('mkt_weather_daily').select('*').gte('day', fromDay).order('day'))

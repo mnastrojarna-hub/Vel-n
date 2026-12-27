@@ -1,0 +1,44 @@
+import { useState, useEffect } from 'react'
+import Card from '../../components/ui/Card'
+import { listAdClicks, saveSetting } from './mktApi'
+import { Notice, H, Muted, Toggle, errText, num } from './mktUi'
+
+// Hlášení zaplacených rezervací do Google Ads (marketing-worker/src/ads/conversions.js). Karta se ukáže, až existuje
+// tabulka mkt_ad_clicks; zapíná jen majitel (nastavení ads.conversions.enabled), výchozí stav je vypnuto.
+const LABEL = { waiting: 'čeká na zaplacení nebo odeslání', sent: 'odesláno, Google zpracovává', accepted: 'přijato Googlem', rejected: 'odmítnuto Googlem' }
+const ASK = 'Zapnout hlášení zaplacených rezervací do Google Ads?\n\nV účtu Google Ads se založí měřená akce „MotoGo24 – zaplacená rezervace (server)“. Je vedlejší — nabídky neřídí, dokud ji tam neoznačíte jako hlavní. Zaplacené rezervace návštěvníků, kteří přišli z reklamy a souhlasili s marketingovými cookies, se pak hlásí s částkou (bez jména, e-mailu a telefonu).'
+
+export default function MktConversions({ ctx }) {
+  const [rows, setRows] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  useEffect(() => {
+    let live = true
+    listAdClicks().then(r => { if (live) setRows(r.ok ? r.data || [] : null) })
+    return () => { live = false }
+  }, [ctx.tick])
+  if (!rows) return null
+
+  const ads = ctx.settings.ads || {}, on = ads.conversions?.enabled === true
+  const counts = rows.reduce((a, r) => ({ ...a, [r.status]: (a[r.status] || 0) + 1 }), {})
+  const parts = Object.entries(LABEL).filter(([k]) => counts[k]).map(([k, l]) => `${l}: ${num(counts[k])}`)
+
+  async function toggle(v) {
+    if (busy || (v && !window.confirm(ASK))) return
+    setBusy(true); setMsg(null)
+    const r = await saveSetting('ads', { ...ads, conversions: { ...ads.conversions, enabled: v } })
+    setBusy(false)
+    if (!r.ok) { setMsg(errText(r)); return }
+    ctx.reloadSettings()
+  }
+
+  return (
+    <Card>
+      <H>Zaplacené rezervace do Google Ads</H>
+      <Toggle label={on ? 'Hlášení je zapnuté' : 'Hlášení je vypnuté'} checked={on} disabled={busy || !ctx.superadmin} onChange={toggle} />
+      <div className="mt-2"><Muted>Google se dozví o každé zaplacené rezervaci z reklamy i její částku — také o platbě převodem. Posílá se jen klik na reklamu, částka, čas a číslo rezervace, a jen u návštěvníků, kteří souhlasili s marketingovými cookies. Zapíná jen majitel.</Muted></div>
+      {msg && <div className="mt-2"><Notice tone="bad">{msg}</Notice></div>}
+      {parts.length > 0 && <div className="mt-2 text-sm" style={{ color: '#1a2e22' }}>Rezervace z reklamy — {parts.join(' · ')}</div>}
+    </Card>
+  )
+}

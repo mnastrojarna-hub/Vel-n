@@ -5,6 +5,10 @@ Dodal majitel 2026-12-23 (vygenerováno mimo repo). Originály v plné kvalitě,
 
 Slouží jako základ pro vizuální bibli a karty postav (`../4-predlohy.md`).
 
+**Od 2026-12-26 (rozhodnutí majitele) v seriálu hraje jen Baba, moped a nejvýš jeden host:**
+karty rodiny (11, 13–18) a obrázek 01 se pro nové díly nepoužívají (předlohy jsou ve Velínu
+vyřazené z obsazení); zůstávají kvůli zkušebnímu dílu 1.
+
 ## Co je co
 
 | Soubor | Obsah | Použití |

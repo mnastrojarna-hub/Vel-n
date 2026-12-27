@@ -4,6 +4,9 @@ import { sb, must, pragueDay, addDays } from '../db.js'
 import { env, hasGoogleAds } from '../env.js'
 import * as google from './google.js'
 import * as sklik from './sklik.js'
+import { adsArchive } from './archive.js'
+import { buildTest } from './build.js'
+import { metaMedia } from './metaMedia.js'
 
 export const googleAcc = (ads) => ({ customer_id: ads.google_ads?.customer_id, login_customer_id: ads.google_ads?.login_customer_id })
 /** Sjednocení stavů: enabled / paused / other. */
@@ -25,6 +28,15 @@ async function saveRows(account, level, rows) {
 /** Dnešní řádek pro každou kampaň (i bez provozu), aby byl vždy znát aktuální stav a rozpočet. */
 const todayRows = (list, days, today) => list.filter((c) => !days.some((d) => d.id === c.id && d.day === today)).map((c) => ({ ...c, day: today }))
 
+/** Jedna věta „běží kampaně?“ — jen počty a obecné kódy stavu, žádné názvy ani částky. */
+export function healthText(h, rows, today) {
+  if (!h) return ''
+  const shown = (day) => new Set(rows.filter((r) => r.day === day && Number(r.impressions) > 0).map((r) => r.id)).size
+  const why = Object.entries(h.reasons || {}).map(([k, n]) => `${String(k).toLowerCase()} ${n}×`).join(', ')
+  return `zapnutých kampaní ${h.enabled}, z toho se smí zobrazovat ${h.eligible}, omezených ${h.limited}, jiný stav ${h.other}${why ? ` (${why})` : ''}; `
+    + `se zobrazením dnes ${shown(today)}, včera ${shown(addDays(today, -1))}`
+}
+
 export async function syncAll(settings, days = 35) {
   const ads = settings.ads || {}
   const today = pragueDay(), from = addDays(today, -days)
@@ -39,18 +51,30 @@ export async function syncAll(settings, days = 35) {
       try {
         row = await ensureAccount('google_ads', row.external_id, await google.account(acc))
         const rows = await google.campaignDays(acc, from, today)
+        // podíl zobrazení a ztráta kvůli rozpočtu — navíc; když je Google nevydá, stahuje se dál bez nich
+        const shares = await google.campaignShares(acc, addDays(today, -14), today).catch(() => [])
+        for (const x of shares) { const r = rows.find((d) => d.id === x.id && d.day === x.day); if (r) r.meta = { ...r.meta, is: { share: x.share, lost_budget: x.lost_budget, lost_rank: x.lost_rank } } }
         const all = [...rows, ...todayRows(await google.campaigns(acc), rows, today)]
         await saveRows(row, 'campaign', all.map((r) => ({ ...r, external_id: r.id })))
         const terms = await google.searchTerms(acc, addDays(today, -14), today)
         await saveRows(row, 'search_term', terms.map((t) => ({ ...t, day: today, external_id: `${t.campaign_id}|${t.term}`.slice(0, 300), parent_id: t.campaign_id, name: t.term })))
         await sb.from('mkt_ad_accounts').update({ last_sync_at: new Date().toISOString(), last_error: null }).eq('id', row.id)
         out.google_ads = `ok (${all.length} řádků, ${terms.length} hledaných výrazů)`
+        try {   // jen počty a obecné kódy stavu — čísla účtů se v hlášení chyby skrývají
+          const h = await google.campaignHealth(acc), health = healthText(h, all, today)
+          out.google_ads += ` · ${health}`
+          console.log(`Google Ads — ${health}${h.note ? ` [podrobný stav nedostupný: ${h.note}]` : ''}`)
+        } catch (e) { console.log(`Google Ads — stav kampaní se nepodařilo zjistit: ${String(e.message || e).replace(/\d{5,}/g, '…').slice(0, 200)}`) }
       } catch (e) {
         await sb.from('mkt_ad_accounts').update({ last_error: String(e.message).slice(0, 500) }).eq('id', row.id)
         out.google_ads = `chyba: ${e.message}`
       }
     }
   }
+
+  // do protokolu běhu jen výsledek bez čísel účtu (počty řádků smí, názvy a částky ne)
+  if (out.google_ads && !out.google_ads.startsWith('ok')) console.log(`Google Ads — ${out.google_ads.replace(/\d{5,}/g, '…').slice(0, 300)}`)
+  else if (!out.google_ads) console.log('Google Ads — ve Velínu není zapnuté (Marketing → Kampaně).')
 
   if (ads.sklik?.enabled === true) {
     if (!env('SKLIK_API_KEY')) out.sklik = 'chybí přístup (SKLIK_API_KEY)'
@@ -71,7 +95,10 @@ export async function syncAll(settings, days = 35) {
   return out
 }
 
-export async function adsSync(_job, settings) {
+export async function adsSync(job, settings) {
+  if (job?.payload?.build_test === true) return buildTest(settings)   // zkouška zakládání kampaní nanečisto (nic nezapisuje)
+  if (job?.payload?.meta_media === true) return metaMedia(job, settings)   // záloha podkladů z Facebooku (příspěvky, bannery reklam; jen čte)
+  if (job?.payload?.archive === true) return adsArchive(job, settings)   // záloha celé historie Google Ads (Kampaně → Záloha historie)
   const result = await syncAll(settings)
   if (!Object.keys(result).length) return { result: { note: 'Žádná reklamní platforma není zapnutá (Marketing → Kampaně).' } }
   return { result }

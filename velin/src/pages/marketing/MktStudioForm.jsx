@@ -16,9 +16,11 @@ const NUMS = [
   ['monthly_budget_czk', 'Rozpočet na výrobu videí měsíčně (Kč)', 0, 1000000], ['brand_free_episodes', 'Prvních dílů bez zmínky o MotoGo24', 0, 1000],
   ['target_seconds', 'Délka nového dílu (s) — u dílu jde změnit', 15, 90],
   ['image_max_attempts', 'Nejvíc pokusů na jeden obrázek (kontrola ho vrací, dokud nesedí)', 1, 8],
-  ['clip_audio_volume', 'Ruchy z videa pod hlasem (0 = vypnout, 1 = naplno)', 0, 1],
+  ['image_min_score', 'Nejnižší známka kontroly (0–10), se kterou obrázek projde', 5, 10],
+  ['image_kling_attempts', 'Obrázky kreslí GPT (je-li uložen klíč OpenAI). Kolik prvních pokusů má místo něj zkusit Kling (0 = žádný)', 0, 8],
+  ['clip_audio_volume', 'Ruchy z videa v záběrech beze slov (0 = vypnout, 1 = naplno) — pod řečí se nepoužívají', 0, 1],
 ]
-const DEF = { clip_audio_volume: 0.35, target_seconds: 30, image_max_attempts: 4 }
+const DEF = { clip_audio_volume: 0.35, target_seconds: 30, image_max_attempts: 4, image_kling_attempts: 0, image_min_score: 8 }
 const SAY = 'MotoGo24 = motogou dvacet čtyři\nMotoGo = motogou'
 
 export default function MktStudioForm({ ctx }) {
@@ -26,7 +28,7 @@ export default function MktStudioForm({ ctx }) {
   const [f, setF] = useState(() => ({
     ...Object.fromEntries(NUMS.map(([k]) => [k, String(s[k] ?? DEF[k] ?? '')])),
     model_writer: s.model_writer || MODELS[0][0], model_checker: s.model_checker || MODELS[0][0], default_voice_id: s.default_voice_id || '', say_dict: s.say_dict ?? SAY,
-    tts_model: s.tts_model || 'eleven_multilingual_v2', resolution: s.resolution || '1080p', subtitles: s.subtitles !== false, lip_sync: s.lip_sync === true,
+    tts_model: s.tts_model || 'eleven_multilingual_v2', resolution: s.resolution || '1080p', video_provider: s.video_provider === 'google' ? 'google' : 'kling', subtitles: s.subtitles !== false, lip_sync: s.lip_sync === true,
     w_name: w.name || '', w_lat: String(w.lat ?? ''), w_lon: String(w.lon ?? ''),
   }))
   const [busy, setBusy] = useState(false)
@@ -63,6 +65,7 @@ export default function MktStudioForm({ ctx }) {
         <div><L>Kontrola návaznosti</L><ModelSelect value={f.model_checker} onChange={v => set('model_checker', v)} /></div>
         <div><L hint="Voice ID z ElevenLabs, pro postavy bez vlastního hlasu">Výchozí hlas</L>{input('default_voice_id')}</div>
         <div><L>Model hlasu</L><select className={inputCls} style={inputStyle} value={f.tts_model} onChange={e => set('tts_model', e.target.value)}><option value="eleven_multilingual_v2">Multilingual v2 (stálý hlas)</option><option value="eleven_v4">Eleven v4 (výraznější herectví)</option></select></div>
+        <div><L hint="změna platí pro záběry, které se teprve budou vyrábět; Google potřebuje klíč GEMINI_API_KEY">Video vyrábí</L><select className={inputCls} style={inputStyle} value={f.video_provider} onChange={e => set('video_provider', e.target.value)}><option value="kling">Kling</option><option value="google">Google (Gemini Omni)</option></select></div>
         <div><L>Rozlišení videa</L><select className={inputCls} style={inputStyle} value={f.resolution} onChange={e => set('resolution', e.target.value)}><option value="1080p">1080p</option><option value="720p">720p (levnější)</option></select></div>
         <div className="flex flex-col gap-2 pt-5"><Toggle label="Titulky přímo v obraze" checked={f.subtitles} onChange={v => set('subtitles', v)} /><Toggle label="Synchronizace rtů (dražší, zkušební)" checked={f.lip_sync} onChange={v => set('lip_sync', v)} /></div>
       </div>

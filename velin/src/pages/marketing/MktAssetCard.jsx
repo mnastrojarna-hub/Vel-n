@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Button from '../../components/ui/Button'
 import { saveAsset, uploadAssetImage, enqueue, kickWorker, fileUrl } from './mktApi'
 import { L, Notice, inputCls, inputStyle, errText } from './mktUi'
+import MktVoicePicker from './MktVoicePicker'
 
 // Karta postavy / rekvizity / místa: obrázky (první = hlavní vzor pro video), popis podoby a hlas.
 const KIND = { character: 'postava', prop: 'rekvizita', location: 'místo', style: 'styl' }
@@ -12,15 +13,18 @@ export default function MktAssetCard({ asset: a, onSaved }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(null)
   const [note, setNote] = useState(null)
+  const [pick, setPick] = useState(false)   // otevřený výběr hlasu z knihovny
+  const [asked, setAsked] = useState(false) // ukázka hlasu je zadaná, čeká se na ni
   const [lost, setLost] = useState({})   // obrázky, jejichž soubor v úložišti (zatím) není
   const imgs = a.images || []
   const primary = imgs.findIndex(i => i?.primary)
   async function save(patch, close) {
     setBusy(true); setErr(null)
     const r = await saveAsset(a.id, patch); setBusy(false)
-    if (!r.ok) { setErr(errText(r)); return }
+    if (!r.ok) { setErr(errText(r)); return false }
     if (close) setF(null)
     onSaved()
+    return true
   }
   async function upload(e) {
     const file = e.target.files?.[0]; e.target.value = ''
@@ -32,12 +36,50 @@ export default function MktAssetCard({ asset: a, onSaved }) {
     save({ images: [...imgs, { path: r.data, label: '', primary: !imgs.length }] })
   }
   const v = a.ext?.voice
+  const pitch = Number(a.ext?.voice_pitch ?? 0)
   const voiceNow = v && a.voice_id && (v.tried || []).includes(a.voice_id) ? v : null   // ukázka patří k uloženému hlasu
+  async function saveForm() {
+    const p = Number(String(f.pitch).replace(',', '.'))
+    if (a.kind === 'character' && (!Number.isFinite(p) || p < -12 || p > 12)) { setErr('Výška hlasu: zadejte číslo −12 až 12.'); return }
+    const { pitch: _, ...rest } = f
+    const changed = a.kind === 'character' && a.voice_id && p !== pitch
+    const id = f.voice_id.trim(), newVoice = a.kind === 'character' && id && id !== (a.voice_id || '')   // Voice ID vložené ručně
+    const ok = await save({ ...rest, name: f.name.trim(), voice_id: id, ...(a.kind === 'character' ? { ext: { ...(a.ext || {}), voice_pitch: p } } : {}) }, true)
+    if (ok && newVoice) { makeSample('Hlas je uložený. '); return }
+    if (!ok || !changed) return
+    // ukázka má znít jako ve videu → po změně výšky se namluví znovu
+    const r = await enqueue('voice', { key: a.key, sample: true })
+    if (r.ok) { kickWorker(); setNote('Ukázka s novou výškou hlasu se připravuje — za pár minut ji tu půjde přehrát. Hlas v hotovém dílu se změní při další výrobě videa.') }
+  }
   async function findVoice() {
     setBusy(true); setErr(null)
     const r = await enqueue('voice', { key: a.key }); setBusy(false)
     if (!r.ok) { setErr(errText(r)); return }
     kickWorker(); setNote('Hledá se hlas v ElevenLabs — za pár minut se tu objeví i s ukázkou.')
+  }
+  // konkurz: několik vysokých hlasů z ElevenLabs s ukázkou — vybere se poslechem
+  const options = a.ext?.voice_options?.list || []
+  async function audition() {
+    setBusy(true); setErr(null)
+    const r = await enqueue('voice', { key: a.key, audition: true }); setBusy(false)
+    if (!r.ok) { setErr(errText(r)); return }
+    kickWorker(); setNote('Hledají se vysoké hlasy v ElevenLabs — za pár minut se tu objeví na výběr i s ukázkami.')
+  }
+  const useVoice = (o) => save({ voice_id: o.voice_id, ext: { ...(a.ext || {}), voice_pitch: 0,
+    voice: { name: o.name, accent: o.note || '', sample: o.sample, library_id: o.library_id || o.voice_id, tried: [...new Set([...(v?.tried || []), o.voice_id])] } } })
+  // ukázka hlasu s větou postavy (po výběru hlasu z knihovny, nebo když ukázka chybí)
+  async function makeSample(lead = '') {
+    const r = await enqueue('voice', { key: a.key, sample: true })
+    if (r.ok) kickWorker()
+    setAsked(r.ok && !r.data?.already)
+    setNote(lead + (!r.ok ? `Ukázku se nepodařilo zadat (${errText(r)}).` : r.data?.already
+      ? 'Ukázka se teď nezadala, protože ještě běží jiná úloha s hlasy — až doběhne, klikněte na „Namluvit ukázku“.'
+      : 'Ukázka s větou postavy se připravuje — za pár minut ji tu půjde přehrát.'))
+  }
+  async function pickVoice(o) {
+    const ok = await save({ voice_id: o.voice_id, ext: { ...(a.ext || {}), voice_pitch: 0,
+      voice: { name: o.name, accent: o.about || '', sample: null, library_id: o.voice_id, owner: o.owner || '', tried: [...new Set([...(v?.tried || []), o.voice_id])] } } })
+    if (ok) { setPick(false); makeSample(`Hlas „${o.name}“ je nastavený. `) }
   }
   const setPrimary = (n) => save({ images: imgs.map((i, k) => ({ ...(typeof i === 'string' ? { path: i } : i), primary: k === n })) })
   const remove = (n) => {
@@ -50,7 +92,7 @@ export default function MktAssetCard({ asset: a, onSaved }) {
     <div className="rounded-card p-3" style={{ border: '1px solid #d4e8e0', opacity: a.active ? 1 : 0.55 }}>
       <div className="flex items-center justify-between gap-2">
         <div className="text-sm font-extrabold">{a.name} <span className="text-xs font-normal" style={{ color: '#6b7280' }}>{KIND[a.kind]} · {a.key}</span></div>
-        {!f && <Button small onClick={() => setF({ name: a.name, prompt: a.prompt, notes: a.notes, voice_id: a.voice_id })}>Upravit</Button>}
+        {!f && <Button small onClick={() => setF({ name: a.name, prompt: a.prompt, notes: a.notes, voice_id: a.voice_id, pitch: String(pitch) })}>Upravit</Button>}
       </div>
       <div className="flex gap-2 mt-2 flex-wrap items-start">
         {imgs.map((i, n) => (
@@ -75,15 +117,34 @@ export default function MktAssetCard({ asset: a, onSaved }) {
           <div><L hint="anglicky, jde do každého záběru">Popis podoby</L><textarea className={inputCls} style={inputStyle} rows={4} value={f.prompt} onChange={e => setF({ ...f, prompt: e.target.value })} /></div>
           <div><L hint="povaha a role, česky pro scenáristu">Poznámky</L><textarea className={inputCls} style={inputStyle} rows={2} value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} /></div>
           {a.kind === 'character' && <div><L hint="Voice ID z ElevenLabs">Hlas</L><input className={inputCls} style={inputStyle} value={f.voice_id} onChange={e => setF({ ...f, voice_id: e.target.value })} /></div>}
-          <div className="flex gap-2"><Button small green disabled={busy || !f.name.trim()} onClick={() => save({ ...f, name: f.name.trim(), voice_id: f.voice_id.trim() }, true)}>Uložit</Button><Button small onClick={() => setF(null)}>Zrušit</Button></div>
+          {a.kind === 'character' && <div><L hint="doladění v půltónech, −12 až 12: kladné číslo = vyšší hlas, 0 = jak ho ElevenLabs namluví; větší posun zní uměle">Výška hlasu</L><input className={inputCls} style={inputStyle} inputMode="decimal" value={f.pitch} onChange={e => setF({ ...f, pitch: e.target.value })} /></div>}
+          <div className="flex gap-2"><Button small green disabled={busy || !f.name.trim()} onClick={saveForm}>Uložit</Button><Button small onClick={() => setF(null)}>Zrušit</Button></div>
         </div>
       ) : (
         <div className="text-xs mt-2" style={{ color: '#6b7280' }}>{a.notes}{a.kind === 'character' && (
           <div className="mt-1">
-            {a.voice_id ? `Hlas: ${voiceNow ? `${voiceNow.name} (${voiceNow.accent})` : a.voice_id}` : 'Hlas zatím není nastavený'}
+            {a.voice_id ? `Hlas: ${voiceNow ? `${voiceNow.name}${voiceNow.accent ? ` (${voiceNow.accent})` : ''}` : a.voice_id}${pitch ? ` · výška ${pitch > 0 ? '+' : ''}${pitch}` : ''}` : 'Hlas zatím není nastavený'}
             {voiceNow?.sample && <audio src={fileUrl(voiceNow.sample)} controls preload="none" className="block mt-1" style={{ width: '100%', height: 36 }} />}
+            {a.voice_id && !voiceNow?.sample && !asked && <button disabled={busy} onClick={() => makeSample()} className="underline cursor-pointer mt-1 block" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18', fontWeight: 800 }}>Namluvit ukázku</button>}
+            <button disabled={busy} onClick={() => setPick(!pick)} className="underline cursor-pointer mt-1 block" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18', fontWeight: 800 }}>{pick ? 'Zavřít výběr hlasu' : 'Vybrat hlas z knihovny (jazyk → muž / žena → hlas)'}</button>
+            {pick && <MktVoicePicker current={a.voice_id} busy={busy} onPick={pickVoice} />}
             <button disabled={busy} onClick={findVoice} className="underline cursor-pointer mt-1 block" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18', fontWeight: 800 }}>{a.voice_id ? 'Najít jiný hlas' : 'Najít hlas'}</button>
+            <button disabled={busy} onClick={audition} className="underline cursor-pointer mt-1 block" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18', fontWeight: 800 }}>Nabídnout vysoké hlasy na výběr</button>
             {note && <div style={{ color: '#1d4ed8' }}>{note}</div>}
+            {options.length > 0 && (
+              <div className="mt-2">
+                <div className="font-extrabold" style={{ color: '#1a2e22' }}>Hlasy na výběr (od nejvyššího) — poslechněte si a zvolte:</div>
+                {options.map(o => (
+                  <div key={o.voice_id} className="mt-2">
+                    <div style={{ color: '#0f1a14' }}>{o.name}{o.hz > 0 && ` · ${o.hz} Hz`}{o.note && <span style={{ color: '#6b7280' }}> · {o.note}</span>}{o.voice_id === a.voice_id && <span style={{ color: '#15803d', fontWeight: 800 }}> · používá se</span>}</div>
+                    <div className="flex items-center gap-2 mt-1">
+                      <audio src={fileUrl(o.sample)} controls preload="none" style={{ flex: 1, minWidth: 0, height: 36 }} />
+                      {o.voice_id !== a.voice_id && <Button small green disabled={busy} onClick={() => useVoice(o)}>Použít</Button>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}</div>
       )}

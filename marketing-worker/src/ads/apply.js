@@ -1,4 +1,4 @@
-// Úlohy „ads_apply“ (provést schválený návrh) a „ads_rollback“ (vrátit provedenou změnu).
+// Úlohy „ads_apply“ (provést schválený návrh nebo založit novou kampaň — build.js) a „ads_rollback“ (vrátit změnu).
 // Postup zápisu: (1) zápis musí být zapnutý a režim jiný než „shadow“, (2) aktuální stav se načte znovu
 // ze systému a návrh znovu projde pojistkami, (3) zkouška nanečisto (Google validateOnly / Sklik dryRun),
 // (4) ostrý zápis, (5) kontrolní načtení. Stav před a po se ukládá do mkt_ad_changes — z něj se vrací.
@@ -9,6 +9,8 @@ import { syncAll, googleAcc, normStatus } from './sync.js'
 import { campaignFacts } from './run.js'
 import * as google from './google.js'
 import * as sklik from './sklik.js'
+import { adsBuild } from './build.js'
+import { ensureAndRecord } from './brandList.js'
 
 const now = () => new Date().toISOString()
 
@@ -44,6 +46,7 @@ function writeAllowed(ads, platform) {
 }
 
 export async function adsApply(job, settings) {
+  if (job.payload?.build_id) return adsBuild(job, settings, writeAllowed)   // založení nové kampaně (vždy pozastavené)
   const ads = settings.ads || {}
   const p = must(await sb.from('mkt_ad_proposals').select('*').eq('id', job.payload?.proposal_id).single(), 'návrh')
   if (p.status !== 'approved') return { result: { skipped: `stav ${p.status}` } }
@@ -68,6 +71,13 @@ export async function adsApply(job, settings) {
     const c = live.find((x) => String(x.id) === String(p.target?.campaign_id))
     const before = { status: c.status, budget_czk: c.budget_czk }
 
+    if (p.platform === 'google_ads' && p.action === 'enable_campaign') {
+      // žádná kampaň se nespustí, dokud není v celém účtu vyloučená vlastní značka (platí i pro Performance Max)
+      try { await ensureAndRecord(googleAcc(ads), p.account_id, p.id) } catch (e) {
+        await done('failed', { stage: 'brand', error: String(e.message || e).slice(0, 300) })
+        throw new UserError('Vlastní značku se nepodařilo vyloučit v celém účtu, kampaň proto zůstala pozastavená. Důvod je u návrhu ve Velínu.')
+      }
+    }
     await execute(p.platform, ads, p.action, c, g.change, true)                 // nanečisto
     const response = await execute(p.platform, ads, p.action, c, g.change, false)   // naostro
     const after = (await liveCampaigns(p.platform, ads)).find((x) => String(x.id) === String(c.id))

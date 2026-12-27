@@ -86,4 +86,6 @@ dependencies {
     // 1.10.x na API 35+ už nevolá zastaralé Window.set*BarColor (Play warning
     // „zastaralá rozhraní API nebo parametry pro zobrazení bez okrajů").
     implementation "androidx.activity:activity-ktx:1.10.1"
+    // Z jaké kampaně byla appka nainstalována (Google Play Install Referrer) — čte InstallReferrerReader.
+    implementation "com.android.installreferrer:installreferrer:2.2"
 }

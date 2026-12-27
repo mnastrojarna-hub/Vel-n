@@ -26,7 +26,7 @@ export function segmentSeconds({ planned, voice, clip }) {
 }
 
 /**
- * @param {{clip: string, voice?: string|null, voiceSeconds?: number, words?: any[], planned: number}[]} shots  soubory na disku
+ * @param {{clip: string, voice?: string|null, voiceSeconds?: number, words?: any[], planned: number, ambient?: boolean}[]} shots  soubory na disku; ambient false = zvuk klipu se nepoužije
  * @param {{dir: string, subtitles?: boolean, clipVolume?: number}} o
  * @returns {Promise<{video: string, thumb: string, srt: string, seconds: number}>}
  */
@@ -47,7 +47,7 @@ export async function assemble(shots, { dir, subtitles = true, clipVolume = 0 })
       mix.push(`[2:a]aresample=44100,adelay=${Math.round(VOICE_DELAY * 1000)}:all=1[voice]`)
       labels.push('[voice]')
     }
-    if (clipVolume > 0 && info.hasAudio) {
+    if (clipVolume > 0 && info.hasAudio && s.ambient !== false) {
       mix.push(`[0:a]aresample=44100,volume=${clipVolume}[amb]`)
       labels.push('[amb]')
     }

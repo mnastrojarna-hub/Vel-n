@@ -303,6 +303,10 @@ function buildSameAs() {
  *                    Google Analytics 4 + Google Ads Conversion Tag (na purchase event).
  *   - marketing=1  → Sklik retargeting (c.imedia.cz/js/retargeting.js).
  *
+ * Klik na reklamu (`js/mkt-click.js`): identifikátor kliku Google Ads se ukládá JEN při marketing=1
+ *   (cookie `mg_adclick`, 90 dní) a na /potvrzeni se připojí k rezervaci (RPC `mkt_attach_click`);
+ *   Googlu ho se zaplacenou částkou posílá server (marketing-worker), ne prohlížeč.
+ *
  * Purchase event (po Stripe platbě) je v `js/pages-potvrzeni.js` jako prostý
  * `dataLayer.push({event:'purchase', …})`. Pokud GTM není načten (uživatel
  * odmítl), je to no-op — buffer se zahodí. Pokud souhlasil, GTM trigger
@@ -336,10 +340,10 @@ function renderConsentManager() {
     $catMarketingDesc = te('cookies.cat.marketingDesc');
     $always        = te('cookies.always');
 
-    // Settings panel — kategorie analytics/marketing se renderují jen pokud
-    // pro ně je co zapínat (jinak by byl checkbox bez efektu).
+    // Settings panel — kategorie analytics se renderuje jen pokud je pro ni co zapínat.
     $rowAnalytics = $hasGtm ? '<label class="mg-consent-row"><span><strong>' . $catAnalytics . '</strong><br><small>' . $catAnalyticsDesc . '</small></span><input type="checkbox" id="mg-consent-analytics"></label>' : '';
-    $rowMarketing = $hasSklik ? '<label class="mg-consent-row"><span><strong>' . $catMarketing . '</strong><br><small>' . $catMarketingDesc . '</small></span><input type="checkbox" id="mg-consent-marketing"></label>' : '';
+    // Marketing je k zapnutí vždy: i bez Skliku se pod ním ukládá klik na reklamu Google Ads (js/mkt-click.js).
+    $rowMarketing = '<label class="mg-consent-row"><span><strong>' . $catMarketing . '</strong><br><small>' . $catMarketingDesc . '</small></span><input type="checkbox" id="mg-consent-marketing"></label>';
 
     $html = '
 <div id="mg-consent" class="mg-consent" role="dialog" aria-modal="false" aria-labelledby="mg-consent-title" aria-live="polite" hidden>
@@ -363,7 +367,8 @@ function renderConsentManager() {
   </div>
 </div>
 <script>window.MG_CONSENT_CFG=' . $cfg . ';</script>
-<script src="' . assetUrl('/js/consent.js') . '" defer></script>';
+<script src="' . assetUrl('/js/consent.js') . '" defer></script>
+<script src="' . assetUrl('/js/mkt-click.js') . '" defer></script>';
 
     return $html;
 }

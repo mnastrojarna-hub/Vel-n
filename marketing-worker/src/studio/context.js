@@ -26,11 +26,12 @@ Scénář se dělí na záběry. Ke každému záběru se nejdřív nakreslí je
 - Délku dílu určuje zadání. Jeden záběr trvá 3–10 sekund, nejčastěji kolem 5; jejich součet musí délce dílu odpovídat.
 - V jednom záběru mluví nejvýš jedna postava a řekne jednu krátkou repliku. Když mají mluvit dvě, jsou to dva záběry. Záběr beze slov je v pořádku (speaker i line prázdné).
 - Vtip má fungovat i bez zvuku — většina lidí se dívá s titulky.
-- V záběru jsou nejvýš tři postavy z obsazení a moped; davové scény a jemná práce rukou se nástroji nedaří.
+- V záběru jsou nejvýš tři postavy a moped; davové scény, stáda, cokoli, co by se v pozadí muselo počítat, a jemná práce rukou se nástroji nedaří. Co v záběru být nemusí, tam není.
+- Host dílu („guests“): jednorázová postava nebo věc, která není v obsazení níže — člověk, kterého Baba potká, a případně jeho stroj. Nejvýš dvě položky (typicky „host“ a „host_stroj“); díl bez hosta má pole prázdné. „key“ jsou malá písmena bez diakritiky a mezer a nesmí se shodovat s klíčem z obsazení; „kind“ je „character“ (člověk, zvíře) nebo „prop“ (vozidlo, věc); „name“ česky pro majitele („motorkář dobrodruh“); „look“ anglicky úplný a jednoznačný popis vzhledu — u člověka věk, postava, tvář, vlasy, vousy, každý kus oblečení s barvou a výrazné znaky, u stroje typ, barvy a výbava. Podle „look“ se nakreslí karta hosta a ta drží jeho podobu ve všech záběrech, proto vzhled hosta v záběrech znovu nepopisuj a neměň. V záběrech hosta uváděj v „characters“ a v zadáních ho označuj @klíčem stejně jako postavy z obsazení. Kdo není v obsazení ani v „guests“, v záběru není.
 - „image_prompt“ piš anglicky: nehybný první okamžik záběru — kdo kde stojí nebo sedí, co drží, jak se tváří, velikost záběru a úhel kamery, místo, denní doba a světlo. Žádný pohyb ani děj, který teprve přijde. Piš jednoznačně: kolik lidí a věcí, kdo je vlevo a kdo vpravo, kdo na čem sedí nebo stojí, čeho se dotýká a kam míří vozidlo; u všeho neobvyklého napiš příčinu, aby obraz dával fyzikální smysl (kolo je ve vzduchu, protože vzadu sedí těžký spolujezdec). Stejný „location_key“ dávej jen záběrům na tomtéž místě. Místo a světlo popiš stejně ve všech záběrech, které na sebe navazují.
 - „prompt“ piš anglicky: co se od tohoto obrázku děje dál — kdo co dělá, jak se hýbe kamera, jaká je nálada. Postavy a rekvizity označuj klíčem se zavináčem (například @baba, @moped) — jen klíči z obsazení níže. Vzhled postav nepopisuj (je v referenčních obrázcích) a nechtěj v obraze žádný text.
 - „characters“ jsou klíče všeho z obsazení, co je v záběru vidět (postavy i rekvizity). „location_key“ je klíč místa z obsazení, nebo prázdný řetězec.
-- „speaker“ je klíč postavy, která mluví; „vypravec“ znamená hlas mimo obraz.${talk.length ? ` Hlas mají jen: ${talk.join(', ')} — ostatní postavy hrají beze slov.` : ''}
+- „speaker“ je klíč postavy, která mluví; „vypravec“ znamená hlas mimo obraz.${talk.length ? ` Hlas mají jen: ${talk.join(', ')} — ostatní postavy z obsazení hrají beze slov.` : ''}${studio.default_voice_id ? ' Host dílu smí říct krátkou repliku (dostane výchozí hlas).' : ' Host dílu hraje beze slov — reaguje pohledem a gestem.'}
 - „line“ je replika do titulku. Je vždy česky a Baba v ní mluví lámaně podle jazykového klíče: většina jeho vět má sloveso v infinitivu („Já opravit. Ty držet.“).
 - „say“ je tatáž replika pro hlasovou syntézu, přepsaná otrocky česky přesně tak, jak se má vyslovit: jen písmena české abecedy a běžná interpunkce, žádné číslice, zkratky, značky ani cizí pravopis. Cizí slova, názvy a čísla rozepiš, jak je český čtenář řekne nahlas: „MotoGo24“ → „motogou dvacet čtyři“, „bhai“ → „bháj“, „Harley“ → „hárly“, „150 km/h“ → „sto padesát kilometrů za hodinu“. Česká slova nech beze změny, nic nepřidávej ani nevynechávej.
 - „action“ a „camera“ piš česky pro majitele, který scénář schvaluje.
@@ -93,9 +94,11 @@ export function hardIssues(script, target) {
 
 const str = { type: 'string' }
 export const SCRIPT_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['title', 'logline', 'shots', 'captions', 'canon'],
+  type: 'object', additionalProperties: false, required: ['title', 'logline', 'guests', 'shots', 'captions', 'canon'],
   properties: {
     title: str, logline: str,
+    guests: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['key', 'kind', 'name', 'look'],
+      properties: { key: str, kind: { type: 'string', enum: ['character', 'prop'] }, name: str, look: str } } },
     shots: { type: 'array', items: {
       type: 'object', additionalProperties: false,
       required: ['location_key', 'characters', 'action', 'camera', 'speaker', 'line', 'say', 'image_prompt', 'prompt', 'duration_s'],
@@ -119,4 +122,16 @@ export const IDEAS_SCHEMA = {
   type: 'object', additionalProperties: false, required: ['ideas'],
   properties: { ideas: { type: 'array', items: { type: 'object', additionalProperties: false,
     required: ['title', 'logline', 'seed'], properties: { title: str, logline: str, seed: str } } } },
+}
+
+/** Hosté dílu ze scénáře: nejvýš dva, klíč malými písmeny, nikdy stejný jako klíč stálé předlohy. */
+export function cleanGuests(list, taken) {
+  const out = []
+  for (const g of Array.isArray(list) ? list : []) {
+    const key = String(g?.key || '').trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24)
+    const look = String(g?.look || '').trim()
+    if (!key || !look || taken.has(key) || out.some((x) => x.key === key) || out.length >= 2) continue
+    out.push({ key, kind: g.kind === 'prop' ? 'prop' : 'character', name: String(g.name || key).trim().slice(0, 80), look: look.slice(0, 1200) })
+  }
+  return out
 }

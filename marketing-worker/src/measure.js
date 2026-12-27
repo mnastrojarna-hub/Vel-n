@@ -1,8 +1,10 @@
 // Úloha „measure“ (jednou denně z plánovače): počasí (Open-Meteo, zdarma, bez klíče), denní čísla
 // z rezervací / návštěv / reklamy (SQL mkt_day_summary) a očekávaná úroveň každého dne.
-// Vše zůstává v naší databázi — nikam ven se neposílá nic o zákaznících.
+// Vše zůstává v naší databázi. Jediná výjimka, výchozí VYPNUTÁ: zaplacené rezervace návštěvníků, kteří přišli
+// z reklamy a dali souhlas, se s částkou hlásí Google Ads (ads/conversions.js) — bez jména, e-mailu a telefonu.
 import { sb, must, http, pragueDay, addDays } from './db.js'
 import { expectedFor } from './baseline.js'
+import { reportConversions, testConversions } from './ads/conversions.js'
 
 async function weather(place) {
   const lat = Number(place?.lat) || 49.3473, lon = Number(place?.lon) || 15.25
@@ -20,7 +22,8 @@ async function weather(place) {
   return rows.length
 }
 
-export async function measure(_job, settings) {
+export async function measure(job, settings) {
+  if (job?.payload?.conversions_test) return { result: { google_conversions_test: await testConversions(settings) } }
   const today = pragueDay()
   const out = {}
   try { out.weather_days = await weather(settings.measure?.weather) } catch (e) { out.weather_error = String(e.message).slice(0, 200) }
@@ -45,5 +48,6 @@ export async function measure(_job, settings) {
   })
   for (let i = 0; i < facts.length; i += 200) must(await sb.from('mkt_daily_facts').upsert(facts.slice(i, i + 200), { onConflict: 'day' }), 'uložení denních čísel')
   out.days = facts.length
+  try { const c = await reportConversions(settings); if (c) out.google_conversions = c } catch (e) { out.google_conversions_error = String(e.message).slice(0, 200) }
   return { result: out }
 }

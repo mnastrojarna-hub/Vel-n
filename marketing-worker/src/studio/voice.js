@@ -1,10 +1,16 @@
 // Úloha „voice“: najde v knihovně ElevenLabs hlas pro postavu, vyzkouší ho na české větě a uloží jako
 // výchozí i s ukázkou. Hledá mluvčí s pákistánským (nebo aspoň jihoasijským) přízvukem — přízvuk si hlas drží
 // i v češtině. Srozumitelnost ověřuje přepisem ukázky zpět do textu.
-// payload: { key: 'baba' } = najít JINÝ hlas pro tuto postavu; bez klíče = doplnit hlasy, které chybí.
+// payload: { key: 'baba' } = najít JINÝ hlas pro tuto postavu; bez klíče = doplnit hlasy, které chybí;
+// { key: 'baba', sample: true } = jen nová ukázka stávajícího hlasu (po změně výšky hlasu);
+// { key: 'baba', audition: true } = „konkurz“: několik přirozeně vysokých hlasů bez ohledu na přízvuk, každý
+// s ukázkou a změřenou výškou — majitel si vybere poslechem ve Velínu (hlas postavy se sám nemění).
+// { catalog: true } = jen načíst seznam hlasů knihovny pro výběr ve Velínu (voiceCatalog.js).
 import { sb, must, upload, http, saveSetting, loadSettings } from '../db.js'
 import { env, UserError } from '../env.js'
 import { speak, spokenText } from './tts.js'
+import { shiftPitch, pitchOf, voiceHz } from './pitch.js'
+import { voiceCatalog } from './voiceCatalog.js'
 
 const ROLES = {
   baba: { gender: 'male', ages: ['middle_aged', 'middle-aged', 'old'], text: 'Hele, brácho, já být Baba Babu. Ty mít problém? Výborný! Já opravit. Jeden šroubovák, celý motor. Proč ty kupovat nový?' },
@@ -18,6 +24,8 @@ const PICKED = {
   male: [['HkrBPy9A2svfb9tZ9YaL', 'Sufi'], ['EQyuUD4RSoXnvNrRCvfZ', 'Maal Singh'], ['fBXc7vfuym7wUXyB57Eo', 'Jaskirat'], ['1PuVf16QHAMH3JccjqB0', 'Raqib'], ['or7B7ER8jJv0zLEHTMQu', 'Mitul']],
   female: [['vT0wMbLG5dssaBsksrb6', 'Noor']],
 }
+// konkurz: co hledat v knihovně, když má být hlas vysoký a komický (přízvuk nerozhoduje)
+const HIGH = ['high pitched', 'cartoon', 'squeaky', 'goblin', 'funny old man', 'nasal', 'quirky character']
 const picked = (role, tried) => PICKED[role.gender].filter(([id]) => !tried.includes(id)).map(([voice_id, name]) => ({ voice_id, name, accent: 'paňdžábský' }))
 const base = () => env('ELEVENLABS_BASE_URL') || 'https://api.elevenlabs.io'
 const key = () => ({ 'xi-api-key': env('ELEVENLABS_API_KEY') })
@@ -70,6 +78,13 @@ async function addToAccount(v, name) {
   return r.ok ? r.data.voice_id || v.voice_id : null
 }
 
+/** Jméno a popis hlasu podle Voice ID (hlas vložený ve Velínu ručně); nejde-li přečíst, zůstane jen ID. */
+async function voiceInfo(id) {
+  const r = await http(`${base()}/v1/voices/${encodeURIComponent(id)}`, { headers: key() })
+  const l = (r.ok && r.data.labels) || {}
+  return { name: (r.ok && r.data.name) || id, accent: [l.age, l.accent].filter(Boolean).join(', ').replace(/_/g, ' ') }
+}
+
 /** Rozumí ukázce přepis řeči? null = nejde ověřit (klíč na to nemá právo). */
 async function understood(audio, text) {
   const form = new FormData()
@@ -81,6 +96,7 @@ async function understood(audio, text) {
 
 export async function voice(job, settings) {
   if (!env('ELEVENLABS_API_KEY')) throw new UserError('Chybí přístup k ElevenLabs (ELEVENLABS_API_KEY v GitHub Secrets).')
+  if (job.payload?.catalog) return voiceCatalog(job)
   const studio = settings.studio
   const wanted = job.payload?.key ? [job.payload.key] : Object.keys(ROLES)
   const assets = must(await sb.from('mkt_assets').select('*').eq('kind', 'character').in('key', wanted), 'postavy')
@@ -89,6 +105,54 @@ export async function voice(job, settings) {
   for (const a of assets) {
     if (a.voice_id && !job.payload?.key) continue
     const role = ROLES[a.key] || { ...ROLES.baba, gender: /dcera/.test(a.key) ? 'female' : 'male', ages: ['young'] }
+    if (job.payload?.audition) {
+      const found = new Map()
+      for (const search of HIGH) {
+        const p = new URLSearchParams({ search, page_size: '30', sort: 'usage_character_count_1y', include_custom_rates: 'false', include_live_moderated: 'false' })
+        const r = await http(`${base()}/v1/shared-voices?${p}`, { headers: key() })
+        if (denied(r)) throw new UserError(`ElevenLabs nedovolil hledat hlasy (${reason(r)}). U klíče na elevenlabs.io → Developers → API Keys zapni oprávnění „Voices“ (čtení), nebo vypni „Restrict Key“. Jinak jde hlas vybrat poslechem přímo na elevenlabs.io (Voices) a jeho Voice ID vložit u postavy do pole „Hlas“.`)
+        let n = 0
+        for (const v of r.ok ? r.data.voices || [] : []) {
+          if (n >= 3) break
+          if (found.has(v.voice_id) || v.live_moderation_enabled || Number(v.rate ?? 1) > 1) continue
+          found.set(v.voice_id, v); n++
+        }
+      }
+      const said = spokenText({ text: role.text }, studio), list = []
+      for (const v of found.values()) {
+        let id = v.voice_id, s = null
+        try { s = await speak(said, id, studio) } catch { id = await addToAccount(v, a.name); if (id) { try { s = await speak(said, id, studio) } catch { /* hlas nejde použít */ } } }
+        if (!s) { console.log(`  ${v.name}: nejde použít`); continue }
+        usd += s.usd
+        const hz = await voiceHz(s.audio)
+        list.push({ voice_id: id, library_id: v.voice_id, name: v.name, note: [v.gender, v.age, v.accent, v.descriptive].filter(Boolean).join(', ').replace(/_/g, ' '), hz, sample: await upload(`voices/konkurz/${a.key}-${v.voice_id}-${Date.now()}.mp3`, s.audio, 'audio/mpeg') })
+        console.log(`  ${a.key}: ${v.name} — ${hz ? `${hz} Hz` : 'výška nezměřena'}`)
+      }
+      if (!list.length) throw new UserError('Žádný z nalezených hlasů se nepodařilo použít. Hlasy z knihovny ElevenLabs potřebují placený tarif (Starter nebo vyšší).')
+      list.sort((x, y) => y.hz - x.hz)   // od nejvyššího
+      must(await sb.from('mkt_assets').update({ updated_at: new Date().toISOString(), ext: { ...a.ext, voice_options: { at: new Date().toISOString(), list } } }).eq('id', a.id), 'uložení hlasů na výběr')
+      result[a.key] = `na výběr ${list.length} hlasů (${list[list.length - 1].hz}–${list[0].hz} Hz)`
+      continue
+    }
+    if (job.payload?.sample) {
+      if (!a.voice_id) throw new UserError(`Postava ${a.name} zatím nemá hlas.`)
+      const prev = a.ext?.voice || {}, said = spokenText({ text: role.text }, studio)
+      // Voice ID vložené ručně: jméno a ukázka předchozího hlasu k němu nepatří
+      const old = [...(prev.tried || []), prev.library_id].includes(a.voice_id) ? prev : { ...(await voiceInfo(a.voice_id)), tried: prev.tried || [] }
+      let id = a.voice_id, s
+      try { s = await speak(said, id, studio) } catch (e) {
+        // hlas vybraný z knihovny může jít použít až po přidání do účtu
+        id = old.owner ? await addToAccount({ public_owner_id: old.owner, voice_id: old.library_id || a.voice_id }, a.name) : null
+        if (!id) throw e
+        s = await speak(said, id, studio)
+      }
+      usd += s.usd
+      const sample = await upload(`voices/${a.key}-${Date.now()}.mp3`, await shiftPitch(s.audio, pitchOf(a)), 'audio/mpeg')
+      must(await sb.from('mkt_assets').update({ voice_id: id, updated_at: new Date().toISOString(),
+        ext: { ...a.ext, voice: { name: old.name || a.voice_id, accent: old.accent || '', ...old, sample, tried: [...new Set([...(old.tried || []), a.voice_id, id])] } } }).eq('id', a.id), 'uložení ukázky')
+      result[a.key] = `nová ukázka, výška hlasu ${pitchOf(a)}`
+      continue
+    }
     const tried = [...new Set([...(a.ext?.voice?.tried || []), a.ext?.voice?.library_id, a.voice_id].filter(Boolean))]
     const list = (await candidates(role, tried)).slice(0, 4)
     if (!list.length) throw new UserError(`V knihovně ElevenLabs už není další vhodný hlas pro postavu ${a.name}.`)
@@ -114,7 +178,7 @@ export async function voice(job, settings) {
     if (!best) throw new UserError(`Žádný z hlasů se nepodařilo použít: ${last}. Hlasy z knihovny ElevenLabs potřebují placený tarif (Starter nebo vyšší).`)
     const { v } = best
     const voice_id = best.id === v.voice_id ? (await addToAccount(v, a.name)) || v.voice_id : best.id
-    const sample = await upload(`voices/${a.key}-${Date.now()}.mp3`, best.audio, 'audio/mpeg')
+    const sample = await upload(`voices/${a.key}-${Date.now()}.mp3`, await shiftPitch(best.audio, pitchOf(a)), 'audio/mpeg')   // ukázka zní jako ve videu
     must(await sb.from('mkt_assets').update({ voice_id, updated_at: new Date().toISOString(),
       ext: { ...a.ext, voice: { name: v.name, accent: v.accent || v.language || '', sample, library_id: v.voice_id, tried: [...new Set([...tried, ...tested, voice_id])] } } }).eq('id', a.id), 'uložení hlasu')
     if (a.key === 'baba') {

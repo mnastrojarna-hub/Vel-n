@@ -5,6 +5,7 @@ import { saveSetting, adminStatus, adminTest, kickWorker, listJobs } from './mkt
 import { Notice, Pill, H, Muted, Toggle, JOB_KIND, JOB_STATUS, errText, czk, dt } from './mktUi'
 import MktStudioForm from './MktStudioForm'
 import MktAdsForm from './MktAdsForm'
+import MktGoogleAdsLogin from './MktGoogleAdsLogin'
 
 // Nastavení: hlavní vypínač, seznam přístupů (jen jestli jsou uložené — hodnoty se do Velínu nikdy nedostanou),
 // výroba videí, správce kampaní a poslední práce pracovníka.
@@ -14,8 +15,8 @@ const EDGE = [
   ['MKT_YT_CLIENT_ID', 'YouTube — ID klienta'], ['MKT_YT_CLIENT_SECRET', 'YouTube — tajný klíč klienta'], ['MKT_YT_REFRESH_TOKEN', 'YouTube — trvalé přihlášení'],
 ]
 const WORKER = [
-  ['ANTHROPIC_API_KEY', 'Claude — scénáře a kampaně'], ['KLING_API_KEY', 'Kling — video'], ['ELEVENLABS_API_KEY', 'ElevenLabs — hlas'],
-  ['GOOGLE_ADS_SA_JSON', 'Google Ads — servisní účet'], ['SKLIK_API_KEY', 'Sklik — klíč API'],
+  ['ANTHROPIC_API_KEY', 'Claude — scénáře a kampaně'], ['KLING_API_KEY', 'Kling — obrázky a video'], ['OPENAI_API_KEY', 'OpenAI — druhý kreslíř obrázků (nepovinné)'], ['GEMINI_API_KEY', 'Google Gemini — druhý výrobce videa (nepovinné)'], ['ELEVENLABS_API_KEY', 'ElevenLabs — hlas'],
+  ['GOOGLE_ADS_SA_JSON', 'Google Ads — servisní účet, nebo přihlášení Google účtem (GOOGLE_ADS_CLIENT_ID, _CLIENT_SECRET, _REFRESH_TOKEN)'], ['SKLIK_API_KEY', 'Sklik — klíč API'],
 ]
 const Row = ({ ok, name, label }) => (
   <div className="flex items-center justify-between gap-3 py-1.5 text-sm" style={{ borderBottom: '1px solid #eef5f1' }}>
@@ -78,6 +79,7 @@ export default function MktSettings({ ctx }) {
         </Card>
       </div>
 
+      {ctx.superadmin && <MktGoogleAdsLogin saved={has('GOOGLE_ADS_SA_JSON') === true} />}
       <MktStudioForm ctx={ctx} />
       <MktAdsForm ctx={ctx} />
 

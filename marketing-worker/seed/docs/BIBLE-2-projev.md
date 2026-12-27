@@ -1,4 +1,4 @@
-# Baba Babu — bible postavy, část 2: projev a humor (V1.4)
+# Baba Babu — bible postavy, část 2: projev a humor (V1.5)
 
 První oddíly jsou doslova z textu majitele (V1.0, 2026-12-23). Oddíl „Doplňky pro
 automatickou výrobu“ je návrh, zatím neschválený.
@@ -53,7 +53,8 @@ Návrhy podle zadání z 2026-12-25 (šroubovák):
 - „Brýle? Já vidět dobře.“
 - „Kufr? Brácho, máš strom. Strom má liána.“
 - „Sto padesát koně? A kde ty je dáváš?“
-- „Ty jedeš sám? Kde rodina?“
+- „Tři kufr. A co ty vezeš?“
+- „Já nic nepotřebovat. Já mít šroubovák.“
 - „Ty máš papír na jezdit. A proč ty ležíš v příkop?“
 - „Já žádný škola. Já jenom jet a nespadnout.“
 - „Padesát kubík. Celý hora. Ty máš tisíc a jedeš pro rohlík?“
@@ -81,7 +82,7 @@ a klidná věta: „Dobře. Teď druhý varianta.“
 
 Jakmile se někdo v seriálu směje, přestává to být vtipné. Směje se jen divák.
 
-1. **Nikdo v seriálu se vtipu nesměje** — Baba, rodina, Evropané ani koza. Žádný smích,
+1. **Nikdo v seriálu se vtipu nesměje** — Baba ani jeho hosté. Žádný smích,
    úšklebek, mrknutí na diváka ani smích ze záznamu.
 2. Vtip se říká s vážnou tváří a normálním hlasem, jako úplně běžná věc.
 3. Humor vychází z absurdní situace, ne z hlášky, která chce být vtipná. Postavy nevědí,

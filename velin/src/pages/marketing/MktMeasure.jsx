@@ -4,6 +4,8 @@ import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { listFacts, listWeather, enqueue, kickWorker } from './mktApi'
 import { Spinner, Notice, H, Muted, errText, czk, num, dayShort, daysAgo } from './mktUi'
+import MktConversions from './MktConversions'
+import MktSources from './MktSources'
 
 // Měření: skutečné zaplacené rezervace proti očekávání (stejné dny v týdnu + loňská sezóna), návštěvnost podle
 // zdroje, útrata za reklamu a počasí. Data počítá pracovník jednou denně (mkt_daily_facts).
@@ -73,6 +75,8 @@ export default function MktMeasure({ ctx }) {
         <Button small onClick={compute} disabled={!ctx.masterOn}>Přepočítat</Button>
       </div>
       {msg && <Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice>}
+      <MktConversions ctx={ctx} />
+      <MktSources ctx={ctx} />
       {!rows.length ? <Card><Muted>Zatím nejsou spočítaná žádná data. Po zapnutí Marketingu se počítají každý den sama.</Muted></Card> : (
         <>
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">

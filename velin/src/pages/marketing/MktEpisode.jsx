@@ -101,6 +101,23 @@ export default function MktEpisode({ id, ctx, onClose }) {
             </div>
           )}
 
+          {(e.script?.guests || []).length > 0 && (
+            <div className="rounded-card p-3 text-sm" style={{ background: '#f8fafc', border: '1px solid #d4e8e0' }}>
+              <b>Host dílu</b> <span style={{ color: '#6b7280' }}>— podle jeho karty se kreslí všechny záběry; jinou podobu získáte vrácením scénáře k přepsání s komentářem</span>
+              <div className="flex flex-wrap gap-4 mt-2">
+                {e.script.guests.map(g => {
+                  const card = e.script.art?.guests?.[g.key]
+                  return (
+                    <div key={g.key} className="flex items-center gap-2" title={g.look}>
+                      {card && <a href={fileUrl(card)} target="_blank" rel="noreferrer"><img src={fileUrl(card)} alt="" loading="lazy" style={{ width: 64, borderRadius: 8, border: '1px solid #d4e8e0' }} /></a>}
+                      <div><div className="font-extrabold" style={{ color: '#0f1a14' }}>{g.name}</div>{!card && <div style={{ color: '#6b7280' }}>karta se nakreslí s obrázky</div>}</div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {e.check_report && stage === 'script' && (
             <div className="rounded-card p-3 text-sm" style={{ background: '#f1faf7', border: '1px solid #d4e8e0' }}>
               <b>Kontrola návaznosti:</b> {e.check_report.ok ? 'v pořádku' : 'jsou výhrady'}{e.check_report.summary && ` — ${e.check_report.summary}`}
@@ -136,6 +153,7 @@ export default function MktEpisode({ id, ctx, onClose }) {
               </div>
             </div>
           )}
+          {e.script?.video_provider && ['producing', 'failed', 'video_review'].includes(e.status) && <div className="mb-2"><Muted>Video tohoto dílu vyrábí {e.script.video_provider === 'google' ? 'Google' : 'Kling'} — zvoleno jen pro tento díl, ostatní díly se řídí Nastavením.</Muted></div>}
           {e.status === 'failed' && (
             <div className="flex gap-2 flex-wrap">
               <Button green disabled={busy || !ctx.masterOn} onClick={() => act(() => retryEpisode(id), 'Zkouší se to znovu — hotové obrázky a záběry se neplatí podruhé.')}>Zkusit znovu</Button>

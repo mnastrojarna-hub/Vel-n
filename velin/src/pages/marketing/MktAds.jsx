@@ -5,6 +5,9 @@ import { listAdAccounts, listAdRuns, listProposals, listCampaignDays, enqueue, k
 import { Spinner, Notice, H, Muted, PLATFORMS, errText, czk, num, dt, daysAgo } from './mktUi'
 import MktProposals from './MktProposals'
 import MktRules from './MktRules'
+import MktAdsArchive from './MktAdsArchive'
+import MktMetaMedia from './MktMetaMedia'
+import MktBuilds from './MktBuilds'
 
 // Kampaně: poslední zpráva správce, návrhy změn k rozhodnutí, stav kampaní za 28 dní a trvalá pravidla.
 const MODE = {
@@ -89,6 +92,7 @@ export default function MktAds({ ctx }) {
         {msg && <div className="mt-3"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
       </Card>
 
+      <MktBuilds ctx={ctx} />
       <MktProposals rows={d.props} ads={ads} onChanged={() => setAgain(x => x + 1)} />
 
       <Card>
@@ -127,6 +131,10 @@ export default function MktAds({ ctx }) {
         )}
         <div className="mt-2"><Muted>Konverze hlásí reklamní systémy; část zákazníků bez souhlasu s cookies v nich chybí. Skutečné rezervace jsou v záložce Měření.</Muted></div>
       </Card>
+
+      <MktAdsArchive ctx={ctx} />
+
+      <MktMetaMedia ctx={ctx} />
 
       <MktRules />
     </div>
