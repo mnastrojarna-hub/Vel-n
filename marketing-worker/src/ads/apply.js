@@ -84,9 +84,10 @@ export async function adsApply(job, settings) {
 
     if (p.platform === 'google_ads' && p.action === 'enable_campaign' && c.channel === 'search') {
       // žádná reklama na Googlu bez obrázku (majitel 2026-12-27): vyhledávací kampaň bez obrázků zůstane pozastavená
-      let n = 0, why = 'kampaň nemá u reklam žádný obrázek'
-      try { n = await google.imageAssets(googleAcc(ads), c.id) } catch (e) { why = `obrázky kampaně se nepodařilo ověřit (${String(e.message || e).replace(/\d{5,}/g, '…').slice(0, 160)})` }
-      if (!n) { await done('failed', { stage: 'images', reasons: [why] }); throw new UserError('Kampaň zůstala pozastavená: nemá u reklam obrázek, nebo se to nepodařilo ověřit. Reklama bez obrázku se nespouští — důvod je u návrhu ve Velínu.') }
+      let cov = null, why = 'kampaň nemá u reklam žádný obrázek'   // obrázek musí mít každá zapnutá sestava (vlastní, nebo společný pro kampaň)
+      try { cov = await google.imageCover(googleAcc(ads), c.id) } catch (e) { why = `obrázky kampaně se nepodařilo ověřit (${String(e.message || e).replace(/\d{5,}/g, '…').slice(0, 160)})` }
+      if (cov && !cov.ok && cov.groups) why = `bez obrázku je ${cov.missing} z ${cov.groups} sestav`
+      if (!cov?.ok) { await done('failed', { stage: 'images', reasons: [why] }); throw new UserError('Kampaň zůstala pozastavená: nemá u reklam obrázek, nebo se to nepodařilo ověřit. Reklama bez obrázku se nespouští — důvod je u návrhu ve Velínu.') }
     }
     if (p.platform === 'google_ads' && p.action === 'enable_campaign') {
       // žádná kampaň se nespustí, dokud není v celém účtu vyloučená vlastní značka (platí i pro Performance Max)

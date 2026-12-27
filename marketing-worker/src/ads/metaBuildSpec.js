@@ -13,7 +13,7 @@ const ID = /^\d{5,30}$/
 export const ABROAD = ['AT', 'SK', 'DE', 'PL']   // vždy vyloučeno
 /** Označení odkazu: číslo kampaně (páruje útratu s rezervacemi) a název reklamy (který banner rezervaci přivedl). */
 export const URL_TAGS = 'utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.name}}'
-const CTA = ['BOOK_TRAVEL', 'BOOK_NOW', 'LEARN_MORE', 'SHOP_NOW', 'GET_OFFER']   // BOOK_TRAVEL = tlačítko „Rezervovat“ (loni ho účet používal)
+const CTA = ['BOOK_TRAVEL', 'BOOK_NOW']   // tlačítko „Rezervovat“ — jiné reklama mít nesmí (majitel 2026-12-28); BOOK_TRAVEL účet používal loni
 const GOALS = {
   purchase: { objective: 'OUTCOME_SALES', optimization_goal: 'OFFSITE_CONVERSIONS', pixel: true },
   link_clicks: { objective: 'OUTCOME_TRAFFIC', optimization_goal: 'LINK_CLICKS', pixel: false },
@@ -83,7 +83,8 @@ export function checkMetaBuild(spec, ctx) {
     const feed = clean(x?.image_feed), story = clean(x?.image_story)
     if (!IMAGE.test(feed)) bad(`${where}: chybí obrázek do výpisu (nahrává se spolu s návrhem ve Velínu)`)
     if (story && !IMAGE.test(story)) bad(`${where}: obrázek pro příběhy má špatnou adresu`)
-    const cta = CTA.includes(x?.cta) ? x.cta : 'BOOK_TRAVEL'
+    const cta = clean(x?.cta) || 'BOOK_TRAVEL'
+    if (!CTA.includes(cta)) bad(`${where}: reklama musí mít tlačítko „Rezervovat“ (BOOK_TRAVEL), ne „${cta}“`)
     return { name: n, text, headline, description, image_feed: feed, image_story: story || null, cta }
   })
 

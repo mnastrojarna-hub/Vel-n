@@ -13,7 +13,7 @@ import { ensureAndRecord, ensureBrandExcluded } from './brandList.js'
 import { FAR_CITY_IDS } from './farCities.js'
 import { metaBuild } from './metaBuild.js'
 import { rampStart } from './ramp.js'
-import { checkMedia, onlyBrandErrors, solidPng } from './buildMedia.js'
+import { allImages, checkMedia, onlyBrandErrors, solidPng } from './buildMedia.js'
 
 const now = () => new Date().toISOString()
 const HIDDEN = 'Založení kampaně se nepovedlo — důvod je ve Velínu (Marketing → Kampaně → Nové kampaně). V účtu se nic nezměnilo.'
@@ -36,7 +36,7 @@ async function geoReasons(acc, geo) {
 /** Obrázky a logo z návrhu (úložiště „marketing“, nahrává je Velín spolu s návrhem). */
 async function loadMedia(c) {
   const files = new Map()
-  for (const p of new Set([...c.images, c.logo])) {
+  for (const p of new Set([...allImages(c), c.logo])) {
     const r = await sb.storage.from('marketing').download(p)
     if (!r.error && r.data) files.set(p, Buffer.from(await r.data.arrayBuffer()))
   }
@@ -95,15 +95,19 @@ export async function adsBuild(job, settings, writeAllowed) {
 }
 
 // Obecný vzorek pro zkoušku nanečisto (nic tajného; do účtu se nic nezapíše — validateOnly).
+// Pět sestav po čtyřech obrázcích = nejvíc, co Google v kampani bere; obrázky mají velikost skutečných fotek.
+const SAMPLE_AD = { headlines: ['Půjčovna motorek bez kauce', 'Výbava v ceně', 'Rezervace online', 'Převzetí nonstop'], descriptions: ['Půjčte si motorku bez kauce. Výbava v ceně, převzetí nonstop.', 'Rezervace online za pár minut. Přistavíme po celé ČR.'], path1: 'pujcovna', path2: 'motorek' }
+const SAMPLE_GROUPS = [['Obecná', 'půjčovna motorek'], ['Cestovní', 'půjčovna cestovních motorek'], ['Chopper', 'půjčovna chopperů'], ['Naked', 'půjčovna naked motorek'], ['Na víkend', 'půjčení motorky na víkend']]
+const sampleImages = (i) => [1, 2, 3].map((n) => `ads/zkouska-${i + 1}-ctverec-${n}.png`).concat(`ads/zkouska-${i + 1}-sirka.png`)
 const SAMPLE = {
   name: 'Zkouška nanečisto — nezakládá se', type: 'search', daily_budget_czk: 100, cpc_cap_czk: 15, final_url: 'https://www.motogo24.cz/',
   geo: { include: [2203], exclude: [], radius: [{ lat: 49.0043, lng: 16.6721, km: 70 }] },
   negatives: [{ text: 'bazar', match: 'phrase' }, { text: 'prodej', match: 'broad' }], callouts: ['Bez kauce', 'Výbava v ceně'],
-  groups: [{ name: 'Obecná', keywords: [{ text: 'půjčovna motorek', match: 'phrase' }, { text: 'půjčovna motorek', match: 'exact' }],
-    ads: [{ headlines: ['Půjčovna motorek bez kauce', 'Výbava v ceně', 'Rezervace online', 'Převzetí nonstop'], descriptions: ['Půjčte si motorku bez kauce. Výbava v ceně, převzetí nonstop.', 'Rezervace online za pár minut. Přistavíme po celé ČR.'], path1: 'pujcovna', path2: 'motorek' }] }],
-  images: ['ads/zkouska-ctverec.png', 'ads/zkouska-sirka.png'], logo: 'ads/zkouska-logo.png', business_name: 'MotoGo24',
+  groups: SAMPLE_GROUPS.map(([name, text], i) => ({ name, keywords: [{ text, match: 'phrase' }, { text, match: 'exact' }], ads: [SAMPLE_AD], images: sampleImages(i) })),
+  logo: 'ads/zkouska-logo.png', business_name: 'MotoGo24',
 }
-const sampleMedia = () => new Map([['ads/zkouska-ctverec.png', solidPng(600, 600)], ['ads/zkouska-sirka.png', solidPng(1200, 628)], ['ads/zkouska-logo.png', solidPng(256, 256, [116, 251, 113])]])
+const sampleMedia = () => new Map([...SAMPLE_GROUPS.flatMap((_, i) => sampleImages(i).map((p, n) => [p, n < 3 ? solidPng(340, 340, undefined, i * 4 + n + 1) : solidPng(600, 314, undefined, i * 4 + n + 1)])),
+  ['ads/zkouska-logo.png', solidPng(256, 256, [116, 251, 113])]])
 
 /** Zkouška nanečisto: ověří přihlášení, tvar zápisu a vypíše čísla krajů Česka (veřejný číselník Googlu). */
 export async function buildTest(settings) {
@@ -118,10 +122,11 @@ export async function buildTest(settings) {
     out.far = `vzdálená města: ${far.filter((r) => r.geoTargetConstant?.status === 'ENABLED' && r.geoTargetConstant?.countryCode === 'CZ').length} z ${FAR_CITY_IDS.length} v pořádku`
     const files = sampleMedia(), { ops, labels } = toOperations(g.clean, acc.customer_id, base64(files))
     out.media = checkMedia(g.clean, files).length ? 'zkušební obrázky nesedí' : 'v pořádku'
-    try { await google.mutateAll(acc, ops, true); out.validate = `prošlo (${ops.length} operací, obrázky, logo a název firmy v tom)` } catch (e) {
+    const mb = Math.round(ops.reduce((n, o) => n + (o.assetOperation?.create?.imageAsset?.data?.length || 0), 0) / 104857.6) / 10
+    try { await google.mutateAll(acc, ops, true); out.validate = `prošlo (${ops.length} operací; ${g.counts.images} obrázků u ${g.counts.groups} sestav, logo a název firmy v tom; zápis ${mb} MB)` } catch (e) {
       out.validate = explainErrors(e, labels); out.only_brand = onlyBrandErrors(e, labels)   // true = Google odmítá jen logo a název firmy
     }
-    try { out.image_check = `dotaz na obrázky kampaně prošel (${await google.imageAssets(acc, 1)} společných pro účet)` } catch (e) { out.image_check = String(e.message || e).replace(/\d{5,}/g, '…').slice(0, 300) }
+    try { const cov = await google.imageCover(acc, 1); out.image_check = `dotaz na obrázky kampaně a sestav prošel (bez obrázku ${cov.missing} z ${cov.groups} sestav)` } catch (e) { out.image_check = String(e.message || e).replace(/\d{5,}/g, '…').slice(0, 300) }
     try {   // vlastní značka v celém účtu (i Performance Max) — jen počty a zkouška zápisu chybějících slov
       const b = await ensureBrandExcluded(acc, true)
       out.brand = `seznam ${b.created ? 'zatím není' : 'existuje'}, připojený k účtu: ${b.attached ? 'ano' : 'ne'}, slov ${b.had}, chybí ${b.added} — zkouška doplnění prošla`

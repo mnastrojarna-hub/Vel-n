@@ -35,6 +35,13 @@ test('pojistky: skútry do reklam nepatří (doplňkový sortiment)', () => {
   const s = spec(); s.ads[0].headline = 'Skútr na řidičák B'
   assert.match(ok(s).reasons.join(' | '), /skútry do reklam nepatří/)
 })
+test('pojistky: reklama musí mít tlačítko „Rezervovat“ a vede na úvodní stránku', () => {
+  const s = spec(); s.ads[0].cta = 'LEARN_MORE'
+  assert.match(ok(s).reasons.join(' | '), /tlačítko „Rezervovat“/)
+  const c = ok().clean
+  assert.ok(c.ads.every((a) => a.cta === 'BOOK_TRAVEL'))
+  assert.equal(c.final_url, 'https://www.motogo24.cz/')
+})
 test('kampaň se zakládá vždy pozastavená, rozpočet v haléřích na úrovni kampaně', () => {
   const p = campaignParams(ok().clean)
   assert.equal(p.status, 'PAUSED'); assert.equal(p.daily_budget, 210000); assert.equal(p.objective, 'OUTCOME_SALES'); assert.deepEqual(p.special_ad_categories, [])

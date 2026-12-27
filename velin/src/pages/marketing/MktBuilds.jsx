@@ -3,7 +3,7 @@ import Button from '../../components/ui/Button'
 import { listBuilds, importBuilds, decideBuild, launchBuild, kickWorker, sourcesAds } from './mktApi'
 import { Pill, Notice, Muted, PLATFORMS, errText, czk, dt, isoDay } from './mktUi'
 import { Fold } from './mktFold'
-import { isMeta, metaLine, packImages, MetaDetail, GoogleMedia, googleMediaCount } from './MktBuildsMeta'
+import { isMeta, metaLine, packImages, MetaDetail, GoogleMedia, GroupMedia, googleMediaCount } from './MktBuildsMeta'
 import { rampToday, rampNote } from './MktRamp'
 
 // Nové kampaně (Google Ads; Facebook a Instagram — MktBuildsMeta.jsx): návrh se nahraje ze souboru, majitel
@@ -38,6 +38,7 @@ function Detail({ s }) {
       {(s.groups || []).map((g, i) => (
         <div key={i} className="rounded-card p-2" style={{ background: '#f8fcfa', border: '1px solid #e2efe9' }}>
           <div className="font-extrabold">{g.name}</div>
+          <GroupMedia g={g} />
           <div><b>Slova:</b> {(g.keywords || []).map(kwText).join(' · ')}</div>
           {(g.ads || []).map((a, j) => (
             <div key={j} className="mt-1">
@@ -87,7 +88,7 @@ export default function MktBuilds({ ctx }) {
     try { const j = JSON.parse(await file.text()); items = Array.isArray(j) ? j : j.campaigns; images = Array.isArray(j) ? null : j.images } catch { items = null }
     if (!Array.isArray(items) || !items.length) { setMsg({ bad: true, t: ERR.invalid_input }); return }
     const fb = items.some(it => it?.platform === 'meta_ads')
-    if (fb || items.some(it => (Array.isArray(it?.images) && it.images.length) || it?.logo)) {   // nejdřív uložit obrázky z návrhu
+    if (fb || items.some(it => (Array.isArray(it?.images) && it.images.length) || it?.logo || (Array.isArray(it?.groups) && it.groups.some(g => Array.isArray(g?.images) && g.images.length)))) {   // nejdřív uložit obrázky z návrhu
       setBusy(true); setMsg({ t: 'Nahrávám obrázky z návrhu…' })
       const day = isoDay(new Date()), ready = fb ? await sourcesAds(day, day) : {}
       const packed = ready.missing ? { ok: false, t: NOT_YET } : await packImages(items, images)

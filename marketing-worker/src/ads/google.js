@@ -183,14 +183,16 @@ export const addNegative = (acc, campaignId, text, match, validateOnly) => call(
 export const removeCriterion = (acc, resourceName, validateOnly) => call(acc, 'campaignCriteria:mutate', { validateOnly, operations: [{ remove: resourceName }] })
 
 // Zakládání kampaní (ads/build.js): jeden nedělitelný zápis kampaně se vším všudy + číselník oblastí.
-/** Kolik obrázků má vyhledávací kampaň u reklam — vlastních, v sestavách, jinak společných pro celý účet. Bez nich se nespouští. */
-export async function imageAssets(acc, campaignId) {
-  const id = digits(campaignId) || 0
-  const own = await gaql(acc, `SELECT campaign.id, campaign_asset.asset FROM campaign_asset WHERE campaign.id = ${id} AND campaign_asset.field_type = 'AD_IMAGE' AND campaign_asset.status = 'ENABLED'`)
-  if (own.length) return own.length
-  const group = await gaql(acc, `SELECT campaign.id, ad_group_asset.asset FROM ad_group_asset WHERE campaign.id = ${id} AND ad_group_asset.field_type = 'AD_IMAGE' AND ad_group_asset.status = 'ENABLED'`)
-  if (group.length) return group.length
-  return (await gaql(acc, "SELECT customer_asset.asset FROM customer_asset WHERE customer_asset.field_type = 'AD_IMAGE' AND customer_asset.status = 'ENABLED'")).length
+/** Má každá zapnutá sestava vyhledávací kampaně obrázek? (společný pro kampaň, vlastní u sestavy, jinak společný pro účet). Bez nich se nespouští. */
+export async function imageCover(acc, campaignId) {
+  const id = digits(campaignId) || 0, on = "field_type = 'AD_IMAGE'"
+  const groups = await gaql(acc, `SELECT campaign.id, ad_group.id FROM ad_group WHERE campaign.id = ${id} AND ad_group.status = 'ENABLED'`)
+  const cover = (missing) => ({ ok: groups.length > 0 && missing === 0, groups: groups.length, missing })
+  if ((await gaql(acc, `SELECT campaign.id, campaign_asset.asset FROM campaign_asset WHERE campaign.id = ${id} AND campaign_asset.${on} AND campaign_asset.status = 'ENABLED'`)).length) return cover(0)
+  const have = new Set((await gaql(acc, `SELECT campaign.id, ad_group.id, ad_group_asset.asset FROM ad_group_asset WHERE campaign.id = ${id} AND ad_group_asset.${on} AND ad_group_asset.status = 'ENABLED'`)).map((r) => String(r.adGroup?.id)))
+  const missing = groups.filter((r) => !have.has(String(r.adGroup?.id))).length
+  if (!missing) return cover(0)
+  return cover((await gaql(acc, `SELECT customer_asset.asset FROM customer_asset WHERE customer_asset.${on} AND customer_asset.status = 'ENABLED'`)).length ? 0 : missing)
 }
 export const mutateAll = (acc, mutateOperations, validateOnly) => call(acc, 'googleAds:mutate', { validateOnly, partialFailure: false, mutateOperations })
 const GEO_FIELDS = 'geo_target_constant.id, geo_target_constant.name, geo_target_constant.country_code, geo_target_constant.target_type, geo_target_constant.status'

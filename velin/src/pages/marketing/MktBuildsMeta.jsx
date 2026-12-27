@@ -48,6 +48,15 @@ export async function packImages(items, images) {
         const next = { ...it }
         if (Array.isArray(it?.images)) { next.images = []; for (const v of it.images) next.images.push(await put(v, `Kampaň „${it.name || '?'}“`)) }
         if (it?.logo) next.logo = await put(it.logo, `Kampaň „${it.name || '?'}“ (logo)`)
+        if (Array.isArray(it?.groups)) {   // fotky u sestav slov (fotka podle toho, co člověk hledá)
+          next.groups = []
+          for (const g of it.groups) {
+            if (!Array.isArray(g?.images)) { next.groups.push(g); continue }
+            const imgs = []
+            for (const v of g.images) imgs.push(await put(v, `Sestava „${g.name || '?'}“`))
+            next.groups.push({ ...g, images: imgs })
+          }
+        }
         out.push(next); continue
       }
       const ads = []
@@ -66,22 +75,26 @@ export async function packImages(items, images) {
 const Thumb = ({ path, label }) => (path ? <a href={fileUrl(path)} target="_blank" rel="noreferrer" className="block text-xs" style={{ color: '#6b7280' }}>
   <img src={fileUrl(path)} alt="" loading="lazy" style={{ height: 120, borderRadius: 8, border: '1px solid #e2efe9', display: 'block' }} />{label}</a> : null)
 
-/** Google Ads: obrázky, logo a název firmy u návrhu vyhledávací kampaně. */
-export const googleMediaCount = (s) => (Array.isArray(s?.images) ? s.images.filter(p => /^ads\//.test(p)).length : 0)
+/** Google Ads: obrázky (u kampaně nebo u sestav slov), logo a název firmy u návrhu vyhledávací kampaně. */
+const stored = (list) => (Array.isArray(list) ? list.filter(p => /^ads\//.test(p)) : [])
+export const googleMediaCount = (s) => stored(s?.images).length + (Array.isArray(s?.groups) ? s.groups.reduce((n, g) => n + stored(g?.images).length, 0) : 0)
 export function GoogleMedia({ s }) {
-  const imgs = (Array.isArray(s?.images) ? s.images : []).filter(p => /^ads\//.test(p))
+  const imgs = stored(s?.images), groups = (Array.isArray(s?.groups) ? s.groups : []).filter(g => stored(g?.images).length)
   return (
     <div className="rounded-card p-2" style={{ background: '#f8fcfa', border: '1px solid #e2efe9' }}>
       <div className="font-extrabold">Obrázky k reklamě{s?.business_name ? ` · název firmy: ${s.business_name}` : ''}</div>
-      {imgs.length === 0 && <div style={{ color: '#991b1b' }}>Návrh nemá žádný obrázek — reklama bez obrázku se nezakládá. Nahrajte návrh s obrázky.</div>}
+      {googleMediaCount(s) === 0 && <div style={{ color: '#991b1b' }}>Návrh nemá žádný obrázek — reklama bez obrázku se nezakládá. Nahrajte návrh s obrázky.</div>}
+      {groups.length > 0 && <div className="text-xs" style={{ color: '#6b7280' }}>Každá sestava slov má vlastní fotky — podle toho, co člověk hledá. Jsou u jednotlivých sestav níže.</div>}
       <div className="flex gap-3 flex-wrap mt-1">
         {imgs.map((p, i) => <Thumb key={i} path={p} label={`obrázek ${i + 1}`} />)}
         {/^ads\//.test(s?.logo || '') && <Thumb path={s.logo} label="logo" />}
       </div>
-      <div className="text-xs mt-1" style={{ color: '#6b7280' }}>Jestli obrázek u konkrétního hledání ukáže, rozhoduje Google. Bez obrázků a loga se kampaň nezaloží ani nespustí.</div>
+      <div className="text-xs mt-1" style={{ color: '#6b7280' }}>Jestli a jak velký obrázek u konkrétního hledání ukáže, rozhoduje Google. Bez obrázků a loga se kampaň nezaloží ani nespustí.</div>
     </div>
   )
 }
+/** Fotky jedné sestavy slov. */
+export const GroupMedia = ({ g }) => (stored(g?.images).length ? <div className="flex gap-3 flex-wrap mt-1 mb-1">{stored(g.images).map((p, i) => <Thumb key={i} path={p} label={`fotka ${i + 1}`} />)}</div> : null)
 
 export function MetaDetail({ s }) {
   return (

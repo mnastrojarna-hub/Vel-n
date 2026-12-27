@@ -163,3 +163,54 @@ test('operace: obrázky, logo a název firmy jsou připojené ke kampani; bez ob
   assert.equal(onlyBrandErrors({ errors: [at(logo), at(img)] }, labels), false)
   assert.equal(onlyBrandErrors({ errors: [] }, labels), false)
 })
+
+// Fotka podle toho, co člověk hledá (majitel 2026-12-28): obrázky u sestav slov
+const GROUP = (name, word, images) => ({ name, keywords: [{ text: word, match: 'phrase' }], images,
+  ads: [{ headlines: ['Půjčovna motorek u Brna', 'Bez kauce', 'Výbava v ceně'], descriptions: ['Nová samoobslužná pobočka u Brna.', 'Rezervace online za pár minut.'] }] })
+const byGroup = (patch) => check({ images: undefined, groups: [GROUP('Chopper', 'půjčovna chopperů', ['ads/vtx-ctverec.png', 'ads/vtx-sirka.png']), GROUP('Naked', 'půjčovna naked motorek', ['ads/z900-ctverec.png'])], ...patch })
+const GROUP_FILES = () => new Map([['ads/vtx-ctverec.png', solidPng(600, 600)], ['ads/vtx-sirka.png', solidPng(1200, 628)], ['ads/z900-ctverec.png', solidPng(600, 600)], ['ads/logo.png', solidPng(256, 256)]])
+
+test('obrázky u sestav: každá sestava má vlastní, nemíchají se s obrázky kampaně a je jich nejvýš 20 na kampaň', () => {
+  const g = byGroup()
+  assert.equal(g.ok, true, g.reasons.join(' | '))
+  assert.equal(g.counts.images, 3)
+  assert.deepEqual(g.clean.groups.map((x) => x.images.length), [2, 1])
+  assert.match(byGroup({ images: ['ads/moto-ctverec.png'] }).reasons.join(' | '), /u kampaně i u sestav/)
+  const half = byGroup(); assert.equal(half.ok, true)
+  const bare = check({ images: undefined, groups: [GROUP('Chopper', 'půjčovna chopperů', ['ads/vtx-ctverec.png']), GROUP('Naked', 'půjčovna naked motorek', [])] })
+  assert.match(bare.reasons.join(' | '), /sestava „Naked“ nemá obrázky/)
+  const many = (n) => Array.from({ length: n }, (_, i) => `ads/foto-${i}.png`)
+  const over = check({ images: undefined, groups: [GROUP('Chopper', 'půjčovna chopperů', many(11)), GROUP('Naked', 'půjčovna naked motorek', many(11).map((p) => p.replace('foto', 'jina')))] })
+  assert.match(over.reasons.join(' | '), /nejvýš 20/)
+  assert.match(check({ images: undefined, groups: [GROUP('Chopper', 'půjčovna chopperů', ['http://x/a.png'])] }).reasons.join(' | '), /špatnou adresu/)
+})
+
+test('obrázky u sestav: čtverec musí mít každá sestava; operace připojí fotku k sestavě, ne ke kampani', () => {
+  const c = byGroup().clean
+  assert.deepEqual(checkMedia(c, GROUP_FILES()), [])
+  const noSquare = GROUP_FILES(); noSquare.set('ads/z900-ctverec.png', solidPng(1200, 628))
+  assert.match(checkMedia(c, noSquare).join(' | '), /sestava „Naked“: chybí čtvercový obrázek/)
+  const media = new Map([...GROUP_FILES()].map(([k, v]) => [k, v.toString('base64')]))
+  const { ops, labels } = toOperations(c, '1', media)
+  const links = ops.filter((o) => o.adGroupAssetOperation).map((o) => o.adGroupAssetOperation.create)
+  assert.deepEqual(links.map((l) => [l.adGroup, l.fieldType]), [['customers/1/adGroups/-10', 'AD_IMAGE'], ['customers/1/adGroups/-10', 'AD_IMAGE'], ['customers/1/adGroups/-11', 'AD_IMAGE']])
+  assert.equal(ops.filter((o) => o.campaignAssetOperation?.create.fieldType === 'AD_IMAGE').length, 0)
+  const made = ops.filter((o) => o.assetOperation?.create.imageAsset).map((o) => o.assetOperation.create.resourceName)
+  assert.equal(made.length, 4)   // tři fotky a logo, každá jednou
+  assert.ok(links.every((l) => made.includes(l.asset)))
+  for (const l of links) assert.ok(ops.findIndex((o) => o.assetOperation?.create.resourceName === l.asset) < ops.findIndex((o) => o.adGroupAssetOperation?.create === l))   // nejdřív obrázek, pak připojení
+  for (const l of links) assert.ok(ops.findIndex((o) => o.adGroupOperation?.create.resourceName === l.adGroup) < ops.findIndex((o) => o.adGroupAssetOperation?.create === l))
+  assert.equal(labels.length, ops.length)
+  // stejná fotka ve dvou sestavách se zakládá jednou
+  const shared = check({ images: undefined, groups: [GROUP('A', 'půjčovna motorek', ['ads/vtx-ctverec.png']), GROUP('B', 'pronájem motorek', ['ads/vtx-ctverec.png'])] }).clean
+  const s = toOperations(shared, '1', media).ops
+  assert.equal(s.filter((o) => o.assetOperation?.create.imageAsset).length, 2)
+  assert.equal(s.filter((o) => o.adGroupAssetOperation).length, 2)
+})
+
+test('zkušební obrázek se šumem má velikost skutečné fotky a správné rozměry', () => {
+  const a = solidPng(340, 340, undefined, 1), b = solidPng(340, 340, undefined, 2)
+  assert.deepEqual(imageSize(a), { w: 340, h: 340 })
+  assert.ok(a.length > 300000)
+  assert.notEqual(a.toString('base64').slice(0, 400), b.toString('base64').slice(0, 400))
+})

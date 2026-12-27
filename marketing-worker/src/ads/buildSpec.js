@@ -5,7 +5,7 @@
 // značka, dětské motorky ani skútry ve slovech a textech, jen lidé, kteří v oblasti opravdu jsou, a žádná
 // reklama bez obrázku (obrázky motorek, logo a název firmy — buildMedia.js).
 import { FAR_CITY_IDS } from './farCities.js'
-import { IMAGE_PATH, MEDIA_LIMIT, mediaOps } from './buildMedia.js'
+import { IMAGE_PATH, MEDIA_LIMIT, mediaOps, groupMediaOps } from './buildMedia.js'
 
 const HOME = /^https:\/\/(www\.)?motogo24\.cz\/?$/i
 const BRAND = /moto\s*\.?\s*go/i
@@ -97,10 +97,9 @@ export function checkBuild(spec, ctx) {
   if (callouts.length > LIMIT.callouts) bad(`doplňků textu je ${callouts.length}, nejvýš ${LIMIT.callouts}`)
   for (const c of callouts) { if (len(c) > LIMIT.callout) bad(`doplněk „${c}“ má ${len(c)} znaků, nejvýš ${LIMIT.callout}`); if (offRange(c)) bad(`doplněk „${c}“ — ${offRange(c)}`) }
   // žádná reklama bez obrázku: obrázky motorek, logo a název firmy jsou povinné (soubory kontroluje buildMedia.checkMedia)
-  const images = [...new Set((Array.isArray(s.images) ? s.images : []).map(clean).filter(Boolean))], logo = clean(s.logo), business = clean(s.business_name)
-  if (!images.length) bad('reklama bez obrázku se nezakládá — v návrhu chybí obrázky k reklamě (nahrávají se spolu s návrhem ve Velínu)')
-  else if (images.length > MEDIA_LIMIT.images) bad(`obrázků k reklamě je ${images.length}, nejvýš ${MEDIA_LIMIT.images}`)
-  if (images.some((p) => !IMAGE_PATH.test(p))) bad('některý obrázek k reklamě má špatnou adresu — nahrajte návrh ve Velínu znovu')
+  // Obrázky jsou buď u kampaně (stejné pro všechna slova), nebo u sestav (fotka podle toho, co člověk hledá) — ne obojí.
+  const paths = (v) => [...new Set((Array.isArray(v) ? v : []).map(clean).filter(Boolean))]
+  const images = paths(s.images), logo = clean(s.logo), business = clean(s.business_name)
   if (!IMAGE_PATH.test(logo)) bad('chybí logo k reklamě (nahrává se spolu s návrhem ve Velínu)')
   if (!business || len(business) > MEDIA_LIMIT.name) bad(`chybí název firmy k reklamě (nejvýš ${MEDIA_LIMIT.name} znaků)`)
 
@@ -117,11 +116,17 @@ export function checkBuild(spec, ctx) {
     for (const k of keywords) { const n = negatives.find((neg) => negativeBlocks(neg, k)); if (n) conflicts.push(`„${k.text}“ × vylučující „${n.text}“`) }
     const list = Array.isArray(x?.ads) ? x.ads : []
     if (!list.length || list.length > 3) bad(`sestava „${gn}“ má mít 1 až 3 reklamy, má ${list.length}`)
-    return { name: gn, keywords, ads: list.map((a, j) => adTexts(a, `sestava „${gn}“, reklama ${j + 1}`, bad)) }
+    return { name: gn, keywords, ads: list.map((a, j) => adTexts(a, `sestava „${gn}“, reklama ${j + 1}`, bad)), images: paths(x?.images) }
   })
+  const own = groups.filter((x) => x.images.length), linked = images.length + own.reduce((a, x) => a + x.images.length, 0)
+  if (!linked) bad('reklama bez obrázku se nezakládá — v návrhu chybí obrázky k reklamě (nahrávají se spolu s návrhem ve Velínu)')
+  else if (own.length && images.length) bad('obrázky jsou u kampaně i u sestav — Google by pak mohl ukázat fotku, která k hledání nesedí; nechte je jen u sestav')
+  else if (own.length && own.length < groups.length) bad(`reklama bez obrázku se nezakládá — sestava „${groups.find((x) => !x.images.length).name}“ nemá obrázky`)
+  if (linked > MEDIA_LIMIT.images) bad(`obrázků k reklamě je ${linked}, Google jich v jedné kampani bere nejvýš ${MEDIA_LIMIT.images} (počítají se i obrázky sestav)`)
+  if ([...images, ...own.flatMap((x) => x.images)].some((p) => !IMAGE_PATH.test(p))) bad('některý obrázek k reklamě má špatnou adresu — nahrajte návrh ve Velínu znovu')
   if (conflicts.length) bad(`vylučující slova by zastavila vlastní klíčová slova: ${conflicts.slice(0, 5).join('; ')}`)
   const counts = { groups: groups.length, keywords: groups.reduce((a, x) => a + x.keywords.length, 0), ads: groups.reduce((a, x) => a + x.ads.length, 0),
-    negatives: negatives.length, callouts: callouts.length, areas: include.length + radius.length, images: images.length }
+    negatives: negatives.length, callouts: callouts.length, areas: include.length + radius.length, images: linked }
   if (counts.keywords > LIMIT.keywords) bad(`klíčových slov je ${counts.keywords}, nejvýš ${LIMIT.keywords}`)
   return { ok: reasons.length === 0, reasons, counts,
     clean: { name, type: 'search', daily_budget_czk: budget, cpc_cap_czk: cap, final_url: 'https://www.motogo24.cz/', geo: { include, exclude, radius }, negatives, callouts, groups, images, logo, business_name: business } }
@@ -168,6 +173,7 @@ export function toOperations(c, customerId, media, brand = true) {
       finalUrls: [c.final_url],
       responsiveSearchAd: { headlines: a.headlines.map((text) => ({ text })), descriptions: a.descriptions.map((text) => ({ text })), ...(a.path1 ? { path1: a.path1 } : {}), ...(a.path1 && a.path2 ? { path2: a.path2 } : {}) },
     } } } }))
+    for (const [label, op] of groupMediaOps(c, base, g, adGroup)) add(label, op)
   })
   return { ops, labels }
 }
