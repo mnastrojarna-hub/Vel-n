@@ -7,6 +7,8 @@ import * as sklik from './sklik.js'
 import { adsArchive } from './archive.js'
 import { buildTest } from './build.js'
 import { metaMedia } from './metaMedia.js'
+import { syncMeta } from './metaSync.js'
+import { hide } from './metaAsk.js'
 
 export const googleAcc = (ads) => ({ customer_id: ads.google_ads?.customer_id, login_customer_id: ads.google_ads?.login_customer_id })
 /** Sjednocení stavů: enabled / paused / other. */
@@ -25,6 +27,9 @@ async function saveRows(account, level, rows) {
     must(await sb.from('mkt_ad_snapshots').upsert(data.slice(i, i + 500), { onConflict: 'account_id,day,level,external_id' }), 'uložení čísel kampaní')
   }
 }
+const mark = (id, error) => sb.from('mkt_ad_accounts').update(error ? { last_error: String(error).slice(0, 500) } : { last_sync_at: new Date().toISOString(), last_error: null }).eq('id', id)
+/** Denní útrata z Facebooku a Instagramu (jen čte). Zapíná se zvlášť (ads.meta_ads.sync) — do správce kampaní nevstupuje. */
+export const metaSpend = (days = 35) => syncMeta({ ensureAccount, saveRows, mark }, days)
 /** Dnešní řádek pro každou kampaň (i bez provozu), aby byl vždy znát aktuální stav a rozpočet. */
 const todayRows = (list, days, today) => list.filter((c) => !days.some((d) => d.id === c.id && d.day === today)).map((c) => ({ ...c, day: today }))
 
@@ -91,6 +96,10 @@ export async function syncAll(settings, days = 35) {
         out.sklik = `chyba: ${e.message}`
       }
     }
+  }
+  if (ads.meta_ads?.sync === true) {
+    out.meta_ads = await metaSpend(days).catch((e) => `chyba: ${hide(e.message)}`)
+    console.log(`Facebook a Instagram — ${hide(out.meta_ads)}`)
   }
   return out
 }

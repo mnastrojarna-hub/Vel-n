@@ -14,7 +14,7 @@ export async function askServer(body, fetcher = fetch) {
     headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` }, body: JSON.stringify({ action: 'meta_media', ...body }) })
   const d = await r.json().catch(() => ({}))
   if (d.error === 'unknown_action') throw new UserError('Server tuto zálohu ještě neumí — funkce mkt-admin není nasazená v nové verzi.')
-  if (d.error === 'unknown_part') return { ok: false, error: 'server tuto část ještě neumí (funkce mkt-admin se nasazuje) — zkuste to za pár minut' }
+  if (d.error === 'unknown_part' || d.error === 'unknown_view') return { ok: false, error: 'server tuto část ještě neumí (funkce mkt-admin se nasazuje) — zkuste to za pár minut' }
   if (!r.ok || d.success !== true) throw new Error(`server odpověděl ${r.status}${d.error ? ` (${hide(d.error)})` : ''}`)
   return d
 }

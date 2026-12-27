@@ -2,7 +2,8 @@
 // Přehled reklam Meta a Instagramu pro zálohu (jen čtení) — volá se z media.ts, tedy jen ze serveru:
 //   campaigns | adsets | ads (id = act_…)      kampaně, sestavy a reklamy včetně archivovaných
 //   insights (id = act_…, body.view)           výkon za celou dostupnou dobu: month (kampaň × měsíc), ad (reklama),
-//                                              region, agegender, placement (kampaň × kraj / věk a pohlaví / umístění)
+//                                              region, agegender, placement (kampaň × kraj / věk a pohlaví / umístění),
+//                                              day (kampaň × den; body.from / body.to = období RRRR-MM-DD)
 //   customconversions | adspixels | customaudiences (id = act_…)   měření: vlastní konverze, měřicí kódy webu, okruhy lidí
 //   pixel_stats (id = měřicí kód)               které události web měřicímu kódu poslal (Facebook drží jen poslední týdny)
 //   ig (id = stránka)                          účet Instagramu připojený ke stránce
@@ -41,6 +42,7 @@ const VIEWS: Record<string, { level: string; extra: string; q: string; reach: bo
   region: { level: 'campaign', extra: '', q: '&breakdowns=region', reach: false },
   agegender: { level: 'campaign', extra: '', q: '&breakdowns=age,gender', reach: false },
   placement: { level: 'campaign', extra: '', q: '&breakdowns=publisher_platform,platform_position', reach: false },
+  day: { level: 'campaign', extra: '', q: '&time_increment=1', reach: false },
 }
 /** Bez tohoto filtru výkon vynechá smazané a archivované reklamy. */
 const adsIn = (st: string[]) => `&filtering=${json([{ field: 'ad.effective_status', operator: 'IN', value: st }])}`
@@ -104,7 +106,9 @@ export async function metaStats(s: Settings, token: string, part: string, id: st
   if (part === 'insights') {
     const v = VIEWS[str(body.view)]
     if (!v) return { success: false, error: 'unknown_view' }
-    const q = (fields: string, filter: string) => `${id}/insights?level=${v.level}&date_preset=maximum&limit=100${v.q}${filter}&fields=${fields}`
+    const iso = (x: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(str(x)) ? str(x) : '')
+    const span = iso(body.from) && iso(body.to) ? `time_range=${json({ since: iso(body.from), until: iso(body.to) })}` : 'date_preset=maximum'
+    const q = (fields: string, filter: string) => `${id}/insights?level=${v.level}&${span}&limit=100${v.q}${filter}&fields=${fields}`
     const f = BASE + v.extra, paths = [...(v.reach ? [q(`${f},reach`, ALL_ADS)] : []), q(f, ALL_ADS), q(f, KEPT_ADS), q(f, '')]
     const { r, variant } = await firstOk(s, paths, token, after, from, LONG)
     const left = paths.length - 1 - variant   // 0 = jen běžící a pozastavené, 1 = i archivované, jinak vše

@@ -86,7 +86,7 @@ export default function MktAds({ ctx }) {
         badge={failing ? { label: 'Chyba stahování', bg: '#fee2e2', color: '#b91c1c' } : !on.length ? { label: 'Žádná platforma není zapnutá' } : null}
         right={<>
           <Button small green onClick={() => start('ads_run')} disabled={busy || !ctx.masterOn || !on.length}>Vyhodnotit teď</Button>
-          <Button small onClick={() => start('ads_sync')} disabled={busy || !ctx.masterOn || !on.length}>Jen stáhnout stav</Button>
+          <Button small onClick={() => start('ads_sync')} disabled={busy || !ctx.masterOn || (!on.length && ads.meta_ads?.sync !== true)}>Jen stáhnout stav</Button>
         </>}>
         <div className="text-sm"><b>Režim:</b> {MODE[ads.mode] || MODE.shadow}{ads.mode !== 'shadow' && ads.write_enabled !== true && <b style={{ color: '#92400e' }}> Zápis je ale vypnutý.</b>}</div>
         <div className="text-sm mt-1"><b>Stropy:</b> {czk(ads.daily_cap_czk)} denně, {czk(ads.monthly_cap_czk)} měsíčně, krok změny rozpočtu nejvýš {num(ads.max_change_pct)} %.</div>

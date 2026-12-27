@@ -17,7 +17,7 @@ export default function MktAdsForm({ ctx }) {
     ...Object.fromEntries(NUMS.map(([k]) => [k, String(a[k] ?? '')])),
     mode: a.mode || 'shadow', write_enabled: a.write_enabled === true, model: a.model || 'claude-opus-5-6', run_days: a.run_days || [1, 4], auto_tier: Number(a.auto_tier) === 2 ? 2 : 1,
     hours: Object.fromEntries(DAYS.map((_, i) => [i + 1, String(a.run_hours?.[i + 1] ?? '')])),
-    g_on: a.google_ads?.enabled === true, g_id: a.google_ads?.customer_id || '', g_login: a.google_ads?.login_customer_id || '', s_on: a.sklik?.enabled === true,
+    g_on: a.google_ads?.enabled === true, g_id: a.google_ads?.customer_id || '', g_login: a.google_ads?.login_customer_id || '', s_on: a.sklik?.enabled === true, m_sync: a.meta_ads?.sync === true,
   }))
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -46,7 +46,7 @@ export default function MktAdsForm({ ctx }) {
     if (f.write_enabled && !a.write_enabled && !window.confirm('Povolit zápis do reklamních systémů? Schválené návrhy se od této chvíle opravdu provedou (v mezích stropů). První změnu udělejte malou a zkontrolujte ji přímo v Google Ads / Skliku.')) return
     setBusy(true); setMsg(null)
     const r = await saveSetting('ads', { ...a, ...n, run_hour: Math.round(n.run_hour), mode: f.mode, write_enabled: f.write_enabled, auto_tier: f.auto_tier, model: f.model, run_days: [...f.run_days].sort(), ...(perDay ? { run_hours } : {}),
-      google_ads: { ...a.google_ads, enabled: f.g_on, customer_id: digits(f.g_id), login_customer_id: digits(f.g_login) }, sklik: { ...a.sklik, enabled: f.s_on } })
+      google_ads: { ...a.google_ads, enabled: f.g_on, customer_id: digits(f.g_id), login_customer_id: digits(f.g_login) }, sklik: { ...a.sklik, enabled: f.s_on }, meta_ads: { ...a.meta_ads, sync: f.m_sync } })
     setBusy(false)
     if (!r.ok) { setMsg({ bad: true, t: errText(r) }); return }
     setMsg({ t: 'Uloženo.' }); ctx.reloadSettings()
@@ -75,6 +75,8 @@ export default function MktAdsForm({ ctx }) {
             <input className={inputCls} style={inputStyle} placeholder="Číslo účtu 123-456-7890" value={f.g_id} onChange={e => set('g_id', e.target.value)} />
             <input className={inputCls} style={inputStyle} placeholder="Správcovský účet (jen když ho používáte)" value={f.g_login} onChange={e => set('g_login', e.target.value)} /></div>
           <div><Toggle label="Sklik (Seznam)" checked={f.s_on} disabled={ro} onChange={v => set('s_on', v)} /><div className="mt-1"><Muted>Účet se pozná sám podle klíče.</Muted></div></div>
+          <div><Toggle label="Facebook a Instagram — stahovat denní útratu" checked={f.m_sync} disabled={ro} onChange={v => set('m_sync', v)} />
+            <div className="mt-1"><Muted>Jen čte: každý den stáhne, kolik která kampaň utratila (Měření → Odkud přišly rezervace). Kampaně na Facebooku odtud nic nemění ani nespouští.</Muted></div></div>
         </div>
         {msg && <div className="mt-3"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
         {!ro && <div className="mt-4"><Button green onClick={save} disabled={busy}>Uložit kampaně</Button></div>}

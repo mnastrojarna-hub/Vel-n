@@ -142,6 +142,18 @@ export const deleteRule = (id) => safe(() => supabase.from('mkt_ad_rules').delet
 export const listCampaignDays = (fromDay) => safe(() => supabase.from('mkt_ad_snapshots')
   .select('account_id, day, external_id, name, status, channel, budget_czk, impressions, clicks, cost_czk, conversions, conv_value_czk, meta')
   .eq('level', 'campaign').gte('day', fromDay).order('day', { ascending: false }).limit(5000))
+// Útrata kampaní v období (jen dny s útratou). Server vrací nejvýš 1000 řádků na dotaz, proto po stránkách.
+export async function campaignSpend(from, to) {
+  const rows = []
+  for (let i = 0; i < 20; i++) {
+    const r = await safe(() => supabase.from('mkt_ad_snapshots').select('account_id, external_id, name, cost_czk, day')
+      .eq('level', 'campaign').gt('cost_czk', 0).gte('day', from).lte('day', to).order('id').range(i * 1000, i * 1000 + 999))
+    if (!r.ok) return r
+    rows.push(...(r.data || []))
+    if ((r.data || []).length < 1000) break
+  }
+  return { ok: true, data: rows }
+}
 
 // ── Měření ───────────────────────────────────────────────────────────────────
 // Kliky z reklam připojené k rezervacím (hlášení zaplacených rezervací Googlu); bez SQL vrací missing → karta se neukáže

@@ -38,7 +38,7 @@ export const JOB_KIND = {
   ads_rollback: 'Vrácení změny kampaně', measure: 'Denní měření',
 }
 export const NETWORKS = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube' }
-export const PLATFORMS = { google_ads: 'Google Ads', sklik: 'Sklik', meta_ads: 'Meta Ads' }
+export const PLATFORMS = { google_ads: 'Google Ads', sklik: 'Sklik', meta_ads: 'Facebook a Instagram' }
 
 const ERR = {
   forbidden: 'Na tuto akci nemáte oprávnění.', superadmin_only: 'Toto může změnit jen majitel (superadmin).',
