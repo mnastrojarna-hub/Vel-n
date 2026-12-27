@@ -19,6 +19,7 @@ import 'package:motogo_app/features/gear_rental/gear_order_api.dart';
 import 'package:motogo_app/features/gear_rental/gear_order_screen.dart';
 import 'package:motogo_app/features/gear_rental/gear_order_state.dart';
 import 'package:motogo_app/features/gear_rental/gear_quote.dart';
+import 'package:motogo_app/features/payment/heard_from_card.dart';
 import 'package:motogo_app/features/payment/payment_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -225,6 +226,41 @@ void main() {
     });
   }
 
+  // „Odkud o nás víš?“ — i na potvrzení výpůjčky jen výbavy (oba vzhledy).
+  for (final v2 in [true, false]) {
+    testWidgets('done (${v2 ? 'v2' : 'old'}): nový zákazník dostane otázku, klepnutí ji uloží k této výpůjčce', (tester) async {
+      final api = _HeardApi(const ['facebook', 'doporuceni', 'jinde']);
+      await _pump(tester, const GearDoneScreen(bookingId: 'b-1'), v2: v2, overrides: [
+        heardFromApiProvider.overrideWithValue(api),
+        gearDoneFetchProvider.overrideWithValue((id) async => _paidJson()),
+        gearPricesProvider.overrideWith((ref) async => _data().prices),
+        gearOrderUserProvider.overrideWithValue(('u1', 'jan@example.cz')),
+      ]);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Odkud o nás víš?'), findsOneWidget);
+      expect(find.byKey(const ValueKey('gear-done-next')), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('heard-facebook')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(api.sent.single, ['b-1', 'facebook']);
+      expect(find.text('Odkud o nás víš?'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('done: nezaplacená výpůjčka → na otázku se server ani neptá', (tester) async {
+    final api = _HeardApi(const ['facebook']);
+    await _pump(tester, const GearDoneScreen(bookingId: 'b-1', pollEvery: Duration(milliseconds: 10)), v2: true, overrides: [
+      heardFromApiProvider.overrideWithValue(api),
+      gearDoneFetchProvider.overrideWithValue((id) async => {..._paidJson(), 'payment_status': 'unpaid'}),
+      gearPricesProvider.overrideWith((ref) async => _data().prices),
+    ]);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(api.asks, 0);
+    expect(find.text('Odkud o nás víš?'), findsNothing);
+  });
+
   testWidgets('done: unpaid after polling → pending text', (tester) async {
     await _pump(tester, const GearDoneScreen(bookingId: 'b-1', pollEvery: Duration(milliseconds: 10)), v2: true, overrides: [
       gearDoneFetchProvider.overrideWithValue((id) async => {..._paidJson(), 'payment_status': 'unpaid'}),
@@ -292,4 +328,23 @@ void main() {
     expect(gearDoneStage(null, pending: true), GearDoneStage.pending);
     expect(gearCountDays(_today, _today), 1);
   });
+}
+
+class _HeardApi extends HeardFromApi {
+  final List<String>? opts;
+  final sent = <List<String?>>[];
+  int asks = 0;
+  _HeardApi(this.opts);
+
+  @override
+  Future<List<String>?> ask(String bookingId) async {
+    asks++;
+    return opts;
+  }
+
+  @override
+  Future<bool> answer(String bookingId, String code, String? note) async {
+    sent.add([bookingId, code]);
+    return true;
+  }
 }

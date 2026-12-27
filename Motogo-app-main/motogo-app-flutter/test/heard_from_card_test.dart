@@ -1,6 +1,7 @@
 // „Odkud o nás víš?“ — karta po zaplacení první rezervace (oba vzhledy):
 // ukáže se jen na pokyn serveru, jedno klepnutí uloží odpověď, „Jinde“
-// nabídne text, chyba ani chybějící databázová část nic nezobrazí.
+// nabídne text, chyba ani chybějící databázová část nic nezobrazí. Když
+// server platbu ještě nevidí, karta se zeptá znovu (převod, krypto).
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motogo_app/core/i18n/translations.dart';
@@ -12,12 +13,17 @@ class _Api extends HeardFromApi {
   final List<String>? opts;
   final bool fail, saveOk;
   final sent = <List<String?>>[];
-  _Api(this.opts, {this.fail = false, this.saveOk = true});
+
+  /// Kolikrát server napřed řekne „neptat se“ (platba se u něj ještě nepotvrdila).
+  final int notYet;
+  int asks = 0;
+  _Api(this.opts, {this.fail = false, this.saveOk = true, this.notYet = 0});
 
   @override
   Future<List<String>?> ask(String bookingId) async {
+    asks++;
     if (fail) throw Exception('PGRST202');
-    return opts;
+    return asks <= notYet ? null : opts;
   }
 
   @override
@@ -78,6 +84,43 @@ void main() {
     }
     await _pump(t, _Api(all), id: null);
     expect(find.text('Odkud o nás víš?'), findsNothing);
+  });
+
+  testWidgets('server platbu ještě nevidí → karta se zeptá znovu a ukáže se', (t) async {
+    final api = _Api(all, notYet: 2);
+    const wait = Duration(milliseconds: 40);
+    await pumpV2(t, SingleChildScrollView(child: HeardFromCard(bookingId: 'b1', api: api, retry: const [wait, wait])));
+    await t.pump();
+    expect(find.text('Odkud o nás víš?'), findsNothing);
+    await t.pump(wait);
+    await t.pump(wait);
+    await t.pumpAndSettle();
+    expect(api.asks, 3);
+    expect(find.text('Odkud o nás víš?'), findsOneWidget);
+  });
+
+  testWidgets('server trvale říká neptat se → po vyčerpání pokusů přestane', (t) async {
+    final api = _Api(all, notYet: 99);
+    const wait = Duration(milliseconds: 40);
+    await pumpV2(t, SingleChildScrollView(child: HeardFromCard(bookingId: 'b1', api: api, retry: const [wait, wait])));
+    for (var i = 0; i < 6; i++) {
+      await t.pump(wait);
+    }
+    expect(api.asks, 3);
+    expect(find.text('Odkud o nás víš?'), findsNothing);
+  });
+
+  testWidgets('tmavá podoba (starý vzhled potvrzení motorky) — bílé písmo, stejné chování', (t) async {
+    final api = _Api(all);
+    await pumpV2(
+        t, ColoredBox(color: Colors.black, child: SingleChildScrollView(child: HeardFromCard(bookingId: 'b1', api: api, onDark: true))),
+        v2: false);
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(find.text('Odkud o nás víš?')).style?.color, Colors.white);
+    await t.tap(find.byKey(const ValueKey('heard-instagram')));
+    await t.pumpAndSettle();
+    expect(api.sent.single, ['b1', 'instagram', null]);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('uložení selže → karta zmizí', (t) async {

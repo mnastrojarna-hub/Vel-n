@@ -1,5 +1,6 @@
 <?php
-// „Odkud o nás víte?“ — karta na stránce potvrzení rezervace (js/heard-from.js, css/heard-from.css).
+// „Odkud o nás víte?“ — karta na KAŽDÉ děkovací stránce rezervace (js/heard-from.js, css/heard-from.css):
+// /potvrzeni (motorka — karta, převod / QR, kryptoměna, s doklady i bez) a /pujceni-obleceni (jen výbava).
 // Zadání majitele 2026-12-27: nový zákazník po zaplacení první rezervace jedním klepnutím řekne, odkud
 // MotoGo24 zná. Jestli se karta ukáže a jaké odpovědi nabídne, rozhoduje VŽDY server (RPC heard_from_ask:
 // jen zaplacená rezervace zákazníka bez starší rezervace a bez dřívější odpovědi). Dokud RPC v databázi
@@ -19,10 +20,15 @@ function heardFromTexts() {
     return $t;
 }
 
-function heardFromAssets() {
+// $where: ['host' => selektor potvrzení, 'ok' => selektor „potvrzení je vykreslené“] — výchozí = stránka /potvrzeni.
+function heardFromAssets($where = []) {
     $t = heardFromTexts();
     if ($t === null) return '';
+    $cfg = ['T' => $t, 'url' => SUPABASE_URL, 'key' => SUPABASE_ANON_KEY];
+    foreach (['host', 'ok'] as $k) {
+        if (!empty($where[$k])) $cfg[$k] = (string) $where[$k];
+    }
     return '<link rel="stylesheet" href="' . assetUrl('/css/heard-from.css') . '">'
-        . '<script>window.MG_HEARD=' . json_encode(['T' => $t], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script>'
+        . '<script>window.MG_HEARD=' . json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . ';</script>'
         . '<script src="' . assetUrl('/js/heard-from.js') . '"></script>';
 }

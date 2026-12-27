@@ -11,7 +11,10 @@ class GearDoneView extends StatelessWidget {
   final GearDoneStage stage;
   final GearDoneInfo? info;
   final GearDoneActions actions;
-  const GearDoneView({super.key, required this.stage, required this.info, required this.actions});
+
+  /// „Odkud o nás víš?“ — jen u zaplacené výpůjčky; sama se ukáže jen novému zákazníkovi.
+  final Widget? heard;
+  const GearDoneView({super.key, required this.stage, required this.info, required this.actions, this.heard});
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +94,7 @@ class GearDoneView extends StatelessWidget {
                   style: const TextStyle(fontSize: 12, color: MotoGoColors.g600),
                 ),
               ),
+            if (paid && heard != null) heard!,
             if (stage == GearDoneStage.pay)
               btn(tr.trArgs('groResPay', {'amount': gearMoney(i!.toPay)}), actions.pay),
             if (stage != GearDoneStage.wait) ...[

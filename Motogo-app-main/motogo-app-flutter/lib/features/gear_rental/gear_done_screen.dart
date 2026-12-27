@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/router.dart' show Routes;
 import '../../core/v2/flag/v2_scope.dart';
+import '../payment/heard_from_card.dart';
 import '../payment/payment_ui_helpers.dart' show isTopmostRoute;
 import '../reservations/gear/gear_booking_api.dart';
 import 'gear_contract.dart';
@@ -93,9 +94,18 @@ class _GearDoneScreenState extends ConsumerState<GearDoneScreen> {
           ? null
           : () => payGearBooking(context, ref, bookingId: id, amount: _info!.toPay, createdAt: _info!.createdAt),
     );
+    // „Odkud o nás víš?“ — až u zaplacené výpůjčky (komu ji ukázat, rozhoduje server).
+    final heard = _stage == GearDoneStage.paid
+        ? HeardFromCard(
+            key: const ValueKey('gear-done-heard'),
+            bookingId: id,
+            api: ref.watch(heardFromApiProvider),
+            padding: const EdgeInsets.only(top: 16),
+          )
+        : null;
     final view = MgV2.on(context)
-        ? GearDoneViewV2(stage: _stage, info: _info, actions: actions)
-        : GearDoneView(stage: _stage, info: _info, actions: actions);
+        ? GearDoneViewV2(stage: _stage, info: _info, actions: actions, heard: heard)
+        : GearDoneView(stage: _stage, info: _info, actions: actions, heard: heard);
     return BackButtonListener(
       onBackButtonPressed: () async {
         if (!isTopmostRoute(context)) return false;

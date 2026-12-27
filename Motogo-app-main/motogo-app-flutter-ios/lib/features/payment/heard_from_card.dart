@@ -1,9 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/i18n_provider.dart';
 import '../../core/supabase_client.dart';
 import '../../core/theme.dart';
-import '../../core/v2/flag/v2_scope.dart';
 import '../../core/v2/tokens/mg_colors.dart';
 import '../../core/v2/tokens/mg_shadows.dart';
 import '../../core/v2/tokens/mg_space.dart';
@@ -17,6 +19,9 @@ const kHeardCodes = <String>{
 };
 
 /// Server otázky „Odkud o nás víš?“ (v testech se nahrazuje).
+/// Odkud karta bere odpovědi serveru (testy ho nahrazují).
+final heardFromApiProvider = Provider<HeardFromApi>((_) => const HeardFromApi());
+
 class HeardFromApi {
   const HeardFromApi();
 
@@ -40,11 +45,27 @@ class HeardFromApi {
 /// 2026-12-27). Ukáže se JEN novému zákazníkovi po zaplacení první
 /// rezervace — rozhoduje server; do té doby a při jakékoli chybě nezabírá
 /// žádné místo. Jedno klepnutí = odpověď; „Jinde“ nabídne krátký text.
+/// Patří na KAŽDOU děkovací obrazovku rezervace (motorka i jen výbava).
 class HeardFromCard extends StatefulWidget {
   final String? bookingId;
   final EdgeInsetsGeometry padding;
   final HeardFromApi api;
-  const HeardFromCard({super.key, required this.bookingId, this.padding = EdgeInsets.zero, this.api = const HeardFromApi()});
+
+  /// true = karta leží na tmavé stránce (starý vzhled potvrzení motorky);
+  /// jinak světlá karta (nový vzhled, starý vzhled potvrzení výbavy).
+  final bool onDark;
+
+  /// Kdy se zeptat znovu, když server řekne „neptat se“ — platba se u něj
+  /// může potvrdit o chvíli později než v appce.
+  final List<Duration> retry;
+  const HeardFromCard({
+    super.key,
+    required this.bookingId,
+    this.padding = EdgeInsets.zero,
+    this.api = const HeardFromApi(),
+    this.onDark = false,
+    this.retry = const [Duration(seconds: 3), Duration(seconds: 8), Duration(seconds: 20)],
+  });
 
   @override
   State<HeardFromCard> createState() => _HeardFromCardState();
@@ -54,6 +75,8 @@ class _HeardFromCardState extends State<HeardFromCard> {
   List<String>? _opts;
   bool _busy = false, _done = false, _other = false;
   final _note = TextEditingController();
+  Timer? _again;
+  int _tries = 0;
 
   @override
   void initState() {
@@ -63,6 +86,7 @@ class _HeardFromCardState extends State<HeardFromCard> {
 
   @override
   void dispose() {
+    _again?.cancel();
     _note.dispose();
     super.dispose();
   }
@@ -72,7 +96,12 @@ class _HeardFromCardState extends State<HeardFromCard> {
     if (id == null || id.isEmpty) return;
     try {
       final o = await widget.api.ask(id);
-      if (mounted && o != null && o.isNotEmpty) setState(() => _opts = o);
+      if (!mounted) return;
+      if (o == null) {
+        if (_tries < widget.retry.length) _again = Timer(widget.retry[_tries++], _load);
+      } else if (o.isNotEmpty) {
+        setState(() => _opts = o);
+      }
     } catch (_) {
       // Otázka je navíc — chyba ani chybějící databázová část nesmí
       // potvrzení rezervace nijak změnit.
@@ -103,11 +132,11 @@ class _HeardFromCardState extends State<HeardFromCard> {
     final opts = _opts;
     if (opts == null) return const SizedBox.shrink();
     final tr = t(context);
-    final v2 = MgV2.on(context);
-    final fg = v2 ? MgColors.ink : Colors.white;
-    final sub = v2 ? MgColors.meta : Colors.white.withValues(alpha: 0.7);
-    final line = v2 ? MgColors.line : Colors.white.withValues(alpha: 0.25);
-    final fill = v2 ? MgColors.well : Colors.white.withValues(alpha: 0.08);
+    final light = !widget.onDark;
+    final fg = light ? MgColors.ink : Colors.white;
+    final sub = light ? MgColors.meta : Colors.white.withValues(alpha: 0.7);
+    final line = light ? MgColors.line : Colors.white.withValues(alpha: 0.25);
+    final fill = light ? MgColors.well : Colors.white.withValues(alpha: 0.08);
 
     Widget pill(String label, VoidCallback? onTap, {bool on = false, Key? key}) => Material(
           key: key,
@@ -185,10 +214,10 @@ class _HeardFromCardState extends State<HeardFromCard> {
       child: Container(
         padding: const EdgeInsets.all(MgSpace.card),
         decoration: BoxDecoration(
-          color: v2 ? MgColors.surface : Colors.white.withValues(alpha: 0.06),
+          color: light ? MgColors.surface : Colors.white.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(MgRadius.card),
           border: Border.all(color: line),
-          boxShadow: v2 ? MgShadows.card : null,
+          boxShadow: light ? MgShadows.card : null,
         ),
         child: body,
       ),

@@ -364,6 +364,7 @@ class _PaymentConfirmationScreenState
               },
               heard: HeardFromCard(
                 bookingId: ref.watch(lastConfirmedBookingProvider),
+                api: ref.watch(heardFromApiProvider),
                 padding: const EdgeInsets.only(top: 16),
               ),
             )
@@ -539,7 +540,9 @@ class _PaymentConfirmationScreenState
                 // „Odkud o nás víš?“ — jen nový zákazník (rozhoduje server).
                 HeardFromCard(
                   bookingId: ref.watch(lastConfirmedBookingProvider),
+                  api: ref.watch(heardFromApiProvider),
                   padding: const EdgeInsets.only(bottom: 16),
+                  onDark: true,
                 ),
 
                 // Email confirmation info

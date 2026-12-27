@@ -18,7 +18,10 @@ class GearDoneViewV2 extends StatelessWidget {
   final GearDoneStage stage;
   final GearDoneInfo? info;
   final GearDoneActions actions;
-  const GearDoneViewV2({super.key, required this.stage, required this.info, required this.actions});
+
+  /// „Odkud o nás víš?“ — jen u zaplacené výpůjčky; sama se ukáže jen novému zákazníkovi.
+  final Widget? heard;
+  const GearDoneViewV2({super.key, required this.stage, required this.info, required this.actions, this.heard});
 
   @override
   Widget build(BuildContext context) {
@@ -47,14 +50,17 @@ class GearDoneViewV2 extends StatelessWidget {
           onClose: actions.home,
           children: [
             if (i!.docsNeeded) GearDocsCardV2(self: i.self, onUpload: actions.uploadDocs),
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                '${tr.tr(i.self ? 'groOkNextSelf' : 'groOkNextStaffed')} ${tr.tr(i.self ? 'groOkReturnSelf' : 'groOkReturn')}',
-                key: const ValueKey('gear-done-next'),
-                style: MgType.small.copyWith(color: MgColors.body2),
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  '${tr.tr(i.self ? 'groOkNextSelf' : 'groOkNextStaffed')} ${tr.tr(i.self ? 'groOkReturnSelf' : 'groOkReturn')}',
+                  key: const ValueKey('gear-done-next'),
+                  style: MgType.small.copyWith(color: MgColors.body2),
+                ),
               ),
-            ),
+              if (heard != null) heard!,
+            ]),
           ],
         ),
       GearDoneStage.pay => MgStateScreen(
