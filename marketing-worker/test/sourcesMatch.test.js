@@ -30,6 +30,19 @@ test('návštěvník stránky potvrzení: první po založení; víc lidí v okn
   assert.equal(pickVisitor(T, [{ ts: at(45), host: 'motogo24.cz', visitor_hash: 'a' }, { ts: at(-5), host: 'motogo24.cz', visitor_hash: 'c' }]), null)
   assert.equal(pickFormVisitor(T, [{ ts: at(-30), host: 'motogo24.cz', visitor_hash: 'x' }, { ts: at(-2), host: 'motogo24.cz', visitor_hash: 'y' }]).visitor_hash, 'y')
   assert.equal(pickFormVisitor(T, [{ ts: at(-50), host: 'motogo24.cz', visitor_hash: 'x' }]), null)
+  // kdo načetl formulář pár vteřin před cizí rezervací, ji neudělal — bere se ten, kdo měl čas ho vyplnit
+  const sec = (s) => new Date(Date.parse(T) + s * 1000).toISOString()
+  assert.equal(pickFormVisitor(T, [{ ts: at(-6), host: 'motogo24.cz', visitor_hash: 'x' }, { ts: sec(-10), host: 'motogo24.cz', visitor_hash: 'reklama' }]).visitor_hash, 'x')
+  assert.equal(pickFormVisitor(T, [{ ts: sec(-10), host: 'motogo24.cz', visitor_hash: 'jediny' }]).visitor_hash, 'jediny')
+})
+
+test('návrat z platební brány není zdroj návštěvy', () => {
+  assert.deepEqual(sourceOf({ referrer_type: 'referral', referrer_domain: 'checkout.stripe.com' }), { zdroj: '', podle: '' })
+  const day = [
+    { ts: at(-20), path: '/', referrer_type: 'search', referrer_domain: 'www.google.com' },
+    { ts: at(-3), path: '/rezervace', referrer_type: 'referral', referrer_domain: 'checkout.stripe.com' },
+  ]
+  assert.equal(sessionSource(day, T).zdroj, 'google')
 })
 
 test('zdroj dne: poslední příchod odjinud než napřímo před rezervací', () => {

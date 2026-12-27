@@ -15,11 +15,14 @@ const NAMED = [[/instagram|^ig$/, 'instagram'], [/facebook|^fb$|^meta$|fb\.com|m
   [/seznam|sklik/, 'seznam'], [/youtube|youtu\.be/, 'youtube'], [/tiktok/, 'tiktok'], [/slevomat/, 'slevomat'], [/bing|duckduckgo|yahoo|ecosia|startpage|qwant|brave/, 'jiny_vyhledavac']]
 const named = (s) => NAMED.find(([re]) => re.test(s))?.[1] || ''
 const OTHER = { search: 'jiny_vyhledavac', social: 'jina_sit', referral: 'jiny_web' }
+/** Platební brána a ověření karty u banky: návrat z platby není příchod odjinud (jinak by přebil skutečný zdroj). */
+const GATEWAY = /(^|\.)stripe\.com$|(^|\.)stripe\.network$|3dsecure|3ds\.|acs\./
 
 /** Zdroj jedné návštěvy: označení v odkazu → odkud člověk přišel → prohlížeč uvnitř aplikace sítě → napřímo. */
 export function sourceOf(v) {
   const utm = String(v?.utm_source || '').toLowerCase().trim(), dom = String(v?.referrer_domain || '').toLowerCase()
   if (utm) return { zdroj: named(utm) || utm.slice(0, 40), podle: 'oznaceni_v_odkazu' }
+  if (GATEWAY.test(dom)) return { zdroj: '', podle: '' }
   if (OTHER[v?.referrer_type] && dom) return { zdroj: named(dom) || OTHER[v.referrer_type], podle: 'odkud_prisel' }
   if (v?.referrer_type === 'internal') return { zdroj: '', podle: '' }   // přechod uvnitř webu — není to příchod
   const app = inApp(v?.user_agent)
@@ -38,13 +41,19 @@ export function pickVisitor(createdAt, visits, { before = 60_000, after = 30 * 6
   return { host: hits[0].host, visitor_hash: hits[0].visitor_hash, sure: people.size === 1 }
 }
 
-/** Náhradní shoda bez stránky potvrzení (platba dokončená později): kdo byl těsně před založením na formuláři. */
-export function pickFormVisitor(createdAt, visits) {
+/**
+ * Náhradní shoda bez stránky potvrzení (platba dokončená později): kdo byl před založením na formuláři.
+ * Vyplnění formuláře chvíli trvá — kdo ho načetl méně než 45 s před založením rezervace, ji skoro jistě neudělal
+ * (ze sezóny 2026: třetina takových „shod“ byl jen člověk z reklamy, který načetl jednu stránku). Bere se proto
+ * nejbližší návštěvník, který byl na formuláři aspoň 45 s předem; teprve když žádný není, ten nejbližší.
+ */
+export function pickFormVisitor(createdAt, visits, { fill = 45_000 } = {}) {
   const t = Date.parse(createdAt)
   const hits = (visits || []).map((v) => ({ ...v, dt: t - Date.parse(v.ts) })).filter((v) => v.dt >= -60_000 && v.dt <= 40 * 60_000).sort((a, b) => a.dt - b.dt)
   if (!hits.length) return null
   const people = new Set(hits.map((v) => `${v.host}|${v.visitor_hash}`))
-  return { host: hits[0].host, visitor_hash: hits[0].visitor_hash, sure: people.size === 1 }
+  const pick = hits.find((v) => v.dt >= fill) || hits[0]
+  return { host: pick.host, visitor_hash: pick.visitor_hash, sure: people.size === 1 }
 }
 
 /**
