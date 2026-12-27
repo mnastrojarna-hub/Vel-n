@@ -4,6 +4,7 @@
 import { apiError, call, env, type Row, type Settings } from '../_shared/mkt/core.ts'
 import { githubHeaders, workflowUrl } from './kick.ts'
 import { graph, youtubeToken } from '../_shared/mkt/net.ts'
+import { clean } from './mediaLib.ts'
 
 export async function testService(s: Settings, service: string): Promise<Row> {
   const lines: string[] = []
@@ -29,6 +30,19 @@ export async function testService(s: Settings, service: string): Promise<Row> {
       if (r.ok) lines.push(`✓ Instagram: @${r.data.username} (${r.data.media_count} příspěvků)`)
       else fail(`Instagram účet ${igId}: ${apiError(r)}`)
     } else lines.push('• ID Instagram účtu není vyplněné.')
+    // co token vidí (jen čte, jen názvy): stránky, ke kterým má přístup, a stránky firemního portfolia
+    const tok = encodeURIComponent(env('MKT_META_TOKEN'))
+    const names = (r: { data: Row }) => ((r.data.data as Row[]) || []).map((p) => String(p.name || p.id)).slice(0, 40)
+    const show = (label: string, r: { ok: boolean; status: number; data: Row; text: string }) =>
+      lines.push(r.ok ? `• ${label} (${names(r).length}): ${names(r).join(', ') || 'žádná'}` : `• ${label}: nepodařilo se načíst — ${clean(apiError(r))}`)
+    show('Stránky, ke kterým má token přístup', await call(graph(s, `me/accounts?fields=name&limit=100&access_token=${tok}`)))
+    const acc = await call(graph(s, `me/adaccounts?fields=business{id,name}&limit=50&access_token=${tok}`))
+    const biz = new Map<string, string>()
+    for (const a of (acc.data.data as Row[]) || []) { const b = a.business as Row | undefined; if (b?.id) biz.set(String(b.id), String(b.name || '')) }
+    for (const [id, name] of [...biz].slice(0, 3)) {
+      show(`Firemní portfolio „${name}“ — vlastní stránky`, await call(graph(s, `${id}/owned_pages?fields=name&limit=100&access_token=${tok}`)))
+      show(`Firemní portfolio „${name}“ — stránky sdílené od jiných`, await call(graph(s, `${id}/client_pages?fields=name&limit=100&access_token=${tok}`)))
+    }
     return { success: true, ok, lines }
   }
 
