@@ -6,6 +6,7 @@ import { sb, must, http, pragueDay, addDays } from './db.js'
 import { expectedFor } from './baseline.js'
 import { reportConversions, testConversions } from './ads/conversions.js'
 import { metaSpend } from './ads/sync.js'
+import { reportMetaConversions } from './ads/metaConversions.js'
 import { sourcesExport } from './sourcesExport.js'
 
 async function weather(place) {
@@ -52,6 +53,7 @@ export async function measure(job, settings) {
   for (let i = 0; i < facts.length; i += 200) must(await sb.from('mkt_daily_facts').upsert(facts.slice(i, i + 200), { onConflict: 'day' }), 'uložení denních čísel')
   out.days = facts.length
   try { const c = await reportConversions(settings); if (c) out.google_conversions = c } catch (e) { out.google_conversions_error = String(e.message).slice(0, 200) }
+  try { const m = await reportMetaConversions(settings); if (m) out.meta_conversions = m } catch (e) { out.meta_conversions_error = String(e.message).replace(/\d{5,}/g, '…').slice(0, 200) }
   // denní útrata z Facebooku a Instagramu (jen čte, jen když je zapnutá ve Velínu) — ať je přehled „útrata × tržby“ každý den čerstvý
   if (settings.ads?.meta_ads?.sync === true) {
     try { out.meta_spend = await metaSpend(10) } catch (e) { out.meta_spend_error = String(e.message).replace(/\d{5,}/g, '…').slice(0, 200) }

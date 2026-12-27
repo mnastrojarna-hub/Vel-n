@@ -158,6 +158,11 @@ export async function campaignSpend(from, to) {
 // ── Měření ───────────────────────────────────────────────────────────────────
 // Kliky z reklam připojené k rezervacím (hlášení zaplacených rezervací Googlu); bez SQL vrací missing → karta se neukáže
 export const listAdClicks = () => safe(() => supabase.from('mkt_ad_clicks').select('status').in('click_kind', ['gclid', 'gbraid', 'wbraid']).limit(5000))
+// Hlášení zaplacených rezervací Facebooku: kliky z Facebooku / Instagramu, zkouška měřicího kódu (jen čte) a kontrola,
+// že zásady ochrany osobních údajů předání Metě popisují (bez toho vypínač nejde zapnout)
+export const listMetaClicks = () => safe(() => supabase.from('mkt_ad_clicks').select('status').eq('click_kind', 'fbclid').limit(5000))
+export const metaPixelCheck = () => edge('mkt-admin', { action: 'meta_conv', part: 'pixel' })
+export const gdprMentionsMeta = () => safe(() => supabase.from('document_templates').select('id', { count: 'exact', head: true }).eq('type', 'gdpr').ilike('content_html', '%z reklamy na Facebooku nebo Instagramu%'))
 // Nové kampaně (návrh ze souboru → založení pozastavené → spuštění) a přehled původu rezervací bez cookies
 export const listBuilds = () => safe(() => supabase.from('mkt_ad_builds').select('*').neq('status', 'rejected').order('created_at'))
 export const importBuilds = (items) => rpc('ad_build_import', 'mkt_ad_build_import', { p_items: items })

@@ -6,6 +6,7 @@ import { listFacts, listWeather, enqueue, kickWorker } from './mktApi'
 import { Spinner, Notice, H, Muted, errText, czk, num, dayShort, daysAgo } from './mktUi'
 import { Fold, Group } from './mktFold'
 import MktConversions from './MktConversions'
+import MktMetaConversions from './MktMetaConversions'
 import MktSources from './MktSources'
 import MktSourcesExport from './MktSourcesExport'
 import MktHeardFrom from './MktHeardFrom'
@@ -144,6 +145,7 @@ export default function MktMeasure({ ctx }) {
       {!rows.length && <><MktSources ctx={ctx} /><MktHeardFrom ctx={ctx} /><MktSourcesExport ctx={ctx} /></>}
       <Group all={!rows.length}>Nastavení měření</Group>
       <MktConversions ctx={ctx} />
+      <MktMetaConversions ctx={ctx} />
     </div>
   )
 }
