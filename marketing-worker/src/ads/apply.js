@@ -20,7 +20,7 @@ async function liveCampaigns(platform, ads, account) {
   if (platform === 'meta_ads') return meta.campaigns(account)
   const list = platform === 'google_ads' ? await google.campaigns(googleAcc(ads)) : await sklik.campaigns()
   return list.map((c) => ({ platform, id: c.id, name: c.name, status: normStatus(c.status), budget_czk: c.budget_czk,
-    shared_budget: c.meta?.shared_budget === true, budget_id: c.meta?.budget_id ?? null, type: c.meta?.type ?? null }))
+    shared_budget: c.meta?.shared_budget === true, budget_id: c.meta?.budget_id ?? null, type: c.meta?.type ?? null, channel: c.channel ?? null }))
 }
 
 /** Provede jednu akci; dry = jen zkouška. Vrací odpověď systému. */
@@ -82,6 +82,12 @@ export async function adsApply(job, settings) {
     const c = live.find((x) => String(x.id) === String(p.target?.campaign_id))
     const before = { status: c.status, budget_czk: c.budget_czk }
 
+    if (p.platform === 'google_ads' && p.action === 'enable_campaign' && c.channel === 'search') {
+      // žádná reklama na Googlu bez obrázku (majitel 2026-12-27): vyhledávací kampaň bez obrázků zůstane pozastavená
+      let n = 0, why = 'kampaň nemá u reklam žádný obrázek'
+      try { n = await google.imageAssets(googleAcc(ads), c.id) } catch (e) { why = `obrázky kampaně se nepodařilo ověřit (${String(e.message || e).replace(/\d{5,}/g, '…').slice(0, 160)})` }
+      if (!n) { await done('failed', { stage: 'images', reasons: [why] }); throw new UserError('Kampaň zůstala pozastavená: nemá u reklam obrázek, nebo se to nepodařilo ověřit. Reklama bez obrázku se nespouští — důvod je u návrhu ve Velínu.') }
+    }
     if (p.platform === 'google_ads' && p.action === 'enable_campaign') {
       // žádná kampaň se nespustí, dokud není v celém účtu vyloučená vlastní značka (platí i pro Performance Max)
       try { await ensureAndRecord(googleAcc(ads), p.account_id, p.id) } catch (e) {

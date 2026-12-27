@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { checkBuild, toOperations, negativeBlocks, explainErrors, ABROAD, SUFFIX } from '../src/ads/buildSpec.js'
 import { FAR_CITIES, FAR_CITY_IDS, FAR_CITY_WORDS } from '../src/ads/farCities.js'
+import { imageSize, checkMedia, onlyBrandErrors, solidPng } from '../src/ads/buildMedia.js'
 
 const ADS = { google_ads: { enabled: true }, daily_cap_czk: 4000 }
 const spec = (patch = {}) => ({
@@ -10,8 +11,11 @@ const spec = (patch = {}) => ({
   negatives: [{ text: 'Praha', match: 'phrase' }, { text: 'motogo', match: 'phrase' }], callouts: ['Bez kauce'],
   groups: [{ name: 'Brno', keywords: [{ text: 'Půjčovna  motorek Brno', match: 'phrase' }, { text: 'půjčovna motorek brno', match: 'phrase' }, 'motopůjčovna brno'],
     ads: [{ headlines: ['Půjčovna motorek u Brna', 'Bez kauce', 'Výbava v ceně'], descriptions: ['Nová samoobslužná pobočka u Brna.', 'Rezervace online za pár minut.'], path1: 'pujcovna', path2: 'brno' }] }],
+  images: ['ads/moto-ctverec.png', 'ads/moto-sirka.png'], logo: 'ads/logo.png', business_name: 'MotoGo24',
   ...patch,
 })
+const FILES = () => new Map([['ads/moto-ctverec.png', solidPng(600, 600)], ['ads/moto-sirka.png', solidPng(1200, 628)], ['ads/logo.png', solidPng(256, 256)]])
+const MEDIA = () => new Map([...FILES()].map(([k, v]) => [k, v.toString('base64')]))
 const check = (patch, ctx = {}) => checkBuild(spec(patch), { ads: ADS, names: ['Stará kampaň'], ...ctx })
 
 test('návrh v pořádku: úklid slov, vždy vyloučené sousední země, počty', () => {
@@ -20,7 +24,7 @@ test('návrh v pořádku: úklid slov, vždy vyloučené sousední země, počty
   assert.deepEqual(g.clean.groups[0].keywords, [{ text: 'půjčovna motorek brno', match: 'phrase' }, { text: 'motopůjčovna brno', match: 'phrase' }])
   assert.deepEqual(g.clean.geo.exclude, [20215, ...ABROAD, ...FAR_CITY_IDS])   // zahraničí a velká vzdálená města vždy
   assert.equal(g.clean.final_url, 'https://www.motogo24.cz/')
-  assert.deepEqual(g.counts, { groups: 1, keywords: 2, ads: 1, negatives: 2, callouts: 1, areas: 2 })
+  assert.deepEqual(g.counts, { groups: 1, keywords: 2, ads: 1, negatives: 2, callouts: 1, areas: 2, images: 2 })
 })
 
 test('pojistky: co návrh zastaví', () => {
@@ -37,6 +41,18 @@ test('pojistky: co návrh zastaví', () => {
   stops({ negatives: [{ text: 'brno', match: 'phrase' }] }, /zastavila vlastní klíčová slova/)
   stops({ groups: [{ name: 'A', keywords: ['motogo půjčovna'], ads: spec().groups[0].ads }] }, /vlastní značku/)
   stops({ groups: [{ name: 'A', keywords: ['dětské motorky půjčovna'], ads: spec().groups[0].ads }] }, /dětské motorky/)
+  // skútry jsou doplňkový sortiment — do reklam nepatří (slova, texty, název sestavy, doplňky, adresa)
+  stops({ groups: [{ name: 'A', keywords: ['půjčovna skútrů brno'], ads: spec().groups[0].ads }] }, /skútry do reklam nepatří/)
+  stops({ groups: [{ name: 'A', keywords: ['pujcovna skutru'], ads: spec().groups[0].ads }] }, /skútry do reklam nepatří/)
+  stops({ groups: [{ name: 'Skútry 125', keywords: ['půjčovna motorek'], ads: spec().groups[0].ads }] }, /skútry do reklam nepatří/)
+  stops({ groups: [{ name: 'A', keywords: ['půjčovna motorek'], ads: [{ headlines: ['Půjčovna skútrů u Brna', 'Bez kauce', 'Výbava v ceně'], descriptions: ['Jeden popisek.', 'Druhý popisek.'] }] }] }, /skútry do reklam nepatří/)
+  stops({ callouts: ['Skútr na řidičák B'] }, /skútry do reklam nepatří/)
+  // žádná reklama bez obrázku: obrázky, logo i název firmy jsou povinné
+  stops({ images: [] }, /bez obrázku se nezakládá/)
+  stops({ images: undefined }, /bez obrázku se nezakládá/)
+  stops({ images: ['https://example.com/a.jpg'] }, /špatnou adresu/)
+  stops({ logo: '' }, /chybí logo/)
+  stops({ business_name: '' }, /chybí název firmy/)
   stops({ groups: [{ name: 'A', keywords: ['půjčovna motorek'], ads: [{ headlines: ['Jeď hned!', 'Bez kauce', 'Tento nadpis je o hodně delší než třicet znaků'], descriptions: ['Jeden popisek.'] }] }] }, /vykřičník.*|znaků/)
   stops({ groups: [{ name: 'A', keywords: [], ads: spec().groups[0].ads }] }, /žádné klíčové slovo/)
   stops({}, /není zapnutá/, { ads: { google_ads: { enabled: false } } })
@@ -51,7 +67,7 @@ test('vylučující slovo × klíčové slovo podle shody', () => {
 })
 
 test('operace: kampaň je vždy pozastavená, jen vyhledávání Google, jen lidé v oblasti, vše v jednom zápisu', () => {
-  const { ops, labels } = toOperations(check().clean, '123-456-7890')
+  const { ops, labels } = toOperations(check().clean, '123-456-7890', MEDIA())
   assert.equal(ops.length, labels.length)
   const c = ops.find((o) => o.campaignOperation).campaignOperation.create
   assert.equal(c.status, 'PAUSED')
@@ -72,7 +88,7 @@ test('operace: kampaň je vždy pozastavená, jen vyhledávání Google, jen lid
 })
 
 test('chyba Googlu se převede na popisek operace', () => {
-  const { labels } = toOperations(check().clean, '1')
+  const { labels } = toOperations(check().clean, '1', MEDIA())
   const i = labels.findIndex((l) => l.includes('slovo „motopůjčovna brno“'))
   const out = explainErrors({ errors: [{ message: 'Keyword text is not allowed.', location: { fieldPathElements: [{ fieldName: 'mutate_operations', index: i }] } }] }, labels)
   assert.match(out[0], /sestava „Brno“, slovo „motopůjčovna brno“: Keyword text is not allowed\./)
@@ -99,4 +115,51 @@ test('velká vzdálená města: vyloučená v každé zakládané kampani, blíz
   // kampaň, která na některé z měst výslovně cílí (budoucí pobočka), ho nevyloučí
   const own = check({ geo: { include: [FAR_CITIES[0].ids[0]] } })
   assert.ok(!own.clean.geo.exclude.includes(FAR_CITIES[0].ids[0]))
+})
+
+test('vylučující slovo se skútrem projde (hledání skútrů se vylučuje)', () => {
+  const g = check({ negatives: [{ text: 'skútr', match: 'broad' }, { text: 'skutr', match: 'broad' }] })
+  assert.equal(g.ok, true, g.reasons.join('; '))
+})
+
+test('obrázky: rozměry z hlavičky souboru a požadavky Googlu', () => {
+  assert.deepEqual(imageSize(solidPng(1200, 628)), { w: 1200, h: 628 })
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0x02, 0x58, 0x04, 0xb0, 3, 0, 0, 0, 0, 0, 0])
+  assert.deepEqual(imageSize(jpg), { w: 1200, h: 600 })
+  assert.equal(imageSize(Buffer.from('nic')), null)
+  const c = check().clean
+  assert.deepEqual(checkMedia(c, FILES()), [])
+  const noSquare = FILES(); noSquare.set('ads/moto-ctverec.png', solidPng(1200, 628))
+  assert.match(checkMedia(c, noSquare).join(' | '), /chybí čtvercový obrázek/)
+  const odd = FILES(); odd.set('ads/moto-sirka.png', solidPng(960, 1200))
+  assert.match(checkMedia(c, odd).join(' | '), /960×1200/)
+  const gone = FILES(); gone.delete('ads/moto-ctverec.png')
+  assert.match(checkMedia(c, gone).join(' | '), /není nahraný/)
+  const smallLogo = FILES(); smallLogo.set('ads/logo.png', solidPng(100, 100))
+  assert.match(checkMedia(c, smallLogo).join(' | '), /logo má 100×100/)
+})
+
+test('operace: obrázky, logo a název firmy jsou připojené ke kampani; bez obsahu obrázku se nezakládá', () => {
+  const c = check().clean
+  const { ops, labels } = toOperations(c, '1', MEDIA())
+  const links = ops.filter((o) => o.campaignAssetOperation).map((o) => o.campaignAssetOperation.create)
+  assert.equal(links.filter((l) => l.fieldType === 'AD_IMAGE').length, 2)
+  assert.equal(links.filter((l) => l.fieldType === 'BUSINESS_LOGO').length, 1)
+  assert.equal(links.filter((l) => l.fieldType === 'BUSINESS_NAME').length, 1)
+  assert.ok(links.every((l) => l.campaign === 'customers/1/campaigns/-2'))
+  const assets = ops.filter((o) => o.assetOperation).map((o) => o.assetOperation.create)
+  assert.equal(assets.filter((a) => a.imageAsset?.data).length, 3)
+  assert.equal(assets.find((a) => a.textAsset?.text === 'MotoGo24') != null, true)
+  assert.equal(new Set(assets.map((a) => a.resourceName)).size, assets.length)   // dočasná čísla se nepřekrývají
+  assert.throws(() => toOperations(c, '1', new Map()), /bez obrázku se nezakládá/)
+  assert.throws(() => toOperations(c, '1'), /bez obrázku se nezakládá/)
+  // bez loga a názvu (jen když je Google odmítne) — obrázky zůstávají
+  const bare = toOperations(c, '1', MEDIA(), false).ops.filter((o) => o.campaignAssetOperation).map((o) => o.campaignAssetOperation.create.fieldType)
+  assert.deepEqual(bare.filter((f) => f !== 'CALLOUT'), ['AD_IMAGE', 'AD_IMAGE'])
+  // chyba jen u loga / názvu firmy × chyba i jinde
+  const at = (i) => ({ location: { fieldPathElements: [{ fieldName: 'mutate_operations', index: i }] } })
+  const logo = labels.indexOf('logo'), img = labels.indexOf('obrázek 1')
+  assert.equal(onlyBrandErrors({ errors: [at(logo)] }, labels), true)
+  assert.equal(onlyBrandErrors({ errors: [at(logo), at(img)] }, labels), false)
+  assert.equal(onlyBrandErrors({ errors: [] }, labels), false)
 })

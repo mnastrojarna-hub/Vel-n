@@ -1,11 +1,11 @@
 import { uploadAdImage, fileUrl } from './mktApi'
 import { czk } from './mktUi'
 
-// Nové kampaně na Facebooku a Instagramu — části stránky „Nové kampaně“ (MktBuilds.jsx), které se liší od
-// Google Ads: nahrání obrázků z návrhu, souhrn a podrobnosti. Návrh nese obrázky přímo v souboru
-// ({ campaigns: [...], images: { klíč: obrázek v base64 } }); Velín je uloží do úložiště „marketing“
-// (složka ads/, název = otisk obsahu) a do návrhu zapíše jen adresu. Kampaň zakládá pracovník
-// (marketing-worker/src/ads/metaBuild.js) vždy pozastavenou.
+// Nové kampaně — obrázky z návrhu (Facebook i Google Ads) a části stránky „Nové kampaně“ (MktBuilds.jsx) pro
+// Facebook a Instagram. Návrh nese obrázky přímo v souboru ({ campaigns: [...], images: { klíč: obrázek v base64 } });
+// Velín je uloží do úložiště „marketing“ (složka ads/, název = otisk obsahu) a do návrhu zapíše jen adresu.
+// Facebook: obrázky reklam (image_feed / image_story). Google Ads: obrázky k reklamám ve vyhledávání (images)
+// a logo — bez nich pracovník kampaň nezaloží (žádná reklama bez obrázku). Kampaň vzniká vždy pozastavená.
 export const isMeta = (b) => (b?.platform || b?.spec?.platform) === 'meta_ads'
 export const metaCount = (s) => ({ adsets: Array.isArray(s?.adsets) ? s.adsets.length : 0, ads: Array.isArray(s?.ads) ? s.ads.length : 0 })
 export const metaLine = (s, note = '') => { const c = metaCount(s); return `${czk(s?.daily_budget_czk)} denně${note} · okruhů ${c.adsets} · bannerů ${c.ads} · reklam ${c.adsets * c.ads}` }
@@ -30,35 +30,58 @@ async function store(v) {
   return path
 }
 
-/** Uloží obrázky návrhů pro Facebook a v návrzích je nahradí adresou. Vrací { ok, items, n } nebo { ok: false, t }. */
+/** Uloží obrázky návrhů (Facebook i Google Ads) a v návrzích je nahradí adresou. Vrací { ok, items, n } nebo { ok: false, t }. */
 export async function packImages(items, images) {
   const bank = images && typeof images === 'object' ? images : {}, done = new Map()
+  class Missing extends Error {}
+  const put = async (v, what) => {
+    if (!v || /^ads\//.test(v)) return v
+    const src = bank[v] ?? (/^data:image\//.test(v) ? v : null)
+    if (!src) throw new Missing(`${what}: obrázek „${String(v).slice(0, 40)}“ v souboru chybí.`)
+    if (!done.has(src)) done.set(src, await store(src))
+    return done.get(src)
+  }
   try {
     const out = []
     for (const it of items) {
-      if (it?.platform !== 'meta_ads') { out.push(it); continue }
+      if (it?.platform !== 'meta_ads') {   // Google Ads: obrázky k reklamám a logo
+        const next = { ...it }
+        if (Array.isArray(it?.images)) { next.images = []; for (const v of it.images) next.images.push(await put(v, `Kampaň „${it.name || '?'}“`)) }
+        if (it?.logo) next.logo = await put(it.logo, `Kampaň „${it.name || '?'}“ (logo)`)
+        out.push(next); continue
+      }
       const ads = []
       for (const ad of Array.isArray(it.ads) ? it.ads : []) {
         const next = { ...ad }
-        for (const k of ['image_feed', 'image_story']) {
-          const v = ad?.[k]
-          if (!v || /^ads\//.test(v)) continue
-          const src = bank[v] ?? (/^data:image\//.test(v) ? v : null)
-          if (!src) return { ok: false, t: `Reklama „${ad.name || '?'}“: obrázek „${String(v).slice(0, 40)}“ v souboru chybí.` }
-          if (!done.has(src)) done.set(src, await store(src))
-          next[k] = done.get(src)
-        }
+        for (const k of ['image_feed', 'image_story']) if (ad?.[k]) next[k] = await put(ad[k], `Reklama „${ad.name || '?'}“`)
         ads.push(next)
       }
       const { images: _drop, ...rest } = it
       out.push({ ...rest, ads })
     }
     return { ok: true, items: out, n: done.size }
-  } catch (e) { return { ok: false, t: `Nahrání obrázků se nepovedlo: ${e.message}.` } }
+  } catch (e) { return { ok: false, t: e instanceof Missing ? e.message : `Nahrání obrázků se nepovedlo: ${e.message}.` } }
 }
 
 const Thumb = ({ path, label }) => (path ? <a href={fileUrl(path)} target="_blank" rel="noreferrer" className="block text-xs" style={{ color: '#6b7280' }}>
   <img src={fileUrl(path)} alt="" loading="lazy" style={{ height: 120, borderRadius: 8, border: '1px solid #e2efe9', display: 'block' }} />{label}</a> : null)
+
+/** Google Ads: obrázky, logo a název firmy u návrhu vyhledávací kampaně. */
+export const googleMediaCount = (s) => (Array.isArray(s?.images) ? s.images.filter(p => /^ads\//.test(p)).length : 0)
+export function GoogleMedia({ s }) {
+  const imgs = (Array.isArray(s?.images) ? s.images : []).filter(p => /^ads\//.test(p))
+  return (
+    <div className="rounded-card p-2" style={{ background: '#f8fcfa', border: '1px solid #e2efe9' }}>
+      <div className="font-extrabold">Obrázky k reklamě{s?.business_name ? ` · název firmy: ${s.business_name}` : ''}</div>
+      {imgs.length === 0 && <div style={{ color: '#991b1b' }}>Návrh nemá žádný obrázek — reklama bez obrázku se nezakládá. Nahrajte návrh s obrázky.</div>}
+      <div className="flex gap-3 flex-wrap mt-1">
+        {imgs.map((p, i) => <Thumb key={i} path={p} label={`obrázek ${i + 1}`} />)}
+        {/^ads\//.test(s?.logo || '') && <Thumb path={s.logo} label="logo" />}
+      </div>
+      <div className="text-xs mt-1" style={{ color: '#6b7280' }}>Jestli obrázek u konkrétního hledání ukáže, rozhoduje Google. Bez obrázků a loga se kampaň nezaloží ani nespustí.</div>
+    </div>
+  )
+}
 
 export function MetaDetail({ s }) {
   return (

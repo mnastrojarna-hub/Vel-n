@@ -1,5 +1,6 @@
 // Založení kampaně Google Ads ze schváleného návrhu (mkt_ad_builds) — volá se z úlohy „ads_apply“
-// s payload.build_id. Postup: zápis musí být zapnutý → pojistky (buildSpec.checkBuild) → kontrola oblastí
+// s payload.build_id. Postup: zápis musí být zapnutý → pojistky (buildSpec.checkBuild) → obrázky k reklamě
+// (bez nich se nezakládá — buildMedia.js) → kontrola oblastí
 // → zkouška nanečisto → ostrý nedělitelný zápis → kontrolní načtení (kampaň musí být POZASTAVENÁ).
 // Návrh (názvy, slova, částky) je neveřejný: do protokolu běhu jdou jen počty, podrobnosti chyby jen do
 // databáze (Velín → Kampaně → Nové kampaně). Zkouška „build“ (redo) pracuje s obecným vzorkem níže.
@@ -12,6 +13,7 @@ import { ensureAndRecord, ensureBrandExcluded } from './brandList.js'
 import { FAR_CITY_IDS } from './farCities.js'
 import { metaBuild } from './metaBuild.js'
 import { rampStart } from './ramp.js'
+import { checkMedia, onlyBrandErrors, solidPng } from './buildMedia.js'
 
 const now = () => new Date().toISOString()
 const HIDDEN = 'Založení kampaně se nepovedlo — důvod je ve Velínu (Marketing → Kampaně → Nové kampaně). V účtu se nic nezměnilo.'
@@ -31,6 +33,17 @@ async function geoReasons(acc, geo) {
   return out
 }
 
+/** Obrázky a logo z návrhu (úložiště „marketing“, nahrává je Velín spolu s návrhem). */
+async function loadMedia(c) {
+  const files = new Map()
+  for (const p of new Set([...c.images, c.logo])) {
+    const r = await sb.storage.from('marketing').download(p)
+    if (!r.error && r.data) files.set(p, Buffer.from(await r.data.arrayBuffer()))
+  }
+  return files
+}
+const base64 = (files) => new Map([...files].map(([k, v]) => [k, v.toString('base64')]))
+
 export async function adsBuild(job, settings, writeAllowed) {
   const ads = settings.ads || {}
   const b = must(await sb.from('mkt_ad_builds').select('*').eq('id', job.payload?.build_id).single(), 'návrh kampaně')
@@ -46,10 +59,18 @@ export async function adsBuild(job, settings, writeAllowed) {
     if (!g.ok) await fail('guard', g.reasons)
     const start = rampStart(ads, 'google_ads', g.clean, pragueDay())   // postupný náběh: kampaň vznikne s dnešním procentem plánu
     if (start) g.clean.daily_budget_czk = start.budget
+    const files = await loadMedia(g.clean), noMedia = checkMedia(g.clean, files)
+    if (noMedia.length) await fail('images', noMedia)
     const geo = await geoReasons(acc, g.clean.geo)
     if (geo.length) await fail('geo', geo)
-    const { ops, labels } = toOperations(g.clean, acc.customer_id)
-    try { await google.mutateAll(acc, ops, true) } catch (e) { await fail('validate', explainErrors(e, labels)) }   // nanečisto
+    const media = base64(files)
+    let { ops, labels } = toOperations(g.clean, acc.customer_id, media), brand = null
+    try { await google.mutateAll(acc, ops, true) } catch (e) {   // nanečisto
+      if (!onlyBrandErrors(e, labels)) await fail('validate', explainErrors(e, labels))
+      brand = explainErrors(e, labels);   // logo a název firmy Google u účtu nepovolil: kampaň vznikne s obrázky, bez nich
+      ({ ops, labels } = toOperations(g.clean, acc.customer_id, media, false))
+      try { await google.mutateAll(acc, ops, true) } catch (e2) { await fail('validate', explainErrors(e2, labels)) }
+    }
     let response
     try { response = await google.mutateAll(acc, ops, false) } catch (e) { await fail('write', explainErrors(e, labels)) }   // naostro
     const made = (await google.campaigns(acc)).find((c) => c.name === g.clean.name)
@@ -59,7 +80,7 @@ export async function adsBuild(job, settings, writeAllowed) {
       after: { campaign_id: made?.id ?? null, status: made ? normStatus(made.status) : null, budget_czk: made?.budget_czk ?? null },
       response: { created: (response?.mutateOperationResponses || []).length, build_id: b.id } }), 'záznam změny')
     if (!ok) await fail('verify', ['kampaň byla odeslána, ale kontrolní načtení ji nenašlo pozastavenou — zkontrolujte účet Google Ads'])
-    await save({ status: 'built', campaign_id: String(made.id), built_at: now(), result: { counts: g.counts, at: now(), ...(start ? { ramp: start.ramp } : {}) } })
+    await save({ status: 'built', campaign_id: String(made.id), built_at: now(), result: { counts: g.counts, at: now(), ...(start ? { ramp: start.ramp } : {}), ...(brand ? { brand_refused: brand.slice(0, 5) } : {}) } })
     try { await ensureAndRecord(acc, account?.id) } catch { /* vlastní značka v celém účtu: znovu a povinně před spuštěním kampaně (apply.js) */ }
     try { await syncAll(settings, 2) } catch { /* nová kampaň se do přehledu dostane při příštím stažení */ }
     return { result: { built: true, ...g.counts } }
@@ -80,7 +101,9 @@ const SAMPLE = {
   negatives: [{ text: 'bazar', match: 'phrase' }, { text: 'prodej', match: 'broad' }], callouts: ['Bez kauce', 'Výbava v ceně'],
   groups: [{ name: 'Obecná', keywords: [{ text: 'půjčovna motorek', match: 'phrase' }, { text: 'půjčovna motorek', match: 'exact' }],
     ads: [{ headlines: ['Půjčovna motorek bez kauce', 'Výbava v ceně', 'Rezervace online', 'Převzetí nonstop'], descriptions: ['Půjčte si motorku bez kauce. Výbava v ceně, převzetí nonstop.', 'Rezervace online za pár minut. Přistavíme po celé ČR.'], path1: 'pujcovna', path2: 'motorek' }] }],
+  images: ['ads/zkouska-ctverec.png', 'ads/zkouska-sirka.png'], logo: 'ads/zkouska-logo.png', business_name: 'MotoGo24',
 }
+const sampleMedia = () => new Map([['ads/zkouska-ctverec.png', solidPng(600, 600)], ['ads/zkouska-sirka.png', solidPng(1200, 628)], ['ads/zkouska-logo.png', solidPng(256, 256, [116, 251, 113])]])
 
 /** Zkouška nanečisto: ověří přihlášení, tvar zápisu a vypíše čísla krajů Česka (veřejný číselník Googlu). */
 export async function buildTest(settings) {
@@ -93,8 +116,12 @@ export async function buildTest(settings) {
     out.abroad = (await google.geoConstants(acc, ABROAD)).map((r) => `${r.geoTargetConstant.id}=${r.geoTargetConstant.name}`)
     const far = await google.geoConstants(acc, FAR_CITY_IDS)   // vzdálená města: Google je musí znát a nabízet, jinak by zakládání stálo
     out.far = `vzdálená města: ${far.filter((r) => r.geoTargetConstant?.status === 'ENABLED' && r.geoTargetConstant?.countryCode === 'CZ').length} z ${FAR_CITY_IDS.length} v pořádku`
-    const { ops, labels } = toOperations(g.clean, acc.customer_id)
-    try { await google.mutateAll(acc, ops, true); out.validate = `prošlo (${ops.length} operací)` } catch (e) { out.validate = explainErrors(e, labels) }
+    const files = sampleMedia(), { ops, labels } = toOperations(g.clean, acc.customer_id, base64(files))
+    out.media = checkMedia(g.clean, files).length ? 'zkušební obrázky nesedí' : 'v pořádku'
+    try { await google.mutateAll(acc, ops, true); out.validate = `prošlo (${ops.length} operací, obrázky, logo a název firmy v tom)` } catch (e) {
+      out.validate = explainErrors(e, labels); out.only_brand = onlyBrandErrors(e, labels)   // true = Google odmítá jen logo a název firmy
+    }
+    try { out.image_check = `dotaz na obrázky kampaně prošel (${await google.imageAssets(acc, 1)} společných pro účet)` } catch (e) { out.image_check = String(e.message || e).replace(/\d{5,}/g, '…').slice(0, 300) }
     try {   // vlastní značka v celém účtu (i Performance Max) — jen počty a zkouška zápisu chybějících slov
       const b = await ensureBrandExcluded(acc, true)
       out.brand = `seznam ${b.created ? 'zatím není' : 'existuje'}, připojený k účtu: ${b.attached ? 'ano' : 'ne'}, slov ${b.had}, chybí ${b.added} — zkouška doplnění prošla`

@@ -64,15 +64,25 @@ který před zápisem projde stropy v `guard.js`). Zakládat jde jen se zapnutý
 Pojistky návrhu (`src/ads/buildSpec.js`, testy `test/adsBuild.test.js`) — návrh, který je poruší, se nezaloží:
 jen vyhledávací kampaň; cíl jen úvodní stránka motogo24.cz; oblast jen v Česku (sousední země se vždy vyloučí,
 čísla oblastí se ověřují u Googlu); jen lidé, kteří v oblasti opravdu jsou; denní rozpočet do denního stropu;
-strop ceny za klik; žádná vlastní značka ani dětské motorky ve slovech a textech; vylučující slovo nesmí
-zastavit vlastní klíčové slovo; délky nadpisů a popisků. Celá kampaň se zapisuje jedním nedělitelným
+strop ceny za klik; žádná vlastní značka, dětské motorky ani skútry ve slovech a textech (doplňkový sortiment
+se neinzeruje — majitel 2026-12-27); vylučující slovo nesmí zastavit vlastní klíčové slovo; délky nadpisů a popisků;
+**povinné obrázky, logo a název firmy** (`images`, `logo`, `business_name` — žádná reklama na Googlu bez obrázku). Celá kampaň se zapisuje jedním nedělitelným
 požadavkem (nejdřív zkouška `validateOnly`), takže nevznikne napůl. Důvody neúspěchu jsou jen ve Velínu,
 do protokolu běhu jde obecná věta.
+
+**Obrázky k vyhledávacím reklamám** (`src/ads/buildMedia.js`): soubor s návrhem nese obrázky stejně jako u Facebooku
+(`{ "campaigns": [ … ], "images": { "klíč": "<base64>" } }`), Velín je uloží do úložiště `marketing` (složka `ads/`)
+a do návrhu zapíše adresy. Google bere u vyhledávání jen fotky BEZ textu a loga: čtverec (nejméně 300×300, povinný)
+a šířku 1,91:1 (nejméně 600×314); logo je čtverec nejméně 128×128. Pracovník je připojí ke kampani (`AD_IMAGE`,
+`BUSINESS_LOGO`, `BUSINESS_NAME`). Když Google logo a název firmy u účtu odmítne (vyžadují ověření inzerenta), kampaň
+vznikne s obrázky bez nich a důvod je ve Velínu (`result.brand_refused`). Před spuštěním vyhledávací kampaně se
+u Googlu ověří, že obrázky má (`google.imageAssets`, `apply.js`) — bez nich zůstane pozastavená. Jestli Google
+obrázek u konkrétního hledání ukáže, rozhoduje on (účet musí mít mimo jiné nedávnou útratu ve vyhledávání).
 
 Tvar jedné kampaně: `name`, `type: "search"`, `daily_budget_czk`, `cpc_cap_czk`, `final_url`,
 `geo: { include: [čísla oblastí], exclude: […], radius: [{ lat, lng, km }] }`, `negatives: [{ text, match }]`,
 `callouts: […]`, `groups: [{ name, keywords: [{ text, match }], ads: [{ headlines, descriptions, path1, path2 }] }]`,
-volitelně `area` a `note` (jen popis pro Velín). Zkouška nanečisto na obecném vzorku: workflow `redo` = `build`
+`images: [klíče obrázků ze souboru]`, `logo`, `business_name`, volitelně `area` a `note` (jen popis pro Velín). Zkouška nanečisto na obecném vzorku: workflow `redo` = `build`
 (vypíše i čísla krajů).
 
 ## Facebook a Instagram ve správci kampaní (od 2026-12-28, SQL `20270101a`)

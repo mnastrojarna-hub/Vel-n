@@ -7,6 +7,7 @@
 
 const HOME = /^https:\/\/(www\.)?motogo24\.cz\/?$/i
 const KIDS = /d[ěe]tsk|pitbike|pw\s?50/i
+const SCOOTER = /sk[úu]t[rř]|scooter/i   // doplňkový sortiment se neinzeruje (majitel 2026-12-27)
 const IMAGE = /^ads\/[a-z0-9][a-z0-9._-]{1,90}\.(jpg|jpeg|png)$/
 const ID = /^\d{5,30}$/
 export const ABROAD = ['AT', 'SK', 'DE', 'PL']   // vždy vyloučeno
@@ -78,7 +79,7 @@ export function checkMetaBuild(spec, ctx) {
     if (!text || len(text) > LIMIT.text) bad(`${where}: text má mít 1 až ${LIMIT.text} znaků`)
     if (!headline || len(headline) > LIMIT.headline) bad(`${where}: nadpis má mít 1 až ${LIMIT.headline} znaků`)
     if (len(description) > LIMIT.description) bad(`${where}: popisek má nejvýš ${LIMIT.description} znaků`)
-    for (const t of [text, headline, description]) if (KIDS.test(t)) bad(`${where}: dětské motorky do reklam nepatří`)
+    for (const t of [text, headline, description]) { if (KIDS.test(t)) bad(`${where}: dětské motorky do reklam nepatří`); if (SCOOTER.test(t)) bad(`${where}: skútry do reklam nepatří`) }
     const feed = clean(x?.image_feed), story = clean(x?.image_story)
     if (!IMAGE.test(feed)) bad(`${where}: chybí obrázek do výpisu (nahrává se spolu s návrhem ve Velínu)`)
     if (story && !IMAGE.test(story)) bad(`${where}: obrázek pro příběhy má špatnou adresu`)

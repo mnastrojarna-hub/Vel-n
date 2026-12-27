@@ -2,12 +2,16 @@
 // checkBuild = pojistky a úklid návrhu, toOperations = převod na JEDEN nedělitelný zápis (vše, nebo nic).
 // Kampaň se VŽDY zakládá pozastavená; zapnutí je samostatný krok majitele, který hlídají stropy útraty.
 // Trvalá pravidla majitele hlídaná kódem: cíl reklamy jen úvodní stránka, žádné zahraničí, žádná vlastní
-// značka ani dětské motorky ve slovech a textech, jen lidé, kteří v oblasti opravdu jsou.
+// značka, dětské motorky ani skútry ve slovech a textech, jen lidé, kteří v oblasti opravdu jsou, a žádná
+// reklama bez obrázku (obrázky motorek, logo a název firmy — buildMedia.js).
 import { FAR_CITY_IDS } from './farCities.js'
+import { IMAGE_PATH, MEDIA_LIMIT, mediaOps } from './buildMedia.js'
 
 const HOME = /^https:\/\/(www\.)?motogo24\.cz\/?$/i
 const BRAND = /moto\s*\.?\s*go/i
 const KIDS = /d[ěe]tsk|pitbike|pw\s?50/i
+const SCOOTER = /sk[úu]t[rř]|scooter/i   // doplňkový sortiment se neinzeruje (majitel 2026-12-27)
+const offRange = (t) => (KIDS.test(t) ? 'dětské motorky do reklam nepatří' : SCOOTER.test(t) ? 'skútry do reklam nepatří' : '')
 const BAD_CHARS = /[,!@%^*()={};~`<>?\\|]/
 const MATCH = ['exact', 'phrase', 'broad']
 const LANG_CS = 'languageConstants/1021'
@@ -37,7 +41,7 @@ function keyword(raw, where, bad, negative = false) {
   if (len(text) > 80 || words(text).length > 10) bad(`${where} „${text}“: příliš dlouhé`)
   if (BAD_CHARS.test(text)) bad(`${where} „${text}“: nepovolený znak`)
   if (!negative && BRAND.test(text)) bad(`${where} „${text}“: na vlastní značku se necílí`)
-  if (!negative && KIDS.test(text)) bad(`${where} „${text}“: dětské motorky do reklam nepatří`)
+  if (!negative && offRange(text)) bad(`${where} „${text}“: ${offRange(text)}`)
   return { text, match }
 }
 const unique = (list) => [...new Map(list.filter(Boolean).map((k) => [`${k.match}:${k.text}`, k])).values()]
@@ -48,13 +52,13 @@ function adTexts(a, where, bad) {
     if (out.length < lo || out.length > hi) bad(`${where}: ${name} — má jich být ${lo} až ${hi}, je jich ${out.length}`)
     for (const t of out) {
       if (len(t) > max) bad(`${where}: „${t}“ má ${len(t)} znaků, nejvýš ${max}`)
-      if (KIDS.test(t)) bad(`${where}: „${t}“ — dětské motorky do reklam nepatří`)
+      if (offRange(t)) bad(`${where}: „${t}“ — ${offRange(t)}`)
     }
     return out
   }
   const headlines = texts(a?.headlines, LIMIT.headline, 'nadpisy', 3, 15)
   for (const h of headlines) if (h.includes('!')) bad(`${where}: nadpis „${h}“ nesmí obsahovat vykřičník`)
-  const path = (p) => { const v = clean(p); if (v && (len(v) > LIMIT.path || /\s/.test(v))) bad(`${where}: část adresy „${v}“ je dlouhá nebo má mezeru`); return v }
+  const path = (p) => { const v = clean(p); if (v && (len(v) > LIMIT.path || /\s/.test(v))) bad(`${where}: část adresy „${v}“ je dlouhá nebo má mezeru`); if (offRange(v)) bad(`${where}: část adresy „${v}“ — ${offRange(v)}`); return v }
   return { headlines, descriptions: texts(a?.descriptions, LIMIT.description, 'popisky', 2, 4), path1: path(a?.path1), path2: path(a?.path2) }
 }
 
@@ -91,7 +95,14 @@ export function checkBuild(spec, ctx) {
   if (negatives.length > LIMIT.negatives) bad(`vylučujících slov je ${negatives.length}, nejvýš ${LIMIT.negatives}`)
   const callouts = [...new Set((Array.isArray(s.callouts) ? s.callouts : []).map(clean).filter(Boolean))]
   if (callouts.length > LIMIT.callouts) bad(`doplňků textu je ${callouts.length}, nejvýš ${LIMIT.callouts}`)
-  for (const c of callouts) if (len(c) > LIMIT.callout) bad(`doplněk „${c}“ má ${len(c)} znaků, nejvýš ${LIMIT.callout}`)
+  for (const c of callouts) { if (len(c) > LIMIT.callout) bad(`doplněk „${c}“ má ${len(c)} znaků, nejvýš ${LIMIT.callout}`); if (offRange(c)) bad(`doplněk „${c}“ — ${offRange(c)}`) }
+  // žádná reklama bez obrázku: obrázky motorek, logo a název firmy jsou povinné (soubory kontroluje buildMedia.checkMedia)
+  const images = [...new Set((Array.isArray(s.images) ? s.images : []).map(clean).filter(Boolean))], logo = clean(s.logo), business = clean(s.business_name)
+  if (!images.length) bad('reklama bez obrázku se nezakládá — v návrhu chybí obrázky k reklamě (nahrávají se spolu s návrhem ve Velínu)')
+  else if (images.length > MEDIA_LIMIT.images) bad(`obrázků k reklamě je ${images.length}, nejvýš ${MEDIA_LIMIT.images}`)
+  if (images.some((p) => !IMAGE_PATH.test(p))) bad('některý obrázek k reklamě má špatnou adresu — nahrajte návrh ve Velínu znovu')
+  if (!IMAGE_PATH.test(logo)) bad('chybí logo k reklamě (nahrává se spolu s návrhem ve Velínu)')
+  if (!business || len(business) > MEDIA_LIMIT.name) bad(`chybí název firmy k reklamě (nejvýš ${MEDIA_LIMIT.name} znaků)`)
 
   const raw = Array.isArray(s.groups) ? s.groups : []
   if (!raw.length || raw.length > LIMIT.groups) bad(`sestav má být 1 až ${LIMIT.groups}, je jich ${raw.length}`)
@@ -99,6 +110,7 @@ export function checkBuild(spec, ctx) {
   const groups = raw.map((x, i) => {
     const gn = clean(x?.name) || `Sestava ${i + 1}`
     if (seen.has(gn.toLowerCase())) bad(`sestava „${gn}“ je v návrhu dvakrát`)
+    if (offRange(gn)) bad(`sestava „${gn}“ — ${offRange(gn)}`)
     seen.add(gn.toLowerCase())
     const keywords = unique((Array.isArray(x?.keywords) ? x.keywords : []).map((k) => keyword(k, `sestava „${gn}“, slovo`, bad)))
     if (!keywords.length) bad(`sestava „${gn}“ nemá žádné klíčové slovo`)
@@ -109,17 +121,21 @@ export function checkBuild(spec, ctx) {
   })
   if (conflicts.length) bad(`vylučující slova by zastavila vlastní klíčová slova: ${conflicts.slice(0, 5).join('; ')}`)
   const counts = { groups: groups.length, keywords: groups.reduce((a, x) => a + x.keywords.length, 0), ads: groups.reduce((a, x) => a + x.ads.length, 0),
-    negatives: negatives.length, callouts: callouts.length, areas: include.length + radius.length }
+    negatives: negatives.length, callouts: callouts.length, areas: include.length + radius.length, images: images.length }
   if (counts.keywords > LIMIT.keywords) bad(`klíčových slov je ${counts.keywords}, nejvýš ${LIMIT.keywords}`)
   return { ok: reasons.length === 0, reasons, counts,
-    clean: { name, type: 'search', daily_budget_czk: budget, cpc_cap_czk: cap, final_url: 'https://www.motogo24.cz/', geo: { include, exclude, radius }, negatives, callouts, groups } }
+    clean: { name, type: 'search', daily_budget_czk: budget, cpc_cap_czk: cap, final_url: 'https://www.motogo24.cz/', geo: { include, exclude, radius }, negatives, callouts, groups, images, logo, business_name: business } }
 }
 
 const micros = (czk) => String(Math.round(Number(czk) * 100) * 10000)
 const kw = (k) => ({ text: k.text, matchType: k.match.toUpperCase() })
 
-/** Návrh po kontrole → operace pro googleAds:mutate + popisek každé operace (pro srozumitelnou chybu). */
-export function toOperations(c, customerId) {
+/**
+ * Návrh po kontrole → operace pro googleAds:mutate + popisek každé operace (pro srozumitelnou chybu).
+ * @param {Map<string, string>} media obsah obrázků (adresa → base64); bez nich se kampaň nezakládá
+ * @param {boolean} brand false = bez loga a názvu firmy (jen když je Google u účtu odmítne)
+ */
+export function toOperations(c, customerId, media, brand = true) {
   const base = `customers/${String(customerId).replace(/\D/g, '')}`
   const ops = [], labels = []
   const add = (label, op) => { labels.push(label); ops.push(op) }
@@ -143,6 +159,7 @@ export function toOperations(c, customerId) {
     add(`doplněk „${text}“`, { assetOperation: { create: { resourceName: asset, calloutAsset: { calloutText: text } } } })
     add(`doplněk „${text}“`, { campaignAssetOperation: { create: { campaign, asset, fieldType: 'CALLOUT' } } })
   })
+  for (const [label, op] of mediaOps(c, base, campaign, media, brand)) add(label, op)
   c.groups.forEach((g, i) => {
     const adGroup = `${base}/adGroups/${-10 - i}`
     add(`sestava „${g.name}“`, { adGroupOperation: { create: { resourceName: adGroup, name: g.name, campaign, status: 'ENABLED', type: 'SEARCH_STANDARD' } } })

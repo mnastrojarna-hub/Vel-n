@@ -31,6 +31,10 @@ test('pojistky: okruh mimo Česko a nad 80 km, věk, dětské motorky, název re
   const t = ok(s).reasons.join(' | ')
   for (const re of [/mimo Česko/, /1 až 80 km/, /18 až 65/, /dětské motorky/, /malá písmena/, /chybí obrázek/]) assert.match(t, re)
 })
+test('pojistky: skútry do reklam nepatří (doplňkový sortiment)', () => {
+  const s = spec(); s.ads[0].headline = 'Skútr na řidičák B'
+  assert.match(ok(s).reasons.join(' | '), /skútry do reklam nepatří/)
+})
 test('kampaň se zakládá vždy pozastavená, rozpočet v haléřích na úrovni kampaně', () => {
   const p = campaignParams(ok().clean)
   assert.equal(p.status, 'PAUSED'); assert.equal(p.daily_budget, 210000); assert.equal(p.objective, 'OUTCOME_SALES'); assert.deepEqual(p.special_ad_categories, [])
