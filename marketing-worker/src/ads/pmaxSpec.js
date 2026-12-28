@@ -12,7 +12,10 @@ export const GOAL_NAME = 'MotoGo24 – jen zaplacená rezervace'
 
 export const PMAX_LIMIT = { groups: 10, headline: 30, long: 90, description: 90, images: 20, videos: 5, themes: 25, theme: 80, negatives: 400, bytes: 5 * 1024 * 1024 }
 // Co má Google sám vyrábět: nic. (FINAL_URL_EXPANSION… = výběr jiné stránky webu, TEXT_ASSET… = přepisování textů.)
-export const AUTOMATION = ['FINAL_URL_EXPANSION_TEXT_ASSET_AUTOMATION', 'TEXT_ASSET_AUTOMATION', 'GENERATE_IMAGE_ENHANCEMENT', 'GENERATE_IMAGE_EXTRACTION', 'GENERATE_ENHANCED_YOUTUBE_VIDEOS']
+// Další dvě (hledání videí Googlem, grafické verze obrázků) Google u Performance Max také přijímá — ověřeno zkouškou nanečisto.
+// Video složené z našich obrázků vypnout nejde (Google to u tohoto typu kampaně nenabízí) — zabrání mu jen vlastní video.
+export const AUTOMATION = ['FINAL_URL_EXPANSION_TEXT_ASSET_AUTOMATION', 'TEXT_ASSET_AUTOMATION', 'GENERATE_IMAGE_ENHANCEMENT', 'GENERATE_IMAGE_EXTRACTION', 'GENERATE_ENHANCED_YOUTUBE_VIDEOS',
+  'AUTOMATED_VIDEO_CRAWL', 'GENERATE_DESIGN_VERSIONS_FOR_IMAGES']
 const HEX = /^#[0-9a-f]{6}$/i
 const VIDEO = /^[A-Za-z0-9_-]{11}$/
 const KINDS = [['landscape', 'MARKETING_IMAGE', 'na šířku'], ['square', 'SQUARE_MARKETING_IMAGE', 'čtverec'], ['portrait', 'PORTRAIT_MARKETING_IMAGE', 'na výšku']]

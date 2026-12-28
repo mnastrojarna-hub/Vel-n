@@ -55,9 +55,17 @@ export const DISPLAY_SAMPLE = {
 export const displayMedia = () => new Map(SIZES.map(([w, h], i) => [`ads/zkouska-banner-${w}x${h}.png`, solidPng(w, h, [26 + i * 9, 46, 34])]))
 
 const on = (ads) => ({ ads: { ...ads, google_ads: { ...ads.google_ads, enabled: true } }, names: [] })
-async function attempt(acc, build) {   // → 'prošlo (N operací)' nebo seznam důvodů
-  try { const { ops, labels } = build(); try { await google.mutateAll(acc, ops, true); return `prošlo (${ops.length} operací)` } catch (e) { return explainErrors(e, labels).map((t) => t.replace(/\d{5,}/g, '…')) } } catch (e) { return [tidy(e)] }
+// důvody Googlu i s místem v zápisu (název pole není tajný) — podle něj se pozná, co přesně chybí
+const where = (x) => (x.location?.fieldPathElements || []).slice(1).map((f) => `${f.fieldName}${f.index != null ? `[${f.index}]` : ''}`).join('.')
+function reasons(e, labels) {
+  const list = Array.isArray(e?.errors) ? e.errors : []
+  return explainErrors(e, labels).map((t, i) => `${t}${list[i] && where(list[i]) ? ` @${where(list[i])}` : ''}`.replace(/\d{5,}/g, '…'))
 }
+async function attempt(acc, build) {   // → 'prošlo (N operací)' nebo seznam důvodů
+  try { const { ops, labels } = build(); try { await google.mutateAll(acc, ops, true); return `prošlo (${ops.length} operací)` } catch (e) { return [...new Set(reasons(e, labels).map((t) => t.replace(/„[^“]*“/g, '„…“')))].slice(0, 6) } } catch (e) { return [tidy(e)] }
+}
+// stav návrhů ve Velínu bez názvů, slov a částek: důvod selhání jen jako obecná věta (uvozovky a čísla pryč)
+const blur = (t) => String(t || '').replace(/„[^“]*“|"[^"]*"|'[^']*'/g, '…').replace(/\d+/g, 'N').slice(0, 110)
 
 async function pmaxTest(acc, ads) {
   const g = checkPmax(PMAX_SAMPLE, on(ads)), files = pmaxMedia(), media = base64(files), out = { guard: g.ok ? 'v pořádku' : g.reasons, media: checkPmaxMedia(g.clean, files).length ? 'zkušební obrázky nesedí' : 'v pořádku' }
@@ -83,14 +91,23 @@ async function displayTest(acc, ads) {
   const g = checkDisplay(DISPLAY_SAMPLE, on(ads)), files = displayMedia(), media = base64(files), out = { guard: g.ok ? 'v pořádku' : g.reasons, media: checkDisplayMedia(g.clean, files).length ? 'zkušební bannery nesedí' : 'v pořádku' }
   try {
     const v = await visitorLists(acc)
-    out.visitors = `okruhy návštěvníků webu: ${v.lists.length} použitelných z ${v.all}`
+    out.visitors = `okruhy návštěvníků webu: ${v.all}, neprázdných ${v.nonempty}, s aspoň 100 lidmi ${v.big}, použitelných pro bannery ${v.lists.length}`
     try { const res = await searchAudience(acc, 'Zkouška nanečisto — nezakládá se', DISPLAY_SAMPLE.groups[0].audience.search_terms, true); out.search_audience = res ? 'už existuje' : 'zkouška založení prošla' } catch (e) { out.search_audience = tidy(e) }
     const any = (await google.gaql(acc, "SELECT custom_audience.resource_name FROM custom_audience WHERE custom_audience.status = 'ENABLED' LIMIT 1"))[0]?.customAudience?.resourceName
     const who = [...v.lists.slice(0, 1).map((userList) => ({ userList: { userList } })), ...(any ? [{ customAudience: { customAudience: any } }] : [])]
     out.audience_used = `okruhů ve zkoušce: ${who.length}${who.length ? '' : ' (zápis se zkouší bez okruhu lidí)'}`
     const run = (x) => attempt(acc, () => toDisplayOps(g.clean, acc.customer_id, media, { audiences: new Map([[g.clean.groups[0].name, who]]), open: true, ...x }))
     out.validate = await run({})
-    if (Array.isArray(out.validate) && who.length) out.without_audience = await run({ audiences: new Map() })
+    if (Array.isArray(out.validate)) {   // v jakém tvaru Google nahraný banner bere
+      const dims = (b) => { const [w, h] = b.name.split('-').pop().split('x').map(Number); return { pixelWidth: String(w), pixelHeight: String(h), mimeType: 'IMAGE_PNG' } }
+      out.shapes = {
+        s_adresou: await run({ adShape: (b, a) => ({ displayUrl: 'www.motogo24.cz', imageAd: { imageAsset: { asset: a } } }) }),
+        s_rozmery: await run({ adShape: (b, a) => ({ imageAd: { imageAsset: { asset: a }, ...dims(b) } }) }),
+        s_adresou_a_rozmery: await run({ adShape: (b, a) => ({ displayUrl: 'www.motogo24.cz', imageAd: { imageAsset: { asset: a }, ...dims(b) } }) }),
+        obsah_primo: await run({ adShape: (b) => ({ displayUrl: 'www.motogo24.cz', imageAd: { data: media.get(b.image), ...dims(b) } }) }),
+      }
+      if (who.length) out.without_audience = await run({ audiences: new Map() })
+    }
     try { await ensureAssets(acc, displayKeys(g.clean), media, true); out.assets = 'založení bannerů předem prošlo' } catch (e) { out.assets = tidy(e) }
   } catch (e) { out.error = tidy(e) }
   return out
@@ -102,13 +119,15 @@ export async function buildTest(settings) {
   const g = checkBuild(SAMPLE, on(ads))
   const out = { guard: g.ok ? 'v pořádku' : g.reasons }
   try {   // co je teď ve Velínu — jen počty podle typu a stavu (názvy a částky do protokolu nepatří)
-    const n = {}
-    for (const r of must(await sb.from('mkt_ad_builds').select('platform, status, spec').neq('status', 'rejected').limit(200), 'návrhy kampaní')) {
+    const n = {}, why = {}
+    for (const r of must(await sb.from('mkt_ad_builds').select('platform, status, spec, result').neq('status', 'rejected').limit(200), 'návrhy kampaní')) {
       const t = r.spec?.type === 'pmax' ? ' Performance Max' : r.spec?.type === 'display' ? ' bannery' : ''
       const foto = r.platform === 'meta_ads' || t ? '' : (r.spec?.groups || []).some((x) => x?.images?.length) ? ', fotky u sestav' : r.spec?.images?.length ? ', fotky u kampaně' : ', bez fotek'
-      const k = `${r.platform}${t} ${r.status}${foto}`; n[k] = (n[k] || 0) + 1
+      const k = `${r.platform}${t} ${r.status}${r.status === 'failed' && r.result?.stage ? ` v kroku ${r.result.stage}` : ''}${foto}`; n[k] = (n[k] || 0) + 1
+      if (r.status === 'failed') for (const x of (r.result?.reasons || []).slice(0, 40)) { const w = `${r.platform}: ${blur(x)}`; why[w] = (why[w] || 0) + 1 }
     }
     out.builds = Object.entries(n).map(([k, v]) => `${k}: ${v}`).sort().join(' | ') || 'žádné'
+    if (Object.keys(why).length) out.builds_why = Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${v}× ${k}`)
   } catch { out.builds = 'nejde zjistit' }
   try {
     const regions = await google.czRegions(acc)

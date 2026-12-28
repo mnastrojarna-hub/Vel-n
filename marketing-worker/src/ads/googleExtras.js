@@ -44,8 +44,10 @@ export async function ensureAssets(acc, keys, media, dry = false) {
 /** Okruhy návštěvníků webu, které jdou použít v bannerové kampani (největší první, nejvýš pět). */
 export async function visitorLists(acc) {
   const rows = await google.gaql(acc, `SELECT user_list.resource_name, user_list.type, user_list.membership_status, user_list.size_for_display, user_list.eligible_for_display FROM user_list WHERE user_list.type IN ('REMARKETING', 'RULE_BASED', 'EXTERNAL_REMARKETING') AND user_list.membership_status = 'OPEN'`)
-  const ok = rows.map((r) => r.userList).filter((u) => u?.eligibleForDisplay === true && Number(u.sizeForDisplay || 0) >= 100)
-  return { all: rows.length, lists: ok.sort((a, b) => Number(b.sizeForDisplay) - Number(a.sizeForDisplay)).slice(0, 5).map((u) => u.resourceName) }
+  const all = rows.map((r) => r.userList).filter(Boolean), big = all.filter((u) => Number(u.sizeForDisplay || 0) >= 100)
+  const ok = big.filter((u) => u.eligibleForDisplay === true)
+  return { all: all.length, big: big.length, nonempty: all.filter((u) => Number(u.sizeForDisplay || 0) > 0).length,
+    lists: ok.sort((a, b) => Number(b.sizeForDisplay) - Number(a.sizeForDisplay)).slice(0, 5).map((u) => u.resourceName) }
 }
 
 /** Okruh lidí podle toho, co hledají (Google ho na webech bere jako zájem o tato témata). Najde stejnojmenný, nebo založí. */

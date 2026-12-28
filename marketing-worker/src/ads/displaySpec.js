@@ -11,7 +11,7 @@ export const DISPLAY_LIMIT = { groups: 5, banners: 100, images: 120, terms: 50, 
 export const BANNER_SIZES = ['200x200', '240x400', '250x250', '250x360', '300x250', '336x280', '580x400', '120x600', '160x600', '300x600', '300x1050',
   '468x60', '728x90', '930x180', '970x90', '970x250', '980x120', '300x50', '320x50', '320x100']
 const SLUG = /^[a-z0-9][a-z0-9-]{1,60}$/
-const ALL_APPS = 'mobileAppCategories/69500'
+const ALL_APPS = 'mobileAppCategoryConstants/69500'   // všechny mobilní aplikace
 
 /**
  * @param {object} spec návrh (viz marketing-worker/README.md → Bannery)
@@ -113,7 +113,7 @@ export function toDisplayOps(c, customerId, media, x = {}) {
       optimizedTargetingEnabled: false, targetingSetting: { targetRestrictions: [{ targetingDimension: 'AUDIENCE', bidOnly: false }] } } } })
     who.forEach((body, j) => add(`${where}, okruh lidí ${j + 1}`, { adGroupCriterionOperation: { create: { adGroup, status: 'ENABLED', ...body } } }))
     for (const b of g.banners) add(`${where}, banner „${b.name}“`, { adGroupAdOperation: { create: { adGroup, status: 'ENABLED', ad: {
-      name: b.name, finalUrls: [c.final_url], finalUrlSuffix: `${SUFFIX}&utm_content=${b.name}`, imageAd: { imageAsset: { asset: asset(`img:${b.image}`) } } } } } })
+      name: b.name, finalUrls: [c.final_url], finalUrlSuffix: `${SUFFIX}&utm_content=${b.name}`, ...(x.adShape ? x.adShape(b, asset(`img:${b.image}`)) : { imageAd: { imageAsset: { asset: asset(`img:${b.image}`) } } }) } } } })
   })
   return { ops, labels }
 }
