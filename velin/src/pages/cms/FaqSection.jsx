@@ -8,14 +8,18 @@ import { debugAction } from '../../lib/debugLog'
 import { sanitizeHtml } from '../../lib/sanitize'
 import { purgeWebAndAgentCache } from '../../lib/webCache'
 
-// Stejné kategorie jako jsou v DB seedu — přidat lze i ručně přes editor (free text).
+// Kategorie a jejich pořadí jako na webu (motogo-web-php/pages/faq.php, SQL 20270103a) — přidat lze i ručně přes editor (free text).
 const DEFAULT_CATEGORIES = [
-  { key: 'reservations', label: 'Rezervace' },
-  { key: 'borrowing', label: 'Výpůjčka a vrácení' },
-  { key: 'conditions', label: 'Výbava a podmínky' },
-  { key: 'delivery', label: 'Přistavení' },
-  { key: 'travel', label: 'Cesty do zahraničí' },
-  { key: 'vouchers', label: 'Poukazy' },
+  { key: 'borrowing', label: 'Výpůjčka a vrácení motorky' },
+  { key: 'reservations', label: 'Rezervace, platby a storno' },
+  { key: 'conditions', label: 'Podmínky pronájmu' },
+  { key: 'gear', label: 'Výbava' },
+  { key: 'app', label: 'Mobilní aplikace MotoGo24' },
+  { key: 'self_service', label: 'Samoobslužná pobočka' },
+  { key: 'insurance', label: 'Pojištění, škody a asistence' },
+  { key: 'delivery', label: 'Přistavení a odvoz motorky' },
+  { key: 'travel', label: 'Cestování do zahraničí' },
+  { key: 'vouchers', label: 'Dárkové poukazy' },
 ]
 
 export default function FaqSection() {

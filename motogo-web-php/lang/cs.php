@@ -143,12 +143,16 @@ return [
     'faq.empty' => 'Pro tuto kategorii zatím nejsou žádné otázky.',
 
     // FAQ záložky podle faq_items.category_key (DB category_label je jen česky)
-    'faq.cat.borrowing' => 'Výpůjčka a vrácení',
-    'faq.cat.conditions' => 'Výbava a podmínky',
-    'faq.cat.delivery' => 'Přistavení',
-    'faq.cat.reservations' => 'Rezervace',
-    'faq.cat.travel' => 'Cesty do zahraničí',
-    'faq.cat.vouchers' => 'Poukazy',
+    'faq.cat.app' => 'Mobilní aplikace MotoGo24',
+    'faq.cat.borrowing' => 'Výpůjčka a vrácení motorky',
+    'faq.cat.conditions' => 'Podmínky pronájmu',
+    'faq.cat.delivery' => 'Přistavení a odvoz motorky',
+    'faq.cat.gear' => 'Výbava',
+    'faq.cat.insurance' => 'Pojištění, škody a asistence',
+    'faq.cat.reservations' => 'Rezervace, platby a storno',
+    'faq.cat.self_service' => 'Samoobslužná pobočka',
+    'faq.cat.travel' => 'Cestování do zahraničí',
+    'faq.cat.vouchers' => 'Dárkové poukazy',
     // ===== Common UI =====
     'common.bookButton' => 'REZERVOVAT MOTORKU',
     'common.detailButton' => 'DETAIL MOTORKY',

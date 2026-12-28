@@ -1264,12 +1264,16 @@ return [
     'breadcrumb.shop' => 'Shop',
     'faq.empty' => 'There are no questions in this category yet.',
     // FAQ záložky podle faq_items.category_key (DB category_label je jen česky)
-    'faq.cat.borrowing' => 'Rental & return',
-    'faq.cat.conditions' => 'Gear & conditions',
-    'faq.cat.delivery' => 'Delivery',
-    'faq.cat.reservations' => 'Bookings',
-    'faq.cat.travel' => 'Trips abroad',
-    'faq.cat.vouchers' => 'Vouchers',
+    'faq.cat.app' => 'MotoGo24 mobile app',
+    'faq.cat.borrowing' => 'Motorcycle pick-up and return',
+    'faq.cat.conditions' => 'Rental conditions',
+    'faq.cat.delivery' => 'Motorcycle delivery and collection',
+    'faq.cat.gear' => 'Gear',
+    'faq.cat.insurance' => 'Insurance, damage and assistance',
+    'faq.cat.reservations' => 'Bookings, payments and cancellation',
+    'faq.cat.self_service' => 'Self-service branch',
+    'faq.cat.travel' => 'Travelling abroad',
+    'faq.cat.vouchers' => 'Gift vouchers',
     'gallery.counter' => '{current} / {total}',
 
     // ===== E-shop =====
