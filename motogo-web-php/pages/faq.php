@@ -66,6 +66,13 @@ foreach ($categories as $cat) { $allItems = array_merge($allItems, $cat['items']
 // data-faq-category atribut. Zadny duplicate v DOM, ale UX zustava (taby
 // stale filtruji co je videt).
 
+// Pořadí záložek (majitel 2026-12-28); neznámá kategorie jde na konec v pořadí z DB.
+$faqOrder = ['borrowing', 'reservations', 'conditions', 'gear', 'app', 'self_service', 'insurance', 'delivery', 'travel', 'vouchers'];
+$sorted = [];
+foreach ($faqOrder as $k) { if (isset($categories[$k])) $sorted[$k] = $categories[$k]; }
+foreach ($categories as $k => $c) { if (!isset($sorted[$k])) $sorted[$k] = $c; }
+$categories = $sorted;
+
 $tabs = [['id' => 'all', 'label' => t('faq.tabAll', ['count' => count($allItems)])]];
 foreach ($categories as $id => $cat) {
     $tabs[] = ['id' => $id, 'label' => $cat['label'] . ' (' . count($cat['items']) . ')'];

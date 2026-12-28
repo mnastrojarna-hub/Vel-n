@@ -141,12 +141,16 @@ return [
     'faq.empty' => 'Для цієї категорії поки немає жодних запитань.',
 
     // FAQ záložky podle faq_items.category_key (DB category_label je jen česky)
-    'faq.cat.borrowing' => 'Оренда та повернення',
-    'faq.cat.conditions' => 'Екіпірування та умови',
-    'faq.cat.delivery' => 'Доставка',
-    'faq.cat.reservations' => 'Бронювання',
-    'faq.cat.travel' => 'Поїздки за кордон',
-    'faq.cat.vouchers' => 'Сертифікати',
+    'faq.cat.app' => 'Мобільний застосунок MotoGo24',
+    'faq.cat.borrowing' => 'Отримання та повернення мотоцикла',
+    'faq.cat.conditions' => 'Умови оренди',
+    'faq.cat.delivery' => 'Доставка та вивезення мотоцикла',
+    'faq.cat.gear' => 'Екіпірування',
+    'faq.cat.insurance' => 'Страхування, збитки та допомога',
+    'faq.cat.reservations' => 'Бронювання, оплата та скасування',
+    'faq.cat.self_service' => 'Філія самообслуговування',
+    'faq.cat.travel' => 'Подорожі за кордон',
+    'faq.cat.vouchers' => 'Подарункові ваучери',
     // ===== Common UI =====
     'common.bookButton' => 'ЗАБРОНЮВАТИ МОТОЦИКЛ',
     'common.detailButton' => 'ДЕТАЛІ МОТОЦИКЛА',
