@@ -55,13 +55,23 @@ const errText = (r) => {
   return `HTTP ${r.status} ${first ? `${JSON.stringify(first.errorCode)} ${first.message}` : (e?.message || r.text)}`.slice(0, 400)
 }
 
-async function call(acc, pathname, body, again = true) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+/** Google občas odmítne dotaz pro příliš rychlý sled („Too many requests. Retry in N seconds“) — nic neprovedl, jde počkat a zkusit znovu. */
+export function quotaWait(status, text) {
+  const t = String(text || '')
+  if (status !== 429 && !/Too many requests|RESOURCE_TEMPORARILY_EXHAUSTED/i.test(t)) return 0
+  const s = Number(/Retry in (\d+) seconds/i.exec(t)?.[1] || 15)
+  return s <= 90 ? s + 2 : 0   // delší čekání nemá smysl — chybu uvidí člověk
+}
+async function call(acc, pathname, body, again = true, waits = 0) {
   const headers = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' }
   if (digits(acc.login_customer_id)) headers['login-customer-id'] = digits(acc.login_customer_id)
   const r = await http(`https://googleads.googleapis.com/${VERSION}/customers/${digits(acc.customer_id)}/${pathname}`,
     { method: 'POST', headers, body: JSON.stringify(body) }, 90000)
   if (!r.ok) {
-    if (again && r.status === 403 && switchToOAuth()) return call(acc, pathname, body, false)
+    if (again && r.status === 403 && switchToOAuth()) return call(acc, pathname, body, false, waits)
+    const wait = waits < 2 ? quotaWait(r.status, `${r.text} ${JSON.stringify(r.data || '').slice(0, 4000)}`) : 0
+    if (wait) { await sleep(wait * 1000); return call(acc, pathname, body, again, waits + 1) }
     const e = new Error(`Google Ads: ${errText(r)}`)
     e.status = r.status   // podrobnosti chyby potřebuje záloha historie (sama vynechá pole, které Google nezná)
     e.errors = ((r.data?.error || r.data?.[0]?.error)?.details || []).flatMap((d) => d.errors || [])

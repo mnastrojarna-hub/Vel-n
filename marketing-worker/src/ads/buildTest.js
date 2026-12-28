@@ -78,6 +78,9 @@ async function pmaxTest(acc, ads) {
       out.each = {}
       for (const t of AUTOMATION) { const r = await run({ goal: false, negatives: false, automation: [t] }); out.each[t] = Array.isArray(r) ? r.join(' / ').slice(0, 160) : 'ano' }
     }
+    // kolik vylučujících slov Google u Performance Max vezme (plán jich má stovky)
+    const many = { ...g.clean, negatives: Array.from({ length: 400 }, (_, i) => ({ text: `zkouška slovo ${i + 1}`, match: i % 3 ? 'broad' : 'phrase' })) }
+    out.negatives_400 = await attempt(acc, () => toPmaxOps(many, acc.customer_id, media, st))
     try { await ensureAssets(acc, pmaxKeys(g.clean), media, true); out.assets = 'založení podkladů předem prošlo' } catch (e) { out.assets = tidy(e) }
   } catch (e) { out.error = tidy(e) }
   return out
