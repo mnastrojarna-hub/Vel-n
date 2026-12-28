@@ -130,6 +130,8 @@ zůstane jen knihovna podkladů, kampaň sama vzniká jedním nedělitelným po�
 řádek zápisu i zkouška nanečisto; obnovuje se o půlnoci tichomořského času, asi v 9:00 našeho). Vyhledávací kampaň
 z plánu stojí kolem 520 operací, Performance Max kolem 650, bannery kolem 230. Proto se před ostrým zápisem nedělá
 zkouška nanečisto, zkouška `redo` = `build` (asi 280 operací) se nepouští v den zakládání a při vyčerpaném limitu
+
+**Kontrola po založení** (`src/ads/buildsCheck.js`, workflow `redo` = `stav`, jen čte, asi 20 dotazů): zeptá se Googlu, jestli kampaně vedené ve Velínu jako založené existují a jsou pozastavené, a spočítá jejich obsah (sestavy, reklamy, slova, vylučující slova, sestavy bez obrázku, sady podkladů). Do protokolu jen počty.
 dostane majitel ve Velínu větu „Google pro dnešek další zápisy nepřijímá…“ — v účtu se nic nezměnilo, stačí „Zkusit
 znovu“ druhý den. Vyšší limit (Basic, 15 000 operací) se žádá v Google Ads → Nástroje → Centrum API.
 
