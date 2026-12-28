@@ -10,6 +10,7 @@ import { metaMedia } from './metaMedia.js'
 import { syncMeta } from './metaSync.js'
 import { hide } from './metaAsk.js'
 import { metaBuildTest } from './metaBuild.js'
+import { buildsCheck } from './buildsCheck.js'
 
 export const googleAcc = (ads) => ({ customer_id: ads.google_ads?.customer_id, login_customer_id: ads.google_ads?.login_customer_id })
 /** Sjednocení stavů: enabled / paused / other. */
@@ -106,6 +107,7 @@ export async function syncAll(settings, days = 35) {
 }
 
 export async function adsSync(job, settings) {
+  if (job?.payload?.builds_check === true) return buildsCheck(settings)   // kontrola kampaní založených z Velínu (jen čte, jen počty)
   if (job?.payload?.build_test === true) return buildTest(settings)   // zkouška zakládání kampaní nanečisto (nic nezapisuje)
   if (job?.payload?.meta_build_test === true) return metaBuildTest(settings)   // zkouška zakládání kampaní na Facebooku nanečisto
   if (job?.payload?.meta_media === true) return metaMedia(job, settings)   // záloha podkladů z Facebooku (příspěvky, bannery reklam; jen čte)

@@ -14,6 +14,7 @@
 //   node src/redo.js rez         → podklad k rozboru: rezervace a odkud na web přišly, do neveřejného úložiště (jen čte)
 //   node src/redo.js conv        → zkouška nanečisto: hlášení zaplacených rezervací do Google Ads (nic nezakládá ani neposílá)
 //   node src/redo.js build       → zkouška nanečisto: zakládání kampaní Google Ads na obecném vzorku (nic nezakládá)
+//   node src/redo.js stav        → kontrola kampaní založených z Velínu: existují v Google Ads, jsou pozastavené, co obsahují (jen čte, jen počty)
 //   node src/redo.js seed:update → předlohy seriálu z repozitáře přepíšou ty ve Velínu (staré znění se zazálohuje) a vyřadí se postavy, které už v seriálu nejsou
 // Jde to ve schvalování obrázků i videa (hotové klipy vrácených záběrů přestávají platit). Nic neschvaluje
 // a nic nezveřejňuje — díl se po kreslení vrátí majiteli ke schválení obrázků.
@@ -56,6 +57,11 @@ if (num === 'fb' && list === 'build') {
 if (num === 'fb') {
   must(await sb.from('mkt_jobs').insert({ kind: 'ads_sync', payload: { meta_media: true, source: 'redo' } }), 'úloha')
   console.log('Záloha podkladů z Facebooku zařazena.')
+  process.exit(0)
+}
+if (num === 'stav') {
+  must(await sb.from('mkt_jobs').insert({ kind: 'ads_sync', payload: { builds_check: true, source: 'redo' } }), 'úloha')
+  console.log('Kontrola založených kampaní zařazena.')
   process.exit(0)
 }
 if (num === 'build') {
