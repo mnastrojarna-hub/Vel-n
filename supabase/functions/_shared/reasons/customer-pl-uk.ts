@@ -1,5 +1,5 @@
 // ===== _shared/reasons/customer-pl-uk.ts — texty odmítnutí pro zákazníka (rodiny textů), polština + ukrajinština =====
-export const PL: Record<string, string> = {
+export const PL = {
   swap_pay_first: 'Wymiana motocykla wymaga najpierw opłacenia dopłaty. Na razie nic się nie zmieniło — przejdź do kroku płatności.',
   tech: 'Nie udało się przetworzyć żądania. Spróbuj ponownie; jeśli problem się powtarza, skontaktuj się z nami.',
   auth: 'Aby wykonać tę czynność, zaloguj się.',
@@ -58,9 +58,9 @@ export const PL: Record<string, string> = {
   email: 'E-mail nie zgadza się z zalogowanym kontem albo jest już zarejestrowany — zaloguj się.',
   bank_account: 'Do zwrotu przelewem potrzebujemy numeru twojego konta.',
   staff_only: 'Tę czynność może wykonać tylko obsługa. Skontaktuj się z nami.',
-  internal: 'Po naszej stronie wystąpił błąd. Nic nie zostało wykonane dwukrotnie — spróbuj ponownie za chwilę albo skontaktuj się z nami.',
-}
-export const UK: Record<string, string> = {
+  internal: 'Po naszej stronie wystąpił błąd. Nic nie zostało wykonane dwukrotnie — spróbuj ponownie za chwilę albo skontaktuj się z nami.'
+};
+export const UK = {
   swap_pay_first: 'Для заміни мотоцикла спершу потрібно сплатити доплату. Поки що нічого не змінено — перейдіть до кроку оплати.',
   tech: 'Не вдалося обробити запит. Спробуйте ще раз; якщо проблема повторюється, зв’яжіться з нами.',
   auth: 'Щоб виконати цю дію, увійдіть до облікового запису.',
@@ -119,5 +119,5 @@ export const UK: Record<string, string> = {
   email: 'E-mail не збігається з обліковим записом, у який ви ввійшли, або вже зареєстрований — увійдіть.',
   bank_account: 'Для повернення коштів переказом нам потрібен номер вашого рахунку.',
   staff_only: 'Цю дію може виконати лише персонал. Зв’яжіться з нами.',
-  internal: 'На нашому боці сталася помилка. Нічого не виконано двічі — спробуйте ще раз за хвилину або зв’яжіться з нами.',
-}
+  internal: 'На нашому боці сталася помилка. Нічого не виконано двічі — спробуйте ще раз за хвилину або зв’яжіться з нами.'
+};
