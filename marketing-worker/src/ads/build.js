@@ -1,8 +1,9 @@
 // Založení kampaně Google Ads ze schváleného návrhu (mkt_ad_builds) — volá se z úlohy „ads_apply“
 // s payload.build_id. Typ kampaně (vyhledávání / Performance Max / bannery) určuje spec.type — buildKinds.js.
 // Postup: zápis musí být zapnutý → pojistky typu → obrázky (bez nich se nezakládá) → kontrola oblastí
-// → příprava v účtu (podklady, cíl, okruhy lidí) → zkouška nanečisto → ostrý nedělitelný zápis
-// → kontrolní načtení (kampaň musí být POZASTAVENÁ).
+// → příprava v účtu (podklady, cíl, okruhy lidí) → ostrý nedělitelný zápis (Google ho přijme celý, nebo vůbec)
+// → kontrolní načtení (kampaň musí být POZASTAVENÁ). Účet má na den omezený počet operací přes rozhraní
+// (asi 2 900; vyhledávací kampaň jich stojí kolem 525) — proto se před zápisem nedělá zkouška nanečisto.
 // Návrh (názvy, slova, částky) je neveřejný: do protokolu běhu jdou jen počty, podrobnosti chyby jen do
 // databáze (Velín → Kampaně → Nové kampaně). Zkouška „build“ (redo) je v buildTest.js.
 import { sb, must, pragueDay } from '../db.js'
@@ -44,6 +45,14 @@ async function loadMedia(paths) {
 }
 export const base64 = (files) => new Map([...files].map(([k, v]) => [k, v.toString('base64')]))
 
+/** Google má na den omezený počet operací přes rozhraní. Vyčerpaný limit → srozumitelná věta (jinak null). */
+export function quotaReason(e) {
+  const t = `${e?.message || ''} ${JSON.stringify(e?.errors || '').slice(0, 2000)}`
+  if (!/Too many requests|RESOURCE_EXHAUSTED/i.test(t)) return null
+  const s = Number(/Retry in (\d+) seconds/i.exec(t)?.[1] || 0)
+  return [`Google pro dnešek další zápisy nepřijímá — denní počet operací přes rozhraní je vyčerpaný${s ? ` (obnoví se asi za ${Math.max(1, Math.ceil(s / 3600))} h)` : ''}. V kampaních se nic nezměnilo, zkuste to potom znovu.`]
+}
+
 export async function adsBuild(job, settings, writeAllowed) {
   const ads = settings.ads || {}
   const b = must(await sb.from('mkt_ad_builds').select('*').eq('id', job.payload?.build_id).single(), 'návrh kampaně')
@@ -65,18 +74,18 @@ export async function adsBuild(job, settings, writeAllowed) {
     if (geo.length) await fail('geo', geo)
     const media = base64(files)
     let x
-    try { x = await kind.prepare(acc, g.clean, media) } catch (e) { await fail('prepare', explainErrors(e, [])) }   // podklady, cíl, okruhy lidí
+    try { x = await kind.prepare(acc, g.clean, media) } catch (e) { await fail('prepare', quotaReason(e) || explainErrors(e, [])) }   // podklady, cíl, okruhy lidí
     if (x.reasons?.length) await fail('prepare', x.reasons)
-    let { ops, labels } = kind.ops(g.clean, acc.customer_id, media, x), brand = null
-    try { await google.mutateAll(acc, ops, true) } catch (e) {   // nanečisto
+    // Ostrý zápis je nedělitelný — Google ho přijme celý, nebo vůbec (při chybě se v účtu nic nezmění). Zkouška
+    // nanečisto před ním by jen zdvojila počet operací a účet jich má na den omezený počet.
+    let { ops, labels } = kind.ops(g.clean, acc.customer_id, media, x), brand = null, response
+    try { response = await google.mutateAll(acc, ops, false) } catch (e) {
       const alt = kind.fallback?.(e, labels, x)
-      if (!alt) await fail('validate', explainErrors(e, labels))
+      if (!alt) await fail('write', quotaReason(e) || explainErrors(e, labels))
       brand = explainErrors(e, labels); x = alt;
       ({ ops, labels } = kind.ops(g.clean, acc.customer_id, media, x))
-      try { await google.mutateAll(acc, ops, true) } catch (e2) { await fail('validate', explainErrors(e2, labels)) }
+      try { response = await google.mutateAll(acc, ops, false) } catch (e2) { await fail('write', quotaReason(e2) || explainErrors(e2, labels)) }
     }
-    let response
-    try { response = await google.mutateAll(acc, ops, false) } catch (e) { await fail('write', explainErrors(e, labels)) }   // naostro
     const made = (await google.campaigns(acc)).find((c) => c.name === g.clean.name)
     const ok = !!made && normStatus(made.status) === 'paused'
     const account = must(await sb.from('mkt_ad_accounts').select('id').eq('platform', 'google_ads').eq('active', true).limit(1), 'účet')[0]

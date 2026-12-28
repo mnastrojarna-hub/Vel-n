@@ -1,9 +1,10 @@
 // Zkouška nanečisto: zakládání kampaní Google Ads na obecných vzorcích (redo „build“). Do účtu se NIC nezapíše
 // (validateOnly) a ve vzorcích není nic tajného. Ověří přihlášení, tvar zápisu všech tří typů kampaní
 // (vyhledávání, Performance Max, bannery) a vypíše, co na to řekl Google. Do protokolu jen počty.
+// POZOR: i zkouška nanečisto ubírá z denního počtu operací účtu (asi 2 900) — jeden běh stojí kolem 280.
 import { sb, must } from '../db.js'
 import { checkBuild, toOperations, explainErrors, ABROAD } from './buildSpec.js'
-import { checkPmax, toPmaxOps, pmaxKeys, checkPmaxMedia, AUTOMATION } from './pmaxSpec.js'
+import { checkPmax, toPmaxOps, pmaxKeys, checkPmaxMedia } from './pmaxSpec.js'
 import { checkDisplay, toDisplayOps, displayKeys, checkDisplayMedia } from './displaySpec.js'
 import { goalState, ensureAssets, visitorLists, searchAudience } from './googleExtras.js'
 import { googleAcc } from './sync.js'
@@ -11,7 +12,7 @@ import * as google from './google.js'
 import { ensureBrandExcluded } from './brandList.js'
 import { FAR_CITY_IDS } from './farCities.js'
 import { checkMedia, onlyBrandErrors, solidPng } from './buildMedia.js'
-import { base64 } from './build.js'
+import { base64, quotaReason } from './build.js'
 
 const HOME = 'https://www.motogo24.cz/'
 const tidy = (e) => String(e?.message || e).replace(/\d{5,}/g, '…').slice(0, 300)
@@ -60,7 +61,7 @@ function reasons(e, labels) {
   return explainErrors(e, labels).map((t, i) => `${t}${list[i] && where(list[i]) ? ` @${where(list[i])}` : ''}`.replace(/\d{5,}/g, '…'))
 }
 async function attempt(acc, build) {   // → 'prošlo (N operací)' nebo seznam důvodů
-  try { const { ops, labels } = build(); try { await google.mutateAll(acc, ops, true); return `prošlo (${ops.length} operací)` } catch (e) { return [...new Set(reasons(e, labels).map((t) => t.replace(/„[^“]*“/g, '„…“')))].slice(0, 6) } } catch (e) { return [tidy(e)] }
+  try { const { ops, labels } = build(); try { await google.mutateAll(acc, ops, true); return `prošlo (${ops.length} operací)` } catch (e) { return quotaReason(e) || [...new Set(reasons(e, labels).map((t) => t.replace(/„[^“]*“/g, '„…“')))].slice(0, 6) } } catch (e) { return [tidy(e)] }
 }
 // stav návrhů ve Velínu bez názvů, slov a částek: důvod selhání jen jako obecná věta (uvozovky a čísla pryč)
 const blur = (t) => String(t || '').replace(/„[^“]*“|"[^"]*"|'[^']*'/g, '…').replace(/\d+/g, 'N').slice(0, 110)
@@ -72,15 +73,6 @@ async function pmaxTest(acc, ads) {
     out.goal = `měřená akce „zaplacená rezervace“: ${st.action ? 'je' : 'zatím není'}, vlastní cíl: ${st.goal ? 'je' : 'zatím není'} (co chybí, založí se s kampaní)`
     const run = (x) => attempt(acc, () => toPmaxOps(g.clean, acc.customer_id, media, { ...st, ...x }))
     out.validate = await run({})
-    if (Array.isArray(out.validate)) {   // co přesně Googlu vadí: zkusit bez jednotlivých částí
-      out.without_goal = await run({ goal: false }); out.without_negatives = await run({ negatives: false }); out.without_automation = await run({ automation: [] })
-      out.bare = await run({ goal: false, negatives: false, automation: [] })
-      out.each = {}
-      for (const t of AUTOMATION) { const r = await run({ goal: false, negatives: false, automation: [t] }); out.each[t] = Array.isArray(r) ? r.join(' / ').slice(0, 160) : 'ano' }
-    }
-    // kolik vylučujících slov Google u Performance Max vezme (plán jich má stovky)
-    const many = { ...g.clean, negatives: Array.from({ length: 400 }, (_, i) => ({ text: `zkouška slovo ${i + 1}`, match: i % 3 ? 'broad' : 'phrase' })) }
-    out.negatives_400 = await attempt(acc, () => toPmaxOps(many, acc.customer_id, media, st))
     try { await ensureAssets(acc, pmaxKeys(g.clean), media, true); out.assets = 'založení podkladů předem prošlo' } catch (e) { out.assets = tidy(e) }
   } catch (e) { out.error = tidy(e) }
   return out
@@ -97,7 +89,6 @@ async function displayTest(acc, ads) {
     out.audience_used = `okruhů ve zkoušce: ${who.length}${who.length ? '' : ' (zápis se zkouší bez okruhu lidí)'}`
     const run = (x) => attempt(acc, () => toDisplayOps(g.clean, acc.customer_id, media, { audiences: new Map([[g.clean.groups[0].name, who]]), open: true, ...x }))
     out.validate = await run({})
-    if (Array.isArray(out.validate) && who.length) out.without_audience = await run({ audiences: new Map() })
     try { await ensureAssets(acc, displayKeys(g.clean), media, true); out.assets = 'založení bannerů předem prošlo' } catch (e) { out.assets = tidy(e) }
   } catch (e) { out.error = tidy(e) }
   return out
@@ -129,7 +120,7 @@ export async function buildTest(settings) {
     out.media = checkMedia(g.clean, files).length ? 'zkušební obrázky nesedí' : 'v pořádku'
     const mb = Math.round(ops.reduce((n, o) => n + (o.assetOperation?.create?.imageAsset?.data?.length || 0), 0) / 104857.6) / 10
     try { await google.mutateAll(acc, ops, true); out.validate = `prošlo (${ops.length} operací; ${g.counts.images} obrázků u ${g.counts.groups} sestav, logo a název firmy v tom; zápis ${mb} MB)` } catch (e) {
-      out.validate = explainErrors(e, labels); out.only_brand = onlyBrandErrors(e, labels)   // true = Google odmítá jen logo a název firmy
+      out.validate = quotaReason(e) || explainErrors(e, labels); out.only_brand = onlyBrandErrors(e, labels)   // true = Google odmítá jen logo a název firmy
     }
     try { const cov = await google.imageCover(acc, 1); out.image_check = `dotaz na obrázky kampaně a sestav prošel (bez obrázku ${cov.missing} z ${cov.groups} sestav)` } catch (e) { out.image_check = tidy(e) }
     try {   // vlastní značka v celém účtu (i Performance Max) — jen počty a zkouška zápisu chybějících slov

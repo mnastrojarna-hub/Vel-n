@@ -67,7 +67,7 @@ jen vyhledávací kampaň; cíl jen úvodní stránka motogo24.cz; oblast jen v 
 strop ceny za klik; žádná vlastní značka, dětské motorky ani skútry ve slovech a textech (doplňkový sortiment
 se neinzeruje — majitel 2026-12-27); vylučující slovo nesmí zastavit vlastní klíčové slovo; délky nadpisů a popisků;
 **povinné obrázky, logo a název firmy** (`images`, `logo`, `business_name` — žádná reklama na Googlu bez obrázku). Celá kampaň se zapisuje jedním nedělitelným
-požadavkem (nejdřív zkouška `validateOnly`), takže nevznikne napůl. Důvody neúspěchu jsou jen ve Velínu,
+požadavkem (Google ho přijme celý, nebo vůbec), takže nevznikne napůl. Důvody neúspěchu jsou jen ve Velínu,
 do protokolu běhu jde obecná věta.
 
 **Obrázky k vyhledávacím reklamám** (`src/ads/buildMedia.js`): soubor s návrhem nese obrázky stejně jako u Facebooku
@@ -90,6 +90,48 @@ Tvar jedné kampaně: `name`, `type: "search"`, `daily_budget_czk`, `cpc_cap_czk
 `callouts: […]`, `groups: [{ name, keywords: [{ text, match }], ads: [{ headlines, descriptions, path1, path2 }], images: [klíče obrázků] }]`,
 (nebo `images: [klíče obrázků]` u kampaně), `logo`, `business_name`, volitelně `area` a `note` (jen popis pro Velín). Zkouška nanečisto na obecném vzorku: workflow `redo` = `build`
 (vypíše i čísla krajů).
+
+### Performance Max a bannery (od 2026-12-28, bez SQL)
+
+Stejná cesta jako u vyhledávání (návrh ze souboru → schválení → pracovník založí POZASTAVENOU → spuštění je další krok
+majitele), typ určuje `spec.type`: `search` (výchozí), `pmax`, `display`. Společná pravidla všech typů jsou
+v `src/ads/buildCommon.js`, jednotný postup v `build.js`, co který typ potřebuje v `buildKinds.js`.
+
+**Performance Max** (`src/ads/pmaxSpec.js`, testy `test/adsPmax.test.js`) — „nenecháme Google nic náhodě“:
+- podklady jen naše: sady podkladů `asset_groups[]` s nadpisy (3–15, do 30 znaků), dlouhými nadpisy (1–5, do 90),
+  popisky (2–5, do 90, aspoň jeden do 60), obrázky na šířku 1,91:1, čtverci a na výšku 4:5, volitelně videi z YouTube
+  a tématy hledání (`search_themes`, nejvýš 25); logo, název firmy a barvy značky jdou ke kampani („pokyny pro značku“),
+- vypnuté je všechno, co Google umí přidat sám a co rozhraní vypnout dovolí (`AUTOMATION`: vlastní texty, rozšíření
+  cílové adresy, úpravy a výřezy obrázků, obrázky a videa stažená z webu, verze obrázků); **video sestavené Googlem
+  z našich obrázků vypnout nejde** — zabrání mu jen vlastní video (YouTube, aspoň 10 s) v `videos`,
+- kampaň se učí JEN ze zaplacených rezervací: vlastní cíl „MotoGo24 – jen zaplacená rezervace“ nad měřenou akcí
+  „MotoGo24 – zaplacená rezervace (server)“ (co chybí, založí se ve stejném požadavku); proto ji `apply.js` nespustí,
+  dokud není zapnuté Měření → „Zaplacené rezervace do Google Ads“,
+- oblast výchozí celé Česko (Praha smí zůstat), sousední země a velká vzdálená města se vylučují vždy (výjimka jen
+  `geo.keep`), vylučující slova na úrovni kampaně, vlastní značka seznamem účtu (`brandList.js`).
+Tvar: `type: "pmax"`, `name`, `daily_budget_czk`, `final_url`, `geo`, `negatives`, `logo`, `business_name`,
+`brand_colors: { main, accent }`, `asset_groups: [{ name, path1, path2, headlines, long_headlines, descriptions,
+landscape, square, portrait, videos, search_themes }]`.
+
+**Bannery** (`src/ads/displaySpec.js`, testy `test/adsDisplay.test.js`) — kampaň v obsahové síti s NAHRANÝMI bannery
+(Google je ukáže přesně tak, jak jsou; nic neskládá): každý banner musí mít přesně jeden z rozměrů `BANNER_SIZES`
+a nejvýš 150 kB; ruční cena za klik se stropem (`cpc_cap_czk`), omezení počtu zobrazení na člověka za den
+(`frequency_per_day`, výchozí 5); **žádné mobilní aplikace** a vypnuté „optimalizované cílení“; bannery se ukazují
+JEN vybraným lidem (`groups[].audience`: `visitors: true` = okruhy návštěvníků webu s aspoň 100 lidmi,
+`search_terms` = lidé, kteří na Googlu hledali daná slova — vlastní okruh se založí sám; sestava bez okruhu se
+nezaloží); odkaz každého banneru nese jeho název (`utm_content`) → Velín → Měření → „Který banner přivedl rezervace“.
+Tvar: `type: "display"`, `name`, `daily_budget_czk`, `cpc_cap_czk`, `frequency_per_day`, `final_url`, `geo`,
+`groups: [{ name, audience: { visitors, search_terms }, banners: [{ name, image }] }]`.
+
+Podklady (obrázky, texty) a okruhy lidí se u obou typů založí PŘED kampaní (`googleExtras.js`) — v účtu po nich
+zůstane jen knihovna podkladů, kampaň sama vzniká jedním nedělitelným požadavkem.
+
+**Denní limit Googlu:** účet má úroveň přístupu Explorer = 2 880 operací přes rozhraní za den (počítá se každý
+řádek zápisu i zkouška nanečisto; obnovuje se o půlnoci tichomořského času, asi v 9:00 našeho). Vyhledávací kampaň
+z plánu stojí kolem 520 operací, Performance Max kolem 650, bannery kolem 230. Proto se před ostrým zápisem nedělá
+zkouška nanečisto, zkouška `redo` = `build` (asi 280 operací) se nepouští v den zakládání a při vyčerpaném limitu
+dostane majitel ve Velínu větu „Google pro dnešek další zápisy nepřijímá…“ — v účtu se nic nezměnilo, stačí „Zkusit
+znovu“ druhý den. Vyšší limit (Basic, 15 000 operací) se žádá v Google Ads → Nástroje → Centrum API.
 
 ## Facebook a Instagram ve správci kampaní (od 2026-12-28, SQL `20270101a`)
 
