@@ -80,7 +80,7 @@ test('Performance Max: zápis — pozastavená, jen naše podklady, cíl zaplace
   assert.equal(camp.brandGuidelinesEnabled, true)
   assert.deepEqual(camp.assetAutomationSettings.map((a) => a.assetAutomationType), AUTOMATION)
   assert.ok(camp.assetAutomationSettings.every((a) => a.assetAutomationStatus === 'OPTED_OUT'))   // Google nic nevyrábí sám
-  assert.ok(AUTOMATION.includes('TEXT_ASSET_AUTOMATION') && AUTOMATION.includes('FINAL_URL_EXPANSION_TEXT_ASSET_AUTOMATION'))
+  for (const t of ['TEXT_ASSET_AUTOMATION', 'FINAL_URL_EXPANSION_TEXT_ASSET_AUTOMATION', 'GENERATE_IMAGE_ENHANCEMENT', 'GENERATE_IMAGE_EXTRACTION', 'GENERATE_DESIGN_VERSIONS_FOR_IMAGES', 'AUTOMATED_VIDEO_CRAWL']) assert.ok(AUTOMATION.includes(t), t)
   // cíl: měřená akce → vlastní cíl → nastavení kampaně, vše před kampaní nebo hned za ní
   const action = ops.find((o) => o.conversionActionOperation).conversionActionOperation.create
   assert.equal(action.primaryForGoal, false)

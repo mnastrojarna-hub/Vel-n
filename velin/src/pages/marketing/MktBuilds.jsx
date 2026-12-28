@@ -5,8 +5,10 @@ import { Pill, Notice, Muted, PLATFORMS, errText, czk, dt, isoDay } from './mktU
 import { Fold } from './mktFold'
 import { isMeta, metaLine, packImages, MetaDetail, GoogleMedia, GroupMedia, googleMediaCount } from './MktBuildsMeta'
 import { rampToday, rampNote } from './MktRamp'
+import { googleKind, googleImages, googleLine, googleDetailLabel, hasGoogleImages, GoogleDetail } from './MktBuildsGoogle'
 
-// Nové kampaně (Google Ads; Facebook a Instagram — MktBuildsMeta.jsx): návrh se nahraje ze souboru, majitel
+// Nové kampaně (Google Ads — vyhledávání tady, Performance Max a bannery v MktBuildsGoogle.jsx; Facebook
+// a Instagram — MktBuildsMeta.jsx): návrh se nahraje ze souboru, majitel
 // ho schválí a pracovník kampaň založí VŽDY pozastavenou (marketing-worker/src/ads/build.js, metaBuild.js).
 // Spuštění je další krok — projde stropy útraty. Karta se ukáže, až existuje tabulka mkt_ad_builds;
 // zakládat a spouštět smí jen majitel.
@@ -90,7 +92,7 @@ export default function MktBuilds({ ctx }) {
     const old = items.filter(it => it?.platform !== 'meta_ads' && (it?.type || 'search') === 'search' && (googleMediaCount(it) === 0 || !it?.logo))   // starší soubor bez obrázků by jen přepsal návrhy něčím, co se nezaloží
     if (old.length) { setMsg({ bad: true, t: `Tohle je starší soubor: ${old.length === 1 ? 'kampaň' : 'kampaně'} pro vyhledávání v něm nemá obrázky nebo logo. Nic se nenahrálo — vyberte novější soubor (v názvu má datum a „s-fotkami“).` }); return }
     const fb = items.some(it => it?.platform === 'meta_ads')
-    if (fb || items.some(it => (Array.isArray(it?.images) && it.images.length) || it?.logo || (Array.isArray(it?.groups) && it.groups.some(g => Array.isArray(g?.images) && g.images.length)))) {   // nejdřív uložit obrázky z návrhu
+    if (fb || items.some(hasGoogleImages)) {   // nejdřív uložit obrázky z návrhu
       setBusy(true); setMsg({ t: 'Nahrávám obrázky z návrhu…' })
       const day = isoDay(new Date()), ready = fb ? await sourcesAds(day, day) : {}
       const packed = ready.missing ? { ok: false, t: NOT_YET } : await packImages(items, images)
@@ -116,17 +118,18 @@ export default function MktBuilds({ ctx }) {
       {msg && <div className="mt-2"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
       {rows.length === 0 && <div className="mt-2"><Muted>Zatím tu žádný návrh není.</Muted></div>}
       {rows.map(b => {
-        const c = count(b.spec), st = STATUS[b.status] || STATUS.draft, meta = isMeta(b)
+        const c = count(b.spec), st = STATUS[b.status] || STATUS.draft, meta = isMeta(b), kind = meta ? 'meta' : googleKind(b.spec)
+        const pics = kind === 'search' ? googleMediaCount(b.spec) : googleImages(b.spec)
         return (
           <div key={b.id} className="py-3" style={{ borderBottom: '1px solid #eef5f1' }}>
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div className="flex-1" style={{ minWidth: 220 }}>
                 <div className="text-sm font-extrabold">{b.name} <span className="text-xs font-normal" style={{ color: '#6b7280' }}>{where(b)}</span></div>
-                <div className="text-sm" style={{ color: '#1a2e22' }}>{meta ? metaLine(b.spec, rampNote(ads, b)) : `${czk(b.spec?.daily_budget_czk)} denně${rampNote(ads, b)} · klik nejvýš ${czk(b.spec?.cpc_cap_czk)} · sestav ${c.groups} · slov ${c.keywords} · reklam ${c.ads} · vylučujících slov ${c.negatives} · obrázků ${googleMediaCount(b.spec)}`}</div>
-                {!meta && ['draft', 'failed'].includes(b.status) && googleMediaCount(b.spec) === 0 && <div className="text-sm" style={{ color: '#991b1b' }}>Návrh nemá obrázky — reklama bez obrázku se nezakládá. Zahoďte ho a nahrajte nový návrh s obrázky.</div>}
+                <div className="text-sm" style={{ color: '#1a2e22' }}>{meta ? metaLine(b.spec, rampNote(ads, b)) : kind !== 'search' ? googleLine(b.spec, rampNote(ads, b)) : `${czk(b.spec?.daily_budget_czk)} denně${rampNote(ads, b)} · klik nejvýš ${czk(b.spec?.cpc_cap_czk)} · sestav ${c.groups} · slov ${c.keywords} · reklam ${c.ads} · vylučujících slov ${c.negatives} · obrázků ${pics}`}</div>
+                {!meta && ['draft', 'failed'].includes(b.status) && pics === 0 && <div className="text-sm" style={{ color: '#991b1b' }}>Návrh nemá obrázky — reklama bez obrázku se nezakládá. Zahoďte ho a nahrajte nový návrh s obrázky.</div>}
                 {b.status === 'built' && <div className="text-xs" style={{ color: '#6b7280' }}>Založena {dt(b.built_at)} — je pozastavená ({where(b)}).</div>}
                 {b.status === 'failed' && <div className="text-sm mt-1" style={{ color: '#991b1b' }}>{(b.result?.reasons || ['Důvod se nepodařilo zjistit.']).map((r, i) => <div key={i}>• {r}</div>)}</div>}
-                <button type="button" className="text-xs font-bold mt-1" style={{ color: '#1a8a18' }} onClick={() => setOpen(open === b.id ? null : b.id)}>{open === b.id ? 'Skrýt podrobnosti' : meta ? 'Zobrazit cílení, texty a bannery' : 'Zobrazit slova, texty a obrázky'}</button>
+                <button type="button" className="text-xs font-bold mt-1" style={{ color: '#1a8a18' }} onClick={() => setOpen(open === b.id ? null : b.id)}>{open === b.id ? 'Skrýt podrobnosti' : meta ? 'Zobrazit cílení, texty a bannery' : kind !== 'search' ? googleDetailLabel(b.spec) : 'Zobrazit slova, texty a obrázky'}</button>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 {boss && ['draft', 'failed'].includes(b.status) && <Button small green disabled={busy || !writes(b)} onClick={() => create(b)}>{b.status === 'failed' ? 'Zkusit znovu' : 'Založit pozastavenou'}</Button>}
@@ -135,7 +138,7 @@ export default function MktBuilds({ ctx }) {
                 <Pill s={st} />
               </div>
             </div>
-            {open === b.id && (meta ? <MetaDetail s={b.spec || {}} /> : <Detail s={b.spec || {}} />)}
+            {open === b.id && (meta ? <MetaDetail s={b.spec || {}} /> : kind !== 'search' ? <GoogleDetail s={b.spec || {}} /> : <Detail s={b.spec || {}} />)}
           </div>
         )
       })}

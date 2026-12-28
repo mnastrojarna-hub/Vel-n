@@ -1,11 +1,12 @@
 import { uploadAdImage, fileUrl } from './mktApi'
 import { czk } from './mktUi'
+import { packGoogle } from './MktBuildsGoogle'
 
 // Nové kampaně — obrázky z návrhu (Facebook i Google Ads) a části stránky „Nové kampaně“ (MktBuilds.jsx) pro
 // Facebook a Instagram. Návrh nese obrázky přímo v souboru ({ campaigns: [...], images: { klíč: obrázek v base64 } });
 // Velín je uloží do úložiště „marketing“ (složka ads/, název = otisk obsahu) a do návrhu zapíše jen adresu.
-// Facebook: obrázky reklam (image_feed / image_story). Google Ads: obrázky k reklamám ve vyhledávání (images)
-// a logo — bez nich pracovník kampaň nezaloží (žádná reklama bez obrázku). Kampaň vzniká vždy pozastavená.
+// Facebook: obrázky reklam (image_feed / image_story). Google Ads: obrázky k reklamám ve vyhledávání, obrázky
+// Performance Max, bannery a logo (MktBuildsGoogle.jsx) — bez nich pracovník kampaň nezaloží. Kampaň vzniká vždy pozastavená.
 export const isMeta = (b) => (b?.platform || b?.spec?.platform) === 'meta_ads'
 export const metaCount = (s) => ({ adsets: Array.isArray(s?.adsets) ? s.adsets.length : 0, ads: Array.isArray(s?.ads) ? s.ads.length : 0 })
 export const metaLine = (s, note = '') => { const c = metaCount(s); return `${czk(s?.daily_budget_czk)} denně${note} · okruhů ${c.adsets} · bannerů ${c.ads} · reklam ${c.adsets * c.ads}` }
@@ -44,21 +45,7 @@ export async function packImages(items, images) {
   try {
     const out = []
     for (const it of items) {
-      if (it?.platform !== 'meta_ads') {   // Google Ads: obrázky k reklamám a logo
-        const next = { ...it }
-        if (Array.isArray(it?.images)) { next.images = []; for (const v of it.images) next.images.push(await put(v, `Kampaň „${it.name || '?'}“`)) }
-        if (it?.logo) next.logo = await put(it.logo, `Kampaň „${it.name || '?'}“ (logo)`)
-        if (Array.isArray(it?.groups)) {   // fotky u sestav slov (fotka podle toho, co člověk hledá)
-          next.groups = []
-          for (const g of it.groups) {
-            if (!Array.isArray(g?.images)) { next.groups.push(g); continue }
-            const imgs = []
-            for (const v of g.images) imgs.push(await put(v, `Sestava „${g.name || '?'}“`))
-            next.groups.push({ ...g, images: imgs })
-          }
-        }
-        out.push(next); continue
-      }
+      if (it?.platform !== 'meta_ads') { out.push(await packGoogle(it, put)); continue }   // Google Ads: obrázky, logo, bannery
       const ads = []
       for (const ad of Array.isArray(it.ads) ? it.ads : []) {
         const next = { ...ad }

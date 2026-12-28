@@ -76,6 +76,7 @@ test('bannery: zápis — pozastavená, jen obsahová síť, okruh lidí, bez ap
   const adsMade = ops.filter((o) => o.adGroupAdOperation).map((o) => o.adGroupAdOperation.create.ad)
   assert.equal(adsMade.length, 2)
   assert.deepEqual(adsMade[0].finalUrls, ['https://www.motogo24.cz/'])
+  assert.equal(adsMade[0].displayUrl, 'www.motogo24.cz')
   assert.equal(adsMade[0].finalUrlSuffix, `${SUFFIX}&utm_content=ducati-300x250`)
   const assets = ops.filter((o) => o.assetOperation).map((o) => o.assetOperation.create.resourceName)
   assert.deepEqual(adsMade.map((a) => a.imageAd.imageAsset.asset), assets)

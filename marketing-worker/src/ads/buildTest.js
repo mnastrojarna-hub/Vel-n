@@ -42,8 +42,6 @@ export const PMAX_SAMPLE = {
     search_themes: ['půjčovna motorek', 'pronájem motorek'] }],
 }
 export const pmaxMedia = () => new Map([['ads/zkouska-pmax-sirka.png', solidPng(1200, 628, [26, 46, 34])], ['ads/zkouska-pmax-ctverec.png', solidPng(600, 600, [30, 50, 38])], ['ads/zkouska-pmax-vyska.png', solidPng(960, 1200, [34, 54, 42])], LOGO])
-const MORE = ['GENERATE_VIDEOS_FROM_OTHER_ASSETS', 'AUTOMATED_VIDEO_CRAWL', 'GENERATE_LANDING_PAGE_PREVIEW', 'GENERATE_LANDING_PAGE_TEXT', 'GENERATE_DESIGN_VERSIONS_FOR_IMAGES',
-  'GENERATE_ANIMATED_IMAGES_FROM_OTHER_ASSETS', 'GENERATE_VERTICAL_YOUTUBE_VIDEOS', 'GENERATE_SHORTER_YOUTUBE_VIDEOS', 'OVERLAY_TEXT_ON_VIDEOS']
 
 // ── bannery: tři rozměry, okruh lidí podle hledání
 const SIZES = [[300, 250], [728, 90], [320, 50]]
@@ -80,8 +78,6 @@ async function pmaxTest(acc, ads) {
       out.each = {}
       for (const t of AUTOMATION) { const r = await run({ goal: false, negatives: false, automation: [t] }); out.each[t] = Array.isArray(r) ? r.join(' / ').slice(0, 160) : 'ano' }
     }
-    out.more = {}   // co dalšího jde Googlu vypnout (ať nic nevyrábí sám)
-    for (const t of MORE) { const r = await run({ automation: [...AUTOMATION, t] }); out.more[t] = Array.isArray(r) ? `ne (${r.join(' / ').slice(0, 120)})` : 'ano' }
     try { await ensureAssets(acc, pmaxKeys(g.clean), media, true); out.assets = 'založení podkladů předem prošlo' } catch (e) { out.assets = tidy(e) }
   } catch (e) { out.error = tidy(e) }
   return out
@@ -98,16 +94,7 @@ async function displayTest(acc, ads) {
     out.audience_used = `okruhů ve zkoušce: ${who.length}${who.length ? '' : ' (zápis se zkouší bez okruhu lidí)'}`
     const run = (x) => attempt(acc, () => toDisplayOps(g.clean, acc.customer_id, media, { audiences: new Map([[g.clean.groups[0].name, who]]), open: true, ...x }))
     out.validate = await run({})
-    if (Array.isArray(out.validate)) {   // v jakém tvaru Google nahraný banner bere
-      const dims = (b) => { const [w, h] = b.name.split('-').pop().split('x').map(Number); return { pixelWidth: String(w), pixelHeight: String(h), mimeType: 'IMAGE_PNG' } }
-      out.shapes = {
-        s_adresou: await run({ adShape: (b, a) => ({ displayUrl: 'www.motogo24.cz', imageAd: { imageAsset: { asset: a } } }) }),
-        s_rozmery: await run({ adShape: (b, a) => ({ imageAd: { imageAsset: { asset: a }, ...dims(b) } }) }),
-        s_adresou_a_rozmery: await run({ adShape: (b, a) => ({ displayUrl: 'www.motogo24.cz', imageAd: { imageAsset: { asset: a }, ...dims(b) } }) }),
-        obsah_primo: await run({ adShape: (b) => ({ displayUrl: 'www.motogo24.cz', imageAd: { data: media.get(b.image), ...dims(b) } }) }),
-      }
-      if (who.length) out.without_audience = await run({ audiences: new Map() })
-    }
+    if (Array.isArray(out.validate) && who.length) out.without_audience = await run({ audiences: new Map() })
     try { await ensureAssets(acc, displayKeys(g.clean), media, true); out.assets = 'založení bannerů předem prošlo' } catch (e) { out.assets = tidy(e) }
   } catch (e) { out.error = tidy(e) }
   return out
