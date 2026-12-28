@@ -7,6 +7,7 @@ import { isMeta, metaLine, packImages, MetaDetail, GoogleMedia, GroupMedia, goog
 import { rampToday, rampNote } from './MktRamp'
 import { googleKind, googleImages, googleLine, googleDetailLabel, hasGoogleImages, GoogleDetail } from './MktBuildsGoogle'
 import { ask } from '../../lib/ask'
+import { oldSearchItems } from './mktBuildFile'
 
 // Nové kampaně (Google Ads — vyhledávání tady, Performance Max a bannery v MktBuildsGoogle.jsx; Facebook
 // a Instagram — MktBuildsMeta.jsx): návrh se nahraje ze souboru, majitel
@@ -90,7 +91,7 @@ export default function MktBuilds({ ctx }) {
     let items, images
     try { const j = JSON.parse(await file.text()); items = Array.isArray(j) ? j : j.campaigns; images = Array.isArray(j) ? null : j.images } catch { items = null }
     if (!Array.isArray(items) || !items.length) { setMsg({ bad: true, t: ERR.invalid_input }); return }
-    const old = items.filter(it => it?.platform !== 'meta_ads' && (it?.type || 'search') === 'search' && (googleMediaCount(it) === 0 || !it?.logo))   // starší soubor bez obrázků by jen přepsal návrhy něčím, co se nezaloží
+    const old = oldSearchItems(items)   // starší soubor bez obrázků by jen přepsal návrhy něčím, co se nezaloží
     if (old.length) { setMsg({ bad: true, t: `Tohle je starší soubor: ${old.length === 1 ? 'kampaň' : 'kampaně'} pro vyhledávání v něm nemá obrázky nebo logo. Nic se nenahrálo — vyberte novější soubor (v názvu má datum a „s-fotkami“).` }); return }
     const fb = items.some(it => it?.platform === 'meta_ads')
     if (fb || items.some(hasGoogleImages)) {   // nejdřív uložit obrázky z návrhu
