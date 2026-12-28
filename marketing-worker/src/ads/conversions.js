@@ -9,7 +9,7 @@ import { hasGoogleAds } from '../env.js'
 import * as google from './google.js'
 import { googleAcc } from './sync.js'
 
-export const ACTION_NAME = 'MotoGo24 – zaplacená rezervace (server)'
+export const ACTION_NAME = google.PAID_ACTION_NAME   // 'MotoGo24 – zaplacená rezervace (server)'
 const API = 'https://datamanager.googleapis.com/v1'
 const PAID = ['paid', 'partial_refund']           // stejné pojetí „zaplaceno“ jako denní čísla (mkt_day_summary)
 const MAX_ATTEMPTS = 8, MAX_AGE_DAYS = 88, STUCK_DAYS = 3

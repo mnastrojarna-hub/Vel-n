@@ -89,6 +89,11 @@ export async function adsApply(job, settings) {
       if (cov && !cov.ok && cov.groups) why = `bez obrázku je ${cov.missing} z ${cov.groups} sestav`
       if (!cov?.ok) { await done('failed', { stage: 'images', reasons: [why] }); throw new UserError('Kampaň zůstala pozastavená: nemá u reklam obrázek, nebo se to nepodařilo ověřit. Reklama bez obrázku se nespouští — důvod je u návrhu ve Velínu.') }
     }
+    if (p.platform === 'google_ads' && p.action === 'enable_campaign' && c.channel === 'performance_max' && ads.conversions?.enabled !== true) {
+      // Performance Max se učí jen ze zaplacených rezervací — bez jejich hlášení Googlu by utrácel naslepo
+      await done('failed', { stage: 'conversions', reasons: ['Performance Max se učí ze zaplacených rezervací. Nejdřív zapněte Marketing → Měření → „Zaplacené rezervace do Google Ads“.'] })
+      throw new UserError('Kampaň zůstala pozastavená: Performance Max se učí ze zaplacených rezervací a jejich hlášení Googlu je vypnuté (Marketing → Měření).')
+    }
     if (p.platform === 'google_ads' && p.action === 'enable_campaign') {
       // žádná kampaň se nespustí, dokud není v celém účtu vyloučená vlastní značka (platí i pro Performance Max)
       try { await ensureAndRecord(googleAcc(ads), p.account_id, p.id) } catch (e) {

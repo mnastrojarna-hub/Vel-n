@@ -195,6 +195,8 @@ export async function imageCover(acc, campaignId) {
   return cover((await gaql(acc, `SELECT customer_asset.asset FROM customer_asset WHERE customer_asset.${on} AND customer_asset.status = 'ENABLED'`)).length ? 0 : missing)
 }
 export const mutateAll = (acc, mutateOperations, validateOnly) => call(acc, 'googleAds:mutate', { validateOnly, partialFailure: false, mutateOperations })
+/** Zápis do jedné služby (např. „assets“, „customAudiences“) — pro to, co společný zápis neumí. */
+export const mutate = (acc, service, operations, validateOnly = false) => call(acc, `${service}:mutate`, { validateOnly, operations })
 const GEO_FIELDS = 'geo_target_constant.id, geo_target_constant.name, geo_target_constant.country_code, geo_target_constant.target_type, geo_target_constant.status'
 export const geoConstants = (acc, ids) => gaql(acc, `SELECT ${GEO_FIELDS} FROM geo_target_constant WHERE geo_target_constant.id IN (${ids.map(Number).filter(Number.isInteger).join(', ')})`)
 export const czRegions = (acc) => gaql(acc, `SELECT ${GEO_FIELDS} FROM geo_target_constant WHERE geo_target_constant.country_code = 'CZ' AND geo_target_constant.target_type = 'Region' AND geo_target_constant.status = 'ENABLED'`)
@@ -207,10 +209,13 @@ export async function findUploadAction(acc, name) {
   const live = rows.find((r) => r.conversionAction?.status !== 'REMOVED' && r.conversionAction?.type === 'UPLOAD_CLICKS')
   return live ? String(live.conversionAction.id) : null
 }
-/** Založí ji jako VEDLEJŠÍ (nabídky neřídí, dokud ji majitel v Google Ads neoznačí jako hlavní). validateOnly = jen zkouška. */
+/** Tělo akce „zaplacená rezervace“: VEDLEJŠÍ (nabídky neřídí, dokud ji kampaň nedostane jako svůj cíl nebo ji majitel neoznačí jako hlavní). */
+export const PAID_ACTION_NAME = 'MotoGo24 – zaplacená rezervace (server)'
+export const uploadActionBody = (name) => ({ name: actionName(name), type: 'UPLOAD_CLICKS', category: 'PURCHASE',
+  status: 'ENABLED', primaryForGoal: false, countingType: 'MANY_PER_CLICK', clickThroughLookbackWindowDays: '90',
+  valueSettings: { defaultValue: 0, defaultCurrencyCode: 'CZK', alwaysUseDefaultValue: false } })
+/** Založí ji. validateOnly = jen zkouška. */
 export async function createUploadAction(acc, name, validateOnly = false) {
-  const d = await call(acc, 'conversionActions:mutate', { validateOnly, operations: [{ create: { name: actionName(name), type: 'UPLOAD_CLICKS', category: 'PURCHASE',
-    status: 'ENABLED', primaryForGoal: false, countingType: 'MANY_PER_CLICK', clickThroughLookbackWindowDays: '90',
-    valueSettings: { defaultValue: 0, defaultCurrencyCode: 'CZK', alwaysUseDefaultValue: false } } }] })
+  const d = await call(acc, 'conversionActions:mutate', { validateOnly, operations: [{ create: uploadActionBody(name) }] })
   return validateOnly ? null : String(d.results?.[0]?.resourceName || '').split('/').pop()
 }
