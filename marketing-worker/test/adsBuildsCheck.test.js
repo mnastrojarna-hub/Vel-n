@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { tally, builtIds, googleState, kindOf } from '../src/ads/buildsCheck.js'
+import { tally, builtIds, googleState, kindOf, blurReason, whyFailed } from '../src/ads/buildsCheck.js'
 
 const rows = [
   { platform: 'google_ads', status: 'built', campaign_id: '111', spec: { type: 'search' } },
@@ -32,4 +32,15 @@ test('stav podle Googlu: existují a jsou pozastavené', () => {
   const g = [{ campaign: { id: '111', status: 'PAUSED' } }, { campaign: { id: '222', status: 'PAUSED' } }, { campaign: { id: '333', status: 'ENABLED' } }]
   assert.deepEqual(googleState(['111', '222', '333', '444'], g), { vede_velin: 4, nasel_google: 3, pozastavenych: 2, zapnutych: 1, jiny_stav: 0 })
   assert.deepEqual(googleState([], []), { vede_velin: 0, nasel_google: 0, pozastavenych: 0, zapnutych: 0, jiny_stav: 0 })
+})
+
+test('důvod selhání v protokolu: bez názvů, bez částek a čísel účtů, kód chyby zůstane', () => {
+  const t = blurReason('podklad reklamy „duvody-ducati“: Aplikace je v režimu vývoje (kód 100/1885183), účet 123456789012345, rozpočet 640 Kč')
+  assert.equal(t, 'podklad reklamy …: Aplikace je v režimu vývoje (kód 100/1885183), účet N, rozpočet N Kč')
+  const w = whyFailed([
+    { platform: 'meta_ads', status: 'failed', spec: {}, result: { reasons: ['podklad „a“: chyba (kód 100)'] } },
+    { platform: 'meta_ads', status: 'failed', spec: {}, result: { reasons: ['podklad „b“: chyba (kód 100)'] } },
+    { platform: 'google_ads', status: 'built', spec: {}, result: { reasons: ['nic'] } },
+  ])
+  assert.deepEqual(w, ['2× Facebook a Instagram: podklad …: chyba (kód 100)'])
 })

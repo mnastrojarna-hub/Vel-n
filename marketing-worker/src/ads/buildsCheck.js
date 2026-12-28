@@ -21,6 +21,19 @@ export function tally(rows) {
   return Object.entries(n).map(([k, v]) => `${k}: ${v}`).sort()
 }
 
+/** Důvod selhání pro protokol běhu: bez názvů (text v uvozovkách) a bez čísel — zůstane jen obecný kód chyby. */
+export const blurReason = (t) => String(t || '').replace(/„[^“]*“|"[^"]*"|'[^']*'/g, '…')
+  .replace(/(kód )?\d+(\/\d+)?/g, (m, code) => (code ? m : m.replace(/\d+/g, 'N'))).slice(0, 260)
+/** Nejčastější důvody selhání návrhů (čistá funkce) — „počet× typ: důvod“. */
+export function whyFailed(rows) {
+  const why = {}
+  for (const r of rows || []) {
+    if (r.status !== 'failed') continue
+    for (const x of (Array.isArray(r.result?.reasons) ? r.result.reasons : []).slice(0, 20)) { const k = `${kindOf(r)}: ${blurReason(x)}`; why[k] = (why[k] || 0) + 1 }
+  }
+  return Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${v}× ${k}`)
+}
+
 /** Čísla kampaní Google Ads, které Velín vede jako založené — podle typu (čistá funkce). */
 export function builtIds(rows) {
   const out = { all: [], search: [], pmax: [], display: [] }
@@ -44,6 +57,8 @@ export async function buildsCheck(settings) {
   const out = {}
   const rows = must(await sb.from('mkt_ad_builds').select('platform, status, spec, result, campaign_id').neq('status', 'rejected').limit(300), 'návrhy kampaní')
   out.velin = tally(rows)
+  const why = whyFailed(rows)
+  if (why.length) out.proc_se_nepovedlo = why
   const ids = builtIds(rows)
   if (ids.all.length) {
     try {
