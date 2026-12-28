@@ -6,6 +6,7 @@ import { Fold } from './mktFold'
 import { isMeta, metaLine, packImages, MetaDetail, GoogleMedia, GroupMedia, googleMediaCount } from './MktBuildsMeta'
 import { rampToday, rampNote } from './MktRamp'
 import { googleKind, googleImages, googleLine, googleDetailLabel, hasGoogleImages, GoogleDetail } from './MktBuildsGoogle'
+import { ask } from '../../lib/ask'
 
 // Nové kampaně (Google Ads — vyhledávání tady, Performance Max a bannery v MktBuildsGoogle.jsx; Facebook
 // a Instagram — MktBuildsMeta.jsx): návrh se nahraje ze souboru, majitel
@@ -102,9 +103,9 @@ export default function MktBuilds({ ctx }) {
     }
     run(() => importBuilds(items), d => `Nahráno: nových ${d.added}, přepsaných ${d.updated}${d.skipped ? `, beze změny ${d.skipped} (už schválené nebo založené)` : ''}.`)
   }
-  const create = (b) => window.confirm(`Založit kampaň „${b.name}“ (${where(b)})?\n\nZaloží se POZASTAVENÁ — nic neutrácí, dokud ji nespustíte. Před zápisem se návrh ještě jednou zkontroluje.`)
+  const create = async (b) => (await ask(`Založit kampaň „${b.name}“ (${where(b)})?\n\nZaloží se POZASTAVENÁ — nic neutrácí, dokud ji nespustíte. Před zápisem se návrh ještě jednou zkontroluje.`))
     && run(() => decideBuild(b.id, 'approve'), () => 'Zakládá se — za pár minut obnovte stránku.', true)
-  const launch = (b) => window.confirm(`SPUSTIT kampaň „${b.name}“?\n\nZačne utrácet až ${czk(rampToday(ads, b))} denně${rampToday(ads, b) < Number(b.spec?.daily_budget_czk) ? ` (postupný náběh; plný plán je ${czk(b.spec?.daily_budget_czk)} denně)` : ''}. Před spuštěním se zkontrolují stropy útraty.`)
+  const launch = async (b) => (await ask(`SPUSTIT kampaň „${b.name}“?\n\nZačne utrácet až ${czk(rampToday(ads, b))} denně${rampToday(ads, b) < Number(b.spec?.daily_budget_czk) ? ` (postupný náběh; plný plán je ${czk(b.spec?.daily_budget_czk)} denně)` : ''}. Před spuštěním se zkontrolují stropy útraty.`, { title: 'Spustit kampaň' }))
     && run(() => launchBuild(b.id), d => (d?.already ? 'Spuštění už je zadané.' : 'Spouští se — průběh uvidíte níže v návrzích změn.'), true)
 
   const waiting = rows.filter(b => b.status === 'draft').length, built = rows.filter(b => b.status === 'built').length
@@ -133,7 +134,7 @@ export default function MktBuilds({ ctx }) {
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 {boss && ['draft', 'failed'].includes(b.status) && <Button small green disabled={busy || !writes(b)} onClick={() => create(b)}>{b.status === 'failed' ? 'Zkusit znovu' : 'Založit pozastavenou'}</Button>}
-                {boss && ['draft', 'failed'].includes(b.status) && <Button small disabled={busy} onClick={() => window.confirm(`Zahodit návrh „${b.name}“?`) && run(() => decideBuild(b.id, 'reject'), () => 'Návrh zahozen.')}>Zahodit</Button>}
+                {boss && ['draft', 'failed'].includes(b.status) && <Button small disabled={busy} onClick={async () => (await ask(`Zahodit návrh „${b.name}“?`, { danger: true })) && run(() => decideBuild(b.id, 'reject'), () => 'Návrh zahozen.')}>Zahodit</Button>}
                 {boss && b.status === 'built' && <Button small green disabled={busy || !writes(b)} onClick={() => launch(b)}>Spustit kampaň</Button>}
                 <Pill s={st} />
               </div>

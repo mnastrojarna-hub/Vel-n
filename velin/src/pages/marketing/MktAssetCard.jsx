@@ -3,6 +3,7 @@ import Button from '../../components/ui/Button'
 import { saveAsset, uploadAssetImage, enqueue, kickWorker, fileUrl } from './mktApi'
 import { L, Notice, inputCls, inputStyle, errText } from './mktUi'
 import MktVoicePicker from './MktVoicePicker'
+import { ask } from '../../lib/ask'
 
 // Karta postavy / rekvizity / místa: obrázky (první = hlavní vzor pro video), popis podoby a hlas.
 const KIND = { character: 'postava', prop: 'rekvizita', location: 'místo', style: 'styl' }
@@ -82,8 +83,8 @@ export default function MktAssetCard({ asset: a, onSaved }) {
     if (ok) { setPick(false); makeSample(`Hlas „${o.name}“ je nastavený. `) }
   }
   const setPrimary = (n) => save({ images: imgs.map((i, k) => ({ ...(typeof i === 'string' ? { path: i } : i), primary: k === n })) })
-  const remove = (n) => {
-    if (!window.confirm('Odebrat obrázek z karty?')) return
+  const remove = async (n) => {
+    if (!(await ask('Odebrat obrázek z karty?'))) return
     const left = imgs.filter((_, k) => k !== n).map(i => (typeof i === 'string' ? { path: i } : { ...i }))
     if (left.length && !left.some(i => i.primary)) left[0].primary = true
     save({ images: left })

@@ -3,6 +3,7 @@ import Button from '../../components/ui/Button'
 import { decideProposal, rollbackProposal, kickWorker } from './mktApi'
 import { Pill, Notice, Muted, PLATFORMS, PROPOSAL_STATUS, errText, czk, dt } from './mktUi'
 import { Fold } from './mktFold'
+import { ask } from '../../lib/ask'
 
 // Návrhy změn kampaní: čekající k rozhodnutí nahoře, pod nimi historie s možností vrátit provedenou změnu.
 const ACTION = { set_budget: 'Změnit denní rozpočet', pause_campaign: 'Pozastavit kampaň', enable_campaign: 'Zapnout kampaň', add_negative: 'Vyloučit hledaný výraz', note: 'Doporučení' }
@@ -31,8 +32,8 @@ export default function MktProposals({ rows, ads, onChanged }) {
     if (r.data?.queued !== false) kickWorker()
     setMsg({ t: ok(r.data) }); onChanged()
   }
-  const approve = (p) => {
-    if (writes && p.action !== 'note' && !window.confirm(`Provést v ${PLATFORMS[p.platform]}: ${ACTION[p.action]} ${what(p)} — ${p.target?.campaign_name || ''}?`)) return
+  const approve = async (p) => {
+    if (writes && p.action !== 'note' && !(await ask(`Provést v ${PLATFORMS[p.platform]}: ${ACTION[p.action]} ${what(p)} — ${p.target?.campaign_name || ''}?`))) return
     run(p, () => decideProposal(p.id, 'approve'), d => (d?.queued ? 'Schváleno — změna se provádí, před zápisem se ještě jednou zkontroluje.' : p.action === 'note' ? 'Vzato na vědomí.' : 'Schváleno. Zápis je vypnutý, v reklamním systému se nic nezměnilo.'))
   }
 
@@ -55,7 +56,7 @@ export default function MktProposals({ rows, ads, onChanged }) {
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            {p.status === 'applied' && writes && <Button small disabled={!!busy} onClick={() => window.confirm('Vrátit kampaň do stavu před touto změnou?') && run(p, () => rollbackProposal(p.id), () => 'Vrací se do původního stavu.')}>Vrátit zpět</Button>}
+            {p.status === 'applied' && writes && <Button small disabled={!!busy} onClick={async () => (await ask('Vrátit kampaň do stavu před touto změnou?')) && run(p, () => rollbackProposal(p.id), () => 'Vrací se do původního stavu.')}>Vrátit zpět</Button>}
             <Pill s={PROPOSAL_STATUS[p.status] || PROPOSAL_STATUS.proposed} />
           </div>
         )}

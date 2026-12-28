@@ -5,6 +5,7 @@ import { getEpisode, reviewEpisode, retryEpisode, writeEpisode, kickWorker, file
 import { Spinner, Pill, Notice, H, Muted, Dictate, LengthSelect, EP_STATUS, errText, czk, dt } from './mktUi'
 import MktShots from './MktShots'
 import MktSchedule from './MktSchedule'
+import { ask } from '../../lib/ask'
 
 // Detail dílu. Podle stavu: nápad → napsat scénář; scénář → schválit / vrátit s komentářem; obrázky scén →
 // schválit / vrátit jen vybrané (každý s vlastním komentářem) / vrátit celý scénář; video → přehrát, schválit,
@@ -52,23 +53,23 @@ export default function MktEpisode({ id, ctx, onClose }) {
     if (kick) kickWorker()
     load()
   }
-  const approve = () => {
-    if (shotNotes.length && !window.confirm('U některých záběrů máte napsaný komentář. Schválit i tak? Komentáře se neuplatní.')) return
+  const approve = async () => {
+    if (shotNotes.length && !(await ask('U některých záběrů máte napsaný komentář. Schválit i tak? Komentáře se neuplatní.'))) return
     act(() => reviewEpisode(id, stage, 'approve', comment.trim()), TEXT[stage].done, stage !== 'video')
   }
   // what = co se má předělat: 'script' | 'images' | 'video' (od obrázků jde vrátit scénář, od videa obrázky)
-  function redo(what) {
+  async function redo(what) {
     const picked = what === 'script' ? [] : shotNotes
     if (!comment.trim() && !picked.length) { setMsg({ bad: true, t: what === 'script' ? 'Napište dole (nebo nadiktujte), co se má změnit.' : 'Napište komentář k záběru, který se má změnit, nebo dole ke všem.' }); return }
-    if (what === 'video' && !picked.length && !window.confirm('Přetočit CELÉ video? Každý záběr se zaplatí znovu. Když vadí jen některé záběry, napište komentář přímo k nim.')) return
-    if (what === 'images' && !picked.length && !window.confirm('Překreslit VŠECHNY obrázky? Když vadí jen některé, napište komentář přímo k nim.')) return
-    if (what === 'script' && stage === 'images' && !window.confirm('Přepsat celý scénář? Obrázky se pak nakreslí znovu.')) return
+    if (what === 'video' && !picked.length && !(await ask('Přetočit CELÉ video? Každý záběr se zaplatí znovu. Když vadí jen některé záběry, napište komentář přímo k nim.'))) return
+    if (what === 'images' && !picked.length && !(await ask('Překreslit VŠECHNY obrázky? Když vadí jen některé, napište komentář přímo k nim.'))) return
+    if (what === 'script' && stage === 'images' && !(await ask('Přepsat celý scénář? Obrázky se pak nakreslí znovu.'))) return
     act(() => reviewEpisode(id, what, 'redo', comment.trim(), picked),
       what === 'script' ? 'Vráceno — scenárista scénář přepisuje.'
         : what === 'images' ? 'Překreslují se obrázky — až budou, čekají na schválení.'
           : picked.length ? `Přetáčí se vybrané záběry (${picked.length}).` : 'Přetáčí se celé video.')
   }
-  const reject = () => { if (window.confirm('Opravdu díl zahodit?')) act(() => reviewEpisode(id, stage || 'script', 'reject', comment.trim()), 'Díl je zahozený.', false) }
+  const reject = async () => { if (await ask('Opravdu díl zahodit?', { danger: true })) act(() => reviewEpisode(id, stage || 'script', 'reject', comment.trim()), 'Díl je zahozený.', false) }
 
   return (
     <Modal open onClose={onClose} wide title={e ? `${e.number ? `Díl ${e.number} — ` : ''}${e.title || 'bez názvu'}` : 'Díl'}>

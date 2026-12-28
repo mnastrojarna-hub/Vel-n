@@ -3,6 +3,7 @@ import Button from '../../components/ui/Button'
 import { listMetaClicks, metaPixelCheck, gdprMentionsMeta, saveSetting } from './mktApi'
 import { Notice, Muted, Toggle, errText, num } from './mktUi'
 import { Fold } from './mktFold'
+import { ask } from '../../lib/ask'
 
 // Hlášení zaplacených rezervací Facebooku (marketing-worker/src/ads/metaConversions.js → edge mkt-admin, akce meta_conv).
 // Karta se ukáže, až tabulka mkt_ad_clicks zná kliky z Facebooku; zapíná jen majitel (ads.meta_conversions.enabled),
@@ -26,7 +27,7 @@ export default function MktMetaConversions({ ctx }) {
   const parts = Object.entries(LABEL).filter(([k]) => counts[k]).map(([k, l]) => `${l}: ${num(counts[k])}`)
 
   async function toggle(v) {
-    if (busy || (v && !window.confirm(ASK))) return
+    if (busy || (v && !(await ask(ASK)))) return
     setBusy(true); setMsg(null)
     const r = await saveSetting('ads', { ...ads, meta_conversions: { ...ads.meta_conversions, enabled: v } })
     setBusy(false)

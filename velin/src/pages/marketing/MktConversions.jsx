@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { listAdClicks, saveSetting } from './mktApi'
 import { Notice, Muted, Toggle, errText, num } from './mktUi'
 import { Fold } from './mktFold'
+import { ask } from '../../lib/ask'
 
 // Hlášení zaplacených rezervací do Google Ads (marketing-worker/src/ads/conversions.js). Karta se ukáže, až existuje
 // tabulka mkt_ad_clicks; zapíná jen majitel (nastavení ads.conversions.enabled), výchozí stav je vypnuto.
@@ -24,7 +25,7 @@ export default function MktConversions({ ctx }) {
   const parts = Object.entries(LABEL).filter(([k]) => counts[k]).map(([k, l]) => `${l}: ${num(counts[k])}`)
 
   async function toggle(v) {
-    if (busy || (v && !window.confirm(ASK))) return
+    if (busy || (v && !(await ask(ASK)))) return
     setBusy(true); setMsg(null)
     const r = await saveSetting('ads', { ...ads, conversions: { ...ads.conversions, enabled: v } })
     setBusy(false)

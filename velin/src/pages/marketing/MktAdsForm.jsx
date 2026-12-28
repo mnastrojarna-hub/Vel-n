@@ -5,6 +5,7 @@ import { Notice, L, Muted, Toggle, inputCls, inputStyle, errText, czk, isoDay } 
 import { Fold } from './mktFold'
 import { ModelSelect } from './MktStudioForm'
 import { RampFields, rampRows, rampOnOf, rampValue } from './MktRamp'
+import { ask } from '../../lib/ask'
 
 // Správce kampaní: režim, povolení zápisu, stropy, dny běhu a připojené platformy. Mění jen majitel (superadmin).
 const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
@@ -50,8 +51,8 @@ export default function MktAdsForm({ ctx }) {
     if (mCap != null && (!Number.isFinite(mCap) || mCap < 0 || mCap > 10000000)) { setMsg({ bad: true, t: 'Facebook a Instagram — měsíční strop: zadejte číslo 0–10000000 (nebo nechte prázdné).' }); return }
     const rv = rampValue(f.ramp, f.ramp_on)
     if (rv.error) { setMsg({ bad: true, t: rv.error }); return }
-    if (f.m_on && !a.meta_ads?.enabled && !window.confirm('Zapojit Facebook a Instagram do správce kampaní? Kampaně se začnou pravidelně vyhodnocovat stejně jako Google Ads a vzniknou návrhy změn rozpočtů. Do Facebooku se zapíše jen to, co schválíte (nebo co dovoluje zvolený režim), vždy v mezích stropů.')) return
-    if (f.write_enabled && !a.write_enabled && !window.confirm('Povolit zápis do reklamních systémů? Schválené návrhy se od této chvíle opravdu provedou (v mezích stropů). První změnu udělejte malou a zkontrolujte ji přímo v Google Ads / Skliku.')) return
+    if (f.m_on && !a.meta_ads?.enabled && !(await ask('Zapojit Facebook a Instagram do správce kampaní? Kampaně se začnou pravidelně vyhodnocovat stejně jako Google Ads a vzniknou návrhy změn rozpočtů. Do Facebooku se zapíše jen to, co schválíte (nebo co dovoluje zvolený režim), vždy v mezích stropů.'))) return
+    if (f.write_enabled && !a.write_enabled && !(await ask('Povolit zápis do reklamních systémů? Schválené návrhy se od této chvíle opravdu provedou (v mezích stropů). První změnu udělejte malou a zkontrolujte ji přímo v Google Ads / Skliku.'))) return
     setBusy(true); setMsg(null)
     const r = await saveSetting('ads', { ...a, ...n, run_hour: Math.round(n.run_hour), mode: f.mode, write_enabled: f.write_enabled, auto_tier: f.auto_tier, model: f.model, run_days: [...f.run_days].sort(), run_from: f.run_from || '', ...(perDay ? { run_hours } : {}), ...(rv.value.steps.length || a.ramp ? { ramp: rv.value } : {}),
       google_ads: { ...a.google_ads, enabled: f.g_on, customer_id: digits(f.g_id), login_customer_id: digits(f.g_login) }, sklik: { ...a.sklik, enabled: f.s_on }, meta_ads: { ...a.meta_ads, sync: f.m_sync, enabled: f.m_on, ...(mCap != null ? { monthly_cap_czk: mCap } : {}) } })

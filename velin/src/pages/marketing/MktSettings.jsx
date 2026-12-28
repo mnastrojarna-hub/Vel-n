@@ -7,6 +7,7 @@ import { Fold, Group } from './mktFold'
 import MktStudioForm from './MktStudioForm'
 import MktAdsForm from './MktAdsForm'
 import MktGoogleAdsLogin from './MktGoogleAdsLogin'
+import { ask } from '../../lib/ask'
 
 // Nastavení: hlavní vypínač, seznam přístupů (jen jestli jsou uložené — hodnoty se do Velínu nikdy nedostanou),
 // výroba videí, správce kampaní a poslední práce pracovníka.
@@ -57,8 +58,8 @@ export default function MktSettings({ ctx }) {
     const r = await fn(); setBusy(false)
     setMsg(r.ok ? { t: ok(r.data) } : { bad: true, t: errText(r) }); refresh()
   }
-  const toggleMaster = (v) => {
-    if (v && !window.confirm('Zapnout Marketing? Začne se denně počítat měření a podle nastavení i vyhodnocovat kampaně. Videa se vyrábějí jen z dílů, které zadáte, a zveřejní se jen to, co schválíte a naplánujete.')) return
+  const toggleMaster = async (v) => {
+    if (v && !(await ask('Zapnout Marketing? Začne se denně počítat měření a podle nastavení i vyhodnocovat kampaně. Videa se vyrábějí jen z dílů, které zadáte, a zveřejní se jen to, co schválíte a naplánujete.'))) return
     run(async () => { const r = await saveSetting('master', { ...ctx.settings.master, enabled: v }); if (r.ok) await ctx.reloadSettings(); return r }, () => (v ? 'Marketing je zapnutý.' : 'Marketing je vypnutý — nic se samo neděje.'))
   }
 

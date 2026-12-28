@@ -3,6 +3,7 @@ import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import { listPosts, publishNow, fileUrl } from './mktApi'
 import { Spinner, Pill, Notice, H, Muted, NETWORKS, POST_STATUS, errText, num, dt } from './mktUi'
+import { ask } from '../../lib/ask'
 
 // Příspěvky na všech sítích: co je naplánované, co vyšlo (s posledními čísly) a co se nepovedlo.
 const FILTERS = [['Vše', null], ['Naplánované', ['scheduled', 'publishing']], ['Zveřejněné', ['published']], ['Chyby', ['failed']]]
@@ -25,10 +26,10 @@ export default function MktPosts({ ctx }) {
   const list = rows.filter(p => !FILTERS[f][1] || FILTERS[f][1].includes(p.status))
 
   async function now(p) {
-    const ask = p.status === 'failed'
+    const question = p.status === 'failed'
       ? `Zkusit znovu na ${NETWORKS[p.network]}? Nejdřív se podívejte přímo na síť, jestli tam video přece jen není — jinak by tam bylo dvakrát.`
       : `Zveřejnit hned na ${NETWORKS[p.network]}?`
-    if (!window.confirm(ask)) return
+    if (!(await ask(question))) return
     setBusy(p.id); setMsg(null)
     const r = await publishNow(p.id)
     setBusy(null); setAgain(x => x + 1)

@@ -3,6 +3,7 @@ import Button from '../../components/ui/Button'
 import { listRules, addRule, setRuleActive, deleteRule } from './mktApi'
 import { Notice, Muted, Toggle, Dictate, errText } from './mktUi'
 import { Fold, plural } from './mktFold'
+import { ask } from '../../lib/ask'
 
 // Trvalá pravidla pro správce kampaní (např. „značkovou kampaň nikdy nepozastavovat“) — dostane je při každém vyhodnocení.
 export default function MktRules() {
@@ -19,7 +20,7 @@ export default function MktRules() {
       {(rows || []).map(r => (
         <div key={r.id} className="flex items-center justify-between gap-3 py-2" style={{ borderBottom: '1px solid #eef5f1' }}>
           <Toggle label={r.body} checked={r.active} onChange={v => run(() => setRuleActive(r.id, v))} />
-          <button title="Smazat" onClick={() => window.confirm('Smazat pravidlo?') && run(() => deleteRule(r.id))} className="cursor-pointer" style={{ background: 'none', border: 'none', color: '#b91c1c' }}>✕</button>
+          <button title="Smazat" onClick={async () => (await ask('Smazat pravidlo?', { danger: true })) && run(() => deleteRule(r.id))} className="cursor-pointer" style={{ background: 'none', border: 'none', color: '#b91c1c' }}>✕</button>
         </div>
       ))}
       <div className="mt-3"><Dictate rows={2} value={text} onChange={setText} placeholder="Např. Kampaň na značku nikdy nepozastavovat." /></div>

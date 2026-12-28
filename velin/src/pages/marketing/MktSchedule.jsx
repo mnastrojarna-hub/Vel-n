@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Button from '../../components/ui/Button'
 import { saveEpisodeText, scheduleEpisode, unscheduleEpisode, publishNow } from './mktApi'
 import { H, L, Pill, Notice, Muted, Toggle, inputCls, inputStyle, NETWORKS, POST_STATUS, errText, dt, localInput } from './mktUi'
+import { ask } from '../../lib/ask'
 
 // Texty k příspěvkům a naplánování zveřejnění na jednotlivé sítě. Čas se zadává v místním čase.
 const tomorrow18 = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(18, 0, 0, 0); return localInput(d) }
@@ -72,7 +73,7 @@ export default function MktSchedule({ episode: e, posts, ctx, onChanged }) {
             {p.error && <div className="text-xs" style={{ color: '#b91c1c' }}>{p.error}</div>}
           </div>
           <div className="flex items-center gap-2">
-            {p.status === 'scheduled' && <Button small disabled={busy || !ctx.masterOn} onClick={() => window.confirm(`Zveřejnit hned na ${NETWORKS[p.network]}?`) && run(() => publishNow(p.id), 'Zveřejňuje se — může to trvat pár minut.')}>Zveřejnit hned</Button>}
+            {p.status === 'scheduled' && <Button small disabled={busy || !ctx.masterOn} onClick={async () => (await ask(`Zveřejnit hned na ${NETWORKS[p.network]}?`)) && run(() => publishNow(p.id), 'Zveřejňuje se — může to trvat pár minut.')}>Zveřejnit hned</Button>}
             <Pill s={POST_STATUS[p.status] || POST_STATUS.scheduled} />
           </div>
         </div>
