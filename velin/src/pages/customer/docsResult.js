@@ -20,7 +20,9 @@ function relevant(bookings) {
   const adult = open.filter(needsDocs)
   return adult.length ? adult : [open[0] || null]
 }
-const worst = (list) => list.find(v => !v.allOk) || list[0]
+// Nejhorší = nejde vydat a chybí nejvíc (ať je vidět celý seznam); když je vše v pořádku, přednost má motorka před výbavou
+const worst = (list) => list.filter(v => !v.allOk).sort((a, b) => (b.missing?.length || 0) - (a.missing?.length || 0))[0]
+  || list.find(v => !v.gearOnly) || list[0]
 
 /** Výsledek zákazníka do seznamu: nejhorší přes jeho otevřené rezervace. */
 export const customerVerdict = (docs, profile, bookings) => worst(relevant(bookings).map(b => docsVerdict(docs, profile, b)))
@@ -31,6 +33,9 @@ export async function customerGateVerdict(docs, profile, bookings) {
     ({ booking, vs: forKind(await bookingDocsVerdict(docs, profile, booking), booking) })))
   return { vs: worst(list.map(x => x.vs)), list }
 }
+
+/** Žádná otevřená rezervace nepotřebuje řidičák (jen výbava / dětské motorky). */
+export const noLicenseNeeded = (bookings) => (bookings || []).length > 0 && bookings.every(b => isGearBooking(b) || isChildMotoRow(b.motorcycles))
 
 /** Zkrácené důvody do štítku: „Chybí OP (líc a rub) nebo pas“ → „OP/pas“. */
 export const shortMissing = (vs) => (vs?.missing || []).map(m => String(m)

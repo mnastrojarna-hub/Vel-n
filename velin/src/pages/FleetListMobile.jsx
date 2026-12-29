@@ -2,6 +2,7 @@ import { useState } from 'react'
 import SearchInput from '../components/ui/SearchInput'
 import StatusBadge from '../components/ui/StatusBadge'
 import { DUE_STATE, dueText } from '../lib/serviceBook'
+import { pct, kmText, dateText } from '../lib/format'
 
 // Mobilní (≤ 1023 px) rozvržení seznamu Flotily: hledání + skládací panel filtrů
 // a karty motorek místo 12sloupcové tabulky. Desktop tyto komponenty nepoužívá.
@@ -87,7 +88,7 @@ export function FleetMobileFilters({ filters, update, onReset, branches, categor
           <button type="button" onClick={onReset}
             className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer w-full"
             style={{ minHeight: 44, marginTop: 14, background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}>
-            Reset
+            Zrušit filtry
           </button>
         </div>
       )}
@@ -108,7 +109,7 @@ export function FleetMobileFilters({ filters, update, onReset, branches, categor
   )
 }
 
-function priceLabel(m) {
+export function priceLabel(m) {
   const days = [m.price_mon, m.price_tue, m.price_wed, m.price_thu, m.price_fri, m.price_sat, m.price_sun].map(Number).filter(v => v > 0)
   if (!days.length) return '—'
   const min = Math.min(...days), max = Math.max(...days)
@@ -131,6 +132,17 @@ function Info({ label, children }) {
   )
 }
 
+/** Vytížení za posledních 90 dní (lib/metrics.js); `util` = null, dokud se počítá, `false` = nepovedlo se. */
+export function UtilCell({ util, id }) {
+  if (!util) return <span style={{ color: '#9ca3af' }}>{util === false ? '?' : '…'}</span>
+  const u = util[id]
+  return (
+    <span className="whitespace-nowrap" title={u ? `Půjčená ${u.rentedDays} z ${u.availableDays} dní, kdy půjčená být mohla` : 'Bez dat'}>
+      <b>{pct(u?.ratio)}</b>{u?.availableDays > 0 && <span className="text-xs" style={{ color: '#6b7280' }}> {u.rentedDays}/{u.availableDays} d</span>}
+    </span>
+  )
+}
+
 /** Nejbližší servis motorky podle km: „za 1 200 km“ + úkon (řádek get_service_due). */
 export function NextService({ due }) {
   if (!due) return <span style={{ color: '#9ca3af' }}>—</span>
@@ -142,7 +154,7 @@ export function NextService({ due }) {
   )
 }
 
-export function FleetMobileCards({ motos, nextService = {}, selected, setSelected, missingAssetDocs, catLabels, onOpen, onAction }) {
+export function FleetMobileCards({ motos, util, nextService, selected, setSelected, missingAssetDocs, catLabels, onOpen, onAction }) {
   const allOn = motos.length > 0 && motos.every(m => selected.has(m.id))
   const toggleAll = on => {
     const next = new Map(selected)
@@ -196,11 +208,12 @@ export function FleetMobileCards({ motos, nextService = {}, selected, setSelecte
               <div className="grid grid-cols-2" style={{ gap: '8px 12px', marginTop: 10 }}>
                 <Info label="Pobočka">{m.branches?.name || '—'}</Info>
                 <Info label="Cena/den">{priceLabel(m)}</Info>
-                <Info label="Km">{m.mileage != null ? `${m.mileage.toLocaleString('cs-CZ')}${m.tracking_unit === 'mh' ? ' MH' : ''}` : '—'}</Info>
-                <Info label="Pořízeno">{m.acquired_at ? new Date(m.acquired_at).toLocaleDateString('cs-CZ') : '—'}</Info>
-                <Info label="Další servis"><NextService due={nextService[m.id]} /></Info>
+                <Info label="Nájezd">{kmText(m.mileage, m.tracking_unit)}</Info>
+                <Info label="Vytížení (90 dní)"><UtilCell util={util} id={m.id} /></Info>
+                <Info label="Pořízeno">{dateText(m.acquired_at)}</Info>
+                <Info label="Další servis"><NextService due={nextService?.[m.id]} /></Info>
                 <button type="button" onClick={e => { e.stopPropagation(); onAction(m) }}
-                  className="rounded-btn text-sm font-extrabold uppercase cursor-pointer w-full self-end"
+                  className="col-span-2 rounded-btn text-sm font-extrabold uppercase cursor-pointer w-full self-end"
                   style={{ minHeight: 40, background: '#dbeafe', color: '#2563eb', border: 'none' }}>
                   Správa
                 </button>

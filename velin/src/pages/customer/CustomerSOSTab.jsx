@@ -6,6 +6,8 @@ import Card from '../../components/ui/Card'
 import Badge from '../../components/ui/Badge'
 import SearchInput from '../../components/ui/SearchInput'
 import SOSTimeline from '../sos/SOSTimeline'
+import { Loading, LoadError } from '../../components/ui/States'
+import { dateText, dateTimeText, plural } from '../../lib/format'
 import { safeHttpUrl } from '../../lib/htmlEscape'
 
 const STATUS_OPTIONS = [
@@ -21,6 +23,7 @@ export default function CustomerSOSTab({ userId }) {
   const navigate = useNavigate()
   const [incidents, setIncidents] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [expanded, setExpanded] = useState(null)
   const [messages, setMessages] = useState({})
 
@@ -32,7 +35,7 @@ export default function CustomerSOSTab({ userId }) {
   useEffect(() => { loadIncidents() }, [userId])
 
   async function loadIncidents() {
-    setLoading(true)
+    setLoading(true); setLoadError(null)
     try {
       // Load all incidents — first try user_id, then fallback via bookings
       let { data, error } = await supabase
@@ -45,11 +48,12 @@ export default function CustomerSOSTab({ userId }) {
 
       // Fallback: search via bookings if user_id on sos_incidents is null
       if (!data || data.length === 0) {
-        const { data: d2 } = await supabase
+        const { data: d2, error: e2 } = await supabase
           .from('sos_incidents')
           .select('*, bookings!inner(user_id)')
           .eq('bookings.user_id', userId)
           .order('created_at', { ascending: false })
+        if (e2) throw e2
         data = (d2 || [])
       }
 
@@ -70,6 +74,7 @@ export default function CustomerSOSTab({ userId }) {
           : { data: [] },
       ])
 
+      if (bookingsRes.error || motosRes.error) throw bookingsRes.error || motosRes.error
       const bookingMap = Object.fromEntries((bookingsRes.data || []).map(b => [b.id, b]))
       const motoMap = Object.fromEntries((motosRes.data || []).map(m => [m.id, m]))
 
@@ -80,27 +85,29 @@ export default function CustomerSOSTab({ userId }) {
       })
 
       setIncidents(data)
-    } catch {
-      setIncidents([])
+    } catch (e) {
+      setIncidents([]); setLoadError(e)
     }
     setLoading(false)
   }
 
   async function loadMessages(incidentId) {
-    if (messages[incidentId]) return
+    if (messages[incidentId] && !messages[incidentId].error) return
+    setMessages(m => ({ ...m, [incidentId]: null }))
     try {
       const inc = incidents.find(i => i.id === incidentId)
       if (!inc) return
       // Load admin_messages for the customer related to SOS
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('admin_messages')
         .select('*')
         .eq('user_id', userId)
         .eq('type', 'sos_response')
         .order('created_at', { ascending: true })
+      if (error) throw error
       setMessages(m => ({ ...m, [incidentId]: data || [] }))
-    } catch {
-      setMessages(m => ({ ...m, [incidentId]: [] }))
+    } catch (error) {
+      setMessages(m => ({ ...m, [incidentId]: { error } }))
     }
   }
 
@@ -130,7 +137,8 @@ export default function CustomerSOSTab({ userId }) {
     return items
   }
 
-  if (loading) return <div className="py-8 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading />
+  if (loadError) return <LoadError error={loadError} onRetry={loadIncidents} what="SOS incidenty zákazníka" />
 
   const filtered = getFiltered()
 
@@ -156,7 +164,7 @@ export default function CustomerSOSTab({ userId }) {
             <option value="date_asc">Nejstarší</option>
           </select>
           <span className="text-sm" style={{ color: '#1a2e22' }}>
-            {filtered.length} {filtered.length === 1 ? 'incident' : filtered.length < 5 ? 'incidenty' : 'incidentů'}
+            {plural(filtered.length, 'incident', 'incidenty', 'incidentů')}
           </span>
         </div>
       </Card>
@@ -185,7 +193,7 @@ export default function CustomerSOSTab({ userId }) {
                       <Badge label={st.label} color={st.color} bg={st.bg} />
                     </div>
                     <div className="flex items-center gap-3 mt-1 text-sm max-lg:flex-wrap max-lg:gap-x-3 max-lg:gap-y-0.5" style={{ color: '#1a2e22' }}>
-                      <span>{inc.created_at ? new Date(inc.created_at).toLocaleString('cs-CZ') : '—'}</span>
+                      <span>{dateTimeText(inc.created_at)}</span>
                       {inc._moto && <span>🏍 {inc._moto.model} ({inc._moto.spz})</span>}
                     </div>
                   </div>
@@ -232,7 +240,7 @@ export default function CustomerSOSTab({ userId }) {
                     <div className="grid grid-cols-2 gap-3">
                       <InfoField label="Typ" value={typeLabel} />
                       <InfoField label="Závažnost" value={sev.label} />
-                      <InfoField label="Status" value={st.label} />
+                      <InfoField label="Stav" value={st.label} />
                       <InfoField label="Rozhodnutí zákazníka" value={inc.customer_decision === 'replacement_moto' ? 'Náhradní motorka' : inc.customer_decision === 'end_ride' ? 'Ukončení jízdy' : inc.customer_decision === 'continue' ? 'Pokračuje' : inc.customer_decision || '—'} />
                       <InfoField label="Vina zákazníka" value={inc.is_customer_fault === true ? 'Ano' : inc.is_customer_fault === false ? 'Ne' : '—'} />
                       <InfoField label="Poškození" value={inc.damage_severity ? `${inc.damage_severity}${inc.damage_description ? ' — ' + inc.damage_description : ''}` : '—'} />
@@ -294,6 +302,8 @@ export default function CustomerSOSTab({ userId }) {
                       <div className="text-sm font-extrabold uppercase tracking-wide mb-2" style={{ color: '#1a2e22' }}>Komunikace</div>
                       {!messages[inc.id] ? (
                         <p className="text-sm" style={{ color: '#1a2e22' }}>Načítám…</p>
+                      ) : messages[inc.id].error ? (
+                        <LoadError error={messages[inc.id].error} onRetry={() => loadMessages(inc.id)} what="komunikaci k incidentu" />
                       ) : messages[inc.id].length === 0 ? (
                         <p className="text-sm" style={{ color: '#1a2e22' }}>Žádná komunikace k tomuto incidentu</p>
                       ) : (
@@ -301,7 +311,7 @@ export default function CustomerSOSTab({ userId }) {
                           {messages[inc.id].map(msg => (
                             <div key={msg.id} className="p-3 rounded-lg" style={{ background: '#f1faf7' }}>
                               <div className="flex items-center gap-2 mb-1 max-lg:flex-wrap">
-                                <span className="text-sm font-bold" style={{ color: '#0f1a14' }}>{msg.type === 'sos_response' ? 'Admin' : msg.type || 'Zpráva'}</span>
+                                <span className="text-sm font-bold" style={{ color: '#0f1a14' }}>{msg.type === 'sos_response' ? 'Obsluha' : msg.type || 'Zpráva'}</span>
                                 <span className="text-sm" style={{ color: '#1a2e22' }}>{msg.created_at ? new Date(msg.created_at).toLocaleString('cs-CZ') : ''}</span>
                                 {msg.read_at && <Badge label="Přečteno" color="#1a8a18" bg="#dcfce7" />}
                               </div>
@@ -349,7 +359,7 @@ function BookingLink({ label, booking, moto, badge, onClick }) {
       <div className="flex-1 max-md:min-w-0 max-md:basis-[calc(100%-40px)]">
         <span className="text-sm font-bold" style={{ color: '#0f1a14' }}>{label}</span>
         {moto && <span className="text-sm ml-2" style={{ color: '#1a2e22' }}>🏍 {moto.model} ({moto.spz})</span>}
-        <span className="text-sm ml-2" style={{ color: '#1a2e22' }}>{booking.start_date} → {booking.end_date}</span>
+        <span className="text-sm ml-2" style={{ color: '#1a2e22' }}>{dateText(booking.start_date)} → {dateText(booking.end_date)}</span>
       </div>
       {badge && <Badge label={badge.label} color={badge.color} bg={badge.bg} />}
       <span className="text-sm font-bold max-md:ml-auto" style={{ color: '#2563eb' }}>→</span>
