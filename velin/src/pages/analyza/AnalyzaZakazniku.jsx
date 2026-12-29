@@ -11,7 +11,7 @@ import { subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import { PHONE_QUERY, WrapTick, sideLegend } from './AnalyzaWrapTick'
 import { useAnalyza, failedWhat } from './analyzaData'
-import { periodStats, BOOKINGS_HINT } from './analyzaCalc'
+import { periodStats, catLabel, BOOKINGS_HINT } from './analyzaCalc'
 import { Tiles, Section, DataTable, GREEN, MUTED } from './analyzaUi'
 import { CustomerRetention } from '../statistics/BookingCharts'
 
@@ -59,7 +59,7 @@ export default function AnalyzaZakazniku({ period }) {
   if (!s) return <LoadError error={Object.values(err)[0]} what={failedWhat(err)} onRetry={reload} />
   if (d.customers.length === 0) return <Empty>Žádní zákazníci</Empty>
 
-  const cat = Object.fromEntries(d.fleet.motorcycles.map(m => [m.id, m.category])), byUser = {}
+  const cat = Object.fromEntries(d.fleet.motorcycles.map(m => [m.id, m.category && catLabel(m.category)])), byUser = {}
   for (const b of s.list) if (b.user_id) (byUser[b.user_id] ||= []).push(b)
   const rows = d.customers.filter(p => byUser[p.id] || s.split.byCustomer[p.id]).map(p => {
     const list = byUser[p.id] || [], rated = list.filter(b => b.rating > 0)

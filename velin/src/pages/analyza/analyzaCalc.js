@@ -12,6 +12,14 @@ import { rentalDays } from '../../lib/rentalDays'
 import { monthStartIso, monthEndIso } from '../../lib/localDate'
 import { effectiveCost } from '../../lib/serviceBook'
 
+// názvy kategorií: první řada = číselník Flotily, druhá = tabulka předpokladů nové pobočky (lib/fleetCalc)
+const CATS = {
+  cestovni: 'Cestovní', sportovni: 'Sportovní', naked: 'Naked', supermoto: 'Supermoto', chopper: 'Chopper', scootery: 'Skútry', detske: 'Dětské', ostatni: 'Ostatní',
+  adventure: 'Cestovní enduro', touring: 'Silniční cestovní', sport: 'Sportovní', retro: 'Retro', enduro: 'Enduro', a2: 'Do 35 kW (A2)',
+}
+export const catLabel = c => CATS[String(c || '').toLowerCase()] || c || '—'
+export const placeLabel = p => (p ? String(p).replace(/_/g, ' ') : '')
+
 export const BOOKINGS_HINT = 'Rezervace = zaplacené a nezrušené rezervace, které ve zvoleném období probíhaly aspoň jedním dnem (nejvýš do dneška). Půjčené dny = kolik dní z období byla motorka opravdu půjčená.'
 export const PROFIT_HINT = 'Zisk po servisu = tržba minus servis podle servisní knihy za stejné období. Reklama, pojištění ani nájem se na jednotlivé motorky rozdělit nedají, proto v něm nejsou. Je-li u některého dokončeného servisu cena prázdná, zisk se neukáže.'
 

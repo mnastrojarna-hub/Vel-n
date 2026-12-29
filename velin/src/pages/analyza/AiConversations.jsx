@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchAllRows } from '../../lib/branchFleet'
 import { debugError } from '../../lib/debugLog'
-import { dateTimeText } from '../../lib/format'
+import { dateTimeText, num } from '../../lib/format'
 import Tabs, { useTabParam } from '../../components/ui/Tabs'
 import { Loading, LoadError } from '../../components/ui/States'
 import { Tiles, DataTable } from './analyzaUi'
@@ -89,8 +89,8 @@ export default function AiConversations() {
       {loading ? <Loading /> : error ? <LoadError error={error} what="konverzace" onRetry={reload} /> : (
         <>
           <Tiles className="lg:grid-cols-3" items={[
-            { label: 'Konverzací', value: rows.length },
-            { label: 'S rezervací', value: booked },
+            { label: 'Konverzací', value: num(rows.length) },
+            { label: 'S rezervací', value: num(booked) },
             src === 'web' ? { label: 'Skončilo chybou', value: failed, color: failed ? '#dc2626' : '#6b7280' } : { label: 'Zákazníků', value: new Set(rows.map(r => r.user_id).filter(Boolean)).size },
           ]} />
           <div className="flex flex-wrap items-start gap-3 mb-1">

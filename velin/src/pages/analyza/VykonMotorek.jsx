@@ -6,7 +6,7 @@ import { czk, num, pct, kmText } from '../../lib/format'
 import { rentalDays } from '../../lib/rentalDays'
 import { subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
 import { useAnalyza, failedWhat } from './analyzaData'
-import { periodStats, profitOf, avgMotos, paidByBooking, pricePerDay, BOOKINGS_HINT, PROFIT_HINT } from './analyzaCalc'
+import { periodStats, profitOf, avgMotos, paidByBooking, pricePerDay, catLabel, BOOKINGS_HINT, PROFIT_HINT } from './analyzaCalc'
 import { DataTable, Bar100, MUTED } from './analyzaUi'
 import NavratnostKapitalu from './NavratnostKapitalu'
 
@@ -15,13 +15,12 @@ const Sub = ({ children }) => <div className="text-xs font-medium" style={{ colo
 
 const COLUMNS = [
   { label: 'Motorka', key: 'model', str: true, cell: m => <>{m.model}<Sub>{[m.brand, m.spz].filter(Boolean).join(' · ') || '—'}</Sub></> },
-  { label: 'Kategorie', key: 'category', str: true, cell: m => m.category || '—' },
-  { label: 'Pobočka', key: 'branchName', str: true },
+  { label: 'Kategorie', key: 'catName', str: true, cell: m => <>{m.catName}<Sub>{m.branchName}</Sub></>, title: 'Kategorie a dnešní pobočka' },
   { label: 'Tržba', key: 'revenue', cell: m => <b>{kc(m.revenue)}</b>, title: REVENUE_HINT },
   { label: 'Servis', key: 'service', cell: m => (m.svcMissing ? <>{kc(m.service)}<Sub>{m.svcMissing}× bez ceny</Sub></> : kc(m.service)), title: 'Dokončené servisy podle servisní knihy' },
   { label: 'Zisk po servisu', key: 'profit', cell: m => <b>{kc(m.profit)}</b>, title: PROFIT_HINT },
   { label: 'Rezervací', key: 'count', cell: m => <>{m.count}{m.avgDays ? <Sub>Ø {num(m.avgDays)} dne</Sub> : null}</>, title: BOOKINGS_HINT },
-  { label: 'Půjčeno dní', key: 'rentedDays', title: BOOKINGS_HINT },
+  { label: 'Dní', key: 'rentedDays', title: `Půjčené dny. ${BOOKINGS_HINT}` },
   { label: 'Vytížení', key: 'ratio', cell: m => <Bar100 ratio={m.ratio} text={pct(m.ratio)} />, title: UTIL_HINT },
   { label: 'Cena za den', key: 'perDay', cell: m => kc(m.perDay), title: 'Kolik zákazníci opravdu zaplatili za rezervace z období ÷ všechny jejich dny (bez výpůjček z předplatného)' },
   { label: 'Najeto celkem', key: 'driven', cell: m => kmText(m.driven, m.tracking_unit), title: 'Dnešní stav tachometru − stav při nákupu' },
@@ -53,7 +52,7 @@ export default function VykonMotorek({ period }) {
     const u = s.util.byMoto[m.id], svc = s.svc.byMoto[m.id], list = s.byMoto[m.id] || [], revenue = s.split.byMoto[m.id] || 0
     const driven = m.mileage > 0 ? Math.max(0, Number(m.mileage) - (Number(m.purchase_mileage) || 0)) : null
     const perUnit = driven > 0 && all.rev[m.id] ? all.rev[m.id] / driven : null
-    return { ...m, u, revenue, branchName: branchName[m.branch_id] || '—', service: s.hasServices ? svc?.cost || 0 : null, svcMissing: svc?.missing || 0, profit: profitOf(revenue, svc, s.hasServices),
+    return { ...m, u, revenue, branchName: branchName[m.branch_id] || '—', catName: catLabel(m.category), service: s.hasServices ? svc?.cost || 0 : null, svcMissing: svc?.missing || 0, profit: profitOf(revenue, svc, s.hasServices),
       count: list.length, avgDays: list.length ? list.reduce((a, b) => a + rentalDays(b.start_date, b.end_date), 0) / list.length : null, rentedDays: u?.rentedDays || 0, ratio: u?.ratio ?? null, perDay: pricePerDay(list, all.paid),
       driven, perUnit, perKm: m.tracking_unit === 'mh' ? null : perUnit }
   })
@@ -76,7 +75,7 @@ export default function VykonMotorek({ period }) {
       {fail}
       <SubBookingsNote summary={subBookingSummary(s.moto)}>Počítají se do rezervací, půjčených dní a vytížení; do „Ceny za den“ ne. Tržbu za ně nese předplatné — je v řádku „Mimo motorky“.</SubBookingsNote>
       <DataTable title="Pořadí motorek" columns={COLUMNS} rows={shown} sort={{ key: 'revenue', dir: 'desc' }} footer={footer} onRow={m => navigate(`/flotila/${m.id}`)}
-        hint={<>{REVENUE_HINT} {BOOKINGS_HINT} {UTIL_HINT} {PROFIT_HINT} Klepnutím na sloupec se řadí, klepnutím na motorku se otevře její detail.</>} />
+        hint="Klepnutím na sloupec se řadí, klepnutím na motorku se otevře její detail." help={<>{REVENUE_HINT} {BOOKINGS_HINT} {UTIL_HINT} {PROFIT_HINT}</>} />
       <NavratnostKapitalu rows={shown.filter(m => !m.is_trailer)} />
       <DataTable title="Výkon podle značek" columns={BRAND_COLUMNS} rows={brands} sort={{ key: 'perMoto', dir: 'desc' }} />
     </div>

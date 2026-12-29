@@ -15,7 +15,7 @@ export function TopMotoRevenue({ rows }) {
         <ResponsiveContainer width="100%" height={220}>
           <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 12, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#d4e8e0" horizontal={false} />
-            <XAxis type="number" tick={{ fontSize: 11, fill: '#1a2e22' }} tickFormatter={v => `${num(v / 1000, 0)} tis.`} />
+            <XAxis type="number" tick={{ fontSize: 11, fill: '#1a2e22' }} tickFormatter={v => `${num(v / 1000)} tis.`} />
             <YAxis type="category" dataKey="name" width={isMobile ? 130 : 160} tick={{ fontSize: 12, fill: '#1a2e22' }} />
             <Tooltip formatter={v => [czk(v), 'tržba']} />
             <Bar dataKey="tržba" fill={GREEN} radius={[0, 4, 4, 0]} maxBarSize={28} cursor="pointer" onClick={b => { const id = b?.id || b?.payload?.id; if (id) navigate(`/flotila/${id}`) }} />

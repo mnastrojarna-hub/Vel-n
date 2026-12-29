@@ -5,7 +5,7 @@ import { Loading, LoadError, Empty } from '../../components/ui/States'
 import { num, pct, plural } from '../../lib/format'
 import { UTIL_HINT } from '../../lib/metrics'
 import { useAnalyza, failedWhat } from './analyzaData'
-import { periodStats } from './analyzaCalc'
+import { periodStats, catLabel } from './analyzaCalc'
 import { branchCategories, moveTips, seasonRows, buyAndRetire } from './fleetPlan'
 import { Section, DataTable } from './analyzaUi'
 import OdhadPruh, { readLocal, saveLocal } from './OdhadPruh'
@@ -16,7 +16,7 @@ const LINK = { color: '#1a8a18' }
 const seasonCell = k => r => (r[k] == null ? '—' : <span style={{ background: r[k] > 0.7 ? '#dcfce7' : r[k] >= 0.4 ? '#fef9c3' : '#fee2e2', color: r[k] > 0.7 ? '#166534' : r[k] >= 0.4 ? '#854d0e' : '#991b1b', borderRadius: 6, padding: '2px 8px', fontWeight: 700 }}>{pct(r[k])}</span>)
 const SEASON_COLUMNS = [
   { label: 'Pobočka', key: 'branch', str: true },
-  { label: 'Kategorie', key: 'cat', str: true },
+  { label: 'Kategorie', key: 'cat', str: true, cell: r => catLabel(r.cat) },
   { label: 'Léto', key: 'leto', cell: seasonCell('leto'), title: 'Červen až srpen' },
   { label: 'Jaro a podzim', key: 'jaro_podzim', cell: seasonCell('jaro_podzim'), title: 'Březen až květen, září a říjen' },
   { label: 'Zima', key: 'zima', cell: seasonCell('zima'), title: 'Listopad až únor' },
@@ -25,7 +25,7 @@ const SEASON_COLUMNS = [
 const ADVICE = { Dokoupit: '#166534', Sledovat: '#854d0e', Nedokupovat: '#991b1b', 'Málo dat': '#6b7280' }
 const BUY_COLUMNS = [
   { label: 'Model', key: 'model', str: true },
-  { label: 'Kategorie', key: 'cat', str: true, cell: r => r.cat || '—' },
+  { label: 'Kategorie', key: 'cat', str: true, cell: r => catLabel(r.cat) },
   { label: 'Kusů', key: 'pieces' },
   { label: 'Vytížení', key: 'ratio', cell: r => pct(r.ratio), title: UTIL_HINT },
   { label: 'Rezervací na kus', key: 'count', cell: r => num(r.count) },
@@ -55,7 +55,7 @@ export default function DoporuceniPresunu({ period }) {
     setBulk(next); saveLocal('velin_bulk_relocations', next)
   }
   const bulkColumns = [
-    { label: 'Kategorie', key: 'cat', str: true },
+    { label: 'Kategorie', key: 'cat', str: true, cell: r => catLabel(r.cat) },
     { label: 'Odkud', key: 'from', str: true, cell: r => `${r.from} (${pct(r.fromRatio)})` },
     { label: 'Kam', key: 'to', str: true, cell: r => `${r.to} (${pct(r.toRatio)})` },
     { label: 'Kolik', key: 'count', cell: r => plural(r.count, 'motorka', 'motorky', 'motorek') },
@@ -75,7 +75,7 @@ export default function DoporuceniPresunu({ period }) {
             {tips.single.map(r => (
               <div key={r.id} className="rounded-card text-sm" style={{ background: '#f1faf7', padding: 14 }}>
                 <div className="font-bold" style={{ color: '#1a2e22' }}>{r.moto.brand} {r.moto.model}{r.moto.spz ? ` · ${r.moto.spz}` : ''}</div>
-                <div style={{ color: '#6b7280' }}>{r.cat}</div>
+                <div style={{ color: '#6b7280' }}>{catLabel(r.cat)}</div>
                 <div className="mt-2">Z: <b>{r.from}</b> (vytížení {pct(r.fromRatio)})</div>
                 <div>Do: <b style={{ color: '#166534' }}>{r.to}</b> (stejná kategorie {pct(r.toRatio)})</div>
                 <div className="flex flex-wrap items-center gap-3 mt-3">

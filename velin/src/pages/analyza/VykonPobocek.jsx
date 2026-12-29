@@ -9,8 +9,8 @@ import { subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import { PHONE_QUERY, WrapTick } from './AnalyzaWrapTick'
 import { useAnalyza, failedWhat } from './analyzaData'
-import { periodStats, profitOf, avgMotos, trend, BOOKINGS_HINT, PROFIT_HINT } from './analyzaCalc'
-import { Tiles, Section, DataTable, Bar100, GREEN } from './analyzaUi'
+import { periodStats, profitOf, avgMotos, trend, placeLabel, BOOKINGS_HINT, PROFIT_HINT } from './analyzaCalc'
+import { Tiles, Section, DataTable, Bar100, GREEN, MUTED } from './analyzaUi'
 
 const TONES = { up: { background: '#dcfce7', color: '#166534' }, same: { background: '#fef9c3', color: '#854d0e' }, down: { background: '#fecaca', color: '#991b1b' }, none: { background: '#f3f4f6', color: '#6b7280' } }
 const kc = v => czk(v, { round: true })
@@ -24,14 +24,12 @@ function trendWindows(period, now = new Date()) {
 }
 
 const COLUMNS = (trendText) => [
-  { label: 'Pobočka', key: 'name', str: true },
-  { label: 'Umístění', key: 'location', str: true, cell: b => b.location || '—' },
-  { label: 'Provoz', key: 'type', str: true, cell: b => b.type || '—' },
+  { label: 'Pobočka', key: 'name', str: true, cell: b => <>{b.name}<span className="block text-xs font-normal" style={{ color: MUTED }}>{[b.type, placeLabel(b.location)].filter(Boolean).join(' · ')}</span></> },
   { label: 'Tržba', key: 'revenue', cell: b => <b>{kc(b.revenue)}</b>, title: REVENUE_HINT },
-  { label: 'Z toho jen výbava', key: 'gear', cell: b => kc(b.gear), title: 'Výpůjčky samotné výbavy bez motorky' },
+  { label: 'Z toho výbava', key: 'gear', cell: b => kc(b.gear), title: 'Výpůjčky samotné výbavy bez motorky' },
   { label: 'Servis', key: 'service', cell: b => (b.svcMissing ? `${kc(b.service)} + ${b.svcMissing}× bez ceny` : kc(b.service)), title: 'Dokončené servisy podle servisní knihy' },
   { label: 'Zisk po servisu', key: 'profit', cell: b => kc(b.profit), title: PROFIT_HINT },
-  { label: 'Tržba na motorku', key: 'perMoto', cell: b => kc(b.perMoto), title: 'Tržba ÷ průměrný počet motorek, které na pobočce v období stály' },
+  { label: 'Tržba na motorku', key: 'perMoto', cell: b => kc(b.perMoto), title: 'Tržba bez výpůjček jen výbavy ÷ průměrný počet motorek, které na pobočce v období stály' },
   { label: 'Rezervací', key: 'count', title: BOOKINGS_HINT },
   { label: 'Vytížení', key: 'ratio', cell: b => <Bar100 ratio={b.ratio} text={pct(b.ratio)} />, title: UTIL_HINT },
   { label: 'Vývoj', key: 'trendPct', title: `Vývoj tržby: ${trendText}`, cell: b => <span title={trendText} style={{ ...TONES[b.trend.tone], borderRadius: 8, padding: '2px 10px', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{b.trend.label}{b.trend.pct != null ? ` ${b.trend.pct > 0 ? '+' : ''}${pct(b.trend.pct)}` : ''}</span> },
@@ -64,7 +62,7 @@ export default function VykonPobocek({ period }) {
     const u = s.util.byBranch[b.id], svc = s.svc.byBranch[b.id], motos = avgMotos(u, s.win), revenue = s.split.byBranch[b.id] || 0
     const t = trend(tr.cur[b.id], tr.prev[b.id])
     return { ...b, revenue, gear: s.gearByBranch[b.id] || 0, service: s.hasServices ? svc?.cost || 0 : null, svcMissing: svc?.missing || 0, profit: profitOf(revenue, svc, s.hasServices),
-      perMoto: motos ? revenue / motos : null, count: (s.byBranch[b.id] || []).length, ratio: u?.ratio ?? null, util: u, trend: t, trendPct: t.pct }
+      perMoto: motos ? (revenue - (s.gearByBranch[b.id] || 0)) / motos : null, count: (s.byBranch[b.id] || []).length, ratio: u?.ratio ?? null, util: u, trend: t, trendPct: t.pct }
   })
   const footer = [
     Math.abs(s.noBranch) > 0.5 && { id: 'none', label: 'Rezervace bez pobočky', revenue: s.noBranch, gear: s.gearByBranch.none || 0 },
@@ -72,7 +70,7 @@ export default function VykonPobocek({ period }) {
     { id: 'sum', label: 'Celkem', total: true, revenue: s.split.total, gear: s.split.gear, service: s.hasServices ? s.svc.cost : null, svcMissing: s.svc.missing, profit: profitOf(s.split.total, s.svc, s.hasServices), count: s.list.length, ratio: s.util.total.ratio },
   ]
   const byType = Object.values(rows.reduce((m, b) => {
-    const k = b.location || 'neuvedeno', t = (m[k] ||= { id: k, type: k, count: 0, revenue: 0, rented: 0, avail: 0 })
+    const k = placeLabel(b.location) || 'neuvedeno', t = (m[k] ||= { id: k, type: k, count: 0, revenue: 0, rented: 0, avail: 0 })
     t.count++; t.revenue += b.revenue; t.rented += b.util?.rentedDays || 0; t.avail += b.util?.availableDays || 0
     return m
   }, {})).map(t => ({ ...t, avgRevenue: t.revenue / t.count, ratio: t.avail ? t.rented / t.avail : null }))
@@ -90,12 +88,12 @@ export default function VykonPobocek({ period }) {
       ]} />
       <SubBookingsNote summary={subBookingSummary(s.moto)}>Obsazují motorku (počítají se do půjčených dní a vytížení), tržbu za ně ale nese předplatné — je v řádku „Mimo pobočky“.</SubBookingsNote>
       <DataTable title="Výkon poboček" columns={COLUMNS(tw.text)} rows={rows} sort={{ key: 'revenue', dir: 'desc' }} footer={footer}
-        hint={<>{REVENUE_HINT} {BOOKINGS_HINT} {UTIL_HINT} {PROFIT_HINT} Vývoj porovnává tržbu {tw.text}.</>} />
+        hint={`Vývoj porovnává tržbu: ${tw.text}.`} help={<>{REVENUE_HINT} {BOOKINGS_HINT} {UTIL_HINT} {PROFIT_HINT}</>} />
       <Section title="Tržba poboček">
         <ResponsiveContainer width="100%" height={isPhone ? 250 : 220}>
           <BarChart data={chart}>
             <XAxis dataKey="name" tick={isPhone ? <WrapTick /> : { fontSize: 11 }} interval={0} height={isPhone ? 44 : 30} />
-            <YAxis tickFormatter={v => `${num(v / 1000, 0)} tis.`} tick={{ fontSize: 11 }} width={58} />
+            <YAxis tickFormatter={v => `${num(v / 1000)} tis.`} tick={{ fontSize: 11 }} width={58} />
             <Tooltip formatter={(v, n) => [n === 'tržba' ? czk(v) : v, n]} />
             <Bar dataKey="tržba" fill={GREEN} radius={[6, 6, 0, 0]} maxBarSize={90} />
           </BarChart>

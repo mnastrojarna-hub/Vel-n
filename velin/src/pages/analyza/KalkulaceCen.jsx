@@ -78,19 +78,19 @@ export default function KalkulaceCen() {
 
   const columns = [
     { label: 'Motorka', key: 'model', str: true, cell: r => <Link to={`/flotila/${r.id}`} className="underline" style={{ color: '#1a2e22' }}>{r.model}{r.spz ? <span className="block text-xs font-normal" style={{ color: '#6b7280' }}>{r.spz}</span> : null}</Link> },
-    { label: 'Pořízení', key: 'purchase', cell: r => (r.purchase > 0 ? kc(r.purchase) : <span style={WARN}>chybí cena</span>) },
+    { label: 'Základní cena', key: 'base', title: 'Za tolik by se motorka měla půjčovat v pondělí', cell: r => (r.purchase > 0 ? <b style={{ color: '#166534' }}>{kc(r.base)}</b> : <span style={WARN}>chybí pořizovací cena</span>) },
+    { label: 'Dnešní ceník (Po)', key: 'currentMon', cell: r => (r.currentMon > 0 ? kc(r.currentMon) : '—') },
+    { label: 'Rozdíl', key: 'diff', title: 'Základní cena proti dnešnímu pondělnímu ceníku; červeně = ceník je pod kalkulací', cell: r => (r.diff == null ? '—' : <b style={{ color: r.diff > 0 ? '#dc2626' : '#16a34a' }}>{r.diff > 0 ? '+' : ''}{pct(r.diff, 0)}</b>) },
     { label: 'Půjčené dny za rok', key: 'rentedDays', title: 'Půjčené dny v sezóně přepočtené na celou sezónu', cell: r => (
       <div className="flex items-center gap-2 max-md:justify-end"><div><b>{num(r.rentedDays, 0)}</b><div className="text-xs"><Source source={r.daysSource} data={r.daysReal != null ? num(r.daysReal, 0) : null} missing={days(r.use?.available || 0)} /></div></div><Manual value={saved.manual[r.id]?.days} onSave={v => setManual(r.id, 'days', v)} label={`Půjčené dny za rok — ${r.model}`} /></div>) },
     { label: 'Na půjčený den', key: 'kmPerDay', title: 'Najeto za půjčení ÷ dny půjčení', cell: r => (
       <div className="flex items-center gap-2 max-md:justify-end"><div><b>{r.kmPerDay == null ? '—' : `${num(r.kmPerDay)} ${r.unit}`}</b><div className="text-xs">{r.kmPerDay == null && r.kmSource === 'odhad' ? <span style={{ color: '#6b7280' }}>bez stavů motohodin</span> : <Source source={r.kmSource} data={r.kmReal != null ? num(r.kmReal) : null} missing={days(r.kmDays)} />}{r.kmReal != null && r.kmFrom === 'tachometr' && r.kmSource !== 'rucne' ? <span className="block" style={{ color: '#6b7280' }}>z celého nájezdu od koupě</span> : null}</div></div><Manual value={saved.manual[r.id]?.km} onSave={v => setManual(r.id, 'km', v)} label={`Na půjčený den — ${r.model}`} /></div>) },
+    { label: 'Pořizovací cena', key: 'purchase', cell: r => (r.purchase > 0 ? kc(r.purchase) : '—') },
     { label: 'Nájezd za rok', key: 'annualKm', cell: r => (r.annualKm == null ? '—' : `${num(r.annualKm, 0)} ${r.unit}`) },
     { label: 'Servis za rok', key: 'serviceYear', cell: r => kc(r.serviceYear) },
-    { label: 'Náklady za rok', key: 'costsYear', cell: r => kc(r.costsYear), title: 'Servis + pojištění a čistírna' },
+    { label: 'Náklady za rok', key: 'costsYear', cell: r => <>{kc(r.costsYear)}<div className="text-xs" style={{ color: '#6b7280' }}>s koupí za {plural(p.paybackYears, 'rok', 'roky', 'let')} {kc(r.costsPayback)}</div></>, title: `Servis + pojištění a čistírna (${kc(p.insuranceYear)})` },
     { label: 'Základ bez marže', key: 'baseNoMargin', cell: r => kc(r.baseNoMargin) },
-    { label: 'Základní cena', key: 'base', cell: r => <b style={{ color: '#166534' }}>{kc(r.base)}</b> },
     ...Object.keys(DAY_COEF).map(k => ({ label: DAY_LABELS[k], key: `d_${k}`, cell: r => (r.ok ? num(r[`d_${k}`], 0) : '—') })),
-    { label: 'Dnešní ceník (Po)', key: 'currentMon', cell: r => (r.currentMon > 0 ? kc(r.currentMon) : '—') },
-    { label: 'Rozdíl', key: 'diff', title: 'Základní cena proti dnešnímu pondělnímu ceníku; červeně = ceník je pod kalkulací', cell: r => (r.diff == null ? '—' : <b style={{ color: r.diff > 0 ? '#dc2626' : '#16a34a' }}>{r.diff > 0 ? '+' : ''}{pct(r.diff, 0)}</b>) },
   ]
 
   return (
@@ -115,14 +115,14 @@ export default function KalkulaceCen() {
         )}
       </Section>
       <Tiles items={[
-        { label: 'Průměrná základní cena', value: priced.length ? kc(priced.reduce((s, r) => s + r.base, 0) / priced.length) : '—' },
+        { label: 'Průměrná základní cena', value: priced.length ? kc(priced.reduce((s, r) => s + r.base, 0) / priced.length) : '—', sub: 'motorky s málo půjčenými dny ji zvedají' },
         { label: 'Motorek s pořizovací cenou', value: `${priced.length} z ${rows.length}`, sub: 'bez ní kalkulace nejde' },
         { label: 'Délka sezóny', value: days(seasonDaysPerYear(p)), sub: 'na ni se dny přepočítávají' },
         { label: 'Málo nebo žádná data', value: weak, sub: 'motorek — zvažte ruční zadání', color: weak ? '#b45309' : undefined },
       ]} />
       <DataTable title="Za kolik by se motorka měla půjčovat" columns={columns} rows={rows} sort={{ key: 'base', dir: 'desc' }}
-        hint={<>Půjčené dny a km na den jsou skutečné; „málo dat“ znamená, že motorku sledujeme méně než {days(p.minObsDays)} — hodnotu můžete zadat ručně.
-          Základ bez marže = (pořizovací cena + náklady za rok × roky návratnosti) ÷ (půjčené dny × roky). Po a Pá = základní cena, Út a St ×0,8, Čt ×0,9, So ×1,2, Ne ×1,1.</>} />
+        hint={<>Půjčené dny a km na den jsou skutečné; „málo dat“ znamená, že motorku sledujeme méně než {days(p.minObsDays)} — hodnotu můžete zadat ručně.</>}
+        help={<>Základ bez marže = (pořizovací cena + náklady za rok × roky návratnosti) ÷ (půjčené dny × roky). Po a Pá = základní cena, Út a St ×0,8, Čt ×0,9, So ×1,2, Ne ×1,1.</>} />
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, LineChart, Line, XAx
 import { STATUS_MAP, getDisplayStatus } from '../../components/ui/StatusBadge'
 import { Empty } from '../../components/ui/States'
 import { isRealizedBooking } from '../../lib/revenueUtils'
+import { localIso } from '../../lib/localDate'
 import { Section } from '../analyza/analyzaUi'
 
 const COLORS = { active: '#74FB71', pending: '#fbbf24', completed: '#94a3b8', completed_sos: '#b91c1c', cancelled: '#f87171', upcoming: '#7c3aed', not_picked_up: '#f97316' }
@@ -42,7 +43,7 @@ export function BookingsByStatus({ bookings }) {
 
 /** Kolik různých lidí v měsíci začalo půjčení a kolik z nich už u nás někdy předtím jelo (posledních 12 měsíců). */
 export function CustomerRetention({ bookings }) {
-  const now = new Date(), paid = (bookings || []).filter(b => b.user_id && isRealizedBooking(b)).map(b => ({ u: b.user_id, m: String(b.start_date || '').slice(0, 7), d: String(b.start_date || '') }))
+  const now = new Date(), today = localIso(now), paid = (bookings || []).filter(b => b.user_id && isRealizedBooking(b) && String(b.start_date || '').slice(0, 10) <= today).map(b => ({ u: b.user_id, m: String(b.start_date || '').slice(0, 7), d: String(b.start_date || '') }))
   const first = {}
   for (const b of paid) if (!first[b.u] || b.d < first[b.u]) first[b.u] = b.d
   const data = Array.from({ length: 12 }, (_, i) => {

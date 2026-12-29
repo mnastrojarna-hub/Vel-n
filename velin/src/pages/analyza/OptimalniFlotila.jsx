@@ -3,7 +3,7 @@ import { Loading, LoadError, Empty } from '../../components/ui/States'
 import { subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
 import { czk, pct } from '../../lib/format'
 import { useAnalyza, failedWhat } from './analyzaData'
-import { periodStats } from './analyzaCalc'
+import { periodStats, catLabel, placeLabel } from './analyzaCalc'
 import { branchCategories, perMotoOf, optimalFleet, SLOTS } from './fleetPlan'
 import { Tiles, DataTable } from './analyzaUi'
 import OdhadPruh from './OdhadPruh'
@@ -11,7 +11,7 @@ import OdhadPruh from './OdhadPruh'
 // Plánování → Optimální flotila: jaké složení 8 motorek by na pobočce podle dosavadních čísel vycházelo nejlépe.
 const kc = v => czk(v, { round: true })
 const COLUMNS = [
-  { label: 'Kategorie', key: 'cat', str: true },
+  { label: 'Kategorie', key: 'name', str: true },
   { label: 'Teď motorek', key: 'now' },
   { label: 'Doporučeno', key: 'plan', cell: c => <b>{c.plan ?? '—'}</b>, title: `Z ${SLOTS} motorek na pobočce` },
   { label: 'Rozdíl', key: 'diff', cell: c => (c.diff == null ? '—' : <span style={{ background: c.diff > 0 ? '#dcfce7' : c.diff < 0 ? '#fecaca' : '#f3f4f6', color: c.diff > 0 ? '#166534' : c.diff < 0 ? '#991b1b' : '#6b7280', borderRadius: 8, padding: '2px 10px', fontWeight: 700 }}>{c.diff > 0 ? `+${c.diff}` : c.diff}</span>) },
@@ -20,7 +20,7 @@ const COLUMNS = [
 ]
 const ALL_COLUMNS = [
   { label: 'Pobočka', key: 'name', str: true },
-  { label: 'Umístění', key: 'location', str: true, cell: b => b.location || '—' },
+  { label: 'Umístění', key: 'location', str: true, cell: b => placeLabel(b.location) || '—' },
   { label: 'Tržba na motorku teď', key: 'current', cell: b => kc(b.current) },
   { label: 'Tržba na motorku podle doporučení', key: 'better', cell: b => kc(b.better) },
   { label: 'O kolik víc', key: 'gain', cell: b => (b.gain == null ? 'málo dat' : <b style={{ color: b.gain > 0 ? '#166534' : '#6b7280' }}>{b.gain > 0 ? '+' : ''}{pct(b.gain)}</b>) },
@@ -34,7 +34,7 @@ export default function OptimalniFlotila({ period }) {
     if (!ok) return null
     const s = periodStats(d, period), byCat = branchCategories(s, d.fleet)
     const list = d.branches.map(b => {
-      const cats = Object.values(byCat[b.id] || {}).map(c => ({ ...c, id: c.cat, perMoto: perMotoOf(c.revenue, c.motoDays, s.win.days) }))
+      const cats = Object.values(byCat[b.id] || {}).map(c => ({ ...c, id: c.cat, name: catLabel(c.cat), perMoto: perMotoOf(c.revenue, c.motoDays, s.win.days) }))
       const plan = optimalFleet(cats), sum = f => cats.reduce((a, c) => a + f(c), 0)
       const rows = cats.map(c => ({ ...c, plan: plan ? plan[c.cat] || 0 : null, diff: plan ? (plan[c.cat] || 0) - c.now : null }))
       const current = perMotoOf(sum(c => c.revenue), sum(c => c.motoDays), s.win.days)

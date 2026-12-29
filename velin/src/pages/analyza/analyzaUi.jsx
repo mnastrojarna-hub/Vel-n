@@ -6,11 +6,13 @@ import { useTableSort, sortRows, SortableHeaderRow, STACK_WRAP, TabScroll, TAB_S
 
 // Společné kameny obrazovek Analýzy: dlaždice s číslem, karta s nadpisem a řaditelná tabulka (na telefonu karty).
 export const GREEN = '#74FB71', DARK = '#1a2e22', MUTED = '#6b7280'
+// posun do strany jen uvnitř tabulky (první sloupec zůstává vidět); čísla se nelámou, dlouhý název v prvním sloupci ano
+const SCROLL = 'md:overflow-x-auto md:[&_td]:whitespace-nowrap lg:[&_td]:px-2 lg:[&_th]:px-2 lg:[&_td:first-child]:whitespace-normal lg:[&_td:first-child]:min-w-[150px] lg:[&_tr>:first-child]:sticky lg:[&_tr>:first-child]:left-0 lg:[&_tr>:first-child]:bg-white'
 const H = { color: DARK, fontSize: 15 }
 
 export function Tiles({ items, className = '' }) {
   return (
-    <div className={`grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4 mb-5 ${className}`}>
+    <div className={`grid grid-cols-2 gap-3 lg:gap-4 mb-5 ${className.includes('grid-cols-') ? '' : 'lg:grid-cols-4'} ${className}`}>
       {items.filter(Boolean).map(k => (
         <Card key={k.label} style={{ padding: 16 }}>
           <div className="text-xs font-bold uppercase tracking-wide" style={{ color: MUTED }}>{k.label}</div>
@@ -33,6 +35,14 @@ export function Section({ title, hint, children, className = 'mb-5', right = nul
 }
 export const Hint = ({ children }) => <div className="text-xs" style={{ color: MUTED, lineHeight: 1.5 }}>{children}</div>
 
+/** Delší vysvětlení čísel, na klepnutí (ať na telefonu nezabere půl obrazovky). */
+export const Help = ({ children }) => (
+  <details className="text-xs" style={{ color: MUTED, lineHeight: 1.5 }}>
+    <summary className="font-bold cursor-pointer max-lg:py-2" style={{ color: '#1a8a18' }}>Jak se to počítá</summary>
+    <div className="mt-1">{children}</div>
+  </details>
+)
+
 /** Proužek podílu s číslem (vytížení, návratnost). */
 export function Bar100({ ratio, text }) {
   if (ratio == null) return '—'
@@ -48,9 +58,9 @@ export function Bar100({ ratio, text }) {
 
 /**
  * Řaditelná tabulka. Sloupec = { label, key, str?, value?(r), cell?(r), title? }; `footer` = řádky pod tabulkou
- * (součty, neřadí se) se stejnými klíči. První sloupec je na tabletu přilepený, na telefonu nadpis karty.
+ * (součty, neřadí se) se stejnými klíči; `hint` je vidět vždy, `help` = delší vysvětlení na klepnutí. První sloupec je na tabletu přilepený, na telefonu nadpis karty.
  */
-export function DataTable({ title, hint, columns, rows, sort: initial = null, footer = [], rowKey = r => r.id, onRow, pageSize = 0, empty = 'Za zvolené období tu nic není.', children }) {
+export function DataTable({ title, hint, help, columns, rows, sort: initial = null, footer = [], rowKey = r => r.id, onRow, pageSize = 0, empty = 'Za zvolené období tu nic není.', children }) {
   const cols = columns.filter(Boolean)
   const { sort, toggle } = useTableSort(cols, initial)
   const [page, setPage] = useState(1)
@@ -59,12 +69,12 @@ export function DataTable({ title, hint, columns, rows, sort: initial = null, fo
   const shown = pageSize ? sorted.slice((cur - 1) * pageSize, cur * pageSize) : sorted
   const cell = (c, r) => (c.cell ? c.cell(r) : r[c.key] ?? '—')
   return (
-    <div className={`bg-white rounded-card shadow-card mb-5 ${STACK_WRAP}`} style={{ overflowX: 'auto' }}>
+    <div className={`bg-white rounded-card shadow-card mb-5 ${STACK_WRAP}`}>
       {title && <div className="font-extrabold" style={H}>{title}</div>}
-      {hint && <div className="mt-1 mb-3"><Hint>{hint}</Hint></div>}
+      {(hint || help) && <div className="mt-1 mb-3">{hint && <Hint>{hint}</Hint>}{help && <Help>{help}</Help>}</div>}
       {children}
       {rows.length === 0 ? <Empty compact>{empty}</Empty> : (
-        <TabScroll>
+        <TabScroll className={SCROLL}>
           <table className="w-full text-sm mg-stack" style={{ borderCollapse: 'collapse' }}>
             <thead><SortableHeaderRow columns={cols} sort={sort} toggle={k => { setPage(1); toggle(k) }} stickyFirst /></thead>
             <tbody>

@@ -89,7 +89,7 @@ export function BookingRowsCard({ icon, title, bookings, nav, dateField }) {
 }
 
 export function RevenueChartCard({ data, nav }) {
-  const fmtAxis = (v) => v >= 1_000_000 ? `${num(v / 1_000_000)} mil.` : v >= 1000 ? `${num(v / 1000, 0)} tis.` : v
+  const fmtAxis = (v) => v >= 1_000_000 ? `${num(v / 1_000_000)} mil.` : v >= 1000 ? `${num(v / 1000)} tis.` : v
   return (
     <WidgetCard icon="📈" title="Tržby dle měsíců (z přijatých plateb)" onOpen={() => nav('/finance')}>
       {!data ? <NotLoaded /> : data.some(d => d.value > 0) ? (

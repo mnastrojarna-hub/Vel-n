@@ -14,7 +14,7 @@ export default function RevenueChart({ months }) {
         <BarChart data={months} margin={{ top: 5, right: 4, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#d4e8e0" vertical={false} />
           <XAxis dataKey="name" tick={axis} />
-          <YAxis tick={axis} width={58} tickFormatter={v => `${num(v / 1000, 0)} tis.`} />
+          <YAxis tick={axis} width={58} tickFormatter={v => `${num(v / 1000)} tis.`} />
           <Tooltip formatter={(v, n) => [czk(v), n]} />
           <Legend wrapperStyle={{ fontSize: 13 }} />
           <Bar dataKey="tržby" fill={GREEN} radius={[4, 4, 0, 0]} maxBarSize={28} />

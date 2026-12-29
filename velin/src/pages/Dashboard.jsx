@@ -22,7 +22,7 @@ import {
 } from './dashboard/DashboardWidgets'
 
 const EVERY = 120000, UTIL_EVERY = 600000   // vytížení čte celou historii rezervací → stačí jednou za 10 minut
-const short = v => (v == null ? '—' : v >= 1e6 ? `${num(v / 1e6)} mil. Kč` : v >= 1000 ? `${num(v / 1000, 0)} tis. Kč` : czk(v, { round: true }))
+const short = v => (v == null ? '—' : v >= 1e6 ? `${num(v / 1e6)} mil. Kč` : v >= 1e5 ? `${num(v / 1000, 0)} tis. Kč` : czk(v, { round: true }))
 
 const Pair = ({ children, first = false }) => <div className={`grid grid-cols-1 lg:grid-cols-2 gap-4 ${first ? '' : 'mt-4'}`}>{children}</div>
 

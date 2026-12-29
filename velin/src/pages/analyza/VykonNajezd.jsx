@@ -15,15 +15,15 @@ const kmOnly = f => m => (m.tracking_unit === 'mh' ? null : f(m))
 const MOTO_COLUMNS = [
   { label: 'Motorka', key: 'model', str: true, cell: m => <>{m.model}<div className="text-xs font-medium" style={{ color: MUTED }}>{m.spz || '—'}</div></> },
   { label: 'Najeto za půjčení', key: 'km', value: kmOnly(m => m.km), cell: m => <b>{km('km')(m)}</b>, title: 'Stav při vrácení − stav při převzetí téže rezervace' },
-  { label: 'Se známými km', key: 'known', cell: known, title: 'Kolik vrácených půjčení má oba stavy tachometru' },
-  { label: 'Km na půjčení', key: 'perRental', value: kmOnly(m => m.perRental), cell: km('perRental') },
-  { label: 'Na půjčený den', key: 'perDay', value: kmOnly(m => m.perDay), cell: m => avg(m.perDay, m.tracking_unit) },
-  { label: 'Přesuny a servis', key: 'gap', value: kmOnly(m => m.gap), cell: km('gap'), title: 'Km mimo výpůjčky: od vrácení k dalšímu převzetí' },
+  { label: 'Oba stavy', key: 'known', cell: known, title: 'Kolik vrácených půjčení má stav tachometru při převzetí i při vrácení' },
+  { label: 'Na půjčení', key: 'perRental', value: kmOnly(m => m.perRental), cell: km('perRental') },
+  { label: 'Na den', key: 'perDay', title: 'Najeto za půjčení ÷ půjčené dny', value: kmOnly(m => m.perDay), cell: m => avg(m.perDay, m.tracking_unit) },
+  { label: 'Mimo půjčení', key: 'gap', value: kmOnly(m => m.gap), cell: km('gap'), title: 'Přesuny a servis: km od vrácení k dalšímu převzetí' },
   { label: 'Mezi převzetími', key: 'between', value: kmOnly(m => m.between), cell: km('between'), title: 'Od převzetí k dalšímu převzetí — půjčení i přesuny dohromady; známe i tam, kde chybí stav při vrácení' },
   { label: 'Při nákupu', key: 'bought', value: kmOnly(m => m.bought), cell: km('bought') },
   { label: 'Teď', key: 'now', value: kmOnly(m => m.now), cell: km('now') },
-  { label: 'Najeto celkem', key: 'driven', value: kmOnly(m => m.driven), cell: m => <b style={{ color: '#166534' }}>{km('driven')(m)}</b>, title: 'Stav teď − stav při nákupu' },
-  { label: 'Ø na den ve flotile', key: 'perCalDay', value: kmOnly(m => m.perCalDay), cell: m => avg(m.perCalDay, m.tracking_unit), title: 'Najeto celkem ÷ dny od pořízení' },
+  { label: 'Celkem', key: 'driven', value: kmOnly(m => m.driven), cell: m => <b style={{ color: '#166534' }}>{km('driven')(m)}</b>, title: 'Stav teď − stav při nákupu' },
+  { label: 'Ø za den', key: 'perCalDay', value: kmOnly(m => m.perCalDay), cell: m => avg(m.perCalDay, m.tracking_unit), title: 'Najeto celkem ÷ dny od pořízení' },
 ]
 const CUST_COLUMNS = [
   { label: 'Zákazník', key: 'name', str: true },
@@ -63,8 +63,8 @@ export default function VykonNajezd({ period }) {
         { label: 'Známe oba stavy', value: `${total.known + mh.known} z ${total.rentals + mh.rentals}`, sub: 'vrácených půjčení' },
       ]} />
       <DataTable title="Nájezd podle motorky" columns={MOTO_COLUMNS} rows={motos} sort={{ key: 'driven', dir: 'desc' }} empty="Zatím žádné stavy tachometru."
-        hint={<>Najeto za půjčení = stav tachometru při vrácení minus stav při převzetí téže rezervace. Chybí-li jeden ze stavů, je tu „—“ a nic se nedopočítává. Stav při vrácení zadává zákazník na samoobslužné
-          pobočce; na obslužné se zapisuje jen někdy. Období se bere podle začátku půjčení. Stav teď, při nákupu a najeto celkem na období nezávisí. Motohodiny (MH) se s kilometry nesčítají ani neřadí.</>} />
+        hint="Najeto za půjčení = stav tachometru při vrácení minus stav při převzetí téže rezervace. Chybí-li jeden ze stavů, je tu „—“."
+        help={<>Nic se nedopočítává. Stav při vrácení zadává zákazník na samoobslužné pobočce; na obslužné se zapisuje jen někdy. Mimo půjčení = přesuny a servis, tedy km od vrácení k dalšímu převzetí. Období se bere podle začátku půjčení. Stav teď, při nákupu a najeto celkem na období nezávisí. Motohodiny (MH) se s kilometry nesčítají ani neřadí.</>} />
       <DataTable title="Nájezd podle zákazníka" columns={CUST_COLUMNS} rows={customers} sort={{ key: 'km', dir: 'desc' }} pageSize={20} hint="Jen vrácená půjčení motorek na kilometry." empty="Za zvolené období není žádné vrácené půjčení." />
     </div>
   )

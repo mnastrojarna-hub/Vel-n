@@ -8,7 +8,7 @@ import { REVENUE_HINT } from '../../lib/metrics'
 import { czk, num, pct, plural } from '../../lib/format'
 import { subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
 import { useAnalyza, failedWhat } from './analyzaData'
-import { periodStats, avgMotos } from './analyzaCalc'
+import { periodStats, avgMotos, catLabel, placeLabel } from './analyzaCalc'
 import { branchCategories } from './fleetPlan'
 import { Tiles, Section, DataTable, Bar100, Hint } from './analyzaUi'
 import OdhadPruh from './OdhadPruh'
@@ -24,7 +24,7 @@ const SEASONS = {
   'Léto a zima': 'Slabé jaro a podzim — pomůžou akce v přechodných měsících.',
 }
 const PLAN_COLUMNS = [
-  { label: 'Kategorie', key: 'category', str: true },
+  { label: 'Kategorie', key: 'category', str: true, cell: b => catLabel(b.category) },
   { label: 'Kusů', key: 'count' },
   { label: 'Vytížení', key: 'utilization', cell: b => `${pct(b.utilization)} ${b.source === 'derived' ? '(naše)' : '(předpoklad)'}` },
   { label: 'Tržba na kus za rok', key: 'annualRevenue', cell: b => kc(b.annualRevenue) },
@@ -43,12 +43,12 @@ export default function DoporuceniLokaci({ period }) {
     if (!ok) return null
     const s = periodStats(d, period), byCat = branchCategories(s, d.fleet)
     const list = d.branches.map(b => {
-      const u = s.util.byBranch[b.id], motos = avgMotos(u, s.win), revenue = s.split.byBranch[b.id] || 0
+      const u = s.util.byBranch[b.id], motos = avgMotos(u, s.win), revenue = s.split.byBranch[b.id] || 0, motoRevenue = revenue - (s.gearByBranch[b.id] || 0)
       const now = d.fleet.motorcycles.filter(m => m.branch_id === b.id && !m.is_trailer && m.status !== 'retired').length
-      return { ...b, revenue, ratio: u?.ratio ?? null, motos, now, count: (s.byBranch[b.id] || []).length, perMoto: motos ? revenue / motos : null }
+      return { ...b, revenue, motoRevenue, ratio: u?.ratio ?? null, motos, now, count: (s.byBranch[b.id] || []).length, perMoto: motos ? motoRevenue / motos : null }
     }).sort((a, b) => b.revenue - a.revenue)
     const known = list.filter(b => b.perMoto != null && b.count > 0)
-    const avg = known.length ? known.reduce((a, b) => a + b.revenue, 0) / known.reduce((a, b) => a + b.motos, 0) : 0
+    const avg = known.length ? known.reduce((a, b) => a + b.motoRevenue, 0) / known.reduce((a, b) => a + b.motos, 0) : 0
     // vytížení našich poboček podle umístění × kategorie — vážené dny, ne průměr průměrů
     const sums = {}, util = {}, from = {}
     for (const b of d.branches) for (const c of Object.values(byCat[b.id] || {})) {
@@ -73,13 +73,13 @@ export default function DoporuceniLokaci({ period }) {
     <div>
       <OdhadPruh real="karty dnešních poboček (tržba z dokladů, vytížení)." guess="celý výpočet nové pobočky — ceny, servis, pojištění i 15 % na reklamu jsou předpoklady, ne naše účetnictví." />
       <SubBookingsNote summary={subBookingSummary(calc.s.moto)}>Obsazují motorku (počítají se do vytížení), tržbu za ně ale nese předplatné — tržba na motorku je o ně nižší.</SubBookingsNote>
-      <Section title="Jak si vedou dnešní pobočky" hint={`${REVENUE_HINT} Hodnocení porovnává tržbu na motorku s průměrem všech poboček.`}>
+      <Section title="Jak si vedou dnešní pobočky" hint={`${REVENUE_HINT} Tržba na motorku je bez výpůjček jen výbavy; hodnocení ji porovnává s průměrem všech poboček.`}>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {calc.list.map(b => {
             const g = calc.many && b.perMoto != null && b.count > 0 && calc.avg > 0 ? GRADES.find(x => b.perMoto / calc.avg >= x[0]) : null
             return (
               <div key={b.id} className="rounded-card text-sm" style={{ background: '#f1faf7', padding: 14 }}>
-                <div className="flex items-start gap-2"><div className="flex-1 font-bold" style={{ color: '#1a2e22' }}>{b.name}<div className="text-xs font-normal" style={{ color: '#6b7280' }}>{[b.city, b.type, b.location].filter(Boolean).join(' · ') || '—'}</div></div>
+                <div className="flex items-start gap-2"><div className="flex-1 font-bold" style={{ color: '#1a2e22' }}>{b.name}<div className="text-xs font-normal" style={{ color: '#6b7280' }}>{[b.city, b.type, placeLabel(b.location)].filter(Boolean).join(' · ') || '—'}</div></div>
                   {g && <span className="text-xs font-bold whitespace-nowrap" style={{ background: g[2], color: g[3], borderRadius: 8, padding: '2px 10px' }}>{g[1]}</span>}</div>
                 {b.count === 0 && b.revenue === 0 ? <div className="mt-2" style={{ color: '#6b7280' }}>Teď {plural(b.now, 'motorka', 'motorky', 'motorek')}, ve zvoleném období zatím žádná rezervace.</div> : (
                   <>
