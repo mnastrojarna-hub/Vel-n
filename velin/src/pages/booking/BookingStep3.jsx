@@ -52,7 +52,7 @@ export default function BookingStep3({ selectedMoto, startDate, endDate, days, t
           ) : (
             <div>
               <input type="text" value={customerSearch} onChange={e => setCustomerSearch(e.target.value)}
-                placeholder="Hledat jméno, email, telefon…"
+                placeholder="Hledat jméno, e-mail, telefon…"
                 className="w-full rounded-btn text-sm outline-none"
                 style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }} />
               {filteredCustomers.length > 0 && (

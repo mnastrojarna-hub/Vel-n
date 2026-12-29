@@ -5,6 +5,11 @@ import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import BookingStep3 from './BookingStep3'
 import { latePickupDiscount } from '../../lib/latePickup'
+import { Loading, LoadError } from '../../components/ui/States'
+import { czk, dateText, plural } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
+import { fetchAllRows } from '../../lib/branchFleet'
+import { STATUS_MAP } from '../../components/ui/StatusBadge'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import GearNewBookingFlow from './GearNewBookingFlow'
 import { applySubscriptionToNewBooking, createSubscriptionBooking } from '../subscriptions/SubBookingOption'
@@ -58,7 +63,9 @@ export default function NewBookingModal({ onClose, onSaved }) {
   const [selectedMoto, setSelectedMoto] = useState(null)
   const [loadingMotos, setLoadingMotos] = useState(true)
   const [loadingBookings, setLoadingBookings] = useState(false)
-  const [queryError, setQueryError] = useState(null)
+  const [queryError, setQueryError] = useState(null)          // motorky / ceník — bez nich by cena vyšla špatně
+  const [bookingsError, setBookingsError] = useState(null)    // obsazenost v termínu
+  const [listsError, setListsError] = useState(null)          // zákazníci / pobočky
   const [branches, setBranches] = useState([])
   const [branchFilter, setBranchFilter] = useState('')
   const [customers, setCustomers] = useState([])
@@ -68,40 +75,42 @@ export default function NewBookingModal({ onClose, onSaved }) {
   const [subDone, setSubDone] = useState(null)  // vytvořeno s přebitím → shrnutí přebitých pravidel před zavřením
 
   // Load motorcycles, prices, branches, customers on mount
-  useEffect(() => {
-    supabase.from('profiles').select('id, full_name, email, phone, language').order('full_name').then(({ data }) => setCustomers(data || []))
-    supabase.from('branches').select('id, name').order('name').then(({ data }) => setBranches(data || []))
-
-    async function loadMotos() {
+  async function loadLists() {
+    setListsError(null)
+    try {
+      // všichni zákazníci (databáze vrací nejvýš 1 000 řádků na dotaz)
+      setCustomers(await fetchAllRows(() => supabase.from('profiles').select('id, full_name, email, phone, language').order('full_name').order('id')))
+      const { data, error } = await supabase.from('branches').select('id, name').order('name')
+      if (error) throw error
+      setBranches(data || [])
+    } catch (e) { setListsError(e) }
+  }
+  async function loadMotos() {
+      setLoadingMotos(true); setQueryError(null)
       try {
         const [motosRes, pricesRes, branchesRes] = await Promise.all([
           supabase.from('motorcycles').select('id, model, spz, category, image_url, status, branch_id, license_required, price_mon, price_tue, price_wed, price_thu, price_fri, price_sat, price_sun').order('model'),
           supabase.from('moto_day_prices').select('*'),
           supabase.from('branches').select('id, name, type'),
         ])
-        if (motosRes.error) {
-          console.error('[NewBooking] motorcycles error:', motosRes.error)
-          setQueryError('Chyba načítání motorek: ' + motosRes.error.message)
-        }
+        if (motosRes.error || pricesRes.error) throw motosRes.error || pricesRes.error
         const motoList = motosRes.data || []
         const branchMap = {}; const branchType = {}; (branchesRes.data || []).forEach(b => { branchMap[b.id] = b.name; branchType[b.id] = b.type })
         // branch_type → BookingStep3 ukáže upozornění na výdej kioskem až od 12:00 (samoobsluha + sleva)
         const motosWithBranch = motoList.map(m => ({ ...m, branch_name: branchMap[m.branch_id] || null, branch_type: branchType[m.branch_id] || null }))
         setAllMotos(motosWithBranch)
-        console.log('[NewBooking] loaded', motoList.length, 'motorcycles, statuses:', [...new Set(motoList.map(m => m.status))])
         const pm = {}; (pricesRes.data || []).forEach(p => { pm[p.moto_id] = p })
         setMotoPrices(pm)
       } catch (e) {
         console.error('[NewBooking] init failed:', e)
-        setQueryError('Chyba: ' + e.message)
+        setQueryError(e)
       }
       setLoadingMotos(false)
-    }
-    loadMotos()
-  }, [])
+  }
+  useEffect(() => { loadLists(); loadMotos() }, [])
 
   // Load overlapping bookings when dates change
-  useEffect(() => {
+  function loadOverlaps() {
     if (!startDate || !endDate) { setBookings([]); return }
     setLoadingBookings(true)
     supabase.from('bookings')
@@ -110,11 +119,12 @@ export default function NewBookingModal({ onClose, onSaved }) {
       .lte('start_date', isoDate(endDate))
       .gte('end_date', isoDate(startDate))
       .then(({ data, error }) => {
-        if (error) console.error('[NewBooking] bookings error:', error)
+        setBookingsError(error || null)
         setBookings(data || [])
         setLoadingBookings(false)
-      })
-  }, [startDate, endDate])
+      }, error => { setBookingsError(error); setLoadingBookings(false) })
+  }
+  useEffect(loadOverlaps, [startDate, endDate])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const motos = useMemo(() => allMotos.filter(m => m.status === 'active'), [allMotos])
   const occupiedMotoIds = useMemo(() => new Set(bookings.map(b => b.moto_id)), [bookings])
@@ -193,17 +203,19 @@ export default function NewBookingModal({ onClose, onSaved }) {
     )
   }
 
+  const busyRef = useRef(false)   // druhý klik nesmí založit druhou rezervaci
   async function handleCreate({ selectedCustomer, pickupTime, notes }) {
-    if (saving) return
+    if (saving || busyRef.current) return
     setErr(null); if (!selectedCustomer || !selectedMoto || !startDate || !endDate) { setErr('Vyplňte všechna pole'); return }
     if (useSub && subOpts.override && !subOpts.note.trim()) { setErr('Při přebití pravidel tarifu doplňte důvod.'); return }
-    setSaving(true)
+    busyRef.current = true; setSaving(true)
     try {
       if (selectedMoto.license_required !== 'N') {
         // `*` kvůli booking_kind: výpůjčka jen výbavy se s motorkou téhož zákazníka smí překrývat (DESIGN §1.9)
-        const { data: overlapping } = await supabase.from('bookings').select('*, motorcycles!moto_id(model, license_required)').eq('user_id', selectedCustomer.id).in('status', ['pending', 'reserved', 'active']).lte('start_date', isoDate(endDate)).gte('end_date', isoDate(startDate))
+        const { data: overlapping, error: ovErr } = await supabase.from('bookings').select('*, motorcycles!moto_id(model, license_required)').eq('user_id', selectedCustomer.id).in('status', ['pending', 'reserved', 'active']).lte('start_date', isoDate(endDate)).gte('end_date', isoDate(startDate))
+        if (ovErr) throw ovErr
         const nonKids = (overlapping || []).filter(b => b.booking_kind !== 'gear' && b.motorcycles?.license_required !== 'N')
-        if (nonKids.length > 0) throw new Error(`Zákazník má překrývající se rezervaci: ${nonKids[0].motorcycles?.model || ''} (${nonKids[0].start_date} – ${nonKids[0].end_date})`)
+        if (nonKids.length > 0) throw new Error(`Zákazník má překrývající se rezervaci: ${nonKids[0].motorcycles?.model || ''} (${dateText(nonKids[0].start_date)} – ${dateText(nonKids[0].end_date)})`)
       }
       // Sleva 50 % na 1. den (vyzvednutí >= 12:00, 2+ dní) — parita s webem/appkou;
       // bez ní zákazník platil přes Velín víc než za stejnou rezervaci online.
@@ -244,14 +256,14 @@ export default function NewBookingModal({ onClose, onSaved }) {
       }
       try { await logCreated(result.data?.id) } catch { /* audit je best-effort — rezervace už existuje */ }
       onSaved()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e)) } finally { busyRef.current = false; setSaving(false) }
   }
 
   return (
     <Modal open title="Nová rezervace" onClose={saving ? () => {} : subDone ? onSaved : onClose} wide>
       {subDone && (
         <div>
-          <div className="p-3 rounded-lg mb-4" style={{ background: '#dcfce7', color: '#166534', fontSize: 14, fontWeight: 700 }}>Rezervace z předplatného je vytvořená a potvrzená ({subDone.total > 0 ? `nájem a výbava 0 Kč, přistavení ${Math.round(subDone.total).toLocaleString('cs-CZ')} Kč zaplaceno` : '0 Kč'}).</div>
+          <div className="p-3 rounded-lg mb-4" style={{ background: '#dcfce7', color: '#166534', fontSize: 14, fontWeight: 700 }}>Rezervace z předplatného je vytvořená a potvrzená ({subDone.total > 0 ? `nájem a výbava 0 Kč, přistavení ${czk(subDone.total, { round: true })} zaplaceno` : '0 Kč'}).</div>
           {subDone.conditionalUntil && (
             <div className="p-3 rounded-lg mb-4" style={{ background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: 13 }}>
               Výpůjčka přesahuje zaplacené období předplatného (do {subDone.conditionalUntil}) — platí jen tehdy, když se předplatné obnoví; jinak ji server zruší.
@@ -283,6 +295,8 @@ export default function NewBookingModal({ onClose, onSaved }) {
       </div>
       {/* mobil/tablet v kroku 3: chyba u tlačítka „Vytvořit…“ — tady nahoře by byla mimo odrolovaný výřez */}
       {err && !(isMobile && step === 3) && <div className="p-3 rounded-lg mb-4" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{err}</div>}
+
+      {step >= 2 && <LoadError error={listsError} onRetry={loadLists} what="seznam zákazníků a poboček" />}
 
       {step === 1 && (
         <div>
@@ -319,7 +333,7 @@ export default function NewBookingModal({ onClose, onSaved }) {
       {!gearMode && step === 2 && (
         <div>
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-            <p className="text-sm font-bold" style={{ color: '#1a2e22' }}>Volné motorky pro {fmtDate(startDate)} – {fmtDate(endDate)} ({days} dní)</p>
+            <p className="text-sm font-bold" style={{ color: '#1a2e22' }}>Volné motorky pro {fmtDate(startDate)} – {fmtDate(endDate)} ({plural(days, 'den', 'dny', 'dní')})</p>
             <div className="flex items-center gap-3">
               <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="text-sm font-bold cursor-pointer" style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid #d4e8e0', background: '#f1faf7', color: '#1a2e22' }}>
                 <option value="">Všechny pobočky</option>
@@ -329,22 +343,23 @@ export default function NewBookingModal({ onClose, onSaved }) {
             </div>
           </div>
           {(loadingMotos || loadingBookings) ? (
-            <div className="py-8 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
+            <Loading compact />
+          ) : queryError || bookingsError ? (
+            // bez ceníku by cena vyšla špatně a bez obsazenosti by se nabízela i půjčená motorka
+            <LoadError error={queryError || bookingsError} onRetry={() => { if (queryError) loadMotos(); if (bookingsError) loadOverlaps() }} what="motorky, ceník a obsazenost" />
           ) : (
             // mobil/tablet: bez vnitřního posuvníku — roluje jen modal (vnořený scroll se na telefonu na šířku zasekával)
             <div style={isMobile ? undefined : { maxHeight: 380, overflowY: 'auto' }}>
               {availableMotos.length === 0 && (
                 <div className="py-6 text-center">
                   <p className="text-sm" style={{ color: '#1a2e22' }}>Žádná motorka není volná v tomto termínu</p>
-                  {queryError && <p className="text-xs mt-2" style={{ color: '#dc2626' }}>Chyba: {queryError}</p>}
-                  {!queryError && allMotos.length === 0 && <p className="text-xs mt-2" style={{ color: '#888' }}>Dotaz vrátil 0 motorek</p>}
-                  {!queryError && allMotos.length > 0 && motos.length === 0 && (
+                  {allMotos.length === 0 && <p className="text-xs mt-2" style={{ color: '#888' }}>Ve flotile není žádná motorka</p>}
+                  {allMotos.length > 0 && motos.length === 0 && (
                     <p className="text-xs mt-2" style={{ color: '#888' }}>
-                      Nalezeno {allMotos.length} motorek, ale žádná nemá status active.
-                      Stavy: {Object.entries(statusCounts).map(([s, c]) => `${s}: ${c}`).join(', ')}
+                      Žádná motorka teď není v provozu ({Object.entries(statusCounts).map(([s, c]) => `${STATUS_MAP[s]?.label || s}: ${c}`).join(', ')}).
                     </p>
                   )}
-                  {!queryError && motos.length > 0 && <p className="text-xs mt-2" style={{ color: '#888' }}>{motos.length} motorek, {bookings.length} překrývajících rezervací</p>}
+                  {motos.length > 0 && <p className="text-xs mt-2" style={{ color: '#888' }}>V provozu: {motos.length} · rezervací v termínu: {bookings.length}</p>}
                 </div>
               )}
               {availableMotos.map(m => {
@@ -359,8 +374,8 @@ export default function NewBookingModal({ onClose, onSaved }) {
                       {m.branch_name && <div className="text-xs" style={{ color: '#888' }}>{m.branch_name}</div>}
                     </div>
                     <div className="text-right">
-                      <div className="text-sm font-extrabold" style={{ color: '#1a8a18' }}>{price ? price.toLocaleString('cs-CZ') + ' Kč' : '—'}</div>
-                      <div className="text-sm" style={{ color: '#1a2e22' }}>{days} dní</div>
+                      <div className="text-sm font-extrabold" style={{ color: '#1a8a18' }}>{price ? czk(price) : '—'}</div>
+                      <div className="text-sm" style={{ color: '#1a2e22' }}>{plural(days, 'den', 'dny', 'dní')}</div>
                     </div>
                     {isSelected && <div style={{ fontSize: 16, color: '#1a8a18' }}>✓</div>}
                   </div>
@@ -381,7 +396,7 @@ export default function NewBookingModal({ onClose, onSaved }) {
           )}
           <div className={'flex justify-between mt-4' + (isMobile ? STEP2_BAR_TOUCH : '')}>
             <Button onClick={() => setStep(1)}>← Zpět</Button>
-            <Button green onClick={() => { setErr(null); setStep(3) }} disabled={!selectedMoto}>Pokračovat →</Button>
+            <Button green onClick={() => { setErr(null); setStep(3) }} disabled={!selectedMoto || !!queryError || !!bookingsError}>Pokračovat →</Button>
           </div>
         </div>
       )}
