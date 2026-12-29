@@ -14,14 +14,14 @@ export const ACCESSORY_TYPE_LABELS = {
   helmet: 'Helma', jacket: 'Bunda', pants: 'Kalhoty', boots: 'Boty', gloves: 'Rukavice', balaclava: 'Kukla',
 }
 export const CATEGORY_LABELS = {
-  prislusenstvi: 'Příslušenství', dily: 'Náhradní díl', material: 'Materiál',
+  prislusenstvi: 'Výbava', dily: 'Náhradní díl', material: 'Materiál',
   zbozi: 'Zboží / e-shop', spotrebni: 'Spotřební',
 }
 const KNOWN_PREFIXES = ['prislusenstvi', 'dily', 'material', 'zbozi', 'spotrebni']
 
 // Vzorové řádky pro nápovědu v UI.
 export const SKU_CONVENTION = [
-  { label: 'Příslušenství', pattern: 'prislusenstvi-{typ}-{velikost}', example: 'prislusenstvi-boots-43' },
+  { label: 'Výbava', pattern: 'prislusenstvi-{typ}-{velikost}', example: 'prislusenstvi-boots-43' },
   { label: 'Náhradní díly (servis)', pattern: 'dily-{slug}', example: 'dily-olej-10w40' },
   { label: 'Materiál', pattern: 'material-{slug}', example: 'material-cistic-retezu' },
   { label: 'Zboží / e-shop', pattern: 'zbozi-{slug}', example: 'zbozi-tricko-logo' },
@@ -64,7 +64,7 @@ export function parseSku(sku) {
 export function describeSku(sku) {
   const p = parseSku(sku)
   if (!p || p.unknown) return null
-  if (p.isAccessory) return `Příslušenství · ${ACCESSORY_TYPE_LABELS[p.type] || p.type} · velikost ${p.size}`
+  if (p.isAccessory) return `Výbava · ${ACCESSORY_TYPE_LABELS[p.type] || p.type} · velikost ${p.size}`
   return `${CATEGORY_LABELS[p.category] || p.category} · ${p.slug}`
 }
 

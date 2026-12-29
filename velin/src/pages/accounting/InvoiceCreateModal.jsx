@@ -177,8 +177,8 @@ export default function InvoiceCreateModal({ onClose, onSaved, prefillBooking })
       const newStock = Math.max(0, (Number(inv?.stock) || 0) - n)
       await must(supabase.from('inventory').update({ stock: newStock }).eq('id', it.inventory_id))
       await must(supabase.from('inventory_movements').insert({
-        item_id: it.inventory_id, type: 'issue', quantity: n,
-        note: `Výdej na fakturu — ${it.description}`, performed_by: user?.id,
+        inventory_id: it.inventory_id, type: 'out', quantity: n,   // sloupce a typy dle tabulky (dřív item_id / issue → historie se nezapsala)
+        reason: `Výdej na fakturu — ${it.description}`, performed_by: user?.id,
       }))
     }
   }

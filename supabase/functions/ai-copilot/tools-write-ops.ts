@@ -188,8 +188,9 @@ export async function execWriteOps(name: string, input: R, sb: SB, dryRun: boole
       if (!item) return { error: 'Skladová položka nenalezena' }
       const summary = `Pohyb skladu: ${mType} ${quantity}× "${item.name}" (aktuální: ${item.stock})`
       if (dryRun) return { status: 'preview', summary, current: item }
-      // Reálný sloupec je `note` (singulár)
-      const { error } = await sb.from('inventory_movements').insert({ item_id, type: mType, quantity, note: notes, created_at: new Date().toISOString() })
+      // Sloupce a typy podle tabulky: inventory_id, reason, type in / out / adjustment
+      const dbType = mType === 'receipt' ? 'in' : mType === 'issue' ? 'out' : 'adjustment'
+      const { error } = await sb.from('inventory_movements').insert({ inventory_id: item_id, type: dbType, quantity, reason: notes || null })
       if (error) return { error: error.message }
       const newStock = mType === 'receipt' ? item.stock + quantity : item.stock - quantity
       await sb.from('inventory').update({ stock: newStock }).eq('id', item_id)

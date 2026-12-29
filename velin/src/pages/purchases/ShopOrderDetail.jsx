@@ -51,7 +51,7 @@ export default function ShopOrderDetail({ order, onClose, onUpdated }) {
   }
   const setStatus = async (status) => {
     if (status === 'cancelled' && !(await ask(`Zrušit objednávku ${order.order_number}?${order.payment_status === 'paid' ? '\nObjednávka je zaplacená — peníze se zrušením samy nevrátí.' : ''}`, { title: 'Zrušit objednávku', danger: true, confirmLabel: 'Ano, zrušit' }))) return
-    run(() => changeOrderStatus(ord, status, data.items))
+    run(() => changeOrderStatus(ord, status))
   }
   const setPaid = async () => {
     if (await ask(`Potvrdit, že objednávka ${order.order_number} (${czk(order.total)}) je zaplacená?`, { title: 'Zaplaceno', confirmLabel: 'Ano, je zaplaceno' })) run(() => changeOrderPayment(order, 'paid'))

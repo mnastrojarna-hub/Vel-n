@@ -1,11 +1,11 @@
-// Změna stavu objednávky e-shopu a to, co k ní patří (faktura, e-mail o odeslání, zásoby produktů).
+// Změna stavu objednávky e-shopu a to, co k ní patří (faktura, e-mail o odeslání).
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 
 const STAMP = { confirmed: 'confirmed_at', shipped: 'shipped_at', delivered: 'delivered_at', cancelled: 'cancelled_at' }
 
-/** Zápis stavu → faktura → e-mail zákazníkovi (jen „Odesláno“) → odečet produktů („Doručeno“). Chyba zápisu stavu = výjimka. */
-export async function changeOrderStatus(order, status, items) {
+/** Zápis stavu → faktura → e-mail zákazníkovi (jen „Odesláno“). Chyba zápisu stavu = výjimka. */
+export async function changeOrderStatus(order, status) {
   const patch = { status, ...(STAMP[status] ? { [STAMP[status]]: new Date().toISOString() } : {}) }
   const result = await debugAction('shopOrder.updateStatus', 'ShopOrderDetail', () => supabase.from('shop_orders').update(patch).eq('id', order.id), patch)
   if (result?.error) throw result.error
@@ -26,13 +26,8 @@ export async function changeOrderStatus(order, status, items) {
       }
     } catch (e) { console.warn('[Final invoice]', e) }
   }
-
-  if (status === 'delivered') {
-    for (const item of items.filter(i => i.product_id)) {
-      const { data: product } = await supabase.from('products').select('stock_quantity').eq('id', item.product_id).single()
-      if (product) await supabase.from('products').update({ stock_quantity: Math.max(0, (product.stock_quantity || 0) - (item.quantity || 1)) }).eq('id', item.product_id)
-    }
-  }
+  // Zásoby se tu NEodečítají: kusy odečte databáze už při vzniku objednávky (create_web_shop_order / create_shop_order).
+  // Dřív je „Doručeno“ odečetlo podruhé.
 }
 
 export async function changeOrderPayment(order, payment_status) {

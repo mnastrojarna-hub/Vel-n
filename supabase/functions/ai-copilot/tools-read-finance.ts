@@ -111,7 +111,7 @@ export async function execReadFinance(name: string, input: R, sb: SB): Promise<u
       try {
         const limit = (input.limit as number) || 30
         let q = sb.from('inventory_movements').select('*').order('created_at', { ascending: false }).limit(limit)
-        if (input.item_id) q = q.eq('item_id', input.item_id)
+        if (input.item_id) q = q.eq('inventory_id', input.item_id)
         if (input.type) q = q.eq('type', input.type)
         const { data, error: err } = await q
         if (err) throw err
