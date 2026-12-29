@@ -1,51 +1,36 @@
-import { useState, useEffect } from 'react'
+import { LoadError } from '../../components/ui/States'
 import { sourcesAds } from './mktApi'
-import { Muted, czk, num, daysAgo, isoDay } from './mktUi'
-import { Fold } from './mktFold'
+import { Muted, czk, num } from './mktUi'
+import { Fold, plural } from './mktFold'
+import { SortTable } from './mktStats'
+import { useRange, signed, tone } from './MktSources'
 
 // Který banner přivedl rezervace — RPC mkt_sources_ads: rezervace podle označení reklamy v odkazu
 // (utm_content = název reklamy, bez cookies) a útrata po reklamách z reklamního systému (mkt_ad_snapshots,
-// level „ad“). Jen přehled pro majitele. Karta se ukáže, až databázová část existuje a je co ukázat.
-const R = { textAlign: 'right' }
-const signed = (v) => `${v >= 0 ? '+' : '−'}${czk(Math.abs(v))}`
+// level „ad“). Bez databázové části se blok neukáže.
+const result = (r) => (r.spend == null ? null : Number(r.revenue || 0) - Number(r.spend))
+const COLS = [
+  { key: 'ad', label: 'Banner', str: true, full: true, bold: true, cell: r => r.ad },
+  { key: 'campaign', label: 'Kampaň', str: true, value: r => r.campaign_name || r.campaign || '', cell: r => r.campaign_name || r.campaign || '—' },
+  { key: 'clicks', label: 'Kliků', right: true, cell: r => (r.clicks == null ? '—' : num(r.clicks)) },
+  { key: 'bookings', label: 'Rezervací', right: true, cell: r => num(r.bookings) },
+  { key: 'paid', label: 'Zaplacených', right: true, cell: r => num(r.paid) },
+  { key: 'revenue', label: 'Cena zaplacených', right: true, bold: true, cell: r => czk(r.revenue) },
+  { key: 'spend', label: 'Útrata', right: true, cell: r => (r.spend == null ? '—' : czk(r.spend)) },
+  { key: 'result', label: 'Výsledek', right: true, bold: true, value: result, color: r => (result(r) == null ? undefined : tone(result(r))), cell: r => (result(r) == null ? '—' : signed(result(r))) },
+]
 
-export default function MktSourcesAds({ ctx }) {
-  const [days, setDays] = useState(30)
-  const [rows, setRows] = useState(null)
-  useEffect(() => {
-    let live = true
-    sourcesAds(daysAgo(days), isoDay(new Date())).then(r => { if (live) setRows(r.ok ? r.data?.rows || [] : null) })
-    return () => { live = false }
-  }, [ctx.tick, days])
-  if (!rows || (!rows.length && days === 30)) return null
-  const sum = (k) => rows.reduce((a, r) => a + Number(r[k] || 0), 0)
+export default function MktSourcesAds({ ctx, range }) {
+  const [d, reload] = useRange(sourcesAds, range, ctx.tick)
+  if (!d || d.missing) return null
+  const rows = d.data?.rows || [], sum = (k) => rows.reduce((a, r) => a + Number(r[k] || 0), 0)
   return (
     <Fold id="measure.sources_ads" title="Který banner přivedl rezervace"
-      summary={`posledních ${days} dní · bannerů ${rows.length} · tržba ${czk(sum('revenue'))} · útrata ${czk(sum('spend'))}`}
-      right={<select className="text-sm" value={days} onChange={e => setDays(Number(e.target.value))}>{[7, 30, 90, 365].map(x => <option key={x} value={x}>posledních {x} dní</option>)}</select>}>
-      <Muted>Počítá se stejně jako „Odkud přišly rezervace“: podle odkazu, kterým člověk ten den na web přišel. Odkaz z reklamy nese název banneru.</Muted>
-      {rows.length === 0 ? <div className="mt-2"><Muted>V tomto období žádná data.</Muted></div> : (
-        <div className="mt-2 overflow-x-auto">
-          <table className="w-full text-sm" style={{ color: '#1a2e22' }}>
-            <thead><tr className="text-xs" style={{ color: '#6b7280', textAlign: 'left' }}><th className="py-1 pr-3">Banner</th><th className="py-1 pr-3">Kampaň</th><th className="py-1 pr-3" style={R}>Kliků</th>
-              <th className="py-1 pr-3" style={R}>Rezervací</th><th className="py-1 pr-3" style={R}>Zaplacených</th><th className="py-1 pr-3" style={R}>Tržba</th><th className="py-1 pr-3" style={R}>Útrata</th><th className="py-1" style={R}>Výsledek</th></tr></thead>
-            <tbody>
-              {rows.map((r, i) => {
-                const res = r.spend == null ? null : Number(r.revenue || 0) - Number(r.spend)
-                return (
-                  <tr key={i} style={{ borderTop: '1px solid #eef5f1' }}>
-                    <td className="py-1 pr-3 font-bold">{r.ad}</td><td className="py-1 pr-3">{r.campaign_name || r.campaign || '—'}</td>
-                    <td className="py-1 pr-3" style={R}>{r.clicks == null ? '—' : num(r.clicks)}</td><td className="py-1 pr-3" style={R}>{num(r.bookings)}</td><td className="py-1 pr-3" style={R}>{num(r.paid)}</td>
-                    <td className="py-1 pr-3 font-bold" style={R}>{czk(r.revenue)}</td><td className="py-1 pr-3" style={R}>{r.spend == null ? '—' : czk(r.spend)}</td>
-                    <td className="py-1 font-bold" style={res == null ? R : { ...R, color: res >= 0 ? '#15803d' : '#b91c1c' }}>{res == null ? '—' : signed(res)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-          <div className="mt-2"><Muted>Kdo banner viděl a rezervoval až jiný den nebo jinou cestou, se mu nepřičte — skutečný výsledek je proto stejný nebo lepší.</Muted></div>
-        </div>
-      )}
+      summary={d.error ? 'Nepodařilo se načíst' : rows.length ? `${plural(rows.length, ['banner', 'bannery', 'bannerů'])} · cena zaplacených ${czk(sum('revenue'))} · útrata ${czk(sum('spend'))}` : 'v tomto období žádná data'}>
+      <LoadError error={d.error} onRetry={reload} what="přehled bannerů" />
+      {rows.length > 0 && <SortTable columns={COLS} rows={rows} />}
+      {!rows.length && !d.error && <Muted>V tomto období nepřišla přes označený banner žádná rezervace a není u něj ani útrata.</Muted>}
+      <div className="mt-3"><Muted>Počítá se stejně jako „Odkud přišly rezervace“: podle odkazu, kterým člověk ten den na web přišel; odkaz z reklamy nese název banneru. Kdo banner viděl a rezervoval až jiný den nebo jinou cestou, se mu nepřičte — skutečný výsledek je proto stejný nebo lepší.</Muted></div>
     </Fold>
   )
 }

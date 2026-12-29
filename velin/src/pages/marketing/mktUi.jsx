@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
-import { inputCls as baseCls, inputStyle as baseStyle } from '../accounting/crypto/cryptoUi'
+import { Notice, inputCls as baseCls, inputStyle as baseStyle } from '../accounting/crypto/cryptoUi'
+import { staffErr } from '../../lib/staffError'
 
 // Sdílené kousky sekce Marketing: stavy, texty chyb, formátování, popisek pole, přepínač a pole s diktováním.
 export { Notice, Spinner, Pill } from '../accounting/crypto/cryptoUi'
+export { NETWORKS, PLATFORMS } from './mktCamp'
 export const inputCls = baseCls
 export const inputStyle = { ...baseStyle, borderRadius: 14 }   // víceřádková pole: menší zaoblení, ať roh neřeže text
 
@@ -11,13 +13,16 @@ const GREEN = tone('#dcfce7', '#166534'), AMBER = tone('#fef3c7', '#92400e'), BL
 const GRAY = tone('#f3f4f6', '#4b5563'), RED = tone('#fee2e2', '#b91c1c'), VIOLET = tone('#ede9fe', '#5b21b6')
 
 export const EP_STATUS = {
-  idea: { label: 'Nápad', ...GRAY }, script_draft: { label: 'Píše se scénář', ...BLUE },
+  idea: { label: 'Námět', ...GRAY }, script_draft: { label: 'Píše se scénář', ...BLUE },
   script_review: { label: 'Scénář ke schválení', ...AMBER }, drawing: { label: 'Kreslí se obrázky', ...BLUE },
   images_review: { label: 'Obrázky ke schválení', ...AMBER }, producing: { label: 'Vyrábí se video', ...BLUE },
   video_review: { label: 'Video ke schválení', ...AMBER }, approved: { label: 'Schváleno', ...GREEN },
   scheduled: { label: 'Naplánováno', ...VIOLET }, published: { label: 'Zveřejněno', ...GREEN },
-  rejected: { label: 'Zahozeno', ...GRAY }, failed: { label: 'Chyba', ...RED },
+  rejected: { label: 'Zahozeno', ...GRAY }, failed: { label: 'Chyba výroby', ...RED },
 }
+/** Díl, kterému selhaly sítě, zůstává v databázi „naplánovaný“ (nebo „zveřejněný“) — tady se ukáže pravda. */
+export const EP_FAILED_ALL = { label: 'Chyba zveřejnění', ...RED }
+export const EP_FAILED_SOME = { label: 'Na některé síti chyba', ...RED }
 export const POST_STATUS = {
   scheduled: { label: 'Naplánováno', ...VIOLET }, publishing: { label: 'Zveřejňuje se', ...BLUE },
   published: { label: 'Zveřejněno', ...GREEN }, failed: { label: 'Chyba', ...RED }, canceled: { label: 'Zrušeno', ...GRAY },
@@ -37,8 +42,6 @@ export const JOB_KIND = {
   reshoot: 'Přetočení záběrů', ads_sync: 'Stažení stavu kampaní', ads_run: 'Vyhodnocení kampaní', ads_apply: 'Provedení změny kampaně',
   ads_rollback: 'Vrácení změny kampaně', measure: 'Denní měření',
 }
-export const NETWORKS = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube' }
-export const PLATFORMS = { google_ads: 'Google Ads', sklik: 'Sklik', meta_ads: 'Facebook a Instagram' }
 
 const ERR = {
   forbidden: 'Na tuto akci nemáte oprávnění.', superadmin_only: 'Toto může změnit jen majitel (superadmin).',
@@ -48,10 +51,14 @@ const ERR = {
   already_publishing: 'Díl se už zveřejňuje nebo je zveřejněný.', already_running: 'Na tomto dílu se právě pracuje.',
   invalid_ads: 'Neplatné nastavení kampaní (režim, stropy nebo krok změny — krok nejvýš 50 %).',
   master_off: 'Marketing je vypnutý hlavním vypínačem (Nastavení).', sql_missing: 'Databázová část ještě není nasazená.',
-  no_github_token: 'Chybí přístup MKT_GITHUB_TOKEN — pracovníka nejde probudit.', too_soon: 'Pracovník byl probuzen před chvílí — zkuste to za minutu.',
-  network: 'Spojení se serverem selhalo — zkuste to znovu.', shot_not_found: 'Záběr nebyl nalezen.', images_missing: 'Některý obrázek ještě chybí — počkejte, až se dokreslí.', invalid_input: 'Neplatné zadání.',
+  no_github_token: 'Zpracování na pozadí nejde spustit — chybí přístup ke GitHubu (Nastavení → Připojení služeb).', too_soon: 'Zpracování na pozadí se spustilo před chvílí — zkuste to za minutu.',
+  network: 'Spojení se serverem selhalo — zkuste to znovu.', shot_not_found: 'Záběr nebyl nalezen.', images_missing: 'Některý obrázek ještě chybí — počkejte, až se dokreslí.', invalid_input: 'Neplatné zadání.', github_failed: 'Zpracování na pozadí se nepodařilo spustit — zkuste to za chvíli.',
 }
-export const errText = (r) => (r?.lost ? ERR.network : ERR[r?.code] || r?.data?.detail || r?.code || 'Akce se nepodařila.')
+export const errText = (r) => (r?.lost ? ERR.network : ERR[r?.code] || r?.data?.detail || (r?.code ? staffErr(r.code) : 'Akce se nepodařila.'))
+/** Výsledek akce { bad?, warn?, t }: chyba červeně, upozornění žlutě. */
+export const Msg = ({ m }) => (!m ? null : m.warn
+  ? <div className="p-4 rounded-card" role="status" style={{ background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: 13 }}>{m.t}</div>
+  : <div role="status"><Notice tone={m.bad ? 'bad' : undefined}>{m.t}</Notice></div>)
 
 export const czk = (n) => `${Math.round(Number(n || 0)).toLocaleString('cs-CZ')} Kč`
 export const num = (n, d = 0) => Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDigits: d })

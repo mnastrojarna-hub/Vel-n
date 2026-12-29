@@ -1,33 +1,39 @@
 import { useState, useEffect } from 'react'
 import Button from '../../components/ui/Button'
 import { listMetaClicks, metaPixelCheck, gdprMentionsMeta, saveSetting } from './mktApi'
+import { LoadError } from '../../components/ui/States'
 import { Notice, Muted, Toggle, errText, num } from './mktUi'
+import { askCost } from './mktActions'
 import { Fold } from './mktFold'
-import { ask } from '../../lib/ask'
 
 // Hlášení zaplacených rezervací Facebooku (marketing-worker/src/ads/metaConversions.js → edge mkt-admin, akce meta_conv).
 // Karta se ukáže, až tabulka mkt_ad_clicks zná kliky z Facebooku; zapíná jen majitel (ads.meta_conversions.enabled),
 // výchozí stav je vypnuto. Zapnout jde až poté, co předání Metě popisují zásady ochrany osobních údajů.
 const LABEL = { waiting: 'čeká na zaplacení nebo odeslání', accepted: 'přijato Facebookem', rejected: 'neodesláno' }
-const ASK = 'Zapnout hlášení zaplacených rezervací Facebooku?\n\nFacebook (Meta) se dozví o zaplacené rezervaci návštěvníka, který přišel z reklamy na Facebooku nebo Instagramu a souhlasil s marketingovými cookies: klik na reklamu, částku, čas, číslo rezervace a typ prohlížeče. Jméno, e-mail ani telefon se neposílají.'
+const ASK = 'Facebook (Meta) se dozví o zaplacené rezervaci návštěvníka, který přišel z reklamy na Facebooku nebo Instagramu a souhlasil s marketingovými cookies: klik na reklamu, částku, čas, číslo rezervace a typ prohlížeče. Jméno, e-mail ani telefon se neposílají.'
 
 export default function MktMetaConversions({ ctx }) {
   const [d, setD] = useState(null)
+  const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
   useEffect(() => {
     let live = true
-    Promise.all([listMetaClicks(), gdprMentionsMeta()]).then(([c, g]) => { if (live) setD(c.ok ? { rows: c.data || [], gdpr: g.ok && Number(g.count) > 0 } : null) })
+    Promise.all([listMetaClicks(), gdprMentionsMeta()]).then(([c, g]) => {
+      if (!live) return
+      setErr(c.ok || c.missing ? null : c.lost ? 'network' : c.code)
+      if (c.ok) setD({ rows: c.data || [], gdpr: g.ok && Number(g.count) > 0 })
+    })
     return () => { live = false }
   }, [ctx.tick])
-  if (!d) return null
+  if (!d) return <LoadError error={err} onRetry={ctx.bump} what="hlášení rezervací Facebooku" />
 
   const ads = ctx.settings.ads || {}, on = ads.meta_conversions?.enabled === true
   const counts = d.rows.reduce((a, r) => ({ ...a, [r.status]: (a[r.status] || 0) + 1 }), {})
   const parts = Object.entries(LABEL).filter(([k]) => counts[k]).map(([k, l]) => `${l}: ${num(counts[k])}`)
 
   async function toggle(v) {
-    if (busy || (v && !(await ask(ASK)))) return
+    if (busy || (v && !(await askCost(ASK, 'Zapnout hlášení', 'Zapnout hlášení zaplacených rezervací Facebooku')))) return
     setBusy(true); setMsg(null)
     const r = await saveSetting('ads', { ...ads, meta_conversions: { ...ads.meta_conversions, enabled: v } })
     setBusy(false)

@@ -1,34 +1,46 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { debugLog } from '../lib/debugLog'
 import { isSuperadmin } from '../lib/velinSections'
+import { ask, tell } from '../lib/ask'
+import Tabs from '../components/ui/Tabs'
+import { Loading, LoadError } from '../components/ui/States'
 import { useMarketingState } from './marketing/mktProbe'
 import { loadSettings, saveSetting } from './marketing/mktApi'
-import { Notice, Spinner, errText } from './marketing/mktUi'
+import { loadMktTodo, todoCount } from './marketing/mktTodo'
+import { openFold } from './marketing/mktFold'
+import { TABS, readPlace, placeParams, modernize } from './marketing/mktPlaces'
+import { Notice, errText } from './marketing/mktUi'
 import MktOverview from './marketing/MktOverview'
-import MktVideos from './marketing/MktVideos'
-import MktPosts from './marketing/MktPosts'
-import MktNetworks from './marketing/MktNetworks'
+import MktVideoTab from './marketing/MktVideoTab'
 import MktAds from './marketing/MktAds'
-import MktMeasure from './marketing/MktMeasure'
-import MktDocs from './marketing/MktDocs'
-import MktSettings from './marketing/MktSettings'
+import MktResults from './marketing/MktResults'
+import MktSettings, { TURN_ON_TEXT } from './marketing/MktSettings'
+import { leaveOk } from './marketing/mktForm'
+import { DEFAULT_PERIOD } from './marketing/MktPeriod'
 
-// Sekce Marketing: videa seriálu (Studio), příspěvky na sítích, správce kampaní (Google Ads, Sklik), měření.
+// Sekce Marketing: Přehled · Videa · Kampaně · Výsledky · Nastavení (adresy: marketing/mktPlaces.js).
 // Bez nasazené databázové části se v menu neukáže a na přímý odkaz zobrazí jen klidné upozornění.
-// Data se obnovují realtime (mkt_episodes / mkt_jobs / mkt_posts / mkt_ad_proposals).
-const TABS = ['Přehled', 'Videa', 'Příspěvky', 'Sítě', 'Kampaně', 'Měření', 'Předlohy', 'Nastavení']
+/** Přejde na místo stránky, jakmile se objeví (obsah se teprve načítá). */
+function scrollToId(id, tries = 20) {
+  const el = document.getElementById(id)
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  else if (tries > 0) setTimeout(() => scrollToId(id, tries - 1), 150)
+}
 
 export default function Marketing({ admin }) {
   const mkt = useMarketingState()
   const [params, setParams] = useSearchParams()
-  // návrat z přihlášení u Googlu (Nastavení → Google Ads) nese ?state=gads-… → rovnou Nastavení
-  const [tab, setTab] = useState(() => (TABS.includes(params.get('tab')) ? params.get('tab') : (params.get('state') || '').startsWith('gads-') ? 'Nastavení' : 'Přehled'))
-  const tabParam = params.get('tab')
-  useEffect(() => { if (TABS.includes(tabParam)) setTab(tabParam) }, [tabParam])
+  const place = readPlace(params)
+  useEffect(() => { const p = modernize(params); if (p) setParams(p, { replace: true }) }, [params, setParams])
   const [settings, setSettings] = useState(null)
   const [error, setError] = useState(null)
   const [tick, setTick] = useState(0)
+  const [todo, setTodo] = useState(null)
+  const [turning, setTurning] = useState(false)
+  const [period, setPeriod] = useState(DEFAULT_PERIOD)   // společné pro Kampaně i Výsledky
+  const superadmin = isSuperadmin(admin)
 
   const reload = useCallback(async () => {
     const r = await loadSettings()
@@ -37,14 +49,17 @@ export default function Marketing({ admin }) {
   useEffect(() => { if (mkt.available) reload() }, [mkt.available, reload])
   useEffect(() => {
     if (!mkt.available) return undefined
+    let alive = true
+    loadMktTodo({ superadmin }).then(t => { if (alive) setTodo(t) })
+    return () => { alive = false }
+  }, [mkt.available, superadmin, tick])
+  useEffect(() => {
+    if (!mkt.available) return undefined
     let t = null
     const bump = () => { clearTimeout(t); t = setTimeout(() => setTick(x => x + 1), 800) }
     const ch = supabase.channel('velin-marketing')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'mkt_episodes' }, bump)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'mkt_jobs' }, bump)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'mkt_posts' }, bump)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'mkt_ad_proposals' }, bump)
-      .subscribe()
+    for (const table of ['mkt_episodes', 'mkt_jobs', 'mkt_posts', 'mkt_ad_proposals']) ch.on('postgres_changes', { event: '*', schema: 'public', table }, bump)
+    ch.subscribe()
     // pojistka: realtime kanál může tiše vypadnout — při návratu na kartu a po 2 minutách obnovit
     const onVis = () => { if (!document.hidden) bump() }
     document.addEventListener('visibilitychange', onVis)
@@ -52,50 +67,42 @@ export default function Marketing({ admin }) {
     return () => { clearTimeout(t); clearInterval(poll); document.removeEventListener('visibilitychange', onVis); supabase.removeChannel(ch) }
   }, [mkt.available])
 
-  const [turning, setTurning] = useState(false)
   const turnOn = async () => {
-    if (turning || !window.confirm('Zapnout Marketing? Začne se denně počítat měření a podle nastavení i vyhodnocovat kampaně. Videa se vyrábějí jen z dílů, které zadáte, a zveřejní se jen to, co schválíte a naplánujete.')) return
+    if (turning || !(await ask(TURN_ON_TEXT, { title: 'Zapnout Marketing', danger: true, confirmLabel: 'Zapnout Marketing' }))) return
     setTurning(true); const r = await saveSetting('master', { ...settings.master, enabled: true }); setTurning(false)
-    if (r.ok) reload(); else window.alert(errText(r))
+    if (r.ok) reload(); else tell(errText(r), { danger: true })
   }
+  // go('videa', { dil }) · go('vysledky', { pohled }) · go('kampane', { kotva: 'navrhy' })
+  const go = useCallback(async (tab, { pohled = null, dil = null, kotva = null } = {}) => {
+    if (!(await leaveOk())) return
+    debugLog('tab.switch', 'Marketing', { tab, pohled })
+    setParams(prev => placeParams(prev, { tab, pohled, dil }), { replace: !dil })   // díl má vlastní krok v historii (tlačítko Zpět)
+    if (kotva === 'zprava') openFold('ads.advanced')
+    if (kotva) scrollToId(`mkt-${kotva}`); else window.scrollTo({ top: 0 })
+  }, [setParams])
 
-  const go = (t, extra) => {
-    setTab(t)
-    const p = new URLSearchParams(params); p.set('tab', t)
-    if (extra?.id) p.set('id', extra.id); else p.delete('id')
-    setParams(p, { replace: true })
-  }
-
-  if (!mkt.known) return <Spinner />
+  if (!mkt.known) return <Loading />
   if (!mkt.available || error === 'missing') {
     return <Notice>Sekce Marketing zatím není dostupná — její databázová část ještě není nasazená, nebo k ní váš účet nemá přístup.</Notice>
   }
-  if (error) return <Notice tone="bad">Nastavení Marketingu se nepodařilo načíst ({error}). <button onClick={reload} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice>
-  if (!settings) return <Spinner />
+  if (error) return <LoadError error={error} onRetry={reload} what="nastavení Marketingu" />
+  if (!settings) return <Loading />
 
-  const ctx = { settings, reloadSettings: reload, tick, go, superadmin: isSuperadmin(admin), masterOn: settings.master?.enabled === true }
+  const ctx = { settings, reloadSettings: reload, tick, bump: () => setTick(x => x + 1), go, place, todo, period, setPeriod, superadmin, masterOn: settings.master?.enabled === true }
   return (
     <div>
-      {!ctx.masterOn && tab !== 'Nastavení' && (
+      {!ctx.masterOn && place.tab !== 'nastaveni' && (
         <div className="mb-4"><Notice>Marketing je <b>vypnutý</b> — nepíšou se scénáře, nic se nevyrábí, nezveřejňuje ani nevyhodnocuje.{' '}
-          {ctx.superadmin
+          {superadmin
             ? <button onClick={turnOn} disabled={turning} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zapnout teď</button>
             : 'Zapnout ho může jen majitel v záložce Nastavení.'}</Notice></div>
       )}
-      <div className="flex gap-1.5 mb-5 flex-wrap">
-        {TABS.map(t => (
-          <button key={t} onClick={() => go(t)} className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
-            style={{ padding: '8px 16px', border: 'none', background: tab === t ? '#74FB71' : '#f1faf7', color: '#1a2e22' }}>{t}</button>
-        ))}
-      </div>
-      {tab === 'Přehled' && <MktOverview ctx={ctx} />}
-      {tab === 'Videa' && <MktVideos ctx={ctx} openId={params.get('id')} />}
-      {tab === 'Příspěvky' && <MktPosts ctx={ctx} />}
-      {tab === 'Sítě' && <MktNetworks ctx={ctx} />}
-      {tab === 'Kampaně' && <MktAds ctx={ctx} />}
-      {tab === 'Měření' && <MktMeasure ctx={ctx} />}
-      {tab === 'Předlohy' && <MktDocs ctx={ctx} />}
-      {tab === 'Nastavení' && <MktSettings ctx={ctx} />}
+      <Tabs active={place.tab} onChange={k => go(k)} tabs={TABS.map(t => ({ ...t, badge: t.key === 'prehled' ? todo?.total : todoCount(todo, t.key) }))} />
+      {place.tab === 'prehled' && <MktOverview ctx={ctx} />}
+      {place.tab === 'videa' && <MktVideoTab ctx={ctx} />}
+      {place.tab === 'kampane' && <MktAds ctx={ctx} />}
+      {place.tab === 'vysledky' && <MktResults ctx={ctx} />}
+      {place.tab === 'nastaveni' && <MktSettings ctx={ctx} />}
     </div>
   )
 }

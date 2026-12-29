@@ -11,12 +11,14 @@ export function useFold(id, defaultOpen) {
   const [open, setOpen] = useState(() => read(id) ?? !!defaultOpen)
   const set = useCallback((v) => { setOpen(v); write(id, v) }, [id])
   useEffect(() => {
-    const on = (e) => set(!!e.detail)
+    const on = (e) => { if (typeof e.detail !== 'object') set(!!e.detail); else if (e.detail.id === id) set(true) }
     window.addEventListener(EVT, on)
     return () => window.removeEventListener(EVT, on)
-  }, [set])
+  }, [set, id])
   return [open, set]
 }
+/** Rozbalí jeden blok (i když se teprve vykreslí) — použije ho odkaz, který do bloku míří. */
+export function openFold(id) { write(id, true); window.dispatchEvent(new CustomEvent(EVT, { detail: { id } })) }
 
 const Chevron = ({ open }) => (
   <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" style={{ flex: 'none', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>
@@ -60,6 +62,20 @@ export function SubFold({ id, title, count, defaultOpen = false, children }) {
         {count != null && <span className="text-xs" style={{ color: '#6b7280' }}>{count}</span>}
       </button>
       {open && <div style={{ padding: '0 12px 12px' }}>{children}</div>}
+    </div>
+  )
+}
+
+/** Méně časté akce schované pod jedno klepnutí. `force` = rozbalit samo (např. když už je napsaný komentář). */
+export function More({ children, force = false, label = 'Další možnosti' }) {
+  const [open, setOpen] = useState(false)
+  const on = open || force
+  return (
+    <div className="mt-3">
+      <button type="button" aria-expanded={on} onClick={() => setOpen(!on)} className="inline-flex items-center gap-1.5 text-sm font-extrabold cursor-pointer max-lg:min-h-[40px]" style={{ background: 'none', border: 'none', padding: 0, color: '#1a8a18' }}>
+        <Chevron open={on} />{label}
+      </button>
+      {on && <div className="mt-2 grid grid-cols-1 gap-3">{children}</div>}
     </div>
   )
 }
