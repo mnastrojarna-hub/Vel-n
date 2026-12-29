@@ -16,7 +16,7 @@ export default function MktNetworks({ ctx }) {
   const set = (net, k, v) => setF(x => ({ ...x, [net]: { ...x[net], [k]: v } }))
   const miss = (names) => !!st?.edge && names.some(n => !st.edge[n])
   const metaMiss = miss(['MKT_META_TOKEN']), ytMiss = miss(['MKT_YT_CLIENT_ID', 'MKT_YT_CLIENT_SECRET', 'MKT_YT_REFRESH_TOKEN'])
-  const Missing = () => <div className="text-sm sm:col-span-2" style={{ color: '#92400e' }}>Služba ještě není připojená. <Go onClick={() => ctx.go('nastaveni', { pohled: 'pripojeni' })}>Připojení služeb</Go></div>
+  const Missing = () => <div className="text-sm" style={{ color: '#92400e' }}>Služba ještě není připojená. <Go onClick={() => ctx.go('nastaveni', { pohled: 'pripojeni' })}>Připojení služeb</Go></div>
 
   async function save() {
     if (busy) return

@@ -1,3 +1,5 @@
+import { useState, useMemo } from 'react'
+import Card from '../../components/ui/Card'
 import { localIso } from '../../lib/localDate'
 import { dateText } from '../../lib/format'
 
@@ -41,4 +43,11 @@ export function PeriodPicker({ value, onChange, className = '' }) {
       <span className="text-xs" style={{ color: '#6b7280' }}>{rangeText(r)}{r.cut && ' (nejvýš 800 dní najednou)'}</span>
     </div>
   )
+}
+
+/** Obrazovka použitá i mimo Marketing (Analýza): bez `range` si drží vlastní období. → [období, volič nebo null] */
+export function useOwnPeriod(range) {
+  const [p, setP] = useState(DEFAULT_PERIOD)
+  const own = useMemo(() => rangeOf(p), [p])
+  return [range || own, range ? null : <Card style={{ padding: '12px 16px' }}><PeriodPicker value={p} onChange={setP} /></Card>]
 }
