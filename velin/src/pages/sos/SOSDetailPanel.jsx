@@ -24,6 +24,7 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
   const [noteText, setNoteText] = useState('')
   const [savingNote, setSavingNote] = useState(false)
   const [incidentNotes, setIncidentNotes] = useState([])
+  const [notesFailed, setNotesFailed] = useState(false)
   const [sending, setSending] = useState(false)
   const [msgSent, setMsgSent] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
@@ -152,7 +153,7 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
       .eq('incident_id', incident.id)
       .eq('action', 'admin_note')
       .order('created_at', { ascending: false }))
-    setIncidentNotes(data || [])
+    setIncidentNotes(data || []); setNotesFailed(!data)
   }
 
   async function addNote() {
@@ -379,7 +380,7 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
     <div className="space-y-4">
       <LoadError error={loadErr} what="všechny údaje incidentu" onRetry={loadAll} />
       <HeaderCard incident={incident} sev={sev} sc={sc} displayTitle={displayTitle} isActive={isActive} admins={admins} assignAdmin={assignAdmin} updateIncidentStatus={updateIncidentStatus} timelineActions={timelineActions} motoInService={motoInService} moto={moto} onClose={onClose} customer={customer} setMotoToService={setMotoToService} />
-      <NotesCard incidentNotes={incidentNotes} noteText={noteText} setNoteText={setNoteText} addNote={addNote} savingNote={savingNote} />
+      <NotesCard incidentNotes={incidentNotes} failed={notesFailed} noteText={noteText} setNoteText={setNoteText} addNote={addNote} savingNote={savingNote} />
       <WorkflowStepperCard incident={incident} timelineActions={timelineActions} motoInService={motoInService} moto={moto} />
       <ActionsCard incident={incident} isActive={isActive} isAccident={isAccident} isMajor={isMajor} motoInService={motoInService} moto={moto} timelineActions={timelineActions} loadTimelineActions={loadTimelineActions} setMotoToService={setMotoToService} onRefresh={onRefresh} policeNumber={policeNumber} setPoliceNumber={setPoliceNumber} saveField={saveField} />
       {(motoInService || moto?.status === 'maintenance') && sosServiceLogId && (

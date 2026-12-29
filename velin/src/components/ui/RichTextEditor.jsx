@@ -106,7 +106,7 @@ export default function RichTextEditor({
     try { return (document.queryCommandValue('formatBlock') || '').toLowerCase() } catch (_) { return '' }
   }
 
-  // Vložení odkazu / obrázku přes prompt
+  // Vložení odkazu / obrázku přes okno ve stránce (lib/ask)
   // výběr v textu se uloží před otevřením okna (okno bere zaměření) a před vložením se vrátí
   const promptLink = async () => {
     captureSelection()

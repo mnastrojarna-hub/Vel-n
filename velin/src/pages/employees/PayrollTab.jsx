@@ -62,8 +62,8 @@ export default function PayrollTab() {
       <Table stack="tablet" className="mg-stack-2col">
         <thead>
           <TRow header>
-            <TH>Období</TH><TH>Hrubá</TH><TH>Soc. pojištění zaměstnanec</TH><TH>Zdrav. pojištění zaměstnanec</TH>
-            <TH>Soc. pojištění zaměstnavatel</TH><TH>Zdrav. pojištění zaměstnavatel</TH>
+            <TH>Období</TH><TH>Hrubá</TH><TH>SP zaměstnanec</TH><TH>ZP zaměstnanec</TH>
+            <TH>SP zaměstnavatel</TH><TH>ZP zaměstnavatel</TH>
             <TH>Záloha daně</TH><TH>Čistá</TH><TH>Celkový náklad</TH><TH>Stav</TH>
           </TRow>
         </thead>
@@ -89,6 +89,8 @@ export default function PayrollTab() {
           {payrolls.length === 0 && !error && <TRow><TD colSpan={10} className="mg-stack-full">Zatím žádná vypočtená mzda.</TD></TRow>}
         </tbody>
       </Table>
+
+      <div className="text-xs mt-2" style={{ color: '#6b7280' }}>SP = sociální pojištění, ZP = zdravotní pojištění</div>
 
       {showCalc && emp && <CalcModal emp={emp} onClose={() => setShowCalc(false)}
         onSaved={() => { setShowCalc(false); loadPayrolls() }} />}

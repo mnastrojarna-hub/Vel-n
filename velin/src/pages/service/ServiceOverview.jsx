@@ -71,7 +71,7 @@ export default function ServiceOverview({ onRefresh, onStk }) {
       <div className="flex items-center gap-3 flex-wrap">
         <SearchInput value={q} onChange={setQ} placeholder="Hledat motorku / SPZ / úkon…" />
         <span className="text-xs flex-1 max-md:basis-full" style={{ color: '#6b7280' }}>Jen to, co je po termínu nebo zbývá nejvýš 1 000 km. Počítá se od km posledního servisu, u nového stroje od nákupu.</span>
-        {isSuper && <button onClick={acceptFleet} disabled={busy || !!error} className="rounded-btn text-xs font-extrabold uppercase tracking-wide cursor-pointer px-3.5 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): úkony po termínu, do 1 000 km a bez km začnou v celé flotile počítat od dnešního stavu tachometru (jen superadmin)">Vše v pořádku k dnešku</button>}
+        {isSuper && !error && <button onClick={acceptFleet} disabled={busy} className="rounded-btn text-xs font-extrabold uppercase tracking-wide cursor-pointer px-3.5 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): úkony po termínu, do 1 000 km a bez km začnou v celé flotile počítat od dnešního stavu tachometru (jen superadmin)">Vše v pořádku k dnešku</button>}
       </div>
       {msg && <div className="text-sm p-2 rounded" style={{ background: '#dcfce7', color: '#1a8a18' }}>{msg}</div>}
       <LoadError error={error} onRetry={load} what="servisní úkony" />

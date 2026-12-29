@@ -68,7 +68,7 @@ export default function AiActivityLog({ limit = 20 }) {
                   color: isOk ? '#166534' : '#dc2626',
                   fontWeight: 600,
                 }}>
-                  {isOk ? 'PROVEDENO' : 'CHYBA'}
+                  {isOk ? 'OK' : 'CHYBA'}
                 </span>
               </div>
               {a.result?.summary && (

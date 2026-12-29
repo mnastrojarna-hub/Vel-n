@@ -257,7 +257,7 @@ export default function AICopilot({ admin }) {
           {/* Sidebar tabs */}
           <div style={{ display: 'flex', borderBottom: '1px solid #d4e8e0' }}>
             {[
-              { id: 'chat', icon: '💬', label: 'Konverzace' },
+              { id: 'chat', icon: '💬', label: 'Chaty' },
               { id: 'agenti', icon: '🤖', label: `Agenti (${enabledCount})` },
               { id: 'aktivita', icon: '📋', label: 'Historie' },
             ].map(t => (

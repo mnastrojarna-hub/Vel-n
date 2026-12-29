@@ -200,7 +200,7 @@ export function HeaderCard({ incident, sev, sc, displayTitle, isActive, admins, 
   )
 }
 
-export function NotesCard({ incidentNotes, noteText, setNoteText, addNote, savingNote }) {
+export function NotesCard({ incidentNotes, failed, noteText, setNoteText, addNote, savingNote }) {
   return (
       <Card>
         <div style={{
@@ -230,7 +230,7 @@ export function NotesCard({ incidentNotes, noteText, setNoteText, addNote, savin
             )}
             {incidentNotes.length === 0 && (
               <div className="text-sm mb-3" style={{ color: '#92400e', fontStyle: 'italic' }}>
-                Zatím žádné poznámky.
+                {failed ? 'Poznámky se nepodařilo načíst — můžou existovat.' : 'Zatím žádné poznámky.'}
               </div>
             )}
             <textarea value={noteText} onChange={e => setNoteText(e.target.value)}
