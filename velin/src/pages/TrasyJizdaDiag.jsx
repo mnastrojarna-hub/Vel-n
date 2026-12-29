@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { staffErr } from '../lib/staffError'
 import { supabase } from '../lib/supabase'
 import { diagTimeline, diagVerdict, diagVersions } from '../lib/rideDiag'
 
@@ -84,8 +85,8 @@ export default function TrasyJizdaDiag({ ride, track }) {
         truncated: !!logs.truncated,
         installs: inst.data || [],
         // Nenačtené logy ≠ „appka žádné neposlala" — závěr se pak neukazuje.
-        logsError: logs.error?.message || null,
-        instError: inst.error?.message || null,
+        logsError: logs.error ? staffErr(logs.error) : null,
+        instError: inst.error ? staffErr(inst.error) : null,
       })
     })
     return () => { alive = false }
@@ -101,15 +102,15 @@ export default function TrasyJizdaDiag({ ride, track }) {
       style={{ background: '#f8fafc', border: '1px solid #d4e8e0', padding: '8px 12px' }}>
       <summary className="text-sm font-extrabold cursor-pointer max-lg:min-h-[36px] max-lg:flex max-lg:items-center"
         style={{ color: '#1a2e22' }}>
-        🔎 Diagnostika záznamu (appka zákazníka)
+        Diagnostika záznamu (appka zákazníka)
       </summary>
       {!loaded ? (
-        <p className="text-xs mt-2" style={{ color: '#6b8f7b' }}>Načítám logy appky…</p>
+        <p className="text-xs mt-2" style={{ color: '#6b8f7b' }}>Načítám záznamy z appky…</p>
       ) : (
         <div className="mt-2 flex flex-col gap-2 text-xs" style={{ color: '#1a2e22' }}>
           {(loaded.logsError || loaded.instError) && (
             <p style={{ color: '#dc2626' }}>
-              {loaded.logsError ? 'Logy appky' : 'Zařízení zákazníka'} se nepodařilo načíst
+              {loaded.logsError ? 'Záznamy z appky' : 'Zařízení zákazníka'} se nepodařilo načíst
               ({loaded.logsError || loaded.instError}).{' '}
               <button className="underline cursor-pointer" onClick={() => setData(null)}
                 style={{ background: 'none', border: 'none', color: '#dc2626', padding: 0 }}>Zkusit znovu</button>

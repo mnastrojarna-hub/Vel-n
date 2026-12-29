@@ -1,4 +1,6 @@
+import { ask } from '../lib/ask'
 import { SmallBtn } from './BranchHelpers'
+import { dateTimeText } from '../lib/format'
 import { fmtSince, rideAutoCloseHint, rideAwait, rideAwaitLabel, rideUnder1Km } from '../lib/rideStats'
 
 // Stav běžící nahrávky v detailu jízdy + dlaždice statistik.
@@ -12,27 +14,37 @@ import { fmtSince, rideAutoCloseHint, rideAwait, rideAwaitLabel, rideUnder1Km } 
 //              výpůjčka nové appky jen po skončení rezervace, bez jejího
 //              stavu až po 7 dnech) — „visí".
 // „Ukončit záznam" zůstává u všech; jízdu pod 1 km uzavření SMAŽE (i s daty,
-// která telefon ještě pošle) — proto se před ním vždy ptá (`confirmRideEnd`).
+// která telefon ještě pošle) — proto se před ním vždy ptá (`askRideEnd`).
 
-const fmtDate = (v) => v ? new Date(v).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
-
-/** Potvrzení „Ukončit záznam" (Velín, admin_finish_user_ride). true = ukončit. */
-export function confirmRideEnd(ride, state) {
+/** Text otázky před „Ukončit záznam“; null = ptát se netřeba. */
+function endQuestion(ride, state) {
   if (state === 'awaiting') {
-    return window.confirm('Záznam čeká na data z telefonu, který byl bez internetu. Když ho ukončíte teď, '
+    return 'Záznam čeká na data z telefonu, který byl bez internetu. Když ho ukončíte teď, '
       + 'jízda pod 1 km se smaže a data, která telefon ještě pošle, se už neuloží. '
-      + 'Server ho uzavře sám, až čekání vyprší — nic dělat nemusíte.\n\nOpravdu ukončit a smazat?')
+      + 'Server ho uzavře sám, až čekání vyprší — nic dělat nemusíte.\n\nOpravdu ukončit a smazat?'
   }
   if (rideUnder1Km(ride)) {
-    return window.confirm('Ukončit záznam teď? Jízda má zatím pod 1 km, takže se uzavřením smaže '
-      + '(parkování se do deníku neukládá) a data, která telefon případně ještě pošle, se už neuloží.')
+    return 'Ukončit záznam teď? Jízda má zatím pod 1 km, takže se uzavřením smaže '
+      + '(parkování se do deníku neukládá) a data, která telefon případně ještě pošle, se už neuloží.'
   }
   if (state === 'standing') {
-    return window.confirm('Ukončit záznam teď? Jízda se uloží s tím, co je nahrané. '
+    return 'Ukončit záznam teď? Jízda se uloží s tím, co je nahrané. '
       + 'Když zákazník znovu vyjede, appka založí novou jízdu'
-      + (ride.booking_id ? ' (u výpůjčky ji ukáže ve stejné cestě).' : '.'))
+      + (ride.booking_id ? ' (u výpůjčky ji ukáže ve stejné cestě).' : '.')
   }
-  return true
+  return null
+}
+
+/** Potvrzení „Ukončit záznam“ (admin_finish_user_ride). Vrací Promise: true = ukončit. */
+export async function askRideEnd(ride, state) {
+  const q = endQuestion(ride, state)
+  return !q || ask(q, { title: 'Ukončit záznam jízdy?', danger: state === 'awaiting' || rideUnder1Km(ride), confirmLabel: 'Ukončit záznam' })
+}
+
+/** Stejná otázka v okně prohlížeče — už jen pro BookingLiveMap (volá ji synchronně); nové volání = askRideEnd. */
+export function confirmRideEnd(ride, state) {
+  const q = endQuestion(ride, state)
+  return !q || window.confirm(q)
 }
 
 /** Box „Čeká na data z telefonu" (detail jízdy i Mapa a poloha). */
@@ -46,11 +58,11 @@ export function RideAwaitBox({ ride, booking = null, closing, onEnd }) {
     }}>
       <p className="text-xs mb-2" style={{ color: '#92400e' }}>
         <b>Čeká na data z telefonu.</b> {aw?.kind === 'rental' ? 'Motorka je vrácená, ale na serveru' : 'Na serveru'} má
-        jízda zatím jen {km} km ({last ? `poslední bod ${fmtDate(last)}` : 'zatím bez GPS bodu'}) — telefon byl nejspíš
+        jízda zatím jen {km} km ({last ? `poslední bod ${dateTimeText(last)}` : 'zatím bez GPS bodu'}) — telefon byl nejspíš
         bez internetu a body pošle, až se připojí. Server záznam drží {aw ? rideAwaitLabel(aw) : 'ještě pár dní'} a
         pak ho sám uzavře, nic dělat nemusíte. Ukončení teď by jízdu pod 1 km smazalo i s daty, která telefon ještě pošle.
       </p>
-      <SmallBtn color="#92400e" onClick={() => confirmRideEnd(ride, 'awaiting') && onEnd()} disabled={closing}>
+      <SmallBtn color="#92400e" onClick={async () => { if (await askRideEnd(ride, 'awaiting')) onEnd() }} disabled={closing}>
         {closing ? 'Ukončuji…' : 'Ukončit záznam (smaže jízdu)'}
       </SmallBtn>
     </div>
@@ -80,7 +92,7 @@ export default function TrasyJizdaStav({ ride, state, closing, onEnd, rental = n
   if (state !== 'standing' && state !== 'stuck') return null
   const hint = rideAutoCloseHint(ride, rental, booking)
   const since = ride.last_fix_at || ride.updated_at
-  const end = () => { if (confirmRideEnd(ride, state)) onEnd() }
+  const end = async () => { if (await askRideEnd(ride, state)) onEnd() }
 
   if (state === 'stuck') {
     return (
@@ -89,7 +101,7 @@ export default function TrasyJizdaStav({ ride, state, closing, onEnd, rental = n
       }}>
         <p className="text-xs mb-2" style={{ color: '#991b1b' }}>
           <b>Záznam visí.</b> Tváří se jako běžící, ale poslední GPS bod
-          dorazil {fmtDate(since)}. Dokud je otevřený, nevznikne zákazníkovi
+          dorazil {dateTimeText(since)}. Dokud je otevřený, nevznikne zákazníkovi
           žádná další jízda. Server ho uklidí sám {hint} — tímhle to uzavřete hned.
         </p>
         <SmallBtn color="#dc2626" onClick={end} disabled={closing}>{closing ? 'Ukončuji…' : 'Ukončit záznam'}</SmallBtn>
@@ -106,7 +118,7 @@ export default function TrasyJizdaStav({ ride, state, closing, onEnd, rental = n
           <><b>Záznam je pozastavený</b> — motorka stojí od {fmtSince(since)} (appka
             nahrává jen při jízdě, při rozjezdu pokračuje sama). Server ho uzavře sám {hint}.</>
         ) : (
-          <><b>Motorka nejspíš stojí</b> — poslední GPS bod dorazil {fmtDate(since)}.
+          <><b>Motorka nejspíš stojí</b> — poslední GPS bod dorazil {dateTimeText(since)}.
             Starší verze appky při stání body neposílá (případně je telefon bez signálu).
             Server záznam uzavře sám {hint}.</>
         )}

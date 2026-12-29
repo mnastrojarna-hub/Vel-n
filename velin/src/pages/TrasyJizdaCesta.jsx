@@ -1,11 +1,10 @@
+import { dateTimeText } from '../lib/format'
 import { tripTotals, tripDates } from '../lib/rideTrip'
 import { fmtLongSec, cz } from '../lib/rideStats'
 
 // Příslušnost jízdy k CESTĚ — appka zákazníka ukazuje tyhle jízdy jako jednu
 // položku „Moje jízdy" (sloučil je jezdec, nebo jde o jízdy téže výpůjčky).
 // Velín cestu jen ukazuje; sloučit / rozdělit ji může jen zákazník v appce.
-
-const fmtDate = (v) => v ? new Date(v).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
 
 export default function TrasyJizdaCesta({ trip, currentId, onOpen }) {
   if (!trip || trip.rides.length < 2) return null
@@ -31,7 +30,7 @@ export default function TrasyJizdaCesta({ trip, currentId, onOpen }) {
               style={{ color: '#1a2e22', fontWeight: me ? 800 : 600 }}>
               <span className="tabular-nums" style={{ color: '#6b8f7b', minWidth: 18 }}>{i + 1}.</span>
               <span className="truncate" style={{ maxWidth: 260 }}>{r.name || 'Projetá jízda'}</span>
-              <span style={{ color: '#6b8f7b' }}>{fmtDate(r.started_at)} · {Number(r.distance_km || 0).toFixed(1)} km</span>
+              <span style={{ color: '#6b8f7b' }}>{dateTimeText(r.started_at)} · {Number(r.distance_km || 0).toFixed(1)} km</span>
               {r.is_recording && <span style={{ color: '#15803d' }}>● nahrává se</span>}
               {me ? (
                 <span className="rounded-btn" style={{ padding: '1px 6px', background: '#e0e9f8', color: '#33507a' }}>právě otevřená</span>

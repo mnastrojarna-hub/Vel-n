@@ -2,9 +2,13 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { Table, TRow, TH, TD } from '../components/ui/Table'
 import Card from '../components/ui/Card'
-import ConfirmDialog from '../components/ui/ConfirmDialog'
+import { Loading, Empty, LoadError } from '../components/ui/States'
+import { ask, tell } from '../lib/ask'
+import { staffErr } from '../lib/staffError'
+import { num, plural } from '../lib/format'
+import { once } from './sos/once'
 import SearchInput from '../components/ui/SearchInput'
-import { SmallBtn, Spinner, EmptyState } from './BranchHelpers'
+import { SmallBtn } from './BranchHelpers'
 import PoiReviewsModal from './PoiReviewsModal'
 import PoiEditModal from './TrasyKatalogMistModal'
 import { POI_CATS, POI_SOURCES, POI_COUNTRIES, catLabel, poiPhoto } from '../lib/poiCategories'
@@ -43,11 +47,9 @@ export default function TrasyKatalogMist() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(null)
-  const [deleteConfirm, setDeleteConfirm] = useState(null)
   const [reviewsFor, setReviewsFor] = useState(null)
   const [stats, setStats] = useState({})
   const [selected, setSelected] = useState(() => new Set())
-  const [bulk, setBulk] = useState(null)              // { kind, value, count }
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(null)
   const isMobile = useIsMobile()
@@ -87,7 +89,7 @@ export default function TrasyKatalogMist() {
       setTotal(count ?? 0)
       loadStats(data || [])
     } catch (e) {
-      setError(`Načtení katalogu selhalo: ${e.message}`)
+      setError(e)
     } finally {
       setLoading(false)
     }
@@ -122,6 +124,8 @@ export default function TrasyKatalogMist() {
     } catch {}
   }
 
+  const failed = (what, e) => tell(`${what} ${staffErr(e)}`, { danger: true })
+
   async function toggleActive(p) {
     try {
       const { error: err } = await supabase.from('points_of_interest')
@@ -129,18 +133,18 @@ export default function TrasyKatalogMist() {
       if (err) throw err
       await logAudit(p.is_active ? 'catalog_poi_deactivated' : 'catalog_poi_activated', { name: p.name })
       load()
-    } catch (e) { setError(`Změna stavu selhala: ${e.message}`) }
+    } catch (e) { await failed('Místo se nepodařilo změnit.', e) }
   }
 
-  async function handleDelete(p) {
+  const handleDelete = p => once('misto-smazat', async () => {
+    if (!(await ask(`Opravdu chcete smazat „${p.name}“ z katalogu? Smažou se i jeho hodnocení od zákazníků.`, { title: 'Smazat místo?', danger: true }))) return
     try {
       const { error: err } = await supabase.from('points_of_interest').delete().eq('id', p.id)
       if (err) throw err
       await logAudit('catalog_poi_deleted', { name: p.name })
-      setDeleteConfirm(null)
       load()
-    } catch (e) { setError(`Smazání selhalo: ${e.message}`); setDeleteConfirm(null) }
-  }
+    } catch (e) { await failed('Místo se nepodařilo smazat.', e) }
+  })
 
   // ── Hromadné akce ────────────────────────────────────────────────────────
   const allOnPage = rows.length > 0 && rows.every(r => selected.has(r.id))
@@ -172,12 +176,12 @@ export default function TrasyKatalogMist() {
           .range(from, from + 999)
         if (err) throw err
         ids.push(...(data || []).map(r => r.id))
-        setProgress(`Vybírám… ${ids.length.toLocaleString('cs-CZ')} / ${total.toLocaleString('cs-CZ')}`)
+        setProgress(`Vybírám… ${num(ids.length)} / ${num(total)}`)
         if (!data || data.length < 1000) break
       }
       setSelected(new Set(ids))
     } catch (e) {
-      setError(`Výběr dle filtru selhal: ${e.message}`)
+      await failed('Výběr podle filtru se nepodařil.', e)
     } finally { setBusy(false); setProgress(null) }
   }
 
@@ -188,16 +192,20 @@ export default function TrasyKatalogMist() {
   // „navštíveno" od zákazníků. Legitimní potřebu pokrývá hromadné „Skrýt"
   // (is_active = false) — místo zmizí z appky a data zůstanou. Mazání
   // jednotlivého bodu zůstalo po řádcích, jak bylo.
-  async function runBulk() {
-    if (!bulk) return
+  const runBulk = (kind, value) => once('mista-hromadne', async () => {
+    const n = plural(selected.size, 'místo', 'místa', 'míst')
+    const q = kind === 'category' ? `Přeřadit ${n} do kategorie ${catLabel(value)}?`
+      : kind === 'country' ? `Změnit zemi na ${value} (${n})?`
+        : `${value === 'yes' ? 'Aktivovat' : 'Skrýt'} ${n}?`
+    if (!(await ask(q, { title: 'Hromadná změna' }))) return
     setBusy(true)
     const ids = [...selected]
     let done = 0
     try {
       const patch = { updated_at: new Date().toISOString() }
-      if (bulk.kind === 'category') patch.category = bulk.value
-      else if (bulk.kind === 'country') patch.country = bulk.value || null
-      else if (bulk.kind === 'active') patch.is_active = bulk.value === 'yes'
+      if (kind === 'category') patch.category = value
+      else if (kind === 'country') patch.country = value || null
+      else if (kind === 'active') patch.is_active = value === 'yes'
       // 500 uuid = skoro 20 kB dlouhé URL, což brány (nginx/Kong) běžně
       // useknou chybou 414. 200 je pod 8 kB a odpovídá zbytku Velína.
       for (let i = 0; i < ids.length; i += 200) {
@@ -206,17 +214,17 @@ export default function TrasyKatalogMist() {
           .update(patch).in('id', chunk)
         if (err) throw err
         done += chunk.length
-        setProgress(`Zpracováno ${done.toLocaleString('cs-CZ')} / ${ids.length.toLocaleString('cs-CZ')}`)
+        setProgress(`Zpracováno ${num(done)} / ${num(ids.length)}`)
       }
-      await logAudit(`catalog_poi_bulk_${bulk.kind}`, { count: ids.length, value: bulk.value })
-      setSelected(new Set()); setBulk(null); load()
+      await logAudit(`catalog_poi_bulk_${kind}`, { count: ids.length, value })
+      setSelected(new Set()); load()
     } catch (e) {
       // Předchozí dávky jsou v DB už zapsané — bez load() by admin koukal
       // na zastaralou tabulku a netušil, kolik se toho reálně provedlo.
-      setError(`Hromadná akce selhala po ${done.toLocaleString('cs-CZ')} z ${ids.length.toLocaleString('cs-CZ')} míst: ${e.message}`)
-      setBulk(null); setSelected(new Set()); load()
+      setSelected(new Set()); load()
+      await failed(`Hromadná změna se zastavila po ${num(done)} z ${num(ids.length)} míst.`, e)
     } finally { setBusy(false); setProgress(null) }
-  }
+  })
 
   const pages = Math.max(1, Math.ceil(total / PAGE))
   const sel = { padding: '7px 10px', borderRadius: 8, border: '1px solid #d6ddd8', fontSize: 13, background: '#fff' }
@@ -232,7 +240,7 @@ export default function TrasyKatalogMist() {
   return (
     <Card className="mt-6 max-sm:!px-3">
       <div className={`flex flex-wrap items-center gap-3 mb-4 max-sm:gap-2 ${TOUCH}`}>
-        <h2 className="font-bold" style={{ fontSize: 16 }}>📍 Zajímavá místa (katalog) — {total.toLocaleString('cs-CZ')}</h2>
+        <h2 className="font-bold" style={{ fontSize: 16 }}>Zajímavá místa (katalog) — {error ? '—' : num(total)}</h2>
         <SmallBtn color="#1a8a18" onClick={() => setEditing({
           _new: true, name: '', description: '', surroundings: '', category: 'lookout',
           country: 'CZ', lat: '', lng: '', image_url: '', is_active: true,
@@ -283,44 +291,40 @@ export default function TrasyKatalogMist() {
           hromadné akce vznikly, nešla vůbec najít. */}
       <div className={`flex flex-wrap items-center gap-2 mb-3 ${TOUCH}`}>
         <SmallBtn color="#374151" disabled={busy || total === 0} onClick={selectAllFiltered}>
-          ☑ Vybrat vše dle filtru ({total.toLocaleString('cs-CZ')})
+          ☑ Vybrat vše dle filtru ({num(total)})
         </SmallBtn>
         {progress && <span className="text-sm" style={{ color: '#6b7280' }}>{progress}</span>}
       </div>
 
       {selected.size > 0 && (
         <div className={`flex flex-wrap items-center gap-2 p-3 mb-3 rounded-card ${TOUCH} ${STICKY_M}`} style={{ background: '#ecfdf5', border: '1px solid #bbf7d0' }}>
-          <span className="text-sm font-bold">Vybráno {selected.size.toLocaleString('cs-CZ')} míst</span>
+          <span className="text-sm font-bold">Vybráno {num(selected.size)} míst</span>
           <select className={SEL_M} style={sel} defaultValue="" disabled={busy}
-            onChange={e => { if (e.target.value) { setBulk({ kind: 'category', value: e.target.value, count: selected.size }); e.target.value = '' } }}>
+            onChange={e => { if (e.target.value) { const v = e.target.value; e.target.value = ''; runBulk('category', v) } }}>
             <option value="">Změnit kategorii…</option>
             {Object.entries(POI_CATS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           <select className={SEL_M} style={sel} defaultValue="" disabled={busy}
-            onChange={e => { if (e.target.value) { setBulk({ kind: 'country', value: e.target.value, count: selected.size }); e.target.value = '' } }}>
+            onChange={e => { if (e.target.value) { const v = e.target.value; e.target.value = ''; runBulk('country', v) } }}>
             <option value="">Změnit zemi…</option>
             {POI_COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
-          <SmallBtn color="#1a8a18" disabled={busy} onClick={() => setBulk({ kind: 'active', value: 'yes', count: selected.size })}>Aktivovat</SmallBtn>
-          <SmallBtn color="#b45309" disabled={busy} onClick={() => setBulk({ kind: 'active', value: 'no', count: selected.size })}>Skrýt</SmallBtn>
+          <SmallBtn color="#1a8a18" disabled={busy} onClick={() => runBulk('active', 'yes')}>Aktivovat</SmallBtn>
+          <SmallBtn color="#b45309" disabled={busy} onClick={() => runBulk('active', 'no')}>Skrýt</SmallBtn>
           <div className="flex-1" />
           {progress && <span className="text-sm" style={{ color: '#166534' }}>{progress}</span>}
           <SmallBtn color="#6b7280" disabled={busy} onClick={() => setSelected(new Set())}>Zrušit výběr</SmallBtn>
         </div>
       )}
 
-      {error && (
-        <div className="p-3 mb-3 rounded-card text-sm" style={{ background: '#fee2e2', color: '#dc2626', whiteSpace: 'pre-wrap' }}>{error}</div>
-      )}
-
-      {loading ? <Spinner /> : displayRows.length === 0 ? (
-        <EmptyState text="Žádná místa neodpovídají filtru." />
+      {error ? <LoadError error={error} onRetry={load} what="katalog míst" /> : loading ? <Loading /> : displayRows.length === 0 ? (
+        <Empty>Žádná místa neodpovídají filtru.</Empty>
       ) : (
         <>
           {isMobile ? (
             <TrasyPoiCards rows={displayRows} selected={selected} allOnPage={allOnPage} togglePage={togglePage}
               toggleRow={toggleRow} stats={stats} onEdit={p => setEditing({ ...p })} onReviews={setReviewsFor}
-              onToggleActive={toggleActive} onDelete={setDeleteConfirm} />
+              onToggleActive={toggleActive} onDelete={handleDelete} />
           ) : (
           <Table>
             <TRow header>
@@ -347,7 +351,7 @@ export default function TrasyKatalogMist() {
                 <TD>
                   <span className="text-xs font-bold px-2 py-1 rounded-full"
                     style={p.is_active ? { background: '#dcfce7', color: '#166534' } : { background: '#f3f4f6', color: '#6b7280' }}>
-                    {p.is_active ? 'Aktivní' : 'Skrytý'}
+                    {p.is_active ? 'Aktivní' : 'Skryté'}
                   </span>
                 </TD>
                 <TD>
@@ -359,7 +363,7 @@ export default function TrasyKatalogMist() {
                     <SmallBtn color={p.is_active ? '#b45309' : '#1a8a18'} onClick={() => toggleActive(p)}>
                       {p.is_active ? 'Skrýt' : 'Aktivovat'}
                     </SmallBtn>
-                    <SmallBtn color="#dc2626" onClick={() => setDeleteConfirm(p)}>Smazat</SmallBtn>
+                    <SmallBtn color="#dc2626" onClick={() => handleDelete(p)}>Smazat</SmallBtn>
                   </div>
                 </TD>
               </TRow>
@@ -368,7 +372,7 @@ export default function TrasyKatalogMist() {
           )}
 
           <div className="flex items-center justify-between mt-3 text-sm max-sm:flex-wrap max-sm:gap-2">
-            <span style={{ color: '#6b7280' }}>Stránka {page + 1} / {pages} ({total.toLocaleString('cs-CZ')} míst)</span>
+            <span style={{ color: '#6b7280' }}>Stránka {page + 1} / {pages} ({num(total)} míst)</span>
             <div className={`flex gap-2 items-center ${TOUCH}`}>
               <SmallBtn color="#374151" onClick={() => setPage(p => Math.max(0, p - 1))}>‹ Předchozí</SmallBtn>
               <input type="number" min={1} max={pages} value={page + 1} style={{ ...sel, width: 80 }}
@@ -387,7 +391,6 @@ export default function TrasyKatalogMist() {
           poi={editing}
           onClose={() => setEditing(null)}
           onSaved={(action, name) => { logAudit(action, { name }); setEditing(null); load() }}
-          onError={setError}
         />
       )}
 
@@ -397,31 +400,6 @@ export default function TrasyKatalogMist() {
           poiType="catalog"
           onClose={() => setReviewsFor(null)}
           onChanged={() => loadStats(rows)}
-        />
-      )}
-
-      {deleteConfirm && (
-        <ConfirmDialog
-          open title="Smazat místo?"
-          message={`Opravdu chcete smazat "${deleteConfirm.name}" z katalogu?`}
-          danger onConfirm={() => handleDelete(deleteConfirm)}
-          onCancel={() => setDeleteConfirm(null)}
-        />
-      )}
-
-      {bulk && (
-        <ConfirmDialog
-          open
-          title="Hromadná změna"
-          message={
-            bulk.kind === 'category'
-              ? `Přeřadit ${bulk.count.toLocaleString('cs-CZ')} míst do kategorie ${catLabel(bulk.value)}?`
-              : bulk.kind === 'country'
-                ? `Nastavit ${bulk.count.toLocaleString('cs-CZ')} místům zemi ${bulk.value}?`
-                : `${bulk.value === 'yes' ? 'Aktivovat' : 'Skrýt'} ${bulk.count.toLocaleString('cs-CZ')} míst?`
-          }
-          onConfirm={busy ? undefined : runBulk}
-          onCancel={() => setBulk(null)}
         />
       )}
     </Card>

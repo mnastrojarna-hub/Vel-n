@@ -2,6 +2,10 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import Modal from '../components/ui/Modal'
 import Button from '../components/ui/Button'
+import { Loading, Empty, LoadError } from '../components/ui/States'
+import { ask, tell } from '../lib/ask'
+import { staffErr } from '../lib/staffError'
+import { dateText } from '../lib/format'
 import { SmallBtn } from './BranchHelpers'
 import { safeHttpUrl } from '../lib/htmlEscape'
 
@@ -34,7 +38,7 @@ export default function PoiReviewsModal({ poi, poiType = 'catalog', onClose, onC
         setNames(map)
       }
     } catch (e) {
-      setErr(e.message)
+      setErr(e)
     } finally {
       setLoading(false)
     }
@@ -44,14 +48,15 @@ export default function PoiReviewsModal({ poi, poiType = 'catalog', onClose, onC
     const next = r.status === 'hidden' ? 'approved' : 'hidden'
     const { error } = await supabase.from('poi_ratings')
       .update({ status: next, updated_at: new Date().toISOString() }).eq('id', r.id)
-    if (error) { setErr(error.message); return }
+    if (error) { await tell('Nepodařilo se změnit hodnocení: ' + staffErr(error), { danger: true }); return }
     setRatings(rs => rs.map(x => x.id === r.id ? { ...x, status: next } : x))
     onChanged?.()
   }
 
   async function remove(r) {
+    if (!(await ask('Opravdu smazat toto hodnocení? Nejde to vrátit.', { title: 'Smazat hodnocení?', danger: true }))) return
     const { error } = await supabase.from('poi_ratings').delete().eq('id', r.id)
-    if (error) { setErr(error.message); return }
+    if (error) { await tell('Nepodařilo se smazat hodnocení: ' + staffErr(error), { danger: true }); return }
     setRatings(rs => rs.filter(x => x.id !== r.id))
     onChanged?.()
   }
@@ -63,13 +68,8 @@ export default function PoiReviewsModal({ poi, poiType = 'catalog', onClose, onC
 
   return (
     <Modal open title={`Komentáře: ${poi.name}`} onClose={onClose}>
-      {err && <p className="text-sm mb-3" style={{ color: '#dc2626' }}>{err}</p>}
-      {loading ? (
-        <div className="flex justify-center py-10">
-          <div className="animate-spin rounded-full h-7 w-7 border-t-2 border-brand-gd" />
-        </div>
-      ) : ratings.length === 0 ? (
-        <p className="text-sm py-6 text-center" style={{ color: '#6b8f7b' }}>Zatím žádné komentáře ani hodnocení.</p>
+      {err ? <LoadError error={err} onRetry={load} what="komentáře" /> : loading ? <Loading compact /> : ratings.length === 0 ? (
+        <Empty compact>Zatím žádné komentáře ani hodnocení.</Empty>
       ) : (
         <div className="flex flex-col gap-3">
           {comments.map(r => (
@@ -80,7 +80,7 @@ export default function PoiReviewsModal({ poi, poiType = 'catalog', onClose, onC
                   <span className="text-sm font-bold" style={{ color: '#1a2e22' }}>{names[r.user_id] || 'Motorkář'}</span>
                   {r.status === 'hidden' && <span className="text-[9px] font-extrabold uppercase rounded-btn" style={{ padding: '2px 6px', background: '#fee2e2', color: '#dc2626' }}>Skryto</span>}
                 </div>
-                <span className="text-xs" style={{ color: '#6b8f7b' }}>{new Date(r.created_at).toLocaleDateString('cs-CZ')}</span>
+                <span className="text-xs" style={{ color: '#6b8f7b' }}>{dateText(r.created_at)}</span>
               </div>
               <p className="text-sm mb-2" style={{ color: '#0f1a14', whiteSpace: 'pre-wrap' }}>{r.review_text}</p>
               {Array.isArray(r.photos) && r.photos.length > 0 && (
@@ -113,7 +113,7 @@ export default function PoiReviewsModal({ poi, poiType = 'catalog', onClose, onC
                       {r.status === 'hidden' && <span className="text-[9px] font-extrabold uppercase" style={{ color: '#dc2626' }}>Skryto</span>}
                     </div>
                     <div className="flex gap-2 items-center max-lg:[&>button]:min-h-[36px]">
-                      <span className="text-xs" style={{ color: '#6b8f7b' }}>{new Date(r.created_at).toLocaleDateString('cs-CZ')}</span>
+                      <span className="text-xs" style={{ color: '#6b8f7b' }}>{dateText(r.created_at)}</span>
                       <SmallBtn color={r.status === 'hidden' ? '#1a8a18' : '#b45309'} onClick={() => toggleHidden(r)}>
                         {r.status === 'hidden' ? 'Zobrazit' : 'Skrýt'}
                       </SmallBtn>
