@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Loading, Empty, LoadError } from '../../components/ui/States'
 import useVisualViewport from './useVisualViewport'
 import ChatMobileMessages from './ChatMobileBubble'
 import ChatMobileComposer from './ChatMobileComposer'
@@ -39,7 +40,7 @@ const ICON_BTN = {
 }
 
 export default function ChatMobilePanel({
-  thread, messages, loading, admins, templates, currentAdminId, scrollRef,
+  thread, messages, loading, loadErr, onRetry, admins, templates, currentAdminId, scrollRef,
   reply, setReply, sending, aiLoading,
   onSend, onToggleStatus, onAssign, onApplyTemplate, onAiSuggest, onAiAction, onBack, aiEdits,
 }) {
@@ -164,7 +165,7 @@ export default function ChatMobilePanel({
           {/* Telefon: pod sebou přes celou šířku; tablet: vedle sebe */}
           <div className="flex flex-wrap items-end" style={{ gap: 10 }}>
             <label className="block" style={{ flex: '1 1 240px', minWidth: 0 }}>
-              <span className="block font-extrabold uppercase tracking-wide" style={{ fontSize: 11, color: '#1a2e22', marginBottom: 4 }}>Přiřazený admin</span>
+              <span className="block font-extrabold uppercase tracking-wide" style={{ fontSize: 11, color: '#1a2e22', marginBottom: 4 }}>Konverzaci řeší</span>
               <select
                 value={thread.assigned_admin || ''}
                 onChange={e => onAssign(e.target.value)}
@@ -201,10 +202,9 @@ export default function ChatMobilePanel({
         style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', background: '#f8fcfa' }}
       >
         <div ref={contentRef} className="flex flex-col" style={{ padding: 12, gap: 8 }}>
-          {loading && messages.length === 0 ? (
-            <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
-          ) : messages.length === 0 ? (
-            <div className="text-center" style={{ padding: '32px 8px', fontSize: 14, color: '#1a2e22' }}>Zatím žádné zprávy</div>
+          <LoadError error={loadErr} onRetry={onRetry} what="zprávy" />
+          {loading && messages.length === 0 ? <Loading compact /> : messages.length === 0 ? (
+            !loadErr && <Empty>Zatím žádné zprávy</Empty>
           ) : (
             <ChatMobileMessages messages={messages} threadId={thread.id} currentAdminId={currentAdminId} onAiAction={onAiAction} aiEdits={aiEdits} />
           )}

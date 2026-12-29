@@ -6,15 +6,20 @@ import Modal from '../../components/ui/Modal'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import EmpShiftsDayMobile from './EmpShiftsDayMobile'
 import { localIso } from '../../lib/localDate'
+import { LoadError } from '../../components/ui/States'
+import { dateText } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
+import { tell } from '../../lib/ask'
+import { useEmployees } from './useEmployees'
 
 const SHIFT_MAP = {
-  morning: { label: 'Rano', color: '#b45309', bg: '#fef3c7' },
+  morning: { label: 'Ráno', color: '#b45309', bg: '#fef3c7' },
   afternoon: { label: 'Odpoledne', color: '#2563eb', bg: '#dbeafe' },
   night: { label: 'Noc', color: '#7c3aed', bg: '#ede9fe' },
-  full_day: { label: 'Cely den', color: '#1a8a18', bg: '#dcfce7' },
+  full_day: { label: 'Celý den', color: '#1a8a18', bg: '#dcfce7' },
   free: { label: 'Volno', color: '#6b7280', bg: '#f3f4f6' },
 }
-const DAYS_CS = ['Po', 'Ut', 'St', 'Ct', 'Pa', 'So', 'Ne']
+const DAYS_CS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
 // Pod 1024 px přichycený první sloupec (jméno) při vodorovném posunu týdne
 const STICKY = 'max-lg:sticky max-lg:left-0 max-lg:z-[1] max-lg:bg-white max-lg:shadow-[6px_0_6px_-6px_rgba(15,26,20,.18)]'
 
@@ -30,42 +35,35 @@ function getWeekDates(offset = 0) {
 }
 
 export default function ShiftsTab() {
-  const [employees, setEmployees] = useState([])
+  const { employees, instead } = useEmployees()
   const [branches, setBranches] = useState([])
   const [shifts, setShifts] = useState([])
   const [weekOffset, setWeekOffset] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [showAdd, setShowAdd] = useState(null)
   const isPhone = useMediaQuery('(max-width: 639px)')
 
   const weekDates = getWeekDates(weekOffset)
 
   useEffect(() => {
-    Promise.all([
-      supabase.from('acc_employees').select('id, name, active').eq('active', true).order('name'),
-      supabase.from('branches').select('id, name'),
-    ]).then(([empRes, brRes]) => {
-      setEmployees(empRes.data || [])
-      setBranches(brRes.data || [])
-      setLoading(false)
-    })
+    supabase.from('branches').select('id, name').then(({ data }) => setBranches(data || []))
   }, [])
 
   useEffect(() => { loadShifts() }, [weekOffset, employees])
 
   async function loadShifts() {
     if (!employees.length) return
-    const { data } = await supabase.from('emp_shifts').select('*')
+    const { data, error: e } = await supabase.from('emp_shifts').select('*')
       .gte('date', weekDates[0]).lte('date', weekDates[6])
-    setShifts(data || [])
+    setShifts(data || []); setError(e || null)
   }
 
   const shiftMap = {}
   shifts.forEach(s => { shiftMap[`${s.employee_id}_${s.date}`] = s })
 
-  const weekLabel = `${new Date(weekDates[0]).toLocaleDateString('cs-CZ')} - ${new Date(weekDates[6]).toLocaleDateString('cs-CZ')}`
+  const weekLabel = `${dateText(weekDates[0])} – ${dateText(weekDates[6])}`
 
-  if (loading) return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+  if (instead) return instead
 
   return (
     <div>
@@ -79,6 +77,7 @@ export default function ShiftsTab() {
           style={{ padding: '6px 12px', background: '#74FB71', border: 'none', color: '#1a2e22' }}>Dnes</button>
       </div>
 
+      <LoadError error={error} onRetry={loadShifts} what="směny" />
       {/* Telefon (< 640 px): výběr dne + seznam (EmpShiftsDayMobile). Tablet: užší sloupce = celý
           týden bez posunu; když se nevejde, posouvá se uvnitř karty a jméno zůstává přichycené vlevo. */}
       {isPhone ? (
@@ -90,7 +89,7 @@ export default function ShiftsTab() {
           <table className="w-full" style={{ borderCollapse: 'collapse' }}>
             <thead>
               <tr>
-                <th className={`text-left text-sm font-extrabold uppercase p-2 min-w-[104px] md:min-w-[112px] lg:min-w-[140px] ${STICKY}`} style={{ color: '#1a2e22' }}>Zamestnanec</th>
+                <th className={`text-left text-sm font-extrabold uppercase p-2 min-w-[104px] md:min-w-[112px] lg:min-w-[140px] ${STICKY}`} style={{ color: '#1a2e22' }}>Zaměstnanec</th>
                 {weekDates.map((d, i) => (
                   <th key={d} className="text-center text-sm font-extrabold uppercase p-2 min-w-[72px] md:min-w-[76px] lg:min-w-[100px]" style={{ color: '#1a2e22' }}>
                     {DAYS_CS[i]}<br /><span className="text-[10px] max-lg:text-xs font-bold" style={{ color: '#6b7280' }}>{new Date(d).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })}</span>
@@ -163,26 +162,27 @@ function ShiftModal({ empId, date, shift, branches, onClose, onSaved }) {
         : await supabase.from('emp_shifts').insert(payload)
       if (error) throw error
       onSaved()
-    } catch (e) { alert(e.message) } finally { setSaving(false) }
+    } catch (e) { await tell('Směna se neuložila: ' + staffErr(e), { danger: true }) } finally { setSaving(false) }
   }
 
   async function remove() {
     if (!shift) return
-    await supabase.from('emp_shifts').delete().eq('id', shift.id)
+    const { error } = await supabase.from('emp_shifts').delete().eq('id', shift.id)
+    if (error) { await tell('Směnu se nepodařilo smazat: ' + staffErr(error), { danger: true }); return }
     onSaved()
   }
 
   return (
-    <Modal open title={`Smena ${new Date(date).toLocaleDateString('cs-CZ')}`} onClose={onClose}>
+    <Modal open title={`Směna ${dateText(date)}`} onClose={onClose}>
       <div className="space-y-3">
-        <div><Lbl>Typ smeny</Lbl><select value={form.shift_type} onChange={e => onTypeChange(e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle}>
+        <div><Lbl>Typ směny</Lbl><select value={form.shift_type} onChange={e => onTypeChange(e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle}>
           {Object.entries(SHIFT_MAP).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </select></div>
         {form.shift_type !== 'free' && <div className="grid grid-cols-2 gap-3">
           <div><Lbl>Od</Lbl><input type="time" value={form.start_time} onChange={e => set('start_time', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
           <div><Lbl>Do</Lbl><input type="time" value={form.end_time} onChange={e => set('end_time', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
         </div>}
-        {branches.length > 0 && <div><Lbl>Pobocka</Lbl><select value={form.branch_id} onChange={e => set('branch_id', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle}>
+        {branches.length > 0 && <div><Lbl>Pobočka</Lbl><select value={form.branch_id} onChange={e => set('branch_id', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle}>
           <option value="">—</option>
           {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select></div>}
@@ -191,7 +191,7 @@ function ShiftModal({ empId, date, shift, branches, onClose, onSaved }) {
       <div className="flex justify-between mt-4">
         {shift ? <button onClick={remove} className="text-sm font-bold cursor-pointer max-lg:py-2.5 max-lg:pr-3" style={{ color: '#dc2626', background: 'none', border: 'none' }}>Smazat</button> : <div />}
         <div className="flex gap-2"><Button onClick={onClose}>Zrušit</Button>
-          <Button green onClick={save} disabled={saving}>{saving ? 'Ukladam...' : 'Uložit'}</Button></div>
+          <Button green onClick={save} disabled={saving}>{saving ? 'Ukládám…' : 'Uložit'}</Button></div>
       </div>
     </Modal>
   )

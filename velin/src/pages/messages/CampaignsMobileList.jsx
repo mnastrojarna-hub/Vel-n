@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import SearchInput from '../../components/ui/SearchInput'
+import { Loading, Empty, LoadError } from '../../components/ui/States'
 import { MobileCardList, MobileCard, MobileField, MobileActions, MobileActionButton } from './MobileCard'
 
 // Kampaně na telefonu/tabletu (≤ 1023 px): hlavička pod sebou, skládací filtry, karty místo tabulky.
@@ -34,7 +35,7 @@ export function SendProgress({ sent, total, height = 6 }) {
 }
 
 export default function CampaignsMobileList({
-  channel, campaigns, total, loading, error, debugMode, page, totalPages, setPage,
+  channel, campaigns, total, loading, error, onRetry, debugMode, page, totalPages, setPage,
   filters, setFilters, statusOptions, statusMap, onReset, onCreate, onOpen, onAction, fmtDate, fmtDateTime,
 }) {
   return (
@@ -61,19 +62,12 @@ export default function CampaignsMobileList({
           <strong>DIAGNOSTIKA CampaignsTab ({channel})</strong><br />
           <div>campaigns: {campaigns.length} zobrazeno / {total} celkem (strana {page}/{totalPages || 1})</div>
           <div>filtry: statuses={filters.statuses?.length > 0 ? filters.statuses.join(',') : 'vše'}, search="{filters.search}"</div>
-          {error && <div style={{ color: '#dc2626' }}>ERROR: {error}</div>}
+          {error && <div style={{ color: '#dc2626' }}>ERROR: {error.message}</div>}
         </div>
       )}
 
-      {error && <div className="mb-3 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 14, overflowWrap: 'anywhere' }}>{error}</div>}
-
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : campaigns.length === 0 ? (
-        <div className="bg-white rounded-card shadow-card text-center" style={{ padding: '28px 16px' }}>
-          <div style={{ fontSize: 40, marginBottom: 8 }}>📢</div>
-          <div style={{ color: '#1a2e22', fontSize: 14, fontWeight: 700 }}>Zatím žádné kampaně. Vytvořte první!</div>
-        </div>
+      {error ? <LoadError error={error} onRetry={onRetry} what="kampaně" /> : loading ? <Loading /> : campaigns.length === 0 ? (
+        <Empty>{filters.search || filters.statuses?.length ? 'Žádná kampaň neodpovídá filtrům.' : 'Zatím žádné kampaně. Vytvořte první!'}</Empty>
       ) : (
         <>
           <MobileCardList tabletGrid>
@@ -163,7 +157,7 @@ function Filters({ filters, setFilters, statusOptions, onReset }) {
 
       {open && (
         <div className="bg-white rounded-card shadow-card" style={{ padding: 14, marginTop: 10 }}>
-          <div className="font-extrabold uppercase tracking-wide" style={{ fontSize: 11, color: '#1a2e22', marginBottom: 6 }}>Status</div>
+          <div className="font-extrabold uppercase tracking-wide" style={{ fontSize: 11, color: '#1a2e22', marginBottom: 6 }}>Stav</div>
           <div className="flex flex-wrap" style={{ gap: 8 }}>
             {statusOptions.map(o => {
               const on = statuses.includes(o.value)
@@ -179,7 +173,7 @@ function Filters({ filters, setFilters, statusOptions, onReset }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10, marginTop: 16 }}>
             <button type="button" onClick={onReset} className="rounded-btn font-extrabold uppercase tracking-wide cursor-pointer"
               style={{ minHeight: 44, fontSize: 13, background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}>
-              Reset
+              Zrušit filtry
             </button>
             <button type="button" onClick={() => setOpen(false)} className="rounded-btn font-extrabold uppercase tracking-wide cursor-pointer"
               style={{ minHeight: 44, fontSize: 13, background: '#74FB71', border: '1px solid #74FB71', color: '#0f1a14' }}>

@@ -1,5 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import Card from '../../components/ui/Card'
+import { ask, askText } from '../../lib/ask'
 import { WorkflowBtn, TYPE_LABELS } from './SOSDetailConstants'
 
 export function ActionsCard({ incident, isActive, isAccident, isMajor, motoInService, moto, timelineActions, loadTimelineActions, setMotoToService, onRefresh, policeNumber, setPoliceNumber, saveField }) {
@@ -34,7 +35,7 @@ export function ActionsCard({ incident, isActive, isAccident, isMajor, motoInSer
                 icon="🚛"
                 done={!!incident.tow_requested || timelineActions.some(a => a.toLowerCase().includes('dtah'))}
                 onClick={async () => {
-                  if (!window.confirm('Potvrdit objednání odtahové služby?')) return
+                  if (!(await ask('Potvrdit objednání odtahové služby?', { confirmLabel: 'Odtah je objednaný' }))) return
                   await supabase.from('sos_incidents').update({ tow_requested: true }).eq('id', incident.id)
                   const { data: { user } } = await supabase.auth.getUser()
                   await supabase.from('sos_timeline').insert({
@@ -55,7 +56,7 @@ export function ActionsCard({ incident, isActive, isAccident, isMajor, motoInSer
                 icon="🚔"
                 done={!!incident.police_report_number || timelineActions.some(a => a.toLowerCase().includes('olicie'))}
                 onClick={async () => {
-                  const num = window.prompt('Zadejte číslo policejního spisu (nebo nechte prázdné):')
+                  const num = await askText('Zadejte číslo policejního spisu (nebo nechte prázdné):', { title: 'Policie kontaktována', placeholder: 'KRPX-12345/ČJ-2026' })
                   if (num === null) return
                   const updates = {}
                   if (num.trim()) updates.police_report_number = num.trim()
@@ -89,7 +90,7 @@ export function ActionsCard({ incident, isActive, isAccident, isMajor, motoInSer
                     icon="🏦"
                     done={insuranceDone}
                     onClick={async () => {
-                      if (!window.confirm('Potvrdit kontaktování pojišťovny?')) return
+                      if (!(await ask('Potvrdit kontaktování pojišťovny?', { confirmLabel: 'Pojišťovna kontaktována' }))) return
                       const { data: { user } } = await supabase.auth.getUser()
                       await supabase.from('sos_timeline').insert({
                         incident_id: incident.id,
@@ -106,7 +107,7 @@ export function ActionsCard({ incident, isActive, isAccident, isMajor, motoInSer
                       icon="⏭️"
                       done={false}
                       onClick={async () => {
-                        if (!window.confirm('Přeskočit kontaktování pojišťovny?\n\nTento krok bude přeskočen v postupu řešení.')) return
+                        if (!(await ask('Přeskočit kontaktování pojišťovny?\n\nTento krok bude přeskočen v postupu řešení.', { confirmLabel: 'Přeskočit' }))) return
                         const { data: { user } } = await supabase.auth.getUser()
                         await supabase.from('sos_timeline').insert({
                           incident_id: incident.id,

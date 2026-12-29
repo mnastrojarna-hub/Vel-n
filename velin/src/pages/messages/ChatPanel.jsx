@@ -3,6 +3,10 @@ import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 
 import Button from '../../components/ui/Button'
+import { Loading, LoadError } from '../../components/ui/States'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
+import { dateTimeText } from '../../lib/format'
 import AiSuggestionPanel from './AiSuggestionPanel'
 import ChatMobilePanel from './ChatMobilePanel'
 
@@ -14,6 +18,7 @@ export default function ChatPanel({ thread, onThreadUpdate, mobile = false, onBa
   const [admins, setAdmins] = useState([])
   const [currentAdminId, setCurrentAdminId] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [loadErr, setLoadErr] = useState(null)
   const [reply, setReplyState] = useState(() => draft?.current.reply ?? '')
   const [sending, setSending] = useState(false)
   const [aiLoading, setAiLoading] = useState(false)
@@ -90,7 +95,7 @@ export default function ChatPanel({ thread, onThreadUpdate, mobile = false, onBa
 
   async function loadMessages() {
     setLoading(true)
-    const { data } = await debugAction('loadMessages', 'ChatPanel', () =>
+    const { data, error } = await debugAction('loadMessages', 'ChatPanel', () =>
       supabase
         .from('messages')
         .select('*')
@@ -98,6 +103,8 @@ export default function ChatPanel({ thread, onThreadUpdate, mobile = false, onBa
         .order('created_at'),
       { thread_id: thread.id }
     )
+    setLoadErr(error || null)
+    if (error) { setLoading(false); return }
     setMessages(data || [])
     setLoading(false)
     // Mark customer messages as read
@@ -126,7 +133,7 @@ export default function ChatPanel({ thread, onThreadUpdate, mobile = false, onBa
     if (sending || !reply.trim()) return
     setSending(true)
     try {
-      await debugAction('handleSend:insert', 'ChatPanel', () =>
+      const { error } = await debugAction('handleSend:insert', 'ChatPanel', () =>
         supabase.from('messages').insert({
           thread_id: thread.id,
           direction: 'admin',
@@ -136,6 +143,7 @@ export default function ChatPanel({ thread, onThreadUpdate, mobile = false, onBa
         }),
         { thread_id: thread.id, content: reply.trim() }
       )
+      if (error) throw error
       await debugAction('handleSend:updateThread', 'ChatPanel', () =>
         supabase.from('message_threads').update({
           last_message_at: new Date().toISOString(),
@@ -146,24 +154,28 @@ export default function ChatPanel({ thread, onThreadUpdate, mobile = false, onBa
 
       setReply('')
       await loadMessages()
-    } catch {}
+    } catch (e) {
+      await tell('Zpráva se neodeslala: ' + staffErr(e, 'zkontrolujte připojení a zkuste to znovu.'), { danger: true })
+    }
     setSending(false)
   }
 
   async function toggleStatus() {
     const newStatus = thread.status === 'closed' ? 'open' : 'closed'
-    await debugAction('toggleStatus', 'ChatPanel', () =>
+    const { error } = await debugAction('toggleStatus', 'ChatPanel', () =>
       supabase.from('message_threads').update({ status: newStatus }).eq('id', thread.id),
       { thread_id: thread.id, newStatus }
     )
+    if (error) { await tell('Změna se neuložila: ' + staffErr(error), { danger: true }); return }
     onThreadUpdate?.({ ...thread, status: newStatus })
   }
 
   async function assignAdmin(adminId) {
-    await debugAction('assignAdmin', 'ChatPanel', () =>
+    const { error } = await debugAction('assignAdmin', 'ChatPanel', () =>
       supabase.from('message_threads').update({ assigned_admin: adminId || null }).eq('id', thread.id),
       { thread_id: thread.id, adminId: adminId || null }
     )
+    if (error) { await tell('Přiřazení se neuložilo: ' + staffErr(error), { danger: true }); return }
     onThreadUpdate?.({ ...thread, assigned_admin: adminId || null })
   }
 
@@ -182,7 +194,10 @@ export default function ChatPanel({ thread, onThreadUpdate, mobile = false, onBa
       })
       if (error) throw error
       if (data?.reply) setReply(data.reply.trim())
-    } catch (e) { console.error('[AI suggest]', e) }
+    } catch (e) {
+      console.error('[AI suggest]', e)
+      await tell('Návrh odpovědi se nepodařilo připravit — zkuste to znovu.', { danger: true })
+    }
     setAiLoading(false)
   }
 
@@ -200,6 +215,8 @@ export default function ChatPanel({ thread, onThreadUpdate, mobile = false, onBa
         thread={thread}
         messages={messages}
         loading={loading}
+        loadErr={loadErr}
+        onRetry={loadMessages}
         admins={admins}
         templates={templates}
         currentAdminId={currentAdminId}
@@ -268,9 +285,8 @@ export default function ChatPanel({ thread, onThreadUpdate, mobile = false, onBa
 
       {/* Messages */}
       <div ref={scrollRef} className="flex-1 overflow-auto p-4 space-y-3" style={{ background: '#f8fcfa' }}>
-        {loading && messages.length === 0 ? (
-          <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
-        ) : (
+        <LoadError error={loadErr} onRetry={loadMessages} what="zprávy" />
+        {loading && messages.length === 0 ? <Loading compact /> : (
           messages.map(m => (
             <MessageBubble
               key={m.id}
@@ -309,7 +325,7 @@ export default function ChatPanel({ thread, onThreadUpdate, mobile = false, onBa
           <button onClick={aiSuggestReply} disabled={aiLoading || messages.length === 0}
             className="text-sm font-bold cursor-pointer border-none rounded-btn"
             style={{ padding: '4px 12px', background: aiLoading ? '#e5e7eb' : '#eff6ff', color: '#2563eb' }}>
-            {aiLoading ? 'AI přemýšlí…' : '🤖 AI návrh odpovědi'}
+            {aiLoading ? 'AI přemýšlí…' : '🤖 Navrhnout odpověď'}
           </button>
         </div>
         <div className="flex gap-2">
@@ -345,7 +361,7 @@ function MessageBubble({ message, threadId, currentAdminId, onAiAction, aiEdits 
             <p className="text-sm" style={{ lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{message.content}</p>
           </div>
           <div className="text-sm mt-1" style={{ color: '#1a2e22' }}>
-            {message.created_at ? new Date(message.created_at).toLocaleString('cs-CZ') : ''}
+            {message.created_at ? dateTimeText(message.created_at) : ''}
           </div>
         </div>
       </div>
@@ -366,7 +382,7 @@ function MessageBubble({ message, threadId, currentAdminId, onAiAction, aiEdits 
         >
           <p className="text-sm" style={{ lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{message.content}</p>
           <div className="text-sm mt-1" style={{ color: isAdmin ? '#1a6a18' : '#1a2e22' }}>
-            {message.created_at ? new Date(message.created_at).toLocaleString('cs-CZ') : ''}
+            {message.created_at ? dateTimeText(message.created_at) : ''}
           </div>
         </div>
         {isCustomer && (

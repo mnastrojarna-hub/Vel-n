@@ -1,20 +1,13 @@
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import Badge from '../../components/ui/Badge'
-import { CHANNEL_LABELS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS, calcSmsSegments } from './messageHelpers'
+import { LoadError } from '../../components/ui/States'
+import { ScheduleNote } from './CampaignSteps'
+import { CAMPAIGN_SEGMENTS, CHANNEL_LABELS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS, calcSmsSegments } from './messageHelpers'
 
 // Kroky 2–4 průvodce kampaní na telefonu/tabletu — stejné props a chování jako CampaignStep2–4,
 // jen rozvržení pro prst: volby pod sebou, pole 44 px, souhrn „popisek nad hodnotou“.
-const SEGMENTS = [
-  { value: 'all', icon: '📋', label: 'Všichni zákazníci', desc: 'Zákazníci se souhlasem s marketingem' },
-  { value: 'vip', icon: '⭐', label: 'VIP zákazníci', desc: 'Reliability skóre > 80 nebo VIP tag' },
-  { value: 'past_customers', icon: '🏍️', label: 'Minulí zákazníci', desc: 'Alespoň 1 dokončená rezervace' },
-  { value: 'new_no_booking', icon: '👋', label: 'Noví bez rezervace', desc: 'Registrovaní, ale dosud si nepůjčili' },
-]
-// Texty s diakritikou pro mobilní zobrazení (hodnoty filtrů zůstávají z messageHelpers)
-const COUNTRY_TEXT = { '': 'Všechny země', CZ: 'Česko', SK: 'Slovensko', DE: 'Německo', AT: 'Rakousko', PL: 'Polsko' }
-const LANG_TEXT = { '': 'Všechny jazyky', cs: 'Čeština', en: 'English', de: 'Deutsch' }
-const countryText = v => COUNTRY_TEXT[v] ?? COUNTRY_OPTIONS.find(o => o.value === v)?.label
-const langText = v => LANG_TEXT[v] ?? LANGUAGE_OPTIONS.find(o => o.value === v)?.label
+const countryText = v => COUNTRY_OPTIONS.find(o => o.value === v)?.label
+const langText = v => LANGUAGE_OPTIONS.find(o => o.value === v)?.label
 const H = { fontSize: 12, color: '#1a2e22', marginBottom: 8 }
 const LABEL = { fontSize: 13, color: '#1a2e22', marginBottom: 4 }
 const FIELD = { width: '100%', minWidth: 0, minHeight: 44, padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22', display: 'block' }
@@ -39,12 +32,12 @@ function Choice({ active, onClick, children }) {
   )
 }
 
-export function CampaignsMobileStep2({ segment, setSegment, filterCountry, setFilterCountry, filterLanguage, setFilterLanguage, channel }) {
+export function CampaignsMobileStep2({ segment, setSegment, filterCountry, setFilterCountry, filterLanguage, setFilterLanguage, countErr, onRetryCount, channel }) {
   const cols = useCols()
   return (
     <div className="space-y-4">
       <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 8 }}>
-        {SEGMENTS.map(s => (
+        {CAMPAIGN_SEGMENTS.map(s => (
           <Choice key={s.value} active={segment === s.value} onClick={() => setSegment(s.value)}>
             <div className="flex items-start" style={{ gap: 10 }}>
               <span style={{ fontSize: 22, lineHeight: 1.1 }}>{s.icon}</span>
@@ -90,15 +83,15 @@ export function CampaignsMobileStep2({ segment, setSegment, filterCountry, setFi
         )}
       </div>
 
+      <LoadError error={countErr} onRetry={onRetryCount} what="počet příjemců" />
       {/* Počet příjemců (i upozornění na prázdný segment) ukazuje přilepená lišta průvodce nad tlačítky. */}
       <div className="rounded-card" style={{ ...NOTE, background: '#fffbeb', border: '1px solid #fbbf24', color: '#78350f' }}>
-        ⚠️ Kampaň bude odeslána pouze zákazníkům s aktivním marketingovým souhlasem.
-        Zákazníci bez souhlasu (marketing_consent=false) jsou automaticky vyloučeni.
+        Kampaň dostanou jen zákazníci se souhlasem s marketingem a se zapnutým tímto kanálem — počet dole už s tím počítá.
       </div>
       {channel === 'whatsapp' && (
         <div className="rounded-card" style={{ ...NOTE, background: '#dbeafe', border: '1px solid #93c5fd', color: '#1e40af' }}>
-          ℹ️ WhatsApp marketingové zprávy vyžadují šablonu schválenou Metou.
-          Pokud šablona nemá wa_template_id, zprávy nebudou doručeny.
+          Reklamní zprávy na WhatsApp potřebují šablonu schválenou Metou.
+          Když šablona nemá vyplněné ID schválené šablony, zprávy se nedoručí.
         </div>
       )}
     </div>
@@ -136,7 +129,7 @@ export function CampaignsMobileStep3({ variables, templateVars, setTemplateVars,
           {previewText || '(prázdná zpráva)'}
         </div>
         {sms && (
-          <div style={{ fontSize: 13, color: '#6b7280', marginTop: 4 }}>{sms.chars} znaků · {sms.segments} SMS segment(ů)</div>
+          <div style={{ fontSize: 13, color: '#6b7280', marginTop: 4 }}>{sms.chars} znaků · {sms.segments} SMS na jednoho příjemce</div>
         )}
       </div>
 
@@ -217,10 +210,12 @@ export function CampaignsMobileStep4({ name, selectedTemplate, recipientCount, c
         </div>
       )}
 
+      {scheduleMode === 'scheduled' && <ScheduleNote />}
+
       <label className="flex items-start cursor-pointer rounded-card" style={{ gap: 12, padding: 12, background: confirmed ? '#f0fdf0' : '#f8fcfa', border: confirmed ? '2px solid #74FB71' : '2px solid #d4e8e0' }}>
         <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} className="accent-[#1a8a18] shrink-0" style={{ width: 22, height: 22, marginTop: 1 }} />
         <span style={{ fontSize: 14, color: '#1a2e22', lineHeight: 1.5 }}>
-          ✅ Rozumím, že odesílám <strong>{recipientCount}</strong> marketingových zpráv přes <strong>{CHANNEL_LABELS[channel]}</strong>.
+          Rozumím, že odesílám <strong>{recipientCount}</strong> marketingových zpráv přes <strong>{CHANNEL_LABELS[channel]}</strong>.
           Tuto akci nelze vrátit zpět.
         </span>
       </label>

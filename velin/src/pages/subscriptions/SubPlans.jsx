@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
-import { Notice, Spinner, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Notice, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
 import { listPlans, savePlan } from './subscriptionApi'
-import { errText, fmtKc } from './subscriptionFormat'
+import { errText, loadErrText, fmtKc } from './subscriptionFormat'
 import { checkNumber } from './subscriptionRules'
 import { purgeWebAndAgentCache } from '../../lib/webCache'
 
@@ -101,11 +102,11 @@ export default function SubPlans({ annualPct }) {
   const [plans, setPlans] = useState(null)
   const [error, setError] = useState(null)
   const [adding, setAdding] = useState(false)
-  const load = useCallback(async () => { const r = await listPlans(); if (r.ok) { setPlans(r.data || []); setError(null) } else setError(errText(r)) }, [])
+  const load = useCallback(async () => { const r = await listPlans(); if (r.ok) { setPlans(r.data || []); setError(null) } else setError(loadErrText(r)) }, [])
   useEffect(() => { load() }, [load])
   // chyba obnovy po uložení nesmí schovat karty (a rozepsané hodnoty) — jen upozornění s „Zkusit znovu“
-  const errBox = error && <Notice tone="bad">Načtení tarifů se nezdařilo — {error} <button onClick={load} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice>
-  if (!plans) return errBox || <Spinner />
+  const errBox = error && <LoadError error={error} onRetry={load} what="tarify" />
+  if (!plans) return errBox || <Loading />
   return (
     <div className="space-y-4">
       {errBox}

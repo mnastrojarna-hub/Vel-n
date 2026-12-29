@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase, supabaseUrl, supabaseAnonKey } from '../lib/supabase'
 import { debugAction } from '../lib/debugLog'
 import Button from '../components/ui/Button'
+import { Loading, LoadError } from '../components/ui/States'
 import Modal from '../components/ui/Modal'
 import ImageUploader from '../components/ui/ImageUploader'
 import { FormField } from './BranchHelpers'
@@ -111,6 +112,9 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
   const [images, setImages] = useState(Array.isArray(existing?.images) ? existing.images : [])
   const [imageAlts, setImageAlts] = useState(Array.isArray(existing?.image_alts) ? existing.image_alts : [])
   const [pois, setPois] = useState([])
+  const [poisReady, setPoisReady] = useState(!isEdit)
+  const [poisErr, setPoisErr] = useState(null)
+  const [poisTry, setPoisTry] = useState(0)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState(null)
   const [savingNote, setSavingNote] = useState('')
@@ -123,13 +127,17 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
-  // Načti existující POI při editaci
+  // Načti existující POI při editaci. Uložení body zájmu smaže a zapíše znovu, proto
+  // bez načtených bodů uložit nejde (jinak by je výpadek trase smazal).
   useEffect(() => {
     if (!isEdit) return
     let cancelled = false
+    setPoisErr(null)
     supabase.from('route_pois').select('*').eq('route_id', existing.id).order('sort_order')
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (cancelled) return
+        if (error) { setPoisErr(error); return }
+        setPoisReady(true)
         setPois((data || []).map(p => ({
           name: p.name || '', description: p.description || '',
           surroundings: p.surroundings || '',
@@ -140,7 +148,7 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
       })
     return () => { cancelled = true }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [poisTry])
 
   // Náhled SKUTEČNÉ trasy po silnici na mapě + dopočet délky/času přes Mapy.com
   // routing (debounced). Reaguje na změnu waypointů i typu trasy.
@@ -199,7 +207,7 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
     // Automaticky promítni body trasy do bodů zájmu (jen když ještě žádné nejsou) —
     // admin je pak doplní o popis a fotky, nebo přebytečné smaže.
     projectWaypointsToPois(wp, { onlyIfEmpty: true })
-    setImportMsg(`Načteno ${pts.length} bodů trasy ✓ — body trasy se promítly i do bodů zájmu níže (doplň popis/foto nebo přebytečné smaž). Trasa po silnici i délka/čas se dopočítají z mapy.`)
+    setImportMsg(`Načteno ${pts.length} bodů trasy ✓ — body trasy se promítly i do bodů zájmu níže (doplňte popis a fotku, přebytečné smažte). Trasa po silnici i délka/čas se dopočítají z mapy.`)
   }
 
   // Promítne body trasy (waypointy) do bodů zájmu. Best-effort doplní názvy
@@ -272,7 +280,7 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
       if (!pts.length) throw new Error('V odkazu se nenašly žádné body trasy.')
       applyImported(pts, d.url || url)
     } catch (e) {
-      setImportErr(e.message)
+      setImportErr(staffErr(e, 'Odkaz se nepodařilo načíst.'))
     } finally {
       setImporting(false)
     }
@@ -321,8 +329,7 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
           : supabase.from('routes').insert(payload).select().single()
       , { name: payload.name })
       if (result?.error) {
-        const m = result.error.message || 'Neznámá chyba'
-        throw new Error(m + (result.error.code === '42501' ? ' — Zkontrolujte RLS politiky v Supabase.' : ''))
+        throw result.error
       }
       const routeId = result?.data?.id || existing?.id
 
@@ -344,7 +351,7 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
         }))
         const { data: insertedPois, error: poiErr } = await supabase
           .from('route_pois').insert(poiRows).select('id, name, description')
-        if (poiErr) throw new Error(`Uložení bodů zájmu selhalo: ${poiErr.message}`)
+        if (poiErr) throw new Error('Trasa je uložená, ale body zájmu se neuložily — uložte ji prosím znovu. ' + staffErr(poiErr))
         // Auto-překlad POI na pozadí
         ;(insertedPois || []).forEach(p => {
           if (p.description || p.name) {
@@ -364,7 +371,7 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
       }
       onSaved()
     } catch (e) {
-      setErr(e.message)
+      setErr(staffErr(e, 'Trasu se nepodařilo uložit.'))
     } finally {
       setSaving(false); setSavingNote('')
     }
@@ -426,14 +433,14 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
           )}
           <div className="flex gap-2 items-start max-sm:flex-col max-sm:items-stretch">
             <input type="text" value={form.mapy_url} onChange={e => { set('mapy_url', e.target.value); setImportErr(null); setImportMsg('') }}
-              placeholder="Vlož mapy.com/s/… , maps.app.goo.gl/… , plnou URL nebo celý <iframe> kód"
+              placeholder="Vložte mapy.com/s/… , maps.app.goo.gl/… , plnou URL nebo celý <iframe> kód"
               className="flex-1 rounded-btn text-sm outline-none" style={inputStyle} />
             <Button green className="max-sm:justify-center" onClick={importFromMapy} disabled={importing || !form.mapy_url?.trim()}>
               {importing ? 'Načítám…' : '📥 Načíst trasu'}
             </Button>
           </div>
           <p className="text-xs mt-1" style={{ color: '#6b8f7b' }}>
-            Naimportuje body trasy z odkazu (Mapy.com i Google Maps, plná i zkrácená URL, iframe). Body trasy se rovnou promítnou do bodů zájmu níže — doplň popis/foto nebo přebytečné smaž.
+            Naimportuje body trasy z odkazu (Mapy.com i Google Maps, plná i zkrácená URL, iframe). Body trasy se rovnou promítnou do bodů zájmu níže — doplňte popis a fotku, přebytečné smažte.
           </p>
           {importMsg && <p className="text-xs mt-1 font-bold" style={{ color: '#1a8a18' }}>{importMsg}</p>}
           {importErr && <p className="text-xs mt-1" style={{ color: '#dc2626' }}>{importErr}</p>}
@@ -465,7 +472,7 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
       {/* ── Waypointy (body trasy) ── */}
       <div className="mt-5">
         <div className="flex items-center justify-between mb-2">
-          <label className={lbl} style={{ color: '#1a2e22', marginBottom: 0 }}>Body trasy (waypointy)</label>
+          <label className={lbl} style={{ color: '#1a2e22', marginBottom: 0 }}>Body trasy</label>
           <Button small className="max-lg:min-h-[36px]" onClick={addWp}>+ Bod</Button>
         </div>
         <p className="text-xs mb-2" style={{ color: '#6b8f7b' }}>
@@ -507,7 +514,7 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
       {/* ── Body zájmu (POI) ── */}
       <div className="mt-5">
         <div className="flex items-center justify-between mb-2 max-sm:flex-wrap max-sm:gap-2">
-          <label className={lbl} style={{ color: '#1a2e22', marginBottom: 0 }}>Body zájmu (POI)</label>
+          <label className={lbl} style={{ color: '#1a2e22', marginBottom: 0 }}>Body zájmu</label>
           <div className="flex gap-2 max-sm:flex-wrap">
             <Button small className="max-lg:min-h-[36px]" onClick={() => projectWaypointsToPois()}
               disabled={!waypoints.some(w => w.lat !== '' && w.lng !== '')}
@@ -517,7 +524,9 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
             <Button small className="max-lg:min-h-[36px]" onClick={addPoi}>+ Bod zájmu</Button>
           </div>
         </div>
-        {pois.length === 0 && (
+        <LoadError error={poisErr} onRetry={() => setPoisTry(t => t + 1)} what="body zájmu" />
+        {!poisReady && !poisErr && <Loading compact />}
+        {poisReady && pois.length === 0 && (
           <p className="text-xs" style={{ color: '#6b8f7b' }}>Zatím žádné body zájmu. Přidejte zastávky s popisem a fotkou.</p>
         )}
         {pois.map((p, i) => (
@@ -528,7 +537,7 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
             </div>
             {(p.lat === '' || p.lng === '' || p.lat == null || p.lng == null) && (
               <div className="text-xs font-bold mb-2 rounded-btn" style={{ color: '#b45309', background: '#fff7ed', border: '1px solid #fdba74', padding: '6px 10px' }}>
-                ⚠ Chybí souřadnice — tento bod zájmu se NEZOBRAZÍ jako pin na mapě v aplikaci. Klikni do mapy výše v režimu „📍 Bod zájmu", nebo vyplň lat/lng ručně.
+                ⚠ Chybí souřadnice — tento bod zájmu se NEZOBRAZÍ jako pin na mapě v aplikaci. Klikněte do mapy výše v režimu „📍 Bod zájmu“, nebo vyplňte šířku a délku ručně.
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -579,7 +588,7 @@ export default function TrasyModal({ existing, onClose, onSaved }) {
       <div className="flex justify-end items-center gap-3 mt-5 max-sm:flex-wrap">
         {saving && savingNote && <span className="text-sm" style={{ color: '#6b8f7b' }}>{savingNote}</span>}
         <Button onClick={onClose}>Zrušit</Button>
-        <Button green onClick={handleSave} disabled={saving || !form.name?.trim()}>
+        <Button green onClick={handleSave} disabled={saving || !poisReady || !form.name?.trim()}>
           {saving ? 'Ukládám…' : isEdit ? 'Uložit změny' : 'Vytvořit trasu'}
         </Button>
       </div>

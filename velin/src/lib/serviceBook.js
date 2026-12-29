@@ -2,6 +2,8 @@ import { supabase } from './supabase'
 import { TASK_BY_ID, TASK_ID_BY_LABEL } from '../components/fleet/serviceCatalog'
 import { staffErr } from './staffError'
 import { withBigServiceChecks } from './serviceDue'
+import { ask } from './ask'
+import { dateText } from './format'
 
 export * from './serviceDue'   // hlídání km, stavy, texty
 
@@ -13,7 +15,7 @@ export const SERVICE_TYPE_LABELS = { regular: 'Pravidelný servis', extraordinar
 export const LOG_TYPE_LABELS = {
   oil_change: 'Výměna oleje', tire_change: 'Výměna pneumatik', brake_check: 'Kontrola brzd',
   full_service: 'Kompletní servis', repair: 'Oprava', inspection: 'STK / Inspekce',
-  stk: 'STK & Emise', winter_service: 'Velký zimní servis',
+  stk: 'STK a emise', winter_service: 'Velký zimní servis',
 }
 
 export const fmtDate = (d) => d ? new Date(d).toLocaleDateString('cs-CZ') : '—'
@@ -93,12 +95,12 @@ export async function confirmServiceStart(motoId, date, label = 'servis') {
   if (start > today && await termSupported()) return true
   if (start <= today) {
     const { data: active } = await supabase.from('bookings').select('id, end_date, profiles(full_name)').eq('moto_id', motoId).eq('status', 'active').gte('end_date', today)
-    if (active?.length > 0 && !window.confirm(`Motorka má ${active.length} probíhající pronájem (${active.map(b => b.profiles?.full_name || '?').join(', ')}). ${label} ji vyřadí z půjčování. Pokračovat?`)) return false
+    if (active?.length > 0 && !(await ask(`Motorka má ${active.length} probíhající pronájem (${active.map(b => b.profiles?.full_name || '?').join(', ')}). ${label} ji vyřadí z půjčování. Pokračovat?`))) return false
   }
   const { data: future } = await supabase.from('bookings').select('id, start_date, end_date, profiles(full_name)').eq('moto_id', motoId).in('status', ['pending', 'reserved']).gte('end_date', start).order('start_date').limit(5)
   if (future?.length > 0) {
-    const lines = future.map(b => `  ${b.profiles?.full_name || '?'}: ${new Date(b.start_date).toLocaleDateString('cs-CZ')} – ${new Date(b.end_date).toLocaleDateString('cs-CZ')}`).join('\n')
-    if (!window.confirm(`Upozornění — rezervace od ${new Date(start).toLocaleDateString('cs-CZ')} dál (${future.length}):\n${lines}\nMotorka musí být ze servisu zpět včas, nebo nabídněte náhradu. Naplánovat přesto?`)) return false
+    const lines = future.map(b => `  ${b.profiles?.full_name || '?'}: ${dateText(b.start_date)} – ${dateText(b.end_date)}`).join('\n')
+    if (!(await ask(`Upozornění — rezervace od ${dateText(start)} dál (${future.length}):\n${lines}\nMotorka musí být ze servisu zpět včas, nebo nabídněte náhradu. Naplánovat přesto?`, { title: 'Motorka má rezervace' }))) return false
   }
   return true
 }

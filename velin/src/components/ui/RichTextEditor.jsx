@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
+import { askText } from '../../lib/ask'
 
 /**
  * WYSIWYG editor s lištou — bez externích závislostí.
@@ -105,21 +106,24 @@ export default function RichTextEditor({
     try { return (document.queryCommandValue('formatBlock') || '').toLowerCase() } catch (_) { return '' }
   }
 
-  // Vložení odkazu / obrázku přes prompt
-  const promptLink = () => {
+  // Vložení odkazu / obrázku přes okno ve stránce (lib/ask)
+  // výběr v textu se uloží před otevřením okna (okno bere zaměření) a před vložením se vrátí
+  const promptLink = async () => {
+    captureSelection()
     const sel = window.getSelection()
     const hasSelection = sel && sel.toString().length > 0
-    const url = window.prompt('URL odkazu (např. https://...)')
+    const url = await askText('Adresa odkazu', { title: 'Vložit odkaz', placeholder: 'https://…', confirmLabel: 'Vložit' })
     if (!url) return
     if (hasSelection) {
       exec('createLink', url)
     } else {
-      const text = window.prompt('Text odkazu', url) || url
+      const text = (await askText('Text odkazu', { title: 'Vložit odkaz', value: url, confirmLabel: 'Vložit' })) || url
       insertHtml(`<a href="${escapeAttr(url)}" target="_blank" rel="noopener">${escapeHtml(text)}</a>`)
     }
   }
-  const promptImage = () => {
-    const url = window.prompt('URL obrázku (např. https://…/image.jpg)')
+  const promptImage = async () => {
+    captureSelection()
+    const url = await askText('Adresa obrázku', { title: 'Vložit obrázek', placeholder: 'https://…/obrazek.jpg', confirmLabel: 'Vložit' })
     if (!url) return
     insertHtml(`<img src="${escapeAttr(url)}" alt="" style="max-width:100%;height:auto;" />`)
   }

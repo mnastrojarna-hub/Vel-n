@@ -6,6 +6,7 @@ import Button from '../../components/ui/Button'
 import RichTextEditor from '../../components/ui/RichTextEditor'
 import { sanitizeHtml } from '../../lib/sanitize'
 import { useIsMobile } from '../../hooks/useIsMobile'
+import { staffErr } from '../../lib/staffError'
 import { GOOGLE_REVIEW_URL_DEFAULT } from '../../lib/reviewLinks'
 
 const CHANNEL_LABELS = { sms: 'SMS', email: 'E-mail', whatsapp: 'WhatsApp' }
@@ -51,7 +52,7 @@ const LANG_OPTIONS = [
 ]
 
 const TRIGGER_OPTIONS = [
-  { value: '', label: 'Žádný trigger (ruční/kampaňové)' },
+  { value: '', label: 'Nic (ruční a kampaně)' },
   { value: 'booking_reserved', label: 'Rezervace vytvořena' },
   { value: 'booking_confirmed', label: 'Rezervace potvrzena' },
   { value: 'booking_active', label: 'Rezervace aktivní (vyzvednutí)' },
@@ -62,7 +63,7 @@ const TRIGGER_OPTIONS = [
   { value: 'customer_welcome', label: 'Uvítání nového zákazníka' },
   { value: 'customer_inactivity', label: 'Neaktivita zákazníka' },
   { value: 'door_codes', label: 'Přístupové kódy' },
-  { value: 'voucher_purchased', label: 'Voucher zakoupen' },
+  { value: 'voucher_purchased', label: 'Poukaz zakoupen' },
   { value: 'payment_receipt', label: 'Potvrzení platby' },
 ]
 
@@ -89,7 +90,7 @@ function Label({ children }) {
   return <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>{children}</label>
 }
 
-export default function TemplateEditModal({ channel, template, onClose, onSaved }) {
+export default function TemplateEditModal({ channel, template, hasTrigger = false, onClose, onSaved }) {
   const isNew = !template
   const [slug, setSlug] = useState(template?.slug || '')
   const [name, setName] = useState(template?.name || '')
@@ -151,7 +152,7 @@ export default function TemplateEditModal({ channel, template, onClose, onSaved 
         subject: channel === 'email' ? subjectTemplate || null : null,
         is_marketing: isMarketing,
         is_active: isActive,
-        trigger_type: triggerType || null,
+        ...(hasTrigger ? { trigger_type: triggerType || null } : {}),   // neexistující sloupec by shodil celé uložení
         wa_template_id: channel === 'whatsapp' ? waTemplateId || null : null,
       }
 
@@ -172,7 +173,7 @@ export default function TemplateEditModal({ channel, template, onClose, onSaved 
       onSaved()
     } catch (e) {
       debugError('TemplateEditModal', 'save', e)
-      setErr(e.message || 'Nepodařilo se uložit šablonu')
+      setErr(/duplicate key/i.test(e.message || '') ? 'Šablona s tímto kódem a jazykem už existuje — zvolte jiný kód.' : staffErr(e, 'Nepodařilo se uložit šablonu'))
     }
     setSaving(false)
   }
@@ -185,8 +186,8 @@ export default function TemplateEditModal({ channel, template, onClose, onSaved 
         {/* LEFT: Form */}
         <div className="flex-1 space-y-3" style={m ? { minWidth: 0, width: '100%', flex: 'none' } : { minWidth: 340 }}>
           <div>
-            <Label>Slug</Label>
-            <input type="text" value={slug} onChange={e => setSlug(e.target.value)} placeholder="napr. booking_confirmation" readOnly={!isNew}
+            <Label>Kód šablony</Label>
+            <input type="text" value={slug} onChange={e => setSlug(e.target.value)} placeholder="např. booking_confirmation" readOnly={!isNew}
               className="w-full rounded-btn text-sm outline-none font-mono" style={{ ...inputStyle, opacity: isNew ? 1 : 0.7, cursor: isNew ? 'text' : 'default' }} />
           </div>
           <div>
@@ -237,20 +238,24 @@ export default function TemplateEditModal({ channel, template, onClose, onSaved 
           </div>
           {channel === 'whatsapp' && (
             <div>
-              <Label>WhatsApp Template ID (Meta)</Label>
-              <input type="text" value={waTemplateId} onChange={e => setWaTemplateId(e.target.value)} placeholder="Meta template SID…" className="w-full rounded-btn text-sm outline-none font-mono" style={inputStyle} />
+              <Label>ID šablony schválené Metou (WhatsApp)</Label>
+              <input type="text" value={waTemplateId} onChange={e => setWaTemplateId(e.target.value)} placeholder="ID z Mety…" className="w-full rounded-btn text-sm outline-none font-mono" style={inputStyle} />
               <div className="mt-1" style={{ fontSize: 11, color: '#6b7280' }}>Vyžadováno pro marketingové šablony schválené Metou.</div>
             </div>
           )}
-          <div>
-            <Label>Trigger (automatické odeslání)</Label>
-            <select value={triggerType} onChange={e => setTriggerType(e.target.value)} className="w-full rounded-btn text-sm outline-none cursor-pointer" style={{ ...inputStyle, color: '#1a2e22' }}>
-              {TRIGGER_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-            {triggerType && (
-              <div className="mt-1" style={{ fontSize: 11, color: '#6b7280' }}>Tato šablona se automaticky odešle při události: {TRIGGER_OPTIONS.find(o => o.value === triggerType)?.label}</div>
-            )}
-          </div>
+          {hasTrigger ? (
+            <div>
+              <Label>Automatické odeslání</Label>
+              <select value={triggerType} onChange={e => setTriggerType(e.target.value)} className="w-full rounded-btn text-sm outline-none cursor-pointer" style={{ ...inputStyle, color: '#1a2e22' }}>
+                {TRIGGER_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              {triggerType && (
+                <div className="mt-1" style={{ fontSize: 11, color: '#6b7280' }}>Tato šablona se automaticky odešle při události: {TRIGGER_OPTIONS.find(o => o.value === triggerType)?.label}</div>
+              )}
+            </div>
+          ) : (
+            <p style={{ fontSize: 12, color: '#6b7280' }}>Kdy se šablona pošle sama, určuje její kód (třeba door_codes = přístupové kódy). Šablona s novým kódem slouží pro ruční odeslání a kampaně.</p>
+          )}
           <div className="flex items-center gap-6 pt-1" style={m ? { flexWrap: 'wrap', rowGap: 4 } : undefined}>
             <label className="flex items-center gap-2 cursor-pointer" style={m ? M_ROW : undefined}>
               <input type="checkbox" checked={isMarketing} onChange={e => setIsMarketing(e.target.checked)} className="accent-[#7c3aed]" style={{ width: 16, height: 16 }} />

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { Notice, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
+import { ask } from '../../lib/ask'
 import { adminUpdate, listPlans } from './subscriptionApi'
 import { errText } from './subscriptionFormat'
 import { RULES, checkNumber } from './subscriptionRules'
@@ -48,7 +49,7 @@ export default function SubEditModal({ s, onClose, onSaved }) {
     }
     if (saving) return
     if (!Object.keys(fields).length && !note.trim()) { onClose(); return }
-    if (fields.plan_code && !window.confirm('Změna tarifu bez platby přepíše parametry předplatného podle nového tarifu (cena se nemění). Pokračovat?')) return
+    if (fields.plan_code && !(await ask('Změna tarifu bez platby přepíše parametry předplatného podle nového tarifu (cena se nemění). Pokračovat?', { title: 'Změna tarifu' }))) return
     setSaving(true); setError(null)
     const r = await adminUpdate(s.id, fields, note.trim() || null)
     setSaving(false)

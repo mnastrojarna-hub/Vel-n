@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
+import { LoadError } from '../../components/ui/States'
 import RadioOption from './RadioOption'
 import ManualSendMobilePreview from './ManualSendMobilePreview'
 import { ManualSendMobileSingle, ManualSendMobileBulk, MS_LABEL, MS_LABEL_STYLE, MS_INPUT } from './ManualSendMobileRecipient'
@@ -24,9 +25,7 @@ function missingHints({ channel, sendType, bulk, single, mode, selectedTemplateI
     if (!selectedTemplateId) out.push('vyberte šablonu')
     else if (!finalText.trim()) out.push('šablona nemá text')
   } else if (!body.trim()) out.push('napište text zprávy')
-  if (channel === 'email' && !subject.trim()) {
-    out.push(mode === 'template' ? 'zadejte předmět (v režimu „Vlastní text“)' : 'vyplňte předmět')
-  }
+  if (channel === 'email' && !subject.trim()) out.push('vyplňte předmět')
   return out
 }
 
@@ -46,7 +45,7 @@ function useResultDismissed(result, formKey) {
 export default function ManualSendMobile(p) {
   const {
     channel, debugMode, sendType, setSendType, bulk, single, mode, setMode, templates,
-    selectedTemplateId, setSelectedTemplateId, templateVariables, templateVars, setTemplateVars,
+    selectedTemplateId, pickTemplate, templatesErr, onRetryTemplates, templateVariables, templateVars, setTemplateVars,
     subject, setSubject, body, setBody, finalText, smsInfo, canSend, sending, result, onSend, diag,
   } = p
   const label = CHANNEL_LABELS[channel]
@@ -85,10 +84,19 @@ export default function ManualSendMobile(p) {
             <RadioOption touch checked={mode === 'template'} onChange={() => setMode('template')} label="Použít šablonu" disabled={templates.length === 0} />
             <RadioOption touch checked={mode === 'custom'} onChange={() => setMode('custom')} label="Vlastní text" />
           </Choices>
-          {templates.length === 0 && (
+          <LoadError error={templatesErr} onRetry={onRetryTemplates} what="šablony" />
+          {templates.length === 0 && !templatesErr && (
             <div style={{ fontSize: 12, color: '#4a6357', marginTop: 6 }}>Pro {label} zatím nejsou aktivní šablony.</div>
           )}
         </div>
+
+        {channel === 'email' && (
+          <label className="block" style={{ minWidth: 0 }}>
+            <span className={MS_LABEL} style={MS_LABEL_STYLE}>Předmět</span>
+            <input type="text" value={subject} onChange={e => setSubject(e.target.value)} placeholder="Předmět e-mailu…"
+              className="w-full rounded-btn text-sm outline-none" style={MS_INPUT} />
+          </label>
+        )}
 
         {/* 2a. Šablona + proměnné */}
         {mode === 'template' && (
@@ -97,7 +105,7 @@ export default function ManualSendMobile(p) {
               <span className={MS_LABEL} style={MS_LABEL_STYLE}>Šablona</span>
               <select
                 value={selectedTemplateId}
-                onChange={e => { setSelectedTemplateId(e.target.value); setTemplateVars({}) }}
+                onChange={e => pickTemplate(e.target.value)}
                 className="w-full rounded-btn text-sm outline-none cursor-pointer"
                 style={{ ...MS_INPUT, color: '#1a2e22' }}
               >
@@ -132,13 +140,6 @@ export default function ManualSendMobile(p) {
         {/* 2b. Vlastní text */}
         {mode === 'custom' && (
           <div className="flex flex-col" style={{ gap: 14 }}>
-            {channel === 'email' && (
-              <label className="block" style={{ minWidth: 0 }}>
-                <span className={MS_LABEL} style={MS_LABEL_STYLE}>Předmět</span>
-                <input type="text" value={subject} onChange={e => setSubject(e.target.value)} placeholder="Předmět e-mailu…"
-                  className="w-full rounded-btn text-sm outline-none" style={MS_INPUT} />
-              </label>
-            )}
             <div style={{ minWidth: 0 }}>
               <label className="block">
                 <span className={MS_LABEL} style={MS_LABEL_STYLE}>Zpráva</span>

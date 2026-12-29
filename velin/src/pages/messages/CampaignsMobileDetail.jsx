@@ -1,10 +1,12 @@
 import Modal from '../../components/ui/Modal'
+import Button from '../../components/ui/Button'
+import { Loading, Empty, LoadError } from '../../components/ui/States'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import { CampaignStatusPill, SendProgress, STATUS_ACTIONS } from './CampaignsMobileList'
 import { breakable } from './MobileCard'
 
 // Detail kampaně na telefonu/tabletu: stejný obsah i akce jako na desktopu,
-// statistiky v dlaždicích, log příjemců jako seznam řádků, akce v liště dole.
+// statistiky v dlaždicích, příjemci jako seznam řádků, akce v liště dole.
 const SECTION = { fontSize: 12, color: '#1a2e22', marginBottom: 6 }
 const LOG_STATUS = {
   sent: { label: 'Odesláno', color: '#2563eb', bg: '#dbeafe' },
@@ -21,7 +23,7 @@ function Tile({ label, value, color }) {
   )
 }
 
-export default function CampaignsMobileDetail({ detail, channelLabel, statusMap, logs, logsLoading, onClose, onAction, fmtDateTime }) {
+export default function CampaignsMobileDetail({ detail, channelLabel, statusMap, logs, logsLoading, logsErr, noLogsText, onAllLogs, onClose, onAction, fmtDateTime }) {
   // Odsazení okna Modal: p-4 na telefonu, sm:p-7 od 640 px — lišta akcí ho přetahuje až k okraji.
   const pad = useMediaQuery('(min-width: 640px)') ? 28 : 16
   const action = STATUS_ACTIONS[detail.status]
@@ -78,13 +80,11 @@ export default function CampaignsMobileDetail({ detail, channelLabel, statusMap,
           </div>
         )}
 
-        {/* Log zpráv */}
+        {/* Historie odeslání */}
         <div style={{ marginBottom: 8 }}>
-          <div className="font-extrabold uppercase tracking-wide" style={SECTION}>Log zpráv</div>
-          {logsLoading ? (
-            <div className="flex justify-center py-4"><div className="animate-spin rounded-full h-5 w-5 border-t-2 border-brand-gd" /></div>
-          ) : logs.length === 0 ? (
-            <div className="text-center py-4" style={{ color: '#6b7280', fontSize: 14 }}>Žádné záznamy</div>
+          <div className="font-extrabold uppercase tracking-wide" style={SECTION}>Komu odešla</div>
+          {logsErr ? <LoadError error={logsErr} what="odeslané zprávy" /> : logsLoading ? <Loading compact /> : logs.length === 0 ? (
+            <Empty compact>{noLogsText}</Empty>
           ) : (
             <>
               <div className="rounded-card" style={{ border: '1px solid #d4e8e0', overflow: 'hidden' }}>
@@ -101,11 +101,7 @@ export default function CampaignsMobileDetail({ detail, channelLabel, statusMap,
                   )
                 })}
               </div>
-              {logs.length >= 20 && (
-                <div className="text-center mt-2">
-                  <span className="text-sm font-bold cursor-pointer" style={{ color: '#2563eb' }}>Zobrazit vše →</span>
-                </div>
-              )}
+              {onAllLogs && <Button small onClick={onAllLogs} className="w-full justify-center" style={{ marginTop: 8, minHeight: 40 }}>Zobrazit vše</Button>}
             </>
           )}
         </div>

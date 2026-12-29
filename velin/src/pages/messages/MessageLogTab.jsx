@@ -7,9 +7,15 @@ import Badge from '../../components/ui/Badge'
 import SearchInput from '../../components/ui/SearchInput'
 import Pagination from '../../components/ui/Pagination'
 import Modal from '../../components/ui/Modal'
+import { Loading, LoadError } from '../../components/ui/States'
+import { ask, tell } from '../../lib/ask'
+import { czk, dateTimeText } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
+import { once } from '../sos/once'
 import Button from '../../components/ui/Button'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import MessageLogMobile from './MessageLogMobile'
+import { fullText, likeTerm } from './messageHelpers'
 
 const PER_PAGE = 25
 
@@ -33,7 +39,7 @@ const TYPE_OPTIONS = [
   { value: 'marketing', label: 'Marketingové' },
 ]
 
-// E-mailový log zobrazuje pouze marketingová sdělení a běžnou konverzaci.
+// Historie e-mailů zobrazuje pouze marketingová sdělení a běžnou konverzaci.
 // Transakční / rezervační maily (potvrzení, storno, faktury…) jsou v Dokumenty → Zaslané maily.
 const EMAIL_TYPE_OPTIONS = [
   { value: 'all', label: 'Všechny' },
@@ -82,14 +88,15 @@ export default function MessageLogTab({ channel }) {
         .select('*', { count: 'exact' })
         .eq('channel', channel)
 
-      if (filters.search) {
-        query = query.or(`recipient_phone.ilike.%${filters.search}%,recipient_email.ilike.%${filters.search}%,content_preview.ilike.%${filters.search}%`)
+      const term = likeTerm(filters.search)
+      if (term) {
+        query = query.or(`recipient_phone.ilike.%${term}%,recipient_email.ilike.%${term}%,content_preview.ilike.%${term}%`)
       }
       if (filters.statuses?.length > 0) {
         query = query.in('status', filters.statuses)
       }
       if (isEmail) {
-        // E-mailový log = jen marketing + běžná konverzace (bez šablony), nikdy transakční rezervační maily
+        // Historie e-mailů = jen marketing + běžná konverzace (bez šablony), nikdy transakční rezervační maily
         if (filters.type === 'marketing') query = query.eq('is_marketing', true)
         else if (filters.type === 'conversation') query = query.is('template_slug', null).eq('is_marketing', false)
         else query = query.or('is_marketing.eq.true,template_slug.is.null')
@@ -116,7 +123,7 @@ export default function MessageLogTab({ channel }) {
       setSelected(new Set())
     } catch (e) {
       debugError('MessageLogTab', 'load', e)
-      setError(e.message)
+      setError(e)
     } finally { setLoading(false) }
   }
 
@@ -130,9 +137,9 @@ export default function MessageLogTab({ channel }) {
   function toggleAll() {
     setSelected(prev => prev.size === logs.length && logs.length > 0 ? new Set() : new Set(logs.map(l => l.id)))
   }
-  async function deleteSelected() {
+  const deleteSelected = () => once('zpravy-smazat', async () => {
     if (selected.size === 0) return
-    if (!window.confirm(`Opravdu smazat ${selected.size} zpráv z logu? Tato akce je nevratná.`)) return
+    if (!(await ask(`Opravdu smazat ${selected.size} zpráv z historie? Tato akce je nevratná.`, { danger: true, confirmLabel: 'Smazat' }))) return
     setDeleting(true); setError(null)
     try {
       const ids = [...selected]
@@ -143,21 +150,15 @@ export default function MessageLogTab({ channel }) {
       else load()
     } catch (e) {
       debugError('MessageLogTab', 'deleteSelected', e)
-      setError('Mazání selhalo: ' + (e.message || e))
+      await tell('Mazání selhalo: ' + staffErr(e), { danger: true })
     } finally { setDeleting(false) }
-  }
+  })
 
   const totalPages = Math.ceil(total / PER_PAGE)
 
   function truncate(str, len) {
     if (!str) return '—'
     return str.length > len ? str.slice(0, len) + '…' : str
-  }
-
-  function formatDate(iso) {
-    if (!iso) return '—'
-    const d = new Date(iso)
-    return d.toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
   }
 
   function recipient(log) {
@@ -173,12 +174,12 @@ export default function MessageLogTab({ channel }) {
         filters={filters} setFilters={setFilters} typeOptions={typeOptions}
         statusOptions={STATUS_OPTIONS} statusMap={STATUS_MAP}
         onReset={() => { setPage(1); setFilters({ ...defaultFilters }); try { localStorage.removeItem(storageKey) } catch { /* blokované úložiště */ } }}
-        logs={logs} total={total} loading={loading} error={error} debugMode={debugMode}
+        logs={logs} total={total} loading={loading} error={error} onRetry={load} debugMode={debugMode}
         page={page} totalPages={totalPages} onPageChange={setPage}
         selected={selected} onToggleOne={toggleOne} onToggleAll={toggleAll}
         onDeleteSelected={deleteSelected} deleting={deleting}
         detail={detail} onOpenDetail={setDetail} onCloseDetail={() => setDetail(null)}
-        recipientOf={recipient} formatDate={formatDate}
+        recipientOf={recipient} formatDate={dateTimeText}
       />
     )
   }
@@ -190,7 +191,7 @@ export default function MessageLogTab({ channel }) {
         <SearchInput
           value={filters.search}
           onChange={v => setFilters(f => ({ ...f, search: v }))}
-          placeholder={channel === 'email' ? 'Hledat email, obsah…' : 'Hledat telefon, obsah…'}
+          placeholder={channel === 'email' ? 'Hledat e-mail, obsah…' : 'Hledat telefon, obsah…'}
         />
 
         <CheckboxFilterGroup
@@ -243,7 +244,7 @@ export default function MessageLogTab({ channel }) {
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
           style={{ padding: '8px 14px', background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}
         >
-          Reset
+          Zrušit filtry
         </button>
 
         {selected.size > 0 && (
@@ -265,17 +266,12 @@ export default function MessageLogTab({ channel }) {
           <div>logs: {logs.length} zobrazeno / {total} celkem (strana {page}/{totalPages || 1})</div>
           <div>filtry: statuses={filters.statuses?.length > 0 ? filters.statuses.join(',') : 'vše'}, type={filters.type}, sort={filters.sort}, search="{filters.search}"</div>
           <div>dateFrom={filters.dateFrom || '—'}, dateTo={filters.dateTo || '—'}</div>
-          {error && <div style={{ color: '#dc2626' }}>ERROR: {error}</div>}
+          {error && <div style={{ color: '#dc2626' }}>ERROR: {error.message}</div>}
         </div>
       )}
 
-      {/* Error */}
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
-
       {/* Tabulka */}
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {error ? <LoadError error={error} onRetry={load} what="historii zpráv" /> : loading ? <Loading /> : (
         <>
           <Table>
             <thead>
@@ -285,7 +281,7 @@ export default function MessageLogTab({ channel }) {
                 <TH>Příjemce</TH>
                 <TH>Šablona</TH>
                 <TH>Náhled</TH>
-                <TH>Status</TH>
+                <TH>Stav</TH>
                 <TH>Cena</TH>
               </TRow>
             </thead>
@@ -295,7 +291,7 @@ export default function MessageLogTab({ channel }) {
                 return (
                   <TRow key={log.id}>
                     <TD><input type="checkbox" checked={selected.has(log.id)} onChange={() => toggleOne(log.id)} className="accent-[#1a8a18] cursor-pointer" style={{ width: 15, height: 15 }} /></TD>
-                    <TD mono>{formatDate(log.created_at)}</TD>
+                    <TD mono>{dateTimeText(log.created_at)}</TD>
                     <TD bold>{recipient(log)}</TD>
                     <TD>
                       {log.template_slug
@@ -314,13 +310,13 @@ export default function MessageLogTab({ channel }) {
                       </span>
                     </TD>
                     <TD><Badge label={st.label} color={st.color} bg={st.bg} /></TD>
-                    <TD mono>{log.cost_amount != null ? `${log.cost_amount} Kč` : '—'}</TD>
+                    <TD mono>{czk(log.cost_amount)}</TD>
                   </TRow>
                 )
               })}
               {logs.length === 0 && (
                 <TRow>
-                  <TD>Žádné {CHANNEL_LABELS[channel]} zprávy</TD>
+                  <TD colSpan={7}>Žádné {CHANNEL_LABELS[channel]} zprávy</TD>
                 </TRow>
               )}
             </tbody>
@@ -335,11 +331,11 @@ export default function MessageLogTab({ channel }) {
           <div className="space-y-3">
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm" style={{ color: '#1a2e22' }}>
               <div><span className="font-bold">Příjemce:</span> {recipient(detail)}</div>
-              <div><span className="font-bold">Čas:</span> {formatDate(detail.created_at)}</div>
-              <div><span className="font-bold">Status:</span> {(STATUS_MAP[detail.status] || {}).label || detail.status}</div>
+              <div><span className="font-bold">Čas:</span> {dateTimeText(detail.created_at)}</div>
+              <div><span className="font-bold">Stav:</span> {(STATUS_MAP[detail.status] || {}).label || detail.status}</div>
               {detail.template_slug && <div><span className="font-bold">Šablona:</span> {detail.template_slug}</div>}
               {detail.is_marketing && <Badge label="Marketing" color="#7c3aed" bg="#ede9fe" />}
-              {detail.cost_amount != null && <div><span className="font-bold">Cena:</span> {detail.cost_amount} Kč</div>}
+              {detail.cost_amount != null && <div><span className="font-bold">Cena:</span> {czk(detail.cost_amount)}</div>}
             </div>
 
             {detail.error_message && (
@@ -351,13 +347,13 @@ export default function MessageLogTab({ channel }) {
             <div>
               <div className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Obsah zprávy</div>
               <div className="rounded-card" style={{ padding: 16, background: '#f8fcfa', border: '1px solid #d4e8e0', whiteSpace: 'pre-wrap', fontSize: 13, maxHeight: 400, overflow: 'auto' }}>
-                {detail.content_preview || detail.content_full || '—'}
+                {fullText(detail)}
               </div>
             </div>
 
-            {detail.metadata && (
+            {detail.metadata && Object.keys(detail.metadata).length > 0 && (
               <div>
-                <div className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Metadata</div>
+                <div className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Technické údaje</div>
                 <pre className="rounded-card" style={{ padding: 12, background: '#f1faf7', border: '1px solid #d4e8e0', fontSize: 11, maxHeight: 200, overflow: 'auto', color: '#1a2e22' }}>
                   {JSON.stringify(detail.metadata, null, 2)}
                 </pre>

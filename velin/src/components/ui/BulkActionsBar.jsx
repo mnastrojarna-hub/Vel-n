@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ask } from '../../lib/ask'
 
 /**
  * Generic bulk actions bar — sticky toolbar that appears when items are selected.
@@ -8,15 +9,18 @@ import { useState } from 'react'
  *   onClear — clear selection callback
  *   actions — array of { label, onClick, danger?, confirm? (string), icon? }
  *
- * Each action may set `confirm: 'message'` to require window.confirm before running.
+ * Each action may set `confirm: 'message'` to require a confirmation (lib/ask) before running.
  */
 export default function BulkActionsBar({ count, onClear, actions = [] }) {
   const [busy, setBusy] = useState(false)
   if (!count) return null
   const handle = async (a) => {
-    if (a.confirm && !window.confirm(a.confirm.replace('{count}', count))) return
-    setBusy(true)
-    try { await a.onClick() } finally { setBusy(false) }
+    if (busy) return
+    setBusy(true)   // hned: dvojklik nesmí otevřít dvě potvrzení ani akci spustit dvakrát
+    try {
+      if (a.confirm && !(await ask(a.confirm.replace('{count}', count), { danger: a.danger, title: a.label }))) return
+      await a.onClick()
+    } finally { setBusy(false) }
   }
   return (
     <div className="mb-3 flex items-center gap-2 flex-wrap rounded-card"

@@ -1,8 +1,10 @@
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
+import { czk } from '../../lib/format'
 import { MobileField } from './MobileCard'
+import { fullText } from './messageHelpers'
 
-// Detail zprávy z logu pro telefon/tablet — údaje pod sebou, nic nesmí rozšířit dialog.
+// Detail zprávy z historie pro telefon/tablet — údaje pod sebou, nic nesmí rozšířit dialog.
 export default function MessageLogMobileDetail({ detail, channelLabel, statusMap, recipientOf, formatDate, onClose }) {
   if (!detail) return null
   const st = statusMap[detail.status] || { label: detail.status || '—', color: '#1a2e22', bg: '#f3f4f6' }
@@ -14,13 +16,13 @@ export default function MessageLogMobileDetail({ detail, channelLabel, statusMap
         <div className="rounded-card" style={{ padding: '6px 12px 10px', background: '#f8fcfa', border: '1px solid #d4e8e0' }}>
           <MobileField label="Příjemce">{recipientOf(detail)}</MobileField>
           <MobileField label="Čas">{formatDate(detail.created_at)}</MobileField>
-          <MobileField label="Status">
+          <MobileField label="Stav">
             <span className="inline-block rounded-btn font-extrabold uppercase tracking-wide" style={{ fontSize: 11, padding: '3px 8px', color: st.color, background: st.bg }}>
               {st.label}
             </span>
           </MobileField>
           {detail.template_slug && <MobileField label="Šablona">{detail.template_slug}</MobileField>}
-          {detail.cost_amount != null && <MobileField label="Cena">{detail.cost_amount} Kč</MobileField>}
+          {detail.cost_amount != null && <MobileField label="Cena">{czk(detail.cost_amount)}</MobileField>}
           {detail.is_marketing && (
             <MobileField label="Typ">
               <span className="inline-block rounded-btn font-extrabold uppercase tracking-wide" style={{ fontSize: 11, padding: '3px 8px', color: '#7c3aed', background: '#ede9fe' }}>
@@ -39,13 +41,13 @@ export default function MessageLogMobileDetail({ detail, channelLabel, statusMap
         <div>
           <div className={sectionTitle} style={{ color: '#1a2e22' }}>Obsah zprávy</div>
           <div className="rounded-card" style={{ padding: 12, background: '#f8fcfa', border: '1px solid #d4e8e0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 14, lineHeight: 1.5, color: '#0f1a14', maxHeight: '45vh', overflow: 'auto' }}>
-            {detail.content_preview || detail.content_full || '—'}
+            {fullText(detail)}
           </div>
         </div>
 
-        {detail.metadata && (
+        {detail.metadata && Object.keys(detail.metadata).length > 0 && (
           <div>
-            <div className={sectionTitle} style={{ color: '#1a2e22' }}>Metadata</div>
+            <div className={sectionTitle} style={{ color: '#1a2e22' }}>Technické údaje</div>
             <pre className="rounded-card" style={{ padding: 10, margin: 0, background: '#f1faf7', border: '1px solid #d4e8e0', fontSize: 12, maxHeight: 200, overflow: 'auto', color: '#1a2e22', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
               {JSON.stringify(detail.metadata, null, 2)}
             </pre>

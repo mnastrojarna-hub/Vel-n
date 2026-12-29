@@ -8,6 +8,9 @@ import { customLabelsFromItems, mergeItemsByLabel } from '../../components/fleet
 import { SERVICE_TASKS, TASK_BY_ID } from '../../components/fleet/serviceCatalog'
 import { SERVICE_LABEL_TO_ID } from '../../components/fleet/motoActionConstants'
 import { useAdminIdentity } from '../../hooks/useAdminIdentity'
+import { ask } from '../../lib/ask'
+import { czk, num, plural } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
 import { LOG_TYPE_LABELS, todayIso, audit, confirmServiceStart } from '../../lib/serviceBook'
 import { inputStyle, Field, TechnicianSelect, technicianLocked, CostFields, STATUS_OPTIONS, SERVICE_TYPE_OPTIONS } from './ServiceFormFields'
 import ServiceInvoicesPanel from './ServiceInvoicesPanel'
@@ -42,7 +45,7 @@ export default function ServiceLogModal({ entry, motoId: presetMotoId, defaultSt
   const [err, setErr] = useState(null)
 
   useEffect(() => {
-    supabase.from('motorcycles').select('id, model, spz, tracking_unit, mileage, drivetrain, engine_type, status, branch_id').neq('status', 'retired').order('model').then(({ data }) => setMotos(data || []))
+    supabase.from('motorcycles').select('id, model, spz, tracking_unit, mileage, drivetrain, engine_type, status, branch_id').neq('status', 'retired').order('model').then(({ data, error }) => { setMotos(data || []); if (error) setErr('Motorky se nepodařilo načíst: ' + staffErr(error)) })
   }, [])
 
   const moto = useMemo(() => motos.find(m => m.id === form.moto_id), [motos, form.moto_id])
@@ -73,7 +76,7 @@ export default function ServiceLogModal({ entry, motoId: presetMotoId, defaultSt
       const serviceFrom = form.service_from || today
       // servis od dneška = motorka nepůjde půjčit → kontrola rezervací; plán na jindy se ptá až při potvrzení termínu
       if (isNew && form.status !== 'completed' && !(await confirmServiceStart(form.moto_id, serviceFrom, form.status === 'in_service' ? 'Servis' : 'Plánovaný servis'))) { setSaving(false); return }
-      if (completingNow && items.some(i => !i.done) && !window.confirm(`${items.filter(i => !i.done).length} úkon(ů) není odškrtnuto — do servisní knížky se nezapíší jako provedené. Uložit přesto?`)) { setSaving(false); return }
+      if (completingNow && items.some(i => !i.done) && !(await ask(`${plural(items.filter(i => !i.done).length, 'úkon není odškrtnutý', 'úkony nejsou odškrtnuté', 'úkonů není odškrtnutých')} — do servisní knížky se nezapíší jako provedené. Uložit přesto?`))) { setSaving(false); return }
       const hourly = 500
       const calc = (Number(form.labor_hours) || 0) * hourly + (Number(form.extra_cost) || 0)
       const payload = {
@@ -107,7 +110,7 @@ export default function ServiceLogModal({ entry, motoId: presetMotoId, defaultSt
       }
       await audit(entry ? 'service_updated' : 'service_created', { moto_id: form.moto_id, log_id: logId, status: form.status })
       onSaved?.(logId)
-    } catch (e) { debugError('ServiceLog', 'handleSave', e); setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { debugError('ServiceLog', 'handleSave', e); setErr('Záznam se nepodařilo uložit: ' + staffErr(e)) } finally { setSaving(false) }
   }
 
   return (
@@ -116,7 +119,7 @@ export default function ServiceLogModal({ entry, motoId: presetMotoId, defaultSt
         <Field label="Motorka" className="sm:col-span-2">
           <select value={form.moto_id} onChange={e => set('moto_id', e.target.value)} disabled={!!entry} className="w-full rounded-btn text-sm outline-none" style={inputStyle}>
             <option value="">— vyberte —</option>
-            {motos.map(m => <option key={m.id} value={m.id}>{m.model} ({m.spz || 'bez SPZ'}) · {Number(m.mileage || 0).toLocaleString('cs-CZ')} {m.tracking_unit === 'mh' ? 'MH' : 'km'}</option>)}
+            {motos.map(m => <option key={m.id} value={m.id}>{m.model} ({m.spz || 'bez SPZ'}) · {num(m.mileage || 0)} {m.tracking_unit === 'mh' ? 'MH' : 'km'}</option>)}
           </select>
         </Field>
         <Field label="Stav">
@@ -132,8 +135,8 @@ export default function ServiceLogModal({ entry, motoId: presetMotoId, defaultSt
         <Field label="Servis od"><input type="date" value={form.service_from} onChange={e => set('service_from', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></Field>
         <Field label="Plánované dokončení"><input type="date" value={form.scheduled_date} min={form.service_from} onChange={e => set('scheduled_date', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></Field>
         {form.status === 'completed' && <Field label="Skutečné dokončení"><input type="date" value={form.completed_date} onChange={e => set('completed_date', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></Field>}
-        <Field label={`${unit} při servisu`} hint={moto ? `auto: ${Number(moto.mileage || 0).toLocaleString('cs-CZ')} ${unit} (stav tachometru)` : 'doplní se automaticky'}>
-          <input type="number" value={form.km} onChange={e => set('km', e.target.value)} placeholder={moto ? `${Number(moto.mileage || 0).toLocaleString('cs-CZ')} — automaticky` : 'automaticky'} className="w-full rounded-btn text-sm outline-none" style={inputStyle} />
+        <Field label={`${unit} při servisu`} hint={moto ? `auto: ${num(moto.mileage || 0)} ${unit} (stav tachometru)` : 'doplní se automaticky'}>
+          <input type="number" value={form.km} onChange={e => set('km', e.target.value)} placeholder={moto ? `${num(moto.mileage || 0)} — automaticky` : 'automaticky'} className="w-full rounded-btn text-sm outline-none" style={inputStyle} />
         </Field>
         <Field label="Kategorie (servisní kniha)" className="sm:col-span-2">
           <div className="flex items-center gap-3 flex-wrap">
@@ -172,7 +175,7 @@ export default function ServiceLogModal({ entry, motoId: presetMotoId, defaultSt
 
       <div className="mt-4">
         <button type="button" onClick={() => setShowCosts(s => !s)} className="text-sm font-extrabold uppercase tracking-wide cursor-pointer max-lg:min-h-[36px] max-lg:pr-3" style={{ background: 'none', border: 'none', color: '#2563eb', padding: 0 }}>
-          {showCosts ? '▾' : '▸'} Náklady {entry?.invoiced_amount > 0 ? `· faktury ${Number(entry.invoiced_amount).toLocaleString('cs-CZ')} Kč` : ''}
+          {showCosts ? '▾' : '▸'} Náklady {entry?.invoiced_amount > 0 ? `· faktury ${czk(entry.invoiced_amount)}` : ''}
         </button>
         {showCosts && <div className="mt-2"><CostFields form={form} set={set} invoiced={entry?.invoiced_amount || 0} /></div>}
       </div>

@@ -5,6 +5,10 @@ import { useState, useEffect } from 'react'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import SearchInput from '../../components/ui/SearchInput'
 import Pagination from '../../components/ui/Pagination'
+import { Loading, LoadError } from '../../components/ui/States'
+import { ask, tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
+import { once } from '../sos/once'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { useDebugMode } from '../../hooks/useDebugMode'
 import { Stars, LowBadge, StatusPill, Comments, BookingLink, CustomerLink, FilterChips, SummaryBar, LOW_BG, LOW_BORDER } from './RatingsParts'
@@ -42,7 +46,7 @@ export default function RatingsTab({ ratings, onOpenThread }) {
   async function reply(row) {
     if (!row.thread) { setReplyRow(row); return }
     setOpening(row.id)
-    try { onOpenThread(await ratings.fetchThread(row.thread.id)) } catch (e) { window.alert('Konverzaci se nepodařilo otevřít: ' + (e.message || e)) }
+    try { onOpenThread(await ratings.fetchThread(row.thread.id)) } catch (e) { await tell('Konverzaci se nepodařilo otevřít: ' + staffErr(e), { danger: true }) }
     setOpening(null)
   }
 
@@ -52,11 +56,11 @@ export default function RatingsTab({ ratings, onOpenThread }) {
     onOpenThread(thread)
   }
 
-  function markAll() {
+  const markAll = () => once('hodnoceni-vyrizeno', async () => {
     if (!openRows.length) return
-    if (!window.confirm(`Označit ${openRows.length} hodnocení jako vyřízená? Nepřečtené komentáře se označí jako přečtené.`)) return
-    ratings.markHandled(openRows)
-  }
+    if (!(await ask(`Označit ${openRows.length} hodnocení jako vyřízená? Nepřečtené komentáře se označí jako přečtené.`))) return
+    await ratings.markHandled(openRows)
+  })
 
   const toolbar = (
     <div className={isMobile ? 'flex flex-col mb-3' : 'flex flex-wrap items-center mb-4'} style={{ gap: isMobile ? 8 : 12 }}>
@@ -85,11 +89,9 @@ export default function RatingsTab({ ratings, onOpenThread }) {
 
       <SummaryBar summary={summary} mode={mode} />
       {toolbar}
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>Načtení hodnocení selhalo: {error}</div>}
+      <LoadError error={error} onRetry={ratings.reload} what="hodnocení" />
 
-      {loading && rows.length === 0 ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : isMobile ? (
+      {loading && rows.length === 0 ? <Loading /> : error && rows.length === 0 ? null : isMobile ? (
         <RatingsCards rows={pageRows} busy={busy} opening={opening} onReply={reply}
           onHandled={r => ratings.markHandled([r])} onUnhandled={ratings.unmarkHandled} />
       ) : (

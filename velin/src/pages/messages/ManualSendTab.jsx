@@ -6,15 +6,16 @@ import { useIsMobile } from '../../hooks/useIsMobile'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import Badge from '../../components/ui/Badge'
-
+import { LoadError } from '../../components/ui/States'
 import RadioOption from './RadioOption'
 import ManualSendPreview from './ManualSendPreview'
 import ManualSendMobile from './ManualSendMobile'
 import { BulkSegmentSelector, SingleCustomerField } from './CustomerSearchField'
-import {
-  CHANNEL_LABELS, CHAR_LIMITS, BULK_SEGMENTS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS,
-  calcSmsSegments, extractVariables, replaceVariables,
-} from './messageHelpers'
+import { CHANNEL_LABELS, CHAR_LIMITS, calcSmsSegments, extractVariables, likeTerm, replaceVariables } from './messageHelpers'
+import { loadRecipients } from './recipients'
+import { edgeErr } from './edgeErr'
+import { ask } from '../../lib/ask'
+import { once } from '../sos/once'
 
 export default function ManualSendTab({ channel }) {
   const debugMode = useDebugMode()
@@ -28,6 +29,7 @@ export default function ManualSendTab({ channel }) {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [customers, setCustomers] = useState([])
   const [loadingCustomers, setLoadingCustomers] = useState(false)
+  const [customersErr, setCustomersErr] = useState(null)
   const [selectedCustomer, setSelectedCustomer] = useState(null)
   const searchTimer = useRef(null)
 
@@ -37,12 +39,15 @@ export default function ManualSendTab({ channel }) {
   const [bulkLanguage, setBulkLanguage] = useState('')
   const [bulkRecipientCount, setBulkRecipientCount] = useState(0)
   const [bulkCountLoading, setBulkCountLoading] = useState(false)
+  const [bulkCountErr, setBulkCountErr] = useState(null)
+  const countRun = useRef(0)   // starší počítání nesmí přepsat novější skupinu
 
   // Mode: 'template' | 'custom'
   const [mode, setMode] = useState('custom')
 
   // Templates
   const [templates, setTemplates] = useState([])
+  const [templatesErr, setTemplatesErr] = useState(null)
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
   const [templateVars, setTemplateVars] = useState({})
 
@@ -66,39 +71,16 @@ export default function ManualSendTab({ channel }) {
   }, [bulkSegment, bulkCountry, bulkLanguage, sendType, channel])
 
   async function countBulkRecipients() {
-    setBulkCountLoading(true)
+    const run = ++countRun.current
+    setBulkCountLoading(true); setBulkCountErr(null)
     try {
-      const contactField = channel === 'email' ? 'email' : 'phone'
-      let query = supabase
-        .from('profiles')
-        .select('id', { count: 'exact', head: true })
-        .not(contactField, 'is', null)
-
-      if (bulkCountry) query = query.eq('country', bulkCountry)
-      if (bulkLanguage) query = query.eq('language', bulkLanguage)
-
-      if (bulkSegment === 'vip') {
-        query = query.or('reliability_score->>score.gt.80')
-      } else if (bulkSegment === 'past_customers') {
-        const { data: bookingUsers } = await supabase
-          .from('bookings').select('user_id').eq('status', 'completed')
-        const ids = [...new Set((bookingUsers || []).map(b => b.user_id))].filter(Boolean)
-        if (ids.length > 0) query = query.in('id', ids)
-        else { setBulkRecipientCount(0); setBulkCountLoading(false); return }
-      } else if (bulkSegment === 'new_no_booking') {
-        const { data: allBookingUsers } = await supabase
-          .from('bookings').select('user_id')
-        const ids = [...new Set((allBookingUsers || []).map(b => b.user_id))].filter(Boolean)
-        if (ids.length > 0) query = query.not('id', 'in', `(${ids.join(',')})`)
-      }
-
-      const { count } = await query
-      setBulkRecipientCount(count || 0)
+      const list = await loadRecipients({ channel, segment: bulkSegment, country: bulkCountry, language: bulkLanguage })
+      if (run === countRun.current) setBulkRecipientCount(list.length)
     } catch (e) {
       debugError('ManualSendTab', 'countBulkRecipients', e)
-      setBulkRecipientCount(0)
+      if (run === countRun.current) { setBulkRecipientCount(0); setBulkCountErr(e) }
     }
-    setBulkCountLoading(false)
+    if (run === countRun.current) setBulkCountLoading(false)
   }
 
   // Debounce customer search (300ms)
@@ -119,12 +101,12 @@ export default function ManualSendTab({ channel }) {
   }, [debouncedSearch])
 
   async function searchCustomers(q) {
-    setLoadingCustomers(true)
+    setLoadingCustomers(true); setCustomersErr(null)
     try {
       const { data, error } = await debugAction('manualSend.searchCustomers', 'ManualSendTab', () =>
         supabase.from('profiles')
           .select('id, full_name, email, phone')
-          .or(`full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%`)
+          .or(`full_name.ilike.%${likeTerm(q)}%,email.ilike.%${likeTerm(q)}%,phone.ilike.%${likeTerm(q)}%`)
           .order('full_name')
           .limit(20)
       )
@@ -132,24 +114,25 @@ export default function ManualSendTab({ channel }) {
       setCustomers(data || [])
     } catch (e) {
       debugError('ManualSendTab', 'searchCustomers', e)
-      setCustomers([])
+      setCustomers([]); setCustomersErr(e)
     }
     setLoadingCustomers(false)
   }
 
   async function loadTemplates() {
     try {
-      const { data } = await debugAction('manualSend.loadTemplates', 'ManualSendTab', () =>
+      const { data, error } = await debugAction('manualSend.loadTemplates', 'ManualSendTab', () =>
         supabase.from('message_templates')
           .select('*')
           .eq('channel', channel)
           .eq('is_active', true)
           .order('name')
       )
-      setTemplates(data || [])
+      if (error) throw error
+      setTemplates(data || []); setTemplatesErr(null)
     } catch (e) {
       debugError('ManualSendTab', 'loadTemplates', e)
-      setTemplates([])
+      setTemplates([]); setTemplatesErr(e)
     }
   }
 
@@ -185,18 +168,18 @@ export default function ManualSendTab({ channel }) {
   const selectedTemplate = templates.find(t => t.id === selectedTemplateId) || null
 
   // Variables from selected template
-  const templateVariables = useMemo(
-    () => selectedTemplate ? extractVariables(selectedTemplate.content) : [],
-    [selectedTemplate]
-  )
+  const templateText = selectedTemplate?.body_template || selectedTemplate?.content || ''
+  const templateVariables = useMemo(() => extractVariables(templateText), [templateText])
 
   // Live preview of template with variables filled in
-  const templatePreview = useMemo(
-    () => selectedTemplate ? replaceVariables(selectedTemplate.content, templateVars) : '',
-    [selectedTemplate, templateVars]
-  )
+  const templatePreview = useMemo(() => replaceVariables(templateText, templateVars), [templateText, templateVars])
+  function pickTemplate(id) {
+    const tpl = templates.find(t => t.id === id)
+    setSelectedTemplateId(id); setTemplateVars({})
+    if (channel === 'email' && tpl) setSubject(tpl.subject_template || tpl.subject || '')
+  }
 
-  // Final message text
+  // Text, který se odešle
   const finalText = mode === 'template' ? templatePreview : body
 
   // SMS segment calculation
@@ -217,89 +200,54 @@ export default function ManualSendTab({ channel }) {
     ? (channel === 'email' ? 'Zákazník nemá e-mail' : 'Zákazník nemá telefonní číslo')
     : null
 
-  async function handleSend() {
-    if (!canSend) return
+  // E-mail ze zdejší šablony jde jako hotový text: server (send-email) zná podle kódu jen šablony z Dokumentů.
+  const payloadFor = (c) => ({
+    channel,
+    to: channel === 'email' ? c.email : c.phone,
+    customer_id: c.id,
+    subject: channel === 'email' ? subject : undefined,
+    template_slug: mode === 'template' && selectedTemplate ? selectedTemplate.slug || selectedTemplate.name : undefined,
+    template_vars: mode === 'template' ? templateVars : undefined,
+    raw_body: mode === 'custom' ? body.trim() : channel === 'email' ? finalText : undefined,
+    body: finalText,
+  })
+  const fnName = channel === 'email' ? 'send-email' : 'send-message'
 
-    // Bulk: confirm before sending
-    if (sendType === 'bulk') {
-      const ok = window.confirm(`Opravdu odeslat ${CHANNEL_LABELS[channel]} zprávu ${bulkRecipientCount} příjemcům?`)
-      if (!ok) return
+  async function sendBulk() {
+    const recipients = await loadRecipients({ channel, segment: bulkSegment, country: bulkCountry, language: bulkLanguage })
+    let sentOk = 0, sentFail = 0, lastErr = null
+    for (const r of recipients) {
+      const payload = payloadFor(r)
+      if (!payload.to) { sentFail++; continue }
+      try {
+        const { data, error } = await supabase.functions.invoke(fnName, { body: payload })
+        if (error || data?.success === false) { sentFail++; lastErr = error || data } else sentOk++
+      } catch (e) { sentFail++; lastErr = e }
     }
+    if (lastErr) debugError('ManualSendTab', 'sendBulk', lastErr)
+    return { ok: sentFail === 0, all: sentOk === 0 && sentFail > 0, msg: `Hromadné odeslání — odesláno: ${sentOk}, nepodařilo se: ${sentFail}` }
+  }
+
+  const handleSend = () => once('zpravy-odeslat', async () => {
+    if (!canSend) return
+    // Hromadné odeslání se před spuštěním potvrzuje
+    if (sendType === 'bulk' && !(await ask(`Opravdu odeslat ${CHANNEL_LABELS[channel]} zprávu ${bulkRecipientCount} příjemcům?`, { title: 'Hromadné odeslání', confirmLabel: 'Odeslat' }))) return
 
     setSending(true)
     setResult(null)
     try {
       if (sendType === 'bulk') {
-        // Bulk send: fetch all recipient IDs and invoke edge function
-        const contactField = channel === 'email' ? 'email' : 'phone'
-        let query = supabase
-          .from('profiles')
-          .select('id, full_name, email, phone')
-          .not(contactField, 'is', null)
-
-        if (bulkCountry) query = query.eq('country', bulkCountry)
-        if (bulkLanguage) query = query.eq('language', bulkLanguage)
-
-        if (bulkSegment === 'vip') {
-          query = query.or('reliability_score->>score.gt.80')
-        } else if (bulkSegment === 'past_customers') {
-          const { data: bookingUsers } = await supabase
-            .from('bookings').select('user_id').eq('status', 'completed')
-          const ids = [...new Set((bookingUsers || []).map(b => b.user_id))].filter(Boolean)
-          if (ids.length > 0) query = query.in('id', ids)
-        } else if (bulkSegment === 'new_no_booking') {
-          const { data: allBookingUsers } = await supabase
-            .from('bookings').select('user_id')
-          const ids = [...new Set((allBookingUsers || []).map(b => b.user_id))].filter(Boolean)
-          if (ids.length > 0) query = query.not('id', 'in', `(${ids.join(',')})`)
-        }
-
-        const { data: recipients } = await query
-        const fnName = channel === 'email' ? 'send-email' : 'send-message'
-        let sentOk = 0, sentFail = 0
-
-        for (const r of (recipients || [])) {
-          try {
-            const to = channel === 'email' ? r.email : r.phone
-            if (!to) { sentFail++; continue }
-            const payload = {
-              channel,
-              to,
-              customer_id: r.id,
-              subject: channel === 'email' ? subject : undefined,
-              template_slug: mode === 'template' && selectedTemplate ? selectedTemplate.slug || selectedTemplate.name : undefined,
-              template_vars: mode === 'template' ? templateVars : undefined,
-              raw_body: mode === 'custom' ? body.trim() : undefined,
-              body: finalText,
-            }
-            await supabase.functions.invoke(fnName, { body: payload })
-            sentOk++
-          } catch { sentFail++ }
-        }
-
-        setResult({ ok: true, msg: `Hromadně odesláno: ${sentOk} OK, ${sentFail} selhalo` })
+        const res = await sendBulk()
+        setResult(res)
+        if (res.all) { setSending(false); return }   // neodešlo nic → rozepsaná zpráva zůstane
       } else {
-        // Single send
-        const to = channel === 'email' ? selectedCustomer.email : selectedCustomer.phone
-        const payload = {
-          channel,
-          to,
-          customer_id: selectedCustomer.id,
-          subject: channel === 'email' ? subject : undefined,
-          template_slug: mode === 'template' && selectedTemplate ? selectedTemplate.slug || selectedTemplate.name : undefined,
-          template_vars: mode === 'template' ? templateVars : undefined,
-          raw_body: mode === 'custom' ? body.trim() : undefined,
-          body: finalText,
-        }
-
+        const payload = payloadFor(selectedCustomer)
         debugLog('ManualSendTab', 'handleSend', payload)
-
-        const fnName = channel === 'email' ? 'send-email' : 'send-message'
         const { data, error } = await debugAction('manualSend.invoke', 'ManualSendTab', () =>
           supabase.functions.invoke(fnName, { body: payload })
         , payload)
-
         if (error) throw error
+        if (data?.success === false) throw new Error(data.error || '')
         setResult({ ok: true, msg: 'Zpráva odeslána!' })
       }
 
@@ -313,20 +261,20 @@ export default function ManualSendTab({ channel }) {
       setBody('')
     } catch (e) {
       debugError('ManualSendTab', 'handleSend', e)
-      setResult({ ok: false, msg: e.message || 'Nepodařilo se odeslat zprávu' })
+      setResult({ ok: false, msg: await edgeErr(e, 'Zprávu se nepodařilo odeslat.') })
     }
     setSending(false)
-  }
+  })
 
   // Telefon/tablet (≤ 1023 px): vlastní rozvržení nad stejným stavem a odesíláním; desktop níže beze změny
   if (isMobile) {
     return (
       <ManualSendMobile
         channel={channel} debugMode={debugMode} sendType={sendType} setSendType={setSendType}
-        bulk={{ bulkSegment, setBulkSegment, bulkCountry, setBulkCountry, bulkLanguage, setBulkLanguage, bulkCountLoading, bulkRecipientCount }}
-        single={{ selectedCustomer, clearCustomer, customerSearch, setCustomerSearch, customers, loadingCustomers, selectCustomer, recipientWarning }}
-        mode={mode} setMode={setMode} templates={templates}
-        selectedTemplateId={selectedTemplateId} setSelectedTemplateId={setSelectedTemplateId}
+        bulk={{ bulkSegment, setBulkSegment, bulkCountry, setBulkCountry, bulkLanguage, setBulkLanguage, bulkCountLoading, bulkRecipientCount, bulkCountErr, onRetryCount: countBulkRecipients }}
+        single={{ selectedCustomer, clearCustomer, customerSearch, setCustomerSearch, customers, loadingCustomers, customersErr, selectCustomer, recipientWarning }}
+        mode={mode} setMode={setMode} templates={templates} templatesErr={templatesErr} onRetryTemplates={loadTemplates}
+        selectedTemplateId={selectedTemplateId} pickTemplate={pickTemplate}
         templateVariables={templateVariables} templateVars={templateVars} setTemplateVars={setTemplateVars}
         subject={subject} setSubject={setSubject} body={body} setBody={setBody}
         finalText={finalText} smsInfo={smsInfo} canSend={canSend} sending={sending} result={result} onSend={handleSend}
@@ -365,9 +313,9 @@ export default function ManualSendTab({ channel }) {
           </div>
 
           {sendType === 'bulk' ? (
-            <BulkSegmentSelector bulkSegment={bulkSegment} setBulkSegment={setBulkSegment} bulkCountry={bulkCountry} setBulkCountry={setBulkCountry} bulkLanguage={bulkLanguage} setBulkLanguage={setBulkLanguage} bulkCountLoading={bulkCountLoading} bulkRecipientCount={bulkRecipientCount} />
+            <BulkSegmentSelector bulkSegment={bulkSegment} setBulkSegment={setBulkSegment} bulkCountry={bulkCountry} setBulkCountry={setBulkCountry} bulkLanguage={bulkLanguage} setBulkLanguage={setBulkLanguage} bulkCountLoading={bulkCountLoading} bulkRecipientCount={bulkRecipientCount} bulkCountErr={bulkCountErr} onRetryCount={countBulkRecipients} />
           ) : (
-            <SingleCustomerField selectedCustomer={selectedCustomer} clearCustomer={clearCustomer} customerSearch={customerSearch} setCustomerSearch={setCustomerSearch} customers={customers} loadingCustomers={loadingCustomers} selectCustomer={selectCustomer} recipientWarning={recipientWarning} />
+            <SingleCustomerField selectedCustomer={selectedCustomer} clearCustomer={clearCustomer} customerSearch={customerSearch} setCustomerSearch={setCustomerSearch} customers={customers} loadingCustomers={loadingCustomers} customersErr={customersErr} selectCustomer={selectCustomer} recipientWarning={recipientWarning} />
           )}
 
           {/* 2. Způsob */}
@@ -389,6 +337,23 @@ export default function ManualSendTab({ channel }) {
               />
             </div>
           </div>
+          <LoadError error={templatesErr} onRetry={loadTemplates} what="šablony" />
+
+          {channel === 'email' && (
+            <div>
+              <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>
+                Předmět
+              </label>
+              <input
+                type="text"
+                value={subject}
+                onChange={e => setSubject(e.target.value)}
+                placeholder="Předmět e-mailu…"
+                className="w-full rounded-btn text-sm outline-none"
+                style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }}
+              />
+            </div>
+          )}
 
           {/* 2a. Template mode */}
           {mode === 'template' && (
@@ -399,7 +364,7 @@ export default function ManualSendTab({ channel }) {
                 </label>
                 <select
                   value={selectedTemplateId}
-                  onChange={e => { setSelectedTemplateId(e.target.value); setTemplateVars({}) }}
+                  onChange={e => pickTemplate(e.target.value)}
                   className="w-full rounded-btn text-sm outline-none cursor-pointer"
                   style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22' }}
                 >
@@ -437,22 +402,6 @@ export default function ManualSendTab({ channel }) {
           {/* 2b. Custom mode */}
           {mode === 'custom' && (
             <div className="space-y-3">
-              {channel === 'email' && (
-                <div>
-                  <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>
-                    Předmět
-                  </label>
-                  <input
-                    type="text"
-                    value={subject}
-                    onChange={e => setSubject(e.target.value)}
-                    placeholder="Předmět e-mailu…"
-                    className="w-full rounded-btn text-sm outline-none"
-                    style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }}
-                  />
-                </div>
-              )}
-
               <div>
                 <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>
                   Zpráva
@@ -490,13 +439,7 @@ export default function ManualSendTab({ channel }) {
         </div>
 
         {/* RIGHT: Náhled */}
-        <div className="flex-shrink-0" style={{ width: 280, minWidth: 240 }}>
-          <div className="text-sm font-extrabold uppercase tracking-wide mb-2" style={{ color: '#1a2e22' }}>
-            Náhled
-          </div>
-
-          <ManualSendPreview channel={channel} finalText={finalText} subject={subject} smsInfo={smsInfo} />
-        </div>
+        <ManualSendPreview channel={channel} finalText={finalText} subject={subject} smsInfo={smsInfo} />
       </div>
 
       {/* DIAGNOSTIKA */}

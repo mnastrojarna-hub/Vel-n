@@ -1,4 +1,5 @@
-import { TYPE_LABELS, TYPE_ICONS, SEVERITY_MAP, STATUS_COLORS } from '../SOSPanel'
+import { useRef, useState } from 'react'
+import { TYPE_LABELS, TYPE_ICONS, SEVERITY_MAP, STATUS_COLORS } from '../SOSConstants'
 
 export { TYPE_LABELS, TYPE_ICONS, SEVERITY_MAP, STATUS_COLORS }
 
@@ -39,15 +40,23 @@ export const DAMAGE_LABELS = {
 }
 
 export function WorkflowBtn({ label, icon, done, onClick }) {
+  // dokud akce běží (i když čeká na potvrzení), druhé klepnutí nic neudělá
+  const lock = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const run = async () => {
+    if (lock.current) return
+    lock.current = true; setBusy(true)
+    try { await onClick?.() } finally { lock.current = false; setBusy(false) }
+  }
   return (
-    <button onClick={done ? undefined : onClick}
+    <button onClick={done ? undefined : run} disabled={busy}
       className="rounded-btn text-sm font-extrabold tracking-wide cursor-pointer border-none inline-flex items-center gap-1 max-lg:min-h-[40px]"
       style={{
         padding: '6px 14px',
         background: done ? '#dcfce7' : '#f1faf7',
         color: done ? '#15803d' : '#1a2e22',
         border: done ? '1px solid #86efac' : '1px solid #d4e8e0',
-        opacity: done ? 0.7 : 1,
+        opacity: done ? 0.7 : busy ? 0.5 : 1,
         cursor: done ? 'default' : 'pointer',
       }}>
       <span>{icon}</span>

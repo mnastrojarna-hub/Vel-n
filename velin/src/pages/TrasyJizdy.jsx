@@ -1,4 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
+import { Loading, Empty, LoadError } from '../components/ui/States'
+import { tell } from '../lib/ask'
+import { staffErr } from '../lib/staffError'
+import { dateTimeText, num } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import SearchInput from '../components/ui/SearchInput'
 import { SmallBtn } from './BranchHelpers'
@@ -52,7 +56,6 @@ const RIDE_COL_SETS = [
   RIDE_LIST_COLS.split(',').filter(c => c !== 'gap_sec' && c !== 'last_fix_at').join(','),
 ]
 
-const fmtDate = (v) => v ? new Date(v).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
 /** Souhrn v sedle za všechny jízdy — v hodinách (dny by u součtu mátly). */
 const fmtHours = (sec) => {
   const min = Math.round((Number(sec) || 0) / 60)
@@ -94,15 +97,7 @@ export default function TrasyJizdy({ onChanged }) {
           level++
           ;({ data, error } = await page(RIDE_COL_SETS[level]))
         }
-        if (error) {
-          throw new Error(
-            `Načtení jízd selhalo: ${error.message || 'neznámá chyba'}` +
-            (error.code === '42P01' || /relation .* does not exist/.test(error.message || '')
-              ? '\n\nTabulka "user_rides" zatím v databázi neexistuje — spusťte prosím SQL migraci jízd.'
-              : error.code === '42703'
-                ? '\n\nV databázi chybí sloupec jízd — SQL migrace 20260921g ještě neproběhla, nebo byla vrácena.'
-                : ''))
-        }
+        if (error) throw error
         all.push(...(data || []))
         if (!data || data.length < 1000) break
       }
@@ -144,7 +139,7 @@ export default function TrasyJizdy({ onChanged }) {
       }
       setNames(map)
     } catch (e) {
-      setErr(e.message)
+      setErr(e)
     } finally {
       setLoading(false)
     }
@@ -154,7 +149,7 @@ export default function TrasyJizdy({ onChanged }) {
     const next = ride.status === 'hidden' ? 'approved' : 'hidden'
     const { error } = await supabase.from('user_rides')
       .update({ status: next, updated_at: new Date().toISOString() }).eq('id', ride.id)
-    if (error) { setErr(error.message); return }
+    if (error) { await tell('Jízdu se nepodařilo změnit: ' + staffErr(error), { danger: true }); return }
     setRides(rs => rs.map(r => r.id === ride.id ? { ...r, status: next } : r))
     onChanged?.()
   }
@@ -162,7 +157,7 @@ export default function TrasyJizdy({ onChanged }) {
   async function remove(ride) {
     const { error } = await supabase.from('user_rides').delete().eq('id', ride.id)
     setConfirm(null)
-    if (error) { setErr(error.message); return }
+    if (error) { await tell('Jízdu se nepodařilo smazat: ' + staffErr(error), { danger: true }); return }
     setRides(rs => rs.filter(r => r.id !== ride.id))
     onChanged?.()
   }
@@ -218,22 +213,16 @@ export default function TrasyJizdy({ onChanged }) {
           ))}
         </div>
         <span className="ml-auto text-xs font-bold" style={{ color: '#6b8f7b' }}>
-          {rides.length} jízd · {publicCount} veřejných · {hiddenCount} skrytých · {totalKm} km · {fmtHours(totalMovingSec)} v sedle
+          {num(rides.length)} jízd · {num(publicCount)} veřejných · {num(hiddenCount)} skrytých · {num(totalKm)} km · {fmtHours(totalMovingSec)} v sedle
         </span>
       </div>
 
-      {err && <p className="text-sm mb-3" style={{ color: '#dc2626', whiteSpace: 'pre-wrap' }}>{err}</p>}
+      <LoadError error={err} onRetry={load} what={rides.length ? 'podrobnosti jízd' : 'jízdy zákazníků'} />
 
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-7 w-7 border-t-2 border-brand-gd" />
-        </div>
-      ) : filtered.length === 0 ? (
-        <p className="text-sm py-8 text-center" style={{ color: '#6b8f7b' }}>
-          {rides.length === 0
-            ? 'Zatím žádné projeté jízdy. Vznikají automaticky v appce, když má zákazník při výpůjčce povolenou polohu.'
-            : 'Žádná jízda neodpovídá filtru.'}
-        </p>
+      {loading ? <Loading /> : filtered.length === 0 ? (
+        !err && (rides.length === 0
+          ? <Empty hint="Vznikají samy v appce, když má zákazník při výpůjčce povolenou polohu.">Zatím žádné projeté jízdy.</Empty>
+          : <Empty>Žádná jízda neodpovídá filtru.</Empty>)
       ) : (
         <div className="flex flex-col gap-3">
           {filtered.map(ride => {
@@ -260,7 +249,7 @@ export default function TrasyJizdy({ onChanged }) {
                     </span>
                     <RideBadges ride={ride} state={recState} trip={tripOfRide(trips, ride)} />
                   </div>
-                  <span className="text-xs" style={{ color: '#6b8f7b' }}>{fmtDate(ride.started_at)}</span>
+                  <span className="text-xs" style={{ color: '#6b8f7b' }}>{dateTimeText(ride.started_at)}</span>
                 </div>
 
                 <div className="flex gap-3 flex-wrap text-xs font-bold mb-2 max-lg:items-center" style={{ color: '#4a6357' }}>

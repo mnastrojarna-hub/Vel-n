@@ -1,4 +1,6 @@
 import { useMediaQuery } from '../../hooks/useIsMobile'
+import { LoadError } from '../../components/ui/States'
+import { ConsentNote } from './CustomerSearchField'
 import { BULK_SEGMENTS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS } from './messageHelpers'
 
 // Příjemce ruční zprávy na telefonu/tabletu (≤ 1023 px): hledání přes celou šířku,
@@ -6,16 +8,6 @@ import { BULK_SEGMENTS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS } from './messageHelpe
 export const MS_LABEL = 'block font-extrabold uppercase tracking-wide'
 export const MS_LABEL_STYLE = { fontSize: 13, color: '#1a2e22', marginBottom: 6 }
 export const MS_INPUT = { padding: '10px 12px', minHeight: 44, background: '#f1faf7', border: '1px solid #d4e8e0', color: '#0f1a14' }
-
-// Texty s diakritikou pro mobilní zobrazení (hodnoty zůstávají z messageHelpers)
-const SEG_TEXT = {
-  all: ['Všichni zákazníci', 'Všichni s kontaktními údaji'],
-  vip: ['VIP zákazníci', 'Reliability skóre > 80'],
-  past_customers: ['Minulí zákazníci', 'Alespoň 1 dokončená rezervace'],
-  new_no_booking: ['Noví bez rezervace', 'Registrovaní bez půjčení'],
-}
-const COUNTRY_TEXT = { '': 'Všechny země', CZ: 'Česko', SK: 'Slovensko', DE: 'Německo', AT: 'Rakousko', PL: 'Polsko' }
-const LANG_TEXT = { '': 'Všechny jazyky', cs: 'Čeština', en: 'English', de: 'Deutsch' }
 
 const WRAP = { overflowWrap: 'anywhere', minWidth: 0 }
 const Spinner = () => <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-brand-gd shrink-0" />
@@ -36,7 +28,7 @@ function Contacts({ c, size }) {
 
 export function ManualSendMobileSingle({
   selectedCustomer, clearCustomer, customerSearch, setCustomerSearch,
-  customers, loadingCustomers, selectCustomer, recipientWarning,
+  customers, loadingCustomers, selectCustomer, recipientWarning, customersErr,
 }) {
   const showList = customerSearch.trim() && (loadingCustomers || customers.length > 0)
   return (
@@ -92,6 +84,7 @@ export function ManualSendMobileSingle({
           )}
         </>
       )}
+      <LoadError error={customersErr} what="zákazníky" />
       {recipientWarning && (
         <div className="font-bold" style={{ marginTop: 6, fontSize: 14, color: '#dc2626' }}>⚠ {recipientWarning}</div>
       )}
@@ -101,7 +94,7 @@ export function ManualSendMobileSingle({
 
 export function ManualSendMobileBulk({
   bulkSegment, setBulkSegment, bulkCountry, setBulkCountry, bulkLanguage, setBulkLanguage,
-  bulkCountLoading, bulkRecipientCount,
+  bulkCountLoading, bulkRecipientCount, bulkCountErr, onRetryCount,
 }) {
   const twoCols = useMediaQuery('(min-width: 640px)')
   const selectStyle = { ...MS_INPUT, color: '#1a2e22' }
@@ -112,15 +105,14 @@ export function ManualSendMobileBulk({
         <div role="radiogroup" style={{ display: 'grid', gridTemplateColumns: twoCols ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 8 }}>
           {BULK_SEGMENTS.map(s => {
             const on = bulkSegment === s.value
-            const [label, desc] = SEG_TEXT[s.value] || [s.label, s.desc]
-            return (
+                        return (
               <button key={s.value} type="button" role="radio" aria-checked={on} onClick={() => setBulkSegment(s.value)}
                 className="flex items-center text-left cursor-pointer rounded-card"
                 style={{ gap: 10, minHeight: 56, padding: '10px 12px', border: on ? '2px solid #74FB71' : '2px solid #d4e8e0', background: on ? '#f0fdf0' : '#fff' }}>
                 <span className="shrink-0" style={{ fontSize: 20 }}>{s.icon}</span>
                 <span style={{ flex: 1, ...WRAP }}>
-                  <span className="block font-bold" style={{ fontSize: 14, color: '#0f1a14' }}>{label}</span>
-                  <span className="block" style={{ fontSize: 12, color: '#4b5563', marginTop: 1 }}>{desc}</span>
+                  <span className="block font-bold" style={{ fontSize: 14, color: '#0f1a14' }}>{s.label}</span>
+                  <span className="block" style={{ fontSize: 12, color: '#4b5563', marginTop: 1 }}>{s.desc}</span>
                 </span>
                 {on && <span className="shrink-0 font-black" style={{ fontSize: 16, color: '#1a8a18' }}>✓</span>}
               </button>
@@ -134,19 +126,19 @@ export function ManualSendMobileBulk({
         <label className="block" style={{ minWidth: 0 }}>
           <span className="block font-bold" style={{ fontSize: 13, color: '#1a2e22', marginBottom: 4 }}>Země</span>
           <select value={bulkCountry} onChange={e => setBulkCountry(e.target.value)} className="w-full rounded-btn text-sm outline-none cursor-pointer" style={selectStyle}>
-            {COUNTRY_OPTIONS.map(o => <option key={o.value} value={o.value}>{COUNTRY_TEXT[o.value] ?? o.label}</option>)}
+            {COUNTRY_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
         <label className="block" style={{ minWidth: 0 }}>
           <span className="block font-bold" style={{ fontSize: 13, color: '#1a2e22', marginBottom: 4 }}>Jazyk</span>
           <select value={bulkLanguage} onChange={e => setBulkLanguage(e.target.value)} className="w-full rounded-btn text-sm outline-none cursor-pointer" style={selectStyle}>
-            {LANGUAGE_OPTIONS.map(o => <option key={o.value} value={o.value}>{LANG_TEXT[o.value] ?? o.label}</option>)}
+            {LANGUAGE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
       </div>
 
       {/* Počet příjemců */}
-      <div className="flex items-center rounded-btn" style={{ gap: 10, minHeight: 52, padding: '10px 14px', background: '#f1faf7', border: '1px solid #d4e8e0' }}>
+      {bulkCountErr ? <LoadError error={bulkCountErr} onRetry={onRetryCount} what="počet příjemců" /> : <div className="flex items-center rounded-btn" style={{ gap: 10, minHeight: 52, padding: '10px 14px', background: '#f1faf7', border: '1px solid #d4e8e0' }}>
         {bulkCountLoading ? (
           <><Spinner /><span style={{ fontSize: 14, color: '#1a2e22' }}>Počítám příjemce…</span></>
         ) : (
@@ -156,7 +148,8 @@ export function ManualSendMobileBulk({
             <span className="font-bold" style={{ fontSize: 14, color: '#1a2e22' }}>{plural(bulkRecipientCount)}</span>
           </>
         )}
-      </div>
+      </div>}
+      <ConsentNote />
     </div>
   )
 }

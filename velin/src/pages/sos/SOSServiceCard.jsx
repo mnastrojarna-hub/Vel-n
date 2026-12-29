@@ -66,7 +66,7 @@ export default function SOSServiceCard({ incident, serviceLog, onUpdate, busy })
     <Card>
       <div className="flex items-center justify-between mb-3 max-sm:flex-wrap max-sm:gap-2">
         <h4 className="text-[10px] max-lg:text-xs font-extrabold uppercase tracking-wider" style={{ color: '#dc2626' }}>
-          URGENT Servisní záznam
+          Urgentní servisní záznam
         </h4>
         <div className="flex items-center gap-2">
           {hasItems && (
@@ -151,7 +151,7 @@ export default function SOSServiceCard({ incident, serviceLog, onUpdate, busy })
           <div className="mb-4">
             <label className="flex items-center gap-2 cursor-pointer p-2 rounded" style={{ background: isUrgent ? '#fef2f2' : '#f1faf7', border: `1px solid ${isUrgent ? '#dc2626' : '#d4e8e0'}` }}>
               <input type="checkbox" checked={isUrgent} onChange={e => setIsUrgent(e.target.checked)} style={{ accentColor: '#dc2626', width: 18, height: 18 }} />
-              <span className="text-sm font-bold" style={{ color: isUrgent ? '#dc2626' : '#1a2e22' }}>URGENT — Mimořádný/SOS servis</span>
+              <span className="text-sm font-bold" style={{ color: isUrgent ? '#dc2626' : '#1a2e22' }}>Urgentní — mimořádný / SOS servis</span>
             </label>
           </div>
 

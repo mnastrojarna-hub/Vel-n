@@ -4,6 +4,8 @@ import {
   DEFAULT_TONE_OPTIONS, buildSystemPromptPreview,
 } from './_settingsPrimitives'
 
+import { Loading, LoadError } from '../ui/States'
+
 const SETTINGS_KEY = 'ai_moto_agent_config'
 
 const SOS_TONE_OPTIONS = [
@@ -67,12 +69,11 @@ Ceny, limity, lhůty, platební možnosti, stav předplatného a zavřené dny p
 }
 
 export default function AppAgentSettingsPanel() {
-  const { config, loading, saving, saved, error, saveConfig, updateField, resetToDefault } =
+  const { config, loading, loadErr, reload, saving, saved, error, saveConfig, updateField, resetToDefault } =
     useAgentConfig(SETTINGS_KEY, DEFAULT_CONFIG)
 
-  if (loading) {
-    return <div style={{ textAlign: 'center', padding: 40, color: '#999', fontSize: 13 }}>Načítám nastavení SOS agenta...</div>
-  }
+  if (loading) return <Loading label="Načítám nastavení…" />
+  if (loadErr) return <LoadError error={loadErr} onRetry={reload} what="nastavení SOS agenta" />
 
   const buildPreview = () => buildSystemPromptPreview(config, SOS_TONE_OPTIONS, {
     footer: '[edge funkce navíc automaticky vloží: SOS JSON formát, identitu motorky z rezervace, fixní bezpečnostní pravidla, společná pevná pravidla (stejná jako webový agent), údaje provozovatele, živý stav přepínačů (předplatné, kryptoměna, výbava) a nástroje pro ceny, lhůty a platby]',
@@ -82,7 +83,7 @@ export default function AppAgentSettingsPanel() {
     <div>
       <PanelHeader
         title="AI servisní technik — SOS v aplikaci"
-        subtitle="Konfigurace AI agenta v SOS sekci mobilní appky — diagnostika závad, pomoc na cestě, doporučení SOS. Edge funkce: ai-moto-agent."
+        subtitle="Nastavení agenta v SOS sekci aplikace — diagnostika závad, pomoc na cestě, doporučení SOS."
         saved={saved} error={error} saving={saving}
         onSave={() => saveConfig()}
         onReset={resetToDefault}
@@ -117,7 +118,7 @@ export default function AppAgentSettingsPanel() {
       <KnowledgeExtraBlock
         value={config.knowledge_extra}
         onChange={v => updateField('knowledge_extra', v)}
-        helpText={<>Sezónní info, dočasná omezení flotily, novinky v servisu, čísla na konkrétní pobočky / techniky. Agent to vidí okamžitě bez deploye edge funkce.<br/>Příklad: <em>„Yamaha MT-09 #2 — známá vada bočního stojánku, neradiž to opravovat, voláme odtah."</em></>}
+        helpText={<>Sezónní info, dočasná omezení flotily, novinky v servisu, čísla na konkrétní pobočky / techniky. Agent to vidí hned po uložení.<br/>Příklad: <em>„Yamaha MT-09 #2 — známá vada bočního stojánku, neradiž to opravovat, voláme odtah."</em></>}
         placeholder="Např.: Akce duben 2026 — odtah do 50 km zdarma.&#10;Honda CB650R #3 — známé chování motoru po 10 min nečinnosti, normální. Ne SOS.&#10;Pobočka Brno — technik Pavel +420 ... do 18:00."
       />
 

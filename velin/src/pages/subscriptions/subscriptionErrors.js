@@ -141,6 +141,9 @@ export function lastSubText(last) {
 /** Server nic nezapsal (`saved:false` — vše se vrátilo zpět)? */
 export const notSaved = (r) => r?.data?.saved === false
 
+/** Totéž pro NAČTENÍ dat: neznámá chyba nesmí tvrdit „akce se neprovedla“ (nic se nedělalo) → null = obecná věta. */
+export const loadErrText = (r) => (r?.missing || r?.lost || ERR[r?.code] || RAW_TEXT[r?.code] ? errText(r) : { message: String(r?.code || '') })
+
 /** Text chyby z odpovědi API ({code, data}) včetně parametrů pravidel. */
 export function errText(r) {
   let code = r?.missing ? 'missing' : r?.lost ? 'network' : (r?.code || r?.error || 'error')

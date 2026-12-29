@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { AGENTS, loadAgentConfig, getEnabledTools, getAgentCorrections } from '../lib/aiAgents'
 import { loadAutonomyRules, saveAutonomyRules, SCHEDULES, RISK_AUTO } from '../lib/aiAutonomy'
+import Tabs, { useTabParam } from '../components/ui/Tabs'
+import { dateText, plural } from '../lib/format'
+import { staffErr } from '../lib/staffError'
 import Button from '../components/ui/Button'
 import AiConfirmDialog from '../components/ai/AiConfirmDialog'
 import AiAutonomyPanel from '../components/ai/AiAutonomyPanel'
@@ -19,8 +22,7 @@ export default function AiOrchestrator() {
   const [loading, setLoading] = useState('')
   const [rules, setRules] = useState(() => loadAutonomyRules())
   const [pending, setPending] = useState(null)
-  const [tab, setTab] = useState('findings')
-  // Mobil/tablet (< 1024 px): záložky se zalamují jako „pilulky“, hlavičky karet se zalamují
+  // Mobil/tablet (< 1024 px): hlavičky karet se zalamují
   const isMobile = useIsMobile()
   const isPhone = useMediaQuery('(max-width: 767px)')
   const ruleLabel = isPhone ? { display: 'flex', flexDirection: 'column', gap: 4, width: '100%' } : null
@@ -31,15 +33,16 @@ export default function AiOrchestrator() {
   async function callTool(toolName, input = {}) {
     setLoading(toolName)
     try {
-      const { data } = await supabase.functions.invoke('ai-copilot', {
+      const { data, error } = await supabase.functions.invoke('ai-copilot', {
         body: {
           message: `Zavolej nástroj ${toolName} a výsledky prezentuj strukturovaně v češtině. Pokud jsou problémy, navrhni řešení.`,
           enabled_tools: [...getEnabledTools(config), 'generate_daily_briefing', 'check_agent_health', 'get_priority_queue'],
           agent_corrections: getAgentCorrections(config),
         },
       })
+      if (error) throw error
       return data
-    } catch (e) { return { response: `Chyba: ${e.message}` } }
+    } catch (e) { return { response: `Nepodařilo se načíst: ${staffErr(e)}` } }
     finally { setLoading('') }
   }
 
@@ -71,11 +74,13 @@ export default function AiOrchestrator() {
     { id: 'priorities', label: 'Priority', icon: '🔥' },
     { id: 'health', label: 'Zdraví agentů', icon: '💚' },
     { id: 'autonomy', label: 'Autonomie', icon: '🤖' },
-    { id: 'learning', label: 'Učení & Autonomie', icon: '🎓' },
-    { id: 'app-agent', label: 'SOS Agent', icon: '🆘' },
-    { id: 'web-agent', label: 'Web Agent', icon: '🌐' },
+    { id: 'learning', label: 'Učení a autonomie', icon: '🎓' },
+    { id: 'app-agent', label: 'SOS agent', icon: '🆘' },
+    { id: 'web-agent', label: 'Web agent', icon: '🌐' },
     { id: 'customer-messages', label: 'Správce zpráv', icon: '✉️' },
   ]
+
+  const [tab, setTab] = useTabParam(tabs.map(t => t.id), { page: 'AiOrchestrator' })
 
   return (
     <>
@@ -85,38 +90,11 @@ export default function AiOrchestrator() {
           👔 AI Orchestrátor — Ředitel firmy
         </h1>
         <p className="text-sm" style={{ color: '#666' }}>
-          {enabledAgents.length} agentů aktivních | Centrální řízení a monitoring
+          {plural(enabledAgents.length, 'aktivní agent', 'aktivní agenti', 'aktivních agentů')} · řízení a dohled na jednom místě
         </p>
       </div>
 
-      {/* Tabs — na mobilu/tabletu zalomené pilulky (10 záložek se nevejde do řádku).
-          Telefon: kompaktní čipy (menší odsazení/písmo, výška 36 px) — 4 řádky místo 5, všechny záložky vidět. */}
-      {isMobile ? (
-        <div className={isPhone ? 'flex flex-wrap gap-1 mb-3' : 'flex flex-wrap gap-1.5 mb-4'}>
-          {tabs.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)} style={{
-              padding: isPhone ? '4px 10px' : '8px 12px', minHeight: isPhone ? 36 : 40, fontSize: isPhone ? 12 : 13,
-              fontWeight: tab === t.id ? 800 : 600, borderRadius: isPhone ? 8 : 10,
-              cursor: 'pointer', whiteSpace: 'nowrap', border: tab === t.id ? '2px solid #0f1a14' : '1px solid #d4e8e0',
-              background: tab === t.id ? '#0f1a14' : '#fff', color: tab === t.id ? '#74FB71' : '#1a2e22',
-            }}>
-              {t.icon} {t.label}
-            </button>
-          ))}
-        </div>
-      ) : (
-      <div className="flex gap-1 mb-4" style={{ borderBottom: '2px solid #d4e8e0', paddingBottom: 2 }}>
-        {tabs.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)} style={{
-            padding: '8px 14px', fontSize: 13, fontWeight: tab === t.id ? 800 : 500, borderRadius: '8px 8px 0 0',
-            border: 'none', cursor: 'pointer', background: tab === t.id ? '#fff' : 'transparent',
-            color: tab === t.id ? '#0f1a14' : '#666', borderBottom: tab === t.id ? '2px solid #74FB71' : 'none',
-          }}>
-            {t.icon} {t.label}
-          </button>
-        ))}
-      </div>
-      )}
+      <Tabs tabs={tabs.map(t => ({ key: t.id, label: `${t.icon} ${t.label}` }))} active={tab} onChange={setTab} small />
 
       {/* Findings Tab */}
       {tab === 'findings' && (
@@ -136,9 +114,9 @@ export default function AiOrchestrator() {
       {tab === 'briefing' && (
         <div className="rounded-card bg-white p-4 shadow-card">
           <div className={isMobile ? 'flex flex-wrap items-center justify-between gap-2 mb-3' : 'flex items-center justify-between mb-3'}>
-            <span className="text-sm font-bold" style={{ color: '#0f1a14' }}>Denní briefing — {new Date().toLocaleDateString('cs-CZ')}</span>
+            <span className="text-sm font-bold" style={{ color: '#0f1a14' }}>Denní briefing — {dateText(new Date())}</span>
             <Button green onClick={runBriefing} disabled={!!loading} style={{ fontSize: 12, padding: '6px 14px', minHeight: isMobile ? 40 : undefined }}>
-              {loading === 'generate_daily_briefing' ? 'Generuji...' : 'Vygenerovat briefing'}
+              {loading === 'generate_daily_briefing' ? 'Připravuji…' : 'Vygenerovat briefing'}
             </Button>
           </div>
           {briefing ? (
@@ -147,7 +125,7 @@ export default function AiOrchestrator() {
             </div>
           ) : (
             <div className="text-sm" style={{ color: '#999', textAlign: 'center', padding: 40 }}>
-              Klikněte na "Vygenerovat briefing" pro denní přehled celé firmy
+              Klikněte na „Vygenerovat briefing“ — připraví denní přehled celé firmy
             </div>
           )}
         </div>
@@ -159,7 +137,7 @@ export default function AiOrchestrator() {
           <div className={isMobile ? 'flex flex-wrap items-center justify-between gap-2 mb-3' : 'flex items-center justify-between mb-3'}>
             <span className="text-sm font-bold" style={{ color: '#0f1a14' }}>Fronta priorit</span>
             <Button green onClick={runPriorities} disabled={!!loading} style={{ fontSize: 12, padding: '6px 14px', minHeight: isMobile ? 40 : undefined }}>
-              {loading ? 'Načítám...' : 'Načíst priority'}
+              {loading ? 'Načítám…' : 'Načíst priority'}
             </Button>
           </div>
           {priorities ? (
@@ -180,7 +158,7 @@ export default function AiOrchestrator() {
           <div className={isMobile ? 'flex flex-wrap items-center justify-between gap-2 mb-3' : 'flex items-center justify-between mb-3'}>
             <span className="text-sm font-bold" style={{ color: '#0f1a14' }}>Zdraví AI agentů</span>
             <Button green onClick={runHealth} disabled={!!loading} style={{ fontSize: 12, padding: '6px 14px', minHeight: isMobile ? 40 : undefined }}>
-              {loading ? 'Kontroluji...' : 'Zkontrolovat'}
+              {loading ? 'Kontroluji…' : 'Zkontrolovat'}
             </Button>
           </div>
           <div className="grid grid-cols-3 gap-3">
@@ -229,7 +207,7 @@ export default function AiOrchestrator() {
                       </select>
                     </label>
                     <label className="text-sm" style={{ color: '#666', ...ruleLabel }}>
-                      Auto-confirm:
+                      Potvrdit samo:
                       <select value={r.autoConfirmRisk || 'none'} onChange={e => updateRule(a.id, 'autoConfirmRisk', e.target.value)}
                         style={{ marginLeft: 4, fontSize: 12, padding: isMobile ? '6px 8px' : '2px 6px', borderRadius: 4, border: '1px solid #d4e8e0', maxWidth: isMobile ? '100%' : undefined, ...(isPhone ? { marginLeft: 0, width: '100%' } : null) }}>
                         {Object.entries(RISK_AUTO).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -238,7 +216,7 @@ export default function AiOrchestrator() {
                   </div>
                   {r.autoTasks && (
                     <div className="mt-1 text-sm" style={{ color: '#999', fontSize: 11 }}>
-                      Auto-úkoly: {r.autoTasks.join(', ')}
+                      Automatické úkoly: {r.autoTasks.join(', ')}
                     </div>
                   )}
                 </div>

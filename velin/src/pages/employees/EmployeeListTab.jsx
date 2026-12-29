@@ -6,11 +6,14 @@ import Card from '../../components/ui/Card'
 import Badge from '../../components/ui/Badge'
 import Modal from '../../components/ui/Modal'
 import Pagination from '../../components/ui/Pagination'
+import { Loading, LoadError } from '../../components/ui/States'
+import { czk, dateText } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 const CT = [
   { value: 'hpp', label: 'HPP' }, { value: 'dpp', label: 'DPP' },
-  { value: 'dpc', label: 'DPC' }, { value: 'ico', label: 'ICO' },
+  { value: 'dpc', label: 'DPČ' }, { value: 'ico', label: 'Na IČO' },
 ]
 const CC = { hpp: '#1a8a18', dpp: '#2563eb', dpc: '#7c3aed', ico: '#b45309' }
 const CB = { hpp: '#dcfce7', dpp: '#dbeafe', dpc: '#ede9fe', ico: '#fef3c7' }
@@ -36,15 +39,15 @@ export default function EmployeeListTab() {
       const { data, count, error: e } = await q
       if (e) throw e
       setEmployees(data || []); setTotal(count || 0)
-    } catch (e) { setError(e.message) } finally { setLoading(false) }
+    } catch (e) { setError(e) } finally { setLoading(false) }
   }
 
-  const fmt = n => (n || 0).toLocaleString('cs-CZ') + ' Kč'
+  const fmt = n => czk(n || 0)
 
   return (
     <div>
       <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <Button green onClick={() => setShowAdd(true)}>+ Novy zaměstnanec</Button>
+        <Button green onClick={() => setShowAdd(true)}>+ Nový zaměstnanec</Button>
         <select value={filter} onChange={e => { setPage(1); setFilter(e.target.value) }}
           className="rounded-btn text-sm outline-none"
           style={{ padding: '8px 14px', background: '#f1faf7', border: '1px solid #d4e8e0' }}>
@@ -52,16 +55,13 @@ export default function EmployeeListTab() {
           {CT.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select>
       </div>
-      {error && <div className="mb-3 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {error ? <LoadError error={error} onRetry={load} what="zaměstnance" /> : loading ? <Loading /> : (
         <>
           {/* 9 sloupců → na telefonu i tabletu karty (desktop beze změny) */}
           <Table stack="tablet" className="mg-stack-2col">
             <thead>
               <TRow header>
-                <TH>Jméno</TH><TH>Telefon</TH><TH>Email</TH><TH>Pozice</TH>
+                <TH>Jméno</TH><TH>Telefon</TH><TH>E-mail</TH><TH>Pozice</TH>
                 <TH>Typ</TH><TH>Hrubá mzda</TH><TH>Nástup</TH><TH>Stav</TH><TH>Akce</TH>
               </TRow>
             </thead>
@@ -75,7 +75,7 @@ export default function EmployeeListTab() {
                   <TD><Badge label={CT.find(c => c.value === emp.contract_type)?.label || emp.contract_type}
                     color={CC[emp.contract_type] || '#6b7280'} bg={CB[emp.contract_type] || '#f3f4f6'} /></TD>
                   <TD bold>{fmt(emp.gross_salary)}</TD>
-                  <TD>{emp.start_date ? new Date(emp.start_date).toLocaleDateString('cs-CZ') : '—'}</TD>
+                  <TD>{dateText(emp.start_date)}</TD>
                   <TD><span className="text-sm font-bold" style={{ color: emp.active ? '#1a8a18' : '#dc2626' }}>
                     {emp.active ? 'Aktivní' : 'Neaktivní'}</span></TD>
                   <TD>
@@ -84,7 +84,7 @@ export default function EmployeeListTab() {
                   </TD>
                 </TRow>
               ))}
-              {employees.length === 0 && <TRow><TD colSpan={9} className="mg-stack-full">Žádní zaměstnanci</TD></TRow>}
+              {employees.length === 0 && <TRow><TD colSpan={9} className="mg-stack-full">{filter ? 'S tímto typem smlouvy tu nikdo není.' : 'Zatím žádní zaměstnanci.'}</TD></TRow>}
             </tbody>
           </Table>
           <Pagination page={page} totalPages={Math.ceil(total / PER_PAGE)} onPageChange={setPage} />
@@ -110,7 +110,7 @@ function EmpModal({ emp, onClose, onSaved }) {
   const iStyle = { padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22' }
 
   async function save() {
-    if (!form.name) { setErr('Vyplnte jmeno'); return }
+    if (!form.name) { setErr('Vyplňte jméno'); return }
     setSaving(true); setErr(null)
     try {
       const payload = {
@@ -126,25 +126,25 @@ function EmpModal({ emp, onClose, onSaved }) {
         : await supabase.from('acc_employees').insert(payload)
       if (error) throw error
       onSaved()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr('Neuložilo se: ' + staffErr(e)) } finally { setSaving(false) }
   }
 
   return (
-    <Modal open title={emp ? 'Upravit zaměstnance' : 'Novy zaměstnanec'} onClose={onClose}>
+    <Modal open title={emp ? 'Upravit zaměstnance' : 'Nový zaměstnanec'} onClose={onClose}>
       {err && <div className="mb-3 p-2 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{err}</div>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><Lbl>Jméno</Lbl><input type="text" value={form.name} onChange={e => set('name', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
         <div><Lbl>Pozice</Lbl><input type="text" value={form.position} onChange={e => set('position', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
         <div><Lbl>Telefon</Lbl><input type="text" value={form.phone} onChange={e => set('phone', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
-        <div><Lbl>Email</Lbl><input type="email" value={form.email} onChange={e => set('email', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
+        <div><Lbl>E-mail</Lbl><input type="email" value={form.email} onChange={e => set('email', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
         <div><Lbl>Typ smlouvy</Lbl><select value={form.contract_type} onChange={e => set('contract_type', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle}>
-          {[{v:'hpp',l:'HPP'},{v:'dpp',l:'DPP'},{v:'dpc',l:'DPC'},{v:'ico',l:'ICO'}].map(c => <option key={c.v} value={c.v}>{c.l}</option>)}
+          {CT.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
         </select></div>
         <div><Lbl>Hrubá mzda (Kč)</Lbl><input type="number" value={form.gross_salary} onChange={e => set('gross_salary', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
-        <div><Lbl>Datum nastupu</Lbl><input type="date" value={form.start_date} onChange={e => set('start_date', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
-        <div><Lbl>Bankovni ucet</Lbl><input type="text" value={form.bank_account} onChange={e => set('bank_account', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
+        <div><Lbl>Datum nástupu</Lbl><input type="date" value={form.start_date} onChange={e => set('start_date', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
+        <div><Lbl>Bankovní účet</Lbl><input type="text" value={form.bank_account} onChange={e => set('bank_account', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
         <div><Lbl>Sleva na dani (Kč)</Lbl><input type="number" value={form.tax_discount} onChange={e => set('tax_discount', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
-        <div><Lbl>Dnu dovolene</Lbl><input type="number" value={form.vacation_days_total} onChange={e => set('vacation_days_total', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
+        <div><Lbl>Dnů dovolené</Lbl><input type="number" value={form.vacation_days_total} onChange={e => set('vacation_days_total', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
         {emp && <div><Lbl>Stav</Lbl><label className="flex items-center gap-2 cursor-pointer mt-1">
           <input type="checkbox" checked={form.active} onChange={e => set('active', e.target.checked)} className="w-4 h-4 accent-green-500" />
           <span className="text-sm font-bold">{form.active ? 'Aktivní' : 'Neaktivní'}</span>
@@ -152,7 +152,7 @@ function EmpModal({ emp, onClose, onSaved }) {
       </div>
       <div className="flex justify-end gap-2 mt-4">
         <Button onClick={onClose}>Zrušit</Button>
-        <Button green onClick={save} disabled={saving}>{saving ? 'Ukladam...' : 'Uložit'}</Button>
+        <Button green onClick={save} disabled={saving}>{saving ? 'Ukládám…' : 'Uložit'}</Button>
       </div>
     </Modal>
   )

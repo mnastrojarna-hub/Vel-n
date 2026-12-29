@@ -1,9 +1,14 @@
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import { STATUS_COLORS, REPLACEMENT_STATUS_LABELS } from './SOSDetailConstants'
-import { TYPE_LABELS } from '../SOSPanel'
+import { TYPE_LABELS } from '../SOSConstants'
 import { mergeItemsByLabel } from '../../components/fleet/CustomServiceItems'
 import { staffErr } from '../../lib/staffError'
+import { ask, tell } from '../../lib/ask'
+import { czk } from '../../lib/format'
+
+const PAY = { paid: 'zaplaceno', free: 'zdarma', pending: 'nezaplaceno', processing: 'platba se zpracovává' }
+const payLabel = (v) => PAY[v] || v || 'neznámý'
 
 // Ukončit lze jen probíhající rezervaci a jen po výslovném potvrzení operátora;
 // nadcházející (reserved) rezervace se vyřešením SOS nikdy neukončuje.
@@ -18,11 +23,22 @@ export function sosResolvedMessage(replModel, replBookingId) {
   return 'Váš SOS incident byl vyřešen. Děkujeme za trpělivost.'
 }
 
+/** Server výměnu motorky při uzavírání odmítl — obsluha to musí vědět; postup uzavření se tím nemění. */
+export const tellSwapRefused = (err) => tell('Náhradní rezervace se NEVYTVOŘILA: ' + staffErr(err) + '\n\nIncident se uzavírá dál beze změny. Náhradní motorku přiřaďte ručně v detailu incidentu (Náhradní motorka), nebo založte rezervaci zákazníkovi ručně.', { danger: true })
+
+/** Dvě pojistky před uzavřením incidentu → true = pokračovat. */
+export async function confirmResolve(replacementStatus) {
+  const pendingRepl = ['selecting', 'pending_payment', 'admin_review', 'approved', 'dispatched']
+  if (pendingRepl.includes(replacementStatus)
+    && !(await ask(`⚠️ POZOR: Tento incident má nedokončenou objednávku náhradní motorky!\n\nStav objednávky: ${REPLACEMENT_STATUS_LABELS[replacementStatus] || replacementStatus}\n\nOpravdu chcete označit incident jako vyřešený?`, { danger: true, confirmLabel: 'Přesto vyřešit' }))) return false
+  return ask('Označit incident jako VYŘEŠENÝ?\n\nZákazník nebude moci do incidentu dále přidávat informace.', { confirmLabel: 'Označit jako vyřešený' })
+}
+
 export async function askEndBookingOnResolve(bookingId, incidentId) {
   const { data: bk } = await supabase.from('bookings').select('id, status').eq('id', bookingId).maybeSingle()
   if (bk?.status !== 'active') return
   const ref = `#${bk.id.slice(-8).toUpperCase()}`
-  if (!window.confirm(`Incident je vyřešen. Ukončit i rezervaci ${ref}?\n\nOK = ukončit rezervaci (SOS)\nZrušit = rezervace pokračuje`)) return
+  if (!(await ask(`Incident je vyřešen. Ukončit i rezervaci ${ref}?\n\nUkončit rezervaci = skončí hned (SOS)\nZrušit = rezervace pokračuje`, { danger: true, confirmLabel: 'Ukončit rezervaci' }))) return
   await supabase.from('bookings').update({
     status: 'completed',
     ended_by_sos: true,
@@ -32,11 +48,7 @@ export async function askEndBookingOnResolve(bookingId, incidentId) {
 
 export async function handleUpdateIncidentStatus(incident, newStatus, onRefresh) {
     if (newStatus === 'resolved') {
-      const pendingRepl = ['selecting', 'pending_payment', 'admin_review', 'approved', 'dispatched']
-      if (pendingRepl.includes(incident.replacement_status)) {
-        if (!window.confirm(`⚠️ POZOR: Tento incident má nedokončenou objednávku náhradní motorky!\n\nStav objednávky: ${incident.replacement_status}\n\nOpravdu chcete označit incident jako vyřešený?`)) return
-      }
-      if (!window.confirm('Označit incident jako VYŘEŠENÝ?\n\nZákazník nebude moci do incidentu dále přidávat informace.')) return
+      if (!(await confirmResolve(incident.replacement_status))) return
     }
     const updates = { status: newStatus }
     if (newStatus === 'resolved') {
@@ -65,9 +77,9 @@ export async function handleUpdateIncidentStatus(incident, newStatus, onRefresh)
             updates.replacement_data = { ...rd, approved_by_admin: true }
           } else {
             // odmítnutá výměna: obsluha musí vědět, že náhradní rezervace nevznikla (postup uzavření se nemění)
-            alert('Náhradní rezervace se NEVYTVOŘILA: ' + staffErr(swapResult.error?.message || sr) + '\n\nIncident se uzavírá dál beze změny. Náhradní motorku přiřaďte ručně v detailu incidentu (Náhradní motorka), nebo založte rezervaci zákazníkovi ručně.')
+            await tellSwapRefused(swapResult.error?.message || sr)
           }
-        } catch (e) { console.error('[SOS] swap on resolve:', e); alert('Náhradní rezervace se NEVYTVOŘILA: ' + staffErr(e) + '\n\nIncident se uzavírá dál beze změny. Náhradní motorku přiřaďte ručně v detailu incidentu (Náhradní motorka), nebo založte rezervaci zákazníkovi ručně.') }
+        } catch (e) { console.error('[SOS] swap on resolve:', e); await tellSwapRefused(e) }
       }
 
       // 2. Mark original booking as completed
@@ -106,7 +118,8 @@ export async function handleUpdateIncidentStatus(incident, newStatus, onRefresh)
         })
       }
     }
-    await supabase.from('sos_incidents').update(updates).eq('id', incident.id)
+    const { error: saveErr } = await supabase.from('sos_incidents').update(updates).eq('id', incident.id)
+    if (saveErr) { await tell('Stav incidentu se neuložil: ' + staffErr(saveErr), { danger: true }); onRefresh?.(); return }
     const { data: { user } } = await supabase.auth.getUser()
     await supabase.from('sos_timeline').insert({
       incident_id: incident.id,
@@ -123,11 +136,11 @@ export async function handleSetMotoToService(incident, moto, booking, onRefresh,
       const { data: bk } = await supabase.from('bookings').select('moto_id').eq('id', bId).single()
       if (bk?.moto_id) motoId = bk.moto_id
     }
-    if (!motoId) { alert('Chyba: Nelze určit ID motorky. Zkuste obnovit stránku.'); return }
-    if (!window.confirm('Přesunout motorku do servisu (URGENT)?\n\nMotorka bude nedostupná pro nové rezervace.\nServisní detaily můžete doplnit dodatečně.')) return
+    if (!motoId) { await tell('Chyba: Nelze určit ID motorky. Zkuste obnovit stránku.', { danger: true }); return }
+    if (!(await ask('Přesunout motorku do servisu (URGENTNÍ)?\n\nMotorka bude nedostupná pro nové rezervace.\nServisní detaily můžete doplnit dodatečně.', { danger: true, confirmLabel: 'Přesunout do servisu' }))) return
     try {
       const { error } = await supabase.from('motorcycles').update({ status: 'maintenance' }).eq('id', motoId)
-      if (error) { alert('Chyba: ' + error.message); return }
+      if (error) { await tell('Chyba: ' + staffErr(error), { danger: true }); return }
       const { data: { user } } = await supabase.auth.getUser()
       const sosType = incident?.type || 'other'
       const sosDesc = TYPE_LABELS[sosType] || sosType
@@ -166,7 +179,7 @@ export async function handleSetMotoToService(incident, moto, booking, onRefresh,
       onRefresh?.()
     } catch (e) {
       console.error('[SOS] setMotoToService error:', e)
-      alert('Chyba při přesunu do servisu: ' + e.message)
+      await tell('Chyba při přesunu do servisu: ' + staffErr(e), { danger: true })
     }
 }
 
@@ -187,7 +200,7 @@ export async function handleUpdateSosServiceLog(logId, { selectedLabels, fullDes
     return { success: true }
   } catch (e) {
     console.error('[SOS] updateSosServiceLog error:', e)
-    return { success: false, error: e.message }
+    return { success: false, error: staffErr(e) }
   }
 }
 
@@ -207,7 +220,7 @@ export async function handleEnsureBookingSwap(incident) {
       })
       if (swapResult.error) {
         console.error('[SOS] ensureBookingSwap RPC error:', swapResult.error.message)
-        alert('❌ Výměna rezervace se neprovedla: ' + staffErr(swapResult.error.message))
+        await tell('Výměna rezervace se neprovedla: ' + staffErr(swapResult.error.message), { danger: true })
         return rd
       }
       const sr = typeof swapResult.data === 'string' ? JSON.parse(swapResult.data) : swapResult.data
@@ -230,19 +243,20 @@ export async function handleEnsureBookingSwap(incident) {
       } else {
         const errMsg = sr?.error || 'Neznámá chyba'
         console.error('[SOS] ensureBookingSwap RPC failed:', sr)
-        alert('❌ Výměna rezervace se neprovedla: ' + staffErr(sr?.error ? sr : errMsg))
+        await tell('Výměna rezervace se neprovedla: ' + staffErr(sr?.error ? sr : errMsg), { danger: true })
       }
     } catch (e) {
       console.error('[SOS] ensureBookingSwap exception:', e)
-      alert('❌ Výměna rezervace se neprovedla: ' + staffErr(e))
+      await tell('Výměna rezervace se neprovedla: ' + staffErr(e), { danger: true })
     }
     return rd
 }
 
 export async function handleLoadAvailableMotos(moto, incident, setAvailableMotos, setShowMotoSelector) {
-    const { data } = await supabase.from('motorcycles')
+    const { data, error } = await supabase.from('motorcycles')
       .select('id, model, spz, branch_id, branches(name), price_weekday, status, image_url, license_required')
       .eq('status', 'active')
+    if (error) { await tell('Seznam motorek se nepodařilo načíst: ' + staffErr(error), { danger: true }); return }
     const currentMotoId = moto?.id || incident?.moto_id
     setAvailableMotos((data || []).filter(m => m.id !== currentMotoId))
     setShowMotoSelector(true)
@@ -251,7 +265,7 @@ export async function handleLoadAvailableMotos(moto, incident, setAvailableMotos
 export async function handleAdminInitiateReplacement(selectedMoto, incident, setSwapping, setShowMotoSelector, onRefresh) {
     const isFree = !incident.customer_fault
     const dailyPrice = selectedMoto.price_weekday || 0
-    if (!window.confirm(`Přiřadit náhradní motorku?\n\n🏍️ ${selectedMoto.model} (${selectedMoto.spz})\n💰 ${isFree ? 'ZDARMA' : dailyPrice + ' Kč/den'}\n\nBude vytvořena nová rezervace a původní ukončena.`)) return
+    if (!(await ask(`Přiřadit náhradní motorku?\n\n🏍️ ${selectedMoto.model} (${selectedMoto.spz})\n💰 ${isFree ? 'ZDARMA' : dailyPrice + ' Kč/den'}\n\nBude vytvořena nová rezervace a původní ukončena.`, { confirmLabel: 'Přiřadit motorku' }))) return
     setSwapping(true)
     try {
       const swapResult = await supabase.rpc('sos_swap_bookings', {
@@ -263,7 +277,7 @@ export async function handleAdminInitiateReplacement(selectedMoto, incident, set
         p_is_free: isFree,
       })
       if (swapResult.error) {
-        alert('❌ Výměna rezervace se neprovedla: ' + staffErr(swapResult.error.message))
+        await tell('Výměna rezervace se neprovedla: ' + staffErr(swapResult.error.message), { danger: true })
         setSwapping(false)
         return
       }
@@ -297,13 +311,13 @@ export async function handleAdminInitiateReplacement(selectedMoto, incident, set
           performed_by: user?.email || 'Admin', admin_id: user?.id,
         })
         setShowMotoSelector(false)
-        alert(`✅ Náhradní motorka přiřazena!\n\nNová rezervace: #${sr.replacement_booking_id?.slice(-8).toUpperCase()}`)
+        await tell(`Náhradní motorka přiřazena!\n\nNová rezervace: #${sr.replacement_booking_id?.slice(-8).toUpperCase()}`)
       } else {
-        alert('❌ Výměna rezervace se neprovedla: ' + staffErr(sr))
+        await tell('Výměna rezervace se neprovedla: ' + staffErr(sr), { danger: true })
       }
     } catch (e) {
       console.error('[SOS] adminInitiateReplacement:', e)
-      alert('❌ Chyba: ' + e.message)
+      await tell('Chyba: ' + staffErr(e), { danger: true })
     }
     setSwapping(false)
     onRefresh?.()
@@ -314,10 +328,10 @@ export async function handleUpdateReplacementStatus(incident, newStatus, ensureB
     const label = REPLACEMENT_STATUS_LABELS[newStatus] || newStatus
     const rd = incident.replacement_data || {}
     if (newStatus === 'dispatched') {
-      if (!window.confirm('Potvrdit že náhradní motorka je na cestě k zákazníkovi?\n\nZákazník bude informován v aplikaci.')) return
+      if (!(await ask('Potvrdit, že náhradní motorka je na cestě k zákazníkovi?\n\nZákazník bude informován v aplikaci.', { confirmLabel: 'Motorka je na cestě' }))) return
     }
     if (newStatus === 'delivered') {
-      if (!window.confirm('Potvrdit doručení náhradní motorky zákazníkovi?\n\nPůvodní motorka bude odvezena do servisu.')) return
+      if (!(await ask('Potvrdit doručení náhradní motorky zákazníkovi?\n\nPůvodní motorka bude odvezena do servisu.', { confirmLabel: 'Potvrdit doručení' }))) return
     }
     // Auto-trigger booking swap if it hasn't happened yet
     const replData = incident?.replacement_data || {}
@@ -361,7 +375,7 @@ export async function handleUpdateReplacementStatus(incident, newStatus, ensureB
 }
 
 export async function handleRetriggerSosFab(incident, onRefresh) {
-    if (!window.confirm('Znovu vyvolat FAB banner v aplikaci zákazníka?\n\nZákazník uvidí banner "SOS dokončit" i pokud ho dříve zavřel.')) return
+    if (!(await ask('Znovu ukázat zákazníkovi v aplikaci výzvu k dokončení SOS?\n\nZákazník uvidí pruh „SOS dokončit“, i když ho dříve zavřel.', { confirmLabel: 'Ukázat znovu' }))) return
     const rd = { ...(incident.replacement_data || {}), fab_retrigger_at: new Date().toISOString() }
     await supabase.from('sos_incidents').update({ replacement_data: rd }).eq('id', incident.id)
     const { data: { user } } = await supabase.auth.getUser()
@@ -377,9 +391,7 @@ export async function handleApproveReplacement(incident, ensureBookingSwap, onRe
     const rd = incident.replacement_data || {}
     // SAFETY: Ověření že platba proběhla u zaviněných nehod
     if (rd.customer_fault && rd.payment_status !== 'paid' && rd.payment_status !== 'free') {
-      if (!window.confirm('⚠️ POZOR: Zákazník ještě nezaplatil poplatek!\n\nPlatební stav: ' + (rd.payment_status || 'neznámý') + '\n\nOpravdu chcete schválit bez platby?')) {
-        return
-      }
+      if (!(await ask('⚠️ POZOR: Zákazník ještě nezaplatil poplatek!\n\nPlatební stav: ' + payLabel(rd.payment_status) + '\n\nOpravdu chcete schválit bez platby?', { danger: true, confirmLabel: 'Schválit bez platby' }))) return
     }
 
     // Info o swap bookings
@@ -389,9 +401,7 @@ export async function handleApproveReplacement(incident, ensureBookingSwap, onRe
       : '\n\n🔄 Rezervace budou automaticky přepnuty (stará ukončena, nová vytvořena).'
 
     // SAFETY: Potvrzení schválení
-    if (!window.confirm(`Schválit objednávku náhradní motorky?\n\n🏍️ ${rd.replacement_model || '?'}\n📍 ${rd.delivery_address || '?'}, ${rd.delivery_city || '?'}\n💰 ${rd.payment_amount || 0} Kč (${rd.payment_status === 'free' ? 'zdarma' : rd.payment_status || '?'})${swapInfo}\n\nPo schválení bude motorka připravena k přistavení.`)) {
-      return
-    }
+    if (!(await ask(`Schválit objednávku náhradní motorky?\n\n🏍️ ${rd.replacement_model || '?'}\n📍 ${rd.delivery_address || '?'}, ${rd.delivery_city || '?'}\n💰 ${czk(rd.payment_amount || 0)} (${payLabel(rd.payment_status)})${swapInfo}\n\nPo schválení bude motorka připravena k přistavení.`, { confirmLabel: 'Schválit objednávku' }))) return
 
     // If bookings haven't been swapped yet (e.g. RPC failed during customer flow), do it now
     if (!hasSwap && rd.replacement_moto_id) {
@@ -423,12 +433,10 @@ export async function handleApproveReplacement(incident, ensureBookingSwap, onRe
 
 export async function handleRejectReplacement(incident, reason, onRefresh) {
     if (!reason?.trim()) {
-      alert('Vyplňte důvod zamítnutí — zákazník ho uvidí.')
-      return
+      await tell('Vyplňte důvod zamítnutí — zákazník ho uvidí.', { title: 'Chybí důvod' })
+      return false
     }
-    if (!window.confirm(`Opravdu zamítnout objednávku?\n\nDůvod: ${reason}\n\nZákazník bude informován.`)) {
-      return
-    }
+    if (!(await ask(`Opravdu zamítnout objednávku?\n\nDůvod: ${reason}\n\nZákazník bude informován.`, { danger: true, confirmLabel: 'Zamítnout objednávku' }))) return false
     const rd = incident.replacement_data || {}
     const updatedRd = { ...rd, approved_by_admin: false, rejected_at: new Date().toISOString(), rejection_reason: reason }
     await debugAction('sos.rejectReplacement', 'SOSDetailPanel', () =>

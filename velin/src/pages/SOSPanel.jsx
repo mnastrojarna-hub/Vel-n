@@ -1,32 +1,37 @@
 import { useState, useEffect, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { debugAction } from '../lib/debugLog'
 import Card from '../components/ui/Card'
+import Tabs, { useTabParam } from '../components/ui/Tabs'
+import { Loading, Empty, LoadError } from '../components/ui/States'
 import Button from '../components/ui/Button'
 import SOSDetailPanel from './sos/SOSDetailPanel'
 import NewIncidentModal from './sos/NewIncidentModal'
 import SOSMobileBackBar from './sos/SOSMobileBackBar'
 import { useIsMobile } from '../hooks/useIsMobile'
-import { askEndBookingOnResolve, sosResolvedMessage } from './sos/SOSDetailHandlers'
+import { askEndBookingOnResolve, confirmResolve, sosResolvedMessage, tellSwapRefused } from './sos/SOSDetailHandlers'
+import { once } from './sos/once'
+import { tell } from '../lib/ask'
+import { staffErr } from '../lib/staffError'
 import { IncidentCard, SOSMap } from './SOSIncidentCard'
 import { TYPE_LABELS, SEVERITY_MAP, STATUS_COLORS, LIGHT_AUTO_ACK, TYPE_FILTERS, SUB_FILTERS } from './SOSConstants'
-import { staffErr } from '../lib/staffError'
 
 // Re-export constants for backwards compatibility (SOSDetailPanel imports from here)
 export { TYPE_LABELS, TYPE_ICONS, SEVERITY_MAP, STATUS_COLORS } from './SOSConstants'
 
 export default function SOSPanel() {
   const location = useLocation()
+  const navigate = useNavigate()
   const [incidents, setIncidents] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadErr, setLoadErr] = useState(null)
   const [selectedIncident, setSelectedIncident] = useState(null)
   const [notifyEnabled, setNotifyEnabled] = useState(false)
-  const [filter, setFilter] = useState('active')
-  const [severityFilter, setSeverityFilter] = useState('all_sev')
+  const [filter, setFilter] = useTabParam(['active', 'resolved', 'all'], { page: 'SOSPanel' })
+  const [typeFilter, setTypeFilter] = useTabParam(TYPE_FILTERS.map(t => t.key), { param: 'typ', page: 'SOSPanel' })
   const [subFilter, setSubFilter] = useState('all')
   const [showNewIncident, setShowNewIncident] = useState(false)
-  useEffect(() => { try { localStorage.setItem('velin_sos_filters', JSON.stringify({ filter, severityFilter, subFilter })) } catch { /* plné/blokované úložiště nesmí shodit stránku */ } }, [filter, severityFilter, subFilter])
   const openIncidentHandled = useRef(null)
   // Telefon/tablet: detail nahrazuje seznam (celá šířka) — pamatuj pozici seznamu pro návrat
   const isMobile = useIsMobile()
@@ -100,40 +105,37 @@ export default function SOSPanel() {
     const permission = await Notification.requestPermission()
     if (permission === 'granted') {
       setNotifyEnabled(true)
-      new Notification('SOS notifikace zapnuty', { body: 'Budete informováni o nových incidentech.' })
+      new Notification('SOS upozornění zapnuta', { body: 'Budete informováni o nových incidentech.' })
     }
   }
 
   const SOS_SELECT = '*, profiles(full_name, phone, email), bookings(id, moto_id, start_date, end_date, status, motorcycles!moto_id(model, spz, branch_id, branches(name)))'
   const SOS_SELECT_MOTO = '*, profiles(full_name, phone, email), motorcycles!sos_incidents_moto_id_fkey(model, spz, vin, branch_id, mileage, branches(name)), bookings(id, moto_id, start_date, end_date, status, motorcycles!moto_id(model, spz, branch_id, branches(name)))'
 
+  // Aktivní všechny, uzavřených posledních 10. Chyba se vyhodí — výpadek se NIKDY nesmí tvářit jako „žádné incidenty“.
+  async function fetchIncidents(select) {
+    const [act, done] = await Promise.all([
+      supabase.from('sos_incidents').select(select)
+        .in('status', ['reported', 'acknowledged', 'in_progress']).order('created_at', { ascending: false }),
+      supabase.from('sos_incidents').select(select)
+        .in('status', ['resolved', 'closed']).order('created_at', { ascending: false }).limit(10),
+    ])
+    if (act.error || done.error) throw act.error || done.error
+    return [...(act.data || []), ...(done.data || [])]
+  }
+
   async function load() {
     setLoading(true)
     try {
-      // Try with moto_id FK first, fallback without it if column doesn't exist
-      let data = null, resolved = null
-      try {
-        const r1 = await supabase.from('sos_incidents').select(SOS_SELECT_MOTO)
-          .in('status', ['reported', 'acknowledged', 'in_progress']).order('created_at', { ascending: false })
-        const r2 = await supabase.from('sos_incidents').select(SOS_SELECT_MOTO)
-          .in('status', ['resolved', 'closed']).order('created_at', { ascending: false }).limit(10)
-        if (r1.error) throw r1.error
-        data = r1.data
-        resolved = r2.data
-      } catch (fkErr) {
+      const rows = await fetchIncidents(SOS_SELECT_MOTO).catch(fkErr => {
         console.warn('[SOSPanel] moto FK query failed, falling back:', fkErr?.message)
-        const r1 = await supabase.from('sos_incidents').select(SOS_SELECT)
-          .in('status', ['reported', 'acknowledged', 'in_progress']).order('created_at', { ascending: false })
-        const r2 = await supabase.from('sos_incidents').select(SOS_SELECT)
-          .in('status', ['resolved', 'closed']).order('created_at', { ascending: false }).limit(10)
-        if (r1.error) console.error('[SOSPanel] fallback query ALSO failed:', r1.error)
-        if (r2.error) console.error('[SOSPanel] fallback resolved query failed:', r2.error)
-        data = r1.data
-        resolved = r2.data
-      }
-      setIncidents([...(data || []), ...(resolved || [])])
+        return fetchIncidents(SOS_SELECT)   // bez vazby na motorku incidentu
+      })
+      setIncidents(rows)
+      setLoadErr(null)
     } catch (e) {
       console.error('[SOSPanel] load failed:', e)
+      setLoadErr(e || new Error('load'))   // dřív načtené incidenty zůstávají na obrazovce
     }
     setLoading(false)
   }
@@ -145,25 +147,17 @@ export default function SOSPanel() {
     const found = incidents.find(i => i.id === openId)
     if (found) {
       setSelectedIncident(found)
-      setFilter('all')
+      navigate('?tab=all', { replace: true, state: location.state })   // state zůstává: obnovení stránky detail znovu otevře
       openIncidentHandled.current = openId
     }
   }, [incidents, location.state])
 
-  async function updateStatus(id, newStatus) {
+  const updateStatus = (id, newStatus) => once('sos-stav-' + id, () => changeStatus(id, newStatus))
+
+  async function changeStatus(id, newStatus) {
     // SAFETY: Prevent closing incidents with pending replacements
     const inc = incidents.find(i => i.id === id)
-    if (newStatus === 'resolved' && inc) {
-      const pendingRepl = ['selecting', 'pending_payment', 'admin_review', 'approved', 'dispatched']
-      if (pendingRepl.includes(inc.replacement_status)) {
-        if (!window.confirm(`⚠️ POZOR: Tento incident má nedokončenou objednávku náhradní motorky!\n\nStav objednávky: ${inc.replacement_status}\n\nOpravdu chcete označit incident jako vyřešený?`)) {
-          return
-        }
-      }
-      if (!window.confirm('Označit incident jako VYŘEŠENÝ?\n\nZákazník nebude moci do incidentu dále přidávat informace.')) {
-        return
-      }
-    }
+    if (newStatus === 'resolved' && inc && !(await confirmResolve(inc.replacement_status))) return
     await debugAction('updateStatus', 'SOSPanel', async () => {
       const updates = { status: newStatus }
       if (newStatus === 'resolved') {
@@ -191,9 +185,9 @@ export default function SOSPanel() {
               updates.replacement_data = { ...rd, approved_by_admin: true }
             } else {
               // odmítnutá výměna: obsluha musí vědět, že náhradní rezervace nevznikla (postup uzavření se nemění)
-              alert('Náhradní rezervace se NEVYTVOŘILA: ' + staffErr(swapResult.error?.message || sr) + '\n\nIncident se uzavírá dál beze změny. Náhradní motorku přiřaďte ručně v detailu incidentu (Náhradní motorka), nebo založte rezervaci zákazníkovi ručně.')
+              await tellSwapRefused(swapResult.error?.message || sr)
             }
-          } catch (e) { console.error('[SOS] swap on resolve:', e); alert('Náhradní rezervace se NEVYTVOŘILA: ' + staffErr(e) + '\n\nIncident se uzavírá dál beze změny. Náhradní motorku přiřaďte ručně v detailu incidentu (Náhradní motorka), nebo založte rezervaci zákazníkovi ručně.') }
+          } catch (e) { console.error('[SOS] swap on resolve:', e); await tellSwapRefused(e) }
         }
 
         // 2. Mark original booking as completed (immediately, not date-based)
@@ -231,7 +225,8 @@ export default function SOSPanel() {
           })
         }
       }
-      await supabase.from('sos_incidents').update(updates).eq('id', id)
+      const { error: saveErr } = await supabase.from('sos_incidents').update(updates).eq('id', id)
+      if (saveErr) { await tell('Stav incidentu se neuložil: ' + staffErr(saveErr), { danger: true }); return }
       const { data: { user } } = await supabase.auth.getUser()
       await supabase.from('sos_timeline').insert({
         incident_id: id,
@@ -257,9 +252,7 @@ export default function SOSPanel() {
   }
 
 
-  if (loading && incidents.length === 0) {
-    return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-  }
+  if (loading && incidents.length === 0 && !loadErr) return <Loading label="Načítám incidenty…" />
 
   const active = incidents.filter(i => !['resolved', 'closed'].includes(i.status))
   const resolved = incidents.filter(i => ['resolved', 'closed'].includes(i.status))
@@ -268,13 +261,13 @@ export default function SOSPanel() {
   const pendingPayment = active.filter(i => i.replacement_status === 'pending_payment')
 
   const filterByType = (list) => {
-    if (severityFilter === 'all_type' || severityFilter === 'all_sev') return list
-    const tf = TYPE_FILTERS.find(t => t.key === severityFilter)
+    if (typeFilter === 'all_type') return list
+    const tf = TYPE_FILTERS.find(t => t.key === typeFilter)
     if (!tf?.types) return list
     let filtered = list.filter(i => tf.types.includes(i.type))
     // Apply sub-filter
     if (subFilter !== 'all') {
-      const subs = SUB_FILTERS[severityFilter]
+      const subs = SUB_FILTERS[typeFilter]
       if (subs) {
         const sf = subs.find(s => s.key === subFilter)
         if (sf?.types) filtered = filtered.filter(i => sf.types.includes(i.type))
@@ -300,7 +293,9 @@ export default function SOSPanel() {
   }
 
   const baseList = filter === 'active' ? active : filter === 'resolved' ? resolved : incidents
-  const displayed = filterByType(baseList).sort(prioritySort)
+  const displayed = [...filterByType(baseList)].sort(prioritySort)
+  const unknown = !!loadErr && incidents.length === 0   // počty neznáme → „?“, ne nula
+  const counted = (n) => (unknown ? '?' : n)
 
   return (
     <>
@@ -314,8 +309,8 @@ export default function SOSPanel() {
           <div className="flex items-center gap-3 mb-3 flex-wrap">
             <div className="flex items-center gap-2">
               <span className="text-2xl">🚨</span>
-              <span className="text-xl font-black" style={{ color: active.length > 0 ? '#dc2626' : '#1a8a18' }}>
-                {active.length}
+              <span className="text-xl font-black" style={{ color: active.length > 0 || unknown ? '#dc2626' : '#1a8a18' }}>
+                {counted(active.length)}
               </span>
               <span className="text-sm font-bold" style={{ color: '#1a2e22' }}>aktivních</span>
             </div>
@@ -347,68 +342,36 @@ export default function SOSPanel() {
               </Button>
               {!notifyEnabled ? (
                 <Button onClick={enableNotifications} style={{ background: '#fef3c7', color: '#92400e', fontSize: 13 }} className="max-sm:flex-auto max-sm:justify-center max-sm:whitespace-nowrap max-sm:!px-4">
-                  Zapnout notifikace
+                  Zapnout upozornění
                 </Button>
               ) : (
                 <span className="text-sm font-bold px-3 py-1 rounded-btn" style={{ background: '#dcfce7', color: '#1a8a18' }}>
-                  Notifikace ON
+                  Upozornění zapnuta
                 </span>
               )}
             </div>
           </div>
 
-          {/* Filters row */}
-          <div className="flex items-center gap-1 flex-wrap">
-            {/* Status filter */}
-            {[
-              { key: 'active', label: 'Aktivní', count: active.length },
-              { key: 'resolved', label: 'Vyřešené', count: resolved.length },
-              { key: 'all', label: 'Vše', count: incidents.length },
-            ].map(f => (
-              <button key={f.key} onClick={() => { setFilter(f.key); setSelectedIncident(null) }}
-                className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer border-none max-lg:min-h-[38px] max-sm:!px-2.5"
-                style={{
-                  padding: '5px 12px',
-                  background: filter === f.key ? '#1a2e22' : '#f1faf7',
-                  color: filter === f.key ? '#74FB71' : '#1a2e22',
-                }}>
-                {f.label} ({f.count})
-              </button>
-            ))}
-
-            <span className="max-sm:hidden" style={{ width: 1, height: 20, background: '#d4e8e0', margin: '0 4px' }} />
-            {/* Telefon: typové filtry na nový řádek (oddělené od stavových) */}
-            <span className="sm:hidden basis-full h-0" />
-
-            {/* Type filter */}
-            {TYPE_FILTERS.map(f => {
-              const count = f.types
-                ? baseList.filter(i => f.types.includes(i.type)).length
-                : baseList.length
-              return (
-                <button key={f.key} onClick={() => { setSeverityFilter(f.key); setSubFilter('all') }}
-                  className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer border-none max-lg:min-h-[38px] max-sm:!px-2.5"
-                  style={{
-                    padding: '5px 10px',
-                    background: severityFilter === f.key ? '#1a2e22' : '#f1faf7',
-                    color: severityFilter === f.key ? '#74FB71' : '#1a2e22',
-                  }}>
-                  {f.icon} {f.label} {count > 0 ? `(${count})` : ''}
-                </button>
-              )
-            })}
-          </div>
+          <Tabs className="!mb-3" active={filter} onChange={k => { setFilter(k); setSelectedIncident(null) }} tabs={[
+            { key: 'active', label: `Aktivní (${counted(active.length)})` },
+            { key: 'resolved', label: `Vyřešené (${counted(resolved.length)})` },
+            { key: 'all', label: `Vše (${counted(incidents.length)})` },
+          ]} />
+          <Tabs small className="!mb-0" active={typeFilter} onChange={k => { setTypeFilter(k); setSubFilter('all') }} tabs={TYPE_FILTERS.map(f => {
+            const count = f.types ? baseList.filter(i => f.types.includes(i.type)).length : baseList.length
+            return { key: f.key, label: `${f.icon} ${f.label} ${count > 0 ? `(${count})` : ''}`.trim() }
+          })} />
 
           {/* Sub-filtry pro nehody/poruchy */}
-          {SUB_FILTERS[severityFilter] && (
+          {SUB_FILTERS[typeFilter] && (
             <div className="flex items-center gap-1 mt-2 flex-wrap">
               <span className="text-[9px] max-lg:text-xs font-bold uppercase tracking-wide mr-1" style={{ color: '#1a2e22' }}>Filtr:</span>
-              {SUB_FILTERS[severityFilter].map(sf => {
+              {SUB_FILTERS[typeFilter].map(sf => {
                 const sfCount = sf.types
                   ? baseList.filter(i => sf.types.includes(i.type)).length
                   : sf.filterFn
-                    ? baseList.filter(i => TYPE_FILTERS.find(t => t.key === severityFilter)?.types?.includes(i.type)).filter(sf.filterFn).length
-                    : baseList.filter(i => TYPE_FILTERS.find(t => t.key === severityFilter)?.types?.includes(i.type)).length
+                    ? baseList.filter(i => TYPE_FILTERS.find(t => t.key === typeFilter)?.types?.includes(i.type)).filter(sf.filterFn).length
+                    : baseList.filter(i => TYPE_FILTERS.find(t => t.key === typeFilter)?.types?.includes(i.type)).length
                 return (
                   <button key={sf.key} onClick={() => setSubFilter(sf.key)}
                     className="rounded-btn text-[9px] max-lg:text-xs max-lg:min-h-[34px] font-extrabold uppercase tracking-wide cursor-pointer border-none"
@@ -426,8 +389,10 @@ export default function SOSPanel() {
           )}
         </div>
 
+        <LoadError error={loadErr} what="SOS incidenty — nevíme, jestli nějaký není otevřený" onRetry={load} />
+
         {/* === SOS MAPA — zobrazí se ve filtru Ostatní nebo když jsou incidenty s GPS === */}
-        {severityFilter === 'ostatni' && <SOSMap incidents={displayed} onSelect={selectIncident} />}
+        {typeFilter === 'ostatni' && <SOSMap incidents={displayed} onSelect={selectIncident} />}
 
         {/* === INCIDENT LIST === */}
         <div className="grid grid-cols-1 gap-3 mb-6">
@@ -441,14 +406,12 @@ export default function SOSPanel() {
           ))}
         </div>
 
-        {displayed.length === 0 && (
+        {displayed.length === 0 && !loadErr && (
           <Card>
-            <div className="text-center py-8">
-              <div className="text-3xl mb-2">{filter === 'active' ? '✅' : '📋'}</div>
-              <div className="text-sm font-bold" style={{ color: '#1a8a18' }}>
-                {filter === 'active' ? 'Žádné aktivní incidenty' : 'Žádné incidenty'}
-              </div>
-            </div>
+            <div className="text-3xl text-center pt-4">{filter === 'active' ? '✅' : '📋'}</div>
+            <Empty compact hint={typeFilter !== 'all_type' && baseList.length > 0 ? 'V jiném typu incidenty jsou — přepněte na „Vše“.' : null}>
+              {filter === 'active' ? 'Žádné aktivní incidenty' : 'Žádné incidenty'}
+            </Empty>
           </Card>
         )}
       </div>
