@@ -3,7 +3,7 @@
 Majitel rozhodl: průchod běžícím Velínem dělat nebudu (nemám přihlášení). Rozpory proto znám z kódu a ze
 snímku databáze, ne ze skutečných čísel. Tenhle seznam je k rychlému ověření na skutečných datech — u
 každého bodu stačí napsat „sedí“ / „nesedí“ a případně obě čísla. Nic z toho nic nezapisuje, jen se dívá.
-(Pozor: otevření Rezervací a Flotily samo zapisuje už dnes — to je běžné chování, viz `ROZPORY_2.md` §11.)
+(Od nasazení 2026-12-29 už pouhé otevření obrazovek stavy neopravuje — dělá to server.)
 
 ## A. Po sloučení větve — fungují opravy? (`OPRAVENO.md`)
 
@@ -17,6 +17,10 @@ každého bodu stačí napsat „sedí“ / „nesedí“ a případně obě č�
 | 6 | SOS → příští případ s náhradní motorkou | tlačítka „Motorka na cestě“ a „Doručeno“ změní stav a pošlou zprávu |
 | 7 | Menu | „Zaměstnanci“ nejsou; „Státní správa“ otevře rovnou Firemní údaje; vpravo nahoře jen jeden zvonek |
 | 8 | Žluté bloky „DIAGNOSTIKA“ | vypnout: vpravo dole „LOG“ → „Žluté bloky: vypnout“ |
+| 9 | Servis → K řešení | jen motorky po termínu nebo do 1 000 km, nikde dny ani data |
+| 10 | Servis → V servisu | naplánovaný servis má pruh „Potvrdit termín“; uplynulé plány jsou v „Čeká na potvrzení termínu“; zapomenuté záznamy dokončit — taková motorka má obsazený dnešek a zítřek |
+| 11 | Flotila → motorka → Rezervace | nepotvrzený plán servisu je čárkovaně žlutý a jde půjčit, potvrzený je červený |
+| 12 | Servis → KTM SX 50, SX 50 Replica, Yamaha PW 50 | intervaly 100 MH; u KTM SX 50 ověřit, že 1100 na počítadle jsou motohodiny |
 
 ## B. Rozpory — porovnat dvě místa
 
