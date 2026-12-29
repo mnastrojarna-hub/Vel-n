@@ -1,16 +1,14 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import Button from '../../components/ui/Button'
-import { RECURRING_INTERVALS, WEEKDAYS, INSPECTION_ITEMS } from './scheduleConstants'
+import { todayIso } from '../../lib/serviceBook'
+import { INSPECTION_ITEMS } from './scheduleConstants'
 
-/* ═══ Pravidelný servis / kontrola ═══ */
+/* ═══ Pravidelný servis podle km pro více motorek najednou ═══ */
 export function RecurringForm({ motos, branches = [], onBack, onDone }) {
   const [selectedIds, setSelectedIds] = useState(new Set())
-  const [intervalType, setIntervalType] = useState('days')
-  const [intervalValue, setIntervalValue] = useState('')
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10))
+  const [km, setKm] = useState('')
   const [desc, setDesc] = useState('')
-  const [preferredDays, setPreferredDays] = useState(new Set([1, 2]))
   const [busy, setBusy] = useState(false)
   const [search, setSearch] = useState('')
   const [branchFilter, setBranchFilter] = useState('')
@@ -25,23 +23,19 @@ export function RecurringForm({ motos, branches = [], onBack, onDone }) {
     setBranchFilter(bId)
     if (bId) { const branchMotoIds = motos.filter(m => m.branch_id === bId).map(m => m.id); setSelectedIds(new Set(branchMotoIds)) }
   }
-  const toggleDay = d => setPreferredDays(prev => { const n = new Set(prev); n.has(d) ? n.delete(d) : n.add(d); return n })
-  const interval = RECURRING_INTERVALS.find(i => i.value === intervalType)
+  const ready = selectedIds.size > 0 && Number(km) > 0 && !!desc.trim()
 
   async function submit() {
-    if (selectedIds.size === 0 || !intervalValue) return
+    if (!ready) return
     setBusy(true)
-    const val = Number(intervalValue)
     const errors = []
     for (const motoId of selectedIds) {
-      // start plánu = „Start od“ + aktuální stav tachometru (baseline manual) → první termín = start + interval
+      // počítá se od dnešního stavu tachometru → první servis = dnešní stav + interval
       const moto = motos.find(m => m.id === motoId)
-      const payload = { moto_id: motoId, active: true, description: desc || `Pravidelný: ${interval?.label.replace('X', intervalValue)}`, schedule_type: intervalType === 'km' ? 'mileage' : intervalType === 'reservations' ? 'reservation_interval' : 'time', preferred_days: Array.from(preferredDays), source: 'manual', baseline_source: 'manual', last_service_date: startDate, last_performed: startDate, last_service_km: Number(moto?.mileage) || null }
-      if (intervalType === 'days') { payload.interval_days = val }
-      else if (intervalType === 'km') { payload.interval_km = val }
-      else if (intervalType === 'monthly') { payload.interval_days = 30 }
-      else if (intervalType === 'reservations') { payload.interval_days = null; payload.interval_km = null; payload.interval_reservations = val }
-      const { error } = await supabase.from('maintenance_schedules').insert(payload)
+      const { error } = await supabase.from('maintenance_schedules').insert({
+        moto_id: motoId, active: true, description: desc.trim(), schedule_type: 'mileage', interval_km: Number(km), source: 'manual',
+        baseline_source: 'manual', last_service_date: todayIso(), last_performed: todayIso(), last_service_km: moto?.mileage ?? null,
+      })
       if (error) { console.error('[RecurringForm] schedule insert failed:', error); errors.push(error.message) }
     }
     setBusy(false)
@@ -51,8 +45,8 @@ export function RecurringForm({ motos, branches = [], onBack, onDone }) {
 
   return (
     <div>
-      <h3 className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Pravidelný servis / kontrola</h3>
-      <div className="text-xs mb-3" style={{ color: '#6b7280' }}>Opakovaný plán — systém automaticky naplánuje servisy dle zvoleného intervalu.</div>
+      <h3 className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Pravidelný servis podle km</h3>
+      <div className="text-xs mb-3" style={{ color: '#6b7280' }}>Velín upozorní, když do servisu zbývá 1 000 km. Počítá se od dnešního stavu tachometru.</div>
       <div className="mb-2">
         <label className="block text-xs font-bold mb-1" style={{ color: '#1a2e22' }}>Pobočka (vybrat = označí všechny motorky na pobočce)</label>
         <select value={branchFilter} onChange={e => selectBranch(e.target.value)} className="w-full rounded-btn text-sm outline-none" style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }}>
@@ -71,28 +65,13 @@ export function RecurringForm({ motos, branches = [], onBack, onDone }) {
         ))}
       </div>
       <div className="text-xs font-bold mb-3" style={{ color: '#1a2e22' }}>Vybráno: {selectedIds.size} motorek</div>
-      <div className="mb-3">
-        <label className="block text-xs font-bold mb-1" style={{ color: '#1a2e22' }}>Typ opakování</label>
-        <div className="flex flex-wrap gap-2">
-          {RECURRING_INTERVALS.map(i => (
-            <button key={i.value} onClick={() => setIntervalType(i.value)} className="rounded-btn text-xs font-bold cursor-pointer" style={{ padding: '6px 12px', border: 'none', background: intervalType === i.value ? '#7c3aed' : '#f1faf7', color: intervalType === i.value ? '#fff' : '#1a2e22' }}>{i.label.replace('X', '…')}</button>
-          ))}
-        </div>
+      <div className="grid grid-cols-2 gap-3 mb-4 max-sm:grid-cols-1">
+        <div><label className="block text-xs font-bold mb-1" style={{ color: '#1a2e22' }}>Co se má dělat</label><input value={desc} onChange={e => setDesc(e.target.value)} placeholder="např. Kontrola ventilů" className="w-full rounded-btn text-sm outline-none" style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }} /></div>
+        <div><label className="block text-xs font-bold mb-1" style={{ color: '#1a2e22' }}>Po kolika km (dětské motorky: motohodin)</label><input type="number" min="1" value={km} onChange={e => setKm(e.target.value)} placeholder="např. 10 000" className="w-full rounded-btn text-sm outline-none" style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }} /></div>
       </div>
-      <div className="grid grid-cols-2 gap-3 mb-3">
-        <div><label className="block text-xs font-bold mb-1" style={{ color: '#1a2e22' }}>{intervalType === 'days' ? 'Každých (dní)' : intervalType === 'km' ? 'Po (km)' : intervalType === 'reservations' ? 'Po (rezervacích)' : 'Den v měsíci'}</label><input type="number" min="1" value={intervalValue} onChange={e => setIntervalValue(e.target.value)} placeholder={interval?.placeholder} className="w-full rounded-btn text-sm outline-none" style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }} /></div>
-        <div><label className="block text-xs font-bold mb-1" style={{ color: '#1a2e22' }}>Start od</label><input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full rounded-btn text-sm outline-none" style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }} /></div>
-      </div>
-      <div className="mb-3">
-        <label className="block text-xs font-bold mb-1" style={{ color: '#1a2e22' }}>Preferované dny (servis se naplánuje na nejbližší volný)</label>
-        <div className="flex gap-1">
-          {WEEKDAYS.map((d, i) => <button key={i} onClick={() => toggleDay(i)} className="rounded text-xs font-bold cursor-pointer w-9 h-[30px] max-lg:h-10" style={{ border: 'none', background: preferredDays.has(i) ? '#1a8a18' : '#f1faf7', color: preferredDays.has(i) ? '#fff' : '#1a2e22' }}>{d}</button>)}
-        </div>
-      </div>
-      <div className="mb-4"><label className="block text-xs font-bold mb-1" style={{ color: '#1a2e22' }}>Popis</label><input value={desc} onChange={e => setDesc(e.target.value)} placeholder="Typ servisu / kontroly…" className="w-full rounded-btn text-sm outline-none" style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }} /></div>
       <div className="flex gap-2 justify-end">
         <Button onClick={onBack}>Zpět</Button>
-        <Button green onClick={submit} disabled={busy || selectedIds.size === 0 || !intervalValue}>{busy ? 'Ukládám…' : `Vytvořit plán (${selectedIds.size} motorek)`}</Button>
+        <Button green onClick={submit} disabled={busy || !ready}>{busy ? 'Ukládám…' : `Vytvořit plán (${selectedIds.size} motorek)`}</Button>
       </div>
     </div>
   )

@@ -441,7 +441,7 @@ export default function ReceivedInvoicesTab() {
   )
 }
 
-/* AIDetail and CheckboxFilterGroup extracted to ./ReceivedInvoicesHelpers.jsx */
+/* AIDetail and CheckboxFilterGroup jsou v ./receivedInvoicesConstants.jsx */
 
 // Scan dokladu (private bucket → signed URL) + překlad položek/dodavatele.
 async function resolveScanUrl(meta) {

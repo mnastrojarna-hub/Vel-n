@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import SearchInput from '../components/ui/SearchInput'
 import StatusBadge from '../components/ui/StatusBadge'
+import { DUE_STATE, dueText } from '../lib/serviceBook'
 
 // Mobilní (≤ 1023 px) rozvržení seznamu Flotily: hledání + skládací panel filtrů
 // a karty motorek místo 12sloupcové tabulky. Desktop tyto komponenty nepoužívá.
@@ -130,7 +131,18 @@ function Info({ label, children }) {
   )
 }
 
-export function FleetMobileCards({ motos, selected, setSelected, missingAssetDocs, catLabels, onOpen, onAction }) {
+/** Nejbližší servis motorky podle km: „za 1 200 km“ + úkon (řádek get_service_due). */
+export function NextService({ due }) {
+  if (!due) return <span style={{ color: '#9ca3af' }}>—</span>
+  return (
+    <span style={{ color: DUE_STATE[due.state]?.color }}>
+      <span className="font-bold whitespace-nowrap">{dueText(due, due.tracking_unit === 'mh' ? 'MH' : 'km')}</span>
+      <span className="block text-xs" style={{ color: '#6b7280' }}>{due.label}</span>
+    </span>
+  )
+}
+
+export function FleetMobileCards({ motos, nextService = {}, selected, setSelected, missingAssetDocs, catLabels, onOpen, onAction }) {
   const allOn = motos.length > 0 && motos.every(m => selected.has(m.id))
   const toggleAll = on => {
     const next = new Map(selected)
@@ -184,9 +196,9 @@ export function FleetMobileCards({ motos, selected, setSelected, missingAssetDoc
               <div className="grid grid-cols-2" style={{ gap: '8px 12px', marginTop: 10 }}>
                 <Info label="Pobočka">{m.branches?.name || '—'}</Info>
                 <Info label="Cena/den">{priceLabel(m)}</Info>
-                <Info label="Km">{m.mileage?.toLocaleString('cs-CZ') || '—'}</Info>
+                <Info label="Km">{m.mileage != null ? `${m.mileage.toLocaleString('cs-CZ')}${m.tracking_unit === 'mh' ? ' MH' : ''}` : '—'}</Info>
                 <Info label="Pořízeno">{m.acquired_at ? new Date(m.acquired_at).toLocaleDateString('cs-CZ') : '—'}</Info>
-                <Info label="Další servis">{m.next_service_date || '—'}</Info>
+                <Info label="Další servis"><NextService due={nextService[m.id]} /></Info>
                 <button type="button" onClick={e => { e.stopPropagation(); onAction(m) }}
                   className="rounded-btn text-sm font-extrabold uppercase cursor-pointer w-full self-end"
                   style={{ minHeight: 40, background: '#dbeafe', color: '#2563eb', border: 'none' }}>

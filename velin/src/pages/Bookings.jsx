@@ -23,7 +23,6 @@ import { CheckboxFilterGroup, FilterSelect } from './booking/BookingsFilters'
 import { CANCEL_REASONS, PAYMENT_STATUS_FILTER_OPTIONS } from './booking/bookingConstants'
 import { cancelBookingFromVelin, paidForRefund } from './booking/bookingMessageHelpers'
 import BookingsToolbarPhone from './booking/BookingsToolbarPhone'
-import { autoCancelStale, autoActivateReserved, autoFixPendingPaid, autoGenerateKF } from './booking/bookingsAutoFix'
 import { branchOrFilter } from '../lib/bookingBranch'
 import { applyKindFilter } from '../lib/bookingKind'
 // Výpůjčky z předplatného: štítek + filtr „Jen předplatné“ (bez SQL nic)
@@ -31,11 +30,8 @@ import { attachSubscriptionLabels, applySubFilter, useKindOptions } from './subs
 import { probeSubscriptions } from './subscriptions/subscriptionProbe'
 // Nevyřízené vratky všech způsobů platby (RPC admin_open_refunds; bez SQL přehled beze změny) — K4 §3
 import { useOpenRefunds, withRefundInfo, refreshOpenRefunds } from './booking/refundBadgeStore'
+import { localIso } from '../lib/localDate'
 
-function localIso(d) {
-  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
 
 const PER_PAGE = 25
 const VIEWS = ['Seznam', 'Kalendář', 'Odjezdy a návraty']
@@ -106,13 +102,6 @@ export default function Bookings() {
   useEffect(() => {
     supabase.from('branches').select('id, name').order('name').then(({ data }) => setBranches(data || []))
     supabase.from('motorcycles').select('id, model').eq('status', 'active').order('model').then(({ data }) => setMotos(data || []))
-  }, [])
-
-  useEffect(() => {
-    autoCancelStale()
-    autoActivateReserved()
-    autoFixPendingPaid()
-    autoGenerateKF()
   }, [])
 
   // Realtime: seznam rezervací se dosud načítal jen při změně stránky/filtru/pohledu.
@@ -300,7 +289,7 @@ export default function Bookings() {
     <>
       <CheckboxFilterGroup label="Stav" values={filters.statuses}
         onChange={v => { setPage(1); setFilters(f => ({ ...f, statuses: v })) }}
-        options={[{ value: 'pending', label: 'Čekající' }, { value: 'upcoming', label: 'Nadcházející' }, { value: 'active', label: 'Aktivní' }, { value: 'completed', label: 'Dokončeno' }, { value: 'cancelled', label: 'Zrušeno' }]} />
+        options={[{ value: 'pending', label: 'Čeká na platbu' }, { value: 'upcoming', label: 'Nadcházející' }, { value: 'active', label: 'Aktivní' }, { value: 'completed', label: 'Dokončeno' }, { value: 'cancelled', label: 'Zrušeno' }]} />
       <CheckboxFilterGroup label="Platba" values={filters.paymentStatuses}
         onChange={v => { setPage(1); setFilters(f => ({ ...f, paymentStatuses: v })) }}
         options={PAYMENT_STATUS_FILTER_OPTIONS} />

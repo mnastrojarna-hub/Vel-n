@@ -8,12 +8,14 @@ import { kioskReleaseGate, LATE_PICKUP_KIOSK_CHIP, fmtPragueDateTime, isLegacyNo
 import { pickDoorCode } from '../../lib/branchGate'
 import { isGearBooking, bookingBranchType } from '../../lib/bookingKind'
 import CryptoPaymentLine from './CryptoPaymentLine'
+import { STATUS_COLORS as SOS_STATUS } from '../SOSConstants'
 import { subTotalNote, freeInSub, useSubPlanName } from '../subscriptions/SubPriceExplain'
 
 export function SOSSection({ booking, sosIncidents, navigate }) {
   if (!booking.sos_replacement && !booking.ended_by_sos && sosIncidents.length === 0) return null
   const SOS_TYPE_LABELS = { theft: 'Krádež', accident_minor: 'Lehká nehoda', accident_major: 'Těžká nehoda', breakdown_minor: 'Lehká porucha', breakdown_major: 'Těžká porucha', defect_question: 'Dotaz na závadu', location_share: 'Sdílení polohy', other: 'Jiné' }
-  const SOS_STATUS_LABELS = { reported: 'Nahlášeno', acknowledged: 'Přijato', in_progress: 'Řeší se', resolved: 'Vyřešeno', closed: 'Uzavřeno' }
+  // stejná slova jako panel SOS (SOSConstants) — dřív tu byla vlastní („Nahlášeno / Přijato“ × „Nový / Potvrzeno“)
+  const SOS_STATUS_LABELS = Object.fromEntries(Object.entries(SOS_STATUS).map(([k, v]) => [k, v.label]))
   // Pozor: klíč musí být `background` (dřív `bg` → React ho ignoroval a pilulka byla bílý text bez pozadí).
   // Odstíny ztmavené tak, aby bílý text drobného písma byl čitelný (kontrast ≥ 4.5:1); neznámá závažnost = neutrální šedá s tmavým textem.
   const SOS_SEVERITY_COLORS = { critical: { background: '#dc2626', color: '#fff' }, high: { background: '#c2410c', color: '#fff' }, medium: { background: '#b45309', color: '#fff' }, low: { background: '#6b7280', color: '#fff' } }

@@ -174,7 +174,10 @@ export async function execWriteOps(name: string, input: R, sb: SB, dryRun: boole
       const { data: po, error } = await sb.from('purchase_orders').insert({ supplier_id, notes, status: 'draft', created_at: new Date().toISOString() }).select().single()
       if (error) return { error: error.message }
       if (items && Array.isArray(items)) {
-        for (const item of items) await sb.from('purchase_order_items').insert({ order_id: po.id, ...item })
+        for (const it of items) {
+          const { error: itemErr } = await sb.from('purchase_order_items').insert({ order_id: po.id, inventory_id: it.inventory_id || it.item_id, quantity: it.quantity, unit_price: it.unit_price ?? 0 })
+          if (itemErr) return { error: `Objednávka založena bez položky: ${itemErr.message}`, order_id: po.id }
+        }
       }
       return { status: 'executed', summary, order_id: po.id }
     }

@@ -7,10 +7,10 @@ import { useDebugMode } from '../hooks/useDebugMode'
 import { useIsMobile } from '../hooks/useIsMobile'
 import ErrorBoundary from '../components/ErrorBoundary'
 import { classifyEntry, isTestInvoice, isVoidInvoice, summarizeInvoices, sumInvoiceRevenue } from '../lib/revenueUtils'
-import FinanceOverview from './FinanceOverview'
 import FinancePrehledTab from './FinancePrehledTab'
 import BankBadge from './accounting/bank/BankBadge'
 import CryptoBadge from './accounting/crypto/CryptoBadge'
+import { localIso, monthStartIso, monthEndIso } from '../lib/localDate'
 
 // Lazy-load accounting tabs to isolate crashes
 const InvoicesTab = lazy(() => import('./accounting/InvoicesTab'))
@@ -24,7 +24,6 @@ const ShortTermAssetsTab = lazy(() => import('./accounting/ShortTermAssetsTab'))
 const LongTermAssetsTab = lazy(() => import('./accounting/LongTermAssetsTab'))
 const LiabilitiesTab = lazy(() => import('./accounting/LiabilitiesTab'))
 const SuppliersTab = lazy(() => import('./accounting/SuppliersTab'))
-const AutoOrdersTab = lazy(() => import('./accounting/AutoOrdersTab'))
 const InventoryTab = lazy(() => import('./Inventory'))
 const PaymentsTab = lazy(() => import('./accounting/PaymentsTab'))
 const DeliveryNotesTab = lazy(() => import('./accounting/DeliveryNotesTab'))
@@ -152,7 +151,7 @@ export default function Finance() {
 
   async function loadSummary() {
     const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10)
+    const start = monthStartIso(now.getFullYear(), now.getMonth())
     const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
     // Výdaje bereme z účetních záznamů, ale tržby (příjmy) NE — accounting_entries
     // se příjmy plní nespolehlivě (trigger bug), proto se měsíční tržby počítají
@@ -216,7 +215,8 @@ export default function Finance() {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
       months.push({
         key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
-        start: d.toISOString().slice(0, 10),
+        start: localIso(d),
+        end: monthEndIso(d.getFullYear(), d.getMonth()),
         label: d.toLocaleDateString('cs-CZ', { month: 'short' }),
       })
     }
@@ -235,8 +235,7 @@ export default function Finance() {
     const allInv = invRes.data || []
     const invMonth = (i) => (i.issue_date || i.created_at || '').slice(0, 7)
     const chart = months.map(m => {
-      const mEnd = new Date(new Date(m.start).getFullYear(), new Date(m.start).getMonth() + 1, 0).toISOString().slice(0, 10)
-      const exp = accData.filter(d => d.date >= m.start && d.date <= mEnd && classifyEntry(d) === 'expense')
+      const exp = accData.filter(d => d.date >= m.start && d.date <= m.end && classifyEntry(d) === 'expense')
         .reduce((s, d) => s + Math.abs(d.amount || 0), 0)
       const rev = sumInvoiceRevenue(allInv.filter(i => invMonth(i) === m.key))
       return { label: m.label, revenue: rev, expense: exp }

@@ -5,7 +5,7 @@ import { purgeWebCache } from '../lib/webCache'
 import { debugAction } from '../lib/debugLog'
 import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
-import { seasonDaysBetween, SEASON_MONTHS, ServiceScheduleCard, SOSIncidentsCard } from './FleetDetailServiceCard'
+import { ServiceScheduleCard, SOSIncidentsCard } from './FleetDetailServiceCard'
 import { PhotoGallery } from './FleetDetailPhotos'
 import RichTextEditor from '../components/ui/RichTextEditor'
 import { confirmTrailerBranchMove } from './BranchHelpers'
@@ -59,11 +59,8 @@ const SHORT_DESC_FIELDS = [
   { key: 'color', label: 'Barva' },
 ]
 
-function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onMotoReload }) {
+function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onMotoReload, onOpenService }) {
   const navigate = useNavigate()
-  const [schedules, setSchedules] = useState([])
-  const [motoBookings, setMotoBookings] = useState([])
-  const [avgKm, setAvgKm] = useState(null)
   const [kmStats, setKmStats] = useState(null) // z analytics_moto_km (na půjčovní/kalendářní den)
   const [correcting, setCorrecting] = useState(false)
   const [branches, setBranches] = useState([])
@@ -81,39 +78,9 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
   const unitLabel = unit === 'mh' ? 'MH' : 'km'
 
   useEffect(() => {
-    supabase.from('maintenance_schedules').select('*').eq('moto_id', moto.id).eq('active', true)
-      .then(({ data }) => setSchedules(data || []))
-    supabase.from('bookings').select('moto_id, start_date, end_date')
-      .eq('moto_id', moto.id).in('status', ['pending', 'reserved', 'active'])
-      .gte('end_date', new Date().toISOString().slice(0, 10))
-      .then(({ data }) => setMotoBookings(data || []))
     supabase.from('sos_incidents').select('id, type, status, severity, created_at, description, booking_id')
       .eq('moto_id', moto.id).order('created_at', { ascending: false }).limit(10)
       .then(({ data }) => setSosIncidents(data || []))
-    supabase.from('maintenance_log').select('km_at_service, created_at').eq('moto_id', moto.id).order('created_at', { ascending: true })
-      .then(({ data }) => {
-        if (data?.length >= 2) {
-          const validEntries = data.filter(d => d.km_at_service != null && d.km_at_service > 0)
-          if (validEntries.length >= 2) {
-            const diff = validEntries[validEntries.length - 1].km_at_service - validEntries[0].km_at_service
-            const sDays = seasonDaysBetween(new Date(validEntries[0].created_at), new Date(validEntries[validEntries.length - 1].created_at))
-            if (sDays > 0 && diff > 0) { setAvgKm(Math.round((diff / sDays) * 30)); return }
-          }
-        }
-        // Fallback: (current - purchase) / season months since purchase
-        const currentVal = Number(moto.mileage) || 0
-        const purchaseVal = Number(moto.purchase_mileage) || 0
-        const driven = currentVal - purchaseVal
-        if (driven > 0 && moto.acquired_at) {
-          const acqDate = new Date(moto.acquired_at)
-          const sDays = seasonDaysBetween(acqDate, new Date())
-          if (sDays > 0) { setAvgKm(Math.round((driven / sDays) * 30)); return }
-        }
-        if (driven > 0 && moto.year) {
-          const seasonMonths = Math.max(1, (new Date().getFullYear() - moto.year) * SEASON_MONTHS)
-          setAvgKm(Math.round(driven / seasonMonths))
-        }
-      })
     supabase.from('branches').select('id, name, type').order('name').then(({ data }) => setBranches(data || []))
     // Přesné km průměry (na kalendářní i půjčovní den) z protokolových čtení.
     supabase.rpc('analytics_moto_km').then(({ data }) => {
@@ -130,15 +97,15 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
     set('purchase_mileage', purchase_mileage)
     onMotoReload && onMotoReload()
   }
-  async function loadManual() {
+  // Adresu návodu do karty motorky (čte ji appka) zapisuje jen po nahrání, nebo když v kartě chybí / nesedí.
+  async function loadManual(uploaded = false) {
     try {
       const { data } = await supabase.storage.from('media').list(`motos/${moto.id}/manual`)
       const file = data?.find(f => f.name !== '.emptyFolderPlaceholder')
       if (file) {
         const url = supabase.storage.from('media').getPublicUrl(`motos/${moto.id}/manual/${file.name}`).data.publicUrl
         setManualUrl(url)
-        // Sync manual_url to DB for app access
-        await supabase.from('motorcycles').update({ manual_url: url }).eq('id', moto.id)
+        if (uploaded || moto.manual_url !== url) await supabase.from('motorcycles').update({ manual_url: url }).eq('id', moto.id)
       }
     } catch {}
   }
@@ -150,7 +117,7 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
     const { data: old } = await supabase.storage.from('media').list(`motos/${moto.id}/manual`)
     if (old?.length) await supabase.storage.from('media').remove(old.map(f => `motos/${moto.id}/manual/${f.name}`))
     await supabase.storage.from('media').upload(`motos/${moto.id}/manual/${file.name}`, file)
-    await loadManual()
+    await loadManual(true)
     setUploadingManual(false)
   }
 
@@ -485,7 +452,7 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
           <Button onClick={onDelete} style={{ color: '#dc2626' }}>Smazat</Button>
         </div>
       </Card>
-      <ServiceScheduleCard moto={moto} schedules={schedules} avgKm={avgKm} kmStats={kmStats} unitLabel={unitLabel} unit={unit} motoBookings={motoBookings} />
+      <ServiceScheduleCard moto={moto} kmStats={kmStats} unitLabel={unitLabel} onOpenService={onOpenService} />
       <SOSIncidentsCard sosIncidents={sosIncidents} motoId={moto.id} />
       {odoModal}
       {correcting && <MileageCorrectionModal moto={moto} onClose={() => setCorrecting(false)} onDone={handleMileageCorrected} />}

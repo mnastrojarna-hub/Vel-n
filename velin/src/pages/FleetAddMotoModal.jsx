@@ -39,9 +39,7 @@ export default function AddMotoModal({ branches, onClose, onSaved }) {
     model: '', spz: '', vin: '', category: '', branch_id: '',
     acquired_at: '', mileage: 0, status: 'active',
     brand: '', purchase_price: '', sort_order: '',
-    oil_interval_km: 10000, oil_interval_days: 365,
-    tire_interval_km: 25000, full_service_interval_km: 20000,
-    full_service_interval_days: 730, stk_valid_until: '',
+    oil_interval_km: 10000, tire_interval_km: 25000, full_service_interval_km: 20000, stk_valid_until: '',
     images: [],
   })
   const [saving, setSaving] = useState(false)
@@ -66,10 +64,8 @@ export default function AddMotoModal({ branches, onClose, onSaved }) {
       }
       const mileageVal = toInt(form.mileage, 0)
       const oilKm = toInt(form.oil_interval_km, 10000)
-      const oilDays = toInt(form.oil_interval_days, 365)
       const tireKm = toInt(form.tire_interval_km, 25000)
       const fullKm = toInt(form.full_service_interval_km, 20000)
-      const fullDays = toInt(form.full_service_interval_days, 730)
       const images = (form.images || []).filter(Boolean)
       const motoData = {
         id: motoId,
@@ -89,8 +85,8 @@ export default function AddMotoModal({ branches, onClose, onSaved }) {
           const n = Number(s)
           return Number.isFinite(n) ? Math.round(n) : null
         })(),
-        oil_interval_km: oilKm, oil_interval_days: oilDays, tire_interval_km: tireKm,
-        full_service_interval_km: fullKm, full_service_interval_days: fullDays,
+        oil_interval_km: oilKm, tire_interval_km: tireKm,
+        full_service_interval_km: fullKm,
         image_url: images[0] || null,
         images,
       }
@@ -155,10 +151,8 @@ export default function AddMotoModal({ branches, onClose, onSaved }) {
       <h4 className="text-sm font-extrabold uppercase tracking-widest mt-5 mb-3" style={{ color: '#1a2e22' }}>Servisní intervaly</h4>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <FormField label="Olej — interval (km)" value={form.oil_interval_km} onChange={v => set('oil_interval_km', v)} type="number" />
-        <FormField label="Olej — interval (dní)" value={form.oil_interval_days} onChange={v => set('oil_interval_days', v)} type="number" />
         <FormField label="Pneumatiky — interval (km)" value={form.tire_interval_km} onChange={v => set('tire_interval_km', v)} type="number" />
         <FormField label="Kompletní servis (km)" value={form.full_service_interval_km} onChange={v => set('full_service_interval_km', v)} type="number" />
-        <FormField label="Kompletní servis (dní)" value={form.full_service_interval_days} onChange={v => set('full_service_interval_days', v)} type="number" />
         <FormField label="STK platné do" value={form.stk_valid_until} onChange={v => set('stk_valid_until', v)} type="date" />
       </div>
 

@@ -1,36 +1,20 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import AiNotificationBell from './ai/AiNotificationBell'
+import { fetchServiceDueCount } from '../lib/serviceDue'
+import { VELIN_SECTIONS, sectionForPath } from '../lib/velinSections'
 import { subscribeRatingAlerts } from '../lib/ratingAlerts'
 import { subscribeOpenRefunds, urgentBookingCount, anyOverdue, urgentSubscriptionRefundCount, anySubscriptionRefundOverdue } from '../pages/booking/refundBadgeStore'
 
 
-const ROUTE_LABELS = {
-  '/': 'Velín',
-  '/flotila': 'Flotila',
-  '/flotila/obleceni': 'Půjčení oblečení',
-  '/rezervace': 'Rezervace',
-  '/zakaznici': 'Zákazníci',
-  '/finance': 'Finance',
-  '/dokumenty': 'Dokumenty',
-  '/sklady': 'Sklady',
-  '/logistika': 'Logistika zboží',
-  '/servis': 'Servis',
-  '/zpravy': 'Zprávy',
-  '/cms': 'Texty webu',
-  '/analyza': 'Analýza',
-  '/e-shop': 'E-shop',
-  '/marketing': 'Marketing',
-  '/statni-sprava': 'Státní správa',
-  '/ai-copilot': 'AI Copilot',
-  '/orchestrator': 'AI Ředitel',
-  '/sos': 'SOS Panel',
-  '/pobocky': 'Pobočky',
-  '/trasy': 'Trasy',
-  '/slevove-kody': 'Slevové kódy',
-  '/zamestnanci': 'Zaměstnanci',
-  '/uzivatele': 'Uživatelé Velína',
+// Nadpis stránky = název sekce z menu (lib/velinSections) — dřív tu byl vlastní seznam, ve kterém chybělo
+// Předplatné a všechny detaily (rezervace, zákazník, motorka…), takže v nadpisu stálo „Velín“.
+const EXTRA_LABELS = { '/flotila/obleceni': 'Půjčení oblečení', '/sklady': 'Sklady' }
+function routeLabel(pathname) {
+  if (EXTRA_LABELS[pathname]) return EXTRA_LABELS[pathname]
+  if (pathname.startsWith('/servis/motorka/')) return 'Servisní knížka'
+  const id = sectionForPath(pathname)
+  return VELIN_SECTIONS.find(sec => sec.id === id)?.label || 'Velín'
 }
 
 export default function Topbar() {
@@ -74,26 +58,28 @@ export default function Topbar() {
   async function loadNotifications() {
     try {
       const [msgRes, sosRes, invRes, stkRes, kioskRes, svcRes] = await Promise.all([
-        supabase.from('messages').select('id', { count: 'exact', head: true }).is('read_at', null),
-        supabase.from('sos_incidents').select('id', { count: 'exact', head: true }).in('status', ['reported', 'acknowledged']),
+        // Stejná pravidla jako odznaky v menu (Sidebar) a Dashboard: zprávy jen od zákazníků, SOS včetně řešených.
+        supabase.from('messages').select('id', { count: 'exact', head: true }).eq('direction', 'customer').is('read_at', null),
+        supabase.from('sos_incidents').select('id', { count: 'exact', head: true }).in('status', ['reported', 'acknowledged', 'in_progress']),
         supabase.from('inventory').select('id, stock, min_stock'),
-        supabase.from('motorcycles').select('id, stk_valid_until'),
+        supabase.from('motorcycles').select('id, stk_valid_until, license_required'),
         supabase.from('kiosk_alerts').select('id', { count: 'exact', head: true }).is('acknowledged_at', null),
-        supabase.rpc('get_service_due_count'),
+        fetchServiceDueCount().catch(() => null),
       ])
       // „Nízké zásoby" jen když je nastavené smysluplné minimum (> 0). Položka
       // s minimem 0 (např. nevedená velikost) se nikdy nehlásí jako nízká.
       const lowStock = (invRes.data || []).filter(i => (i.min_stock || 0) > 0 && i.stock <= i.min_stock).length
       const in30days = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-      const stkSoon = (stkRes.data || []).filter(m => m.stk_valid_until && m.stk_valid_until <= in30days).length
-      setNotifs({ messages: msgRes.count || 0, sos: sosRes.count || 0, lowStock, stkSoon, kiosk: kioskRes.count || 0, service: svcRes.data?.motos_overdue || 0 })
+      // bez motorek, které STK nemají (dětské / bez ŘP) — stejně jako záložka Servis → STK
+      const stkSoon = (stkRes.data || []).filter(m => m.license_required !== 'N' && m.stk_valid_until && m.stk_valid_until <= in30days).length
+      setNotifs({ messages: msgRes.count || 0, sos: sosRes.count || 0, lowStock, stkSoon, kiosk: kioskRes.count || 0, service: svcRes?.motos_overdue || 0 })
     } catch {
       setNotifs({ messages: 0, sos: 0, lowStock: 0, stkSoon: 0, kiosk: 0, service: 0 })
     }
   }
 
   const totalNotifs = notifs.messages + notifs.sos + notifs.lowStock + notifs.stkSoon + notifs.kiosk + notifs.service + lowRatings + refunds.count + refunds.sub
-  const label = ROUTE_LABELS[location.pathname] || (location.pathname.startsWith('/servis/motorka/') ? 'Servisní knížka' : 'Velín')
+  const label = routeLabel(location.pathname)
 
   const notifItems = [
     notifs.kiosk > 0 && { icon: '🚨', text: `${notifs.kiosk}× dveře otevřeny bez kódu (samoobsluha)`, path: '/', color: '#dc2626' },
@@ -104,7 +90,7 @@ export default function Topbar() {
     lowRatings > 0 && { icon: '⭐', text: `${lowRatings}× nízké hodnocení jízdy (1–3 ★) k vyřízení`, path: '/zpravy?channel=ratings', color: '#dc2626' },
     notifs.lowStock > 0 && { icon: '📦', text: `${notifs.lowStock} pod minimem`, path: '/logistika?tab=stock', color: '#b45309' },
     notifs.stkSoon > 0 && { icon: '🔧', text: `${notifs.stkSoon} STK brzy vyprší`, path: '/servis?tab=stk', color: '#b45309' },
-    notifs.service > 0 && { icon: '🛠', text: `${notifs.service} motorek má servis po termínu`, path: '/servis?tab=planovane', color: '#dc2626' },
+    notifs.service > 0 && { icon: '🛠', text: `${notifs.service} motorek má servis po termínu`, path: '/servis', color: '#dc2626' },
   ].filter(Boolean)
 
   return (
@@ -137,9 +123,6 @@ export default function Topbar() {
         >
           {time.toLocaleTimeString('cs-CZ')}
         </div>
-
-        {/* AI Agent notifications */}
-        <AiNotificationBell />
 
         {/* System notification bell */}
         <div className="relative" ref={dropdownRef}>

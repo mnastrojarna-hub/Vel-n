@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { fetchServiceDueCount } from '../lib/serviceDue'
 import { visibleSections } from '../lib/velinSections'
 import { subscribeRatingAlerts } from '../lib/ratingAlerts'
 import { subscribeBankBadge } from '../pages/accounting/bank/bankBadgeStore'
@@ -85,9 +86,9 @@ export default function Sidebar({ admin, onSignOut }) {
         supabase.from('sos_incidents').select('id', { count: 'exact', head: true }).in('status', ['reported', 'acknowledged', 'in_progress']),
         supabase.from('gear_shortages').select('id', { count: 'exact', head: true }).eq('status', 'open'),
         supabase.from('kiosk_alerts').select('id', { count: 'exact', head: true }).is('acknowledged_at', null),
-        supabase.rpc('get_service_due_count'),   // servisní intervaly po termínu (bez naplánovaného záznamu)
+        fetchServiceDueCount().catch(() => null),   // servis po termínu podle km (bez naplánovaného záznamu)
       ])
-      setBadges({ messages: msgRes.count || 0, sos: sosRes.count || 0, gear: gearRes.count || 0, kiosk: kioskRes.count || 0, service: svcRes.data?.motos_overdue || 0 })   // = počet motorek (stejně jako Topbar)
+      setBadges({ messages: msgRes.count || 0, sos: sosRes.count || 0, gear: gearRes.count || 0, kiosk: kioskRes.count || 0, service: svcRes?.motos_overdue || 0 })   // = počet motorek (stejně jako Topbar)
     } catch {
       setBadges({ messages: 0, sos: 0, gear: 0, kiosk: 0, service: 0 })
     }

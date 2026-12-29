@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { addLogListener, getLogBuffer, clearLogBuffer, exportLogText } from '../lib/debugLog'
 import { useIsMobile } from '../hooks/useIsMobile'
+import { useDebugMode, setLocalDebugMode } from '../hooks/useDebugMode'
 
 export default function DebugPanel() {
   const [open, setOpen] = useState(false)
@@ -9,6 +10,7 @@ export default function DebugPanel() {
   const [copied, setCopied] = useState(false)
   const logRef = useRef(null)
   const isMobile = useIsMobile()
+  const diag = useDebugMode()   // žluté bloky „DIAGNOSTIKA“ na stránkách
 
   useEffect(() => {
     return addLogListener(setLogs)
@@ -63,7 +65,7 @@ export default function DebugPanel() {
       {/* Header */}
       <div className="flex items-center gap-2 px-3 py-2" style={{ borderBottom: '1px solid #1a3a28' }}>
         <span style={{ color: '#74FB71', fontSize: 13, fontWeight: 800 }}>DEBUG LOG</span>
-        <span style={{ color: '#1a2e22', fontSize: 13 }}>{logs.length} zazn.</span>
+        <span style={{ color: '#1a2e22', fontSize: 13 }}>{logs.length} zázn.</span>
 
         {/* Filters */}
         {['all', 'error', 'success', 'info'].map(f => (
@@ -82,17 +84,25 @@ export default function DebugPanel() {
               color: filter === f ? '#fff' : '#1a2e22',
             }}
           >
-            {f === 'all' ? `Vse (${logs.length})` : f === 'error' ? `Err (${logs.filter(l => l.status === 'error').length})` : f === 'success' ? `OK (${logs.filter(l => l.status === 'success').length})` : `Info (${logs.filter(l => l.status === 'info').length})`}
+            {f === 'all' ? `Vše (${logs.length})` : f === 'error' ? `Err (${logs.filter(l => l.status === 'error').length})` : f === 'success' ? `OK (${logs.filter(l => l.status === 'success').length})` : `Info (${logs.filter(l => l.status === 'info').length})`}
           </button>
         ))}
 
         <div className="ml-auto flex gap-2">
           <button
+            onClick={() => setLocalDebugMode(!diag)}
+            className="cursor-pointer"
+            title="Žluté bloky DIAGNOSTIKA na stránkách — jen v tomto prohlížeči"
+            style={{ padding: '3px 10px', fontSize: 13, fontWeight: 800, background: diag ? '#b45309' : '#1a2e22', color: '#fff', border: 'none', borderRadius: 4 }}
+          >
+            {diag ? 'Žluté bloky: vypnout' : 'Žluté bloky: zapnout'}
+          </button>
+          <button
             onClick={handleCopy}
             className="cursor-pointer"
             style={{ padding: '3px 10px', fontSize: 13, fontWeight: 800, background: copied ? '#1a8a18' : '#2563eb', color: '#fff', border: 'none', borderRadius: 4 }}
           >
-            {copied ? 'Zkopirovano!' : 'Kopirovat log'}
+            {copied ? 'Zkopírováno!' : 'Kopírovat log'}
           </button>
           <button
             onClick={() => clearLogBuffer()}
@@ -106,7 +116,7 @@ export default function DebugPanel() {
             className="cursor-pointer"
             style={{ padding: '3px 10px', fontSize: 13, fontWeight: 800, background: '#dc2626', color: '#fff', border: 'none', borderRadius: 4 }}
           >
-            Zavrit
+            Zavřít
           </button>
         </div>
       </div>

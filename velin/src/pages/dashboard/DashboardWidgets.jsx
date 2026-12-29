@@ -1,18 +1,9 @@
 import Card from '../../components/ui/Card'
 import Badge from '../../components/ui/Badge'
 import MiniChart from '../../components/ui/MiniChart'
-import { getDisplayStatus } from '../../components/ui/StatusBadge'
+import { getDisplayStatus, STATUS_MAP } from '../../components/ui/StatusBadge'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { describeHistoryEntry } from '../booking/bookingConstants'
-
-export const STATUS_MAP = {
-  active: { label: 'Aktivní', color: '#1a8a18', bg: '#dcfce7' },
-  upcoming: { label: 'Nadcházející', color: '#7c3aed', bg: '#ede9fe' },
-  pending: { label: 'Čekající', color: '#92400e', bg: '#fef3c7' },
-  reserved: { label: 'Nadcházející', color: '#7c3aed', bg: '#ede9fe' },
-  completed: { label: 'Dokončena', color: '#3b82f6', bg: '#dbeafe' },
-  cancelled: { label: 'Zrušeno', color: '#dc2626', bg: '#fee2e2' },
-}
 
 const INVOICE_TYPE_LABELS = {
   advance: 'ZF', proforma: 'ZF', payment_receipt: 'DP', final: 'KF',
@@ -184,7 +175,7 @@ export function ServiceCard({ logs, inServiceCount, nav }) {
 
 export function StkCard({ stkExpiring, nav }) {
   return (
-    <WidgetCard icon="🏛️" title="Blížící se STK" onOpen={() => nav('/servis')}>
+    <WidgetCard icon="🏛️" title="Blížící se STK" onOpen={() => nav('/servis?tab=stk')}>
       {stkExpiring.length > 0 ? stkExpiring.slice(0, 4).map(m => {
         const days = Math.ceil((new Date(m.stk_valid_until) - new Date()) / 86400000)
         return (

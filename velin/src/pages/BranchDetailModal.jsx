@@ -9,6 +9,7 @@ import { TabAccessories } from './BranchAccessories'
 import { TabDoorCodes } from './BranchDoorCodes'
 import { TabSelfService } from './BranchSelfService'
 import { TabClosures } from './BranchClosures'
+import { STATUS_MAP } from '../components/ui/StatusBadge'
 
 function BranchDetailModal({ branch, stats: branchStats, bookings, onClose, onEdit, onRefresh, initialTab = 0 }) {
   const [tab, setTab] = useState(initialTab)   // initialTab: odkaz z Dashboardu/zvonku (poplach samoobsluhy → tab 4)
@@ -33,7 +34,7 @@ function BranchDetailModal({ branch, stats: branchStats, bookings, onClose, onEd
     try {
       const { data } = await supabase
         .from('motorcycles')
-        .select('id, model, spz, status, mileage, image_url, box_number')
+        .select('id, model, spz, status, mileage, tracking_unit, image_url, box_number')
         .eq('branch_id', branch.id)
         .order('box_number', { ascending: true, nullsFirst: false })
       setMotos(data || [])
@@ -123,13 +124,9 @@ function BranchDetailModal({ branch, stats: branchStats, bookings, onClose, onEd
     }
   }
 
-  const MOTO_STATUS = {
-    active: { label: 'Dostupná', bg: '#dcfce7', color: '#1a8a18' },
-    rented: { label: 'Pronajatá', bg: '#dbeafe', color: '#2563eb' },
-    maintenance: { label: 'V servisu', bg: '#fef3c7', color: '#b45309' },
-    unavailable: { label: 'Nedostupná', bg: '#fee2e2', color: '#dc2626' },
-    retired: { label: 'Vyřazena', bg: '#f3f4f6', color: '#1a2e22' },
-  }
+  // Stejné texty a barvy stavu motorky jako ve Flotile (StatusBadge). Dřív tu byla vlastní slova
+  // („Dostupná / Pronajatá / Nedostupná“) — stav „pronajatá“ v databázi není a půjčená motorka svítila jako „Dostupná“.
+  const MOTO_STATUS = { active: STATUS_MAP.active, maintenance: STATUS_MAP.maintenance, unavailable: STATUS_MAP.unavailable, retired: STATUS_MAP.retired }
 
   return (
     <Modal open title={`Pobočka: ${branch.name}`} onClose={onClose} wide stickyHeader>
@@ -434,7 +431,7 @@ function TabMotorcycles({ motos, loading, statusLabels, branch, onRefresh }) {
               <span className="hidden max-sm:block max-sm:order-3 basis-full h-0" aria-hidden />{/* telefon: zalomení za 1. a 2. řádkem */}
               <span className="hidden max-sm:block max-sm:order-6 basis-full h-0" aria-hidden />
               <span className="ml-auto mr-2 text-sm max-sm:order-7 max-sm:ml-0" style={{ color: '#1a2e22' }}>
-                {m.mileage ? `${m.mileage.toLocaleString('cs-CZ')} km` : ''}
+                {m.mileage ? `${m.mileage.toLocaleString('cs-CZ')} ${m.tracking_unit === 'mh' ? 'MH' : 'km'}` : ''}
               </span>
               <span className="inline-block rounded-btn text-[9px] max-lg:text-[11px] font-extrabold tracking-wide uppercase max-sm:order-8"
                 style={{ padding: '2px 6px', background: st.bg, color: st.color }}>

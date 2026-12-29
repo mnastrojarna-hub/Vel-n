@@ -5,6 +5,7 @@ import Modal from '../ui/Modal'
 import ServiceChecklistPicker from './ServiceChecklistPicker'
 import { SERVICE_TASKS } from './serviceCatalog'
 import { labelsToItems } from './CustomServiceItems'
+import { confirmServiceStart } from '../../lib/serviceBook'
 
 const inputStyle = { padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }
 
@@ -24,10 +25,13 @@ function AddServiceFromCalendar({ motoId, moto, onClose, onSaved }) {
     try {
       const items = labelsToItems(SERVICE_TASKS.filter(t => checked.has(t.id)).map(t => t.label).concat(customLabels))
       if (!form.description?.trim() && items.length === 0) { setErr('Vyplňte zadání nebo zaškrtněte alespoň jeden úkon'); setSaving(false); return }
+      const from = form.date_from || today
+      if (!(await confirmServiceStart(motoId, from, 'Servis'))) { setSaving(false); return }
       const { error: logErr } = await supabase.from('maintenance_log').insert({
         moto_id: motoId, service_type: form.type, description: form.description?.trim() || null,
-        service_date: form.date_from || today, scheduled_date: form.date_to || form.date_from || today,
-        status: 'pending', items, cost: Number(form.cost) || null,
+        service_date: from, scheduled_date: form.date_to || from,
+        status: from > today || form.type === 'inspection' ? 'pending' : 'in_service',   // od dneška = motorka jde do servisu; jindy = plán (termín se potvrdí v Servisu)
+        items, cost: Number(form.cost) || null,
       })
       if (logErr) throw logErr
       try {

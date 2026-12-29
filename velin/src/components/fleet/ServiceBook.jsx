@@ -6,7 +6,7 @@ import ServicePlanCard from './ServicePlanCard'
 import ServiceBookCard from './ServiceBookCard'
 import ServiceLogCard from '../../pages/service/ServiceLogCard'
 import ServiceLogModal from '../../pages/service/ServiceLogModal'
-import { fetchServiceDue, fetchServiceInvoicesMap, unitLabel, logState, LOG_STATE, fmtDate, fmtKm, audit } from '../../lib/serviceBookData'
+import { fetchServiceDue, fetchBigServiceChecks, fetchServiceInvoicesMap, unitLabel, logState, LOG_STATE, fmtDate, fmtKm, audit } from '../../lib/serviceBookData'
 import { useAdminIdentity } from '../../hooks/useAdminIdentity'
 import { technicianLocked } from '../../pages/service/ServiceFormFields'
 
@@ -20,6 +20,7 @@ export default function ServiceBook({ motoId, logAudit: logAuditProp, headerExtr
   const [logs, setLogs] = useState([])
   const [schedules, setSchedules] = useState([])
   const [due, setDue] = useState([])
+  const [checks, setChecks] = useState([])   // úkony bez km intervalu = kontrola při velkém servisu
   const [invoicesByLog, setInvoicesByLog] = useState({})
   const [partsBySchedule, setPartsBySchedule] = useState({})
   const [inventoryItems, setInventoryItems] = useState([])
@@ -43,8 +44,8 @@ export default function ServiceBook({ motoId, logAudit: logAuditProp, headerExtr
     setLogs(ls)
     setSchedules(schedRes.data || [])
     setInventoryItems(invRes.data || [])
-    const [dueRows, invMap] = await Promise.all([fetchServiceDue(motoId).catch(() => []), fetchServiceInvoicesMap(ls.map(l => l.id))])
-    setDue(dueRows); setInvoicesByLog(invMap)
+    const [dueRows, invMap, checkRows] = await Promise.all([fetchServiceDue(motoId).catch(() => []), fetchServiceInvoicesMap(ls.map(l => l.id)), fetchBigServiceChecks(motoId).catch(() => [])])
+    setDue(dueRows); setInvoicesByLog(invMap); setChecks(checkRows)
     const ids = (schedRes.data || []).map(s => s.id)
     if (ids.length) {
       const { data: parts } = await supabase.from('service_parts').select('*, inventory(name, sku, stock, unit_price)').in('schedule_id', ids)
@@ -72,12 +73,12 @@ export default function ServiceBook({ motoId, logAudit: logAuditProp, headerExtr
 
   async function handleAddSchedule(form) {
     setSaving(true)
-    const intervalDays = Number(form.interval_days) || null, intervalKm = Number(form.interval_km) || null
+    const intervalKm = Number(form.interval_km) || null
     const { error } = await supabase.from('maintenance_schedules').insert({
-      moto_id: motoId, description: form.description, interval_km: intervalKm, interval_days: intervalDays,
-      schedule_type: intervalKm && intervalDays ? 'both' : intervalKm ? 'mileage' : 'time', active: true, source: 'manual',
+      moto_id: motoId, description: form.description, interval_km: intervalKm,
+      schedule_type: 'mileage', active: true, source: 'manual',
       task_key: form.task_key || null, first_service_km: Number(form.first_service_km) || null, first_service_desc: form.first_service_desc || null,
-      // baseline doplní DB trigger: poslední servis s úkonem, jinak dnešní stav / dnes
+      // odkud počítat doplní DB trigger: poslední servis s úkonem, jinak dnešní stav tachometru
     })
     setSaving(false)
     if (error) { alert(error.code === '23505' ? 'Tento úkon už má motorka v plánu.' : `Nepodařilo se vytvořit servisní plán: ${error.message}`); return }
@@ -120,7 +121,7 @@ export default function ServiceBook({ motoId, logAudit: logAuditProp, headerExtr
         </Card>
       )}
 
-      <ServicePlanCard moto={moto} due={due} schedules={schedules} partsBySchedule={partsBySchedule} inventoryItems={inventoryItems} unitLabel={unit}
+      <ServicePlanCard moto={moto} due={due} schedules={schedules} checks={checks} partsBySchedule={partsBySchedule} inventoryItems={inventoryItems} unitLabel={unit}
         onChanged={loadAll} logAudit={logAudit} partsApi={partsApi} onAddSchedule={handleAddSchedule} saving={saving} existingTaskKeys={schedules.map(s => s.task_key).filter(Boolean)} />
 
       <ServiceBookCard logs={logs} unitLabel={unit} invoicesByLog={invoicesByLog} onEdit={(l) => setModal({ entry: l })} canEdit={canEdit} />

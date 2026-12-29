@@ -1,3 +1,4 @@
+import { termSupported } from '../../lib/serviceTerm'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { purgeWebCache } from '../../lib/webCache'
@@ -106,7 +107,9 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
         }
       }
       const { data: future } = await supabase.from('bookings').select('id, start_date, end_date').eq('moto_id', moto.id).eq('status', 'reserved').gte('end_date', serviceStart).order('start_date').limit(5)
-      if (future?.length > 0) {
+      // plán na jindy nic neblokuje — rezervace zkontroluje potvrzení termínu (Servis → V servisu)
+      const planLater = isFuture && !isUrgent && await termSupported()
+      if (!planLater && future?.length > 0) {
         const lines = future.map(b => `  ${new Date(b.start_date).toLocaleDateString('cs-CZ')} – ${new Date(b.end_date).toLocaleDateString('cs-CZ')}`).join('\n')
         window.alert(`Upozornění — budoucí rezervace (${future.length}):\n${lines}\nMotorka musí být ze servisu zpět včas.`)
       }
@@ -129,7 +132,7 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
       if (days > 3 && month >= 3 && month <= 9 && moto.branch_id && isSamoobsluzna) {
         setPendingLogId(logData?.id); setShowReplacement(true); setShowChecklist(false); setBusy(false); return
       }
-      setSuccess('Motorka odeslána do servisu'); refresh()
+      setSuccess(planLater ? 'Servis naplánován. Motorka se dál půjčuje, dokud v Servisu → V servisu nepotvrdíte termín.' : isFuture ? 'Servis naplánován' : 'Motorka odeslána do servisu'); refresh()
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
 

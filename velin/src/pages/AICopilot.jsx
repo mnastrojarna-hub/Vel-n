@@ -5,6 +5,8 @@ import { useDebugMode } from '../hooks/useDebugMode'
 import Button from '../components/ui/Button'
 import AiConfirmDialog from '../components/ai/AiConfirmDialog'
 import AiAgentPanel from '../components/ai/AiAgentPanel'
+import { LiveAgentsList, LiveAgentSettings } from '../components/ai/LiveAgents'
+import { canSeeSection } from '../lib/velinSections'
 import AiAgentConfig from '../components/ai/AiAgentConfig'
 import AiActivityLog from '../components/ai/AiActivityLog'
 import { loadAgentConfig, saveAgentConfig, getEnabledTools, getAgentCorrections, AGENTS } from '../lib/aiAgents'
@@ -24,6 +26,7 @@ const LOW_PHONE_CARD = { height: 'calc(100dvh - 112px)', marginBottom: -20 }
 
 const QUICK_ACTIONS = [
   { cat: '📊 Přehledy', items: ['Kompletní denní přehled', 'Jak jsme na tom vs. minulý měsíc?', 'Týdenní statistiky'] },
+  { cat: '📋 Briefing & priority', items: ['Denní briefing celé firmy', 'Co má dnes prioritu?', 'Zkontroluj zdraví AI agentů'] },
   { cat: '🏍️ Flotila & Servis', items: ['Stav celé flotily', 'Které motorky potřebují servis?', 'STK a pojistky - co expiruje?'] },
   { cat: '🆘 SOS & Zákazníci', items: ['Aktivní SOS incidenty', 'Noví zákazníci tento měsíc', 'Segmentace zákazníků'] },
   { cat: '💰 Finance & Sklady', items: ['Finanční přehled měsíce', 'Stav skladů - co dochází?', 'Nezaplacené faktury'] },
@@ -31,6 +34,11 @@ const QUICK_ACTIONS = [
   { cat: '📚 Nápověda & návody', items: ['Jak funguje rezervační flow na webu?', 'Co všechno umí mobilní aplikace?', 'Jak potvrdím QR platbu rezervace?', 'Jak funguje věrnostní program?', 'Jak řešit SOS incident?'] },
   { cat: '⚡ Akce (write)', items: ['Změň stav motorky XY na maintenance', 'Zablokuj zákazníka xyz', 'Vytvoř promo kód SLEVA20 na 20%'] },
 ]
+
+// Briefing, priority a zdraví agentů (dřív tlačítka v AI Řediteli) fungují i s vypnutým Orchestrátorem.
+// Prázdný seznam = všechny nástroje, ten se nesmí zúžit.
+const BRIEFING_TOOLS = ['generate_daily_briefing', 'get_priority_queue', 'check_agent_health']
+const withBriefingTools = (tools) => (tools.length ? [...new Set([...tools, ...BRIEFING_TOOLS])] : tools)
 
 function renderMarkdown(text) {
   if (!text) return ''
@@ -44,7 +52,10 @@ function renderMarkdown(text) {
   return html
 }
 
-export default function AICopilot() {
+export default function AICopilot({ admin }) {
+  // Nastavení živých agentů smí ten, kdo dřív směl do AI Ředitele (oprávnění `orchestrator`)
+  const canSetLive = canSeeSection(admin, 'orchestrator')
+  const [liveAgent, setLiveAgent] = useState(null)
   const debugMode = useDebugMode()
   const [conversations, setConversations] = useState([])
   const [activeConv, setActiveConv] = useState(null)
@@ -138,7 +149,7 @@ export default function AICopilot() {
         supabase.functions.invoke('ai-copilot', {
           body: {
             message: msg, conversation_id: convId, conversation_history: newMessages,
-            enabled_tools: getEnabledTools(agentConfig),
+            enabled_tools: withBriefingTools(getEnabledTools(agentConfig)),
             agent_corrections: getAgentCorrections(agentConfig),
             agent_prompts: buildAgentPromptsText(enabledIds),
             agent_memory: buildAllAgentMemory(enabledIds),
@@ -230,7 +241,7 @@ export default function AICopilot() {
             {isPhone && (
               <button onClick={() => setMView('chat')} className="shrink-0 rounded-btn text-sm font-bold cursor-pointer" style={{ padding: '0 12px', minHeight: 40, background: '#f1faf7', border: '1px solid #d4e8e0', color: '#0f1a14' }}>‹ Zpět</button>
             )}
-            <Button green onClick={() => { startNew(); setMView('chat') }} style={{ width: '100%', fontSize: 13, padding: '6px 12px', ...(isMobile ? { minHeight: 40, justifyContent: 'center' } : null) }}>+ Nová konverzace</Button>
+            <Button green onClick={() => { startNew(); setLiveAgent(null); setMView('chat') }} style={{ width: '100%', fontSize: 13, padding: '6px 12px', ...(isMobile ? { minHeight: 40, justifyContent: 'center' } : null) }}>+ Nová konverzace</Button>
           </div>
 
           {/* Sidebar tabs */}
@@ -240,7 +251,7 @@ export default function AICopilot() {
               { id: 'agents', icon: '🤖', label: `Agenti (${enabledCount})` },
               { id: 'activity', icon: '📋', label: 'Log' },
             ].map(t => (
-              <button key={t.id} onClick={() => setSidebarTab(t.id)} style={{
+              <button key={t.id} onClick={() => { setSidebarTab(t.id); if (t.id !== 'agents') setLiveAgent(null) }} style={{
                 flex: 1, padding: isMobile ? '10px 2px' : '6px 4px', fontSize: isPhone ? 12 : isMobile ? 11 : 10, fontWeight: sidebarTab === t.id ? 700 : 400,
                 ...(isMobile ? { whiteSpace: 'nowrap', minHeight: 40 } : null),
                 border: 'none', cursor: 'pointer', background: sidebarTab === t.id ? '#f1faf7' : '#fff',
@@ -252,6 +263,7 @@ export default function AICopilot() {
 
           {sidebarTab === 'agents' ? (
             <div className="flex-1 overflow-auto">
+              {canSetLive && <LiveAgentsList active={liveAgent} onOpen={id => { setLiveAgent(id); setMView('chat') }} />}
               <AiAgentPanel config={agentConfig} onChange={setAgentConfig} onConfigAgent={setConfigAgentId} />
             </div>
           ) : sidebarTab === 'activity' ? (
@@ -276,8 +288,11 @@ export default function AICopilot() {
           )}
         </div>
 
+        {/* Nastavení živého agenta (místo chatu; na telefonu „Zpět“ vrátí seznam agentů) */}
+        {liveAgent && showChat && <LiveAgentSettings key={liveAgent} agentId={liveAgent} onClose={() => { setLiveAgent(null); setMView('side') }} />}
+
         {/* Chat */}
-        <div className={isMobile ? 'flex-1 flex flex-col min-w-0' : 'flex-1 flex flex-col'} style={showChat ? undefined : { display: 'none' }}>
+        <div className={isMobile ? 'flex-1 flex flex-col min-w-0' : 'flex-1 flex flex-col'} style={showChat && !liveAgent ? undefined : { display: 'none' }}>
           {isPhone ? (kbd.open && kbd.height < 500 ? null :
             <AiCopilotPhoneHeader compact={isLowPhone} enabledCount={enabledCount} onBack={() => setMView('side')} />
           ) : (

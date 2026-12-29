@@ -1,6 +1,6 @@
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
-import { STATUS_COLORS } from './SOSDetailConstants'
+import { STATUS_COLORS, REPLACEMENT_STATUS_LABELS } from './SOSDetailConstants'
 import { TYPE_LABELS } from '../SOSPanel'
 import { mergeItemsByLabel } from '../../components/fleet/CustomServiceItems'
 import { staffErr } from '../../lib/staffError'

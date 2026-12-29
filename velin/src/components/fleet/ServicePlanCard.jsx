@@ -5,6 +5,7 @@ import Button from '../ui/Button'
 import PartsPanel from './PartsPanel'
 import AddScheduleBtn from './AddScheduleBtn'
 import ServiceBundleBox from './ServiceBundleBox'
+import { TASK_BY_ID } from './serviceCatalog'
 import { DUE_STATE, BASELINE_LABELS, SOURCE_LABELS, fmtDate, fmtKm, intervalText, planServiceFromDue, recordServiceDone, applyServicePresets, acceptServiceState, todayIso } from '../../lib/serviceBook'
 import { groupDueByCatalogGroup } from '../../lib/serviceBundle'
 import { useAdminIdentity } from '../../hooks/useAdminIdentity'
@@ -19,12 +20,12 @@ const Btn = ({ onClick, color, children, title, disabled }) => <button type="but
 
 /**
  * Přehled servisních intervalů motorky — strukturovaná tabulka po skupinách (motor & olej, brzdy, …):
- * Stav · Úkon · Interval · Naposledy (datum · km · odkud) · Příští při km (zbývá) · Příští datum
- * (dle lhůty / odhad z Ø nájezdu). Nahoře doporučený společný servis. Akce na řádku: Naplánovat,
+ * Stav · Úkon · Interval · Naposledy (datum · km · odkud) · Příští při km (zbývá) — jen podle km / motohodin.
+ * Nahoře doporučený společný servis, dole body kontroly při velkém servisu. Akce na řádku: Naplánovat,
  * Provedeno (dnes + aktuální km → dokončený servisní záznam, plán se posune), Interval, Díly, Vyřadit.
  * Stav počítá DB (get_service_due). Výsledek / chyba akce se zobrazí přímo pod řádkem.
  */
-export default function ServicePlanCard({ moto, due, schedules, partsBySchedule = {}, inventoryItems = [], unitLabel = 'km', onChanged, logAudit, partsApi, onAddSchedule, saving, existingTaskKeys = [] }) {
+export default function ServicePlanCard({ moto, due, schedules, checks = [], partsBySchedule = {}, inventoryItems = [], unitLabel = 'km', onChanged, logAudit, partsApi, onAddSchedule, saving, existingTaskKeys = [] }) {
   const me = useAdminIdentity()
   const isSuper = !technicianLocked(me)         // „Vše v pořádku k dnešku“ = rozhodnutí majitele (podúčet ne)
   const [busy, setBusy] = useState(null)
@@ -35,7 +36,6 @@ export default function ServicePlanCard({ moto, due, schedules, partsBySchedule 
   const byId = Object.fromEntries((schedules || []).map(s => [s.id, s]))
   const rows = (due || []).map(d => ({ ...d, sched: byId[d.schedule_id] }))
   const counts = rows.reduce((a, r) => { const k = r.open_log_id ? 'planned' : r.state; a[k] = (a[k] || 0) + 1; return a }, {})
-  const avg = rows[0]?.avg_daily_km
 
   async function run(id, fn, rowId = null) {
     setBusy(id); setMsg(null)
@@ -45,6 +45,7 @@ export default function ServicePlanCard({ moto, due, schedules, partsBySchedule 
   }
   const plan = (d) => run(d.schedule_id, async () => { const r = await planServiceFromDue(d); return r ? `Naplánováno: ${d.label}` : null }, d.schedule_id)
   const deactivate = (d) => { if (!window.confirm(`Vyřadit plán „${d.label}“? (přestane se hlídat)`)) return; run(d.schedule_id, async () => { const { error } = await supabase.from('maintenance_schedules').update({ active: false }).eq('id', d.schedule_id); if (error) throw error; await logAudit?.('schedule_deleted', { schedule_id: d.schedule_id }) }) }
+  const dropCheck = (c) => { if (!window.confirm(`Nekontrolovat při velkém servisu „${TASK_BY_ID[c.task_key]?.label || c.description}“?`)) return; run(c.id, async () => { const { error } = await supabase.from('maintenance_schedules').update({ at_full_service: false }).eq('id', c.id); if (error) throw error; await logAudit?.('schedule_check_removed', { schedule_id: c.id }) }) }
   const openDone = (d) => setDone(done?.id === d.schedule_id ? null : { id: d.schedule_id, km: moto?.mileage ?? '', date: todayIso(), toLog: true })
   const saveDone = (d) => run(d.schedule_id, async () => {
     const r = await recordServiceDone(d, done)
@@ -52,15 +53,17 @@ export default function ServicePlanCard({ moto, due, schedules, partsBySchedule 
     return `${d.label}: provedeno ${fmtDate(done.date)}${done.km !== '' ? ` při ${fmtKm(done.km, unitLabel)}` : ''} — ${r ? `zapsáno do servisní knihy${r.removedFromOpen ? ' a odebráno z naplánovaného servisu' : ''}` : 'zapsáno jako poslední provedení'}`
   }, d.schedule_id)
   const saveEdit = () => run(editing.id, async () => {
-    const { error } = await supabase.from('maintenance_schedules').update({ description: editing.description, interval_km: Number(editing.interval_km) || null, interval_days: Number(editing.interval_days) || null, source: 'manual', schedule_type: editing.interval_km && editing.interval_days ? 'both' : editing.interval_km ? 'mileage' : 'time' }).eq('id', editing.id)
+    const km = Number(editing.interval_km)
+    if (!(km > 0)) throw new Error(`zadejte interval v ${unitLabel}.`)
+    const { error } = await supabase.from('maintenance_schedules').update({ description: editing.description, interval_km: km, interval_days: null, source: 'manual', schedule_type: 'mileage' }).eq('id', editing.id)
     if (error) throw error
     await logAudit?.('schedule_updated', { schedule_id: editing.id, moto_id: moto.id }); setEditing(null)
     return 'Interval uložen'
   }, editing.id)
   const acceptAll = () => {
     const n = rows.filter(r => !r.open_log_id && ['overdue', 'due_soon', 'unknown'].includes(r.state) && !(r.state === 'due_soon' && r.baseline_source === 'log')).length
-    if (!n) { setMsg({ text: 'Žádný plán není po termínu, blížící se ani neověřený — není co převzít.' }); return }
-    if (!window.confirm(`Převzít stav z jiné evidence: ${n} plánů (po termínu / blíží se / neověřeno) dostane „naposledy provedeno“ = dnes při ${fmtKm(moto?.mileage, unitLabel)}. Plány v pořádku a plány blížící se podle skutečného servisního záznamu se nemění, budoucí ruční termín zůstane; dokončený servis (např. zimní prohlídka) odpočet znovu přepíše. Pokračovat?`)) return
+    if (!n) { setMsg({ text: 'Žádný úkon není po termínu, do 1 000 km ani bez km — není co převzít.' }); return }
+    if (!window.confirm(`Převzít stav z jiné evidence: ${n} úkonů (po termínu / do 1 000 km / chybí km) dostane „naposledy provedeno“ = dnes při ${fmtKm(moto?.mileage, unitLabel)}. Úkony v pořádku a úkony blížící se podle skutečného servisního záznamu se nemění. Pokračovat?`)) return
     run('accept', async () => { const r = await acceptServiceState(moto.id, `stav převzat z evidence ${fmtDate(todayIso())}`); return `Převzato: ${r?.updated || 0} plánů počítá od dneška (${fmtKm(moto?.mileage, unitLabel)}).` })
   }
   const applyStd = () => run('std', async () => { const r = await applyServicePresets(moto.id); return `Standardní plány: ${r?.created || 0} založeno, ${r?.updated || 0} aktualizováno${r?.deactivated ? `, ${r.deactivated} vyřazeno (netýká se)` : ''}` })
@@ -69,15 +72,14 @@ export default function ServicePlanCard({ moto, due, schedules, partsBySchedule 
     <Card>
       <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
         <div>
-          <h3 className="text-sm font-extrabold uppercase tracking-widest" style={{ color: '#1a2e22' }}>Servisní intervaly — kdy byl a kdy bude</h3>
+          <h3 className="text-sm font-extrabold uppercase tracking-widest" style={{ color: '#1a2e22' }}>Servisní intervaly — kdy byl a při kolika {unitLabel} bude další</h3>
           <div className="flex gap-3 mt-1 flex-wrap text-xs font-bold">
             {['overdue', 'due_soon', 'ok', 'unknown'].map(k => counts[k] ? <span key={k} style={{ color: DUE_STATE[k].color }}>{DUE_STATE[k].label}: {counts[k]}</span> : null)}
             {counts.planned ? <span style={{ color: '#4f46e5' }}>Naplánováno: {counts.planned}</span> : null}
-            {avg ? <span style={{ color: '#6b7280' }}>Ø nájezd {avg} {unitLabel}/den (od pořízení)</span> : null}
           </div>
         </div>
         <div className="flex gap-2 flex-wrap">
-          {isSuper && <button onClick={acceptAll} disabled={busy === 'accept'} className="rounded-btn text-xs font-extrabold uppercase cursor-pointer px-3 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): plány po termínu / blíží se / neověřené začnou počítat od dneška a aktuálního stavu tachometru (jen superadmin)">Vše v pořádku k dnešku</button>}
+          {isSuper && <button onClick={acceptAll} disabled={busy === 'accept'} className="rounded-btn text-xs font-extrabold uppercase cursor-pointer px-3 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): úkony po termínu, do 1 000 km a bez km začnou počítat od dnešního stavu tachometru (jen superadmin)">Vše v pořádku k dnešku</button>}
           <button onClick={applyStd} disabled={busy === 'std'} className="rounded-btn text-xs font-extrabold uppercase cursor-pointer px-3 py-1.5 max-lg:py-2.5" style={{ background: '#eef2ff', color: '#4f46e5', border: 'none' }} title="Založí chybějící plány základního standardu dle výrobce / katalogu">Doplnit standardní plány</button>
           <AddScheduleBtn onAdd={onAddSchedule} saving={saving} unitLabel={unitLabel} existingTypes={(schedules || []).map(s => s.description)} existingTaskKeys={existingTaskKeys} />
         </div>
@@ -89,16 +91,16 @@ export default function ServicePlanCard({ moto, due, schedules, partsBySchedule 
         <div className="overflow-x-auto mg-stack-wrap mg-stack-wrap-tab">
           <table className="w-full border-collapse mg-stack mg-stack-tab">
             <thead><tr style={{ background: '#f1faf7', borderBottom: '1px solid #d4e8e0' }}>
-              {['Stav', 'Úkon', 'Interval', 'Naposledy', `Příští při ${unitLabel}`, 'Příští datum', ''].map((h, i) => <th key={i} className="font-extrabold uppercase tracking-wide" style={th}>{h}</th>)}
+              {['Stav', 'Úkon', 'Interval', 'Naposledy', `Příští při ${unitLabel}`, ''].map((h, i) => <th key={i} className="font-extrabold uppercase tracking-wide" style={th}>{h}</th>)}
             </tr></thead>
             <tbody>
               {groupDueByCatalogGroup(rows).map(g => [
-                <tr key={`g-${g.key}`} className="max-lg:!bg-transparent max-lg:!shadow-none max-lg:!mb-1 max-lg:!p-0"><td colSpan={7} className="text-xs font-extrabold uppercase tracking-wide" style={{ padding: '8px 8px 2px', color: '#1a8a18' }}>{g.label}</td></tr>,
+                <tr key={`g-${g.key}`} className="max-lg:!bg-transparent max-lg:!shadow-none max-lg:!mb-1 max-lg:!p-0"><td colSpan={6} className="text-xs font-extrabold uppercase tracking-wide" style={{ padding: '8px 8px 2px', color: '#1a8a18' }}>{g.label}</td></tr>,
                 ...g.rows.map(d => {
                   const st = d.open_log_id ? { label: 'Naplánováno', color: '#4f46e5', bg: '#eef2ff', border: '#c7d2fe' } : (DUE_STATE[d.state] || DUE_STATE.unknown)
                   const parts = partsBySchedule[d.schedule_id] || []
                   const isD = done?.id === d.schedule_id, isE = editing?.id === d.schedule_id
-                  const kmRem = d.km_remaining, dRem = d.days_remaining
+                  const kmRem = d.km_remaining
                   const rowMsg = msg?.rowId === d.schedule_id ? msg : null
                   const hasX = !!(isD || isE || rowMsg || expandedParts === d.schedule_id)   // řádek s editorem → na mobilu/tabletu jedna karta
                   return [
@@ -106,25 +108,19 @@ export default function ServicePlanCard({ moto, due, schedules, partsBySchedule 
                       <td style={td}><span className="text-xs font-extrabold rounded-full" style={{ padding: '1px 7px', background: st.bg, color: st.color, border: `1px solid ${st.border}`, whiteSpace: 'nowrap' }}>{st.label}</span></td>
                       <td style={{ ...td, fontWeight: 700, color: '#0f1a14' }}>{d.label}<div className="text-xs font-normal" style={{ color: '#9ca3af' }}>{SOURCE_LABELS[d.source] || d.source}{d.sched?.notes ? ` · ${d.sched.notes}` : ''}</div></td>
                       <td style={{ ...td, whiteSpace: 'nowrap', color: '#1a2e22' }}>{intervalText(d, unitLabel)}</td>
-                      <td style={{ ...td, whiteSpace: 'nowrap', color: '#1a2e22' }} title={BASELINE_LABELS[d.baseline_source] || ''}>{d.last_date ? fmtDate(d.last_date) : '—'}{d.last_km != null ? ` · ${d.km_estimated ? '~' : ''}${fmtKm(d.last_km, '')}` : ''}<div className="text-xs" style={{ color: '#9ca3af' }}>{d.baseline_source === 'log' ? 'servisní záznam' : d.baseline_source === 'acquisition' ? 'od pořízení (neověřeno)' : d.baseline_source === 'manual' ? 'zadáno ručně' : 'doplňte provedení'}</div></td>
-                      <td style={{ ...td, whiteSpace: 'nowrap', fontWeight: 700, color: kmRem != null && kmRem <= 0 ? '#dc2626' : '#0f1a14' }}>{d.next_km != null ? <>{d.km_estimated ? '~' : ''}{fmtKm(d.next_km, '')}<div className="text-xs font-normal" style={{ color: kmRem <= 0 ? '#dc2626' : '#6b7280' }}>{kmRem <= 0 ? `${fmtKm(-kmRem, '')} po termínu` : `zbývá ${fmtKm(kmRem, '')}`}{d.km_estimated ? ' · km odhad z data' : ''}</div></> : <span style={{ color: '#9ca3af' }}>—</span>}</td>
-                      <td style={{ ...td, whiteSpace: 'nowrap', color: '#0f1a14' }}>
-                        {d.planned_date && <div className="font-bold" style={{ color: '#2563eb' }}>termín {fmtDate(d.planned_date)}</div>}
-                        {d.next_date && <div style={{ fontWeight: 700, color: dRem != null && dRem <= 0 ? '#dc2626' : '#0f1a14' }}>{fmtDate(d.next_date)} <span className="text-xs font-normal" style={{ color: '#6b7280' }}>dle lhůty{dRem != null ? ` (${dRem <= 0 ? `${-dRem} dní po` : `za ${dRem} dní`})` : ''}</span></div>}
-                        {d.est_date && d.next_km != null && <div className="text-xs" style={{ color: '#6b7280' }}>~{fmtDate(d.est_date)} odhad dle nájezdu</div>}
-                        {!d.next_date && !d.est_date && !d.planned_date && <span style={{ color: '#9ca3af' }}>—</span>}
-                      </td>
+                      <td style={{ ...td, whiteSpace: 'nowrap', color: '#1a2e22' }} title={BASELINE_LABELS[d.baseline_source] || ''}>{d.last_date ? fmtDate(d.last_date) : '—'}{d.last_km != null ? ` · ${fmtKm(d.last_km, '')}` : ''}<div className="text-xs" style={{ color: '#9ca3af' }}>{d.baseline_source === 'log' ? 'servisní záznam' : d.baseline_source === 'acquisition' ? 'od nákupu' : d.baseline_source === 'manual' ? 'zadáno ručně' : 'doplňte provedení'}</div></td>
+                      <td style={{ ...td, whiteSpace: 'nowrap', fontWeight: 700, color: kmRem != null && kmRem <= 0 ? '#dc2626' : '#0f1a14' }}>{d.next_km != null ? <>{fmtKm(d.next_km, '')}<div className="text-xs font-normal" style={{ color: kmRem <= 0 ? '#dc2626' : '#6b7280' }}>{kmRem <= 0 ? `${fmtKm(-kmRem, '')} po termínu` : `zbývá ${fmtKm(kmRem, '')}`}</div></> : <span style={{ color: '#9ca3af' }}>—</span>}</td>
                       <td className="md:max-lg:col-span-2" style={{ ...td, whiteSpace: 'nowrap' }}>
                         {!d.open_log_id && d.state !== 'unknown' && <Btn onClick={() => plan(d)} color="#1a8a18" disabled={busy === d.schedule_id}>Naplánovat</Btn>}
                         <Btn onClick={() => openDone(d)} color="#2563eb" title="Zapsat provedení: dnes při aktuálním stavu tachometru (lze upravit) → dokončený servisní záznam, plán se posune">Provedeno</Btn>
                         {d.open_log_id && <span className="text-xs" style={{ color: '#4f46e5' }} title="Úkon je v naplánovaném / otevřeném servisu (karta výše). „Provedeno“ ho zapíše samostatně a z checklistu toho servisu odebere.">naplánováno</span>}
-                        <Btn onClick={() => setEditing(isE ? null : { id: d.schedule_id, description: d.sched?.description || d.label, interval_km: d.interval_km || '', interval_days: d.interval_days || '' })} color="#1a2e22">Interval</Btn>
+                        <Btn onClick={() => setEditing(isE ? null : { id: d.schedule_id, description: d.sched?.description || d.label, interval_km: d.interval_km || '' })} color="#1a2e22">Interval</Btn>
                         <Btn onClick={() => setExpandedParts(expandedParts === d.schedule_id ? null : d.schedule_id)} color="#2563eb">{parts.length ? `${parts.length} dílů` : 'Díly'}</Btn>
                         <Btn onClick={() => deactivate(d)} color="#dc2626" title="Vyřadit plán">×</Btn>
                       </td>
                     </tr>,
                     hasX && (
-                      <tr key={`${d.schedule_id}-x`} className="max-lg:!rounded-t-none max-lg:!pt-0"><td colSpan={7} style={{ padding: '0 8px 8px' }}>
+                      <tr key={`${d.schedule_id}-x`} className="max-lg:!rounded-t-none max-lg:!pt-0"><td colSpan={6} style={{ padding: '0 8px 8px' }}>
                         {rowMsg && <div className="mb-1"><Note m={rowMsg} /></div>}
                         {isD && <div className="flex items-center gap-2 flex-wrap p-2 rounded" style={{ background: '#eff6ff', border: '1px solid #bfdbfe' }}>
                           <span className="text-xs font-extrabold" style={{ color: '#1e3a8a' }}>{d.label} — provedeno dne</span>
@@ -140,7 +136,6 @@ export default function ServicePlanCard({ moto, due, schedules, partsBySchedule 
                         {isE && <div className="flex items-center gap-2 flex-wrap">
                           <label className="flex flex-col gap-0.5 lg:contents"><span className="lg:hidden text-xs font-bold" style={{ color: '#1a2e22' }}>Popis</span><input value={editing.description} onChange={e => setEditing(x => ({ ...x, description: e.target.value }))} placeholder="Popis" className="rounded outline-none" style={{ ...inp, width: 200 }} /></label>
                           <label className="flex flex-col gap-0.5 lg:contents"><span className="lg:hidden text-xs font-bold" style={{ color: '#1a2e22' }}>{`Interval ${unitLabel}`}</span><input type="number" value={editing.interval_km} onChange={e => setEditing(x => ({ ...x, interval_km: e.target.value }))} placeholder={`Interval ${unitLabel}`} className="rounded outline-none" style={{ ...inp, width: 120 }} /></label>
-                          <label className="flex flex-col gap-0.5 lg:contents"><span className="lg:hidden text-xs font-bold" style={{ color: '#1a2e22' }}>Interval dní</span><input type="number" value={editing.interval_days} onChange={e => setEditing(x => ({ ...x, interval_days: e.target.value }))} placeholder="Interval dní" className="rounded outline-none" style={{ ...inp, width: 110 }} /></label>
                           <Button small green onClick={saveEdit} disabled={busy === d.schedule_id}>Uložit</Button><Button small onClick={() => setEditing(null)}>Zrušit</Button></div>}
                         {expandedParts === d.schedule_id && partsApi && <PartsPanel parts={parts} inventoryItems={inventoryItems} scheduleId={d.schedule_id} onAdd={partsApi.add} onRemove={partsApi.remove} onUpdateQty={partsApi.updateQty} />}
                       </td></tr>
@@ -150,6 +145,19 @@ export default function ServicePlanCard({ moto, due, schedules, partsBySchedule 
               ])}
             </tbody>
           </table>
+        </div>
+      )}
+      {checks.length > 0 && (
+        <div className="mt-3 p-3 rounded-lg text-sm" style={{ background: '#f1faf7', color: '#1a2e22' }}>
+          <b>Kontroluje se při velkém servisu</b> <span className="text-xs" style={{ color: '#6b7280' }}>(nemá vlastní {unitLabel}, samo na nic neupozorňuje)</span>
+          <div className="flex gap-2 flex-wrap mt-2">
+            {checks.map(c => (
+              <span key={c.id} className="text-xs font-bold rounded-full inline-flex items-center gap-1" style={{ padding: '3px 10px', background: '#fff', border: '1px solid #d4e8e0' }}>
+                {TASK_BY_ID[c.task_key]?.label || c.description}
+                {c.removable && <button type="button" onClick={() => dropCheck(c)} disabled={busy === c.id} aria-label="Nekontrolovat" title="Nekontrolovat při velkém servisu" className="cursor-pointer max-lg:px-1.5" style={{ background: 'none', border: 'none', color: '#dc2626' }}>×</button>}
+              </span>
+            ))}
+          </div>
         </div>
       )}
     </Card>

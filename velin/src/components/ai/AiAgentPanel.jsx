@@ -47,7 +47,7 @@ export default function AiAgentPanel({ config, onChange, onConfigAgent }) {
   return (
     <div style={{ padding: 12 }}>
       <div style={{ fontSize: 13, fontWeight: 800, color: '#0f1a14', marginBottom: 8 }}>
-        AI Agenti ({enabled.length}/{AGENTS.length} aktivních)
+        Agenti Copilota ({enabled.length}/{AGENTS.length} aktivních)
       </div>
 
       {[...enabled, ...disabled].map(agent => {

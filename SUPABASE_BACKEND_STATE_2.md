@@ -338,6 +338,7 @@ Index `idx_fio_transactions_other (other_category, tx_date DESC) WHERE other_cat
 - **is_test** (boolean DEFAULT false) — testovací incident z AI tréninku
 
 ### maintenance_log (nové sloupce)
+- **term_confirmed_at** (timestamptz), **term_confirmed_by** (uuid) — **NEW 2026-12-29** `20270105a_servis_potvrzeni_terminu.sql`: potvrzený termín plánovaného servisu; zapisuje RPC `service_confirm_term`. Změna `service_date` / `scheduled_date` u `pending` potvrzení zruší. Při nasazení zůstaly potvrzené budoucí termíny zadané dřív, kromě inspekcí a termínů kolidujících s rezervací (ty jsou jen plán)
 - **technician_report** (TEXT, **NEW 2026-10-08** `20261008_service_book_schema.sql`) — zpráva technika: co udělal / zjistil / vyměnil (vedle `description` = zadání / popis závady)
 - **technician_admin_id** (UUID FK→admin_users ON DELETE SET NULL, NEW 2026-10-08) — technik = účet Velína; doplní trigger z `auth.uid()` při dokončení, lze zvolit ručně (Velín účet / zaměstnanec / externí jméno)
 - **completed_by**, **updated_by** (UUID), **updated_at** (timestamptz NOT NULL DEFAULT now()) — NEW 2026-10-08, plní `trg_maintenance_log_autofill`
@@ -360,7 +361,8 @@ Index `idx_fio_transactions_other (other_category, tx_date DESC) WHERE other_cat
 - **source** (TEXT NOT NULL DEFAULT 'manual', CHECK manual/default/preset) — manual = zadal admin (automatika nemění), default = základní standard z katalogu / karty motorky, preset = interval dle výrobce
 - **baseline_source** (TEXT, CHECK log/acquisition/manual/unknown) — odkud je „naposledy provedeno“ (log = dokončený servis s úkonem; acquisition = km/datum pořízení, neověřeno; manual = „Zapsat provedení“ ve Velíně; unknown = chybí i údaje o pořízení → stav `unknown`)
 - **notes** (TEXT), **updated_at** (timestamptz NOT NULL DEFAULT now())
-- **auto_inactive** (boolean NOT NULL DEFAULT false — `20261008c`) — true = plán vyřadil `service_plan_apply_presets` (úkon se motorky netýká / výrobce nepředepisuje); obnoví se sám, jakmile se úkon zase týká. active=false + auto_inactive=false = vyřadil admin (×) → znovu se nezakládá (jen p_reset)
+- **at_full_service** (boolean NOT NULL DEFAULT false — `20270104a_servis_km_hlidani.sql`, 2026-12-29) — true = úkon nemá km interval, kontroluje se při velkém servisu (řádek active=false, nehlídá se)
+- ⚠️ `auto_inactive` v živé DB NENÍ (snapshot 2026-12-29; popis níže platí jen pro soubor `20261008c`) — **auto_inactive** (boolean NOT NULL DEFAULT false — `20261008c`) — true = plán vyřadil `service_plan_apply_presets` (úkon se motorky netýká / výrobce nepředepisuje); obnoví se sám, jakmile se úkon zase týká. active=false + auto_inactive=false = vyřadil admin (×) → znovu se nezakládá (jen p_reset)
 
 ### service_task_catalog (NEW 2026-10-08)
 - key PK, label, group_key, group_label, sort_order, kind (replace/check/adjust/repair/other), default_interval_km, default_interval_months, tracked bool, only_for (chain/shaft/belt/liquid/hydraulic/hours), moto_interval (oil/tire/full), implies text[], aliases text[], active, created_at, updated_at

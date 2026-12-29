@@ -128,7 +128,7 @@ export default function VelinUserModal({ admin, user, onClose, onSaved }) {
               {ASSIGNABLE_SECTIONS.map(s => (
                 <label key={s.id} className="flex items-center gap-2 cursor-pointer rounded-btn" style={{ padding: '6px 10px', background: form.sections.includes(s.id) ? '#e2f5ec' : '#f8fcfa', border: '1px solid #d4e8e0' }}>
                   <input type="checkbox" checked={form.sections.includes(s.id)} onChange={() => toggleSection(s.id)} className="w-4 h-4 accent-green-500" />
-                  <span className="text-sm font-bold" style={{ color: '#1a2e22' }}>{s.icon} {s.label}</span>
+                  <span className="text-sm font-bold" style={{ color: '#1a2e22' }}>{s.icon} {s.accessLabel || s.label}{s.hidden && !s.accessLabel ? ' (není v menu)' : ''}</span>
                 </label>
               ))}
             </div>

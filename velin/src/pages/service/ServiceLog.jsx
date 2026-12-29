@@ -7,8 +7,7 @@ import Button from '../../components/ui/Button'
 import StatusBadge from '../../components/ui/StatusBadge'
 import SearchInput from '../../components/ui/SearchInput'
 import Pagination from '../../components/ui/Pagination'
-import { TYPE_LABELS } from './serviceScheduleUtils'
-import { effectiveCost } from '../../lib/serviceBook'
+import { effectiveCost, LOG_TYPE_LABELS as TYPE_LABELS } from '../../lib/serviceBook'
 import ServiceLogModal from './ServiceLogModal'
 
 const PER_PAGE = 25

@@ -114,7 +114,7 @@ export default function Customers() {
       if (!bks) return
       const map = {}
       bks.forEach(b => {
-        if (!map[b.user_id]) map[b.user_id] = { total: 0, sum: 0, days: 0, motos: {}, branches: {}, incidents: 0, sources: new Set() }
+        if (!map[b.user_id]) map[b.user_id] = { total: 0, sum: 0, days: 0, motos: {}, branches: {}, sources: new Set() }
         const s = map[b.user_id]
         s.total++
         s.sum += b.total_price || 0
@@ -125,7 +125,6 @@ export default function Customers() {
         // Pobočka rezervace (bookings.branch_id = kde převzal), u NULL pobočka motorky
         const brName = effBranch(b)?.name
         if (brName) s.branches[brName] = (s.branches[brName] || 0) + 1
-        if (b.status === 'incident') s.incidents++
       })
       setStats(map)
     } catch (e) { console.error('stats err', e) }

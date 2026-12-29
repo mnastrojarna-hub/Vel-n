@@ -16,7 +16,7 @@ const READ_TOOLS = [
   { name: 'get_invoices', description: 'Seznam faktur', input_schema: { type: T, properties: { status: { type: 'string', description: 'Filtr dle stavu' }, type: { type: 'string', description: 'Filtr dle typu' }, limit: { type: 'number', description: 'Max počet (default 20)' } }, required: [] } },
   { name: 'get_shop_orders', description: 'E-shop objednávky', input_schema: { type: T, properties: { status: { type: 'string', description: 'Filtr dle stavu' }, limit: { type: 'number', description: 'Max počet (default 20)' } }, required: [] } },
   { name: 'get_vouchers_and_promos', description: 'Aktivní vouchery a promo kódy', input_schema: { type: T, properties: { active_only: { type: 'boolean', description: 'Pouze aktivní (default true)' } }, required: [] } },
-  { name: 'get_service_status', description: 'Blížící se servisy + aktivní servisní objednávky', input_schema: { type: T, properties: { days_ahead: { type: 'number', description: 'Počet dní dopředu (default 30)' } }, required: [] } },
+  { name: 'get_service_status', description: 'Servis k řešení podle km (po termínu / do 1 000 km / už naplánované) + aktivní servisní objednávky', input_schema: { type: T, properties: {}, required: [] } },
   { name: 'get_messages_overview', description: 'Přehled zpráv se zákazníky', input_schema: { type: T, properties: { unread_only: { type: 'boolean', description: 'Pouze nepřečtené' }, limit: { type: 'number', description: 'Max počet (default 20)' } }, required: [] } },
   { name: 'get_daily_stats', description: 'Denní statistiky za období', input_schema: { type: T, properties: { days: { type: 'number', description: 'Počet dní zpět (default 7)' } }, required: [] } },
   { name: 'get_inventory', description: 'Sklady — položky, zásoby, nízké stavy, dodavatelé', input_schema: { type: T, properties: { search: { type: 'string' }, low_stock_only: { type: 'boolean' }, category: { type: 'string' }, limit: { type: 'number' } }, required: [] } },
@@ -75,7 +75,7 @@ const READ_TOOLS = [
   { name: 'get_ai_agents_analytics', description: 'AI konverzace a provoz — web widget, appka agent, AI traffic (crawleři/API), citace, rezervace přes AI', input_schema: { type: T, properties: { days: { type: 'number' }, limit: { type: 'number' } }, required: [] } },
   { name: 'get_app_stats', description: 'Mobilní aplikace — instalace, DAU/WAU/MAU, platformy, push, pády appky', input_schema: { type: T, properties: {}, required: [] } },
   { name: 'get_km_analytics', description: 'Nájezd km z předávacích protokolů — per motorka i top zákazníci', input_schema: { type: T, properties: {}, required: [] } },
-  { name: 'get_service_plan', description: 'Servisní plán per motorka × typ (olej/pneu/komplet) — due_soon, overdue, odhad termínu', input_schema: { type: T, properties: { default_daily_km: { type: 'number' } }, required: [] } },
+  { name: 'get_service_plan', description: 'Servisní plán per motorka × úkon jen podle km / motohodin: kolik km zbývá, po termínu, do 1 000 km, chybí km (žádné termíny podle času ani odhady)', input_schema: { type: T, properties: {}, required: [] } },
   { name: 'get_loyalty_overview', description: 'Věrnostní program — úrovně 1-20, měsíční výherci, čerpání app slev', input_schema: { type: T, properties: {}, required: [] } },
   { name: 'get_routes_overview', description: 'Trasy a komunitní obsah — počty, návrhy ke schválení, recenze, body zájmu', input_schema: { type: T, properties: {}, required: [] } },
   // Provoz+ (detail rezervace, logistika, finanční události, komunikace, kiosk)

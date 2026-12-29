@@ -30,6 +30,8 @@ const STATUS_OPTIONS = [
   { value: 'overdue', label: 'Po splatnosti' },
 ]
 
+// Stránka při otevření jen čte: údaje podle dokladu srovnává databáze při změně dokladu (trg_sync_liability_from_event),
+// závazek smazaného dokladu maže cizí klíč a „po splatnosti“ nastavuje velin_upkeep (každých 10 minut).
 export default function LiabilitiesTab() {
   const debugMode = useDebugMode()
   const [liabilities, setLiabilities] = useState([])
@@ -49,43 +51,6 @@ export default function LiabilitiesTab() {
     setLoading(true)
     setError(null)
     try {
-      // Clean up orphaned liabilities (linked event was deleted but CASCADE didn't work)
-      const { data: allLiabs } = await supabase.from('acc_liabilities')
-        .select('id, financial_event_id').not('financial_event_id', 'is', null)
-      if (allLiabs && allLiabs.length > 0) {
-        const feIds = allLiabs.map(l => l.financial_event_id)
-        const { data: existingEvents } = await supabase.from('financial_events')
-          .select('id').in('id', feIds)
-        const existingSet = new Set((existingEvents || []).map(e => e.id))
-        const orphaned = allLiabs.filter(l => !existingSet.has(l.financial_event_id))
-        for (const o of orphaned) {
-          await supabase.from('acc_liabilities').delete().eq('id', o.id)
-        }
-      }
-
-      // Sync liabilities with their linked financial events (update details)
-      const { data: linkedLiabs } = await supabase.from('acc_liabilities')
-        .select('id, financial_event_id').not('financial_event_id', 'is', null)
-      if (linkedLiabs && linkedLiabs.length > 0) {
-        const feIds2 = linkedLiabs.map(l => l.financial_event_id)
-        const { data: events } = await supabase.from('financial_events')
-          .select('id, amount_czk, metadata, status').in('id', feIds2)
-        const evMap = {}
-        for (const e of (events || [])) evMap[e.id] = e
-        for (const l of linkedLiabs) {
-          const ev = evMap[l.financial_event_id]
-          if (!ev) continue
-          const meta = ev.metadata || {}
-          await supabase.from('acc_liabilities').update({
-            counterparty: meta.supplier_name || null,
-            amount: ev.amount_czk || 0,
-            due_date: meta.due_date || null,
-            variable_symbol: meta.variable_symbol || null,
-            invoice_number: meta.invoice_number || null,
-          }).eq('id', l.id)
-        }
-      }
-
       let query = supabase.from('acc_liabilities').select('*', { count: 'exact' })
         .order('due_date', { ascending: true })
         .range((page - 1) * PER_PAGE, page * PER_PAGE - 1)
@@ -97,14 +62,6 @@ export default function LiabilitiesTab() {
       if (err) throw err
       setLiabilities(data || [])
       setTotal(count || 0)
-
-      // Auto-detect overdue
-      const today = new Date().toISOString().slice(0, 10)
-      for (const l of (data || [])) {
-        if (l.status === 'pending' && l.due_date && l.due_date < today) {
-          await supabase.from('acc_liabilities').update({ status: 'overdue' }).eq('id', l.id)
-        }
-      }
 
       // Summary
       const { data: all } = await supabase.from('acc_liabilities').select('type, amount, paid_amount, status')

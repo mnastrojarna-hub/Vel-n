@@ -101,7 +101,7 @@ export default function BookingDetail() {
   // potvrzení platby ze Stripe webhooku, storno z appky i auto-přechody z cronu se
   // nikdy nepropsaly — Velín ukazoval „zamrzlý" stav z okamžiku vytvoření.
   // Přihlásíme se na UPDATE/DELETE právě této rezervace a při změně stavu/platby
-  // znovu načteme (loadBooking navíc spustí self-heal pending+paid → reserved/active).
+  // znovu načteme. Zaplacenou rezervaci zaseklou v „čeká na platbu“ opravuje server (velin_upkeep, do 10 minut).
   useEffect(() => {
     if (!id) return
     const channel = supabase.channel(`booking-detail-${id}`)
@@ -138,25 +138,6 @@ export default function BookingDetail() {
         if (d.end_date) d.end_date = normDate(d.end_date)
         if (d.original_start_date) d.original_start_date = normDate(d.original_start_date)
         if (d.original_end_date) d.original_end_date = normDate(d.original_end_date)
-      }
-      if (d && d.status === 'pending' && d.payment_status === 'paid') {
-        const today = new Date().toISOString().slice(0, 10)
-        const startLocal = d.start_date ? d.start_date.slice(0, 10) : ''
-        // Výpůjčku výbavy Velín z prohlížeče NIKDY neaktivuje (aktivuje až předání: protokol / šatna) → jen reserved
-        const newStatus = startLocal <= today && !isGearBooking(d) ? 'active' : 'reserved'
-        const update = { status: newStatus }
-        if (newStatus === 'active') update.picked_up_at = new Date().toISOString()
-        else update.confirmed_at = new Date().toISOString()
-        const { error: fixErr } = await supabase.from('bookings').update(update).eq('id', d.id)
-        if (!fixErr) {
-          d.status = newStatus
-          if (newStatus === 'active') d.picked_up_at = update.picked_up_at
-          else d.confirmed_at = update.confirmed_at
-          Promise.allSettled([
-            generateBookingDoc('rental_contract', d.id, bookingDocLang(d)),
-            generateBookingDoc('vop', d.id, bookingDocLang(d)),
-          ]).catch(() => {})
-        }
       }
       if (d && (d.status === 'active' || d.status === 'reserved') && d.payment_status === 'paid') {
         const { data: genDocs } = await supabase.from('generated_documents').select('id').eq('booking_id', d.id).limit(1)
@@ -270,7 +251,11 @@ export default function BookingDetail() {
             try { await generatePaymentReceipt(id, 'booking') } catch (e) { invoiceErrors.push(`DP: ${e.message}`) }
           }
         } catch (e) { console.error('[Invoice] check existing (completed):', e.message) }
-        try { await generateFinalInvoice(id) } catch (e) { invoiceErrors.push(`KF: ${e.message}`) }
+        // Náhradní motorka po SOS a výpůjčka z předplatného za 0 Kč konečnou fakturu nemají (stejně jako na serveru);
+        // ručně jde vystavit v záložce Platby.
+        if (!booking.sos_replacement && !(booking.subscription_id && Number(booking.total_price || 0) <= 0)) {
+          try { await generateFinalInvoice(id) } catch (e) { invoiceErrors.push(`KF: ${e.message}`) }
+        }
         supabase.functions.invoke('send-booking-email', { body: { ...emailBody, type: 'booking_completed' } }).catch(() => {})
       }
     } catch (e) { console.error('[Auto-triggers]', e.message) }

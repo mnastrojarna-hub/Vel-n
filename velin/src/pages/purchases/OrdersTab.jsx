@@ -12,7 +12,7 @@ import { StackSelectAll, StackRowCheck } from './EshopStackChecks'
 import { exportToCsv, bulkUpdate, bulkDelete } from '../../lib/bulkActions'
 
 const PER_PAGE = 25
-const STATUS_LABELS = { draft: 'Koncept', sent: 'Odesláno', received: 'Přijato', cancelled: 'Zrušeno' }
+const STATUS_LABELS = { draft: 'Koncept', pending_approval: 'Ke schválení', approved: 'Schváleno', ordered: 'Odesláno', received: 'Přijato', cancelled: 'Zrušeno' }
 
 export default function OrdersTab() {
   const [orders, setOrders] = useState([])
@@ -42,7 +42,7 @@ export default function OrdersTab() {
 
   const ids = [...selectedIds]
   const bulkActions = [
-    { label: 'Označit odeslané', icon: '📤', onClick: async () => { await bulkUpdate('purchase_orders', ids, { status: 'sent', sent_at: new Date().toISOString() }, 'purchase_orders_bulk_sent'); setSelectedIds(new Set()); load() } },
+    { label: 'Označit odeslané', icon: '📤', onClick: async () => { await bulkUpdate('purchase_orders', ids, { status: 'ordered', sent_at: new Date().toISOString() }, 'purchase_orders_bulk_sent'); setSelectedIds(new Set()); load() } },
     { label: 'Označit přijaté', icon: '✓', onClick: async () => { await bulkUpdate('purchase_orders', ids, { status: 'received' }, 'purchase_orders_bulk_received'); setSelectedIds(new Set()); load() } },
     { label: 'Zrušit', icon: '✗', onClick: async () => { await bulkUpdate('purchase_orders', ids, { status: 'cancelled' }, 'purchase_orders_bulk_cancelled'); setSelectedIds(new Set()); load() }, confirm: 'Zrušit {count} objednávek?' },
     { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('purchase-orders', [
@@ -135,7 +135,7 @@ function NewOrderModal({ onClose, onSaved }) {
       if (result?.error) throw result.error
       const order = result.data
       const orderItems = items.filter(it => it.item_id).map(it => ({
-        order_id: order.id, item_id: it.item_id, quantity: Number(it.quantity), unit_price: Number(it.unit_price),
+        order_id: order.id, inventory_id: it.item_id, quantity: Number(it.quantity), unit_price: Number(it.unit_price),
       }))
       if (orderItems.length > 0) {
         const itemsResult = await debugAction('purchaseOrder.createItems', 'NewOrderModal', () =>
@@ -212,9 +212,9 @@ function OrderDetail({ order, onClose, onUpdated }) {
     , { order_id: order.id })
     if (result?.error) throw result.error
     for (const item of items) {
-      if (item.item_id && item.quantity) {
-        const { data: inv } = await supabase.from('inventory').select('stock').eq('id', item.item_id).single()
-        if (inv) await supabase.from('inventory').update({ stock: (inv.stock || 0) + item.quantity }).eq('id', item.item_id)
+      if (item.inventory_id && item.quantity) {
+        const { data: inv } = await supabase.from('inventory').select('stock').eq('id', item.inventory_id).single()
+        if (inv) await supabase.from('inventory').update({ stock: (inv.stock || 0) + item.quantity }).eq('id', item.inventory_id)
       }
       // Also update e-shop product stock if SKU matches
       if (item.sku && item.quantity) {

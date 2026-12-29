@@ -83,7 +83,7 @@ export function CostFields({ form, set, hourlyRate = 500, invoiced = 0 }) {
 }
 
 export const STATUS_OPTIONS = [
-  { value: 'pending', label: 'Naplánovaný (motorka jezdí dál do dne servisu)' },
+  { value: 'pending', label: 'Naplánovaný (motorka se půjčuje, dokud nepotvrdíte termín)' },
   { value: 'in_service', label: 'V servisu (motorka vyřazená z půjčování)' },
   { value: 'completed', label: 'Dokončeno (zápis do servisní knížky)' },
 ]

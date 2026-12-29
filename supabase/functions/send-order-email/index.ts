@@ -148,10 +148,10 @@ serve(async (req) => {
     // Log to DB
     const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY)
 
-    // Update purchase order status to 'sent' if order_id provided
+    // Odesláno = stav 'ordered' (hodnotu 'sent' tabulka nezná, zápis by se neprovedl)
     if (order_id) {
       await sb.from('purchase_orders').update({
-        status: 'sent',
+        status: 'ordered',
         sent_at: new Date().toISOString(),
       }).eq('id', order_id)
     }
