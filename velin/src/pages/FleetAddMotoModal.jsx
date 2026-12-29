@@ -1,9 +1,11 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { purgeWebCache } from '../lib/webCache'
 import { debugAction } from '../lib/debugLog'
 import Modal from '../components/ui/Modal'
 import Button from '../components/ui/Button'
+import { tell } from '../lib/ask'
+import { staffErr } from '../lib/staffError'
 import ImageUploader from '../components/ui/ImageUploader'
 
 const CATEGORIES = [
@@ -47,7 +49,10 @@ export default function AddMotoModal({ branches, onClose, onSaved }) {
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
+  const savingRef = useRef(false)
   async function handleSave() {
+    if (savingRef.current) return   // dvojklik nesmí založit motorku dvakrát
+    savingRef.current = true
     setSaving(true)
     setErr(null)
     try {
@@ -100,17 +105,15 @@ export default function AddMotoModal({ branches, onClose, onSaved }) {
         // Plány údržby (základní standard: olej, filtry, svíčky, brzdová kapalina, pneu, řetěz/kardan, …) založí DB
         // z katalogu + intervalů dle výrobce; olej/pneu/kompletní servis bere z intervalů na kartě motorky výše.
         const { error: schedErr } = await supabase.rpc('service_plan_apply_presets', { p_moto_id: newMoto.id, p_reset: false })
-        if (schedErr) console.error('[AddMotoModal] service_plan_apply_presets failed:', schedErr)
-        await supabase.from('moto_day_prices').insert({
-          moto_id: newMoto.id, price_mon: 0, price_tue: 0, price_wed: 0, price_thu: 0, price_fri: 0, price_sat: 0, price_sun: 0,
-        })
+        if (schedErr) await tell(`Motorka je založená, ale plán údržby se nepodařilo připravit: ${staffErr(schedErr)}\n\nDoplňte ho v detailu motorky → Servis.`, { danger: true })
+        // řádek ceníku zakládá až první uložení v detailu motorky → Ceník
       }
 
       const { data: { user } } = await supabase.auth.getUser()
       await supabase.from('admin_audit_log').insert({ admin_id: user?.id, action: 'motorcycle_created', new_data: { moto_id: newMoto.id } })
       purgeWebCache()
       onSaved()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e)) } finally { savingRef.current = false; setSaving(false) }
   }
 
   return (

@@ -2,6 +2,9 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
 import Card from '../ui/Card'
 import Button from '../ui/Button'
+import { Loading, LoadError } from '../ui/States'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 import ServicePlanCard from './ServicePlanCard'
 import ServiceBookCard from './ServiceBookCard'
 import ServiceLogCard from '../../pages/service/ServiceLogCard'
@@ -25,6 +28,7 @@ export default function ServiceBook({ motoId, logAudit: logAuditProp, headerExtr
   const [partsBySchedule, setPartsBySchedule] = useState({})
   const [inventoryItems, setInventoryItems] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)   // výpadek ≠ prázdná knížka (jinak by se servis naplánoval podruhé)
   const [modal, setModal] = useState(null)   // { entry } | { status }
   const [saving, setSaving] = useState(false)
   const logAudit = logAuditProp || ((action, details) => audit(action, details))
@@ -33,18 +37,22 @@ export default function ServiceBook({ motoId, logAudit: logAuditProp, headerExtr
   const canEdit = (l) => !technicianLocked(me) || logState(l) !== 'completed' || (l.technician_admin_id ? l.technician_admin_id === me.id : !l.performed_by || l.performed_by === me.name)
 
   const loadAll = useCallback(async () => {
+    try {
+    setError(null)
     const [motoRes, logRes, schedRes, invRes] = await Promise.all([
       supabase.from('motorcycles').select('id, model, spz, brand, year, status, mileage, purchase_mileage, acquired_at, tracking_unit, drivetrain, engine_type, branch_id, stk_valid_until, branches(name)').eq('id', motoId).single(),
       supabase.from('maintenance_log').select('*').eq('moto_id', motoId).order('service_date', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('maintenance_schedules').select('*').eq('moto_id', motoId).eq('active', true),
       supabase.from('inventory').select('id, name, sku, stock, unit_price, supplier_id').order('name'),
     ])
+    const failed = [motoRes, logRes, schedRes].find(r => r.error && r.error.code !== 'PGRST116')
+    if (failed) throw failed.error
     setMoto(motoRes.data || null)
     const ls = logRes.data || []
     setLogs(ls)
     setSchedules(schedRes.data || [])
     setInventoryItems(invRes.data || [])
-    const [dueRows, invMap, checkRows] = await Promise.all([fetchServiceDue(motoId).catch(() => []), fetchServiceInvoicesMap(ls.map(l => l.id)), fetchBigServiceChecks(motoId).catch(() => [])])
+    const [dueRows, invMap, checkRows] = await Promise.all([fetchServiceDue(motoId), fetchServiceInvoicesMap(ls.map(l => l.id)), fetchBigServiceChecks(motoId).catch(() => [])])
     setDue(dueRows); setInvoicesByLog(invMap); setChecks(checkRows)
     const ids = (schedRes.data || []).map(s => s.id)
     if (ids.length) {
@@ -52,6 +60,7 @@ export default function ServiceBook({ motoId, logAudit: logAuditProp, headerExtr
       const map = {}; for (const p of (parts || [])) { (map[p.schedule_id] ||= []).push(p) }
       setPartsBySchedule(map)
     } else setPartsBySchedule({})
+    } catch (e) { setError(e) }
     setLoading(false)
   }, [motoId])
 
@@ -65,10 +74,17 @@ export default function ServiceBook({ motoId, logAudit: logAuditProp, headerExtr
     return () => { clearTimeout(timer); supabase.removeChannel(ch) }
   }, [motoId, loadAll])
 
+  // díly plánu: neuložená změna se ohlásí (dřív se jen tiše vrátil starý stav)
+  const saveParts = async (query, action, details) => {
+    const { error: err } = await query
+    if (err) await tell(`Díly se nepodařilo uložit: ${staffErr(err)}`, { danger: true })
+    else if (action) await logAudit(action, details)
+    loadAll()
+  }
   const partsApi = {
-    add: async (scheduleId, itemId, qty) => { await supabase.from('service_parts').upsert({ schedule_id: scheduleId, inventory_item_id: itemId, quantity: Number(qty) || 1 }, { onConflict: 'schedule_id,inventory_item_id' }); await logAudit('service_part_added', { schedule_id: scheduleId, item_id: itemId }); loadAll() },
-    remove: async (partId, scheduleId) => { await supabase.from('service_parts').delete().eq('id', partId); await logAudit('service_part_removed', { part_id: partId, schedule_id: scheduleId }); loadAll() },
-    updateQty: async (partId, qty) => { await supabase.from('service_parts').update({ quantity: Number(qty) || 1 }).eq('id', partId); loadAll() },
+    add: (scheduleId, itemId, qty) => saveParts(supabase.from('service_parts').upsert({ schedule_id: scheduleId, inventory_item_id: itemId, quantity: Number(qty) || 1 }, { onConflict: 'schedule_id,inventory_item_id' }), 'service_part_added', { schedule_id: scheduleId, item_id: itemId }),
+    remove: (partId, scheduleId) => saveParts(supabase.from('service_parts').delete().eq('id', partId), 'service_part_removed', { part_id: partId, schedule_id: scheduleId }),
+    updateQty: (partId, qty) => saveParts(supabase.from('service_parts').update({ quantity: Number(qty) || 1 }).eq('id', partId)),
   }
 
   async function handleAddSchedule(form) {
@@ -81,12 +97,13 @@ export default function ServiceBook({ motoId, logAudit: logAuditProp, headerExtr
       // odkud počítat doplní DB trigger: poslední servis s úkonem, jinak dnešní stav tachometru
     })
     setSaving(false)
-    if (error) { alert(error.code === '23505' ? 'Tento úkon už má motorka v plánu.' : `Nepodařilo se vytvořit servisní plán: ${error.message}`); return }
+    if (error) { await tell(error.code === '23505' ? 'Tento úkon už má motorka v plánu.' : `Nepodařilo se vytvořit servisní plán: ${staffErr(error)}`, { danger: true }); return }
     await logAudit('schedule_created', { moto_id: motoId, task_key: form.task_key || null })
     loadAll()
   }
 
-  if (loading && !moto) return <div className="py-8 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
+  if (loading && !moto) return <Loading compact />
+  if (error && !moto) return <LoadError error={error} onRetry={loadAll} what="servisní knížku" />
   if (!moto) return <Card><p style={{ color: '#dc2626', fontSize: 13 }}>Motorka nenalezena.</p></Card>
   const unit = unitLabel(moto)
   const open = logs.filter(l => logState(l) !== 'completed')
@@ -94,6 +111,7 @@ export default function ServiceBook({ motoId, logAudit: logAuditProp, headerExtr
 
   return (
     <div className="space-y-5">
+      <LoadError error={error} onRetry={loadAll} what="servisní knížku" />
       <Card>
         <div className="flex items-center gap-4 flex-wrap">
           <div><div className="text-xs font-extrabold uppercase" style={{ color: '#1a2e22' }}>Stav tachometru</div><div className="text-lg font-extrabold" style={{ color: '#0f1a14' }}>{fmtKm(moto.mileage, unit)}</div></div>

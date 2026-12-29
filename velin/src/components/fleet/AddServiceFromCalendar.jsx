@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { staffErr } from '../../lib/staffError'
 import Button from '../ui/Button'
 import Modal from '../ui/Modal'
 import ServiceChecklistPicker from './ServiceChecklistPicker'
@@ -39,7 +40,7 @@ function AddServiceFromCalendar({ motoId, moto, onClose, onSaved }) {
         await supabase.from('admin_audit_log').insert({ admin_id: user?.id, action: 'service_event_created', new_data: { moto_id: motoId } })
       } catch { /* audit nesmí shodit akci */ }
       onSaved()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e)) } finally { setSaving(false) }
   }
 
   return (

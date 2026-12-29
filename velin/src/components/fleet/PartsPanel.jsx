@@ -9,7 +9,7 @@ export default function PartsPanel({ parts, inventoryItems, scheduleId, onAdd, o
 
   return (
     <div className="ml-4 mr-2 mb-2 p-3 rounded-lg" style={{ background: '#eff6ff', border: '1px solid #bfdbfe', fontSize: 12 }}>
-      <div className="font-bold text-xs uppercase tracking-wide mb-2" style={{ color: '#2563eb' }}>Dily pro tento servis</div>
+      <div className="font-bold text-xs uppercase tracking-wide mb-2" style={{ color: '#2563eb' }}>Díly pro tento servis</div>
       {parts.length === 0 && !adding && (
         <p style={{ color: '#6b7280', fontSize: 12 }}>{inventoryItems.length === 0 ? 'Sklad není pro tento účet dostupný nebo je prázdný — díly přidá správce.' : 'Žádné díly — klikněte + Přidat díl'}</p>
       )}
@@ -31,7 +31,7 @@ export default function PartsPanel({ parts, inventoryItems, scheduleId, onAdd, o
         <div className="flex items-center gap-2 mt-2 max-md:flex-wrap">
           <select value={selItem} onChange={e => setSelItem(e.target.value)}
             className="rounded text-xs outline-none flex-1 max-lg:min-w-0 max-lg:min-h-[36px] max-md:basis-full" style={{ padding: '4px 6px', border: '1px solid #d1d5db', background: '#fff' }}>
-            <option value="">— Vyberte dil —</option>
+            <option value="">— Vyberte díl —</option>
             {available.map(i => (
               <option key={i.id} value={i.id}>{i.name} ({i.sku || '\u2014'}) — sklad: {i.stock}</option>
             ))}
@@ -39,11 +39,11 @@ export default function PartsPanel({ parts, inventoryItems, scheduleId, onAdd, o
           <input type="number" min={1} value={selQty} onChange={e => setSelQty(e.target.value)}
             className="rounded text-xs text-center outline-none max-lg:min-h-[36px] max-lg:min-w-[56px]" style={{ width: 40, padding: '4px', border: '1px solid #d1d5db' }} />
           <button onClick={() => { if (selItem) { onAdd(scheduleId, selItem, selQty); setAdding(false); setSelItem(''); setSelQty(1) } }}
-            disabled={!selItem} className="text-xs font-bold cursor-pointer max-lg:px-2 max-lg:py-2" style={{ color: '#1a8a18', background: 'none', border: 'none' }}>Pridat</button>
-          <button onClick={() => setAdding(false)} className="text-xs cursor-pointer max-lg:px-2 max-lg:py-2" style={{ color: '#6b7280', background: 'none', border: 'none' }}>Zrusit</button>
+            disabled={!selItem} className="text-xs font-bold cursor-pointer max-lg:px-2 max-lg:py-2" style={{ color: '#1a8a18', background: 'none', border: 'none' }}>Přidat</button>
+          <button onClick={() => setAdding(false)} className="text-xs cursor-pointer max-lg:px-2 max-lg:py-2" style={{ color: '#6b7280', background: 'none', border: 'none' }}>Zrušit</button>
         </div>
       ) : (
-        <button onClick={() => setAdding(true)} className="text-xs font-bold cursor-pointer mt-1 max-lg:py-2" style={{ color: '#2563eb', background: 'none', border: 'none' }}>+ Pridat dil</button>
+        <button onClick={() => setAdding(true)} className="text-xs font-bold cursor-pointer mt-1 max-lg:py-2" style={{ color: '#2563eb', background: 'none', border: 'none' }}>+ Přidat díl</button>
       )}
     </div>
   )

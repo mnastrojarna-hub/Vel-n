@@ -1,6 +1,8 @@
 import { useState, useCallback, useRef } from 'react'
 import Modal from '../ui/Modal'
 import Button from '../ui/Button'
+import { ask as askOk } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 import { moveErrorText, fmtKm, unitLabel } from '../../lib/motoMove'
 
 // Stav tachometru při přesunu motorky mezi obslužnou ↔ samoobslužnou pobočkou (zadání majitele 2026-09-29).
@@ -57,7 +59,7 @@ export default function OdometerReadingModal({ motos, branchName, submit, onDone
         const id = res.moto_id
         if (res.needs_confirm && readings[id] && !readings[id].force) {
           const msg = moveErrorText(res)
-          if (!window.confirm(`${label(id)}: ${msg}\n\nOpravdu tachometr ukazuje ${fmtKm(readings[id].km, res.unit)}?`)) {
+          if (!(await askOk(`${label(id)}: ${msg}\n\nOpravdu tachometr ukazuje ${fmtKm(readings[id].km, res.unit)}?`))) {
             setErrs({ [id]: msg + ' Opravte hodnotu.' }); return
           }
           readings[id].force = true
@@ -74,7 +76,7 @@ export default function OdometerReadingModal({ motos, branchName, submit, onDone
         return
       }
     } catch (ex) {
-      setErr(ex?.message || String(ex))
+      setErr(staffErr(ex))
     } finally {
       setBusy(false)
     }
