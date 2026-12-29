@@ -29,7 +29,7 @@ export function HBars({ rows, max, text = (r) => r.value.toLocaleString('cs-CZ')
         <div key={r.label}>
           <div className="flex justify-between gap-3 text-sm mb-1">
             <span className="font-bold" style={{ color: '#1a2e22' }}>{r.label}</span>
-            <span className="text-right" style={{ color: '#4b5563', fontVariantNumeric: 'tabular-nums' }}>{text(r)}{r.note && <span style={{ color: '#b91c1c' }}> {r.note}</span>}</span>
+            <span className="text-right" style={{ color: '#4b5563', fontVariantNumeric: 'tabular-nums' }}><span className="whitespace-nowrap">{text(r)}</span>{r.note && <span style={{ color: '#b91c1c' }}> {r.note}</span>}</span>
           </div>
           <div style={{ background: '#f1faf7', borderRadius: 6, height: 14, overflow: 'hidden' }}>
             <div style={{ width: `${Math.max(r.value > 0 ? 1.5 : 0, Math.min(100, (r.value / top) * 100))}%`, height: '100%', background: r.color || '#1a8a18', borderRadius: 6 }} />

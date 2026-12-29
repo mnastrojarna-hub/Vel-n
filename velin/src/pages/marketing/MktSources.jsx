@@ -31,7 +31,7 @@ export default function MktSources({ ctx, range, spend, accounts, paid, cancelle
   const [d, reload] = useRange(sourcesSummary, range, ctx.tick)
   if (d?.missing) return null
   const by = spendByCampaign(spend.ok ? spend.data : [], accounts.ok ? accounts.data : [])
-  const rows = withSpend(d?.data?.rows || [], by), ads = adTotals(rows), spent = by.size > 0
+  const rows = d?.data ? withSpend(d.data.rows || [], by) : [], ads = adTotals(rows), spent = by.size > 0
   const total = rows.reduce((a, r) => a + Number(r.revenue || 0), 0), paidHere = rows.reduce((a, r) => a + Number(r.paid || 0), 0)
   const columns = [
     { key: 'source', label: 'Zdroj', str: true, full: true, bold: true, value: label, cell: label },

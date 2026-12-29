@@ -3,13 +3,13 @@ import { supabase } from '../../lib/supabase'
 import Button from '../../components/ui/Button'
 import { LoadError, Empty } from '../../components/ui/States'
 import { safeHttpUrl } from '../../lib/htmlEscape'
-import { staffErr } from '../../lib/staffError'
 import { tell } from '../../lib/ask'
 import { dateText } from '../../lib/format'
-import { L, Muted, inputCls, inputStyle } from './mktUi'
+import { L, Muted, errText, inputCls, inputStyle } from './mktUi'
 import { Fold, plural } from './mktFold'
 import { SortTable } from './mktStats'
 import { PLATFORMS } from './mktAi'
+import { safe } from './mktApi'
 
 // Zmínky o nás v odpovědích AI — ručně zapisovaný seznam (tabulka ai_citations).
 const EMPTY = { ai_platform: 'chatgpt', query: '', cited_url: '', rank: '', notes: '' }
@@ -30,9 +30,9 @@ function Form({ onSaved }) {
   async function save() {
     if (!f.query || saving) return
     setSaving(true)
-    const { error } = await supabase.from('ai_citations').insert({ ai_platform: f.ai_platform, query: f.query, cited_url: f.cited_url || null, rank: f.rank ? parseInt(f.rank) : null, notes: f.notes || null })
+    const r = await safe(() => supabase.from('ai_citations').insert({ ai_platform: f.ai_platform, query: f.query, cited_url: f.cited_url || null, rank: f.rank ? parseInt(f.rank) : null, notes: f.notes || null }))
     setSaving(false)
-    if (error) { tell(`Zmínku se nepodařilo uložit: ${staffErr(error)}`, { danger: true }); return }
+    if (!r.ok) { tell(`Zmínku se nepodařilo uložit. ${errText(r)}`, { danger: true }); return }
     onSaved()
   }
   const inp = (k, label, props) => <div className={props?.wide ? 'sm:col-span-2' : ''}><L>{label}</L><input aria-label={label} className={inputCls} style={inputStyle} value={f[k]} onChange={set(k)} type={props?.type} placeholder={props?.ph} /></div>

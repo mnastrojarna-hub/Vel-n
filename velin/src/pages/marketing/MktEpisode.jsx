@@ -60,7 +60,8 @@ export default function MktEpisode({ id, ctx }) {
     : e.status === 'scheduled' ? `Díl je naplánovaný — zveřejní se sám ${dt(e.publish_at)}.` : NOW[e.status]
   const publishing = ['approved', 'scheduled', 'published'].includes(e.status)
   const shots = !!d.shots.length && <MktShots shots={d.shots} stage={stage} notes={notes} setNotes={setNotes} onSaved={load} />
-  const decides = !!stage || e.status === 'idea' || e.status === 'failed'
+  const idea = e.status === 'idea'   // námět ještě nemá co ukázat — rozhodnutí je v hlavním sloupci
+  const decision = (!!stage || idea || e.status === 'failed') && <MktEpisodeDecision {...{ e, stage, ctx, act, busy, comment, setComment, notes, setMsg }} />
 
   return (
     <div>
@@ -95,10 +96,11 @@ export default function MktEpisode({ id, ctx }) {
             ? <SubFold id="ep.shots" title="Záběry a repliky" count={`(${d.shots.length})`}>{shots}</SubFold>
             : <Card>{shots}</Card>)}
           {e.status === 'video_review' && <SubFold id="ep.texts" title="Texty k příspěvkům" count="připravit předem (nepovinné)"><MktSchedule episode={e} posts={d.posts} ctx={ctx} onChanged={load} /></SubFold>}
-          {!e.video_path && !d.shots.length && e.status !== 'idea' && <Card><Muted>Scénář zatím není.</Muted></Card>}
+          {idea && decision}
+          {!e.video_path && !d.shots.length && !idea && <Card><Muted>Scénář zatím není.</Muted></Card>}
         </div>
         <div className="grid grid-cols-1 gap-4 min-w-0 lg:sticky lg:top-4">
-          {decides && <MktEpisodeDecision {...{ e, stage, ctx, act, busy, comment, setComment, notes, setMsg }} />}
+          {!idea && decision}
           <About e={e} />
           <Guests e={e} />
           <History d={d} />

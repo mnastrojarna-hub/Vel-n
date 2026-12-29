@@ -43,7 +43,8 @@ export function Fold({ id, title, summary, badge, right, defaultOpen = false, ch
             {summary && <span className="block text-xs mt-0.5" style={{ color: '#6b7280' }}>{summary}</span>}
           </span>
         </button>
-        {right && <div className="flex items-center gap-2 flex-wrap">{right}</div>}
+        {/* tlačítko v hlavičce blok rozbalí — jeho formulář nebo hláška je uvnitř */}
+        {right && <div className="flex items-center gap-2 flex-wrap" onClick={() => { if (!open) setOpen(true) }}>{right}</div>}
       </div>
       {open && <div style={{ padding: '14px 18px 18px', borderTop: '1px solid #eef5f1', minWidth: 0 }}>{children}</div>}
     </Card>

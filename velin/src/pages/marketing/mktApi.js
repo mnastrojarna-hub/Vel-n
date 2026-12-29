@@ -18,7 +18,8 @@ function fromPostgrest({ data, error, status, count }) {
   }
   return { ok: true, data, count }
 }
-async function safe(fn) {
+/** Dotaz → { ok, data } nebo { ok:false, code } s kódem, který umí přeložit errText (mktUi). */
+export async function safe(fn) {
   try { return fromPostgrest(await fn()) } catch (e) { return { ok: false, lost: true, code: e?.message || 'network' } }
 }
 const rpc = (label, name, args) => safe(() => debugAction('marketing.' + label, 'Marketing', () => supabase.rpc(name, args), args))

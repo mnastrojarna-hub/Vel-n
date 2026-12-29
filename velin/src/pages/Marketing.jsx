@@ -6,7 +6,7 @@ import { isSuperadmin } from '../lib/velinSections'
 import { ask, tell } from '../lib/ask'
 import Tabs from '../components/ui/Tabs'
 import { Loading, LoadError } from '../components/ui/States'
-import { useMarketingState } from './marketing/mktProbe'
+import { useMarketingState, probeMarketing } from './marketing/mktProbe'
 import { loadSettings, saveSetting } from './marketing/mktApi'
 import { loadMktTodo, todoCount } from './marketing/mktTodo'
 import { openFold } from './marketing/mktFold'
@@ -82,6 +82,7 @@ export default function Marketing({ admin }) {
   }, [setParams])
 
   if (!mkt.known) return <Loading />
+  if (!mkt.available && mkt.failed) return <LoadError error={mkt.failed} onRetry={() => probeMarketing(true)} what="Marketing" />
   if (!mkt.available || error === 'missing') {
     return <Notice>Sekce Marketing zatím není dostupná — její databázová část ještě není nasazená, nebo k ní váš účet nemá přístup.</Notice>
   }
