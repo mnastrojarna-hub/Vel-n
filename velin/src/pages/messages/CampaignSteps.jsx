@@ -1,22 +1,24 @@
 import Badge from '../../components/ui/Badge'
 import Card from '../../components/ui/Card'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
-import { CHANNEL_LABELS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS, calcSmsSegments } from './messageHelpers'
+import { LoadError } from '../../components/ui/States'
+import { plural } from '../../lib/format'
+import { CAMPAIGN_SEGMENTS, CHANNEL_LABELS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS, calcSmsSegments } from './messageHelpers'
 
-const SEGMENTS = [
-  { value: 'all', icon: '\ud83d\udccb', label: 'Vsichni zakaznici', desc: 'Zakaznici se souhlasem s marketingem' },
-  { value: 'vip', icon: '\u2b50', label: 'VIP zakaznici', desc: 'Reliability skore > 80 nebo VIP tag' },
-  { value: 'past_customers', icon: '\ud83c\udfcd\ufe0f', label: 'Minuli zakaznici', desc: 'Alespon 1 dokoncena rezervace' },
-  { value: 'new_no_booking', icon: '\ud83d\udc4b', label: 'Novi bez rezervace', desc: 'Registrovani, ale dosud si nepujcili' },
-]
+// Naplánované kampaně zatím na serveru nic nespouští (žádná pravidelná úloha je nečte).
+export function ScheduleNote() {
+  return (
+    <div className="rounded-card text-sm" style={{ padding: 12, background: '#fffbeb', border: '1px solid #fbbf24', color: '#78350f' }}>
+      Naplánovaná kampaň se zatím sama neodešle — uloží se jen s termínem. Pro skutečné odeslání zvolte „Odeslat ihned“.
+    </div>
+  )
+}
 
-export { SEGMENTS }
-
-export function CampaignStep2({ segment, setSegment, filterCountry, setFilterCountry, filterLanguage, setFilterLanguage, recipientCount, recipientCountLoading, channel }) {
+export function CampaignStep2({ segment, setSegment, filterCountry, setFilterCountry, filterLanguage, setFilterLanguage, recipientCount, recipientCountLoading, countErr, onRetryCount, channel }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        {SEGMENTS.map(s => (
+        {CAMPAIGN_SEGMENTS.map(s => (
           <div
             key={s.value}
             onClick={() => setSegment(s.value)}
@@ -66,7 +68,7 @@ export function CampaignStep2({ segment, setSegment, filterCountry, setFilterCou
         </div>
         {(filterCountry || filterLanguage) && (
           <div className="flex items-center gap-2 mt-2">
-            <Badge label={filterCountry ? `Země: ${COUNTRY_OPTIONS.find(o => o.value === filterCountry)?.label}` : ''} color="#2563eb" bg="#dbeafe" />
+            {filterCountry && <Badge label={`Země: ${COUNTRY_OPTIONS.find(o => o.value === filterCountry)?.label}`} color="#2563eb" bg="#dbeafe" />}
             {filterLanguage && <Badge label={`Jazyk: ${LANGUAGE_OPTIONS.find(o => o.value === filterLanguage)?.label}`} color="#7c3aed" bg="#ede9fe" />}
             <button
               onClick={() => { setFilterCountry(''); setFilterLanguage('') }}
@@ -80,32 +82,30 @@ export function CampaignStep2({ segment, setSegment, filterCountry, setFilterCou
       </div>
 
       <div className="flex items-center gap-3 py-2">
-        {recipientCountLoading ? (
-          <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-brand-gd" />
+        {countErr ? <LoadError error={countErr} onRetry={onRetryCount} what="počet příjemců" /> : recipientCountLoading ? (
+          <span className="text-sm" style={{ color: '#6b7280' }}>Počítám příjemce…</span>
         ) : (
           <div className="flex items-center gap-2">
             <span style={{ fontSize: 24 }}>👥</span>
-            <span className="text-2xl font-black" style={{ color: '#1a8a18' }}>{recipientCount}</span>
-            <span className="text-sm font-bold" style={{ color: '#1a2e22' }}>příjemců</span>
+            <span className="text-2xl font-black" style={{ color: '#1a8a18' }}>{plural(recipientCount, 'příjemce', 'příjemci', 'příjemců')}</span>
           </div>
         )}
       </div>
 
-      {recipientCount === 0 && !recipientCountLoading && (
+      {recipientCount === 0 && !recipientCountLoading && !countErr && (
         <div className="rounded-card" style={{ padding: 12, background: '#fee2e2', border: '1px solid #fca5a5', fontSize: 13, color: '#dc2626' }}>
-          Žádní příjemci v tomto segmentu. Zvolte jiný segment.
+          V této skupině není nikdo, komu by kampaň mohla přijít. Zvolte jinou skupinu.
         </div>
       )}
 
       <div className="rounded-card" style={{ padding: 12, background: '#fffbeb', border: '1px solid #fbbf24', fontSize: 13, color: '#78350f' }}>
-        ⚠️ Kampaň bude odeslána pouze zákazníkům s aktivním marketingovým souhlasem.
-        Zákazníci bez souhlasu (marketing_consent=false) jsou automaticky vyloučeni.
+        Kampaň dostanou jen zákazníci se souhlasem s marketingem a se zapnutým tímto kanálem — počet výše už s tím počítá.
       </div>
 
       {channel === 'whatsapp' && (
         <div className="rounded-card" style={{ padding: 12, background: '#dbeafe', border: '1px solid #93c5fd', fontSize: 13, color: '#1e40af' }}>
-          ℹ️ WhatsApp marketingové zprávy vyžadují šablonu schválenou Metou.
-          Pokud šablona nemá wa_template_id, zprávy nebudou doručeny.
+          Reklamní zprávy na WhatsApp potřebují šablonu schválenou Metou.
+          Když šablona nemá vyplněné ID schválené šablony, zprávy se nedoručí.
         </div>
       )}
     </div>
@@ -147,7 +147,7 @@ export function CampaignStep3({ variables, templateVars, setTemplateVars, previe
         </div>
         {channel === 'sms' && (
           <div className="text-sm mt-1" style={{ color: '#6b7280' }}>
-            {calcSmsSegments(previewText).chars} znaků · {calcSmsSegments(previewText).segments} SMS segment(ů)
+            {calcSmsSegments(previewText).chars} znaků · {calcSmsSegments(previewText).segments} SMS na jednoho příjemce
           </div>
         )}
       </div>
@@ -162,7 +162,7 @@ export function CampaignStep3({ variables, templateVars, setTemplateVars, previe
             Ukázka příjemců ({recipientCount} celkem)
           </div>
           <Table>
-            <thead><TRow header><TH>Jméno</TH><TH>{channel === 'email' ? 'Email' : 'Telefon'}</TH></TRow></thead>
+            <thead><TRow header><TH>Jméno</TH><TH>{channel === 'email' ? 'E-mail' : 'Telefon'}</TH></TRow></thead>
             <tbody>
               {sampleRecipients.map(r => (
                 <TRow key={r.id}>
@@ -273,6 +273,8 @@ export function CampaignStep4({ name, selectedTemplate, recipientCount, channel,
         </div>
       )}
 
+      {scheduleMode === 'scheduled' && <ScheduleNote />}
+
       <label className="flex items-start gap-3 cursor-pointer rounded-card" style={{ padding: 12, background: confirmed ? '#f0fdf0' : '#f8fcfa', border: confirmed ? '2px solid #74FB71' : '2px solid #d4e8e0' }}>
         <input
           type="checkbox"
@@ -282,7 +284,7 @@ export function CampaignStep4({ name, selectedTemplate, recipientCount, channel,
           style={{ width: 18, height: 18 }}
         />
         <span className="text-sm" style={{ color: '#1a2e22', lineHeight: 1.5 }}>
-          ✅ Rozumím, že odesílám <strong>{recipientCount}</strong> marketingových zpráv přes <strong>{CHANNEL_LABELS[channel]}</strong>.
+          Rozumím, že odesílám <strong>{recipientCount}</strong> marketingových zpráv přes <strong>{CHANNEL_LABELS[channel]}</strong>.
           Tuto akci nelze vrátit zpět.
         </span>
       </label>

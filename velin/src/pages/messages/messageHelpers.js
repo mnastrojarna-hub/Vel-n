@@ -1,25 +1,27 @@
 export const CHANNEL_LABELS = { sms: 'SMS', email: 'E-mail', whatsapp: 'WhatsApp' }
 export const CHAR_LIMITS = { sms: 160, whatsapp: 1600 }
 
+// Skupiny příjemců (ruční hromadné odeslání i kampaně)
 export const BULK_SEGMENTS = [
-  { value: 'all', icon: '\ud83d\udccb', label: 'Vsichni zakaznici', desc: 'Vsichni s kontaktnimi udaji' },
-  { value: 'vip', icon: '\u2b50', label: 'VIP zakaznici', desc: 'Reliability skore > 80' },
-  { value: 'past_customers', icon: '\ud83c\udfcd\ufe0f', label: 'Minuli zakaznici', desc: 'Alespon 1 dokoncena rezervace' },
-  { value: 'new_no_booking', icon: '\ud83d\udc4b', label: 'Novi bez rezervace', desc: 'Registrovani bez pujceni' },
+  { value: 'all', icon: '📋', label: 'Všichni zákazníci', desc: 'Všichni s vyplněným kontaktem' },
+  { value: 'vip', icon: '⭐', label: 'VIP zákazníci', desc: 'Skóre zákazníka nad 80' },
+  { value: 'past_customers', icon: '🏍️', label: 'Minulí zákazníci', desc: 'Aspoň 1 dokončená rezervace' },
+  { value: 'new_no_booking', icon: '👋', label: 'Noví bez rezervace', desc: 'Registrovaní, ale dosud si nepůjčili' },
 ]
+export const CAMPAIGN_SEGMENTS = BULK_SEGMENTS.map(s => (s.value === 'all' ? { ...s, desc: 'Zákazníci se souhlasem s marketingem' } : s))
 
 export const COUNTRY_OPTIONS = [
-  { value: '', label: 'Vsechny zeme' },
-  { value: 'CZ', label: 'Cesko' },
+  { value: '', label: 'Všechny země' },
+  { value: 'CZ', label: 'Česko' },
   { value: 'SK', label: 'Slovensko' },
-  { value: 'DE', label: 'Nemecko' },
+  { value: 'DE', label: 'Německo' },
   { value: 'AT', label: 'Rakousko' },
   { value: 'PL', label: 'Polsko' },
 ]
 
 export const LANGUAGE_OPTIONS = [
-  { value: '', label: 'Vsechny jazyky' },
-  { value: 'cs', label: 'Cestina' },
+  { value: '', label: 'Všechny jazyky' },
+  { value: 'cs', label: 'Čeština' },
   { value: 'en', label: 'English' },
   { value: 'de', label: 'Deutsch' },
   { value: 'es', label: 'Español' },
@@ -54,3 +56,21 @@ export function replaceVariables(templateContent, vars) {
   })
   return result
 }
+
+/** Celý text odeslané zprávy z historie (`body`); u e-mailu bez značek HTML. Náhled má jen prvních 160 znaků. */
+export function fullText(log) {
+  const body = log.body || ''
+  if (log.channel !== 'email' || !body.includes('<')) return body || log.content_preview || '—'
+  const doc = new DOMParser().parseFromString(body, 'text/html')
+  doc.querySelectorAll('style,script,head').forEach(n => n.remove())
+  doc.querySelectorAll('br,p,div,tr,h1,h2,h3,li').forEach(n => n.append('\n'))
+  const text = (doc.body.textContent || '').split('\n').map(l => l.trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim()
+  return text || log.content_preview || '—'
+}
+
+/** Odhad ceny jedné SMS a jedné zprávy na WhatsApp (jen pro náhledy; skutečná cena je v historii zpráv). */
+export const SMS_PRICE = 1.35
+export const WA_PRICE = 2.5
+
+/** Hledaný text do filtru `or(…ilike…)` — čárka, závorky a uvozovky by dotaz rozbily. */
+export const likeTerm = s => String(s || '').replace(/[,()"\\%]/g, ' ').trim()

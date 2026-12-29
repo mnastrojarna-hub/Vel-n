@@ -2,6 +2,8 @@
 // je vidět i z jiných kanálů), RatingsTab dostane výsledek přes props.
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 import { debugAction, debugError } from '../../lib/debugLog'
 import { BOOKING_BRANCH_EMBED } from '../../lib/bookingBranch'
 import { refreshRatingAlerts } from '../../lib/ratingAlerts'
@@ -136,7 +138,7 @@ export function useRatings() {
       scheduleLoad(); refreshRatingAlerts()
     } catch (e) {
       debugError('RatingsTab', 'markHandled', e)
-      window.alert('Uložení „vyřízeno“ selhalo: ' + (e.message || e))
+      await tell('Uložení „vyřízeno“ selhalo: ' + staffErr(e), { danger: true })
     } finally { setBusy(false) }
   }
 
@@ -156,7 +158,7 @@ export function useRatings() {
       refreshRatingAlerts()
     } catch (e) {
       debugError('RatingsTab', 'unmarkHandled', e)
-      window.alert('Změna selhala: ' + (e.message || e))
+      await tell('Změna selhala: ' + staffErr(e), { danger: true })
     } finally { setBusy(false) }
   }
 

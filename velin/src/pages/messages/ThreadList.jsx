@@ -1,15 +1,19 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugAction, debugLog, debugError } from '../../lib/debugLog'
+import { dateText } from '../../lib/format'
 
 import SearchInput from '../../components/ui/SearchInput'
 import Button from '../../components/ui/Button'
+import { Loading, Empty, LoadError } from '../../components/ui/States'
+import { likeTerm } from './messageHelpers'
 import ChatMobileThreadItem from './ChatMobileThreadItem'
 
 export default function ThreadList({ selectedId, onSelect, onNewThread, mobile = false }) {
   const [threads, setThreads] = useState([])
   const [unreadCounts, setUnreadCounts] = useState({})
   const [loading, setLoading] = useState(true)
+  const [loadErr, setLoadErr] = useState(null)
   const defaultFilters = { search: '', sortBy: 'last_message_at' }
   const [filters, setFilters] = useState(() => {
     try {
@@ -58,14 +62,15 @@ export default function ThreadList({ selectedId, onSelect, onNewThread, mobile =
     setLoading(true)
     try {
       debugLog('ThreadList', 'load', { search, sortBy })
+      const term = likeTerm(search)
       let query = supabase
         .from('message_threads')
-        .select('*, profiles(full_name, email)')
+        .select(term ? '*, profiles!inner(full_name, email)' : '*, profiles(full_name, email)')
         .order('last_message_at', { ascending: false })
-      if (search) query = query.or(`profiles.full_name.ilike.%${search}%,profiles.email.ilike.%${search}%`)
+      if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%`, { referencedTable: 'profiles' })
       const { data, error } = await debugAction('message_threads.list', 'ThreadList', () => query)
       if (error) throw error
-      setThreads(sortThreads(data || []))
+      setThreads(sortThreads(data || [])); setLoadErr(null)
       setLoading(false)
 
       // Load unread counts per thread
@@ -85,6 +90,7 @@ export default function ThreadList({ selectedId, onSelect, onNewThread, mobile =
       }
     } catch (e) {
       debugError('ThreadList', 'load', e)
+      setLoadErr(e)
       setLoading(false)
     }
   }
@@ -125,12 +131,9 @@ export default function ThreadList({ selectedId, onSelect, onNewThread, mobile =
         </select>
       </div>
       <div className="flex-1 overflow-auto">
-        {loading && threads.length === 0 ? (
-          <div className="flex justify-center py-8">
-            <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-brand-gd" />
-          </div>
-        ) : threads.length === 0 ? (
-          <div className="p-4 text-center" style={{ color: '#1a2e22', fontSize: 13 }}>Žádné konverzace</div>
+        {loadErr && <div className="p-3"><LoadError error={loadErr} onRetry={load} what="konverzace" /></div>}
+        {loading && threads.length === 0 ? <Loading compact /> : threads.length === 0 ? (
+          !loadErr && <Empty>{search ? 'Žádná konverzace neodpovídá hledání' : 'Žádné konverzace'}</Empty>
         ) : (
           threads.map((t, idx) => {
             // Group headers for customer/subject sort
@@ -211,7 +214,7 @@ function ThreadItem({ thread, selected, unreadCount, onClick }) {
           </span>
         )}
         <span className="ml-auto text-sm" style={{ color: '#1a2e22' }}>
-          {thread.last_message_at ? new Date(thread.last_message_at).toLocaleDateString('cs-CZ') : ''}
+          {thread.last_message_at ? dateText(thread.last_message_at) : ''}
         </span>
       </div>
       <div className="text-sm mt-1 truncate" style={{ color: '#1a2e22' }}>

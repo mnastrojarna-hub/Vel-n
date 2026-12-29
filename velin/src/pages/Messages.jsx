@@ -2,8 +2,9 @@ import { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useDebugMode } from '../hooks/useDebugMode'
 import { useIsMobile, useMediaQuery } from '../hooks/useIsMobile'
-import { ChatMobileChannelTabs, ChatMobileSubTabs } from './messages/ChatMobileTabs'
-import ChatMobileNewCustomer from './messages/ChatMobileNewCustomer'
+import Tabs, { useTabParam } from '../components/ui/Tabs'
+import { ChatMobileChannelTabs } from './messages/ChatMobileTabs'
+import NewThreadModal from './messages/NewThreadModal'
 import ThreadList from './messages/ThreadList'
 import ChatPanel from './messages/ChatPanel'
 import MessageLogTab from './messages/MessageLogTab'
@@ -13,36 +14,34 @@ import MessageTemplatesTab from './messages/MessageTemplatesTab'
 import AutoMessagesTab from './messages/AutoMessagesTab'
 import RatingsTab from './messages/RatingsTab'
 import { useRatings } from './messages/useRatings'
-import Modal from '../components/ui/Modal'
-import Button from '../components/ui/Button'
-import { supabase } from '../lib/supabase'
-import { debugAction } from '../lib/debugLog'
+import { debugLog } from '../lib/debugLog'
 
+// Chat je první (= výchozí): tam chodí nepřečtené zprávy, na které vede odznak v menu i zvonek
 const CHANNELS = [
+  { key: 'chat', label: 'Chat', icon: '🗨️' },
   { key: 'sms', label: 'SMS', icon: '📱' },
   { key: 'email', label: 'E-mail', icon: '📧' },
   { key: 'whatsapp', label: 'WhatsApp', icon: '💬' },
-  { key: 'chat', label: 'Chat', icon: '🗨️' },
   { key: 'ratings', label: 'Hodnocení', icon: '⭐' },
 ]
-// Kanály bez pod-záložek Log/Automatické/Ruční/Kampaně/Šablony
+const CHANNEL_KEYS = CHANNELS.map(c => c.key)
+// Kanály bez druhé řady záložek
 const NO_SUB_TABS = ['chat', 'ratings']
 
 const SUB_TABS = [
-  { key: 'log', label: 'Log zpráv' },
+  { key: 'historie', label: 'Historie zpráv' },
   { key: 'auto', label: 'Automatické' },
-  { key: 'manual', label: 'Ruční' },
-  { key: 'campaigns', label: 'Kampaně' },
-  { key: 'templates', label: 'Šablony' },
+  { key: 'rucni', label: 'Ruční odeslání' },
+  { key: 'kampane', label: 'Kampaně' },
+  { key: 'sablony', label: 'Šablony' },
 ]
+const SUB_KEYS = SUB_TABS.map(t => t.key)
 
 // Výška seznamu konverzací na mobilu: dynamický viewport (lišta prohlížeče), jinak 100vh.
 // Odečet = horní lišta + odsazení stránky + řada kanálů + spodní rezerva Layoutu (60 px) → stránka neroluje.
 const VH = typeof CSS !== 'undefined' && CSS.supports?.('height', '100dvh') ? '100dvh' : '100vh'
 const LIST_OFFSET_PHONE = 192
 const LIST_OFFSET_TABLET = 204
-// Tlačítka modálu „Nová konverzace“ na dotyku: půl na půl, výška pro prst
-const M_BTN = { flex: '1 1 0', justifyContent: 'center', minHeight: 44 }
 
 export default function Messages() {
   const debugMode = useDebugMode()
@@ -53,21 +52,15 @@ export default function Messages() {
   const isShortViewport = useMediaQuery(`(max-height: ${320 + listOffset - 1}px)`)
   const location = useLocation()
   const navigate = useNavigate()
-  const [channel, setChannel] = useState('sms')
-  const [subTab, setSubTab] = useState('log')
+  // Kanál i druhá řada jsou v adrese: /zpravy?tab=email&pohled=sablony
+  const [channel] = useTabParam(CHANNEL_KEYS)
+  const [subTab, setSubTab] = useTabParam(SUB_KEYS, { param: 'pohled', page: 'Messages' })
   // Hodnocení jízd: data běží na celé stránce, aby odznak záložky (nízká nevyřízená + nepřečtené komentáře) byl vidět všude
   const ratings = useRatings()
   const channelBadges = { ratings: ratings.summary.badge }
 
-  // Chat state (preserved from original)
   const [selected, setSelected] = useState(null)
   const [showNew, setShowNew] = useState(false)
-  const [customers, setCustomers] = useState([])
-  const [newCustomerId, setNewCustomerId] = useState('')
-  const [newSubject, setNewSubject] = useState('')
-  const [newMessage, setNewMessage] = useState('')
-  const [creating, setCreating] = useState(false)
-  const [customerSearch, setCustomerSearch] = useState('')
 
   // Mobil: otevřená konverzace = záznam v historii, takže systémové „zpět“
   // (gesto na Androidu/iOS, tlačítko prohlížeče) zavře chat místo opuštění Zpráv. Desktop = jen stav.
@@ -84,16 +77,16 @@ export default function Messages() {
     for (const k of Object.keys(d.aiEdits)) delete d.aiEdits[k]
   }
 
-  function pushThreadEntry(threadId, replace = false) {
-    navigate(location.pathname + location.search, { replace, state: { ...(location.state || {}), mgChatThread: threadId } })
+  function pushThreadEntry(threadId, replace = false, search = location.search) {
+    navigate(location.pathname + search, { replace, state: { ...(location.state || {}), mgChatThread: threadId } })
   }
 
-  function openThread(thread) {
+  function openThread(thread, search) {
     threadCache.current[thread.id] = thread
     setSelected(thread)
     // Aktuální záznam už konverzaci nese (po „vpřed“, opakované otevření) → nahradit, ne přidat další,
     // jinak by první „zpět“ nic neudělalo.
-    if (isMobile) pushThreadEntry(thread.id, !!historyThreadId)
+    if (isMobile) pushThreadEntry(thread.id, !!historyThreadId, search)
   }
 
   function closeThread() {
@@ -133,59 +126,10 @@ export default function Messages() {
   // Odchod z kanálu Chat = ChatPanel zanikne i s rozepsaným textem (jako dřív).
   useEffect(() => { if (channel !== 'chat') resetChatDraft() }, [channel])
 
-  async function loadCustomers() {
-    const { data } = await debugAction('messages.loadCustomers', 'Messages', () =>
-      supabase.from('profiles').select('id, full_name, email').order('full_name').limit(100)
-    )
-    setCustomers(data || [])
-  }
-
-  function openNewThread() {
-    loadCustomers()
-    setNewCustomerId('')
-    setNewSubject('')
-    setNewMessage('')
-    setCustomerSearch('')
-    setShowNew(true)
-  }
-
-  async function handleCreateThread() {
-    if (!newCustomerId || !newMessage.trim()) return
-    setCreating(true)
-    try {
-      const threadInsertData = {
-        customer_id: newCustomerId,
-        channel: 'web',
-        status: 'open',
-        subject: newSubject || null,
-        last_message_at: new Date().toISOString(),
-      }
-      const { data: thread } = await debugAction('messages.createThread', 'Messages', () =>
-        supabase.from('message_threads').insert(threadInsertData).select('*, profiles(full_name, email)').single()
-      , threadInsertData)
-
-      if (thread) {
-        const messageData = {
-          thread_id: thread.id,
-          direction: 'admin',
-          sender_name: 'Admin',
-          content: newMessage.trim(),
-          read_at: new Date().toISOString(),
-        }
-        await debugAction('messages.insertMessage', 'Messages', () =>
-          supabase.from('messages').insert(messageData)
-        , messageData)
-        openThread(thread)
-      }
-      setShowNew(false)
-    } catch {}
-    setCreating(false)
-  }
-
   // Hodnocení → „Odpovědět“: přepne na Chat a otevře konverzaci zákazníka (mobil i se záznamem v historii).
   function openThreadFromRatings(thread) {
-    setChannel('chat')
-    openThread(thread)
+    selectChannel('chat')
+    openThread(thread, '')   // adresa Chatu (location.search je v tomto okamžiku ještě z Hodnocení)
   }
 
   function handleThreadUpdate(updated) {
@@ -193,38 +137,32 @@ export default function Messages() {
     setSelected(updated)
   }
 
-  const filteredCustomers = customerSearch
-    ? customers.filter(c =>
-        (c.full_name || '').toLowerCase().includes(customerSearch.toLowerCase()) ||
-        (c.email || '').toLowerCase().includes(customerSearch.toLowerCase())
-      )
-    : customers
-
   function renderSubTab() {
     switch (subTab) {
-      case 'log': return <MessageLogTab channel={channel} />
       case 'auto': return <AutoMessagesTab channel={channel} />
-      case 'manual': return <ManualSendTab channel={channel} />
-      case 'campaigns': return <CampaignsTab channel={channel} />
-      case 'templates': return <MessageTemplatesTab channel={channel} />
-      default: return null
+      case 'rucni': return <ManualSendTab channel={channel} />
+      case 'kampane': return <CampaignsTab channel={channel} />
+      case 'sablony': return <MessageTemplatesTab channel={channel} />
+      default: return <MessageLogTab channel={channel} />
     }
   }
 
-  function selectChannel(key) {
-    setChannel(key); if (key !== 'chat') setSubTab('log')
+  // Jiný kanál začíná vždy na Historii (jako dosud); obě hodnoty se mění jedním zápisem do adresy
+  function goTo(tab, pohled) {
+    const sp = new URLSearchParams()
+    if (tab !== CHANNEL_KEYS[0]) sp.set('tab', tab)
+    if (pohled && pohled !== SUB_KEYS[0]) sp.set('pohled', pohled)
+    const q = sp.toString()
+    navigate(location.pathname + (q ? `?${q}` : ''), { replace: true, state: location.state })
   }
+  function selectChannel(key) { debugLog('tab.switch', 'Messages', { tab: key }); goTo(key) }
 
-  // Odkaz ze zvonku: /zpravy?channel=ratings otevře přímo záložku (parametr se pak z URL odebere,
-  // aby další klik na stejný odkaz zase zafungoval a „zpět“ nepřepínalo kanál).
+  // Odkazy zvenku: ?channel=ratings ze zvonku a ?tab=sablony (Šablony patří pod kanál → SMS)
   useEffect(() => {
     const sp = new URLSearchParams(location.search)
     const c = sp.get('channel')
-    if (!c) return
-    if (CHANNELS.some(ch => ch.key === c)) selectChannel(c)
-    sp.delete('channel')
-    const q = sp.toString()
-    navigate(location.pathname + (q ? `?${q}` : ''), { replace: true, state: location.state })
+    if (c) goTo(CHANNEL_KEYS.includes(c) ? c : channel, sp.get('pohled'))
+    else if (SUB_KEYS.includes(sp.get('tab'))) goTo('sms', sp.get('tab'))
   }, [location.search])
 
   return (
@@ -242,56 +180,9 @@ export default function Messages() {
       {isMobile ? (
         <ChatMobileChannelTabs channels={CHANNELS} active={channel} onSelect={selectChannel} badges={channelBadges} />
       ) : (
-      <div className="flex gap-2 mb-4 flex-wrap">
-        {CHANNELS.map(ch => (
-          <button
-            key={ch.key}
-            onClick={() => { setChannel(ch.key); if (ch.key !== 'chat') setSubTab('log') }}
-            className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
-            style={{
-              padding: '8px 18px',
-              background: channel === ch.key ? '#74FB71' : '#f1faf7',
-              color: '#1a2e22',
-              border: 'none',
-              boxShadow: channel === ch.key ? '0 4px 16px rgba(116,251,113,.35)' : 'none',
-            }}
-          >
-            <span style={{ marginRight: 6 }}>{ch.icon}</span>
-            {ch.label}
-            {channelBadges[ch.key] > 0 && (
-              <span title="Nízká hodnocení k vyřízení + nepřečtené komentáře" style={{ marginLeft: 8, display: 'inline-block', minWidth: 20, padding: '1px 6px', borderRadius: 10, background: '#dc2626', color: '#fff', fontSize: 11, lineHeight: '18px', textAlign: 'center' }}>
-                {channelBadges[ch.key]}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+        <Tabs tabs={CHANNELS.map(c => ({ ...c, badge: channelBadges[c.key] }))} active={channel} onChange={selectChannel} />
       )}
-
-      {/* Pod-tabs (jen pro SMS / Email / WhatsApp) */}
-      {!NO_SUB_TABS.includes(channel) && isMobile && (
-        <ChatMobileSubTabs tabs={SUB_TABS} active={subTab} onSelect={setSubTab} />
-      )}
-      {!NO_SUB_TABS.includes(channel) && !isMobile && (
-        <div className="flex gap-1.5 mb-4">
-          {SUB_TABS.map(st => (
-            <button
-              key={st.key}
-              onClick={() => setSubTab(st.key)}
-              className="rounded-btn text-xs font-extrabold uppercase tracking-wide cursor-pointer"
-              style={{
-                padding: '6px 14px',
-                background: subTab === st.key ? '#e8fee7' : '#f1faf7',
-                color: '#1a2e22',
-                border: subTab === st.key ? '1px solid #74FB71' : '1px solid transparent',
-                boxShadow: subTab === st.key ? '0 2px 8px rgba(116,251,113,.2)' : 'none',
-              }}
-            >
-              {st.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {!NO_SUB_TABS.includes(channel) && <Tabs small tabs={SUB_TABS} active={subTab} onChange={setSubTab} />}
 
       {/* Obsah */}
       {channel === 'chat' ? (
@@ -300,14 +191,14 @@ export default function Messages() {
             <>
               {/* Mobil: seznam konverzací přes celou šířku, otevřený chat = celoobrazovkový překryv */}
               <div className="bg-white rounded-card shadow-card overflow-hidden" style={isShortViewport ? undefined : { height: `calc(${VH} - ${listOffset}px)`, minHeight: 320 }}>
-                <ThreadList mobile selectedId={selected?.id} onSelect={openThread} onNewThread={openNewThread} />
+                <ThreadList mobile selectedId={selected?.id} onSelect={openThread} onNewThread={() => setShowNew(true)} />
               </div>
               {selected && <ChatPanel mobile thread={selected} onThreadUpdate={handleThreadUpdate} onBack={closeThread} draft={chatDraft} />}
             </>
           ) : (
           <div className="flex bg-white rounded-card shadow-card overflow-hidden" style={{ height: 'calc(100vh - 200px)' }}>
             <div className="flex-shrink-0" style={{ width: 320, borderRight: '1px solid #d4e8e0' }}>
-              <ThreadList selectedId={selected?.id} onSelect={setSelected} onNewThread={openNewThread} />
+              <ThreadList selectedId={selected?.id} onSelect={setSelected} onNewThread={() => setShowNew(true)} />
             </div>
             {/* minWidth 0: na užším desktopu (1024–1200 px) se panel vejde vedle seznamu a Odeslat zůstane vidět */}
             <div className="flex-1" style={{ minWidth: 0 }}>
@@ -316,75 +207,7 @@ export default function Messages() {
           </div>
           )}
 
-          {/* New thread modal */}
-          <Modal open={showNew} title="Nová konverzace" onClose={() => setShowNew(false)}>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>
-                  Zákazník
-                </label>
-                {isMobile ? (
-                  <ChatMobileNewCustomer customers={customers} filteredCustomers={filteredCustomers} customerId={newCustomerId}
-                    onSelect={setNewCustomerId} search={customerSearch} onSearch={setCustomerSearch} />
-                ) : (<>
-                <input
-                  type="text"
-                  placeholder="Hledat zákazníka…"
-                  value={customerSearch}
-                  onChange={e => setCustomerSearch(e.target.value)}
-                  className="w-full rounded-btn text-sm outline-none mb-1"
-                  style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }}
-                />
-                <select
-                  value={newCustomerId}
-                  onChange={e => setNewCustomerId(e.target.value)}
-                  className="w-full rounded-btn text-sm outline-none"
-                  style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22' }}
-                  size={Math.min(filteredCustomers.length + 1, 6)}
-                >
-                  <option value="">— Vyberte zákazníka —</option>
-                  {filteredCustomers.map(c => (
-                    <option key={c.id} value={c.id}>{c.full_name || 'Bez jména'} ({c.email})</option>
-                  ))}
-                </select>
-                </>)}
-              </div>
-
-              <div>
-                <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>
-                  Předmět (volitelné)
-                </label>
-                <input
-                  type="text"
-                  value={newSubject}
-                  onChange={e => setNewSubject(e.target.value)}
-                  placeholder="Např. Rezervace #123"
-                  className="w-full rounded-btn text-sm outline-none"
-                  style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>
-                  Zpráva
-                </label>
-                <textarea
-                  value={newMessage}
-                  onChange={e => setNewMessage(e.target.value)}
-                  placeholder="Napište první zprávu…"
-                  className="w-full rounded-btn text-sm outline-none"
-                  style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', minHeight: 80, resize: 'vertical' }}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <Button onClick={() => setShowNew(false)} style={isMobile ? M_BTN : undefined}>Zrušit</Button>
-                <Button green onClick={handleCreateThread} disabled={creating || !newCustomerId || !newMessage.trim()} style={isMobile ? M_BTN : undefined}>
-                  {creating ? 'Vytvářím…' : 'Odeslat'}
-                </Button>
-              </div>
-            </div>
-          </Modal>
+          {showNew && <NewThreadModal onClose={() => setShowNew(false)} onCreated={openThread} />}
         </>
       ) : channel === 'ratings' ? (
         <RatingsTab ratings={ratings} onOpenThread={openThreadFromRatings} />

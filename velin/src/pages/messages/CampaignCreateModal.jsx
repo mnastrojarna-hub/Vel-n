@@ -1,28 +1,21 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugAction, debugLog, debugError } from '../../lib/debugLog'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
-import Badge from '../../components/ui/Badge'
-import Card from '../../components/ui/Card'
-import { Table, TRow, TH, TD } from '../../components/ui/Table'
+import { LoadError } from '../../components/ui/States'
 import { CampaignStep2, CampaignStep3, CampaignStep4 } from './CampaignSteps'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { CampaignsMobileStep2, CampaignsMobileStep3, CampaignsMobileStep4 } from './CampaignsMobileSteps'
 import { CampaignsMobileStepper, CampaignsMobileFooter } from './CampaignsMobileWizard'
+import { SMS_PRICE, WA_PRICE, calcSmsSegments, extractVariables, replaceVariables } from './messageHelpers'
+import { loadRecipients } from './recipients'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
+import { czk } from '../../lib/format'
+import { once } from '../sos/once'
 
-import {
-  CHANNEL_LABELS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS,
-  calcSmsSegments, extractVariables, replaceVariables,
-} from './messageHelpers'
-
-const STEP_LABELS = ['Zakladni info', 'Prijemci', 'Nahled', 'Odeslani']
-const SEGMENTS = [
-  { value: 'all', icon: '\ud83d\udccb', label: 'Vsichni zakaznici', desc: 'Zakaznici se souhlasem s marketingem' },
-  { value: 'vip', icon: '\u2b50', label: 'VIP zakaznici', desc: 'Reliability skore > 80 nebo VIP tag' },
-  { value: 'past_customers', icon: '\ud83c\udfcd\ufe0f', label: 'Minuli zakaznici', desc: 'Alespon 1 dokoncena rezervace' },
-  { value: 'new_no_booking', icon: '\ud83d\udc4b', label: 'Novi bez rezervace', desc: 'Registrovani, ale dosud si nepujcili' },
-]
+const STEP_LABELS = ['Základní info', 'Příjemci', 'Náhled', 'Odeslání']
 
 export default function CampaignCreateModal({ open, channel, onClose, onCreated }) {
   const isMobile = useIsMobile()
@@ -34,6 +27,8 @@ export default function CampaignCreateModal({ open, channel, onClose, onCreated 
   const [filterLanguage, setFilterLanguage] = useState('')
   const [recipientCount, setRecipientCount] = useState(0)
   const [recipientCountLoading, setRecipientCountLoading] = useState(false)
+  const [countErr, setCountErr] = useState(null)
+  const countRun = useRef(0)   // starší počítání nesmí přepsat novější skupinu
   const [templateVars, setTemplateVars] = useState({})
   const [scheduleMode, setScheduleMode] = useState('now')
   const [scheduledAt, setScheduledAt] = useState('')
@@ -41,18 +36,19 @@ export default function CampaignCreateModal({ open, channel, onClose, onCreated 
   const [sending, setSending] = useState(false)
   const [templates, setTemplates] = useState([])
   const [sampleRecipients, setSampleRecipients] = useState([])
+  const [templatesErr, setTemplatesErr] = useState(null)
 
   // Load marketing templates on mount/channel change
-  useEffect(() => {
-    if (!open) return
+  const loadTemplates = () => {
     supabase.from('message_templates')
       .select('*')
       .eq('channel', channel)
       .eq('is_marketing', true)
       .eq('is_active', true)
       .order('name')
-      .then(({ data }) => setTemplates(data || []))
-  }, [channel, open])
+      .then(({ data, error }) => { setTemplates(data || []); setTemplatesErr(error || null) })
+  }
+  useEffect(() => { if (open) loadTemplates() }, [channel, open])
 
   // Count recipients on segment/filter change
   useEffect(() => {
@@ -83,85 +79,21 @@ export default function CampaignCreateModal({ open, channel, onClose, onCreated 
   const templateBody = selectedTemplate?.body_template || selectedTemplate?.content || ''
   const variables = useMemo(() => extractVariables(templateBody), [templateBody])
   const previewText = useMemo(() => replaceVariables(templateBody, templateVars), [templateBody, templateVars])
-  const contactField = channel === 'email' ? 'email' : 'phone'
 
-  function applyFilters(query) {
-    if (filterCountry) query = query.eq('country', filterCountry)
-    if (filterLanguage) query = query.eq('language', filterLanguage)
-    return query
-  }
-
+  // Stejná pravidla jako server při odeslání (skupina, souhlas s marketingem i s kanálem) — číslo = kolik zpráv odejde
   async function countRecipients() {
-    setRecipientCountLoading(true)
+    const run = ++countRun.current
+    setRecipientCountLoading(true); setCountErr(null)
     try {
-      let query = supabase
-        .from('profiles')
-        .select('id', { count: 'exact', head: true })
-        .eq('marketing_consent', true)
-        .not(contactField, 'is', null)
-
-      query = applyFilters(query)
-
-      if (segment === 'vip') {
-        query = query.or('reliability_score->>score.gt.80')
-      } else if (segment === 'past_customers') {
-        const { data: bookingUsers } = await supabase
-          .from('bookings')
-          .select('user_id')
-          .eq('status', 'completed')
-        const ids = [...new Set((bookingUsers || []).map(b => b.user_id))].filter(Boolean)
-        if (ids.length > 0) {
-          query = query.in('id', ids)
-        } else {
-          setRecipientCount(0)
-          setRecipientCountLoading(false)
-          return
-        }
-      } else if (segment === 'new_no_booking') {
-        const { data: allBookingUsers } = await supabase
-          .from('bookings')
-          .select('user_id')
-        const ids = [...new Set((allBookingUsers || []).map(b => b.user_id))].filter(Boolean)
-        if (ids.length > 0) {
-          query = query.not('id', 'in', `(${ids.join(',')})`)
-        }
-      }
-
-      const { count, error } = await debugAction('campaignCreate.countRecipients', 'CampaignCreateModal', () => query)
-      if (error) throw error
-      setRecipientCount(count || 0)
-
-      // Load sample recipients (first 5)
-      let sampleQuery = supabase
-        .from('profiles')
-        .select('id, full_name, email, phone, country, language')
-        .eq('marketing_consent', true)
-        .not(contactField, 'is', null)
-        .limit(5)
-
-      sampleQuery = applyFilters(sampleQuery)
-
-      if (segment === 'past_customers') {
-        const { data: bookingUsers } = await supabase
-          .from('bookings')
-          .select('user_id')
-          .eq('status', 'completed')
-        const ids = [...new Set((bookingUsers || []).map(b => b.user_id))].filter(Boolean)
-        if (ids.length > 0) sampleQuery = sampleQuery.in('id', ids)
-      } else if (segment === 'new_no_booking') {
-        const { data: allBookingUsers } = await supabase
-          .from('bookings')
-          .select('user_id')
-        const ids = [...new Set((allBookingUsers || []).map(b => b.user_id))].filter(Boolean)
-        if (ids.length > 0) sampleQuery = sampleQuery.not('id', 'in', `(${ids.join(',')})`)
-      }
-
-      const { data: samples } = await sampleQuery
-      setSampleRecipients(samples || [])
+      const list = await debugAction('campaignCreate.countRecipients', 'CampaignCreateModal', () =>
+        loadRecipients({ channel, segment, country: filterCountry, language: filterLanguage, marketing: true }))
+      if (run !== countRun.current) return
+      setRecipientCount(list.length)
+      setSampleRecipients(list.slice(0, 5))
     } catch (e) {
       debugError('CampaignCreateModal', 'countRecipients', e)
-      setRecipientCount(0)
-      setSampleRecipients([])
+      if (run !== countRun.current) return
+      setRecipientCount(0); setSampleRecipients([]); setCountErr(e)
     }
     setRecipientCountLoading(false)
   }
@@ -184,17 +116,17 @@ export default function CampaignCreateModal({ open, channel, onClose, onCreated 
     if (channel === 'sms') {
       const { segments } = calcSmsSegments(previewText)
       const totalSms = segments * recipientCount
-      const price = totalSms * 1.35
-      return `${segments} SMS × ${recipientCount} příjemců = ${totalSms} SMS ≈ ${Math.round(price)} Kč`
+      const price = totalSms * SMS_PRICE
+      return `${segments} SMS × ${recipientCount} příjemců = ${totalSms} SMS ≈ ${czk(price, { round: true })}`
     }
     if (channel === 'whatsapp') {
-      const price = recipientCount * 2.5
-      return `${recipientCount} zpráv ≈ ${Math.round(price)} Kč`
+      const price = recipientCount * WA_PRICE
+      return `${recipientCount} zpráv ≈ ${czk(price, { round: true })}`
     }
-    return `${recipientCount} emailů`
+    return `${recipientCount} e-mailů`
   }
 
-  async function handleSubmit(asDraft = false) {
+  const handleSubmit = (asDraft = false) => once('kampan-odeslat', async () => {
     setSending(true)
     try {
       const segFilter = {}
@@ -224,20 +156,26 @@ export default function CampaignCreateModal({ open, channel, onClose, onCreated 
 
       // If sending now (not draft, not scheduled), invoke edge function
       if (!asDraft && scheduleMode === 'now') {
-        await supabase.functions.invoke('send-broadcast', {
+        const { error: sendErr } = await supabase.functions.invoke('send-broadcast', {
           body: { campaign_id: data.id }
         })
+        if (sendErr) {
+          // Velká rozesílka může odpovídat déle, než prohlížeč čeká → netvrdit ani „odesláno“, ani „neodešlo nic“.
+          debugError('CampaignCreateModal', 'send-broadcast', sendErr)
+          onClose(); onCreated()
+          await tell('Kampaň je založená, ale server její odeslání nepotvrdil. Podívejte se do seznamu kampaní, kolik zpráv odešlo, než ji zkusíte poslat znovu.', { title: 'Odeslání kampaně', danger: true })
+          return
+        }
       }
 
       onClose()
       onCreated()
-      window.alert(asDraft ? 'Kampaň uložena jako koncept.' : scheduleMode === 'scheduled' ? 'Kampaň naplánována.' : 'Kampaň odeslána!')
+      await tell(asDraft ? 'Kampaň uložena jako koncept.' : scheduleMode === 'scheduled' ? 'Kampaň naplánována.' : 'Kampaň odeslána!', { title: 'Kampaň' })
     } catch (e) {
       debugError('CampaignCreateModal', 'submit', e)
-      window.alert('Chyba: ' + (e.message || 'Nepodařilo se vytvořit kampaň'))
-    }
-    setSending(false)
-  }
+      await tell('Chyba: ' + staffErr(e, 'Nepodařilo se vytvořit kampaň'), { title: 'Kampaň', danger: true })
+    } finally { setSending(false) }
+  })
 
   if (!open) return null
 
@@ -307,9 +245,9 @@ export default function CampaignCreateModal({ open, channel, onClose, onCreated 
             <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>
               Šablona *
             </label>
-            {templates.length === 0 ? (
+            {templatesErr ? <LoadError error={templatesErr} onRetry={loadTemplates} what="šablony" /> : templates.length === 0 ? (
               <div className="rounded-card" style={{ padding: 16, background: '#fffbeb', border: '1px solid #fbbf24', fontSize: 13, color: '#78350f' }}>
-                ⚠️ Nejdříve vytvořte marketingovou šablonu v záložce Šablony.
+                Nejdřív vytvořte marketingovou šablonu v záložce Šablony.
               </div>
             ) : (
               <select
@@ -334,7 +272,7 @@ export default function CampaignCreateModal({ open, channel, onClose, onCreated 
       )}
 
       {step === 2 && (
-        <Step2 segment={segment} setSegment={setSegment} segments={SEGMENTS} filterCountry={filterCountry} setFilterCountry={setFilterCountry} filterLanguage={filterLanguage} setFilterLanguage={setFilterLanguage} recipientCountLoading={recipientCountLoading} recipientCount={recipientCount} channel={channel} />
+        <Step2 segment={segment} setSegment={setSegment} filterCountry={filterCountry} setFilterCountry={setFilterCountry} filterLanguage={filterLanguage} setFilterLanguage={setFilterLanguage} recipientCountLoading={recipientCountLoading} recipientCount={recipientCount} countErr={countErr} onRetryCount={countRecipients} channel={channel} />
       )}
 
       {step === 3 && (
@@ -347,7 +285,7 @@ export default function CampaignCreateModal({ open, channel, onClose, onCreated 
 
       {/* Footer buttons */}
       {isMobile ? (
-        <CampaignsMobileFooter step={step} setStep={setStep} canNext={canNext()} step4Valid={step4Valid} sending={sending} scheduleMode={scheduleMode} onSubmit={handleSubmit} recipientCount={recipientCount} recipientCountLoading={recipientCountLoading} />
+        <CampaignsMobileFooter step={step} setStep={setStep} canNext={canNext()} step4Valid={step4Valid} sending={sending} scheduleMode={scheduleMode} onSubmit={handleSubmit} recipientCount={recipientCount} recipientCountLoading={recipientCountLoading} countErr={countErr} />
       ) : (
       <div className="flex justify-between items-center mt-6 pt-4" style={{ borderTop: '1px solid #e5e7eb' }}>
         <div>

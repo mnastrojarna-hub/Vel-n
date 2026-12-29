@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { debugAction, debugError } from '../../lib/debugLog'
 import Card from '../../components/ui/Card'
@@ -7,6 +8,10 @@ import Badge from '../../components/ui/Badge'
 import Modal from '../../components/ui/Modal'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
+import { Loading, Empty, LoadError } from '../../components/ui/States'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
+import { plural } from '../../lib/format'
 import { useIsMobile, useMediaQuery } from '../../hooks/useIsMobile'
 import AutoMessagesMobile from './AutoMessagesMobile'
 
@@ -35,9 +40,9 @@ const BOOKING_STATUSES = [
 ]
 
 const TIME_UNITS = [
-  { value: 'minutes', label: 'minut' },
-  { value: 'hours', label: 'hodin' },
-  { value: 'days', label: 'dní' },
+  { value: 'minutes', label: 'minut', forms: ['minutu', 'minuty', 'minut'] },
+  { value: 'hours', label: 'hodin', forms: ['hodinu', 'hodiny', 'hodin'] },
+  { value: 'days', label: 'dní', forms: ['den', 'dny', 'dní'] },
 ]
 
 // Helpers to map DB row ↔ UI model
@@ -69,6 +74,7 @@ function uiToDb({ name, channel, trigger_type, trigger_config, template_id, temp
 export default function AutoMessagesTab({ channel }) {
   const [rules, setRules] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadErr, setLoadErr] = useState(null)
   const [templates, setTemplates] = useState([])
   const [showCreate, setShowCreate] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -80,17 +86,19 @@ export default function AutoMessagesTab({ channel }) {
   async function load() {
     setLoading(true)
     try {
-      const { data } = await debugAction('autoMessages.load', 'AutoMessagesTab', () =>
+      const { data, error } = await debugAction('autoMessages.load', 'AutoMessagesTab', () =>
         supabase.from('automation_rules')
           .select('*')
           .order('created_at', { ascending: false })
       )
-      // Filter by channel stored in conditions JSON
+      if (error) throw error
+      setLoadErr(null)
+      // Kanál je uložený uvnitř podmínek
       const all = (data || []).map(dbToUi)
       setRules(all.filter(r => r.channel === channel))
     } catch (e) {
       debugError('AutoMessagesTab', 'load', e)
-      setRules([])
+      setRules([]); setLoadErr(e)
     }
     setLoading(false)
   }
@@ -107,46 +115,57 @@ export default function AutoMessagesTab({ channel }) {
 
   async function handleToggle(rule) {
     try {
-      await supabase.from('automation_rules')
+      const { error } = await supabase.from('automation_rules')
         .update({ enabled: !rule.is_active })
         .eq('id', rule.id)
+      if (error) throw error
       load()
-    } catch (e) { debugError('AutoMessagesTab', 'toggle', e) }
+    } catch (e) {
+      debugError('AutoMessagesTab', 'toggle', e)
+      await tell('Změna se neuložila: ' + staffErr(e), { danger: true })
+    }
     setConfirm(null)
   }
 
   async function handleDelete(rule) {
     try {
-      await supabase.from('automation_rules').delete().eq('id', rule.id)
+      const { error } = await supabase.from('automation_rules').delete().eq('id', rule.id)
+      if (error) throw error
       load()
     } catch (e) {
       debugError('AutoMessagesTab', 'delete', e)
-      window.alert('Chyba: ' + e.message)
+      await tell('Chyba: ' + staffErr(e), { danger: true })
     }
     setConfirm(null)
   }
 
+  const statusLabel = v => (v ? BOOKING_STATUSES.find(s => s.value === v)?.label || v : 'jakýkoli')
+  const timeText = (n, unit) => (n ? plural(Number(n), ...(TIME_UNITS.find(u => u.value === unit)?.forms || [unit, unit, unit])) : 'nenastaveno')
   const triggerLabel = (type) => TRIGGER_TYPES.find(t => t.value === type)?.label || type
   const triggerIcon = (type) => TRIGGER_TYPES.find(t => t.value === type)?.icon || '⚙️'
 
   function formatTriggerConfig(rule) {
     const c = rule.trigger_config || {}
-    if (rule.trigger_type === 'booking_status_change') return `Stav: ${c.from_status || '*'} → ${c.to_status || '*'}`
-    if (rule.trigger_type === 'booking_reminder') return `${c.amount || '?'} ${c.unit || 'dní'} před ${c.reference === 'end' ? 'koncem' : 'začátkem'}`
+    if (rule.trigger_type === 'booking_status_change') return `Stav: ${statusLabel(c.from_status)} → ${statusLabel(c.to_status)}`
+    if (rule.trigger_type === 'booking_reminder') return `${timeText(c.amount, c.unit || 'days')} před ${c.reference === 'end' ? 'koncem' : 'začátkem'}`
     if (rule.trigger_type === 'customer_inactivity') return `Neaktivní ${c.days || '?'} dní`
     if (rule.trigger_type === 'post_return') return `${c.days || '?'} dní po vrácení`
-    if (rule.trigger_type === 'abandoned_booking') return `${c.amount || '?'} ${c.unit || 'min'} po vytvoření`
+    if (rule.trigger_type === 'abandoned_booking') return `${timeText(c.amount, c.unit || 'minutes')} po vytvoření`
     if (rule.trigger_type === 'birthday') return 'V den narozenin'
     if (rule.trigger_type === 'registration_welcome') return 'Ihned po registraci'
-    if (rule.trigger_type === 'seasonal') return c.description || 'Sezónní trigger'
+    if (rule.trigger_type === 'seasonal') return c.description || 'Sezónní zpráva'
     return JSON.stringify(c)
   }
 
   return (
     <div>
+      <div className="rounded-card text-sm mb-4" style={{ padding: 12, background: '#fffbeb', border: '1px solid #fbbf24', color: '#78350f' }}>
+        <b>Pravidla odsud zatím nic neodesílají</b> — server je nečte. Zprávy o rezervaci a přístupové kódy posílá systém sám; jejich texty se upravují
+        v <Link to="/dokumenty?tab=sablony" className="font-bold underline">Dokumenty → E-mailové šablony</Link> a u SMS a WhatsAppu tady v záložce Šablony.
+      </div>
       {isMobile ? (
         <AutoMessagesMobile
-          channelLabel={CHANNEL_LABELS[channel]} rules={rules} loading={loading}
+          channelLabel={CHANNEL_LABELS[channel]} rules={rules} loading={loading} error={loadErr} onRetry={load}
           onAdd={() => { setEditing(null); setShowCreate(true) }}
           onEdit={rule => { setEditing(rule); setShowCreate(true) }}
           onToggle={rule => setConfirm({ rule, action: 'toggle' })}
@@ -166,23 +185,13 @@ export default function AutoMessagesTab({ channel }) {
         </Button>
       </div>
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : rules.length === 0 ? (
-        <div className="text-center py-16">
-          <div style={{ fontSize: 48, marginBottom: 12 }}>🤖</div>
-          <div style={{ color: '#1a2e22', fontSize: 14, fontWeight: 700 }}>
-            Zatím žádné automatické zprávy pro {CHANNEL_LABELS[channel]}.
-          </div>
-          <div style={{ color: '#6b7280', fontSize: 13, marginTop: 4 }}>
-            Vytvořte pravidlo, které automaticky odešle zprávu při splnění podmínky.
-          </div>
-        </div>
+      {loadErr ? <LoadError error={loadErr} onRetry={load} what="automatické zprávy" /> : loading ? <Loading /> : rules.length === 0 ? (
+        <Empty>Zatím žádné automatické zprávy pro {CHANNEL_LABELS[channel]}.</Empty>
       ) : (
         <Table>
           <thead>
             <TRow header>
-              <TH>Název</TH><TH>Trigger</TH><TH>Podmínka</TH><TH>Šablona</TH><TH>Stav</TH><TH>Akce</TH>
+              <TH>Název</TH><TH>Kdy</TH><TH>Podmínka</TH><TH>Šablona</TH><TH>Stav</TH><TH>Akce</TH>
             </TRow>
           </thead>
           <tbody>
@@ -256,7 +265,11 @@ function AutoRuleModal({ channel, rule, templates, onClose, onSaved }) {
         : await supabase.from('automation_rules').update(payload).eq('id', rule.id)
       if (error) throw error
       onSaved()
-    } catch (e) { debugError('AutoRuleModal', 'save', e); setErr(e.message || 'Chyba') }
+    } catch (e) {
+      debugError('AutoRuleModal', 'save', e)
+      // Databáze zatím povoluje jen jinou sadu událostí (automation_rules_event_check)
+      setErr(e?.code === '23514' ? 'Tento druh automatické zprávy databáze zatím neumí uložit.' : staffErr(e, 'Pravidlo se nepodařilo uložit.'))
+    }
     setSaving(false)
   }
 
@@ -270,7 +283,7 @@ function AutoRuleModal({ channel, rule, templates, onClose, onSaved }) {
           <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Např. Připomínka den před" className="w-full rounded-btn text-sm outline-none" style={inputStyle} />
         </div>
         <div>
-          <Label>Trigger *</Label>
+          <Label>Kdy se má poslat *</Label>
           <div className="grid grid-cols-2 gap-2" style={isPhone ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined}>
             {TRIGGER_TYPES.map(t => (
               <div key={t.value} onClick={() => { setTriggerType(t.value); setTriggerConfig({}) }} className="cursor-pointer rounded-card"

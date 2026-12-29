@@ -1,3 +1,4 @@
+import { Loading, Empty, LoadError } from '../../components/ui/States'
 import { MobileCardList, MobileCard, MobileField, MobileActions, MobileActionButton } from './MobileCard'
 
 // Automatické zprávy na telefonu/tabletu (≤ 1023 px): karty místo tabulky.
@@ -5,7 +6,7 @@ import { MobileCardList, MobileCard, MobileField, MobileActions, MobileActionBut
 const PILL = { fontSize: 11, padding: '2px 8px', lineHeight: '16px' }
 
 export default function AutoMessagesMobile({
-  channelLabel, rules, loading, onAdd, onEdit, onToggle, onDelete,
+  channelLabel, rules, loading, error, onRetry, onAdd, onEdit, onToggle, onDelete,
   triggerIcon, triggerLabel, formatTriggerConfig,
 }) {
   return (
@@ -29,18 +30,8 @@ export default function AutoMessagesMobile({
         </button>
       </div>
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : rules.length === 0 ? (
-        <div className="bg-white rounded-card shadow-card text-center" style={{ padding: '28px 16px' }}>
-          <div style={{ fontSize: 40, marginBottom: 8 }}>🤖</div>
-          <div style={{ color: '#1a2e22', fontSize: 14, fontWeight: 700 }}>
-            Zatím žádné automatické zprávy pro {channelLabel}.
-          </div>
-          <div style={{ color: '#6b7280', fontSize: 13, marginTop: 4 }}>
-            Vytvořte pravidlo, které automaticky odešle zprávu při splnění podmínky.
-          </div>
-        </div>
+      {error ? <LoadError error={error} onRetry={onRetry} what="automatické zprávy" /> : loading ? <Loading /> : rules.length === 0 ? (
+        <Empty>Zatím žádné automatické zprávy pro {channelLabel}.</Empty>
       ) : (
         <MobileCardList tabletGrid>
           {rules.map(rule => (
@@ -57,7 +48,7 @@ export default function AutoMessagesMobile({
                 </span>
               </div>
 
-              <MobileField label="Trigger">
+              <MobileField label="Kdy">
                 <span style={{ marginRight: 4 }}>{triggerIcon(rule.trigger_type)}</span>{triggerLabel(rule.trigger_type) || '—'}
               </MobileField>
               <MobileField label="Podmínka">{formatTriggerConfig(rule)}</MobileField>

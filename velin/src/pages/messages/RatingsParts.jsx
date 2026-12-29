@@ -128,7 +128,7 @@ export function SummaryBar({ summary, mode }) {
       </div>
       <div style={{ flexBasis: '100%', fontSize: 12, color: '#1a2e22' }}>
         Komentáře „co máme zlepšit“ jsou soukromé — přicházejí do chatu zákazníka, nikdy se nezveřejňují.
-        {mode !== 'db' && ' Ruční „vyřízeno“ se zatím ukládá jen v tomto prohlížeči (sdílení mezi adminy vyžaduje schválenou SQL migraci).'}
+        {mode !== 'db' && ' Ruční „vyřízeno“ se zatím ukládá jen v tomto prohlížeči (ostatní ho neuvidí).'}
       </div>
     </div>
   )

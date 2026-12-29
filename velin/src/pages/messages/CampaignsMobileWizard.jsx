@@ -74,7 +74,7 @@ function RecipientLine({ count, loading }) {
           <span className="font-bold">Počítám příjemce…</span>
         </>
       ) : zero ? (
-        <span className="font-bold">Žádní příjemci v tomto segmentu – zvolte jiný segment.</span>
+        <span className="font-bold">V této skupině není nikdo, komu by kampaň mohla přijít — zvolte jinou.</span>
       ) : (
         <>
           <span aria-hidden style={{ fontSize: 18 }}>👥</span>
@@ -86,7 +86,7 @@ function RecipientLine({ count, loading }) {
   )
 }
 
-export function CampaignsMobileFooter({ step, setStep, canNext, step4Valid, sending, scheduleMode, onSubmit, recipientCount, recipientCountLoading }) {
+export function CampaignsMobileFooter({ step, setStep, canNext, step4Valid, sending, scheduleMode, onSubmit, recipientCount, recipientCountLoading, countErr }) {
   // Odsazení okna Modal: p-4 na telefonu, sm:p-7 od 640 px — lišta ho přetahuje až k okraji.
   const pad = useMediaQuery('(min-width: 640px)') ? 28 : 16
   const back = step > 1 && <Button onClick={() => setStep(s => s - 1)} style={BTN}>← Zpět</Button>
@@ -98,7 +98,7 @@ export function CampaignsMobileFooter({ step, setStep, canNext, step4Valid, send
         background: '#fff', borderTop: '1px solid #e5e7eb', display: 'flex', flexDirection: 'column', gap: 8,
       }}
     >
-      {step === 2 && <RecipientLine count={recipientCount} loading={recipientCountLoading} />}
+      {step === 2 && (countErr ? <div role="alert" className="font-bold text-sm" style={{ color: '#dc2626' }}>Počet příjemců se nepodařilo načíst — zkuste to znovu výše.</div> : <RecipientLine count={recipientCount} loading={recipientCountLoading} />)}
       {step < 4 ? (
         <div style={{ display: 'grid', gridTemplateColumns: back ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 8 }}>
           {back}

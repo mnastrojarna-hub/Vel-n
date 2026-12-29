@@ -124,7 +124,7 @@ export default function MessageLogMobileFilters({ channel, filters, setFilters, 
               className="rounded-btn font-extrabold uppercase tracking-wide cursor-pointer"
               style={{ minHeight: 44, fontSize: 13, background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}
             >
-              Reset
+              Zrušit filtry
             </button>
             <button
               type="button"

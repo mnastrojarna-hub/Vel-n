@@ -1,20 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
+import { dateTimeText } from '../../lib/format'
 
 const CONFIDENCE_STYLES = {
-  high:   { bg: '#dcfce7', border: '#86efac', text: '#166534', label: 'high' },
-  medium: { bg: '#fef3c7', border: '#fbbf24', text: '#92400e', label: 'medium' },
-  low:    { bg: '#fee2e2', border: '#fca5a5', text: '#991b1b', label: 'low' },
+  high:   { bg: '#dcfce7', border: '#86efac', text: '#166534', label: 'jistý návrh' },
+  medium: { bg: '#fef3c7', border: '#fbbf24', text: '#92400e', label: 'raději zkontrolovat' },
+  low:    { bg: '#fee2e2', border: '#fca5a5', text: '#991b1b', label: 'nejistý návrh' },
 }
 
 const STATUS_LABELS = {
   pending:   'AI návrh — čeká na schválení',
   approved:  'Schváleno (čeká na odeslání)',
-  edited:    'Upraveno adminem',
+  edited:    'Upraveno obsluhou',
   rejected:  'Zamítnuto',
   sent:      'Odesláno zákazníkovi',
   auto_sent: 'Automaticky odesláno',
-  failed:    'AI generování selhalo',
+  failed:    'Návrh odpovědi se nepodařil',
 }
 
 /**
@@ -53,7 +56,7 @@ export default function AiSuggestionPanel({ message, threadId, currentAdminId, o
         body: { message_id: message.id },
       })
       if (error) throw error
-    } catch (e) { console.error('[ai-cm-suggest]', e) }
+    } catch (e) { console.error('[ai-cm-suggest]', e); await tell('Návrh odpovědi se nepodařilo připravit — zkuste to znovu.', { danger: true }) }
     setBusy('')
   }
 
@@ -62,7 +65,7 @@ export default function AiSuggestionPanel({ message, threadId, currentAdminId, o
     try {
       await approveAndSend(message.id, threadId, reply, currentAdminId, /*edited*/ false)
       onApprovedSent?.()
-    } catch (e) { console.error(e); alert('Odeslání selhalo: ' + (e?.message || 'unknown')) }
+    } catch (e) { console.error(e); await tell('Odeslání selhalo: ' + staffErr(e, 'zkuste to znovu.'), { danger: true }) }
     setBusy('')
   }
 
@@ -72,7 +75,7 @@ export default function AiSuggestionPanel({ message, threadId, currentAdminId, o
       setBusy('edited')
       approveAndSend(message.id, threadId, editedText, currentAdminId, /*edited*/ true)
         .then(() => onApprovedSent?.())
-        .catch(e => { console.error(e); alert('Odeslání selhalo: ' + (e?.message || 'unknown')) })
+        .catch(e => { console.error(e); return tell('Odeslání selhalo: ' + staffErr(e, 'zkuste to znovu.'), { danger: true }) })
         .finally(() => setBusy(''))
     } else {
       setEditing(true)
@@ -86,7 +89,7 @@ export default function AiSuggestionPanel({ message, threadId, currentAdminId, o
     try {
       await rejectSuggestion(message.id, currentAdminId)
       onApprovedSent?.()
-    } catch (e) { console.error(e) }
+    } catch (e) { console.error(e); await tell('Zamítnutí se neuložilo: ' + staffErr(e), { danger: true }) }
     setBusy('')
   }
 
@@ -94,7 +97,7 @@ export default function AiSuggestionPanel({ message, threadId, currentAdminId, o
     setBusy('regen')
     try {
       await regenerateSuggestion(message.id)
-    } catch (e) { console.error(e) }
+    } catch (e) { console.error(e); await tell('Nový návrh se nepodařilo připravit — zkuste to znovu.', { danger: true }) }
     setBusy('')
   }
 
@@ -149,7 +152,7 @@ export default function AiSuggestionPanel({ message, threadId, currentAdminId, o
           </span>
           {message.ai_suggested_at && (
             <span style={{ fontSize: 10, color: '#64748b' }}>
-              {new Date(message.ai_suggested_at).toLocaleString('cs-CZ')}
+              {dateTimeText(message.ai_suggested_at)}
             </span>
           )}
         </div>
@@ -240,7 +243,7 @@ export default function AiSuggestionPanel({ message, threadId, currentAdminId, o
       <strong>{STATUS_LABELS[status] || status}</strong>
       {decided && message.ai_approved_at && (
         <span style={{ marginLeft: 6, color: '#64748b' }}>
-          · {new Date(message.ai_approved_at).toLocaleString('cs-CZ')}
+          · {dateTimeText(message.ai_approved_at)}
         </span>
       )}
       {decided && sentText && status === 'edited' && (
@@ -271,7 +274,7 @@ function AiPendingMobile({ message, conf, note, reply, editing, editedText, setE
         <span style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 }}>🤖 AI návrh</span>
         <span style={{ fontSize: 11, padding: '1px 6px', borderRadius: 4, background: cs.bg, border: `1px solid ${cs.border}`, color: cs.text, fontWeight: 700 }}>{cs.label}</span>
         {message.ai_suggested_at && (
-          <span style={{ fontSize: 11, color: '#64748b' }}>{new Date(message.ai_suggested_at).toLocaleString('cs-CZ')}</span>
+          <span style={{ fontSize: 11, color: '#64748b' }}>{dateTimeText(message.ai_suggested_at)}</span>
         )}
       </div>
 
@@ -366,11 +369,12 @@ async function approveAndSend(messageId, threadId, finalText, adminId, edited) {
 }
 
 async function rejectSuggestion(messageId, adminId) {
-  await supabase.from('messages').update({
+  const { error } = await supabase.from('messages').update({
     ai_suggestion_status: 'rejected',
     ai_approved_by: adminId || null,
     ai_approved_at: new Date().toISOString(),
   }).eq('id', messageId)
+  if (error) throw error
 }
 
 async function regenerateSuggestion(messageId) {
@@ -382,7 +386,8 @@ async function regenerateSuggestion(messageId) {
     ai_admin_note: null,
     ai_error: null,
   }).eq('id', messageId)
-  await supabase.functions.invoke('ai-customer-messages-suggest', {
+  const { error } = await supabase.functions.invoke('ai-customer-messages-suggest', {
     body: { message_id: messageId },
   })
+  if (error) throw error
 }
