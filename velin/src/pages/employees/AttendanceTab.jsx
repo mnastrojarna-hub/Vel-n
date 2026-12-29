@@ -4,17 +4,22 @@ import Card from '../../components/ui/Card'
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import Modal from '../../components/ui/Modal'
+import { LoadError } from '../../components/ui/States'
+import { num, plural } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
+import { tell } from '../../lib/ask'
+import { useEmployees, EmpPicker } from './useEmployees'
 
 const STATUS_MAP = {
-  present: { label: 'Pritomen', color: '#1a8a18', bg: '#dcfce7' },
+  present: { label: 'Přítomen', color: '#1a8a18', bg: '#dcfce7' },
   absent: { label: 'Neomluven', color: '#dc2626', bg: '#fee2e2' },
   sick: { label: 'Nemoc', color: '#b45309', bg: '#fef3c7' },
   vacation: { label: 'Dovolená', color: '#2563eb', bg: '#dbeafe' },
-  home_office: { label: 'Home office', color: '#7c3aed', bg: '#ede9fe' },
-  half_day: { label: 'Pulden', color: '#0891b2', bg: '#cffafe' },
+  home_office: { label: 'Práce z domova', color: '#7c3aed', bg: '#ede9fe' },
+  half_day: { label: 'Půlden', color: '#0891b2', bg: '#cffafe' },
 }
 
-const DAYS_CS = ['Po', 'Ut', 'St', 'Ct', 'Pa', 'So', 'Ne']
+const DAYS_CS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
 
 function getMonthDays(year, month) {
   const days = []
@@ -27,54 +32,41 @@ function getMonthDays(year, month) {
 }
 
 export default function AttendanceTab() {
-  const [employees, setEmployees] = useState([])
-  const [selEmp, setSelEmp] = useState(null)
+  const { employees, selEmp, setSelEmp, instead } = useEmployees()
   const [year, setYear] = useState(new Date().getFullYear())
   const [month, setMonth] = useState(new Date().getMonth())
   const [records, setRecords] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [showAdd, setShowAdd] = useState(null)
-
-  useEffect(() => {
-    supabase.from('acc_employees').select('id, name, active').eq('active', true).order('name')
-      .then(({ data }) => {
-        setEmployees(data || [])
-        if (data?.length && !selEmp) setSelEmp(data[0].id)
-        setLoading(false)
-      })
-  }, [])
 
   useEffect(() => { if (selEmp) loadAttendance() }, [selEmp, year, month])
 
   async function loadAttendance() {
     const start = `${year}-${String(month + 1).padStart(2, '0')}-01`
     const end = `${year}-${String(month + 1).padStart(2, '0')}-${new Date(year, month + 1, 0).getDate()}`
-    const { data } = await supabase.from('emp_attendance').select('*')
+    const { data, error: e } = await supabase.from('emp_attendance').select('*')
       .eq('employee_id', selEmp).gte('date', start).lte('date', end)
-    setRecords(data || [])
+    setRecords(data || []); setError(e || null)
   }
 
   const days = getMonthDays(year, month)
   const recordMap = {}
   records.forEach(r => { recordMap[new Date(r.date).getDate()] = r })
-  const monthNames = ['Leden','Unor','Brezen','Duben','Kveten','Cerven','Cervenec','Srpen','Zari','Rijen','Listopad','Prosinec']
+  const monthNames = ['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec']
 
   const totalHours = records.reduce((s, r) => s + (parseFloat(r.hours_worked) || 0), 0)
   const presentDays = records.filter(r => r.status === 'present' || r.status === 'half_day').length
   const sickDays = records.filter(r => r.status === 'sick').length
+  const days2 = (n) => error ? '—' : plural(n, 'den', 'dny', 'dnů')
   const vacDays = records.filter(r => r.status === 'vacation').length
 
-  if (loading) return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+  if (instead) return instead
 
   return (
     <div>
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         {/* Telefon: výběr zaměstnance přes celou šířku, navigace měsícem pohromadě na dalším řádku */}
-        <select value={selEmp || ''} onChange={e => setSelEmp(e.target.value)}
-          className="rounded-btn text-sm outline-none font-bold w-full sm:w-auto"
-          style={{ padding: '8px 14px', background: '#f1faf7', border: '1px solid #d4e8e0' }}>
-          {employees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-        </select>
+        <EmpPicker employees={employees} value={selEmp} onChange={setSelEmp} className="w-full sm:w-auto" />
         <div className="flex items-center gap-3">
           <button onClick={() => setMonth(m => m === 0 ? (setYear(y => y - 1), 11) : m - 1)}
             className="rounded-btn cursor-pointer max-lg:min-w-[40px] max-lg:min-h-[40px]" style={{ padding: '6px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }}>◀</button>
@@ -84,15 +76,16 @@ export default function AttendanceTab() {
         </div>
       </div>
 
+      <LoadError error={error} onRetry={loadAttendance} what="docházku" />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-        <Card><div className="text-sm font-extrabold uppercase" style={{ color: '#1a2e22' }}>Odpracovano</div>
-          <div className="text-lg font-extrabold" style={{ color: '#1a8a18' }}>{totalHours.toFixed(1)} h</div></Card>
-        <Card><div className="text-sm font-extrabold uppercase" style={{ color: '#1a2e22' }}>Pritomnost</div>
-          <div className="text-lg font-extrabold" style={{ color: '#2563eb' }}>{presentDays} dni</div></Card>
+        <Card><div className="text-sm font-extrabold uppercase" style={{ color: '#1a2e22' }}>Odpracováno</div>
+          <div className="text-lg font-extrabold" style={{ color: '#1a8a18' }}>{error ? '—' : `${num(totalHours)} h`}</div></Card>
+        <Card><div className="text-sm font-extrabold uppercase" style={{ color: '#1a2e22' }}>Přítomnost</div>
+          <div className="text-lg font-extrabold" style={{ color: '#2563eb' }}>{days2(presentDays)}</div></Card>
         <Card><div className="text-sm font-extrabold uppercase" style={{ color: '#1a2e22' }}>Nemoc</div>
-          <div className="text-lg font-extrabold" style={{ color: '#b45309' }}>{sickDays} dni</div></Card>
+          <div className="text-lg font-extrabold" style={{ color: '#b45309' }}>{days2(sickDays)}</div></Card>
         <Card><div className="text-sm font-extrabold uppercase" style={{ color: '#1a2e22' }}>Dovolená</div>
-          <div className="text-lg font-extrabold" style={{ color: '#7c3aed' }}>{vacDays} dni</div></Card>
+          <div className="text-lg font-extrabold" style={{ color: '#7c3aed' }}>{days2(vacDays)}</div></Card>
       </div>
 
       <Card>
@@ -176,12 +169,13 @@ function AttendanceModal({ day, rec, empId, year, month, onClose, onSaved }) {
         : await supabase.from('emp_attendance').insert(payload)
       if (error) throw error
       onSaved()
-    } catch (e) { alert(e.message) } finally { setSaving(false) }
+    } catch (e) { await tell('Docházka se neuložila: ' + staffErr(e), { danger: true }) } finally { setSaving(false) }
   }
 
   async function remove() {
     if (!rec) return
-    await supabase.from('emp_attendance').delete().eq('id', rec.id)
+    const { error } = await supabase.from('emp_attendance').delete().eq('id', rec.id)
+    if (error) { await tell('Záznam se nepodařilo smazat: ' + staffErr(error), { danger: true }); return }
     onSaved()
   }
 
@@ -196,11 +190,11 @@ function AttendanceModal({ day, rec, empId, year, month, onClose, onSaved }) {
         </div>
         {['present', 'half_day', 'home_office'].includes(form.status) && <>
           <div className="grid grid-cols-3 gap-3">
-            <div><Lbl>Prichod</Lbl><input type="time" value={form.check_in} onChange={e => set('check_in', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
+            <div><Lbl>Příchod</Lbl><input type="time" value={form.check_in} onChange={e => set('check_in', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
             <div><Lbl>Odchod</Lbl><input type="time" value={form.check_out} onChange={e => set('check_out', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
             <div><Lbl>Pauza (min)</Lbl><input type="number" value={form.break_minutes} onChange={e => set('break_minutes', parseInt(e.target.value) || 0)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
           </div>
-          <div className="text-sm font-bold" style={{ color: '#1a8a18' }}>Odpracovano: {calcHours()} h</div>
+          <div className="text-sm font-bold" style={{ color: '#1a8a18' }}>Odpracováno: {calcHours()} h</div>
         </>}
         <div><Lbl>Poznámka</Lbl><input type="text" value={form.note} onChange={e => set('note', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={iStyle} /></div>
       </div>
@@ -208,7 +202,7 @@ function AttendanceModal({ day, rec, empId, year, month, onClose, onSaved }) {
         {rec ? <button onClick={remove} className="text-sm font-bold cursor-pointer max-lg:py-2.5 max-lg:pr-3" style={{ color: '#dc2626', background: 'none', border: 'none' }}>Smazat</button> : <div />}
         <div className="flex gap-2">
           <Button onClick={onClose}>Zrušit</Button>
-          <Button green onClick={save} disabled={saving}>{saving ? 'Ukladam...' : 'Uložit'}</Button>
+          <Button green onClick={save} disabled={saving}>{saving ? 'Ukládám…' : 'Uložit'}</Button>
         </div>
       </div>
     </Modal>

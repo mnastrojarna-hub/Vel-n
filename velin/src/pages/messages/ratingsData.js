@@ -4,6 +4,7 @@
 // (message_threads + messages, direction 'customer') do vlákna, jehož předmět obsahuje
 // značku rezervace „#XXXXXXXX“ (= posledních 8 znaků ID velkými písmeny, stejně jako shortId
 // v appce a #ID ve Velínu). Tabulka `reviews` se NEPOUŽÍVÁ — je veřejně čitelná a web ji zobrazuje.
+import { dateText, dateTimeText } from '../../lib/format'
 
 export const LOW_MAX = 3 // 1–3 ★ = nízké hodnocení → zvýraznit a počítat do odznaku, dokud není vyřízené
 
@@ -158,15 +159,11 @@ export function branchName(b) {
   return b?.branch?.name || b?.motorcycles?.branches?.name || ''
 }
 
-export function fmtDateTime(iso) {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
+export const fmtDateTime = dateTimeText
 
 export function fmtRange(start, end) {
   if (!start) return '—'
-  const f = d => new Date(d).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' })
-  return end && end !== start ? `${f(start)} – ${f(end)}` : f(start)
+  return end && end !== start ? `${dateText(start)} – ${dateText(end)}` : dateText(start)
 }
 
 // ── Ruční „vyřízeno“ bez SQL: localStorage tohoto prohlížeče (sdílené přes DB až po migraci) ──

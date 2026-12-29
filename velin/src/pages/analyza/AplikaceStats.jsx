@@ -1,43 +1,24 @@
-/**
- * MotoGo24 Velín — Analýza / Aplikace (instalace + používání)
- *
- * Ukazuje, kolik zákazníků má nainstalovanou mobilní appku a jak ji používají.
- * Přesný počet instalací z Google Play (Play Developer API) nemáme, ale od
- * buildu s `InstallationService` má appka vlastní přesnou evidenci:
- *   - Každá instalace má stabilní náhodné UUID (NE hardwarový identifikátor —
- *     Google Play safe) a posílá „heartbeat" do `app_installations`
- *     (device_id, user_id, platform, app_version, push_enabled, last_seen_at).
- *   - Z toho se počítá nezávisle na souhlasu s pushem:
- *       • „Aktivní zařízení" = MAU (instalace viděné za posledních 30 dní)
- *       • DAU / WAU = za 24 h / 7 dní
- *       • „Uživatelé appky" = unikátní účty (distinct user_id)
- *       • Android / iOS rozpad, „Push povoleno"
- *       • „Instalace celkem" = všechny evidované instalace
- *   - „Rezervace přes appku" = bookings.booking_source = 'app'.
- *
- * PŘECHOD: „Dle push tokenů (přechodně)" je starý odhad z `push_tokens`
- * (dedup přes user_id+platform). Než se nový build rozšíří mezi uživatele,
- * slouží jako referenční číslo — postupně ho nahradí přesná `app_installations`.
- *
- * Data čte server-side RPC `get_app_install_stats()` (SECURITY DEFINER, gate
- * is_admin()) — vrací jeden JSON s agregáty, nestahuje raw řádky.
- */
+// Analýza → Appka: kolik lidí má mobilní appku a jak ji používají. Každá instalace appky má vlastní náhodné číslo a hlásí se
+// do app_installations (nezávisle na souhlasu s upozorněními); součty vrací RPC get_app_install_stats (jen admin).
+// „Podle starší evidence“ = odhad z push_tokens z doby, než tahle evidence vznikla — zůstává jen pro srovnání.
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import AppCrashReports from './AppCrashReports'
 import InstallsChart from './InstallsChart'
+import { Loading, LoadError } from '../../components/ui/States'
+import { num } from '../../lib/format'
 
 const CARDS = [
-  { key: 'active_devices', label: 'Aktivní zařízení (30 dní)', hint: 'MAU — instalace viděné za posledních 30 dní', big: true },
-  { key: 'dau', label: 'Denně aktivní', hint: 'zařízení za posledních 24 h' },
-  { key: 'wau', label: 'Týdně aktivní', hint: 'zařízení za posledních 7 dní' },
-  { key: 'app_users', label: 'Uživatelé appky', hint: 'unikátní účty s evidovanou instalací' },
-  { key: 'android', label: 'Android', hint: 'aktivní zařízení Android (30 dní)' },
-  { key: 'ios', label: 'iOS', hint: 'aktivní zařízení iOS (30 dní)' },
-  { key: 'push_enabled_devices', label: 'Push povoleno', hint: 'aktivní zařízení s povolenými notifikacemi' },
-  { key: 'app_bookings', label: 'Rezervace přes appku', hint: "booking_source = 'app'" },
+  { key: 'active_devices', label: 'Aktivní zařízení', hint: 'appka se ozvala za posledních 30 dní', big: true },
+  { key: 'dau', label: 'Denně aktivní', hint: 'za posledních 24 hodin' },
+  { key: 'wau', label: 'Týdně aktivní', hint: 'za posledních 7 dní' },
+  { key: 'app_users', label: 'Uživatelé appky', hint: 'různé účty, které mají appku' },
+  { key: 'android', label: 'Android', hint: 'aktivní za 30 dní' },
+  { key: 'ios', label: 'iPhone', hint: 'aktivní za 30 dní' },
+  { key: 'push_enabled_devices', label: 'Povolená upozornění', hint: 'aktivní zařízení, kterým jdou zprávy do mobilu' },
+  { key: 'app_bookings', label: 'Rezervace z appky', hint: 'vytvořené v mobilní appce' },
   { key: 'installs_total', label: 'Instalace celkem', hint: 'všechny evidované instalace' },
-  { key: 'push_active_devices', label: 'Dle push tokenů (přechodně)', hint: 'starý odhad z push_tokens, než se rozšíří nový build' },
+  { key: 'push_active_devices', label: 'Podle starší evidence', hint: 'odhad z doby před vlastní evidencí, jen pro srovnání' },
 ]
 
 export default function AplikaceStats() {
@@ -55,32 +36,16 @@ export default function AplikaceStats() {
       if (error) throw error
       setData(typeof data === 'string' ? JSON.parse(data) : data)
     } catch (e) {
-      setError(e?.message || String(e))
+      setError(e)
     } finally {
       setLoading(false)
     }
   }
 
-  if (loading) return <div style={{ padding: 20, color: '#888' }}>Načítám statistiky aplikace…</div>
+  if (loading) return <Loading />
+  if (error) return <LoadError error={error} what="statistiku appky" onRetry={load} />
 
-  if (error) return (
-    <div style={{ padding: 16, background: '#fff3f3', border: '1px solid #f0c0c0', borderRadius: 10, color: '#9a2a2a', maxWidth: 560 }}>
-      <strong>Statistiku se nepodařilo načíst.</strong>
-      <div style={{ fontSize: 13, marginTop: 6 }}>{error}</div>
-      <div style={{ fontSize: 13, marginTop: 8, color: '#666' }}>
-        Zkontroluj, že je v Supabase vytvořená RPC <code>get_app_install_stats()</code>.
-      </div>
-      <button
-        onClick={load}
-        className="max-lg:min-h-[40px]"
-        style={{ marginTop: 10, padding: '6px 14px', background: '#74FB71', border: 'none', borderRadius: 8, fontWeight: 700, cursor: 'pointer' }}
-      >
-        Zkusit znovu
-      </button>
-    </div>
-  )
-
-  const val = (k) => Number(data?.[k] ?? 0).toLocaleString('cs-CZ')
+  const val = (k) => num(data?.[k])
 
   return (
     <div>
@@ -109,13 +74,9 @@ export default function AplikaceStats() {
 
       <InstallsChart />
 
-      <p style={{ fontSize: 12.5, color: '#7a8b82', lineHeight: 1.6, maxWidth: 760 }}>
-        ℹ️ Čísla vychází z <strong>vlastní evidence instalací</strong> (každá instalace má stabilní
-        náhodný identifikátor a hlásí „heartbeat", nezávisle na souhlasu s push notifikacemi).
-        „Aktivní zařízení" = instalace aktivní za posledních 30 dní (MAU). Není to oficiální počet
-        instalací z Google Play (ten by vyžadoval Play Developer API a nepokrývá iOS). Karta
-        <strong> „Dle push tokenů (přechodně)"</strong> je starý odhad — slouží jako reference, než se
-        nový build appky rozšíří mezi uživatele; pak ji přesná evidence plně nahradí.
+      <p className="text-sm" style={{ color: '#6b7280', lineHeight: 1.6, maxWidth: 760 }}>
+        Čísla jsou z vlastní evidence: každá nainstalovaná appka se občas ohlásí, i když nemá povolená upozornění.
+        Není to oficiální počet stažení z Google Play ani App Store.
       </p>
 
       <AppCrashReports />

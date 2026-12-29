@@ -1,9 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { latePickupDiscount, LATE_PICKUP_LABEL, LATE_PICKUP_HINT, LATE_PICKUP_KIOSK_HINT, SELF_SERVICE_BRANCH_TYPE } from '../../lib/latePickup'
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import Button from '../ui/Button'
 import Modal from '../ui/Modal'
+import { LoadError } from '../ui/States'
+import { czk, dateText } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
+import { fetchAllRows } from '../../lib/branchFleet'
+import { newBookingState, PAID_HINT, UNPAID_HINT } from '../../pages/booking/newBookingRow'
 import { monthStartIso, monthEndIso } from '../../lib/localDate'
 
 const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
@@ -46,25 +51,35 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
   const [notes, setNotes] = useState('')
   const [noPayment, setNoPayment] = useState(false)
 
-  useEffect(() => {
-    supabase.from('motorcycles').select('id, model, spz, category, license_required, image_url, price_mon, price_tue, price_wed, price_thu, price_fri, price_sat, price_sun, branches(type)')
-      .eq('id', motoId).single().then(({ data }) => setMoto(data))
-    supabase.from('moto_day_prices').select('*').eq('moto_id', motoId).single()
-      .then(({ data }) => setMotoPrices(data))
-    supabase.from('profiles').select('id, full_name, email, phone').order('full_name')
-      .then(({ data }) => setCustomers(data || []))
-  }, [motoId])
+  const [loadError, setLoadError] = useState(null)          // motorka / ceník / zákazníci — bez nich nezakládat
+  const [occupiedError, setOccupiedError] = useState(null)
+  async function loadBase() {
+    setLoadError(null)
+    try {
+      const [m, p, c] = await Promise.all([
+        supabase.from('motorcycles').select('id, model, spz, category, license_required, image_url, price_mon, price_tue, price_wed, price_thu, price_fri, price_sat, price_sun, branches(type)')
+          .eq('id', motoId).single(),
+        supabase.from('moto_day_prices').select('*').eq('moto_id', motoId).maybeSingle(),
+        // všichni zákazníci (databáze vrací nejvýš 1 000 řádků na dotaz)
+        fetchAllRows(() => supabase.from('profiles').select('id, full_name, email, phone').order('full_name').order('id')),
+      ])
+      if (m.error || p.error) throw m.error || p.error
+      setMoto(m.data); setMotoPrices(p.data); setCustomers(c)
+    } catch (e) { setLoadError(e) }
+  }
+  useEffect(() => { loadBase() }, [motoId])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load existing bookings for calendar highlighting
-  useEffect(() => {
+  function loadOccupied() {
     const { m, y } = calMonth
     const start = monthStartIso(y, m)
     const end = monthEndIso(y, m)
     supabase.from('bookings').select('id, start_date, end_date, status')
       .eq('moto_id', motoId).in('status', ['pending', 'active', 'reserved', 'completed'])
       .gte('end_date', start).lte('start_date', end)
-      .then(({ data }) => setExistingBookings(data || []))
-  }, [motoId, calMonth])
+      .then(({ data, error }) => { setExistingBookings(data || []); setOccupiedError(error || null) }, setOccupiedError)
+  }
+  useEffect(loadOccupied, [motoId, calMonth])   // eslint-disable-line react-hooks/exhaustive-deps
 
   function calcPrice() {
     if (!startDate || !endDate || !moto) return null
@@ -153,18 +168,22 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
     ).slice(0, 8)
     : []
 
+  const busyRef = useRef(false)   // druhý klik nesmí založit druhou rezervaci
   async function handleCreate() {
+    if (busyRef.current || !moto || loadError) return
     setErr(null)
     if (!selectedCustomer || !startDate || !endDate) { setErr('Vyplňte všechna pole'); return }
-    setSaving(true)
+    busyRef.current = true; setSaving(true)
     try {
       if (moto?.license_required !== 'N') {
-        const { data: overlapping } = await supabase.from('bookings')
-          .select('id, start_date, end_date, motorcycles!moto_id(model, license_required)')
+        const { data: overlapping, error: ovErr } = await supabase.from('bookings')
+          .select('id, booking_kind, start_date, end_date, motorcycles!moto_id(model, license_required)')
           .eq('user_id', selectedCustomer.id).in('status', ['pending', 'reserved', 'active'])
           .lte('start_date', isoDate(endDate)).gte('end_date', isoDate(startDate))
-        const nonKids = (overlapping || []).filter(b => b.motorcycles?.license_required !== 'N')
-        if (nonKids.length > 0) throw new Error(`Zákazník má překrývající se rezervaci: ${nonKids[0].motorcycles?.model || ''} (${nonKids[0].start_date} – ${nonKids[0].end_date})`)
+        if (ovErr) throw ovErr
+        // výpůjčka jen výbavy se s motorkou téhož zákazníka smí překrývat (stejně jako v NewBookingModal)
+        const nonKids = (overlapping || []).filter(b => b.booking_kind !== 'gear' && b.motorcycles?.license_required !== 'N')
+        if (nonKids.length > 0) throw new Error(`Zákazník má překrývající se rezervaci: ${nonKids[0].motorcycles?.model || ''} (${dateText(nonKids[0].start_date)} – ${dateText(nonKids[0].end_date)})`)
       }
       const bookingData = {
         user_id: selectedCustomer.id, moto_id: motoId,
@@ -172,8 +191,7 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
         pickup_time: pickupTime,
         total_price: finalPrice || 0,
         late_pickup_discount_amount: lateDiscount,
-        status: 'reserved',
-        payment_status: noPayment ? 'paid' : 'pending',
+        ...newBookingState(noPayment),
         notes: notes || null,
       }
       const result = await debugAction('bookings.create', 'BookingsCalendar', () =>
@@ -185,7 +203,7 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
         new_data: { booking_id: result.data?.id, moto: moto?.model, customer: selectedCustomer.full_name, no_payment: noPayment },
       })
       onSaved()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e)) } finally { busyRef.current = false; setSaving(false) }
   }
 
   const STEP_LABELS = ['Termín', 'Zákazník & shrnutí']
@@ -224,6 +242,9 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
 
       {err && <div className="p-3 rounded-lg mb-4" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{err}</div>}
 
+      <LoadError error={loadError} onRetry={loadBase} what="motorku, ceník a zákazníky" />
+      <LoadError error={occupiedError} onRetry={loadOccupied} what="obsazené dny" />
+
       {/* Step 1: Date selection */}
       {step === 1 && (
         <div>
@@ -235,7 +256,7 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
                 <div><span className="text-sm font-bold uppercase" style={{ color: '#1a2e22' }}>Vyzvednutí</span><div className="text-sm font-bold" style={{ color: '#0f1a14' }}>{fmtDate(startDate)}</div></div>
                 <div><span className="text-sm font-bold uppercase" style={{ color: '#1a2e22' }}>Vrácení</span><div className="text-sm font-bold" style={{ color: endDate ? '#0f1a14' : '#d1d5db' }}>{endDate ? fmtDate(endDate) : 'Vyberte…'}</div></div>
                 {days > 0 && <div><span className="text-sm font-bold uppercase" style={{ color: '#1a2e22' }}>Dní</span><div className="text-sm font-bold" style={{ color: '#1a8a18' }}>{days}</div></div>}
-                {days > 0 && totalPrice != null && <div><span className="text-sm font-bold uppercase" style={{ color: '#1a2e22' }}>Cena</span><div className="text-sm font-bold" style={{ color: '#1a8a18' }}>{totalPrice.toLocaleString('cs-CZ')} Kč</div></div>}
+                {days > 0 && totalPrice != null && <div><span className="text-sm font-bold uppercase" style={{ color: '#1a2e22' }}>Cena</span><div className="text-sm font-bold" style={{ color: '#1a8a18' }}>{czk(totalPrice)}</div></div>}
               </div>
             </div>
           )}
@@ -260,7 +281,7 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
               ) : (
                 <div>
                   <input type="text" value={customerSearch} onChange={e => setCustomerSearch(e.target.value)}
-                    placeholder="Hledat jméno, email, telefon…"
+                    placeholder="Hledat jméno, e-mail, telefon…"
                     className="w-full rounded-btn text-sm outline-none"
                     style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }} />
                   {filteredCustomers.length > 0 && (
@@ -325,7 +346,7 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
                 <div>
                   <div className="text-sm font-bold" style={{ color: '#0f1a14' }}>Bez platby</div>
                   <div className="text-sm" style={{ color: '#1a2e22' }}>
-                    {noPayment ? 'Rezervace bude označena jako zaplacená' : 'Zákazníkovi se v appce zobrazí výzva k platbě'}
+                    {noPayment ? PAID_HINT : UNPAID_HINT}
                   </div>
                 </div>
               </label>
@@ -334,8 +355,8 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
 
           <div className="flex justify-between mt-5 max-sm:flex-col-reverse max-sm:gap-2">
             <Button onClick={() => setStep(1)} className="max-sm:justify-center">← Zpět</Button>
-            <Button green onClick={handleCreate} disabled={saving || !selectedCustomer} className="max-sm:justify-center">
-              {saving ? 'Vytvářím…' : noPayment ? 'Vytvořit (zaplaceno)' : 'Vytvořit a odeslat k platbě'}
+            <Button green onClick={handleCreate} disabled={saving || !selectedCustomer || !moto || !!loadError} className="max-sm:justify-center">
+              {saving ? 'Vytvářím…' : noPayment ? 'Vytvořit (zaplaceno)' : 'Vytvořit (čeká na platbu)'}
             </Button>
           </div>
         </div>

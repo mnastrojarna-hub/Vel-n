@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button'
 import ImageUploader from '../../components/ui/ImageUploader'
 import RichTextEditor from '../../components/ui/RichTextEditor'
 import { autoTranslateRow } from '../../lib/autoTranslate'
+import { staffErr } from '../../lib/staffError'
 
 const STEPS = [
   { id: 1, label: 'Základní info', desc: 'Název článku a krátký popis' },
@@ -205,7 +206,7 @@ export default function BlogWizard({ entry, onClose, onSaved }) {
       if (res.data?.id) { id = res.data.id; setDraftId(id); draftIdRef.current = id }
     }
     setSaving(false)
-    if (error) { setErr(error.message); return }
+    if (error) { setErr(staffErr(error, 'Článek se neuložil. Zkuste to znovu.')); return }
 
     try { localStorage.removeItem(LS_KEY) } catch {}
 
@@ -323,7 +324,7 @@ function AutosaveIndicator({ status, hasContent, draftId }) {
     idle: draftId ? { text: 'Koncept uložen', color: '#6b8f7b' } : { text: 'Bude uloženo jako koncept', color: '#9ab3a5' },
     saving: { text: '⏳ Ukládám koncept…', color: '#1d4ed8' },
     saved: { text: '✓ Koncept uložen', color: '#16a34a' },
-    error: { text: '⚠ Autosave selhal (text je zálohován v prohlížeči)', color: '#dc2626' },
+    error: { text: '⚠ Průběžné uložení se nepovedlo (text je zálohovaný v prohlížeči)', color: '#dc2626' },
   }
   const cfg = map[status] || map.idle
   return <span className="text-xs font-bold" style={{ color: cfg.color }}>{cfg.text}</span>
@@ -452,9 +453,9 @@ function Hint({ text }) {
 function TranslationStatus({ status }) {
   if (!status) return null
   const map = {
-    translating: { bg: '#dbeafe', color: '#1d4ed8', text: '🌍 Překládám do 7 jazyků (en, de, es, fr, nl, pl, uk) — Anthropic Claude…' },
+    translating: { bg: '#dbeafe', color: '#1d4ed8', text: '🌍 Překládám do 7 jazyků (en, de, es, fr, nl, pl, uk)…' },
     done:        { bg: '#dcfce7', color: '#166534', text: `✓ Přeloženo do ${(status.languages || []).length} jazyků` },
-    error:       { bg: '#fee2e2', color: '#dc2626', text: `⚠️ Překlad selhal: ${status.error || 'neznámá chyba'} (článek je uložen, můžete přeložit později)` },
+    error:       { bg: '#fee2e2', color: '#dc2626', text: `⚠️ Překlad selhal: ${staffErr(status.error, 'neznámá chyba')} (článek je uložen, můžete přeložit později)` },
     skipped:     { bg: '#f3f4f6', color: '#6b7280', text: 'ℹ️ Žádný text k překladu' },
   }
   const cfg = map[status.status] || map.translating

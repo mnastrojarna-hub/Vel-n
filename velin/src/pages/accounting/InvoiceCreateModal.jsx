@@ -1,11 +1,14 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugLog, debugError } from '../../lib/debugLog'
+import { fetchAllRows } from '../../lib/branchFleet'
+import { staffErr } from '../../lib/staffError'
 import { createInvoice, calculateTotals, renderAndStoreInvoicePdf, generateInvoiceNumber } from '../../lib/invoiceUtils'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import FinanceAInvoiceItemsMobile from './FinanceAInvoiceItemsMobile'
+import { must } from '../finance/financeUi'
 
 const inputStyle = { padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }
 
@@ -78,7 +81,7 @@ export default function InvoiceCreateModal({ onClose, onSaved, prefillBooking })
   const [deductibles, setDeductibles] = useState([])
 
   useEffect(() => {
-    supabase.from('profiles').select('id, full_name, email').order('full_name').then(({ data }) => setCustomers(data || []))
+    fetchAllRows(() => supabase.from('profiles').select('id, full_name, email').order('full_name').order('id')).then(setCustomers, e => setErr(`Zákazníky se nepodařilo načíst. ${staffErr(e, 'Okno zavřete a otevřete znovu.')}`))
     supabase.from('bookings').select('id, start_date, end_date, total_price, profiles(full_name, email), motorcycles!moto_id(model), sos_incident_id')
       .order('start_date', { ascending: false }).limit(100).then(({ data }) => setBookings(data || []))
     supabase.from('inventory').select('id, name, sku, category, stock, unit_price').order('name').then(({ data }) => setInventory(data || []))
@@ -172,11 +175,11 @@ export default function InvoiceCreateModal({ onClose, onSaved, prefillBooking })
       if (n <= 0) continue
       const inv = inventory.find(x => x.id === it.inventory_id)
       const newStock = Math.max(0, (Number(inv?.stock) || 0) - n)
-      await supabase.from('inventory').update({ stock: newStock }).eq('id', it.inventory_id)
-      await supabase.from('inventory_movements').insert({
-        item_id: it.inventory_id, type: 'issue', quantity: n,
-        note: `Výdej na fakturu — ${it.description}`, performed_by: user?.id,
-      })
+      await must(supabase.from('inventory').update({ stock: newStock }).eq('id', it.inventory_id))
+      await must(supabase.from('inventory_movements').insert({
+        inventory_id: it.inventory_id, type: 'out', quantity: n,   // sloupce a typy dle tabulky (dřív item_id / issue → historie se nezapsala)
+        reason: `Výdej na fakturu — ${it.description}`, performed_by: user?.id,
+      }))
     }
   }
 
@@ -212,14 +215,15 @@ export default function InvoiceCreateModal({ onClose, onSaved, prefillBooking })
       debugLog('InvoiceCreateModal', 'created', { invoice_id: invoice.id, number: invoice.number, type: form.type, issue_date: form.issue_date })
 
       // Odečíst vydané kusy ze skladu (neblokující — doklad zůstává platný i kdyby sklad selhal)
-      try { await decrementStock() } catch (e) { console.warn('[InvoiceCreate] decrementStock failed:', e?.message) }
+      let stockFailed = false, mailFailed = false
+      try { await decrementStock() } catch (e) { stockFailed = true; debugError('InvoiceCreateModal', 'decrement_stock', e, { invoice_id: invoice.id }) }
 
       // Vyrenderovat a uložit PDF, aby ho mail mohl přiložit jako přílohu
       try { await renderAndStoreInvoicePdf(invoice.id) } catch (e) { debugError('InvoiceCreateModal', 'render_pdf', e, { invoice_id: invoice.id }) }
 
       // Odeslat zákazníkovi (s PDF přílohou — pdf_path už je uložen).
       // Přes `send-invoice-email`, aby se použila e-mailová ŠABLONA z Velína
-      // (Dokumenty → Emailové šablony) dle typu dokladu (invoice_advance pro ZF,
+      // (Dokumenty → E-mailové šablony) dle typu dokladu (invoice_advance pro ZF,
       // invoice_final pro KF/FV, invoice_payment_receipt pro DP …) a správné
       // pojmenování typu (zálohová faktura = zálohová faktura), ne natvrdo psaný text.
       if (form.send_email && invoice) {
@@ -230,23 +234,16 @@ export default function InvoiceCreateModal({ onClose, onSaved, prefillBooking })
               body: { invoice_id: invoice.id, customer_email: customer.email, customer_name: customer.full_name, invoice_number: invoice.number },
             })
             if (efErr || (efData && efData.success === false)) {
+              mailFailed = true
               debugError('InvoiceCreateModal', 'send_email', efErr || new Error(efData?.error || 'send-invoice-email vrátil success=false'), { invoice_id: invoice.id })
-              // POZOR: sloupec recipient_id v živé sent_emails NEEXISTUJE — nesmí
-              // se posílat, jinak celý fallback insert tiše spadne.
-              await supabase.from('sent_emails').insert({
-                template_slug: 'invoice', recipient_email: customer.email,
-                booking_id: form.booking_id || null, subject: `Faktura ${invoice.number} — MotoGo24`,
-                body_html: `<p>Dobrý den, byla Vám vystavena faktura č. ${invoice.number} na částku ${fmt(total)}.</p>`,
-                status: 'queued',
-              })
             }
-          } catch {}
+          } catch { mailFailed = true }
         }
       }
-      onSaved(invoice)
+      onSaved(invoice, { mailFailed, stockFailed })
     } catch (e) {
       debugError('InvoiceCreateModal', 'create_failed', e, { type: form.type, issue_date: form.issue_date })
-      setErr(e.message)
+      setErr(`Doklad se nepodařilo vystavit. ${staffErr(e, 'Zkuste to znovu.')}`)
     } finally { setSaving(false) }
   }
 

@@ -2,14 +2,17 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import { purgeWebCache } from '../../lib/webCache'
+import { ask, tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
+import { czk } from '../../lib/format'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { Table, TRow, TH, TD } from '../ui/Table'
 import Button from '../ui/Button'
-import ConfirmDialog from '../ui/ConfirmDialog'
+import { Loading, Empty } from '../ui/States'
 import GearPriceModal from './GearPriceModal'
 import GearExample from './GearExample'
 import GearSettingsCard from './GearSettingsCard'
-import { czk, itemsSum, audit, Pill } from './gearShared'
+import { itemsSum, audit, Pill } from './gearShared'
 
 // Záložka „Ceník“: kusy + komplety (gear_rental_prices), příklad výpočtu, nastavení webu.
 
@@ -40,15 +43,13 @@ function ActiveToggle({ p, busy, onToggle }) {
 const BTN_EDIT = { padding: '4px 10px', background: '#f1faf7', color: '#1a2e22', border: '1px solid #d4e8e0' }
 const BTN_DEL = { padding: '4px 10px', background: '#fee2e2', color: '#dc2626', border: 'none' }
 
-export default function GearPriceList({ prices, loading, error, reload }) {
+export default function GearPriceList({ prices, loading, failed, reload }) {
   const isMobile = useIsMobile()
   const [edit, setEdit] = useState(null) // { row } | { kind }
-  const [del, setDel] = useState(null)
   const [busy, setBusy] = useState(null)
-  const [err, setErr] = useState(null)
 
   async function toggleActive(p) {
-    setBusy(p.key); setErr(null)
+    setBusy(p.key)
     try {
       const { data: { user } } = await supabase.auth.getUser()
       const next = !p.is_active
@@ -59,40 +60,36 @@ export default function GearPriceList({ prices, loading, error, reload }) {
       purgeWebCache()
       await reload()
     } catch (e) {
-      setErr(`Změna selhala: ${e.message}`)
+      await tell(staffErr(e, 'Změna se nepodařila.'), { danger: true })
     }
     setBusy(null)
   }
 
-  async function handleDelete(p) {
-    setDel(null); setErr(null)
+  async function remove(p) {
+    const inSets = prices.filter(s => s.kind === 'set' && (s.includes || []).includes(p.key))
+    if (inSets.length) {
+      await tell(`„${p.label}“ je součástí kompletu ${inSets.map(s => `„${s.label}“`).join(', ')} — nejdřív ho z kompletu odeberte (nebo kus jen skryjte).`)
+      return
+    }
+    if (!(await ask(`„${p.label}“ zmizí z ceníku i z nabídky na webu. Už vytvořené výpůjčky zůstanou beze změny. Pokud ho chcete nabízet později, raději ho jen skryjte.`, { title: 'Smazat z ceníku?', danger: true, confirmLabel: 'Smazat' }))) return
     try {
       const result = await debugAction('gear_rental_prices.delete', 'GearPriceList', () =>
         supabase.from('gear_rental_prices').delete().eq('key', p.key).select('key'), { key: p.key })
       if (result?.error) throw new Error(result.error.message)
-      if (!result?.data?.length) throw new Error('nic se nesmazalo (chybí oprávnění?)')
+      if (!result?.data?.length) throw new Error('Nic se nesmazalo — nejspíš na to nemáte oprávnění.')
       await audit('gear_rental_price_deleted', 'gear_rental_prices', null,
         { key: p.key, kind: p.kind, label: p.label, price_per_day: p.price_per_day, sizes: p.sizes, includes: p.includes }, { key: p.key })
       purgeWebCache()
       await reload()
     } catch (e) {
-      setErr(`Smazání selhalo: ${e.message}`)
+      await tell(staffErr(e, 'Smazání se nepodařilo.'), { danger: true })
     }
-  }
-
-  function askDelete(p) {
-    const inSets = prices.filter(s => s.kind === 'set' && (s.includes || []).includes(p.key))
-    if (inSets.length) {
-      setErr(`„${p.label}“ je součástí kompletu ${inSets.map(s => `„${s.label}“`).join(', ')} — nejdřív ho z kompletu odeber (nebo kus jen skryj).`)
-      return
-    }
-    setDel(p)
   }
 
   const actions = p => (
     <div className="flex gap-2 justify-end">
       <button type="button" onClick={() => setEdit({ row: p })} className="rounded-btn text-sm font-bold cursor-pointer max-lg:min-h-[36px]" style={BTN_EDIT}>Upravit</button>
-      <button type="button" onClick={() => askDelete(p)} className="rounded-btn text-sm font-bold cursor-pointer max-lg:min-h-[36px]" style={BTN_DEL}>Smazat</button>
+      <button type="button" onClick={() => remove(p)} className="rounded-btn text-sm font-bold cursor-pointer max-lg:min-h-[36px]" style={BTN_DEL}>Smazat</button>
     </div>
   )
 
@@ -103,12 +100,8 @@ export default function GearPriceList({ prices, loading, error, reload }) {
         <Button onClick={() => setEdit({ kind: 'set' })} className="max-lg:min-h-[40px]">+ Nový komplet</Button>
       </div>
 
-      {(err || error) && <p className="text-sm" style={{ color: '#dc2626' }}>{err || error}</p>}
-
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : prices.length === 0 ? (
-        <div className="bg-white rounded-card shadow-card text-sm text-center" style={{ padding: 24, color: '#1a2e22' }}>Ceník je prázdný — přidej kus výbavy.</div>
+      {loading ? <Loading /> : prices.length === 0 ? (
+        !failed && <Empty hint="Přidejte první kus výbavy.">Ceník je prázdný.</Empty>
       ) : isMobile ? (
         <div className="space-y-2">
           {prices.map(p => (
@@ -164,11 +157,6 @@ export default function GearPriceList({ prices, loading, error, reload }) {
       {edit && (
         <GearPriceModal row={edit.row} kind={edit.kind} prices={prices}
           onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload() }} />
-      )}
-      {del && (
-        <ConfirmDialog open danger title="Smazat z ceníku?"
-          message={`„${del.label}“ (${del.key}) zmizí z ceníku i z nabídky na webu. Už vytvořené výpůjčky zůstanou beze změny. Pokud ho chceš nabízet později, raději ho jen skryj.`}
-          onConfirm={() => handleDelete(del)} onCancel={() => setDel(null)} />
       )}
     </div>
   )

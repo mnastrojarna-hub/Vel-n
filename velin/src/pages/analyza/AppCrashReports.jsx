@@ -1,29 +1,18 @@
-/**
- * MotoGo24 Velín — Analýza / Aplikace → Hlášení chyb (bugy z appky)
- *
- * Když mobilní appka spadne tak, že zákazníkovi ukáže obrazovku
- * „🔄 Restartujte aplikaci", appka o tom AUTOMATICKY pošle kompletní hlášení
- * do tabulky `app_crash_reports` (severity='critical'). Hlášení nese:
- *   - typ a text chyby + stack trace (zkrácený na 4000 znaků),
- *   - obrazovku, na které k pádu došlo (`screen` / `extra_data.current_screen`),
- *   - app verzi + platformu (android/ios) + uživatele (user_id),
- *   - „log" = `extra_data.breadcrumbs` = posledních ~40 akcí, API volání,
- *     přechodů obrazovek a payTeb, které k pádu vedly.
- *
- * Tady to zobrazujeme jako řešitelný bug: seznam + rozklikávací detail s celým
- * popisem a logem. Čte se přímo z `app_crash_reports` (admin RLS), bez RPC.
- * Tabulka NENÍ v realtime publikaci, takže místo live streamu auto-obnovujeme
- * každých 30 s (+ tlačítko „Obnovit").
- */
+// Analýza → Appka → Hlášení chyb: když appka spadne (zákazník vidí „Restartujte aplikaci“), sama pošle hlášení do
+// app_crash_reports: typ a text chyby, místo v kódu, obrazovku, verzi, platformu a posledních asi 40 kroků před pádem.
+// Tabulka nemá živý přenos, proto se seznam sám obnovuje každých 30 s.
 import { useEffect, useState, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { crashReportText, deliverText } from './crashExport'
+import { Loading, LoadError, Empty } from '../../components/ui/States'
+import { ask, tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 const SEV = {
   critical: { label: 'Kritická (restart appky)', bg: '#fde8e8', fg: '#9a2a2a', dot: '#dc2626' },
   error: { label: 'Chyba', bg: '#fef3e8', fg: '#9a5a2a', dot: '#f59e0b' },
   warning: { label: 'Varování', bg: '#fffbe8', fg: '#8a7a2a', dot: '#eab308' },
-  info: { label: 'Info', bg: '#eef6ff', fg: '#2a5a9a', dot: '#3b82f6' },
+  info: { label: 'Informace', bg: '#eef6ff', fg: '#2a5a9a', dot: '#3b82f6' },
 }
 
 const FILTERS = [
@@ -43,7 +32,7 @@ function fmtTime(iso) {
 
 function Breadcrumbs({ items }) {
   if (!Array.isArray(items) || items.length === 0) {
-    return <div style={{ fontSize: 12, color: '#9aa' }}>Bez logu (starší verze appky tento trail ještě neposílá).</div>
+    return <div style={{ fontSize: 12, color: '#9aa' }}>Bez záznamu (starší verze appky kroky před pádem ještě neposílá).</div>
   }
   return (
     <div style={{ background: '#0f1a14', borderRadius: 10, padding: 12, maxHeight: 360, overflow: 'auto' }}>
@@ -95,7 +84,7 @@ function CrashRow({ r, userName }) {
         <div style={{ padding: '0 14px 14px', borderTop: '1px solid #f0f5f2' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, margin: '12px 0' }}>
             <Meta label="Obrazovka" value={screen} />
-            <Meta label="Akce / flow" value={r.action || '—'} />
+            <Meta label="Akce" value={r.action || '—'} />
             <Meta label="Platforma" value={r.platform || '—'} />
             <Meta label="Verze appky" value={r.app_version || '—'} />
             <Meta label="Uživatel" value={userName || r.user_id || 'anonymní'} />
@@ -107,12 +96,12 @@ function CrashRow({ r, userName }) {
           </Section>
 
           {r.stack_trace && (
-            <Section title="Stack trace">
+            <Section title="Místo v kódu">
               <pre style={{ ...preStyle, maxHeight: 260, overflow: 'auto' }}>{r.stack_trace}</pre>
             </Section>
           )}
 
-          <Section title="Log před pádem (breadcrumbs)">
+          <Section title="Co se dělo před pádem">
             <Breadcrumbs items={breadcrumbs} />
           </Section>
 
@@ -172,7 +161,7 @@ export default function AppCrashReports() {
   async function deleteAll() {
     const f = FILTERS.find(x => x.key === filterRef.current)
     const scope = f?.sevs ? `všechna hlášení typu „${f.label}"` : 'ÚPLNĚ VŠECHNA hlášení chyb'
-    if (!window.confirm(`Opravdu smazat ${scope}? Akce je nevratná.`)) return
+    if (!(await ask(`Opravdu smazat ${scope}? Akce je nevratná.`, { title: 'Smazat hlášení', danger: true, confirmLabel: 'Smazat' }))) return
     setDeleting(true)
     setError(null)
     try {
@@ -184,7 +173,7 @@ export default function AppCrashReports() {
       if (error) throw error
       await load()
     } catch (e) {
-      setError(e?.message || String(e))
+      await tell(`Hlášení se nepodařilo smazat. ${staffErr(e)}`, { danger: true })
     } finally {
       setDeleting(false)
     }
@@ -217,7 +206,7 @@ export default function AppCrashReports() {
         setNames({})
       }
     } catch (e) {
-      setError(e?.message || String(e))
+      setError(e)
     } finally {
       setLoading(false)
     }
@@ -235,9 +224,9 @@ export default function AppCrashReports() {
   return (
     <div style={{ marginTop: 26 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-        <h2 style={{ fontSize: 18, fontWeight: 800, color: '#1a2e22', margin: 0 }}>🐞 Hlášení chyb z aplikace</h2>
+        <h2 style={{ fontSize: 18, fontWeight: 800, color: '#1a2e22', margin: 0 }}>Hlášení chyb z appky</h2>
         <span style={{ fontSize: 12.5, color: '#7a8b82' }}>
-          Automaticky odeslané pády appky (vč. obrazovky „Restartujte aplikaci") s kompletním logem.
+          Appka je posílá sama, když spadne nebo se v ní něco nepovede.
         </span>
         <button
           onClick={() => load()}
@@ -264,7 +253,7 @@ export default function AppCrashReports() {
             title="Smaže všechna hlášení odpovídající aktivnímu filtru (nevratné)"
             style={{ padding: '6px 14px', background: '#fde8e8', color: '#9a2a2a', border: '1px solid #f0c0c0', borderRadius: 8, fontWeight: 700, cursor: deleting ? 'wait' : 'pointer', fontSize: 13, opacity: deleting ? 0.6 : 1 }}
           >
-            {deleting ? 'Mažu…' : '🗑 Smazat chyby'}
+            {deleting ? 'Mažu…' : 'Smazat chyby'}
           </button>
         )}
       </div>
@@ -286,25 +275,16 @@ export default function AppCrashReports() {
         ))}
       </div>
 
-      {error && (
-        <div style={{ padding: 14, background: '#fff3f3', border: '1px solid #f0c0c0', borderRadius: 10, color: '#9a2a2a', fontSize: 13 }}>
-          <strong>Hlášení chyb se nepodařilo načíst.</strong>
-          <div style={{ marginTop: 6 }}>{error}</div>
-        </div>
-      )}
+      <LoadError error={error} what="hlášení chyb" onRetry={load} />
 
-      {loading ? (
-        <div style={{ padding: 16, color: '#888', fontSize: 13 }}>Načítám hlášení…</div>
-      ) : rows.length === 0 ? (
-        <div style={{ padding: 18, background: '#f1faf7', borderRadius: 12, color: '#5a7a68', fontSize: 13.5 }}>
-          ✅ Žádné odpovídající hlášení chyb. (Appka pošle hlášení automaticky, jakmile nějaký pád nastane.)
-        </div>
+      {loading ? <Loading compact /> : error && rows.length === 0 ? null : rows.length === 0 ? (
+        <Empty compact hint="Appka hlášení pošle sama, jakmile nějaký pád nastane.">Žádné hlášení chyb</Empty>
       ) : (
         <>
           {rows.map(r => <CrashRow key={r.id} r={r} userName={names[r.user_id]} />)}
           {lastLoaded && (
             <div style={{ fontSize: 11.5, color: '#9aa', marginTop: 8 }}>
-              {rows.length} hlášení · poslední obnova {lastLoaded.toLocaleTimeString('cs-CZ')} · auto-obnova á 30 s
+              {rows.length === 200 ? 'Posledních 200' : rows.length} hlášení · poslední obnova {lastLoaded.toLocaleTimeString('cs-CZ')} · samo se obnovuje každých 30 s
             </div>
           )}
         </>

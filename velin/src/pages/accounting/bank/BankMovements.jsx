@@ -10,6 +10,7 @@ import { statusOf, reasonText, needsStaff, followupOpen, FOLLOWUP, fmtMoney, fmt
 import BankMovementDetail from './BankMovementDetail'
 import BankOtherDialog from './BankOtherDialog'
 import { probeOther, displayStatus, canCategorise, isIncoming, ALL_CATEGORIES } from './bankOther'
+import { Loading, LoadError } from '../../../components/ui/States'
 
 const PER_PAGE = 25
 const FILTERS = [['todo', 'K vyřešení'], ['matched', 'Spárované'], ['other', 'Jiné platby'], ['ignored', 'Ignorované'], ['outgoing', 'Odchozí'], ['all', 'Vše']]
@@ -54,7 +55,7 @@ export default function BankMovements({ tick, todoCount, notify, onChanged }) {
       loadOrderNumbers(r.rows.map(x => x.order_id)).then(m => { if (my === seq.current) setOrderNumbers(m) })
     } else if (!quiet) {
       setRows([]); setTotal(0)
-      setError(r.missing ? 'Pohyby budou dostupné po nasazení databázové části.' : 'Pohyby se nepodařilo načíst — zkuste to za chvíli znovu.')
+      setError(r.missing ? 'missing' : 'Zkuste to za chvíli znovu.')
     }
     setLoading(false)
   }, [f, page, other])
@@ -107,9 +108,10 @@ export default function BankMovements({ tick, todoCount, notify, onChanged }) {
         )}
       </div>
 
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fef3c7', color: '#b45309', fontSize: 13 }}>{error}</div>}
+      {error === 'missing' ? <div className="mb-4 p-3 rounded-card" style={{ background: '#fef3c7', color: '#b45309', fontSize: 13 }}>Pohyby budou dostupné po nasazení databázové části.</div>
+        : error && <LoadError error={error} what="pohyby na účtu" onRetry={() => load(false)} />}
 
-      {loading ? <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+      {loading ? <Loading />
         : !error && (
           <>
             <Table stack="tablet">

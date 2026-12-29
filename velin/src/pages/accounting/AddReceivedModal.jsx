@@ -2,20 +2,22 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
+import { must } from '../finance/financeUi'
+import { staffErr } from '../../lib/staffError'
 
 const EXPENSE_CATEGORIES = [
-  { value: '', label: '— Vyberte typ nakladu —' },
+  { value: '', label: '— Vyberte druh nákladu —' },
   { value: 'phm', label: 'PHM' }, { value: 'pojištění', label: 'Pojištění' },
   { value: 'servis_opravy', label: 'Servis / Opravy' }, { value: 'nájem', label: 'Nájem' },
   { value: 'energie', label: 'Energie' }, { value: 'telekomunikace', label: 'Telekomunikace' },
-  { value: 'marketing', label: 'Marketing' }, { value: 'kancelar', label: 'Kancelar' },
-  { value: 'mzdy', label: 'Mzdy' }, { value: 'dane_odvody', label: 'Dane / Odvody' },
-  { value: 'zbozi_eshop', label: 'Zbozi (e-shop)' }, { value: 'material', label: 'Material' },
-  { value: 'ostatni_naklady', label: 'Ostatni naklady' },
+  { value: 'marketing', label: 'Marketing' }, { value: 'kancelar', label: 'Kancelář' },
+  { value: 'mzdy', label: 'Mzdy' }, { value: 'dane_odvody', label: 'Daně / odvody' },
+  { value: 'zbozi_eshop', label: 'Zboží (e-shop)' }, { value: 'material', label: 'Materiál' },
+  { value: 'ostatni_naklady', label: 'Ostatní náklady' },
 ]
 const PAYMENT_OPTIONS = [
-  { value: '', label: '— Neurceno —' },
-  { value: 'bank_transfer', label: 'Bankovni převod' },
+  { value: '', label: '— Neurčeno —' },
+  { value: 'bank_transfer', label: 'Bankovní převod' },
   { value: 'cash', label: 'Hotovost' }, { value: 'card', label: 'Karta' },
 ]
 
@@ -70,11 +72,12 @@ export default function AddReceivedModal({ onClose, onSaved }) {
   }
 
   async function handleSave() {
-    if (!form.number || !form.total) return setErr('Vyplnte číslo faktury a castku.')
+    if (!form.number || !form.total) return setErr('Vyplňte číslo faktury a částku.')
+    if (!form.due_date) return setErr('Vyplňte splatnost — bez ní databáze přijatou fakturu nepřijme.')
     if (!form.category) {
       const guess = guessExpenseCategory(form.supplier, form.notes)
-      if (guess) { set('category', guess); return setErr('AI navrhl kategorii — zkontrolujte a ulozte znovu.') }
-      return setErr('Vyberte typ nakladu.')
+      if (guess) { set('category', guess); return setErr('Druh nákladu je navržený podle dodavatele — zkontrolujte ho a uložte znovu.') }
+      return setErr('Vyberte druh nákladu.')
     }
     setSaving(true); setErr(null)
     try {
@@ -90,46 +93,46 @@ export default function AddReceivedModal({ onClose, onSaved }) {
         const { data: existing } = await supabase.from('suppliers').select('id').eq('normalized_name', normalized).limit(1)
         if (!existing || existing.length === 0) { await supabase.from('suppliers').insert({ name: form.supplier, normalized_name: normalized, ico: form.supplier_ico || null, bank_account: form.supplier_bank_account || null, default_category: form.category || null }) }
       }
-      await supabase.from('financial_events').insert({ event_type: 'expense', source: 'manual', amount_czk: Number(form.total) || 0, duzp: form.issue_date || new Date().toISOString().slice(0, 10), status: 'enriched', linked_entity_type: 'invoice', linked_entity_id: inv.id, metadata: { supplier_name: form.supplier, supplier_ico: form.supplier_ico, supplier_bank_account: form.supplier_bank_account, invoice_number: form.number, variable_symbol: form.variable_symbol, due_date: form.due_date, payment_method: form.payment_method, ai_classification: { category: form.category } } })
+      await must(supabase.from('financial_events').insert({ event_type: 'expense', source: 'manual', amount_czk: Number(form.total) || 0, duzp: form.issue_date || new Date().toISOString().slice(0, 10), status: 'enriched', linked_entity_type: 'invoice', linked_entity_id: inv.id, metadata: { supplier_name: form.supplier, supplier_ico: form.supplier_ico, supplier_bank_account: form.supplier_bank_account, invoice_number: form.number, variable_symbol: form.variable_symbol, due_date: form.due_date, payment_method: form.payment_method, ai_classification: { category: form.category } } }))
       const { data: { user } } = await supabase.auth.getUser()
       await supabase.from('admin_audit_log').insert({ admin_id: user?.id, action: 'received_invoice_created', new_data: { number: form.number } })
       onSaved()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e, 'Uložení se nepodařilo. Zkuste to znovu.')) } finally { setSaving(false) }
   }
 
   return (
-    <Modal open title="Nova přijatá faktura" onClose={onClose}>
+    <Modal open title="Nová přijatá faktura" onClose={onClose}>
       <div className="space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div><Label>Číslo faktury *</Label><input value={form.number} onChange={e => set('number', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} placeholder="FV-2026-0001" /></div>
-          <div><Label>Datum vystaveni</Label><input type="date" value={form.issue_date} onChange={e => set('issue_date', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
+          <div><Label>Datum vystavení</Label><input type="date" value={form.issue_date} onChange={e => set('issue_date', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
         </div>
         <div style={{ position: 'relative' }}>
           <Label>Dodavatel *</Label>
-          <input value={form.supplier} onChange={e => searchSupplier(e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} placeholder="Zacnete psat název..." />
+          <input value={form.supplier} onChange={e => searchSupplier(e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} placeholder="Začněte psát název…" />
           {supplierSuggestions.length > 0 && (
             <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50, background: '#fff', border: '1px solid #d4e8e0', borderRadius: 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}>
               {supplierSuggestions.map((s, i) => (
                 <div key={i} onClick={() => selectSupplier(s)} className="px-3 py-2 text-sm cursor-pointer hover:bg-[#f1faf7]" style={{ borderBottom: i < supplierSuggestions.length - 1 ? '1px solid #f0f0f0' : 'none' }}>
-                  <strong>{s.name}</strong>{s.ico ? ` (ICO: ${s.ico})` : ''}
+                  <strong>{s.name}</strong>{s.ico ? ` (IČO: ${s.ico})` : ''}
                 </div>
               ))}
             </div>
           )}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div><Label>ICO dodavatele</Label><input value={form.supplier_ico} onChange={e => set('supplier_ico', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
-          <div><Label>Bankovni ucet</Label><input value={form.supplier_bank_account} onChange={e => set('supplier_bank_account', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
+          <div><Label>IČO dodavatele</Label><input value={form.supplier_ico} onChange={e => set('supplier_ico', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
+          <div><Label>Bankovní účet</Label><input value={form.supplier_bank_account} onChange={e => set('supplier_bank_account', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div><Label>Částka (Kč) *</Label><input type="number" value={form.total} onChange={e => set('total', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
-          <div><Label>Variabilni symbol</Label><input value={form.variable_symbol} onChange={e => set('variable_symbol', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
+          <div><Label>Variabilní symbol</Label><input value={form.variable_symbol} onChange={e => set('variable_symbol', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div><Label>Splatnost</Label><input type="date" value={form.due_date} onChange={e => set('due_date', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
-          <div><Label>Zpusob platby</Label><select value={form.payment_method} onChange={e => set('payment_method', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle}>{PAYMENT_OPTIONS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}</select></div>
+          <div><Label>Splatnost *</Label><input type="date" value={form.due_date} onChange={e => set('due_date', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
+          <div><Label>Způsob platby</Label><select value={form.payment_method} onChange={e => set('payment_method', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle}>{PAYMENT_OPTIONS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}</select></div>
         </div>
-        <div><Label>Typ nakladu * {aiSuggested && <span className="text-[11px] lg:text-[10px]" style={{ color: '#7c3aed', fontWeight: 400 }}>(AI navrh)</span>}</Label>
+        <div><Label>Druh nákladu * {aiSuggested && <span className="text-[11px] lg:text-[10px]" style={{ color: '#7c3aed', fontWeight: 400 }}>(návrh)</span>}</Label>
           <select value={form.category} onChange={e => { set('category', e.target.value); setAiSuggested(false) }} className="w-full rounded-btn text-sm outline-none" style={{ ...inputStyle, borderColor: aiSuggested ? '#7c3aed' : '#d4e8e0' }}>
             {EXPENSE_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
           </select>
@@ -141,7 +144,7 @@ export default function AddReceivedModal({ onClose, onSaved }) {
       {err && <p className="mt-3 text-sm" style={{ color: '#dc2626' }}>{err}</p>}
       <div className="flex justify-end gap-3 mt-5">
         <Button onClick={onClose}>Zrušit</Button>
-        <Button green onClick={handleSave} disabled={saving}>{saving ? 'Ukladam...' : 'Uložit'}</Button>
+        <Button green onClick={handleSave} disabled={saving}>{saving ? 'Ukládám…' : 'Uložit'}</Button>
       </div>
     </Modal>
   )

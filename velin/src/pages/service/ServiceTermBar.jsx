@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import Button from '../../components/ui/Button'
+import { staffErr } from '../../lib/staffError'
 import { fmtDate, todayIso, tomorrowIso } from '../../lib/serviceBook'
 import { isPlanOnly, confirmTerm, releaseTerm } from '../../lib/serviceTerm'
 
@@ -29,7 +30,7 @@ export default function ServiceTermBar({ log, onChanged }) {
   const changeFrom = (v) => { setFrom(v); if (!to || to < v) setTo(v); setRes(null) }
   async function run(fn) {
     setBusy(true); setErr(null)
-    try { await fn() } catch (e) { setErr(e.message) } finally { setBusy(false) }
+    try { await fn() } catch (e) { setErr(staffErr(e)) } finally { setBusy(false) }
   }
   const confirm = () => run(async () => {
     const r = await confirmTerm(log, from, to)

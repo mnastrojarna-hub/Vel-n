@@ -18,6 +18,11 @@ import { gearMailVarsFor } from './protocolGearModal'
 import { sendProtocolEmail } from './protocolEmail'
 import { fetchBookingDocLang, generateBookingDoc } from '../../lib/docLanguage'
 import { loadCompanyInfo } from '../../lib/company'
+import { useDebugMode } from '../../hooks/useDebugMode'
+import { ask } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
+import { czk, dateText } from '../../lib/format'
+import { Loading, LoadError, Empty } from '../../components/ui/States'
 import { storedIfIssuedBeforeSwitch, downloadStored, STORED_MISSING_NOTE } from '../../lib/storedDocument'
 
 export default function BookingDocumentsTab({ bookingId, userId }) {
@@ -31,6 +36,8 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
   const [viewHtml, setViewHtml] = useState(null)
   const [viewPdfUrl, setViewPdfUrl] = useState(null) // uložené PDF dokumentu vystaveného před změnou provozovatele
   const [debug, setDebug] = useState(null)
+  const debugMode = useDebugMode()
+  const [loadError, setLoadError] = useState(null)
   const [dbTemplates, setDbTemplates] = useState({})
   const [protocolChoice, setProtocolChoice] = useState(null) // 'handover_protocol' | 'damage_protocol' — dialog tištěný/elektronický
   const [electronicProtocol, setElectronicProtocol] = useState(null) // typ otevřeného elektronického protokolu
@@ -70,8 +77,9 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
       diag.docsRaw = (docsRes.data || []).length; diag.docsFiltered = filteredDocs.length
       diag.gen = (genRes.data || []).map(d => ({ tpl_id: d.template_id, tpl_type: d.document_templates?.type, tpl_name: d.document_templates?.name, has_filled: !!d.filled_data, has_pdf: !!d.pdf_path }))
       diag.inv = (invRes.data || []).map(i => ({ type: i.type, number: i.number, total: i.total, status: i.status, has_pdf: !!i.pdf_path }))
+      setLoadError(docsRes.error || genRes.error || invRes.error || null)
       setDocs(filteredDocs); setGeneratedDocs(genRes.data || []); setInvoices(invRes.data || [])
-    } catch (e) { debugError('BookingDocumentsTab', 'loadAll', e); setError(e.message); diag.errors.push('EXCEPTION: ' + e.message) }
+    } catch (e) { debugError('BookingDocumentsTab', 'loadAll', e); setLoadError(e); diag.errors.push('EXCEPTION: ' + e.message) }
     setDebug(diag); setLoading(false)
   }
 
@@ -83,6 +91,7 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
   }
 
   async function handleGenerate(templateSlug) {
+    if (generating) return
     setGenerating(templateSlug); setError(null)
     try {
       // Jazyk zákazníka (rezervace → profil → cs) — bez něj by edge vyrobila českou verzi a zákaznickou smazala
@@ -91,7 +100,7 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
       if (err) throw err; await loadAll()
     } catch {
       try { await generateClientSide(templateSlug); await loadAll() }
-      catch (e2) { setError(`Generovani selhalo: ${e2.message}`) }
+      catch (e2) { setError(`Generování selhalo: ${staffErr(e2)}`) }
     }
     setGenerating(null)
   }
@@ -104,7 +113,7 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
     await loadCompanyInfo()
     const vars = buildDocVars(booking, customer, bookingId)
     let html = getClientTemplate(templateSlug, dbTemplates)
-    if (!html) throw new Error(`Sablona '${templateSlug}' nebyla nalezena`)
+    if (!html) throw new Error(`Šablona „${templateSlug}“ nebyla nalezena`)
     html = fillTemplate(html, vars)
     const docId = crypto.randomUUID()
     const { error: gErr } = await supabase.from('generated_documents').insert({ id: docId, template_id: null, booking_id: bookingId, customer_id: customer.id || booking.user_id, filled_data: vars, pdf_path: null })
@@ -120,8 +129,8 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
       if (doc.filled_data) { const html = rebuildFromFilledData(doc); if (html) { downloadBlob(html, doc.document_templates?.name || 'dokument.html'); return } }
       const path = doc.pdf_path || doc.file_path
       if (path) { const { data, error: err } = await supabase.storage.from('documents').download(path); if (!err && data) { const url = URL.createObjectURL(data); const a = document.createElement('a'); a.href = url; a.download = doc.file_name || 'dokument.html'; a.click(); URL.revokeObjectURL(url); return } }
-      setError('Soubor neni dostupny')
-    } catch (e) { setError(`Stazeni selhalo: ${e.message}`) }
+      setError('Soubor není dostupný')
+    } catch (e) { setError(`Stažení selhalo: ${staffErr(e)}`) }
   }
 
   function downloadBlob(html, filename) { const b = new Blob([html], { type: 'text/html' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = filename; a.click(); URL.revokeObjectURL(u) }
@@ -160,7 +169,7 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
     } catch {}
     const path = doc.pdf_path || doc.file_path
     if (path) { try { const { data, error: err } = await supabase.storage.from('documents').download(path); if (!err) { setViewHtml(await data.text()); setViewDoc(doc); return } } catch {} }
-    setError('Dokument nema obsah \u2014 zkuste jej znovu vygenerovat')
+    setError('Dokument nemá obsah — zkuste ho znovu vygenerovat')
   }
 
   async function handleViewDoc(doc) {
@@ -171,36 +180,37 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
     if (doc.type === 'damage_protocol' || doc.type === 'protocol_damage') { handleViewGeneratedDoc({ ...doc, document_templates: { type: 'damage_protocol' } }); return }
     if (doc.type === 'gdpr') { handleViewGeneratedDoc({ ...doc, document_templates: { type: 'gdpr' } }); return }
     const path = doc.pdf_path || doc.file_path
-    if (!path) { setError('Dokument nema cestu k souboru'); return }
+    if (!path) { setError('Dokument nemá uložený soubor'); return }
     try { const { data, error: err } = await supabase.storage.from('documents').download(path); if (err) throw err; setViewHtml(await data.text()); setViewDoc(doc) }
-    catch { const label = doc.file_name || doc.type || 'Dokument'; setViewHtml(`<html><body style="font-family:sans-serif;padding:40px;text-align:center;color:#666"><h2>${label}</h2><p>Soubor neni ulozen v online ulozisti.</p></body></html>`); setViewDoc(doc) }
+    catch { const label = doc.file_name || doc.type || 'Dokument'; setViewHtml(`<html><body style="font-family:sans-serif;padding:40px;text-align:center;color:#666"><h2>${label}</h2><p>Soubor není uložený v online úložišti.</p></body></html>`); setViewDoc(doc) }
   }
 
   async function handleViewInvoice(inv) {
     try { const fullInv = await loadInvoiceData(inv.id); const html = generateInvoiceHtml({ ...fullInv, customer: invoiceCustomer(fullInv), items: fullInv.items || [] }); setViewHtml(html); setViewDoc(inv) }
-    catch (e) { setError(`Nahled faktury selhal: ${e.message}`) }
+    catch (e) { setError(`Náhled faktury selhal: ${staffErr(e)}`) }
   }
 
   async function handlePrintInvoice(inv) {
     try { const fullInv = await loadInvoiceData(inv.id); const html = generateInvoiceHtml({ ...fullInv, customer: invoiceCustomer(fullInv), items: fullInv.items || [] }); printInvoiceHtml(html) }
-    catch (e) { setError(`Tisk faktury selhal: ${e.message}`) }
+    catch (e) { setError(`Tisk faktury selhal: ${staffErr(e)}`) }
   }
 
   async function handleDeleteInvoice(inv) {
-    if (!window.confirm(`Opravdu smazat ${inv.number || 'fakturu'}? Tato akce je nevratna.`)) return
+    if (generating || !(await ask(`Opravdu smazat ${inv.number || 'fakturu'}? Tato akce je nevratná.`, { title: 'Smazat fakturu', danger: true, confirmLabel: 'Smazat' }))) return
+    setGenerating(`del-${inv.id}`)
     try {
       const { data: syncedDocs } = await supabase.from('documents').select('id, file_name').eq('booking_id', inv.booking_id)
       const toDelete = (syncedDocs || []).filter(d => d.file_name?.includes(inv.number))
       if (toDelete.length > 0) await supabase.from('documents').delete().in('id', toDelete.map(d => d.id))
-      await supabase.from('invoice_items').delete().eq('invoice_id', inv.id)
       if (inv.pdf_path) { try { await supabase.storage.from('documents').remove([inv.pdf_path]) } catch {} }
       const { error: err } = await supabase.from('invoices').delete().eq('id', inv.id); if (err) throw err; await loadAll()
-    } catch (e) { setError(`Smazani faktury selhalo: ${e.message}`) }
+    } catch (e) { setError(`Smazání faktury selhalo: ${staffErr(e)}`) }
+    setGenerating(null)
   }
 
   async function handleStoreInvoice(inv) {
     try { const f = await loadInvoiceData(inv.id); const h = generateInvoiceHtml({ ...f, customer: invoiceCustomer(f), items: f.items || [] }); try { await storeInvoicePdf(inv.id, h) } catch {}; await loadAll() }
-    catch (e) { setError(`Ulozeni: ${e.message}`) }
+    catch (e) { setError(`Uložení: ${staffErr(e)}`) }
   }
 
   // Přegeneruje doklad — aktualizuje POUZE odběratele/vzhled a znovu vyrenderuje
@@ -210,6 +220,7 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
   // ZF/DP → generate-invoice regenerate:true; KF (final) → render_existing
   // (KF vystavuje DB trigger s číslem KF-…, regenerate by vyrobil jiný doklad FV).
   async function handleRegenerateInvoice(inv) {
+    if (generating) return
     setGenerating(`regen-${inv.id}`); setError(null)
     try {
       // Rozdílové doklady z úprav (source='edit') a dobropisy NEJDOU přes serverový
@@ -229,7 +240,7 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
         if (regenData?.locked) setError('Konečná faktura už je vystavená — doklad byl pouze znovu vyrenderován z uložených dat. Údaje vystaveného dokladu se po KF nemění; oprava jde jen přes storno / opravný doklad.')
         await loadAll()
       }
-    } catch (e) { setError(`Přegenerování selhalo: ${e.message}`) }
+    } catch (e) { setError(`Přegenerování selhalo: ${staffErr(e)}`) }
     setGenerating(null)
   }
 
@@ -284,30 +295,32 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
       }
       const r = await sendProtocolEmail(info)
       setProtoSendMsg(r.sent ? `✓ ${docName} odeslán zákazníkovi na ${info.customerEmail}.` : `Odeslání selhalo: ${r.error}`)
-    } catch (e) { setProtoSendMsg(`Odeslání selhalo: ${e.message}`) }
+    } catch (e) { setProtoSendMsg(`Odeslání selhalo: ${staffErr(e)}`) }
     setSendingDocId(null)
   }
 
-  if (loading) return <div className="py-8 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading />
 
   return (
     <div className="space-y-5">
       {error && <div className="p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
-      {debug && <div className="p-3 rounded-card mb-3" style={{ background: '#fffbeb', border: '1px solid #fbbf24', fontSize: 13, fontFamily: 'monospace', color: '#78350f' }}><strong>DIAG ...{bookingId?.slice(-8)}</strong>{debug.errors.length > 0 && <span style={{ color: '#dc2626' }}> ERR: {debug.errors.join('|')}</span>} docs:{debug.docsFiltered||0} gen:{debug.gen?.length||0} inv:{debug.inv?.length||0}</div>}
+      <LoadError error={loadError} onRetry={loadAll} what="dokumenty rezervace" />
+      {debugMode && debug && <div className="p-3 rounded-card mb-3" style={{ background: '#fffbeb', border: '1px solid #fbbf24', fontSize: 13, fontFamily: 'monospace', color: '#78350f' }}><strong>DIAG ...{bookingId?.slice(-8)}</strong>{debug.errors.length > 0 && <span style={{ color: '#dc2626' }}> ERR: {debug.errors.join('|')}</span>} docs:{debug.docsFiltered||0} gen:{debug.gen?.length||0} inv:{debug.inv?.length||0}</div>}
       {userId && <BookingCustomerDocsStatus userId={userId} bookingId={bookingId} />}
       <div className="flex gap-3 flex-wrap">
-        <Button green onClick={() => handleGenerate('rental_contract')} disabled={generating === 'rental_contract'}>{generating === 'rental_contract' ? 'Generuji...' : '+ Vygenerovat smlouvu'}</Button>
-        <Button green onClick={() => setProtocolChoice('handover_protocol')} disabled={generating === 'handover_protocol'}>{generating === 'handover_protocol' ? 'Generuji...' : '+ Vygenerovat předávací protokol'}</Button>
-        <Button green onClick={() => setProtocolChoice('damage_protocol')} disabled={generating === 'damage_protocol'}>{generating === 'damage_protocol' ? 'Generuji...' : '+ Vygenerovat protokol o poškození'}</Button>
-        <Button green onClick={() => handleGenerate('vop')} disabled={generating === 'vop'}>{generating === 'vop' ? 'Generuji...' : '+ Vygenerovat VOP'}</Button>
-        <Button green onClick={() => handleGenerate('gdpr')} disabled={generating === 'gdpr'}>{generating === 'gdpr' ? 'Generuji...' : '+ Vygenerovat GDPR'}</Button>
-        {dbTemplates.vop && <Button onClick={() => { setViewHtml(dbTemplates.vop); setViewDoc({ file_name: 'Obchodni podminky (VOP)' }) }}>Zobrazit VOP</Button>}
+        <Button green onClick={() => handleGenerate('rental_contract')} disabled={generating === 'rental_contract'}>{generating === 'rental_contract' ? 'Generuji…' : '+ Vygenerovat smlouvu'}</Button>
+        <Button green onClick={() => setProtocolChoice('handover_protocol')} disabled={generating === 'handover_protocol'}>{generating === 'handover_protocol' ? 'Generuji…' : '+ Vygenerovat předávací protokol'}</Button>
+        <Button green onClick={() => setProtocolChoice('damage_protocol')} disabled={generating === 'damage_protocol'}>{generating === 'damage_protocol' ? 'Generuji…' : '+ Vygenerovat protokol o poškození'}</Button>
+        <Button green onClick={() => handleGenerate('vop')} disabled={generating === 'vop'}>{generating === 'vop' ? 'Generuji…' : '+ Vygenerovat VOP'}</Button>
+        <Button green onClick={() => handleGenerate('gdpr')} disabled={generating === 'gdpr'}>{generating === 'gdpr' ? 'Generuji…' : '+ Vygenerovat GDPR'}</Button>
+        {dbTemplates.vop && <Button onClick={() => { setViewHtml(dbTemplates.vop); setViewDoc({ file_name: 'Obchodní podmínky (VOP)' }) }}>Zobrazit VOP</Button>}
       </div>
       <Card>
-        <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Faktury a danove doklady</h3>
-        {invoices.length === 0 ? (
-          <div><p style={{ color: '#1a2e22', fontSize: 13, marginBottom: 8 }}>Zadne faktury k teto rezervaci</p>
+        <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Faktury a daňové doklady</h3>
+        {loadError && !invoices.length ? null : invoices.length === 0 ? (
+          <div><p style={{ color: '#1a2e22', fontSize: 13, marginBottom: 8 }}>Žádné faktury k této rezervaci</p>
             <Button green onClick={async () => {
+              if (generating) return
               setGenerating('invoices'); setError(null)
               try {
                 // Check if booking has actual paid amount > 0 before generating ZF + DP
@@ -320,43 +333,43 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
                 await generateAdvanceInvoice(bookingId, 'booking')
                 await generatePaymentReceipt(bookingId, 'booking')
                 await loadAll()
-              } catch (e) { setError(`Generovani faktur selhalo: ${e.message}`) }
+              } catch (e) { setError(`Generování faktur selhalo: ${staffErr(e)}`) }
               setGenerating(null)
-            }} disabled={generating === 'invoices'}>{generating === 'invoices' ? 'Generuji...' : 'Vygenerovat ZF + DP'}</Button></div>
+            }} disabled={generating === 'invoices'}>{generating === 'invoices' ? 'Generuji…' : 'Vygenerovat ZF + DP'}</Button></div>
         ) : invoices.map(inv => { const tp = INV_TYPE_MAP[inv.type] || { label: inv.type || 'Faktura', color: '#1a2e22', bg: '#f3f4f6' }; const isCN = inv.type === 'credit_note'; return (
           <div key={inv.id} className="flex items-center gap-4 p-3 rounded-lg mb-2 cursor-pointer hover:shadow-sm transition-shadow max-lg:flex-wrap max-lg:gap-x-3 max-lg:gap-y-1" style={{ background: isCN ? '#fef2f2' : '#f1faf7', border: isCN ? '1px solid #fca5a5' : 'none' }} onClick={() => handleViewInvoice(inv)}>
-            <span style={{ fontSize: 16 }}>{isCN ? '\u274c' : '\ud83e\uddfe'}</span><span className="text-sm font-bold font-mono" style={isCN ? { color: '#dc2626' } : {}}>{inv.number || '\u2014'}</span><Badge label={tp.label} color={tp.color} bg={tp.bg} /><span className="text-sm font-bold" style={{ color: isCN ? '#dc2626' : '#0f1a14' }}>{isCN ? '\u2212' : ''}{Math.abs(inv.total || 0).toLocaleString('cs-CZ')} Kč</span><span className="text-sm" style={{ color: '#1a2e22' }}>{inv.issue_date || '\u2014'}</span>
-            <div className="flex gap-2 ml-auto max-lg:flex-wrap max-sm:w-full max-sm:justify-end" onClick={e => e.stopPropagation()}><button onClick={() => handleViewInvoice(inv)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#2563eb', background: 'none', border: 'none' }}>Nahled</button><button onClick={() => handlePrintInvoice(inv)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#1a2e22', background: 'none', border: 'none' }}>Tisk</button><button onClick={() => handleDownload(inv)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#1a2e22', background: 'none', border: 'none' }}>Stahnout</button><button onClick={() => handleRegenerateInvoice(inv)} disabled={generating === `regen-${inv.id}`} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#7c3aed', background: 'none', border: 'none' }}>{generating === `regen-${inv.id}` ? 'Generuji…' : 'Přegenerovat'}</button><button onClick={() => handleDeleteInvoice(inv)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#dc2626', background: 'none', border: 'none' }}>Smazat</button></div>
+            <span style={{ fontSize: 16 }}>{isCN ? '\u274c' : '\ud83e\uddfe'}</span><span className="text-sm font-bold font-mono" style={isCN ? { color: '#dc2626' } : {}}>{inv.number || '\u2014'}</span><Badge label={tp.label} color={tp.color} bg={tp.bg} /><span className="text-sm font-bold" style={{ color: isCN ? '#dc2626' : '#0f1a14' }}>{isCN ? '\u2212' : ''}{czk(Math.abs(inv.total || 0))}</span><span className="text-sm" style={{ color: '#1a2e22' }}>{dateText(inv.issue_date)}</span>
+            <div className="flex gap-2 ml-auto max-lg:flex-wrap max-sm:w-full max-sm:justify-end" onClick={e => e.stopPropagation()}><button onClick={() => handleViewInvoice(inv)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#2563eb', background: 'none', border: 'none' }}>Náhled</button><button onClick={() => handlePrintInvoice(inv)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#1a2e22', background: 'none', border: 'none' }}>Tisk</button><button onClick={() => handleDownload(inv)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#1a2e22', background: 'none', border: 'none' }}>Stáhnout</button><button onClick={() => handleRegenerateInvoice(inv)} disabled={generating === `regen-${inv.id}`} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#7c3aed', background: 'none', border: 'none' }}>{generating === `regen-${inv.id}` ? 'Generuji…' : 'Přegenerovat'}</button><button onClick={() => handleDeleteInvoice(inv)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#dc2626', background: 'none', border: 'none' }}>Smazat</button></div>
           </div>
         ) })}
       </Card>
       <Card>
-        <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Vygenerovane dokumenty</h3>
+        <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Vygenerované dokumenty</h3>
         {protoSendMsg && <div className="p-3 rounded-card mb-3" style={{ background: protoSendMsg.startsWith('\u2713') ? '#dcfce7' : '#fee2e2', color: protoSendMsg.startsWith('\u2713') ? '#166534' : '#dc2626', fontSize: 13 }}>{protoSendMsg}</div>}
-        {generatedDocs.length === 0 ? <p style={{ color: '#1a2e22', fontSize: 13 }}>Zadne vygenerovane dokumenty</p> : generatedDocs.map(d => { const docType = d.document_templates?.type || d.filled_data?._doc_type || 'contract'; return (
+        {loadError && !generatedDocs.length ? null : generatedDocs.length === 0 ? <Empty compact>Žádné vygenerované dokumenty</Empty> : generatedDocs.map(d => { const docType = d.document_templates?.type || d.filled_data?._doc_type || 'contract'; return (
           <div key={d.id} className="flex items-center gap-4 p-3 rounded-lg mb-2 cursor-pointer hover:shadow-sm transition-shadow max-lg:flex-wrap max-lg:gap-x-3 max-lg:gap-y-1" style={{ background: '#f1faf7' }} onClick={() => handleViewGeneratedDoc(d)}>
-            <span style={{ fontSize: 16 }}>{DOC_ICONS[docType] || '\ud83d\udcc4'}</span><div className="flex-1 max-lg:min-w-0"><span className="text-sm font-bold">{d.document_templates?.name || d.filled_data?._doc_name || 'Dokument'}</span>{d.filled_data?._electronic && <span className="text-xs ml-2 px-2 py-0.5 rounded-full" style={{ background: '#dcfce7', color: '#166534', fontWeight: 700 }}>el. podepsáno</span>}<span className="text-sm ml-3" style={{ color: '#1a2e22' }}>{d.created_at?.slice(0, 10)}</span></div>
-            <div className="flex gap-2 max-lg:flex-wrap max-sm:w-full max-sm:justify-end" onClick={e => e.stopPropagation()}>{protocolDocType(d) && <button onClick={() => resendSavedProtocol(d)} disabled={sendingDocId === d.id} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#15803d', background: 'none', border: 'none' }}>{sendingDocId === d.id ? 'Odes\u00edl\u00e1m\u2026' : '\ud83d\udce7 Poslat z\u00e1kazn\u00edkovi'}</button>}<button onClick={() => handleViewGeneratedDoc(d)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#2563eb', background: 'none', border: 'none' }}>Zobrazit</button><button onClick={() => handleDownload(d)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#1a2e22', background: 'none', border: 'none' }}>Stahnout</button></div>
+            <span style={{ fontSize: 16 }}>{DOC_ICONS[docType] || '\ud83d\udcc4'}</span><div className="flex-1 max-lg:min-w-0"><span className="text-sm font-bold">{d.document_templates?.name || d.filled_data?._doc_name || 'Dokument'}</span>{d.filled_data?._electronic && <span className="text-xs ml-2 px-2 py-0.5 rounded-full" style={{ background: '#dcfce7', color: '#166534', fontWeight: 700 }}>el. podepsáno</span>}<span className="text-sm ml-3" style={{ color: '#1a2e22' }}>{dateText(d.created_at)}</span></div>
+            <div className="flex gap-2 max-lg:flex-wrap max-sm:w-full max-sm:justify-end" onClick={e => e.stopPropagation()}>{protocolDocType(d) && <button onClick={() => resendSavedProtocol(d)} disabled={sendingDocId === d.id} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#15803d', background: 'none', border: 'none' }}>{sendingDocId === d.id ? 'Odes\u00edl\u00e1m\u2026' : '\ud83d\udce7 Poslat z\u00e1kazn\u00edkovi'}</button>}<button onClick={() => handleViewGeneratedDoc(d)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#2563eb', background: 'none', border: 'none' }}>Zobrazit</button><button onClick={() => handleDownload(d)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#1a2e22', background: 'none', border: 'none' }}>Stáhnout</button></div>
           </div>
         ) })}
       </Card>
       <Card>
-        <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Nahrane doklady</h3>
-        {docs.length === 0 ? <p style={{ color: '#1a2e22', fontSize: 13 }}>Zadne nahrane doklady</p> : docs.map(d => (
+        <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Nahrané doklady</h3>
+        {loadError && !docs.length ? null : docs.length === 0 ? <Empty compact>Žádné nahrané doklady</Empty> : docs.map(d => (
           <div key={d.id} className="flex items-center gap-4 p-3 rounded-lg mb-2 cursor-pointer hover:shadow-sm transition-shadow max-lg:flex-wrap max-lg:gap-x-3 max-lg:gap-y-1" style={{ background: '#f1faf7' }} onClick={() => (d.file_path || d.pdf_path) ? handleViewDoc(d) : null}>
-            <span style={{ fontSize: 16 }}>{DOC_ICONS[d.type] || '\ud83d\udcc4'}</span><div className="flex-1 max-lg:min-w-0"><span className="text-sm font-bold">{d.file_name || d.type || 'Dokument'}</span><span className="text-sm ml-3" style={{ color: '#1a2e22' }}>{d.created_at?.slice(0, 10)}</span></div>
-            <div className="flex gap-2 max-lg:flex-wrap max-sm:w-full max-sm:justify-end" onClick={e => e.stopPropagation()}>{(d.file_path || d.pdf_path) && (<><button onClick={() => handleViewDoc(d)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#2563eb', background: 'none', border: 'none' }}>Zobrazit</button><button onClick={() => handleDownload(d)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#1a2e22', background: 'none', border: 'none' }}>Stahnout</button></>)}</div>
+            <span style={{ fontSize: 16 }}>{DOC_ICONS[d.type] || '\ud83d\udcc4'}</span><div className="flex-1 max-lg:min-w-0"><span className="text-sm font-bold">{d.file_name || d.type || 'Dokument'}</span><span className="text-sm ml-3" style={{ color: '#1a2e22' }}>{dateText(d.created_at)}</span></div>
+            <div className="flex gap-2 max-lg:flex-wrap max-sm:w-full max-sm:justify-end" onClick={e => e.stopPropagation()}>{(d.file_path || d.pdf_path) && (<><button onClick={() => handleViewDoc(d)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#2563eb', background: 'none', border: 'none' }}>Zobrazit</button><button onClick={() => handleDownload(d)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px] max-lg:px-1" style={{ color: '#1a2e22', background: 'none', border: 'none' }}>Stáhnout</button></>)}</div>
           </div>
         ))}
       </Card>
       {viewDoc && (
         <Modal open title={viewDoc.number ? `Faktura ${viewDoc.number}` : (viewDoc.document_templates?.name || viewDoc.file_name || 'Dokument')} onClose={closeView} wide>
-          {viewPdfUrl ? <div className="border rounded-lg overflow-auto" style={{ maxHeight: 600, background: '#fff' }}><iframe src={viewPdfUrl} style={{ width: '100%', height: 550, border: 'none' }} title="Nahled dokumentu" /></div> : viewHtml ? <div className="border rounded-lg overflow-auto" style={{ maxHeight: 600, background: '#fff' }}><iframe sandbox="" srcDoc={viewHtml} style={{ width: '100%', height: 550, border: 'none' }} title="Nahled dokumentu" /></div> : <div className="py-8 text-center" style={{ color: '#1a2e22', fontSize: 13 }}>Dokument nema nahled.</div>}
+          {viewPdfUrl ? <div className="border rounded-lg overflow-auto" style={{ maxHeight: 600, background: '#fff' }}><iframe src={viewPdfUrl} style={{ width: '100%', height: 550, border: 'none' }} title="Náhled dokumentu" /></div> : viewHtml ? <div className="border rounded-lg overflow-auto" style={{ maxHeight: 600, background: '#fff' }}><iframe sandbox="" srcDoc={viewHtml} style={{ width: '100%', height: 550, border: 'none' }} title="Náhled dokumentu" /></div> : <div className="py-8 text-center" style={{ color: '#1a2e22', fontSize: 13 }}>Dokument nemá náhled.</div>}
           <div className="flex justify-end gap-3 mt-4 max-lg:flex-wrap">
             {viewPdfUrl && <Button onClick={() => window.open(viewPdfUrl, '_blank')}>Tisk / PDF</Button>}
             {viewHtml && <Button onClick={() => openPrintWindow(viewHtml)}>Tisk / PDF</Button>}
-            {(viewDoc.pdf_path || viewDoc.file_path) && <Button onClick={() => handleDownload(viewDoc)}>Stahnout</Button>}
-            <Button onClick={closeView}>Zavrit</Button>
+            {(viewDoc.pdf_path || viewDoc.file_path) && <Button onClick={() => handleDownload(viewDoc)}>Stáhnout</Button>}
+            <Button onClick={closeView}>Zavřít</Button>
           </div>
         </Modal>
       )}

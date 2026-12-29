@@ -8,6 +8,9 @@ import Badge from '../../components/ui/Badge'
 import Modal from '../../components/ui/Modal'
 import Pagination from '../../components/ui/Pagination'
 import { TAB2_GRID, TOUCH_BTNS } from './FinanceBStack'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Note, noteKind, runBulk, must } from '../finance/financeUi'
+import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 
@@ -45,7 +48,7 @@ export default function ExceptionsTab() {
       if (err) throw err
       setExceptions(data || [])
       setTotal(count || 0)
-    } catch (e) { setError(e.message) }
+    } catch (e) { setError(e) }
     setLoading(false)
   }
 
@@ -61,15 +64,15 @@ export default function ExceptionsTab() {
       // Also update financial_event status to enriched (ready for re-processing)
       const exc = exceptions.find(e => e.id === excId)
       if (exc?.financial_event_id) {
-        await supabase.from('financial_events')
+        await must(supabase.from('financial_events')
           .update({ status: 'enriched' })
-          .eq('id', exc.financial_event_id)
+          .eq('id', exc.financial_event_id))
       }
 
       setResultMsg('Výjimka vyřešena')
       setResolveExc(null)
       await load()
-    } catch (e) { setError(e.message) }
+    } catch (e) { setResultMsg(`Nepodařilo se to uložit. ${staffErr(e, 'Zkuste to znovu.')}`) }
   }
 
   async function handleSaveEdit(excId) {
@@ -82,8 +85,8 @@ export default function ExceptionsTab() {
 
       // Update metadata fields
       if (editForm.supplier_name !== undefined) {
-        const { data: current } = await supabase.from('financial_events')
-          .select('metadata').eq('id', exc.financial_event_id).single()
+        const current = await must(supabase.from('financial_events')
+          .select('metadata').eq('id', exc.financial_event_id).single())
         updates.metadata = { ...(current?.metadata || {}), supplier_name: editForm.supplier_name }
       }
 
@@ -95,7 +98,7 @@ export default function ExceptionsTab() {
       setEditingId(null)
       setEditForm({})
       await load()
-    } catch (e) { setError(e.message) }
+    } catch (e) { setResultMsg(`Nepodařilo se to uložit. ${staffErr(e, 'Zkuste to znovu.')}`) }
   }
 
   function startEdit(exc) {
@@ -126,28 +129,26 @@ export default function ExceptionsTab() {
         </span>
       </div>
 
-      {error && <div className="mb-3 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
-      {resultMsg && <div className="mb-3 p-3 rounded-card" style={{ background: '#dcfce7', color: '#1a8a18', fontSize: 13 }}>{resultMsg}</div>}
+      {error && <LoadError error={error} what="výjimky" onRetry={load} />}
+      {resultMsg && <Note kind={noteKind(resultMsg)} onClose={() => setResultMsg(null)}>{resultMsg}</Note>}
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {loading ? <Loading /> : error ? null : (
         <>
           <BulkActionsBar count={selectedIds.size} onClear={() => setSelectedIds(new Set())} actions={[
-            { label: 'Vyřešit hromadně', icon: '✓', onClick: async () => { await bulkUpdate('financial_exceptions', [...selectedIds], { resolved_at: new Date().toISOString(), resolution_note: 'Hromadně vyřešeno' }, 'exceptions_bulk_resolved'); setSelectedIds(new Set()); load() } },
-            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('exceptions', [
+            { label: 'Vyřešit hromadně', icon: '✓', onClick: () => runBulk({ run: () => bulkUpdate('accounting_exceptions', [...selectedIds], { resolved_at: new Date().toISOString(), resolution_note: 'Hromadně vyřešeno' }, 'exceptions_bulk_resolved'), done: () => { setSelectedIds(new Set()); load() } }) },
+            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('vyjimky', [
               { key: 'created_at', label: 'Datum' }, { key: 'reason', label: 'Důvod' },
-              { key: 'amount', label: 'Částka' }, { key: 'confidence', label: 'Confidence' },
-              { key: 'source', label: 'Zdroj' }, { key: 'resolved_at', label: 'Vyřešeno' },
+              { key: 'id', label: 'Částka', format: (_, r) => r.financial_events?.amount_czk ?? '' }, { key: 'financial_event_id', label: 'Jistota rozpoznání', format: (_, r) => r.financial_events?.confidence_score ?? '' },
+              { key: 'financial_events', label: 'Zdroj', format: v => v?.source || '' }, { key: 'resolved_at', label: 'Vyřešeno' },
             ], exceptions.filter(e => selectedIds.has(e.id))) },
-            { label: 'Smazat', icon: '🗑', danger: true, confirm: 'Trvale smazat {count} výjimek?', onClick: async () => { await bulkDelete('financial_exceptions', [...selectedIds], 'exceptions_bulk_deleted'); setSelectedIds(new Set()); load() } },
+            { label: 'Smazat', icon: '🗑', danger: true, onClick: () => runBulk({ question: `Trvale smazat ${selectedIds.size} výjimek?`, danger: true, confirmLabel: 'Smazat', run: () => bulkDelete('accounting_exceptions', [...selectedIds], 'exceptions_bulk_deleted'), done: () => { setSelectedIds(new Set()); load() } }) },
           ]} />
           {/* karty bílé, řádek úprav (fb-edit) si drží světle modrý podklad */}
           <Table stack="tablet" className={`${TAB2_GRID} max-lg:[&>table>tbody>tr:not(.fb-edit)]:!bg-white ${TOUCH_BTNS}`}>
             <thead>
               <TRow header>
                 <TH><SelectAllCheckbox items={exceptions} selectedIds={selectedIds} setSelectedIds={setSelectedIds} /></TH>
-                <TH>Datum</TH><TH>Důvod</TH><TH>Částka</TH><TH>Confidence</TH>
+                <TH>Datum</TH><TH>Důvod</TH><TH>Částka</TH><TH>Jistota rozpoznání</TH>
                 <TH>Zdroj</TH><TH>Stav</TH><TH>Akce</TH>
               </TRow>
             </thead>

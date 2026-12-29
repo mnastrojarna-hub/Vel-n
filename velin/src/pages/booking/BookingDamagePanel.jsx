@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
+import { staffErr } from '../../lib/staffError'
 
 // Ruční zápis poškození k rezervaci (RPC `admin_set_booking_damage`).
 // Poškozené zapůjčení se NEPOČÍTÁ do „km bez nehody a škrábnutí" ve
@@ -20,7 +21,7 @@ export default function BookingDamagePanel({ booking, onSaved }) {
       p_booking_id: booking.id, p_damage: damage, p_note: damage ? note : null,
     })
     setSaving(false)
-    if (err) { setError(err.message); return }
+    if (err) { setError(staffErr(err)); return }
     setOpen(false)
     onSaved?.()
   }
@@ -32,7 +33,7 @@ export default function BookingDamagePanel({ booking, onSaved }) {
         {on ? (
           <span className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase"
             style={{ padding: '3px 8px', background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5' }}
-            title={booking.damage_note || 'Zapsáno ručně ve Velíně'}>
+            title={booking.damage_note || 'Zapsáno ručně ve Velínu'}>
             POŠKOZENO
           </span>
         ) : (

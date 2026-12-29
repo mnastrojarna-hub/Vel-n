@@ -5,17 +5,18 @@
 // Cena = server (quote_gear_booking / admin_update_gear_booking dry-run), klient nic nepočítá.
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
+import { Loading, LoadError } from '../../components/ui/States'
 import { GEAR_KEYS, GEAR_LABELS, gearSizeCatalog, gearItemsPayload } from '../../lib/bookingKind'
 
 const czk = n => `${(Number(n) || 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`
 
-/** Aktivní kusy ceníku výbavy (kind = item) v pořadí ceníku. */
+/** Aktivní kusy ceníku výbavy (kind = item) v pořadí ceníku; null = načítá se, `{ error }` = ceník se nenačetl. */
 export function useGearPrices() {
   const [prices, setPrices] = useState(null)
   useEffect(() => {
     let alive = true
     supabase.from('gear_rental_prices').select('*').eq('kind', 'item').eq('is_active', true).order('sort_order')
-      .then(({ data }) => { if (alive) setPrices(data || []) }, () => { if (alive) setPrices([]) })
+      .then(({ data, error }) => { if (alive) setPrices(error ? { error } : data || []) }, error => { if (alive) setPrices({ error }) })
     return () => { alive = false }
   }, [])
   return prices
@@ -57,10 +58,11 @@ const box = { padding: '6px 10px', borderRadius: 8, border: '1px solid #b6dccb',
 
 /** selection = {helmet:'M',…}; onChange(nová selection). `free` = výsledek useGearAvailability. */
 export default function GearItemsPicker({ prices, selection, onChange, selfService = false, free = null, disabled = false }) {
-  if (prices == null) return <div className="py-4 text-center"><div className="animate-spin inline-block rounded-full h-5 w-5 border-t-2 border-brand-gd" /></div>
+  if (prices == null) return <Loading compact label="Načítám ceník výbavy…" />
+  if (prices.error) return <LoadError error={prices.error} what="ceník výbavy — zavřete okno a otevřete ho znovu" />
   const catalog = gearSizeCatalog(prices, selfService)
   const items = prices.filter(p => GEAR_KEYS.includes(p.key))
-  if (!items.length) return <p className="text-sm" style={{ color: '#b45309' }}>Ceník výbavy nemá žádný aktivní kus (Flotila → Půjčení oblečení).</p>
+  if (!items.length) return <p className="text-sm" style={{ color: '#b45309' }}>Ceník výbavy nemá žádný aktivní kus (Flotila → Půjčení výbavy).</p>
   const set = (k, v) => { const n = { ...selection }; if (v) n[k] = v; else delete n[k]; onChange(n) }
   return (
     <div className="space-y-2">

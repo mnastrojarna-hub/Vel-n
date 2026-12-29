@@ -6,6 +6,10 @@ import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import Modal from '../../components/ui/Modal'
 import { useDebugMode } from '../../hooks/useDebugMode'
+import { Loading, LoadError } from '../../components/ui/States'
+import { must } from '../finance/financeUi'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 export default function TaxReturnsTab() {
   const debugMode = useDebugMode()
@@ -34,7 +38,7 @@ export default function TaxReturnsTab() {
       setReturns(data || [])
     } catch (e) {
       debugError('TaxReturnsTab', 'load', e)
-      setError(e.message)
+      setError(e)
     } finally {
       setLoading(false)
     }
@@ -45,20 +49,23 @@ export default function TaxReturnsTab() {
     setError(null)
     try {
       const existing = returns.find(r => r.year === year)
-      if (existing) { setError(`Daňové přiznání za ${year} jiz existuje`); setGenerating(false); return }
+      if (existing) { tell(`Daňové přiznání za ${year} už existuje.`); return }
 
       const yearStart = `${year}-01-01`
       const yearEnd = `${year}-12-31`
 
       // Gather all financial data
       const [revenueRes, expenseRes, invoicesRes, payrollsRes, depreciationRes, assetsRes] = await Promise.all([
-        supabase.from('accounting_entries').select('amount').eq('type', 'revenue').gte('date', yearStart).lte('date', yearEnd),
+        supabase.from('accounting_entries').select('amount').eq('type', 'income').gte('date', yearStart).lte('date', yearEnd),
         supabase.from('accounting_entries').select('amount').eq('type', 'expense').gte('date', yearStart).lte('date', yearEnd),
         supabase.from('invoices').select('total, type').gte('issue_date', yearStart).lte('issue_date', yearEnd),
         supabase.from('acc_payrolls').select('total_employer_cost, gross_salary').eq('year', year),
         supabase.from('acc_depreciation_entries').select('annual_amount').eq('year', year),
         supabase.from('acc_long_term_assets').select('purchase_price'),
       ])
+
+      const bad = [revenueRes, expenseRes, invoicesRes, payrollsRes, depreciationRes].find(r => r.error)
+      if (bad) throw bad.error   // z neúplných údajů by vyšla špatná daň
 
       const totalRevenue = (revenueRes.data || []).reduce((s, e) => s + Math.abs(e.amount || 0), 0)
       const totalExpenses = (expenseRes.data || []).reduce((s, e) => s + Math.abs(e.amount || 0), 0)
@@ -117,28 +124,19 @@ export default function TaxReturnsTab() {
       })
       if (insertErr) throw insertErr
 
-      // Create tax_records entry
-      await supabase.from('tax_records').upsert({
-        type: 'income_tax',
-        period_from: yearStart,
-        period_to: yearEnd,
-        tax_base: taxBase,
-        vat_amount: 0,
-        total: taxAfterDiscount,
-        status: 'prepared',
-      }, { onConflict: 'type,period_from' }).then(() => {}, () => {})   // builder nemá metodu catch → then(ok, err), best-effort
-
       await load()
     } catch (e) {
       debugError('TaxReturnsTab', 'generate', e)
-      setError('Chyba generovani: ' + e.message)
+      tell(`Přiznání se nepodařilo připravit. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true })
     } finally {
       setGenerating(false)
     }
   }
 
   async function markSubmitted(id) {
-    await supabase.from('acc_tax_returns').update({ status: 'submitted', submitted_at: new Date().toISOString() }).eq('id', id)
+    try {
+      await must(supabase.from('acc_tax_returns').update({ status: 'submitted', submitted_at: new Date().toISOString() }).eq('id', id))
+    } catch (e) { tell(`Nepodařilo se to uložit. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true }) }
     await load()
   }
 
@@ -151,18 +149,19 @@ export default function TaxReturnsTab() {
       {/* Mobil: tlačítka i hlavička karty se zalamují (desktop beze změny) */}
       <div className="flex flex-wrap lg:flex-nowrap items-center gap-3 mb-4">
         <Button green onClick={() => generateTaxReturn(prevYear)} disabled={generating}>
-          {generating ? 'Generuji...' : `Generovat DP za ${prevYear}`}
+          {generating ? 'Generuji…' : `Generovat DP za ${prevYear}`}
         </Button>
         <Button onClick={() => generateTaxReturn(now.getFullYear())} disabled={generating}>
-          DP za {now.getFullYear()} (prubezne)
+          DP za {now.getFullYear()} (průběžně)
         </Button>
       </div>
 
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      <Card className="mb-4"><p className="text-sm m-0" style={{ color: '#b45309' }}><b>Jen orientační výpočet.</b> Počítá daň podle pravidel pro podnikatele (fyzickou osobu, 15 % / 23 % a sleva na poplatníka). Pro MotoGo24 s.r.o. tahle pravidla neplatí — k podání přiznání za firmu ho nepoužívejte.</p></Card>
+      {error && <LoadError error={error} what="daňová přiznání" onRetry={load} />}
 
       {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : returns.length === 0 ? (
+        <Loading />
+      ) : error ? null : returns.length === 0 ? (
         <Card><p style={{ color: '#1a2e22', fontSize: 13 }}>Žádná daňová přiznání</p></Card>
       ) : (
         returns.map(r => (
@@ -174,10 +173,10 @@ export default function TaxReturnsTab() {
               <div className="flex items-center gap-2">
                 <span className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase"
                   style={{ padding: '4px 10px', background: r.status === 'submitted' ? '#dcfce7' : '#fef3c7', color: r.status === 'submitted' ? '#1a8a18' : '#b45309' }}>
-                  {r.status === 'submitted' ? 'Podano' : 'Připraveno'}
+                  {r.status === 'submitted' ? 'Podáno' : 'Připraveno'}
                 </span>
                 {r.status !== 'submitted' && (
-                  <button onClick={() => markSubmitted(r.id)} className="text-sm font-bold cursor-pointer bg-transparent border-none max-lg:min-h-[36px]" style={{ color: '#b45309' }}>Oznacit podano</button>
+                  <button onClick={() => markSubmitted(r.id)} className="text-sm font-bold cursor-pointer bg-transparent border-none max-lg:min-h-[36px]" style={{ color: '#b45309' }}>Označit podané</button>
                 )}
               </div>
             </div>
@@ -191,13 +190,13 @@ export default function TaxReturnsTab() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
               <MiniStat label="Daň 15%" value={fmt(r.income_tax_15)} color="#6b7280" />
               <MiniStat label="Daň 23%" value={fmt(r.income_tax_23)} color="#6b7280" />
-              <MiniStat label="Sleva na poplatnika" value={fmt(r.tax_discount)} color="#2563eb" />
-              <MiniStat label="Daň po sleve" value={fmt(r.tax_after_discount)} color="#b45309" />
+              <MiniStat label="Sleva na poplatníka" value={fmt(r.tax_discount)} color="#2563eb" />
+              <MiniStat label="Daň po slevě" value={fmt(r.tax_after_discount)} color="#b45309" />
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <MiniStat label="Zaplacene zálohy" value={fmt(r.paid_advances)} color="#6b7280" />
+              <MiniStat label="Zaplacené zálohy" value={fmt(r.paid_advances)} color="#6b7280" />
               <MiniStat label="Doplatek" value={fmt(r.tax_to_pay)} color="#dc2626" />
-              <MiniStat label="Preplatek" value={fmt(r.tax_to_refund)} color="#1a8a18" />
+              <MiniStat label="Přeplatek" value={fmt(r.tax_to_refund)} color="#1a8a18" />
             </div>
 
             <div className="mt-3 text-sm" style={{ color: '#6b7280' }}>

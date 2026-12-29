@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { staffErr } from '../lib/staffError'
 import { SmallBtn } from './BranchHelpers'
 import { safeHttpUrl } from '../lib/htmlEscape'
 
@@ -16,7 +17,7 @@ export default function TrasyJizdaBody({ points, setPoints, setErr, onChanged, i
   async function savePoint(p, patch) {
     const { error } = await supabase.from('user_ride_points')
       .update({ ...patch, updated_at: new Date().toISOString() }).eq('id', p.id)
-    if (error) { setErr(error.message); return }
+    if (error) { setErr('Bod se nepodařilo uložit: ' + staffErr(error)); return }
     setPoints(ps => ps.map(x => x.id === p.id ? { ...x, ...patch } : x))
     onChanged?.()
   }
@@ -24,7 +25,7 @@ export default function TrasyJizdaBody({ points, setPoints, setErr, onChanged, i
   async function deletePoint(p) {
     const { error } = await supabase.from('user_ride_points').delete().eq('id', p.id)
     setConfirmDel(null)
-    if (error) { setErr(error.message); return }
+    if (error) { setErr('Bod se nepodařilo smazat: ' + staffErr(error)); return }
     setPoints(ps => ps.filter(x => x.id !== p.id))
     onChanged?.()
   }

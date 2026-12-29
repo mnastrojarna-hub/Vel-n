@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useOpenRefunds, isUrgent } from '../pages/booking/refundBadgeStore'
 import { refundAmountText, refundKindText } from '../pages/booking/RefundDueTag'
 import { cryptoLink } from '../lib/financeLinks'
+import { plural } from '../lib/format'
 
 const MAX_ROWS = 8
 const days = (d) => Math.max(0, Math.floor((Date.now() - Date.parse(d)) / 86400000))
@@ -45,7 +46,7 @@ export default function RefundsDueBanner({ onOpen }) {
             </button>
             {refundAmountText(r) && <span className="font-bold">{refundAmountText(r)}</span>}
             <span style={{ color: '#6b8c7a' }}>· {refundKindText(r)}</span>
-            <span className="font-bold" style={{ color: r.overdue ? '#dc2626' : '#6b8c7a' }}>· čeká {days(r.since)} {days(r.since) === 1 ? 'den' : days(r.since) >= 2 && days(r.since) <= 4 ? 'dny' : 'dní'}{r.overdue ? ' — po lhůtě' : ''}</span>
+            <span className="font-bold" style={{ color: r.overdue ? '#dc2626' : '#6b8c7a' }}>· čeká {plural(days(r.since), 'den', 'dny', 'dní')}{r.overdue ? ' — po lhůtě' : ''}</span>
           </div>
         ))}
         {items.length > MAX_ROWS && <div style={{ fontSize: 13, color: '#b91c1c', fontWeight: 700 }}>… a dalších {items.length - MAX_ROWS}</div>}

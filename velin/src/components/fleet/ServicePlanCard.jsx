@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import Card from '../ui/Card'
 import Button from '../ui/Button'
+import { plural } from '../../lib/format'
+import { ask } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 import PartsPanel from './PartsPanel'
 import AddScheduleBtn from './AddScheduleBtn'
 import ServiceBundleBox from './ServiceBundleBox'
@@ -27,7 +30,7 @@ const Btn = ({ onClick, color, children, title, disabled }) => <button type="but
  */
 export default function ServicePlanCard({ moto, due, schedules, checks = [], partsBySchedule = {}, inventoryItems = [], unitLabel = 'km', onChanged, logAudit, partsApi, onAddSchedule, saving, existingTaskKeys = [] }) {
   const me = useAdminIdentity()
-  const isSuper = !technicianLocked(me)         // „Vše v pořádku k dnešku“ = rozhodnutí majitele (podúčet ne)
+  const isSuper = !technicianLocked(me)         // „Převzít stav z papíru“ = rozhodnutí majitele (podúčet ne)
   const [busy, setBusy] = useState(null)
   const [done, setDone] = useState(null)        // { id, km, date, toLog } — editor „Provedeno“
   const [editing, setEditing] = useState(null)
@@ -37,15 +40,17 @@ export default function ServicePlanCard({ moto, due, schedules, checks = [], par
   const rows = (due || []).map(d => ({ ...d, sched: byId[d.schedule_id] }))
   const counts = rows.reduce((a, r) => { const k = r.open_log_id ? 'planned' : r.state; a[k] = (a[k] || 0) + 1; return a }, {})
 
+  const running = useRef(new Set())   // druhý klik na stejném řádku nesmí uložit (naplánovat) dvakrát
   async function run(id, fn, rowId = null) {
-    setBusy(id); setMsg(null)
+    if (running.current.has(id)) return
+    running.current.add(id); setBusy(id); setMsg(null)
     try { const text = await fn(); if (text) setMsg({ text, rowId }); onChanged?.() }
-    catch (e) { setMsg({ text: `Nepodařilo se uložit: ${e.message || e}`, error: true, rowId }) }
-    finally { setBusy(null) }
+    catch (e) { setMsg({ text: `Nepodařilo se uložit: ${staffErr(e)}`, error: true, rowId }) }
+    finally { running.current.delete(id); setBusy(null) }
   }
   const plan = (d) => run(d.schedule_id, async () => { const r = await planServiceFromDue(d); return r ? `Naplánováno: ${d.label}` : null }, d.schedule_id)
-  const deactivate = (d) => { if (!window.confirm(`Vyřadit plán „${d.label}“? (přestane se hlídat)`)) return; run(d.schedule_id, async () => { const { error } = await supabase.from('maintenance_schedules').update({ active: false }).eq('id', d.schedule_id); if (error) throw error; await logAudit?.('schedule_deleted', { schedule_id: d.schedule_id }) }) }
-  const dropCheck = (c) => { if (!window.confirm(`Nekontrolovat při velkém servisu „${TASK_BY_ID[c.task_key]?.label || c.description}“?`)) return; run(c.id, async () => { const { error } = await supabase.from('maintenance_schedules').update({ at_full_service: false }).eq('id', c.id); if (error) throw error; await logAudit?.('schedule_check_removed', { schedule_id: c.id }) }) }
+  const deactivate = async (d) => { if (!(await ask(`Vyřadit plán „${d.label}“? (přestane se hlídat)`, { danger: true, confirmLabel: 'Vyřadit' }))) return; run(d.schedule_id, async () => { const { error } = await supabase.from('maintenance_schedules').update({ active: false }).eq('id', d.schedule_id); if (error) throw error; await logAudit?.('schedule_deleted', { schedule_id: d.schedule_id }) }) }
+  const dropCheck = async (c) => { if (!(await ask(`Nekontrolovat při velkém servisu „${TASK_BY_ID[c.task_key]?.label || c.description}“?`, { confirmLabel: 'Nekontrolovat' }))) return; run(c.id, async () => { const { error } = await supabase.from('maintenance_schedules').update({ at_full_service: false }).eq('id', c.id); if (error) throw error; await logAudit?.('schedule_check_removed', { schedule_id: c.id }) }) }
   const openDone = (d) => setDone(done?.id === d.schedule_id ? null : { id: d.schedule_id, km: moto?.mileage ?? '', date: todayIso(), toLog: true })
   const saveDone = (d) => run(d.schedule_id, async () => {
     const r = await recordServiceDone(d, done)
@@ -60,10 +65,10 @@ export default function ServicePlanCard({ moto, due, schedules, checks = [], par
     await logAudit?.('schedule_updated', { schedule_id: editing.id, moto_id: moto.id }); setEditing(null)
     return 'Interval uložen'
   }, editing.id)
-  const acceptAll = () => {
+  const acceptAll = async () => {
     const n = rows.filter(r => !r.open_log_id && ['overdue', 'due_soon', 'unknown'].includes(r.state) && !(r.state === 'due_soon' && r.baseline_source === 'log')).length
     if (!n) { setMsg({ text: 'Žádný úkon není po termínu, do 1 000 km ani bez km — není co převzít.' }); return }
-    if (!window.confirm(`Převzít stav z jiné evidence: ${n} úkonů (po termínu / do 1 000 km / chybí km) dostane „naposledy provedeno“ = dnes při ${fmtKm(moto?.mileage, unitLabel)}. Úkony v pořádku a úkony blížící se podle skutečného servisního záznamu se nemění. Pokračovat?`)) return
+    if (!(await ask(`Převzít stav z jiné evidence: ${n} úkonů (po termínu / do 1 000 km / chybí km) dostane „naposledy provedeno“ = dnes při ${fmtKm(moto?.mileage, unitLabel)}. Úkony v pořádku a úkony blížící se podle skutečného servisního záznamu se nemění. Pokračovat?`, { confirmLabel: 'Převzít stav' }))) return
     run('accept', async () => { const r = await acceptServiceState(moto.id, `stav převzat z evidence ${fmtDate(todayIso())}`); return `Převzato: ${r?.updated || 0} plánů počítá od dneška (${fmtKm(moto?.mileage, unitLabel)}).` })
   }
   const applyStd = () => run('std', async () => { const r = await applyServicePresets(moto.id); return `Standardní plány: ${r?.created || 0} založeno, ${r?.updated || 0} aktualizováno${r?.deactivated ? `, ${r.deactivated} vyřazeno (netýká se)` : ''}` })
@@ -79,7 +84,7 @@ export default function ServicePlanCard({ moto, due, schedules, checks = [], par
           </div>
         </div>
         <div className="flex gap-2 flex-wrap">
-          {isSuper && <button onClick={acceptAll} disabled={busy === 'accept'} className="rounded-btn text-xs font-extrabold uppercase cursor-pointer px-3 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): úkony po termínu, do 1 000 km a bez km začnou počítat od dnešního stavu tachometru (jen superadmin)">Vše v pořádku k dnešku</button>}
+          {isSuper && <button onClick={acceptAll} disabled={busy === 'accept'} className="rounded-btn text-xs font-extrabold uppercase cursor-pointer px-3 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): úkony po termínu, do 1 000 km a bez km začnou počítat od dnešního stavu tachometru (jen majitel)">Převzít stav z papíru</button>}
           <button onClick={applyStd} disabled={busy === 'std'} className="rounded-btn text-xs font-extrabold uppercase cursor-pointer px-3 py-1.5 max-lg:py-2.5" style={{ background: '#eef2ff', color: '#4f46e5', border: 'none' }} title="Založí chybějící plány základního standardu dle výrobce / katalogu">Doplnit standardní plány</button>
           <AddScheduleBtn onAdd={onAddSchedule} saving={saving} unitLabel={unitLabel} existingTypes={(schedules || []).map(s => s.description)} existingTaskKeys={existingTaskKeys} />
         </div>
@@ -115,7 +120,7 @@ export default function ServicePlanCard({ moto, due, schedules, checks = [], par
                         <Btn onClick={() => openDone(d)} color="#2563eb" title="Zapsat provedení: dnes při aktuálním stavu tachometru (lze upravit) → dokončený servisní záznam, plán se posune">Provedeno</Btn>
                         {d.open_log_id && <span className="text-xs" style={{ color: '#4f46e5' }} title="Úkon je v naplánovaném / otevřeném servisu (karta výše). „Provedeno“ ho zapíše samostatně a z checklistu toho servisu odebere.">naplánováno</span>}
                         <Btn onClick={() => setEditing(isE ? null : { id: d.schedule_id, description: d.sched?.description || d.label, interval_km: d.interval_km || '' })} color="#1a2e22">Interval</Btn>
-                        <Btn onClick={() => setExpandedParts(expandedParts === d.schedule_id ? null : d.schedule_id)} color="#2563eb">{parts.length ? `${parts.length} dílů` : 'Díly'}</Btn>
+                        <Btn onClick={() => setExpandedParts(expandedParts === d.schedule_id ? null : d.schedule_id)} color="#2563eb">{parts.length ? plural(parts.length, 'díl', 'díly', 'dílů') : 'Díly'}</Btn>
                         <Btn onClick={() => deactivate(d)} color="#dc2626" title="Vyřadit plán">×</Btn>
                       </td>
                     </tr>,

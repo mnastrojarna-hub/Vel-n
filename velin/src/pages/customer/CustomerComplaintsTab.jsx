@@ -4,12 +4,15 @@ import { supabase } from '../../lib/supabase'
 import Card from '../../components/ui/Card'
 import Badge from '../../components/ui/Badge'
 import SearchInput from '../../components/ui/SearchInput'
+import { Loading, LoadError } from '../../components/ui/States'
+import { bookingItemLabel, isGearBooking } from '../../lib/bookingKind'
+import { czk, dateText, dateTimeText, plural } from '../../lib/format'
 
 const STATUS_MAP = {
   open: { label: 'Otevřená', color: '#b45309', bg: '#fef3c7' },
   in_progress: { label: 'Řeší se', color: '#2563eb', bg: '#dbeafe' },
   resolved: { label: 'Vyřešená', color: '#1a8a18', bg: '#dcfce7' },
-  rejected: { label: 'Zamítnuta', color: '#dc2626', bg: '#fee2e2' },
+  rejected: { label: 'Zamítnutá', color: '#dc2626', bg: '#fee2e2' },
 }
 
 const FILTER_OPTIONS = [
@@ -24,6 +27,7 @@ export default function CustomerComplaintsTab({ userId }) {
   const navigate = useNavigate()
   const [complaints, setComplaints] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [expanded, setExpanded] = useState(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -32,7 +36,7 @@ export default function CustomerComplaintsTab({ userId }) {
   useEffect(() => { load() }, [userId])
 
   async function load() {
-    setLoading(true)
+    setLoading(true); setLoadError(null)
     try {
       const { data, error } = await supabase
         .from('booking_complaints')
@@ -47,10 +51,11 @@ export default function CustomerComplaintsTab({ userId }) {
       const bookingIds = [...new Set(items.map(c => c.booking_id).filter(Boolean))]
       let bookingMap = {}
       if (bookingIds.length > 0) {
-        const { data: bookings } = await supabase
+        const { data: bookings, error: bErr } = await supabase
           .from('bookings')
-          .select('id, start_date, end_date, status, total_price, motorcycles!moto_id(id, model, spz)')
+          .select('*, motorcycles!moto_id(id, model, spz)')
           .in('id', bookingIds)
+        if (bErr) throw bErr
         if (bookings) bookingMap = Object.fromEntries(bookings.map(b => [b.id, b]))
       }
 
@@ -71,8 +76,8 @@ export default function CustomerComplaintsTab({ userId }) {
       })
 
       setComplaints(items)
-    } catch {
-      setComplaints([])
+    } catch (e) {
+      setComplaints([]); setLoadError(e)
     }
     setLoading(false)
   }
@@ -96,7 +101,8 @@ export default function CustomerComplaintsTab({ userId }) {
     return items
   }
 
-  if (loading) return <div className="py-8 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading />
+  if (loadError) return <LoadError error={loadError} onRetry={load} what="reklamace zákazníka" />
 
   const filtered = getFiltered()
   const openCount = complaints.filter(c => c.status === 'open' || c.status === 'in_progress').length
@@ -108,13 +114,13 @@ export default function CustomerComplaintsTab({ userId }) {
         <div className="flex items-center gap-4">
           <div>
             <div className="text-2xl font-extrabold" style={{ color: '#0f1a14' }}>{complaints.length}</div>
-            <div className="text-sm" style={{ color: '#1a2e22' }}>celkem reklamaci</div>
+            <div className="text-sm" style={{ color: '#1a2e22' }}>reklamací celkem</div>
           </div>
           {openCount > 0 && (
-            <Badge label={`${openCount} otevrenych`} color="#b45309" bg="#fef3c7" />
+            <Badge label={`Otevřené: ${openCount}`} color="#b45309" bg="#fef3c7" />
           )}
           {complaints.length > 0 && openCount === 0 && (
-            <Badge label="Vsechny vyreseny" color="#1a8a18" bg="#dcfce7" />
+            <Badge label="Všechny vyřešené" color="#1a8a18" bg="#dcfce7" />
           )}
         </div>
       </Card>
@@ -122,7 +128,7 @@ export default function CustomerComplaintsTab({ userId }) {
       {/* Filtr */}
       <Card>
         <div className="flex flex-wrap items-center gap-3 mb-1">
-          <SearchInput value={search} onChange={v => setSearch(v)} placeholder="Hledat v reklamacich…" />
+          <SearchInput value={search} onChange={v => setSearch(v)} placeholder="Hledat v reklamacích…" />
           <div className="flex gap-1 max-lg:flex-wrap">
             {FILTER_OPTIONS.map(opt => (
               <button key={opt.value} onClick={() => setStatusFilter(opt.value)}
@@ -135,18 +141,18 @@ export default function CustomerComplaintsTab({ userId }) {
           <select value={sortOrder} onChange={e => setSortOrder(e.target.value)}
             className="rounded-btn text-sm font-bold outline-none cursor-pointer max-lg:min-h-[40px]"
             style={{ padding: '6px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22' }}>
-            <option value="date_desc">Nejnovejsi</option>
-            <option value="date_asc">Nejstarsi</option>
+            <option value="date_desc">Nejnovější</option>
+            <option value="date_asc">Nejstarší</option>
           </select>
           <span className="text-sm" style={{ color: '#1a2e22' }}>
-            {filtered.length} {filtered.length === 1 ? 'reklamace' : filtered.length < 5 ? 'reklamace' : 'reklamaci'}
+            {plural(filtered.length, 'reklamace', 'reklamace', 'reklamací')}
           </span>
         </div>
       </Card>
 
       {/* Seznam */}
       {filtered.length === 0 ? (
-        <Card><p style={{ color: '#1a2e22', fontSize: 13 }}>{search || statusFilter !== 'all' ? 'Zadne reklamace odpovidajici filtru' : 'Zadne reklamace'}</p></Card>
+        <Card><p style={{ color: '#1a2e22', fontSize: 13 }}>{search || statusFilter !== 'all' ? 'Žádné reklamace odpovídající filtru' : 'Žádné reklamace'}</p></Card>
       ) : (
         <div className="space-y-3">
           {filtered.map(c => {
@@ -165,7 +171,7 @@ export default function CustomerComplaintsTab({ userId }) {
                       <Badge label={st.label} color={st.color} bg={st.bg} />
                     </div>
                     <div className="flex items-center gap-3 mt-1 text-sm max-lg:flex-wrap max-lg:gap-x-3 max-lg:gap-y-0.5" style={{ color: '#1a2e22' }}>
-                      <span>{c.created_at ? new Date(c.created_at).toLocaleString('cs-CZ') : '—'}</span>
+                      <span>{dateTimeText(c.created_at)}</span>
                       {booking?.motorcycles && <span>🏍 {booking.motorcycles.model} ({booking.motorcycles.spz})</span>}
                     </div>
                   </div>
@@ -203,25 +209,25 @@ export default function CustomerComplaintsTab({ userId }) {
 
                     {/* Detaily */}
                     <div className="grid grid-cols-2 gap-3">
-                      <InfoField label="Status" value={st.label} />
-                      <InfoField label="Vytvoreno" value={c.created_at ? new Date(c.created_at).toLocaleString('cs-CZ') : '—'} />
-                      {c.resolved_at && <InfoField label="Vyreseno" value={new Date(c.resolved_at).toLocaleString('cs-CZ')} />}
-                      {c._resolverName && <InfoField label="Vyresil" value={c._resolverName} />}
+                      <InfoField label="Stav" value={st.label} />
+                      <InfoField label="Vytvořeno" value={dateTimeText(c.created_at)} />
+                      {c.resolved_at && <InfoField label="Vyřešeno" value={dateTimeText(c.resolved_at)} />}
+                      {c._resolverName && <InfoField label="Vyřešil" value={c._resolverName} />}
                     </div>
 
                     {/* Info o rezervaci */}
                     {booking && (
                       <div>
-                        <div className="text-sm font-extrabold uppercase tracking-wide mb-2" style={{ color: '#1a2e22' }}>Propojena rezervace</div>
+                        <div className="text-sm font-extrabold uppercase tracking-wide mb-2" style={{ color: '#1a2e22' }}>Propojená rezervace</div>
                         <div className="p-3 rounded-lg flex items-center gap-3 cursor-pointer max-md:flex-wrap" style={{ background: '#f1faf7' }}
                           onClick={() => navigate(`/rezervace/${c.booking_id}`)}>
                           <span style={{ fontSize: 16 }}>🏍</span>
                           <div className="flex-1 max-md:min-w-0 max-md:basis-[calc(100%-40px)]">
-                            <span className="text-sm font-bold">{booking.motorcycles?.model || '—'}</span>
+                            <span className="text-sm font-bold">{isGearBooking(booking) ? bookingItemLabel(booking) : booking.motorcycles?.model || '—'}</span>
                             <span className="text-sm ml-2" style={{ color: '#1a2e22' }}>{booking.motorcycles?.spz || ''}</span>
-                            <span className="text-sm ml-3" style={{ color: '#1a2e22' }}>{booking.start_date} → {booking.end_date}</span>
+                            <span className="text-sm ml-3" style={{ color: '#1a2e22' }}>{dateText(booking.start_date)} → {dateText(booking.end_date)}</span>
                           </div>
-                          <span className="text-sm font-bold max-md:ml-auto">{booking.total_price?.toLocaleString('cs-CZ')} Kč</span>
+                          <span className="text-sm font-bold max-md:ml-auto">{czk(booking.total_price)}</span>
                         </div>
                       </div>
                     )}
@@ -229,7 +235,7 @@ export default function CustomerComplaintsTab({ userId }) {
                     {/* Řešení */}
                     {c.resolution && (
                       <div>
-                        <div className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Reseni</div>
+                        <div className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Řešení</div>
                         <p className="text-sm p-3 rounded-lg" style={{ background: c.status === 'resolved' ? '#dcfce7' : c.status === 'rejected' ? '#fee2e2' : '#f1faf7', color: '#0f1a14' }}>{c.resolution}</p>
                       </div>
                     )}

@@ -5,6 +5,7 @@ import Badge from '../../../components/ui/Badge'
 import { TAB_ROW } from '../FinanceAStack'
 import { loadPaymentOrders } from './bankApi'
 import { fmtMoney, fmtDateTime, shortId } from './bankFormat'
+import { Loading, LoadError } from '../../../components/ui/States'
 
 const STATE = {
   pending: { label: 'Čeká na odeslání', color: '#b45309', bg: '#fef3c7' },
@@ -30,11 +31,12 @@ export default function BankOrders({ tick }) {
   useEffect(() => { load() }, [load])
   useEffect(() => { if (tick) load() }, [tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (state === 'loading') return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+  if (state === 'loading') return <Loading />
+  if (state === 'error') return <LoadError error="Zkuste to za chvíli znovu." what="platební příkazy" onRetry={() => { setState('loading'); load() }} />
   if (state !== 'ready') {
     return (
       <div className="p-4 rounded-card" style={{ background: '#fff', border: '1px solid #d4e8e0', color: '#1a2e22', fontSize: 13 }}>
-        {state === 'missing' ? 'Platební příkazy budou dostupné po nasazení databázové části.' : 'Platební příkazy se nepodařilo načíst — zkuste to za chvíli znovu.'}
+        Platební příkazy budou dostupné po nasazení databázové části.
       </div>
     )
   }

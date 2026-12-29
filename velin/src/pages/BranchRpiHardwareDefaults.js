@@ -108,8 +108,8 @@ export const ZONE_REFS = [
   { key: 'contact', label: 'Kontakt', idx: 'input', kind: 'input', types: ['wav617'],
     hint: 'Dveřní čidlo, podle kterého jednotka pozná, jestli jsou dveře otevřené: na kterém modulu WAV617 a na kterém vstupu je zapojené (číslo vstupu DI1–DI8 tak, jak je na modulu natištěné). POVINNÉ — bez něj by relace nikdy neskončila.' },
   { key: 'light', label: 'Světlo', idx: 'coil', kind: 'coil', types: ['wav645', 'wav617'],
-    hint: 'Bílé světlo v této kóji / šatně: modul a relé, které ho spíná. Rozsvítí se po zadání kódu a zhasne po doběhu (sekce „Časování“, nebo vlastní čas této zóny níže).' },
-  { key: 'audio', label: 'Audio', idx: 'coil', kind: 'coil', types: ['wav645', 'wav617'],
+    hint: 'Bílé světlo v této kóji / šatně: modul a relé, které ho spíná. Rozsvítí se po zadání kódu a zhasne po doběhu (skupina „Časování“, nebo vlastní čas této zóny).' },
+  { key: 'audio', label: 'Zvuk', idx: 'coil', kind: 'coil', types: ['wav645', 'wav617'],
     hint: 'Ozvučení této místnosti. V režimu „selector“ je to relé audio přepínače (modul + relé). V režimu „multi“ se místo něj vybírá vlastní zvukový výstup a relé je jen nepovinné „zapnutí“ zesilovače.' },
   { key: 'red', label: 'Červená', idx: 'light', kind: 'light', types: ['shelly_rgbww'],
     hint: 'Červené signalizační světlo u těchto dveří (svítí, když je kóje zamčená): které Shelly a které jeho světlo (id 0–4).' },
@@ -125,7 +125,7 @@ export const ZONE_REFS = [
 // signalizace → shelly.py. Výchozí hodnoty jsou v BRNO_DEFAULT_HARDWARE výše (šablona Brno).
 export const HW_SECTIONS = [
   { key: 'timings', title: 'Časování',
-    hint: 'Kdy se co stane od zadání kódu po zavření dveří. Platí pro kóje 1–7 i šatnu; venkovní prostor má vlastní režim v bloku „Venek“ níže.',
+    hint: 'Kdy se co stane od zadání kódu po zavření dveří. Platí pro všechny kóje i šatnu; venkovní prostor má vlastní režim ve skupině „Venek“.',
     fields: [
     { key: 'lock_pulse_ms', label: 'Pulz zámku', unit: 'ms', type: 'int',
       hint: 'Jak dlouho dostane elektrický zámek proud, aby odjistil dveře. Je to krátký impulz — zámek pak zůstane odjištěný mechanicky, dokud zákazník neotevře. Příliš krátký pulz dveře neotevře, příliš dlouhý zbytečně hřeje cívku. Typicky 800 ms.' },
@@ -133,21 +133,21 @@ export const HW_SECTIONS = [
       hint: 'Zapnuto: zámek dostává proud od zadání kódu, dokud dveřní kontakt nehlásí otevřeno — vždy ale aspoň „Minimální držení zámku po kódu“ (nejdéle větší z hodnot „Timeout otevření dveří“ a „Minimální držení zámku po kódu“) — zákazník má čas dojít ke dveřím. Pro zámky bez paměti (2026-09-26). Vypnuto: jen krátký impulz „Pulz zámku“ (zámek s pamětí, např. IBFM 9500).' },
     { key: 'lock_hold_min_s', label: 'Minimální držení zámku po kódu', unit: 's', type: 'int', min: 0, max: 600,
       hint: 'Platí jen pro „Držet zámek do otevření“: zámek (magnet) zůstane odjištěný aspoň tuto dobu od zadání kódu, i když se dveře mezitím otevřou. Čekání na otevření dveří = větší z hodnot „Timeout otevření dveří“ a tato. 0 = zámek se vypne hned otevřením dveří. Rozsah 0–600 s, typicky 60 s (2026-10-06).' },
-    { key: 'door_open_timeout_s', label: 'Timeout otevření dveří', unit: 's', type: 'int',
+    { key: 'door_open_timeout_s', label: 'Čas na otevření dveří', unit: 's', type: 'int',
       hint: 'Kolik sekund má zákazník na to, aby po zadání kódu opravdu otevřel dveře. Když je neotevře, relace se zruší, světlo a hudba zhasnou a stejný kód lze použít znovu. Se zapnutým „Držet zámek do otevření“ se čeká aspoň „Minimální držení zámku po kódu“. Typicky 30 s.' },
-    { key: 'door_close_debounce_ms', label: 'Debounce zavření', unit: 'ms', type: 'int',
+    { key: 'door_close_debounce_ms', label: 'Ustálení po zavření dveří', unit: 'ms', type: 'int',
       hint: 'Jak dlouho musí dveřní kontakt hlásit „zavřeno“ v kuse, aby to jednotka uznala. Brání tomu, aby zadrnčení dveří nebo zákmit kontaktu předčasně ukončily relaci. Typicky 1000 ms.' },
     { key: 'light_after_close_s', label: 'Světlo po zavření', unit: 's', type: 'int',
       hint: 'Za jak dlouho po zavření dveří zhasne světlo v kóji. Zákazník tak neodchází ze tmy. Typicky 30 s.' },
     { key: 'music_after_close_s', label: 'Hudba po zavření', unit: 's', type: 'int',
       hint: 'Za jak dlouho po zavření dveří ztichne hudba v kóji (pozvolna, ne rázem). Typicky 10 s.' },
-    { key: 'music_return_after_min', label: 'Hudba návratu po', unit: 'min', type: 'int',
+    { key: 'music_return_after_min', label: 'Skladba pro vrácení až po', unit: 'min', type: 'int',
       hint: 'Kolik minut od PRVNÍHO otevření rezervace (šatna nebo kóje) se po kódu hraje uvítací skladba (1. v Hudbě pobočky). Potom — zákazník přijel vracet — hraje 2. skladba (návrat). Typicky 180 min.' },
-    { key: 'maximum_session_s', label: 'Max. délka relace', unit: 's', type: 'int',
+    { key: 'maximum_session_s', label: 'Nejdéle otevřené dveře', unit: 's', type: 'int',
       hint: 'Jak dlouho smí být kóje otevřená, než to jednotka označí za překročený čas: hudba se vypne, zelená začne blikat, na displeji se objeví výzva k zavření a Velín dostane upozornění. Dveře se NEZAMKNOU. Typicky 600 s (10 min).' },
-    { key: 'forced_open_debounce_ms', label: 'Debounce násilného otevření', unit: 'ms', type: 'int',
+    { key: 'forced_open_debounce_ms', label: 'Ustálení násilného otevření', unit: 'ms', type: 'int',
       hint: 'Jak dlouho musí být dveře otevřené BEZ zadaného kódu, aby jednotka vyhlásila poruchu „násilné otevření“. Krátká prodleva odfiltruje falešné poplachy z otřesů a zákmitů. Typicky 500 ms.' },
-    { key: 'pin_entry_timeout_s', label: 'Timeout zadávání PIN', unit: 's', type: 'int',
+    { key: 'pin_entry_timeout_s', label: 'Čas na zadání kódu', unit: 's', type: 'int',
       hint: 'Za jak dlouho se na displeji smaže rozepsaný kód, když zákazník přestane ťukat. Aby po odchozím zákazníkovi nezůstal na obrazovce půlka kódu. Typicky 20 s.' },
     { key: 'overtime_alert_minutes', label: 'Upozornění při překročení', unit: 'min, čárkami', type: 'list',
       hint: 'Po kolika minutách otevřených dveří se opakuje upozornění do Velína. Zadejte čísla oddělená čárkou, např. 10, 20, 30.' },
@@ -158,40 +158,40 @@ export const HW_SECTIONS = [
     { key: 'odometer_idle_s', label: 'Tachometr bez dotyku', unit: 's', type: 'int',
       hint: 'Jak dlouho zůstane na displeji obrazovka „Stav tachometru“, když zákazník nic nezadává. Pak se zavře, kóje zůstane zamčená a zákazník zadá kód motorky znovu. Typicky 120 s.' },
   ] },
-  { key: 'polling', title: 'Polling (Modbus)',
+  { key: 'polling', title: 'Dotazování modulů (Modbus)',
     hint: 'Jak často a jak trpělivě se jednotka ptá relé modulů Waveshare po síti LAN. Měňte jen při problémech se sítí — výchozí hodnoty jsou ověřené.',
     fields: [
     { key: 'door_input_poll_ms', label: 'Čtení kontaktů', unit: 'ms', type: 'int',
       hint: 'Jak často jednotka čte stav dveřních kontaktů. Nižší číslo = rychlejší reakce na otevření, vyšší zátěž sítě. Typicky 100 ms.' },
-    { key: 'software_debounce_ms', label: 'SW debounce', unit: 'ms', type: 'int',
+    { key: 'software_debounce_ms', label: 'Ustálení vstupu (debounce)', unit: 'ms', type: 'int',
       hint: 'Jak dlouho musí být nová hodnota kontaktu stabilní, než ji jednotka vezme vážně. Filtruje zákmity mechanického kontaktu. Typicky 300 ms.' },
-    { key: 'modbus_timeout_ms', label: 'Timeout Modbus', unit: 'ms', type: 'int',
+    { key: 'modbus_timeout_ms', label: 'Čekání na odpověď modulu', unit: 'ms', type: 'int',
       hint: 'Jak dlouho jednotka čeká na odpověď relé modulu, než pokus prohlásí za neúspěšný. Typicky 500 ms.' },
     { key: 'retry_delays_ms', label: 'Prodlevy opakování', unit: 'ms, čárkami', type: 'list',
       hint: 'Po jakých prodlevách se zopakuje neúspěšný dotaz na relé modul. Počet čísel = počet opakování. Typicky 100, 250, 500.' },
-    { key: 'device_offline_after_failures', label: 'Offline po selháních', unit: '×', type: 'int',
+    { key: 'device_offline_after_failures', label: 'Nepřipojený po selháních', unit: '×', type: 'int',
       hint: 'Po kolika neúspěšných pokusech za sebou se modul označí za nedostupný. Zóny na něm pak hlásí poruchu „I/O modul nedostupný“ a nejde je otevřít. Typicky 3.' },
   ] },
   { key: 'contacts', title: 'Dveřní kontakty',
     hint: 'Jak jednotka pozná, že jsou dveře zavřené. Závisí na typu čidla (NC / NO) a na zapojení.',
     fields: [
     { key: 'closed_level', label: 'Úroveň vstupu při zavřených dveřích', unit: '0/1', type: 'int',
-      hint: 'Jakou hodnotu hlásí vstup modulu, když jsou dveře ZAVŘENÉ. Pro běžný NC kontakt je to 1. Když je to nastavené obráceně, jednotka považuje otevřené dveře za zavřené — ověřte na prázdné kóji (blok Diagnostika → HW test).' },
+      hint: 'Jakou hodnotu hlásí vstup modulu, když jsou dveře ZAVŘENÉ. Pro běžný NC kontakt je to 1. Když je to nastavené obráceně, jednotka považuje otevřené dveře za zavřené — ověřte na prázdné kóji (Technik → Test zóny / Test kontaktu).' },
   ] },
-  { key: 'security', title: 'Bezpečnost (PIN)',
+  { key: 'security', title: 'Bezpečnost (zadávání kódů)',
     hint: 'Ochrana proti hádání kódů na displeji a platnost servisního přístupu.',
     fields: [
-    { key: 'maximum_failed_attempts', label: 'Max. neúspěšných pokusů', unit: '×', type: 'int',
+    { key: 'maximum_failed_attempts', label: 'Nejvíc chybných pokusů', unit: '×', type: 'int',
       hint: 'Kolik špatných kódů po sobě smí kdokoli na displeji zadat, než se zadávání dočasně zablokuje. Typicky 5.' },
-    { key: 'attempt_window_minutes', label: 'Okno pokusů', unit: 'min', type: 'int',
+    { key: 'attempt_window_minutes', label: 'Pokusy se počítají za', unit: 'min', type: 'int',
       hint: 'Za jak dlouhou dobu se neúspěšné pokusy počítají dohromady. Po uplynutí se počítadlo nuluje. Typicky 5 min.' },
-    { key: 'lockout_minutes', label: 'Uzamčení po překročení', unit: 'min', type: 'int',
+    { key: 'lockout_minutes', label: 'Blokace po překročení', unit: 'min', type: 'int',
       hint: 'Jak dlouho displej po překročení počtu pokusů odmítá další kódy. Zákazník uvidí, za kolik minut to může zkusit znovu. Typicky 15 min.' },
     { key: 'service_token_minutes', label: 'Platnost servisního přístupu', unit: 'min', type: 'int',
       hint: 'Jak dlouho zůstane po zadání servisního hesla otevřený servisní panel na displeji, než se sám zamkne. Typicky 10 min.' },
   ] },
-  { key: 'audio', title: 'Audio',
-    hint: 'Hlasitost a chování přehrávání. Skladby se nahrávají v bloku „Hudba pobočky“; výstupy a režim (selector / multi) nastavíte v sekci „Audio — režim, výstupy“ níže.',
+  { key: 'audio', title: 'Zvuk',
+    hint: 'Hlasitost a chování přehrávání. Skladby se nahrávají v části Nastavení → Hudba pobočky; výstupy a způsob ozvučení (selector / multi) nastavíte ve skupině „Zvuk“.',
     fields: [
     { key: 'volume', label: 'Hlasitost', unit: '%', type: 'int',
       hint: 'Hlasitost přehrávače na jednotce v procentech (0–100). Celkovou hlasitost dolaďte i na zesilovači. Typicky 70 %.' },
@@ -206,7 +206,7 @@ export const HW_SECTIONS = [
     { key: 'device', label: 'Zvukové zařízení (mpv)', unit: 'prázdné = výchozí', type: 'text',
       hint: 'Jen režim „selector“: jméno zvukové karty pro přehrávač, např. „alsa/plughw:CARD=Box1“. Seznam získáte na jednotce příkazem „aplay -L“. Prázdné = výchozí výstup systému (na Raspberry je to HDMI — pak z reproduktorů nic nehraje). V režimu „multi“ se zařízení nastavuje u každého výstupu zvlášť.' },
     { key: 'shuffle', label: 'Náhodné pořadí skladeb', type: 'bool',
-      hint: 'Zapnuto = skladby se přehrávají zamíchaně, takže zákazník neslyší pořád stejnou písničku jako první. Vypnuto = hraje se v pořadí nastaveném v bloku „Hudba pobočky“.' },
+      hint: 'Zapnuto = skladby se přehrávají zamíchaně, takže zákazník neslyší pořád stejnou písničku jako první. Vypnuto = hraje se v pořadí nastaveném v Nastavení → Hudba pobočky.' },
   ] },
   { key: 'signal', title: 'Signalizace (Shelly)',
     hint: 'Barevná světla u kójí (Shelly RGBWW): červená = zamčeno, zelená = otevřeno / probíhá relace, blikání = porucha nebo překročený čas.',
@@ -259,14 +259,14 @@ export function sectionWithDefaults(hardware, key) {
 // ale šatnu lze nastavit individuálně (zákazník se v ní převléká déle než parkuje motorku).
 // Prázdné pole = použije se globální hodnota. Ostatní časování (pulz zámku, debounce, PIN) je vždy společné.
 export const ZONE_TIMING_FIELDS = [
-  { key: 'door_open_timeout_s', label: 'Timeout otevření', unit: 's',
-    hint: 'Jen pro tuto zónu: kolik sekund má zákazník na otevření dveří po zadání kódu. Prázdné = globální hodnota ze sekce „Časování“.' },
+  { key: 'door_open_timeout_s', label: 'Čas na otevření', unit: 's',
+    hint: 'Jen pro tuto zónu: kolik sekund má zákazník na otevření dveří po zadání kódu. Prázdné = společná hodnota ze skupiny „Časování“.' },
   { key: 'light_after_close_s', label: 'Světlo po zavření', unit: 's',
-    hint: 'Jen pro tuto zónu: za jak dlouho po zavření zhasne světlo. U šatny se hodí delší doba než u kóje. Prázdné = globální hodnota.' },
+    hint: 'Jen pro tuto zónu: za jak dlouho po zavření zhasne světlo. U šatny se hodí delší doba než u kóje. Prázdné = společná hodnota.' },
   { key: 'music_after_close_s', label: 'Hudba po zavření', unit: 's',
-    hint: 'Jen pro tuto zónu: za jak dlouho po zavření ztichne hudba. Prázdné = globální hodnota.' },
-  { key: 'maximum_session_s', label: 'Max. délka relace', unit: 's',
-    hint: 'Jen pro tuto zónu: po jaké době otevřených dveří se hlásí překročený čas (blikne zelená, upozornění do Velína). Dveře se nezamknou. Prázdné = globální hodnota.' },
+    hint: 'Jen pro tuto zónu: za jak dlouho po zavření ztichne hudba. Prázdné = společná hodnota.' },
+  { key: 'maximum_session_s', label: 'Nejdéle otevřené dveře', unit: 's',
+    hint: 'Jen pro tuto zónu: po jaké době otevřených dveří se hlásí překročený čas (blikne zelená, upozornění do Velína). Dveře se nezamknou. Prázdné = společná hodnota.' },
 ]
 
 // Přepínač hudby u jedné zóny (`branch_doors.hw.music_enabled`): prázdné = řídí se hlavním
@@ -459,7 +459,7 @@ export function draftToHw(draft, devices, audio) {
     const raw = String(draft.timings?.[f.key] ?? '').trim()
     if (raw === '') continue                     // prázdné = globální hodnota (klíč se do mapy nezapíše)
     const n = parseInt(raw, 10)
-    if (!Number.isFinite(n) || n < 0) return { error: `Zóna ${zone}: ${f.label} musí být celé nezáporné číslo sekund (prázdné = globální hodnota).`, hw }
+    if (!Number.isFinite(n) || n < 0) return { error: `Zóna ${zone}: ${f.label} musí být celé nezáporné číslo sekund (prázdné = společná hodnota).`, hw }
     timings[f.key] = n
   }
   if (Object.keys(timings).length) hw.timings = timings

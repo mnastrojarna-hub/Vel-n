@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
-import { exportToCsv, bulkUpdate, bulkDelete } from '../../lib/bulkActions'
+import { fetchAllRows } from '../../lib/branchFleet'
+import { exportToCsv, bulkDelete } from '../../lib/bulkActions'
 import { supabase } from '../../lib/supabase'
 import { debugAction, debugLog, debugError } from '../../lib/debugLog'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
@@ -10,25 +11,32 @@ import Modal from '../../components/ui/Modal'
 import Pagination from '../../components/ui/Pagination'
 import { useDebugMode } from '../../hooks/useDebugMode'
 import { TAB2, TOUCH_BTNS, CB_ROW } from './FinanceBStack'
+import { Loading, LoadError } from '../../components/ui/States'
+import { runBulk, must } from '../finance/financeUi'
+import { ask, tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 
 const LIABILITY_TYPES = [
-  { value: 'supplier', label: 'Dodavatele' },
-  { value: 'tax', label: 'Dane a poplatky' },
-  { value: 'social', label: 'Socialni pojištění' },
-  { value: 'health', label: 'Zdravotni pojištění' },
+  { value: 'supplier', label: 'Dodavatelé' },
+  { value: 'tax', label: 'Daně a poplatky' },
+  { value: 'social', label: 'Sociální pojištění' },
+  { value: 'health', label: 'Zdravotní pojištění' },
   { value: 'salary', label: 'Mzdy zaměstnanců' },
-  { value: 'loan', label: 'Uvery a pujcky' },
-  { value: 'other', label: 'Ostatni' },
+  { value: 'loan', label: 'Úvěry a půjčky' },
+  { value: 'other', label: 'Ostatní' },
 ]
 
 const STATUS_OPTIONS = [
   { value: 'pending', label: 'Neuhrazeno' },
-  { value: 'partial', label: 'Castecne' },
+  { value: 'partial', label: 'Částečně' },
   { value: 'paid', label: 'Uhrazeno' },
   { value: 'overdue', label: 'Po splatnosti' },
 ]
+
+// Po splatnosti = neuhrazený po datu splatnosti (i částečně uhrazený — tomu zůstává stav „Částečně“).
+const isLate = (l) => l.status !== 'paid' && (l.status === 'overdue' || (!!l.due_date && l.due_date < new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' })))
 
 // Stránka při otevření jen čte: údaje podle dokladu srovnává databáze při změně dokladu (trg_sync_liability_from_event),
 // závazek smazaného dokladu maže cizí klíč a „po splatnosti“ nastavuje velin_upkeep (každých 10 minut).
@@ -64,59 +72,72 @@ export default function LiabilitiesTab() {
       setTotal(count || 0)
 
       // Summary
-      const { data: all } = await supabase.from('acc_liabilities').select('type, amount, paid_amount, status')
-        .in('status', ['pending', 'partial', 'overdue'])
+      const all = await fetchAllRows(() => supabase.from('acc_liabilities').select('type, amount, paid_amount, status, due_date')
+        .in('status', ['pending', 'partial', 'overdue']).order('id'))
       const byType = {}
       let totalOwed = 0
       let totalOverdue = 0
       for (const l of (all || [])) {
         const remaining = (l.amount || 0) - (l.paid_amount || 0)
         totalOwed += remaining
-        if (l.status === 'overdue') totalOverdue += remaining
+        if (isLate(l)) totalOverdue += remaining
         byType[l.type] = (byType[l.type] || 0) + remaining
       }
       setSummary({ total: totalOwed, overdue: totalOverdue, byType })
     } catch (e) {
       debugError('LiabilitiesTab', 'load', e)
-      setError(e.message)
+      setError(e)
     } finally {
       setLoading(false)
     }
   }
 
   async function deleteLiability(id) {
+    if (!(await ask('Trvale smazat tento závazek?', { danger: true, confirmLabel: 'Smazat' }))) return
     try {
       const { error: err } = await supabase.from('acc_liabilities').delete().eq('id', id)
       if (err) throw err
       await load()
     } catch (e) {
-      setError('Chyba mazání: ' + e.message)
+      tell(`Závazek se nepodařilo smazat. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true })
     }
   }
 
   async function markPaid(id, amount) {
+    try { await payLiability(id, amount) } catch (e) { tell(`Úhradu se nepodařilo zapsat. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true }) }
+    await load()
+  }
+
+  async function payLiability(id, amount) {
     const liability = liabilities.find(l => l.id === id)
     if (!liability) return
 
     const newPaid = (liability.paid_amount || 0) + amount
     const status = newPaid >= liability.amount ? 'paid' : 'partial'
 
-    await supabase.from('acc_liabilities').update({
+    await must(supabase.from('acc_liabilities').update({
       paid_amount: newPaid,
       status,
       paid_date: status === 'paid' ? new Date().toISOString().slice(0, 10) : null,
-    }).eq('id', id)
+    }).eq('id', id))
 
-    // Auto accounting entry
-    await supabase.from('accounting_entries').insert({
+    // Závazek z přijatého dokladu má výdaj zapsaný už od schválení dokladu — úhrada ho nesmí zapsat podruhé
+    if (liability.financial_event_id) {
+      const ev = await must(supabase.from('financial_events').select('metadata').eq('id', liability.financial_event_id).maybeSingle())
+      if (ev?.metadata?.expense_entry_created) return
+    }
+    await must(supabase.from('accounting_entries').insert({
       type: 'expense',
       amount,
       description: `Úhrada závazků: ${liability.description || liability.counterparty}`,
       category: 'závazky',
       date: new Date().toISOString().slice(0, 10),
-    })
+    }))
+  }
 
-    await load()
+  // Hromadně totéž co „Uhradit“ u řádku: doplatí zbytek a zapíše výdaj (dřív mířilo na sloupec, který v databázi není)
+  async function payMany() {
+    for (const l of liabilities.filter(x => selectedIds.has(x.id) && x.status !== 'paid')) await payLiability(l.id, (l.amount || 0) - (l.paid_amount || 0))
   }
 
   const fmt = (n) => (n || 0).toLocaleString('cs-CZ') + ' Kč'
@@ -125,7 +146,7 @@ export default function LiabilitiesTab() {
   return (
     <div>
       <div className="flex items-center gap-3 mb-4 max-lg:flex-wrap">
-        <Button green onClick={() => setShowAdd(true)} className="max-md:w-full max-md:justify-center">+ Novy závazek</Button>
+        <Button green onClick={() => setShowAdd(true)} className="max-md:w-full max-md:justify-center">+ Nový závazek</Button>
         <select value={filters.type} onChange={e => { setPage(1); setFilters(f => ({ ...f, type: e.target.value })) }}
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer outline-none max-md:w-full"
           style={{ padding: '8px 14px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22' }}>
@@ -140,42 +161,40 @@ export default function LiabilitiesTab() {
         </select>
       </div>
 
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <LoadError error={error} what="závazky" onRetry={load} />}
 
       {/* Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+      {!error && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <MiniStat label="Neuhrazeno celkem" value={fmt(summary.total)} color="#dc2626" />
         <MiniStat label="Po splatnosti" value={fmt(summary.overdue)} color="#b45309" />
         {Object.entries(summary.byType).slice(0, 2).map(([type, val]) => (
           <MiniStat key={type} label={LIABILITY_TYPES.find(t => t.value === type)?.label || type} value={fmt(val)} color="#6b7280" />
         ))}
-      </div>
+      </div>}
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {loading ? <Loading /> : error ? null : (
         <>
           <BulkActionsBar count={selectedIds.size} onClear={() => setSelectedIds(new Set())} actions={[
-            { label: 'Označit zaplaceno', icon: '💰', onClick: async () => { await bulkUpdate('acc_liabilities', [...selectedIds], { status: 'paid', paid_at: new Date().toISOString().slice(0, 10) }, 'liabilities_bulk_paid'); setSelectedIds(new Set()); load() } },
-            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('liabilities', [
+            { label: 'Označit zaplaceno', icon: '💰', onClick: () => runBulk({ question: `Označit jako uhrazené: ${selectedIds.size} (zapíše i výdaj do účetnictví)?`, run: payMany, done: () => { setSelectedIds(new Set()); load() } }) },
+            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('zavazky', [
               { key: 'counterparty', label: 'Protistrana' }, { key: 'type', label: 'Typ' },
               { key: 'description', label: 'Popis' }, { key: 'amount', label: 'Částka' },
               { key: 'paid_amount', label: 'Uhrazeno' }, { key: 'due_date', label: 'Splatnost' }, { key: 'status', label: 'Stav' },
             ], liabilities.filter(l => selectedIds.has(l.id))) },
-            { label: 'Smazat', icon: '🗑', danger: true, confirm: 'Trvale smazat {count} závazků (i navázané finanční události)?', onClick: async () => { await bulkDelete('acc_liabilities', [...selectedIds], 'liabilities_bulk_deleted'); setSelectedIds(new Set()); load() } },
+            { label: 'Smazat', icon: '🗑', danger: true, onClick: () => runBulk({ question: `Trvale smazat ${selectedIds.size} závazků (i navázané finanční události)?`, danger: true, confirmLabel: 'Smazat', run: () => bulkDelete('acc_liabilities', [...selectedIds], 'liabilities_bulk_deleted'), done: () => { setSelectedIds(new Set()); load() } }) },
           ]} />
           <Table stack="tablet" className={`${TAB2} ${CB_ROW} ${TOUCH_BTNS}`}>
             <thead>
               <TRow header>
                 <TH><SelectAllCheckbox items={liabilities} selectedIds={selectedIds} setSelectedIds={setSelectedIds} /></TH>
                 <TH>Protistrana</TH><TH>Typ</TH><TH>Popis</TH><TH>Částka</TH>
-                <TH>Uhrazeno</TH><TH>Zbyva</TH><TH>Splatnost</TH><TH>Stav</TH><TH>Akce</TH>
+                <TH>Uhrazeno</TH><TH>Zbývá</TH><TH>Splatnost</TH><TH>Stav</TH><TH>Akce</TH>
               </TRow>
             </thead>
             <tbody>
               {liabilities.map(l => {
                 const remaining = (l.amount || 0) - (l.paid_amount || 0)
-                const isOverdue = l.status === 'overdue'
+                const isOverdue = isLate(l)
                 return (
                   <TRow key={l.id}>
                     <TD><RowCheckbox id={l.id} selectedIds={selectedIds} setSelectedIds={setSelectedIds} stopPropagation={false} /></TD>
@@ -227,16 +246,16 @@ export default function LiabilitiesTab() {
             <DetailRow label="Typ" value={LIABILITY_TYPES.find(t => t.value === detail.type)?.label || detail.type} />
             <DetailRow label="Částka" value={fmt(detail.amount)} />
             <DetailRow label="Uhrazeno" value={fmt(detail.paid_amount)} />
-            <DetailRow label="Zbyva" value={fmt((detail.amount || 0) - (detail.paid_amount || 0))} />
+            <DetailRow label="Zbývá" value={fmt((detail.amount || 0) - (detail.paid_amount || 0))} />
             <DetailRow label="Splatnost" value={detail.due_date ? new Date(detail.due_date).toLocaleDateString('cs-CZ') : '—'} />
             <DetailRow label="Var. symbol" value={detail.variable_symbol || '—'} />
             <DetailRow label="Stav" value={STATUS_OPTIONS.find(s => s.value === detail.status)?.label || detail.status} />
             {detail.description && <div className="col-span-2"><DetailRow label="Popis" value={detail.description} /></div>}
             {detail.invoice_number && <DetailRow label="Číslo faktury" value={detail.invoice_number} />}
-            {detail.paid_date && <DetailRow label="Datum uhrazeni" value={new Date(detail.paid_date).toLocaleDateString('cs-CZ')} />}
-            {detail.financial_event_id && <DetailRow label="Financni událost" value={detail.financial_event_id.slice(0, 8)} />}
+            {detail.paid_date && <DetailRow label="Datum uhrazení" value={new Date(detail.paid_date).toLocaleDateString('cs-CZ')} />}
+            {detail.financial_event_id && <DetailRow label="Finanční událost" value={detail.financial_event_id.slice(0, 8)} />}
           </div>
-          <div className="flex justify-end mt-5"><Button onClick={() => setDetail(null)}>Zavrit</Button></div>
+          <div className="flex justify-end mt-5"><Button onClick={() => setDetail(null)}>Zavřít</Button></div>
         </Modal>
       )}
     </div>
@@ -268,11 +287,11 @@ function AddLiabilityModal({ onClose, onSaved }) {
       })
       if (error) throw error
       onSaved()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e, 'Uložení se nepodařilo. Zkuste to znovu.')) } finally { setSaving(false) }
   }
 
   return (
-    <Modal open title="Novy závazek" onClose={onClose}>
+    <Modal open title="Nový závazek" onClose={onClose}>
       <div className="space-y-3">
         <div><Label>Protistrana (dodavatel)</Label><input type="text" value={form.counterparty} onChange={e => set('counterparty', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
         <div><Label>Typ</Label>
@@ -282,14 +301,14 @@ function AddLiabilityModal({ onClose, onSaved }) {
         </div>
         <div><Label>Částka (Kč)</Label><input type="number" value={form.amount} onChange={e => set('amount', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
         <div><Label>Datum splatnosti</Label><input type="date" value={form.due_date} onChange={e => set('due_date', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
-        <div><Label>Variabilni symbol</Label><input type="text" value={form.variable_symbol} onChange={e => set('variable_symbol', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
+        <div><Label>Variabilní symbol</Label><input type="text" value={form.variable_symbol} onChange={e => set('variable_symbol', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
         <div><Label>Číslo faktury</Label><input type="text" value={form.invoice_number} onChange={e => set('invoice_number', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
         <div><Label>Popis</Label><textarea value={form.description} onChange={e => set('description', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={{ ...inputStyle, minHeight: 60 }} /></div>
       </div>
       {err && <p className="mt-3 text-sm" style={{ color: '#dc2626' }}>{err}</p>}
       <div className="flex justify-end gap-3 mt-5">
         <Button onClick={onClose}>Zrušit</Button>
-        <Button green onClick={handleSave} disabled={saving || !form.amount}>{saving ? 'Ukladam...' : 'Uložit'}</Button>
+        <Button green onClick={handleSave} disabled={saving || !form.amount}>{saving ? 'Ukládám…' : 'Uložit'}</Button>
       </div>
     </Modal>
   )

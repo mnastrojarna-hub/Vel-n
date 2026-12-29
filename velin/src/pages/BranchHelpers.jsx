@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase'
+import { ask } from '../lib/ask'
 import Card from '../components/ui/Card'
 
 export const FALLBACK_ACCESSORY_TYPES = [
@@ -26,13 +27,10 @@ export async function loadAccessoryTypes() {
 
 export const MAX_MOTOS = 24
 
-// Samoobslužná pobočka má VŽDY pevnou sestavu zón: 7 kójí na motorky
-// + 1 šatna (dveře door_kind='accessories') + 1 venek (zóna bez dveří).
-// Shodné s HW šablonou v BranchRpiHardwareDefaults.js a raspberry/motogo-box
-// (config/brno-9zone.yaml: 8 zón = 7 kójí + šatna, zóna 9 = venek).
+// Samoobslužná pobočka: počet kójí vždy podle jejích dveří (branch_doors, pobocky/DoorsBlock doorsSummary);
+// SELF_SERVICE_MOTO_BAYS = kolik kójí jde nabídnout, dokud dveře nejsou založené (šablona 7 kójí + šatna + venek).
 export const SELF_SERVICE_TYPE = 'samoobslužná'
 export const SELF_SERVICE_MOTO_BAYS = 7
-export const SELF_SERVICE_LAYOUT_NOTE = '7 kójí motorek + šatna + venek'
 
 export function isSelfService(branch) {
   return (branch?.type || '') === SELF_SERVICE_TYPE
@@ -100,44 +98,39 @@ export function pluralCs(n, one, few, many) {
   return many
 }
 
+const MOVE_ASK = { title: 'Přesunout motorku?', danger: true, confirmLabel: 'Přesunout' }
+
 export async function confirmTrailerBranchMove(supabase, target, motoIds) {
   const targetBranch = await resolveBranch(supabase, target)
   if (targetBranch?._unresolved) {
-    return window.confirm(
+    return ask(
       'Nepodařilo se ověřit typ cílové pobočky (chyba dotazu). Pokud je samoobslužná, ' +
-      'vozík tam nikdo nevydá a živé rezervace s vozíkem přijdou o krytí.\n\nPřesun přesto provést?'
+      'vozík tam nikdo nevydá a živé rezervace s vozíkem přijdou o krytí.\nPřesun přesto provést?', MOVE_ASK
     )
   }
   if (!isSelfService(targetBranch)) return true
   const units = await countTrailerUnits(supabase, motoIds)
-  if (units !== 0 && !window.confirm(
+  if (units !== 0 && !(await ask(
     (units < 0 ? 'Nepodařilo se ověřit, jestli mezi přesouvanými kusy není vozík (chyba dotazu).'
                : `Pozor: ${pluralCs(units, 'přesouvaný kus je VOZÍK', units + ' přesouvané kusy jsou VOZÍKY', units + ' přesouvaných kusů jsou VOZÍKY')}.`) +
-    ` Na SAMOOBSLUŽNÉ pobočce „${targetBranch?.name || ''}“ ${units === 1 || units < 0 ? 'ho' : 'je'} nikdo nevydá — ani při samostatném půjčení.\n\nPřesun přesto provést?`
-  )) return false
+    ` Na SAMOOBSLUŽNÉ pobočce „${targetBranch?.name || ''}“ ${units === 1 || units < 0 ? 'ho' : 'je'} nikdo nevydá — ani při samostatném půjčení.\nPřesun přesto provést?`, MOVE_ASK
+  ))) return false
   const n = await countTrailerBookings(supabase, motoIds)
   if (n === 0) return true
   if (n < 0) {
-    return window.confirm(
+    return ask(
       'Nepodařilo se ověřit, jestli některá živá rezervace veze vozík ' +
-      `(chyba dotazu). Přesouváš motorku na SAMOOBSLUŽNOU pobočku „${targetBranch?.name || ''}“, ` +
-      'která vozík nevydává.\n\nPřesun přesto provést?'
+      `(chyba dotazu). Přesouváte motorku na SAMOOBSLUŽNOU pobočku „${targetBranch?.name || ''}“, ` +
+      'která vozík nevydává.\nPřesun přesto provést?', MOVE_ASK
     )
   }
-  return window.confirm(
+  return ask(
     `Pozor: ${pluralCs(n, '1 živá rezervace veze', n + ' živé rezervace vezou', n + ' živých rezervací veze')} vozík ` +
-    `a přesouváš motorku na SAMOOBSLUŽNOU pobočku „${targetBranch?.name || ''}“, ` +
-    'která vozík nevydává (7 kójí + šatna, výdej 24/7 kódem bez obsluhy).\n\n' +
-    'Přesun provést? Vozík u těch rezervací zůstane a bude ho potřeba vyřešit ručně.'
+    `a přesouváte motorku na SAMOOBSLUŽNOU pobočku „${targetBranch?.name || ''}“, ` +
+    'která vozík nevydává (výdej kódem bez obsluhy).\n' +
+    'Přesun provést? Vozík u těch rezervací zůstane a bude ho potřeba vyřešit ručně.', MOVE_ASK
   )
 }
-
-// Kolik motorek se na pobočku vejde = kolik má kójí.
-export function maxMotosForBranch(branch) {
-  return isSelfService(branch) ? SELF_SERVICE_MOTO_BAYS : MAX_MOTOS
-}
-
-export const DETAIL_TABS = ['Info', 'Motorky & Koje', 'Příslušenství', 'Přístupové kódy', 'Samoobsluha', 'Zavírací období']
 
 export function generateDoorCode() {
   return String(Math.floor(100000 + Math.random() * 900000))

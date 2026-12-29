@@ -166,10 +166,10 @@ export function gearItemsPayload(sel) {
 }
 
 const GEAR_ERRORS = {
-  disabled: 'Půjčování výbavy je vypnuté (Flotila → Půjčení oblečení → Nastavení).',
+  disabled: 'Půjčování výbavy je vypnuté (Flotila → Půjčení výbavy → Nastavení).',
   bad_branch: 'Neplatná nebo neaktivní pobočka.',
   branch_closed: 'Pobočka je v termínu zavřená.',
-  branch_unavailable: 'Výpůjčka výbavy na samoobslužné pobočce je vypnutá (Flotila → Půjčení oblečení → Samoobslužná pobočka).',
+  branch_unavailable: 'Výpůjčka výbavy na samoobslužné pobočce je vypnutá (Flotila → Půjčení výbavy → Samoobslužná pobočka).',
   bad_dates: 'Neplatný termín.',
   too_long: 'Termín je delší, než povoluje nastavení půjčování výbavy.',
   no_items: 'Vyberte aspoň jeden kus výbavy.',

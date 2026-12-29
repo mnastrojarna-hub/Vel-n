@@ -1,17 +1,22 @@
+import { useRef } from 'react'
 import Button from './Button'
 
-export default function ConfirmDialog({ open, title, message, onConfirm, onCancel, danger = false }) {
+export default function ConfirmDialog({ open, title, message, onConfirm, onCancel, danger = false, confirmLabel = 'Potvrdit', hideCancel = false }) {
+  const openedAt = useRef(0)   // druhý klik dvojkliku dopadne na pozadí — první chvíli okno nezavírá
+  if (open && !openedAt.current) openedAt.current = Date.now()
+  if (!open) openedAt.current = 0
   if (!open) return null
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center"
       style={{ background: 'rgba(15,26,20,.45)' }}
-      onClick={onCancel}
+      onClick={() => { if (Date.now() - openedAt.current > 400) onCancel?.() }}
     >
       <div
+        role="dialog" aria-modal="true"
         className="bg-white rounded-card shadow-card"
-        style={{ padding: 28, width: 420, maxWidth: '95vw' }}
+        style={{ padding: 28, width: 420, maxWidth: '95vw', maxHeight: '90vh', overflow: 'auto' }}
         onClick={e => e.stopPropagation()}
       >
         <h3
@@ -24,7 +29,7 @@ export default function ConfirmDialog({ open, title, message, onConfirm, onCance
           {message}
         </p>
         <div className="flex gap-3 justify-end">
-          <Button onClick={onCancel}>Zrušit</Button>
+          {!hideCancel && <Button onClick={onCancel}>Zrušit</Button>}
           <Button
             onClick={onConfirm}
             style={danger ? {
@@ -34,7 +39,7 @@ export default function ConfirmDialog({ open, title, message, onConfirm, onCance
             } : undefined}
             green={!danger}
           >
-            Potvrdit
+            {confirmLabel}
           </Button>
         </div>
       </div>

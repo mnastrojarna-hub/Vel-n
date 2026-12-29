@@ -111,7 +111,7 @@ export async function execOrchestrator(name: string, input: R, sb: SB): Promise<
       for (const i of (overdueInv || [])) priorities.push({ type: 'overdue_invoice', severity: 'medium', entity_id: i.id, number: i.number, total: i.total, days_overdue: diffDays(i.due_date, today) })
       // Unread messages > 2h
       const h2ago = new Date(now.getTime() - 7200000).toISOString()
-      const { data: oldMsgs } = await sb.from('message_threads').select('id, customer_id, created_at').eq('status', 'open').lt('updated_at', h2ago).limit(5)
+      const { data: oldMsgs } = await sb.from('message_threads').select('id, customer_id, created_at').eq('status', 'open').lt('last_message_at', h2ago).limit(5)
       for (const m of (oldMsgs || [])) priorities.push({ type: 'unread_message', severity: 'low', entity_id: m.id })
 
       priorities.sort((a, b) => { const o: R = { critical: 0, high: 1, medium: 2, low: 3 }; return (o[a.severity] || 3) - (o[b.severity] || 3) })

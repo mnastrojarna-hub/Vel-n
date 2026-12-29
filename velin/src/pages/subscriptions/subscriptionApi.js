@@ -65,7 +65,10 @@ export async function loadSubscriptionDetail(id) {
     safe(() => supabase.from('subscription_refunds').select('*').eq('subscription_id', id).order('created_at', { ascending: false })),
     subBookings(id),
   ])
+  // co se nenačetlo, detail přizná (prázdná tabulka by tvrdila, že nic není)
+  const failed = [['výpůjčky', bookings], ['platby', pay], ['pohledávky', debts], ['vratky', refunds], ['časovou osu', ev]].filter(([, r]) => !r.ok && !r.missing)
   return {
+    failed: failed.map(([k]) => k), failure: failed[0]?.[1] || null,
     payments: pay.ok ? pay.data || [] : [], events: ev.ok ? ev.data || [] : [], debts: debts.ok ? debts.data || [] : [],
     refunds: refunds.ok ? refunds.data || [] : [], bookings: bookings.ok ? bookings.data || [] : [],
   }

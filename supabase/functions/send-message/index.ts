@@ -128,6 +128,7 @@ serve(async (req) => {
       booking_id,
       language = 'cs',
       raw_body,
+      campaign_id,   // hromadná kampaň (send-broadcast) → historie v detailu kampaně
     } = await req.json()
 
     // Validate required fields
@@ -222,6 +223,7 @@ serve(async (req) => {
       error_message: result.error || null,
       is_marketing: isMarketing,
       template_vars: Object.keys(template_vars).length > 0 ? template_vars : null,
+      ...(campaign_id ? { metadata: { campaign_id } } : {}),
     }
 
     const { data: logRow } = await supabase

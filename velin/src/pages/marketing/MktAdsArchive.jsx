@@ -1,27 +1,17 @@
 import { useState, useEffect, useCallback } from 'react'
 import Button from '../../components/ui/Button'
-import { listAdArchives, enqueue, kickWorker } from './mktApi'
-import { Notice, Muted, errText, num, dt } from './mktUi'
+import { Table, TRow, TH, TD } from '../../components/ui/Table'
+import { LoadError } from '../../components/ui/States'
+import { askText } from '../../lib/ask'
+import { listAdArchives } from './mktApi'
+import { Notice, Muted, Msg, num, dt } from './mktUi'
+import { queueJob } from './mktActions'
 import { Fold, SubFold, Downloads } from './mktFold'
 import MktAdsHistory from './MktAdsHistory'
 
 // Záloha celé historie účtu Google Ads: spuštění, souhrn (roky, kampaně) a odkazy ke stažení.
-// Data leží v neveřejném úložišti; odkazy vydává pracovník a vidí je jen přihlášený správce.
+// Data leží v neveřejném úložišti; odkazy ke stažení vidí jen přihlášený správce.
 const money = (v, cur) => `${Math.round(Number(v || 0)).toLocaleString('cs-CZ')} ${cur === 'CZK' || !cur ? 'Kč' : cur}`
-const th = { padding: 6, whiteSpace: 'nowrap' }
-
-function Table({ head, rows }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" style={{ borderCollapse: 'collapse', minWidth: 640 }}>
-        <thead><tr style={{ color: '#6b7280', textAlign: 'right' }} className="text-xs">{head.map((h, i) => <th key={h} style={{ ...th, textAlign: i ? 'right' : 'left' }}>{h}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => (
-          <tr key={i} style={{ borderTop: '1px solid #eef5f1', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{r.map((c, j) => <td key={j} style={{ ...th, textAlign: j ? 'right' : 'left', whiteSpace: j ? 'nowrap' : 'normal' }}>{c}</td>)}</tr>
-        ))}</tbody>
-      </table>
-    </div>
-  )
-}
 /** Sloupce společné rokům i kampaním: útrata, kliky, cena kliku, konverze, cena konverze, hodnota, návratnost. */
 const cells = (x, cur) => [money(x.cost, cur), num(x.clicks), x.clicks > 0 ? money(x.cost / x.clicks, cur) : '—', num(x.conversions, 1),
   x.conversions > 0 ? money(x.cost / x.conversions, cur) : '—', x.value > 0 ? money(x.value, cur) : '—', x.value > 0 && x.cost > 0 ? `${num((x.value / x.cost) * 100)} %` : '—']
@@ -31,7 +21,8 @@ export default function MktAdsArchive({ ctx }) {
   const [jobs, setJobs] = useState(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
-  const load = useCallback(async () => { const r = await listAdArchives(); if (r.ok) setJobs(r.data || []); else { setJobs([]); setMsg({ bad: true, t: errText(r) }) } }, [])
+  const [err, setErr] = useState(null)
+  const load = useCallback(async () => { const r = await listAdArchives(); if (r.ok) { setJobs(r.data || []); setErr(null) } else setErr(r.lost ? 'network' : r.code) }, [])
   useEffect(() => { load() }, [load, ctx.tick])
 
   const last = jobs?.[0], running = last && ['queued', 'running'].includes(last.status)
@@ -42,11 +33,8 @@ export default function MktAdsArchive({ ctx }) {
   async function start() {
     if (busy) return
     setBusy(true); setMsg(null)
-    const r = await enqueue('ads_sync', { archive: true, trigger: 'manual' })
-    setBusy(false)
-    if (!r.ok) { setMsg({ bad: true, t: errText(r) }); return }
-    kickWorker(); load()
-    setMsg({ t: 'Záloha zařazena — stahuje se celá historie účtu, trvá to několik minut. Výsledek se tu objeví sám.' })
+    const m = await queueJob('ads_sync', { archive: true, trigger: 'manual' }, 'Záloha zařazena — stahuje se celá historie účtu, trvá to několik minut. Výsledek se tu objeví sám.')
+    setBusy(false); setMsg(m); load()
   }
 
   const camps = a?.campaigns || []
@@ -54,16 +42,17 @@ export default function MktAdsArchive({ ctx }) {
   const downloads = [{ label: 'Tabulky pro Excel', note: 'všechny přehledy jako tabulky', files: [a?.files?.tables] }, { label: 'Úplná data', note: 'pro podrobný rozbor', files: [a?.files?.json] },
     { label: 'Obrázky z reklam', note: img?.count ? `${num(img.count)} obrázků` : '', files: imgParts }]
   const period = (d) => { const [y, m, day] = String(d || '').split('-'); return y ? `${Number(day)}. ${Number(m)}. ${y}` : '' }
-  const summary = running ? 'Záloha právě běží…' : a ? `Zálohováno ${dt(a.at)}${a.from ? ` · data ${period(a.from)} – ${period(a.to)}` : ''} · kampaní ${camps.length}` : 'Záloha zatím neproběhla'
-  const login = ctx.settings.google_ads_status   // zapisuje pracovník: e-mail servisního účtu a jestli účet Google Ads vidí
+  const summary = err ? 'Stav zálohy se nepodařilo načíst' : running ? 'Záloha právě běží…' : a ? `Zálohováno ${dt(a.at)}${a.from ? ` · data ${period(a.from)} – ${period(a.to)}` : ''} · kampaní ${camps.length}` : 'Záloha zatím neproběhla'
+  const login = ctx.settings.google_ads_status   // e-mail servisního účtu a jestli účet Google Ads vidí
   const needsLogin = login?.ok === false && login.login_email && !running
-  const copy = async () => { try { await navigator.clipboard.writeText(login.login_email); setMsg({ t: 'E-mail zkopírován.' }) } catch { window.prompt('Zkopírujte e-mail:', login.login_email) } }
+  const copy = async () => { try { await navigator.clipboard.writeText(login.login_email); setMsg({ t: 'E-mail zkopírován.' }) } catch { await askText('Označte a zkopírujte e-mail:', { title: 'Zkopírovat e-mail', value: login.login_email, confirmLabel: 'Hotovo' }) } }
   return (
     <Fold id="ads.archive" title="Google Ads — záloha celé historie" summary={summary}
       badge={last?.status === 'failed' ? { label: 'Poslední záloha se nepovedla', bg: '#fee2e2', color: '#b91c1c' } : needsLogin ? { label: 'Zbývá krok v Google Ads' } : a?.partial ? { label: 'Neúplná' } : null}
       right={<Button small onClick={start} disabled={busy || running || !ctx.masterOn || !ctx.superadmin}>{running ? 'Záloha běží…' : 'Zálohovat celou historii'}</Button>}>
       <Muted>Stáhne vše, co Google o účtu vydá: kampaně, sestavy, inzeráty, klíčová slova, hledané výrazy, obrázky a čísla den po dni za všechny roky. Jen čte, v reklamách nic nemění. Soubory jsou v neveřejném úložišti.</Muted>
-      {msg && <div className="mt-2"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
+      {err && <div className="mt-2"><LoadError error={err} onRetry={load} what="zálohy" /></div>}
+      {msg && <div className="mt-2"><Msg m={msg} /></div>}
       {last?.status === 'failed' && <div className="mt-2"><Notice tone="bad">Poslední záloha ({dt(last.finished_at)}) se nepovedla — {last.error}</Notice></div>}
       {running && last.error && <div className="mt-2"><Notice tone="bad">Pokus se nepovedl, zkusí se znovu — {last.error}</Notice></div>}
       {jobs && !a && !running && last?.status !== 'failed' && <div className="mt-2"><Muted>Záloha zatím neproběhla.</Muted></div>}
@@ -72,7 +61,7 @@ export default function MktAdsArchive({ ctx }) {
           <b>Zbývá jeden krok v Google Ads:</b> přidat tohoto uživatele (Správce → Přístup a zabezpečení → modré „+“), úroveň přístupu <b>Standardní</b>:
           <div className="mt-1 flex items-center gap-2 flex-wrap"><code style={{ overflowWrap: 'anywhere' }}>{login.login_email}</code><Button small onClick={copy}>Zkopírovat e-mail</Button>
             <a href="https://ads.google.com/aw/accountaccess/users" target="_blank" rel="noreferrer" className="font-extrabold" style={{ color: '#1a8a18' }}>Otevřít Google Ads ↗</a></div>
-          <div className="mt-1" style={{ color: '#6b7280' }}>Potom klepněte nahoře na „Zálohovat celou historii“. Kdyby Google Ads přidání odmítl, použijte Nastavení → „Google Ads — přihlášení Google účtem“.</div>
+          <div className="mt-1" style={{ color: '#6b7280' }}>Potom klepněte nahoře na „Zálohovat celou historii“. Kdyby Google Ads přidání odmítl, použijte Nastavení → Připojení služeb → „Google Ads — přihlášení Google účtem“.</div>
           <div className="mt-1" style={{ color: '#6b7280' }}>Už ho tam máte a záloha ho pořád nevidí? Na téže stránce Google Ads zkontrolujte, že je v seznamu uživatelů (ne mezi žádostmi čekajícími na schválení druhým správcem) a že nemá úroveň „Jen e-mail“.</div>
         </div>
       )}
@@ -87,7 +76,8 @@ export default function MktAdsArchive({ ctx }) {
           <Downloads items={downloads} />
 
           {a.years?.length > 0 && <SubFold id="ads.archive.years" title="Roky" count={`(${a.years.length})`} defaultOpen>
-            <Table head={['Rok', ...HEAD]} rows={a.years.map(y => [<b key="y">{y.year}</b>, ...cells(y, cur)])} /></SubFold>}
+            <Table stack><thead><TRow header>{['Rok', ...HEAD].map(h => <TH key={h}>{h}</TH>)}</TRow></thead>
+              <tbody>{a.years.map(y => <TRow key={y.year}><TD bold>{y.year}</TD>{cells(y, cur).map((c, i) => <TD key={HEAD[i]}>{c}</TD>)}</TRow>)}</tbody></Table></SubFold>}
 
           {camps.length > 0 && <SubFold id="ads.archive.camps" title="Kampaně za celou historii" count={`(${camps.length})`} defaultOpen>
             <MktAdsHistory camps={camps} cur={cur} /></SubFold>}

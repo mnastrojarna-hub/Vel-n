@@ -4,6 +4,8 @@ import Button from '../../components/ui/Button'
 import { identityMissing } from '../../lib/docVerification'
 import { bookingDocsVerdict } from '../../lib/docsGate'
 import { gearDocsVerdict, gearSizeSummary } from '../../lib/bookingKind'
+import { Loading } from '../../components/ui/States'
+import { staffErr } from '../../lib/staffError'
 import AdminDocUploadModal from '../customer/AdminDocUploadModal'
 import ElectronicProtocolModal from './ElectronicProtocolModal'
 
@@ -47,12 +49,13 @@ export default function GearPickupReadiness({ booking, onClose, onProtocolDone, 
         supabase.from('documents').select('id, user_id, type, file_path, metadata, created_at').eq('user_id', booking.user_id).in('type', VERIFICATION_TYPES).order('created_at', { ascending: false }),
         supabase.from('profiles').select('id, license_expiry, license_verified_until, license_group, date_of_birth, license_number, id_number, id_verified_at, license_verified_at, passport_verified_at').eq('id', booking.user_id).single(),
       ])
+      if (docsRes.error || profRes.error) throw docsRes.error || profRes.error
       const p = profRes.data || null
       const raw = await bookingDocsVerdict(docsRes.data || [], p || { id: booking.user_id }, { id: booking.id, start_date: booking.start_date, end_date: booking.end_date })
       setVs(gearDocsVerdict(raw))
       setIdNo(p?.id_number || '')
       setDob(p?.date_of_birth ? String(p.date_of_birth).slice(0, 10) : '')
-    } catch (e) { setError(e.message) }
+    } catch (e) { setError(`Doklady zákazníka se nepodařilo načíst: ${staffErr(e)}`) }
     setLoading(false)
   }
 
@@ -64,12 +67,12 @@ export default function GearPickupReadiness({ booking, onClose, onProtocolDone, 
       </div>
     )
   }
-  if (loading) return <div className="py-6 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading />
   if (!vs) {
     return (
       <div className="space-y-3">
         <div style={note('#dc2626', '#fee2e2', '#dc2626')}>{error || 'Stav dokladů se nepodařilo načíst.'}</div>
-        <div className="flex justify-end"><Button onClick={onClose}>Zavřít</Button></div>
+        <div className="flex justify-end gap-2"><Button onClick={() => load(true)}>Zkusit znovu</Button><Button onClick={onClose}>Zavřít</Button></div>
       </div>
     )
   }
@@ -87,7 +90,7 @@ export default function GearPickupReadiness({ booking, onClose, onProtocolDone, 
       const { error: e } = await supabase.from('profiles').update(upd).eq('id', booking.user_id)
       if (e) throw e
       await load()
-    } catch (e) { setError('Uložení údajů selhalo: ' + e.message) }
+    } catch (e) { setError('Uložení údajů selhalo: ' + staffErr(e)) }
     setSavingData(false)
   }
 

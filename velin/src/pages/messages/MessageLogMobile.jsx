@@ -1,14 +1,16 @@
 import { MobileCardList, MobileCard, breakable } from './MobileCard'
+import { Loading, LoadError } from '../../components/ui/States'
+import { czk } from '../../lib/format'
 import MessageLogMobileFilters from './MessageLogMobileFilters'
 import MessageLogMobileDetail from './MessageLogMobileDetail'
 
-// Log zpráv na telefonu/tabletu (≤ 1023 px): skládací filtry, karty místo tabulky,
+// Historie zpráv na telefonu/tabletu (≤ 1023 px): skládací filtry, karty místo tabulky,
 // velké dotykové plochy. Data i akce dodává MessageLogTab — tady je jen rozvržení.
 const PILL = { fontSize: 11, padding: '2px 8px', lineHeight: '16px' }
 
 export default function MessageLogMobile({
   channel, channelLabel, filters, setFilters, typeOptions, statusOptions, statusMap, onReset,
-  logs, total, loading, error, debugMode, page, totalPages, onPageChange,
+  logs, total, loading, error, onRetry, debugMode, page, totalPages, onPageChange,
   selected, onToggleOne, onToggleAll, onDeleteSelected, deleting,
   detail, onOpenDetail, onCloseDetail, recipientOf, formatDate,
 }) {
@@ -28,11 +30,9 @@ export default function MessageLogMobile({
           <div>logs: {logs.length} zobrazeno / {total} celkem (strana {page}/{totalPages || 1})</div>
           <div>filtry: statuses={filters.statuses?.length > 0 ? filters.statuses.join(',') : 'vše'}, type={filters.type}, sort={filters.sort}, search="{filters.search}"</div>
           <div>dateFrom={filters.dateFrom || '—'}, dateTo={filters.dateTo || '—'}</div>
-          {error && <div style={{ color: '#dc2626' }}>ERROR: {error}</div>}
+          {error && <div style={{ color: '#dc2626' }}>ERROR: {error.message}</div>}
         </div>
       )}
-
-      {error && <div className="mb-3 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 14, overflowWrap: 'anywhere' }}>{error}</div>}
 
       {/* Mazání výběru zůstává při posouvání seznamu nahoře */}
       {selected.size > 0 && (
@@ -47,9 +47,7 @@ export default function MessageLogMobile({
         </button>
       )}
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {error ? <LoadError error={error} onRetry={onRetry} what="historii zpráv" /> : loading ? <Loading /> : (
         <>
           {logs.length > 0 && (
             <div className="flex items-center justify-between" style={{ gap: 8, marginBottom: 8 }}>
@@ -133,7 +131,7 @@ function LogCard({ log, st, checked, onToggle, onOpen, recipient, time }) {
                 {log.template_slug}
               </span>
             )}
-            {log.cost_amount != null && <span className="font-extrabold">{log.cost_amount} Kč</span>}
+            {log.cost_amount != null && <span className="font-extrabold">{czk(log.cost_amount)}</span>}
             {log.is_marketing && (
               <span className="rounded-btn font-extrabold uppercase tracking-wide" style={{ ...PILL, color: '#7c3aed', background: '#ede9fe' }}>Marketing</span>
             )}

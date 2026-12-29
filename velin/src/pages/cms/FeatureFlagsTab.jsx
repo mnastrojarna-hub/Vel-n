@@ -5,8 +5,13 @@ import Card from '../../components/ui/Card'
 import { CRYPTO_FLAGS } from './featureFlagsCrypto'
 import { PAYMENT_FLAGS } from './featureFlagsPayments'
 import { SUBSCRIPTION_FLAGS } from './featureFlagsSubscription'
+import { purgeWebCache } from '../../lib/webCache'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Note } from '../finance/financeUi'
+import { ask } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
-// Známé feature flags — co reálně řídí + co znamená zapnuto/vypnuto.
+// Známé přepínače — co reálně řídí + co znamená zapnuto/vypnuto.
 // Klíč = `feature_flags.key` v DB. Pokud flag v DB tento metadata nemá,
 // zobrazí se jako „neznámý" (řídí ho vývojář v kódu).
 const KNOWN_FLAGS = {
@@ -30,30 +35,30 @@ const KNOWN_FLAGS = {
   },
   self_service_delivery: {
     title: 'Přistavení a vyzvednutí na adrese u samoobslužných poboček',
-    controls: 'Mobilní aplikace (rezervační formulář + úprava rezervace), web motogo24.cz (rezervace /rezervace + úprava /upravit-rezervaci) a DB trigger nad rezervacemi — u motorek z pobočky typu „samoobslužná". Řádek flagu vzniká SQL migrací (nezakládá se ručně).',
+    controls: 'Mobilní aplikace (rezervační formulář + úprava rezervace), web motogo24.cz (rezervace /rezervace + úprava /upravit-rezervaci) a DB trigger nad rezervacemi — u motorek z pobočky typu „samoobslužná".',
     on: 'Zákazník si u motorek ze samoobslužné pobočky může zvolit přistavení na adresu i odvoz (vyzvednutí) z adresy — stejně jako u obslužné pobočky.',
     off: 'Výchozí stav (rozhodnutí majitele 2026-09-28): motorky ze samoobslužné pobočky se přebírají i vracejí JEN na pobočce. Volby přistavení/odvozu jsou v appce i na webu vidět, ale zabalené a zablokované s vysvětlením; DB trigger takovou rezervaci odmítne.',
   },
   eshop_visible_web: {
     title: 'E-shop na webu',
-    controls: 'Web motogo24.cz — položka „E-shop" v hlavním menu a patičce a košík v hlavičce. Řádek flagu vzniká SQL migrací; dokud neexistuje, řídí web přepínač „E-shop v aplikaci".',
+    controls: 'Web motogo24.cz — položka „E-shop" v hlavním menu a patičce a košík v hlavičce. Dokud není založený, řídí web přepínač „E-shop v aplikaci".',
     on: 'Položka „E-shop" a košík jsou na webu vidět.',
     off: 'E-shop se na webu v menu NEZOBRAZUJE (stránky e-shopu dál fungují na přímý odkaz). Web změnu ukáže hned (Velín vyčistí cache webu). Appky se to netýká.',
   },
   eshop_visible: {
     title: 'E-shop v aplikaci',
-    controls: 'Mobilní aplikace — položka „E-shop" v menu Profilu (všechny verze appky). Řádek flagu vzniká SQL migrací. Web má vlastní přepínač „E-shop na webu".',
+    controls: 'Mobilní aplikace — položka „E-shop" v menu Profilu (všechny verze appky). Web má vlastní přepínač „E-shop na webu".',
     on: 'Položka „E-shop" je v menu appky vidět.',
     off: 'E-shop se v menu appky NEZOBRAZUJE. Appka změnu převezme po znovuotevření menu. Webu se to netýká.',
   },
   app_v2_ui: {
     title: 'Nový vzhled mobilní aplikace (v2) — nouzový vypínač',
-    controls: 'Mobilní aplikace pro Android i iOS od verze 5.0.0. Mění JEN vzhled — rezervace, platby, doklady i všechna data fungují v obou vzhledech stejně. Řádek flagu vzniká SQL migrací.',
+    controls: 'Mobilní aplikace pro Android i iOS od verze 5.0.0. Mění JEN vzhled — rezervace, platby, doklady i všechna data fungují v obou vzhledech stejně.',
     on: 'Výchozí stav (i když řádek chybí): zákazníci vidí nový vzhled appky (v2).',
     off: 'Okamžitý návrat ke STARÉMU vzhledu bez vydání nové verze. Appka změnu převezme na kořeni záložky (Domů, Motorky, Rezervace, Trasy, Profil), po návratu do appky nebo po dalším spuštění — nikdy uprostřed rezervace, úpravy nebo platby.',
   },
   debug_mode: {
-    title: 'Debug režim Velínu',
+    title: 'Diagnostika Velínu',
     controls: 'Tento administrační panel (Velín).',
     on: 'Zapne diagnostiku — debug panel, podrobné logování akcí do debug_log. Pro vývoj a hledání chyb.',
     off: 'Normální provoz bez diagnostiky. Doporučený stav pro běžné používání.',
@@ -63,25 +68,14 @@ const KNOWN_FLAGS = {
   ...SUBSCRIPTION_FLAGS,
 }
 
-// Web (PHP) drží flagy i hotové stránky v cache (až 30 min) — po přepnutí ji
-// vyčistíme stejně jako Texty webu (`/api/cms-cache-purge`), ať se např. menu
-// s e-shopem změní hned. Fire-and-forget, selhání není kritické.
-const WEB_BASE_URL = (import.meta?.env?.VITE_WEB_BASE_URL || 'https://www.motogo24.cz').replace(/\/$/, '')
-async function purgeWebCache() {
-  try {
-    const { data } = await supabase.from('app_settings').select('value').eq('key', 'cms_admin_token').maybeSingle()
-    const token = data?.value ? String(data.value) : ''
-    if (!token) return
-    fetch(WEB_BASE_URL + '/api/cms-cache-purge', {
-      method: 'POST', headers: { 'X-CMS-Admin-Token': token }, keepalive: true,
-    }).catch(() => {})
-  } catch (_) { /* ignore */ }
-}
+// Hlavní přepínače (prodej, platby, vzhled appky) se přepínají až po potvrzení — platí hned pro všechny zákazníky.
+const isMain = (key) => key === 'app_v2_ui' || key in CRYPTO_FLAGS || key in PAYMENT_FLAGS || key in SUBSCRIPTION_FLAGS
 
 export default function FeatureFlagsTab() {
   const [flags, setFlags] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [error, setError] = useState(null) // načtení
+  const [msg, setMsg] = useState(null) // přepnutí
 
   useEffect(() => { load() }, [])
 
@@ -91,24 +85,29 @@ export default function FeatureFlagsTab() {
       .from('feature_flags')
       .select('*')
       .order('key')
-    if (err) setError(err.message)
-    else setFlags(data || [])
+    if (err) setError(err)
+    else { setFlags(data || []); setError(null) }
     setLoading(false)
   }
 
   async function toggle(flag) {
-    const newEnabled = !flag.enabled
-    const result = await debugAction('featureFlag.toggle', 'FeatureFlagsTab', () =>
-      supabase.from('feature_flags').update({ enabled: newEnabled }).eq('id', flag.id)
-    , { flag_id: flag.id, flag_name: flag.name, enabled: newEnabled })
-    if (result?.error) {
-      setError(result.error.message)
+    const on = !flag.enabled
+    const meta = KNOWN_FLAGS[flag.key]
+    if (isMain(flag.key)) {
+      const ok = await ask(`${on ? meta.on : meta.off}\nZměna platí hned a pro všechny zákazníky.`,
+        { title: `${on ? 'Zapnout' : 'Vypnout'}: ${meta.title}?`, confirmLabel: on ? 'Zapnout' : 'Vypnout', danger: !on })
+      if (!ok) return
+    }
+    setMsg(null)
+    const { data, error: err } = await debugAction('featureFlag.toggle', 'FeatureFlagsTab', () =>
+      supabase.from('feature_flags').update({ enabled: on }).eq('id', flag.id).select('id')
+    , { flag_id: flag.id, flag_name: flag.name, enabled: on })
+    if (err || !data?.length) {
+      setMsg(staffErr(err, 'Přepínač se nezměnil — váš účet to nejspíš nesmí. Obnovte stránku a zkuste to znovu.'))
       return
     }
-    setFlags(f => f.map(fl => fl.id === flag.id ? { ...fl, enabled: newEnabled } : fl))
-    purgeWebCache()
-    // Audit log — admin_audit_log má sloupce action/entity_type/entity_id/old_data/new_data
-    // (NEMÁ `details` — dřívější zápis sem tiše selhával). Opraveno na reálné schéma.
+    setFlags(f => f.map(fl => fl.id === flag.id ? { ...fl, enabled: on } : fl))
+    purgeWebCache() // web drží přepínače v mezipaměti až 30 minut
     try {
       const { data: { user } } = await supabase.auth.getUser()
       await supabase.from('admin_audit_log').insert({
@@ -117,28 +116,28 @@ export default function FeatureFlagsTab() {
         entity_type: 'feature_flags',
         entity_id: flag.id,
         old_data: { enabled: flag.enabled },
-        new_data: { key: flag.key, name: flag.name, enabled: newEnabled },
+        new_data: { key: flag.key, name: flag.name, enabled: on },
       })
-    } catch {}
+    } catch { /* záznam do historie nesmí shodit hotové přepnutí */ }
   }
 
-  if (loading) return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-
-  if (error) return <div className="p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>
+  if (loading) return <Loading />
+  if (error) return <LoadError error={error} what="přepínače" onRetry={load} />
 
   return (
     <div className="space-y-3">
-      {/* Vysvětlení co feature flags jsou */}
       <div style={{ background: '#f1faf7', borderLeft: '4px solid #74FB71', borderRadius: 8, padding: 14 }}>
-        <div className="font-extrabold text-sm" style={{ color: '#0f1a14', marginBottom: 4 }}>Co jsou Feature flags (přepínače funkcí)</div>
+        <div className="font-extrabold text-sm" style={{ color: '#0f1a14', marginBottom: 4 }}>Přepínače celých funkcí webu, aplikace a Velínu</div>
         <div className="text-sm" style={{ color: '#1a2e22', lineHeight: 1.55 }}>
-          Jsou to <strong>vypínače celých funkcí</strong> webu a Velínu — ne texty. Zapnutím/vypnutím přepneš chování
-          aplikace bez zásahu do kódu. <strong>Většinou je nemusíš měnit</strong> — slouží vývojáři pro postupné
-          zavádění funkcí. U každého přepínače níže je vysvětleno, co přesně řídí a co znamená zapnuto/vypnuto.
+          Zapínají a vypínají prodej předplatného, způsoby plateb, e-shop, doprodej v rezervaci nebo vzhled aplikace.
+          Změna <strong>platí hned a pro všechny zákazníky</strong> — český web se přepne ihned, cizojazyčné weby do 30 minut,
+          aplikace při dalším načtení. U každého přepínače je napsáno, co řídí a co se stane po zapnutí a vypnutí;
+          prodej, platby a vzhled aplikace se přepnou až po potvrzení.
         </div>
       </div>
+      {msg && <Note onClose={() => setMsg(null)}>{msg}</Note>}
 
-      {flags.length === 0 && <Card><p style={{ color: '#1a2e22', fontSize: 13 }}>Žádné feature flags v databázi.</p></Card>}
+      {flags.length === 0 && <Card><p style={{ color: '#1a2e22', fontSize: 13 }}>Žádné přepínače v databázi.</p></Card>}
 
       {flags.map(f => {
         const meta = KNOWN_FLAGS[f.key]
@@ -165,11 +164,11 @@ export default function FeatureFlagsTab() {
                   </div>
                 ) : (
                   <div className="text-sm mt-1" style={{ color: '#6b7a72' }}>
-                    {f.description || 'Tento přepínač řídí vývojář v kódu — bez popisu. Neměň ho, pokud nevíš co dělá.'}
+                    {f.description || 'Přepínač bez popisu. Neměňte ho, pokud nevíte, co dělá.'}
                   </div>
                 )}
               </div>
-              <ToggleSwitch enabled={f.enabled} onToggle={() => toggle(f)} />
+              <ToggleSwitch enabled={f.enabled} label={meta?.title || f.key || f.name} onToggle={() => toggle(f)} />
             </div>
           </Card>
         )
@@ -178,9 +177,10 @@ export default function FeatureFlagsTab() {
   )
 }
 
-function ToggleSwitch({ enabled, onToggle }) {
+function ToggleSwitch({ enabled, onToggle, label }) {
   return (
     <button
+      type="button" role="switch" aria-checked={!!enabled} aria-label={label}
       onClick={onToggle}
       className="relative cursor-pointer transition-colors shrink-0 max-lg:before:content-[''] max-lg:before:absolute max-lg:before:-inset-2"
       style={{

@@ -1,18 +1,18 @@
 // Seznam rezervací na mobilu a tabletu (< 1024 px) — karty místo 14sloupcové tabulky
 // (na tabletu tabulka schovávala vše za sloupcem Částka). Stejná data i akce jako
 // BookingsTable: klik = detail, zaškrtnutí pro hromadnou správu, Storno / Smazat.
-import DocsPillsTouch from './DocsPillsTouch'
+import DocsStatusPills from '../../components/DocsStatusPills'
 import { bookingBranchId } from './BranchChips'
-import { bookingDaysInfo, DaysDelta, SourceTags, PaymentPill, StatusTags } from './bookingsListParts'
+import { bookingDaysInfo, DaysDelta, SourceTags, PaymentPill, StatusTags, PriceCell } from './bookingsListParts'
 import { GearItemCell } from './GearBookingParts'
-import { isGearBooking, bookingNeedsLicense } from '../../lib/bookingKind'
+import { isGearBooking } from '../../lib/bookingKind'
 import RefundDueTag from './RefundDueTag'
 
 const FS = 'text-[11px]'
 const lbl = { fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.03em', color: '#4a6357' }
 const actBtn = { minHeight: 38, borderRadius: 8, padding: '6px 12px', fontWeight: 700, fontSize: 14, cursor: 'pointer' }
 
-export default function BookingsListMobile({ bookings, navigate, fmtDateRange, dpTotals, scanStatus, appInstalls, setDeleteConfirm, setCancelTarget, selected, allSelected, toggleAll, toggleOne, branchName, onBulk }) {
+export default function BookingsListMobile({ bookings, navigate, fmtDateRange, paidTotals = {}, scanStatus, appInstalls, setDeleteConfirm, setCancelTarget, selected, allSelected, toggleAll, toggleOne, branchName, onBulk }) {
   if (bookings.length === 0) {
     return <div className="bg-white rounded-card shadow-card text-sm" style={{ padding: '14px 16px', color: '#0f1a14' }}>Žádné rezervace</div>
   }
@@ -44,7 +44,6 @@ export default function BookingsListMobile({ bookings, navigate, fmtDateRange, d
           const info = bookingDaysInfo(b)
           const isSelected = selected?.has(b.id)
           const bg = isSelected ? '#fef9c3' : b.booking_source === 'web' ? '#eff6ff' : b.booking_source === 'app' ? '#f0fff0' : '#fff'
-          const amount = (dpTotals[b.id] || b.total_price) ? `${Number(dpTotals[b.id] || b.total_price).toLocaleString('cs-CZ')} Kč` : '—'
           const canCancel = setCancelTarget && (b.status === 'pending' || b.status === 'reserved' || b.status === 'active')
           return (
             <div key={b.id} onClick={() => navigate(`/rezervace/${b.id}`)}
@@ -65,7 +64,7 @@ export default function BookingsListMobile({ bookings, navigate, fmtDateRange, d
                     {isGearBooking(b) ? <GearItemCell b={b} fs={FS} /> : <>{b.motorcycles?.model || '—'} <span className="font-mono">{b.motorcycles?.spz}</span></>}
                   </div>
                 </div>
-                <div className="shrink-0 text-right font-extrabold" style={{ fontSize: 15, color: '#0f1a14' }}>{amount}</div>
+                <div className="shrink-0 text-right font-extrabold" style={{ fontSize: 15, color: '#0f1a14' }}><PriceCell b={b} paid={paidTotals[b.id]} /></div>
               </div>
 
               <div className="flex flex-wrap items-center gap-y-1.5 mt-2" style={{ columnGap: 6 }}>
@@ -82,8 +81,7 @@ export default function BookingsListMobile({ bookings, navigate, fmtDateRange, d
                 <span><span style={lbl}>Pobočka </span>{branchName[bookingBranchId(b)] || '—'}{b.pickup_method === 'delivery' ? <span className="ml-1">🚚 přistavení</span> : null}</span>
                 {/* doklady: 11 px a co chybí přímo v pilulce (title na dotyku nejde přečíst) */}
                 <span className="inline-flex items-center gap-1.5 min-w-0"><span style={lbl}>Doklady</span>
-                  <DocsPillsTouch profile={b.profiles} scan={scanStatus[b.user_id]}
-                    requireLicense={bookingNeedsLicense(b)} />
+                  {b.user_id ? <DocsStatusPills profile={b.profiles} scan={scanStatus[b.user_id]} booking={b} /> : '—'}
                 </span>
               </div>
 

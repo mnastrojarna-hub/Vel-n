@@ -5,6 +5,13 @@ import { buildWebUrl } from './WebTextsTab'
 import RichTextEditor from '../../components/ui/RichTextEditor'
 import VideoField from './VideoField'
 import PlainTextField, { missingPlaceholders } from './PlainTextField'
+import { staffErr } from '../../lib/staffError'
+
+// kódy z překladové služby → věta za „Překlad selhal:“
+const TR_ERR = {
+  insufficient_credits: 'překladové službě došel kredit — dobijte ho u poskytovatele', invalid_api_key: 'překladová služba odmítla přístupový klíč',
+  rate_limit: 'překladová služba je přetížená, zkuste to za chvíli', anthropic_error: 'překladová služba neodpověděla, zkuste to za chvíli',
+}
 
 export default function WebTextSection({ section, values, onSaved, pageUrl, webBaseUrl, adminToken, forceOpen }) {
   const [open, setOpen] = useState(!!forceOpen)
@@ -108,7 +115,7 @@ function FieldRow({ field, value, onSaved, fieldUrl, hasToken, adminToken, webBa
     setRestoring(true); setSaveError(null); setTranslateResult(null)
     const { error } = await supabase.from('cms_variables').delete().eq('key', field.key)
     setRestoring(false)
-    if (error) { setSaveError(error.message || 'úpravu se nepodařilo smazat'); return }
+    if (error) { setSaveError(staffErr(error, 'úpravu se nepodařilo smazat')); return }
     setVal(field.default || field.fallback || '')
     onSaved?.(field.key, undefined)
     purgeWebCache()
@@ -132,7 +139,7 @@ function FieldRow({ field, value, onSaved, fieldUrl, hasToken, adminToken, webBa
       setTranslateResult(true)
     } else {
       // typické kódy: insufficient_credits, invalid_api_key, rate_limit, anthropic_error
-      setTranslateResult(res?.error || 'Překlad selhal')
+      setTranslateResult(staffErr(res?.error, 'zkuste to znovu', TR_ERR))
     }
   }
 
@@ -153,7 +160,7 @@ function FieldRow({ field, value, onSaved, fieldUrl, hasToken, adminToken, webBa
       .limit(1)
     if (selErr) {
       setSaving(false)
-      setSaveError(selErr.message || selErr.details || 'nepodařilo se načíst řádek')
+      setSaveError(staffErr(selErr, 'nepodařilo se ověřit uložený text'))
       return
     }
     const existing = Array.isArray(existingRows) && existingRows.length > 0 ? existingRows[0] : null
@@ -171,7 +178,7 @@ function FieldRow({ field, value, onSaved, fieldUrl, hasToken, adminToken, webBa
     setSaving(false)
     if (error) {
       // Dřív se chyba tiše spolkla → tlačítko „Uložit" vypadalo, že nedělá nic.
-      setSaveError(error.message || error.details || error.hint || 'uložení selhalo')
+      setSaveError(staffErr(error, 'zkuste to znovu'))
       return
     }
     setSaved(true)
@@ -249,7 +256,7 @@ function FieldRow({ field, value, onSaved, fieldUrl, hasToken, adminToken, webBa
               className="rounded-btn text-xs font-extrabold uppercase cursor-pointer max-lg:min-h-[40px] max-lg:min-w-[96px]"
               style={{ padding: '8px 14px', background: '#74FB71', color: '#1a2e22', border: 'none' }}
             >
-              {saving ? '...' : 'Uložit'}
+              {saving ? 'Ukládám…' : 'Uložit'}
             </button>
           )}
           {lostVars.length > 0 && (

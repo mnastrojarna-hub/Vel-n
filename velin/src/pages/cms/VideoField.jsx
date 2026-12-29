@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { staffErr } from '../../lib/staffError'
 
 // Pole typu 'video' v Textech webu (např. video „jak se obsloužit“ u pobočky).
 // Hodnota = veřejná URL: buď nahraný soubor v bucketu `media` (prefix z
@@ -28,7 +29,7 @@ export default function VideoField({ value, onChange, storagePrefix }) {
     const path = `${storagePrefix || 'videos/'}${Date.now()}-${safe}`
     const { error } = await supabase.storage.from('media').upload(path, file, { contentType: file.type, upsert: false })
     setUploading(false)
-    if (error) { setErr(error.message || 'Nahrání selhalo'); return }
+    if (error) { setErr(staffErr(error, 'Video se nepodařilo nahrát. Zkuste to znovu.')); return }
     onChange(supabase.storage.from('media').getPublicUrl(path).data.publicUrl)
   }
 

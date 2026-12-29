@@ -400,12 +400,12 @@ export default function AdminDocUploadModal({ userId, bookingId, onClose, onUplo
 
       {result && (
         <div className="p-2 mb-3 rounded-lg" style={{ background: '#dcfce7', border: '1px solid #86efac', color: '#1a8a18', fontSize: 13 }}>
-          ✅ {result.label} uložen{result.ocr === 'ok' ? ' — Mindee OCR proběhlo, údaje doplněny do profilu (ručně zadané se zachovávají).' : ' (Mindee OCR neproběhlo — fotka uložena, ověří se na pobočce).'}
+          ✅ {result.label} uložen{result.ocr === 'ok' ? ' — údaje se přečetly a doplnily do profilu (ručně zadané se zachovávají).' : ' (údaje se nepodařilo přečíst — fotka je uložená, ověří se na pobočce).'}
           {result.nextLabel
             ? (result.mode === 'camera'
                 ? <>{' '}Pokračujte: vyfoťte <strong>{result.nextLabel}</strong> — kamera je připravená.</>
                 : <>{' '}Pokračujte: vyfoťte nebo nahrajte <strong>{result.nextLabel}</strong>.</>)
-            : <>{' '}Kódy k boxu se uvolní samy, až bude vše kompletní: OP líc + rub (nebo pas), ŘP líc + rub, datum narození (18+), platnost ŘP do konce pronájmu a skupina ŘP pro motorku.</>}
+            : <>{' '}Kódy ke kóji se uvolní samy, až bude vše kompletní: OP líc + rub (nebo pas), ŘP líc + rub, datum narození (18+), platnost ŘP do konce pronájmu a skupina ŘP pro motorku.</>}
         </div>
       )}
 

@@ -33,10 +33,10 @@ function secondsLeft(active, now) {
   return Number.isFinite(t) ? Math.max(0, Math.round((t - now) / 1000)) : null
 }
 
-const FAILED_TITLE = 'Zákazník podepsal protokol na displeji, ale server odeslání trvale odmítl (rezervace není samoobslužná / jiná pobočka / neplatný stav). '
-  + 'Podpis zůstává uložený v jednotce (fronta protocol_queue) a rezervace je bez podepsaného protokolu — detail v Hlášení a chybách (zdroj protocol), dořešte ručně.'
+const FAILED_TITLE = 'Zákazník podepsal protokol na displeji, ale server odeslání trvale odmítl (rezervace není samoobslužná, je z jiné pobočky nebo už skončila). '
+  + 'Podpis zůstává uložený v jednotce a rezervace je bez podepsaného protokolu — podrobnosti jsou v Hlášení jednotky, dořešte ručně.'
 const QUEUED_TITLE = 'Zákazník protokol podepsal na displeji, jednotka ho zatím neodeslala (bez spojení). Odešle ho sama po obnovení spojení — '
-  + 'kóje se už otevřela, do té doby je rezervace v DB bez podepsaného protokolu (badge „Čeká na protokol“ zmizí až po odeslání).'
+  + 'kóje se už otevřela, do té doby je rezervace bez podepsaného protokolu (štítek „Čeká na protokol“ zmizí až po odeslání).'
 const WAITING_TITLE = 'Protokoly, které se na displeji zobrazily, ale zákazník je nepodepsal (odešel / „Zpět“ / bez dotyku). '
   + 'Znovu se ukážou kódem motorky téže rezervace nebo dalším zavřením šatny; do 24 h se z jednotky vyčistí.'
 

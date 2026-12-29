@@ -1,4 +1,4 @@
-// Popisy přepínačů sjednocení plateb web × appka (CMS → Feature flags). Řádky zakládá SQL 20261219a (výchozí
+// Popisy přepínačů sjednocení plateb web × appka (Texty webu → Přepínače funkcí). Řádky zakládá SQL 20261219a (výchozí
 // vypnuto, chybějící řádek = vypnuto). Server (get_payment_capabilities, qr-payment, process-payment) je vynucuje sám.
 const HOLD = 'Funguje jen se zapnutou jednotnou lhůtou na zaplacení (Finance → Banka → Lhůta na zaplacení).'
 

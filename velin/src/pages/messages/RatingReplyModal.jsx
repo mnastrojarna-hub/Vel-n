@@ -1,6 +1,7 @@
 // Zprávy → Hodnocení: první zpráva zákazníkovi, když k rezervaci ještě není konverzace
 // (zákazník dal jen hvězdičky). Po odeslání se otevře běžný Chat s tímto vláknem.
 import { useState } from 'react'
+import { staffErr } from '../../lib/staffError'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { useIsMobile } from '../../hooks/useIsMobile'
@@ -20,7 +21,7 @@ export default function RatingReplyModal({ row, onClose, onSend }) {
   async function send() {
     if (!text.trim() || sending) return
     setSending(true); setError(null)
-    try { await onSend(row, text) } catch (e) { setError(e.message || String(e)); setSending(false) }
+    try { await onSend(row, text) } catch (e) { setError(staffErr(e, 'zkuste to znovu.')); setSending(false) }
   }
 
   return (

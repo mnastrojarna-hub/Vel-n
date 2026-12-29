@@ -63,7 +63,7 @@ export async function translateBannerText(text, langs = BANNER_LANGS) {
       key: BANNER_CARRIER_KEY,
       value: src,
       category: 'general',
-      description: 'Zdroj překladu banneru appky a webu (Dashboard → Banner). Needitovat — přepíše se při uložení banneru.',
+      description: 'Zdroj překladu banneru appky a webu (Přehled dne → Banner). Needitovat — přepíše se při uložení banneru.',
     }, { onConflict: 'key' }).select('id').single()
     if (error || !row?.id) return fail(error?.message || 'nosný řádek cms_variables nelze uložit')
 

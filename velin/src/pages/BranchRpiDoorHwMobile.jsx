@@ -54,7 +54,7 @@ export function DoorHwSummary({ door, draft, configured, devices, audio, dupes, 
     <div className="p-2 rounded-lg" style={{ background: isAcc ? '#eff6ff' : '#f1faf7', border: `1px solid ${bad || (isAcc && !configured) ? '#fca5a5' : draft.dirty ? '#f59e0b' : '#d4e8e0'}` }}>
       <div className="flex items-center gap-1.5 flex-wrap">
         <Chip tone={isAcc ? 'blue' : 'green'}>{doorKindLabel(door)}</Chip>
-        <Chip tone={configured ? 'gray' : isAcc ? 'red' : 'amber'}>{configured ? 'RPi mapa' : 'Bez mapy'}</Chip>
+        <Chip tone={configured ? 'gray' : isAcc ? 'red' : 'amber'}>{configured ? 'Zapojeno' : 'Bez zapojení'}</Chip>
         <span className="text-[13px] font-extrabold" style={{ color: '#0f1a14' }}>zóna {draft.zone === '' ? '?' : draft.zone}</span>
         {draft.dirty && <Chip tone="amber">{draft.prefilled ? 'předvyplněno — neuloženo' : 'neuloženo'}</Chip>}
         {dup && <Chip tone="red">duplicitní kanál / zóna</Chip>}

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import Modal from '../../components/ui/Modal'
 import { staffErr } from '../../lib/staffError'
+import { czk } from '../../lib/format'
+import { LoadError } from '../../components/ui/States'
 
 // Bez kauce i u náhradní motorky (rozhodnutí majitele 2026-10-10, shodně s VOP 4d
 // „nevyžaduje složení vratné kauce“): u zaviněné nehody / nezabezpečené krádeže
@@ -37,8 +39,6 @@ const TREE = [
   },
 ]
 
-const czk = (n) => `${Number(n || 0).toLocaleString('cs-CZ')} Kč`
-
 export default function NewIncidentModal({ onClose, onCreated }) {
   const [screen, setScreen] = useState('customer') // customer|type|decision|replacement|payment|result
   const [loading, setLoading] = useState(false)
@@ -61,6 +61,7 @@ export default function NewIncidentModal({ onClose, onCreated }) {
 
   // Náhradní motorka
   const [motos, setMotos] = useState([])
+  const [motosErr, setMotosErr] = useState(null)
   const [moto, setMoto] = useState(null)
   const [addr, setAddr] = useState('')
   const [city, setCity] = useState('')
@@ -98,16 +99,17 @@ export default function NewIncidentModal({ onClose, onCreated }) {
     setQ(text)
     if (text.trim().length < 2) { setResults([]); return }
     const like = `%${text.trim()}%`
-    const { data } = await supabase.from('profiles')
+    const { data, error } = await supabase.from('profiles')
       .select('id, full_name, phone, email')
       .or(`full_name.ilike.${like},phone.ilike.${like},email.ilike.${like}`)
       .limit(8)
+    setErr(error ? 'Zákazníky se nepodařilo vyhledat. ' + staffErr(error) : '')
     setResults(data || [])
   }
 
   async function chooseCustomer(c) {
     setCustomer(c); setResults([]); setQ(c.full_name || c.email || '')
-    const { data } = await supabase.from('bookings')
+    const { data, error } = await supabase.from('bookings')
       .select('id, moto_id, start_date, end_date, status, payment_status, motorcycles!moto_id(model, spz, branch_id, branches(name))')
       .eq('user_id', c.id)
       .in('status', ['active', 'reserved'])
@@ -116,13 +118,17 @@ export default function NewIncidentModal({ onClose, onCreated }) {
       .not('moto_id', 'is', null)
       .order('start_date', { ascending: false })
       .limit(1)
+    // výpadek ≠ „bez aktivní rezervace“ — incident by se založil bez vazby na rezervaci
+    setErr(error ? 'Rezervaci zákazníka se nepodařilo načíst — vyberte ho prosím znovu. ' + staffErr(error) : '')
+    if (error) setCustomer(null)
     setActiveBooking(data?.[0] || null)
   }
 
   async function loadMotos() {
-    const { data } = await supabase.from('motorcycles')
+    const { data, error } = await supabase.from('motorcycles')
       .select('id, model, spz, price_weekday, branch_id, branches(name), status')
       .eq('status', 'active')
+    setMotosErr(error || null)
     setMotos((data || []).filter(m => m.id !== activeBooking?.moto_id))
   }
 
@@ -159,7 +165,7 @@ export default function NewIncidentModal({ onClose, onCreated }) {
     try {
       const incId = await createIncident()
       setResult({ incidentId: incId }); setScreen('result'); onCreated?.()
-    } catch (e) { setErr(e.message || String(e)) }
+    } catch (e) { setErr(staffErr(e)) }
     setLoading(false)
   }
 
@@ -178,7 +184,7 @@ export default function NewIncidentModal({ onClose, onCreated }) {
         performed_by: user?.email || 'Operátor', admin_id: user?.id,
       })
       setResult({ incidentId: incId }); setScreen('result'); onCreated?.()
-    } catch (e) { setErr(e.message || String(e)) }
+    } catch (e) { setErr(staffErr(e)) }
     setLoading(false)
   }
 
@@ -242,7 +248,7 @@ export default function NewIncidentModal({ onClose, onCreated }) {
         setResult({ incidentId: incId, replBookingId })
         setScreen('payment'); onCreated?.()
       }
-    } catch (e) { setErr(e.message || String(e)) }
+    } catch (e) { setErr(staffErr(e)) }
     setLoading(false)
   }
 
@@ -275,14 +281,16 @@ export default function NewIncidentModal({ onClose, onCreated }) {
         })
       }
       setResult(r => ({ ...r, checkoutUrl: url })); setScreen('result')
-    } catch (e) { setErr(e.message || String(e)) }
+    } catch (e) { setErr(staffErr(e)) }
     setLoading(false)
   }
 
   async function payManual() {
     setLoading(true); setErr('')
     try {
-      await supabase.rpc('confirm_payment', { p_booking_id: result.replBookingId, p_method: manualMethod })
+      const cp = await supabase.rpc('confirm_payment', { p_booking_id: result.replBookingId, p_method: manualMethod })
+      if (cp.error) throw cp.error
+      if (cp.data?.success === false) throw new Error(staffErr(cp.data, 'Platbu se nepodařilo potvrdit.'))
       await supabase.from('bookings').update({
         payment_method: manualMethod,
         payment_reference: reference || null,
@@ -300,12 +308,14 @@ export default function NewIncidentModal({ onClose, onCreated }) {
         performed_by: user?.email || 'Operátor', admin_id: user?.id,
       })
       setResult(r => ({ ...r, paid: true })); setScreen('result')
-    } catch (e) { setErr(e.message || String(e)) }
+    } catch (e) { setErr(staffErr(e)) }
     setLoading(false)
   }
 
   async function refreshReplacementData() {
-    const { data } = await supabase.from('sos_incidents').select('replacement_data').eq('id', result.incidentId).single()
+    // Chyba čtení se vyhodí — zápis nad prázdnem by smazal údaje o náhradní motorce
+    const { data, error } = await supabase.from('sos_incidents').select('replacement_data').eq('id', result.incidentId).single()
+    if (error) throw error
     return data?.replacement_data || {}
   }
 
@@ -472,7 +482,8 @@ export default function NewIncidentModal({ onClose, onCreated }) {
                 {moto?.id === m.id && <span style={{ color: '#1a8a18' }}>✓</span>}
               </div>
             ))}
-            {motos.length === 0 && <div className="text-sm" style={{ color: '#b45309' }}>Žádné dostupné motorky.</div>}
+            {motosErr && <LoadError error={motosErr} what="motorky" onRetry={loadMotos} />}
+            {motos.length === 0 && !motosErr && <div className="text-sm" style={{ color: '#b45309' }}>Žádné dostupné motorky.</div>}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -529,7 +540,7 @@ export default function NewIncidentModal({ onClose, onCreated }) {
             K úhradě: {czk(total)} {moto ? `· ${moto.model}` : ''}
           </div>
           <div className="flex gap-2 max-sm:flex-wrap">
-            <ChoiceBtn active={payMethod === 'stripe'} onClick={() => setPayMethod('stripe')}>Stripe odkaz</ChoiceBtn>
+            <ChoiceBtn active={payMethod === 'stripe'} onClick={() => setPayMethod('stripe')}>Odkaz na platbu kartou</ChoiceBtn>
             <ChoiceBtn active={payMethod === 'manual'} onClick={() => setPayMethod('manual')}>Ruční potvrzení</ChoiceBtn>
           </div>
 
@@ -548,7 +559,7 @@ export default function NewIncidentModal({ onClose, onCreated }) {
                 </select>
               </div>
               <div>
-                <label className="text-sm font-bold" style={{ color: '#1a2e22' }}>Č. transakce / reference</label>
+                <label className="text-sm font-bold" style={{ color: '#1a2e22' }}>Č. transakce / poznámka k platbě</label>
                 <input value={reference} onChange={e => setReference(e.target.value)} className="w-full rounded-btn text-sm outline-none"
                   style={{ padding: '8px 10px', border: '1px solid #d4e8e0' }} />
               </div>
@@ -612,7 +623,7 @@ export default function NewIncidentModal({ onClose, onCreated }) {
         performed_by: user?.email || 'Operátor', admin_id: user?.id,
       })
       setResult({ incidentId: data.id }); setScreen('result'); onCreated?.()
-    } catch (e) { setErr(e.message || String(e)) }
+    } catch (e) { setErr(staffErr(e)) }
     setLoading(false)
   }
 }

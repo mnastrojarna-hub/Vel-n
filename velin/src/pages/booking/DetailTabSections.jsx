@@ -1,4 +1,5 @@
 import Card from '../../components/ui/Card'
+import { czk } from '../../lib/format'
 import { InfoRow } from './BookingUIHelpers'
 import { describeModification, describeHistoryEntry, fmtDT, paymentMethodInfo, paymentStatusInfo, stripePaymentIntentUrl, stripeRefundUrl, cardLabel } from './bookingConstants'
 import Button from '../../components/ui/Button'
@@ -8,7 +9,7 @@ import { kioskReleaseGate, LATE_PICKUP_KIOSK_CHIP, fmtPragueDateTime, isLegacyNo
 import { pickDoorCode } from '../../lib/branchGate'
 import { isGearBooking, bookingBranchType } from '../../lib/bookingKind'
 import CryptoPaymentLine from './CryptoPaymentLine'
-import { STATUS_COLORS as SOS_STATUS } from '../SOSConstants'
+import { STATUS_COLORS as SOS_STATUS, SEVERITY_MAP } from '../SOSConstants'
 import { subTotalNote, freeInSub, useSubPlanName } from '../subscriptions/SubPriceExplain'
 
 export function SOSSection({ booking, sosIncidents, navigate }) {
@@ -48,7 +49,7 @@ export function SOSSection({ booking, sosIncidents, navigate }) {
                 {SOS_STATUS_LABELS[inc.status] || inc.status}
               </span>
             } />
-            {inc.severity && <InfoRow label="Závažnost" value={<span className="inline-block rounded-full text-xs font-extrabold" style={{ padding: '2px 10px', ...(SOS_SEVERITY_COLORS[inc.severity] || SOS_SEVERITY_FALLBACK) }}>{inc.severity.toUpperCase()}</span>} />}
+            {inc.severity && <InfoRow label="Závažnost" value={<span className="inline-block rounded-full text-xs font-extrabold" style={{ padding: '2px 10px', ...(SOS_SEVERITY_COLORS[inc.severity] || SOS_SEVERITY_FALLBACK) }}>{(SEVERITY_MAP[inc.severity]?.label || inc.severity).toUpperCase()}</span>} />}
             {inc.customer_decision && <InfoRow label="Rozhodnutí zákazníka" value={SOS_DECISION_LABELS[inc.customer_decision] || inc.customer_decision} />}
             <InfoRow label="Zavinění" value={inc.customer_fault === true ? '⚠️ Zákazník' : inc.customer_fault === false ? '✅ Nezaviněno' : '—'} />
             <InfoRow label="Nahlášeno" value={inc.created_at ? new Date(inc.created_at).toLocaleString('cs-CZ') : '—'} />
@@ -78,7 +79,7 @@ export function SOSSection({ booking, sosIncidents, navigate }) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-sm mb-3" style={{ padding: '10px 12px', background: 'rgba(255,255,255,.6)', borderRadius: 8 }}>
             <div className="md:col-span-2 text-xs font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Náhradní motorka</div>
             {rd.replacement_model && <InfoRow label="Model" value={rd.replacement_model} />}
-            {rd.daily_price > 0 && <InfoRow label="Denní cena" value={`${Number(rd.daily_price).toLocaleString('cs-CZ')} Kč`} />}
+            {rd.daily_price > 0 && <InfoRow label="Denní cena" value={czk(rd.daily_price)} />}
             {(rd.original_end_date || rd.remaining_days) && (() => {
               const endDate = rd.original_end_date ? new Date(rd.original_end_date + (rd.original_end_date.includes('T') ? '' : 'T23:59:59')) : null
               if (endDate && !isNaN(endDate)) {
@@ -93,7 +94,7 @@ export function SOSSection({ booking, sosIncidents, navigate }) {
               const d = rd.remaining_days
               return d ? <InfoRow label="Zbývající dny" value={`${d} ${d === 1 ? 'den' : d < 5 ? 'dny' : 'dní'}`} /> : null
             })()}
-            {rd.payment_amount > 0 && <InfoRow label="Zaplaceno celkem" value={<span style={{ fontWeight: 800, color: '#1a8a18' }}>{Number(rd.payment_amount).toLocaleString('cs-CZ')} Kč</span>} />}
+            {rd.payment_amount > 0 && <InfoRow label="Zaplaceno celkem" value={<span style={{ fontWeight: 800, color: '#1a8a18' }}>{czk(rd.payment_amount)}</span>} />}
           </div>
         )}
         <div className="flex flex-wrap gap-3 text-sm">
@@ -117,7 +118,7 @@ export function SOSSection({ booking, sosIncidents, navigate }) {
                   className="font-bold cursor-pointer max-lg:min-h-[32px]" style={{ color: '#dc2626', background: 'none', border: 'none', fontFamily: 'monospace', fontSize: 13, padding: 0 }}>
                   #{i2.id.slice(-8).toUpperCase()}
                 </button>
-                <span>{SOS_TYPE_LABELS[i2.type] || i2.type}{i2.severity ? ` (${i2.severity})` : ''} — {SOS_STATUS_LABELS[i2.status] || i2.status}</span>
+                <span>{SOS_TYPE_LABELS[i2.type] || i2.type}{i2.severity ? ` (závažnost ${(SEVERITY_MAP[i2.severity]?.label || i2.severity).toLowerCase()})` : ''} — {SOS_STATUS_LABELS[i2.status] || i2.status}</span>
                 {i2.title && <span>— {i2.title}</span>}
                 <span style={{ color: '#1a2e22' }}>{fmtDT(i2.created_at)}</span>
                 {i2.resolved_at && <span style={{ color: '#1a8a18' }}>→ vyřešeno {fmtDT(i2.resolved_at)}</span>}
@@ -164,7 +165,7 @@ export function AddressBlock({ label, method, address, branchName, lat, lng, fee
       {hasGps && <div className="text-xs mt-1" style={{ color: '#6b7280', fontFamily: 'monospace' }}>GPS: {Number(lat).toFixed(6)}, {Number(lng).toFixed(6)}</div>}
       {fee > 0 && (
         <div className="mt-2 text-xs font-extrabold inline-block rounded-btn" style={{ padding: '2px 8px', background: '#fffbeb', color: '#92400e', border: '1px solid #fde68a' }}>
-          Poplatek: {Number(fee).toLocaleString('cs-CZ')} Kč
+          Poplatek: {czk(fee)}
         </div>
       )}
       {(mapLink || navLink) && (
@@ -223,11 +224,11 @@ export function DoorCodesSection({ doorCodes, booking, gateCode = null, docsGate
   // Sleva za vyzvednutí od 12:00 → kiosk vydá šatnu i motorku až od 12:00 v den začátku (SQL _kiosk_release_at)
   const releaseAt = kioskReleaseGate(b, branchType)
   const dt = v => v ? new Date(v).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
-  const motoCell = <div><div className="text-xs font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Kod k motorce</div><div className="text-lg font-black tracking-widest" style={{ color: '#0f1a14', fontFamily: 'monospace' }}>{motoCode?.door_code || '—'}</div></div>
+  const motoCell = <div><div className="text-xs font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Kód k motorce</div><div className="text-lg font-black tracking-widest" style={{ color: '#0f1a14', fontFamily: 'monospace' }}>{motoCode?.door_code || '—'}</div></div>
 
   return (
     <Card className="md:col-span-2">
-      <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Pristupove kody k pobocce</h3>
+      <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Přístupové kódy k pobočce</h3>
       <div className="p-4 rounded-lg" style={{ background: allSent ? '#dcfce7' : withheld ? '#fef3c7' : '#f1faf7', border: `1px solid ${allSent ? '#86efac' : withheld ? '#fcd34d' : '#d4e8e0'}` }}>
         <div className={`grid ${gear ? (gateCode ? 'grid-cols-2' : 'grid-cols-1') : gateCode ? 'grid-cols-3' : 'grid-cols-2'} gap-4 mb-3`}>
           {gateCode && <div title={gear ? 'Trvalý kód HORNÍ schránky s klíčem od visacího zámku vjezdové brány (pravý sloupek vrat). U výpůjčky výbavy ho zákazník dostává jako 1. kód (brána → šatna) spolu s vydaným kódem šatny. Mění se v Pobočky → Samoobsluha.' : 'Trvalý kód HORNÍ schránky s klíčem od visacího zámku vjezdové brány (pravý sloupek vrat). Zákazník ho dostává jako 1. kód (brána → šatna → motorka) spolu s vydaným kódem motorky. Mění se v Pobočky → Samoobsluha.'}><div className="text-xs font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Kód brány (horní schránka)</div><div className="text-lg font-black tracking-widest" style={{ color: '#0f1a14', fontFamily: 'monospace' }}>{gateCode}</div></div>}
@@ -244,11 +245,11 @@ export function DoorCodesSection({ doorCodes, booking, gateCode = null, docsGate
         </div>
         <div className="flex items-center gap-3 flex-wrap">
           {liveCodes.length === 0
-            ? <span className="inline-block rounded-btn text-xs font-bold" style={{ padding: '3px 10px', background: '#f3f4f6', color: '#6b7280' }} title="Žádný aktivní kód (rezervace zrušena / dokončena nebo kódy zneplatněny) — kiosk je nepřijme.">Kódy zneplatněny — kiosk neprijme</span>
-            : <span className="inline-block rounded-btn text-xs font-bold" style={{ padding: '3px 10px', background: allSent ? '#dcfce7' : '#fee2e2', color: allSent ? '#1a8a18' : '#dc2626' }} title={allSent ? 'Kódy byly zákazníkovi odeslány a kiosk je přijme (v termínu rezervace).' : 'Kód NEBYL zákazníkovi odeslán (zadržen) — kiosk ho NEPŘIJME, dokud se neodešle (doklady / „Odeslat“).'}>{allSent ? 'Odeslano zakaznikovi' : 'Neodeslano — kiosk zatim neprijme'}</span>}
+            ? <span className="inline-block rounded-btn text-xs font-bold" style={{ padding: '3px 10px', background: '#f3f4f6', color: '#6b7280' }} title="Žádný aktivní kód (rezervace zrušena / dokončena nebo kódy zneplatněny) — kiosk je nepřijme.">Kódy zneplatněny — kiosk nepřijme</span>
+            : <span className="inline-block rounded-btn text-xs font-bold" style={{ padding: '3px 10px', background: allSent ? '#dcfce7' : '#fee2e2', color: allSent ? '#1a8a18' : '#dc2626' }} title={allSent ? 'Kódy byly zákazníkovi odeslány a kiosk je přijme (v termínu rezervace).' : 'Kód NEBYL zákazníkovi odeslán (zadržen) — kiosk ho NEPŘIJME, dokud se neodešle (doklady / „Odeslat“).'}>{allSent ? 'Odesláno zákazníkovi' : 'Neodesláno — kiosk zatím nepřijme'}</span>}
           {anchorCode?.is_active && <span className="inline-block rounded-btn text-xs font-bold" style={{ padding: '3px 10px', background: '#dbeafe', color: '#2563eb' }}>Aktivní</span>}
           {anchorCode && !anchorCode.is_active && <span className="inline-block rounded-btn text-xs font-bold" style={{ padding: '3px 10px', background: '#f3f4f6', color: '#6b7280' }}>Neaktivní</span>}
-          {withheld && <span className="inline-block rounded-btn text-xs font-bold" style={{ padding: '3px 10px', background: '#fef3c7', color: '#b45309' }}>Zadrzeno: {withheld}</span>}
+          {withheld && <span className="inline-block rounded-btn text-xs font-bold" style={{ padding: '3px 10px', background: '#fef3c7', color: '#b45309' }}>Zadrženo: {withheld}</span>}
           {docsIncomplete && <span className="inline-block rounded-btn text-xs font-bold" style={{ padding: '3px 10px', background: '#fee2e2', color: '#dc2626' }} title="Kódy už zákazník dostal a zůstávají platné, ale doklady podle aktuální kontroly nejsou kompletní — doplňte je (Dokumenty / detail zákazníka → Nahrát doklady).">Doklady neúplné: {docsGate.reason || 'doklady chybí'}</span>}
           {signed && <span className="inline-block rounded-btn text-xs font-bold" style={{ padding: '3px 10px', background: '#dcfce7', color: '#1a8a18' }} title={selfService ? (gear ? 'Předávací protokol výbavy je podepsaný (velikosti potvrzené kódem šatny). PDF je v Dokumentech.' : 'Předávací protokol je podepsaný — kód motorky kóji otevře. PDF je v Dokumentech.') : 'Předávací protokol je podepsaný (odbavení obsluhou). PDF je v Dokumentech.'}>📝 Protokol podepsán {dt(signed)}</span>}
           {releaseAt && <span className="inline-block rounded-btn text-xs font-bold" style={{ padding: '3px 10px', background: '#fef3c7', color: '#92400e' }} title={`Rezervace má slevu za vyzvednutí od 12:00 — kód šatny i motorky kiosk přijme až ${fmtPragueDateTime(releaseAt)} (dřív ukáže hlášku a výzvu k úpravě času vyzvednutí). Dřívější čas vyzvednutí = sleva zanikne, rozdíl se doplatí a kód platí hned.`}>{LATE_PICKUP_KIOSK_CHIP}</span>}
@@ -381,7 +382,7 @@ export function DatesAndPaymentSection({ booking, bookingExtras, sosIncidents, o
       <div className="grid grid-cols-4 gap-3 p-3 rounded-lg" style={{ background: '#f1faf7', border: '1px solid #d4e8e0' }}>
         <KeyValueTile label="Od" value={booking.start_date ? new Date(booking.start_date + 'T00:00:00').toLocaleDateString('cs-CZ') : '—'} sub={isLegacyNoPickupTime(booking.pickup_time) ? 'kdykoliv během 1. dne' : `v ${fmtTimeHM(booking.pickup_time, DEFAULT_PICKUP_TIME)}`} />
         <KeyValueTile label="Do" value={booking.end_date ? new Date(booking.end_date + 'T00:00:00').toLocaleDateString('cs-CZ') : '—'} sub={`v ${fmtTimeHM(booking.return_time, DEFAULT_RETURN_TIME)}`} />
-        <KeyValueTile label="Celkem k úhradě" value={`${Number(booking.total_price || 0).toLocaleString('cs-CZ')} Kč`} accent="#1a8a18" big
+        <KeyValueTile label="Celkem k úhradě" value={czk(booking.total_price || 0)} accent="#1a8a18" big
           sub={booking.subscription_id ? subTotalNote(booking.total_price, subPlan) : undefined} />
         <KeyValueTile label="Dní" value={(() => { const d = Math.max(1, Math.round((new Date(booking.end_date) - new Date(booking.start_date)) / 86400000) + 1); return `${d} ${d === 1 ? 'den' : d < 5 ? 'dny' : 'dní'}` })()} />
       </div>
@@ -436,7 +437,7 @@ export function DatesAndPaymentSection({ booking, bookingExtras, sosIncidents, o
           <div className="rounded-lg p-2.5" style={{ background: '#fff', border: '1px solid #d4e8e0' }}>
             <div className="text-[11px] font-extrabold uppercase tracking-wider mb-1" style={{ color: '#4a5a52' }}>Kauce</div>
             <div className="text-sm font-extrabold" style={{ color: '#0f1a14' }}>
-              {booking.deposit > 0 ? `${Number(booking.deposit).toLocaleString('cs-CZ')} Kč` : '—'}
+              {booking.deposit > 0 ? czk(booking.deposit) : '—'}
             </div>
           </div>
         </div>
@@ -445,18 +446,18 @@ export function DatesAndPaymentSection({ booking, bookingExtras, sosIncidents, o
           <div className="mt-3 rounded-lg p-2.5" style={{ background: '#fef2f2', border: '1px solid #fecaca' }}>
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div>
-                <div className="text-[11px] font-extrabold uppercase tracking-wider mb-1" style={{ color: '#991b1b' }}>Refund (vrácení peněz)</div>
+                <div className="text-[11px] font-extrabold uppercase tracking-wider mb-1" style={{ color: '#991b1b' }}>Vratka (vrácení peněz)</div>
                 <div className="text-sm font-extrabold" style={{ color: '#7f1d1d' }}>
                   ↩️ Vráceno na {cardText || 'původní kartu'}
                 </div>
                 <div className="text-[11px] font-bold mt-0.5" style={{ color: '#991b1b' }}>
-                  Peníze obvykle dorazí do 5–7 pracovních dnů od refundu.
+                  Peníze obvykle dorazí do 5–7 pracovních dnů od vrácení.
                 </div>
               </div>
               {refundUrl && (
                 <a href={refundUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] font-extrabold rounded-btn"
                   style={{ padding: '4px 10px', background: '#ede9fe', color: '#6d28d9', textDecoration: 'none', border: '1px solid #ddd6fe' }}>
-                  Stripe refund ↗
+                  Vratka ve Stripe ↗
                 </a>
               )}
             </div>
@@ -469,23 +470,23 @@ export function DatesAndPaymentSection({ booking, bookingExtras, sosIncidents, o
         )}
       </div>
 
-      {/* Příslušenství — přehledná tabulka */}
+      {/* Výbava a poplatky — přehledná tabulka */}
       {(bookingExtras?.length > 0 || booking.extras_price > 0 || booking.delivery_fee > 0) && (
         <div className="mt-3 p-3 rounded-lg" style={{ background: '#f1faf7', border: '1px solid #d4e8e0' }}>
           <div className="flex items-center justify-between mb-2">
-            <div className="text-xs font-extrabold uppercase tracking-wider" style={{ color: '#4a5a52' }}>Příslušenství a poplatky</div>
-            <div className="text-sm font-extrabold" style={{ color: '#0f1a14' }}>{Number(booking.extras_price || 0).toLocaleString('cs-CZ')} Kč</div>
+            <div className="text-xs font-extrabold uppercase tracking-wider" style={{ color: '#4a5a52' }}>Výbava a poplatky</div>
+            <div className="text-sm font-extrabold" style={{ color: '#0f1a14' }}>{czk(booking.extras_price || 0)}</div>
           </div>
           {bookingExtras?.length > 0 && (
             <div className="rounded-lg" style={{ background: '#fff', border: '1px solid #d4e8e0' }}>
               {bookingExtras.map((ex, i) => {
-                const name = ex.name || ex.extras_catalog?.name || `Extra ${i + 1}`
+                const name = ex.name || ex.extras_catalog?.name || `Položka ${i + 1}`
                 const unit = Number(ex.unit_price || ex.extras_catalog?.price_per_day || 0)
                 const qty = Number(ex.quantity || 1)
                 return (
                   <div key={i} className="flex items-center justify-between px-3 py-1.5" style={{ borderTop: i === 0 ? 'none' : '1px solid #eef4f0', fontSize: 13 }}>
                     <span className="font-semibold" style={{ color: '#0f1a14' }}>{name}{qty > 1 ? ` × ${qty}` : ''}</span>
-                    <span className="font-extrabold" style={{ color: '#1a2e22' }}>{(unit * qty).toLocaleString('cs-CZ')} Kč</span>
+                    <span className="font-extrabold" style={{ color: '#1a2e22' }}>{czk(unit * qty)}</span>
                   </div>
                 )
               })}
@@ -498,7 +499,7 @@ export function DatesAndPaymentSection({ booking, bookingExtras, sosIncidents, o
           )}
           {booking.delivery_fee > 0 && (
             <div className="mt-2 text-xs font-bold" style={{ color: '#4a5a52' }}>
-              Doručení (separátní pole): <span className="font-extrabold" style={{ color: '#0f1a14' }}>{Number(booking.delivery_fee).toLocaleString('cs-CZ')} Kč</span>
+              Doručení (samostatná položka): <span className="font-extrabold" style={{ color: '#0f1a14' }}>{czk(booking.delivery_fee)}</span>
             </div>
           )}
         </div>

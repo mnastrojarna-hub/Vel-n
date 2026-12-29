@@ -1,4 +1,5 @@
 import SearchInput from '../../components/ui/SearchInput'
+import { Loading, Empty, LoadError } from '../../components/ui/States'
 import { MobileCardList, MobileCard, MobileActions, MobileActionButton } from './MobileCard'
 
 // Šablony zpráv na telefonu/tabletu (≤ 1023 px): hlavička pod sebou, hledání přes celou šířku,
@@ -29,14 +30,14 @@ function Pill({ label, color, bg, mono = false }) {
 
 export default function TemplatesMobile({
   channel, channelLabel, totalCount, filtered, loading, error, debugMode, search, setSearch,
-  langLabel, onAdd, onEdit, onDuplicate, onToggle, onDelete,
+  onRetry, langLabel, onAdd, onEdit, onDuplicate, onToggle, onDelete,
 }) {
   return (
     <div style={{ minWidth: 0 }}>
       <div className="mb-4">
         <div className="flex items-center" style={{ gap: 8, minWidth: 0 }}>
           <h2 className="font-extrabold uppercase tracking-wide" style={{ fontSize: 14, color: '#1a2e22', minWidth: 0, overflowWrap: 'anywhere' }}>
-            {channelLabel} Šablony
+            Šablony — {channelLabel}
           </h2>
           <span className="rounded-btn font-extrabold shrink-0" style={{ fontSize: 13, padding: '3px 10px', color: '#1a2e22', background: '#f1faf7' }}>
             {totalCount}
@@ -59,21 +60,12 @@ export default function TemplatesMobile({
         <div className="mb-3 p-3 rounded-card" style={{ background: '#fffbeb', border: '1px solid #fbbf24', fontSize: 12, fontFamily: 'monospace', color: '#78350f', overflowWrap: 'anywhere' }}>
           <strong>DIAGNOSTIKA MessageTemplatesTab ({channel})</strong><br />
           <div>templates: {totalCount}, filtered: {filtered.length}, search: "{search}"</div>
-          {error && <div style={{ color: '#dc2626' }}>ERROR: {error}</div>}
+          {error && <div style={{ color: '#dc2626' }}>ERROR: {error.message}</div>}
         </div>
       )}
 
-      {error && <div className="mb-3 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 14, overflowWrap: 'anywhere' }}>{error}</div>}
-
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : filtered.length === 0 ? (
-        <div className="bg-white rounded-card shadow-card text-center" style={{ padding: '28px 16px' }}>
-          <div style={{ fontSize: 40, marginBottom: 8 }}>📝</div>
-          <div style={{ color: '#1a2e22', fontSize: 14, fontWeight: 700 }}>
-            {search ? 'Žádné šablony odpovídající hledání' : `Zatím žádné ${channelLabel} šablony. Vytvořte první!`}
-          </div>
-        </div>
+      {error ? <LoadError error={error} onRetry={onRetry} what="šablony" /> : loading ? <Loading /> : filtered.length === 0 ? (
+        <Empty>{search ? 'Žádné šablony odpovídající hledání' : `Zatím žádné ${channelLabel} šablony. Vytvořte první!`}</Empty>
       ) : (
         <MobileCardList tabletGrid>
           {filtered.map(tpl => {
@@ -100,7 +92,7 @@ export default function TemplatesMobile({
                   <Pill label={langLabel(tpl.language)} color="#1a2e22" bg="#f1faf7" />
                   {tpl.trigger_type
                     ? <Pill label={tpl.trigger_type} color="#b45309" bg="#fef3c7" mono />
-                    : <span style={{ fontSize: 12, color: '#6b7280', alignSelf: 'center' }}>Bez triggeru</span>}
+                    : null}
                 </div>
 
                 {channel === 'email' && (tpl.subject_template || tpl.subject) && (

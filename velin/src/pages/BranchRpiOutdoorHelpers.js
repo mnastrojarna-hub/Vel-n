@@ -201,7 +201,7 @@ export function draftToOutdoor(draft, { devices, audio, doors }) {
   const after = String(draft?.light_after_close_s ?? '').trim()
   if (after !== '') {
     const n = parseInt(after, 10)
-    if (!Number.isFinite(n) || n < 0) return { error: 'Venek: doběh světla musí být celé nezáporné číslo sekund (prázdné = globální světlo po zavření).' }
+    if (!Number.isFinite(n) || n < 0) return { error: 'Venek: doběh světla musí být celé nezáporné číslo sekund (prázdné = společné „Světlo po zavření“).' }
     outdoor.light_after_close_s = n
   }
   const lightMode = modeOf(draft?.light_mode, OUTDOOR_LIGHT_MODES, LIGHT_MODE_AUTO)

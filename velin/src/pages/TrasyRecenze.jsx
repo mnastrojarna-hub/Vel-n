@@ -2,6 +2,10 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import SearchInput from '../components/ui/SearchInput'
 import Button from '../components/ui/Button'
+import { Loading, Empty, LoadError } from '../components/ui/States'
+import { tell } from '../lib/ask'
+import { staffErr } from '../lib/staffError'
+import { dateTimeText, num } from '../lib/format'
 import { SmallBtn } from './BranchHelpers'
 import { useMediaQuery } from '../hooks/useIsMobile'
 import { safeHttpUrl } from '../lib/htmlEscape'
@@ -117,7 +121,7 @@ export default function TrasyRecenze({ routes, onOpenRoute, onChanged }) {
       setHasMore(rows.length === PAGE)
       loadNames(rows)
     } catch (e) {
-      if (my === reqId.current) setErr(e.message)
+      if (my === reqId.current) setErr(e)
     } finally {
       if (my === reqId.current) { setLoading(false); setLoadingMore(false) }
     }
@@ -137,6 +141,8 @@ export default function TrasyRecenze({ routes, onOpenRoute, onChanged }) {
         head(q => q.eq('status', 'hidden')),
         supabase.from('route_reviews').select('rating').eq('status', 'approved').limit(1001),
       ])
+      const bad = [all, comments, hidden, approved].find(r => r.error)
+      if (bad) throw bad.error
       const rs = approved.data || []
       setTotals({
         count: all.count ?? 0,
@@ -145,7 +151,7 @@ export default function TrasyRecenze({ routes, onOpenRoute, onChanged }) {
         avg: rs.length ? Math.round(rs.reduce((s, r) => s + r.rating, 0) / rs.length * 10) / 10 : null,
         avgPartial: rs.length > 1000, // nad 1000 recenzí je průměr ze vzorku
       })
-    } catch { /* souhrn je jen doplněk, chyba nesmí zabít seznam */ }
+    } catch { setTotals(false) /* souhrn je jen doplněk, chyba nesmí zabít seznam */ }
   }, [])
 
   useEffect(() => { loadTotals() }, [loadTotals])
@@ -154,7 +160,7 @@ export default function TrasyRecenze({ routes, onOpenRoute, onChanged }) {
     const next = rev.status === 'hidden' ? 'approved' : 'hidden'
     const { error } = await supabase.from('route_reviews')
       .update({ status: next, updated_at: new Date().toISOString() }).eq('id', rev.id)
-    if (error) { setErr(error.message); return }
+    if (error) { await tell('Recenzi se nepodařilo změnit: ' + staffErr(error), { danger: true }); return }
     setReviews(rs => rs.map(r => r.id === rev.id ? { ...r, status: next } : r))
     loadTotals()
     onChanged?.()
@@ -163,7 +169,7 @@ export default function TrasyRecenze({ routes, onOpenRoute, onChanged }) {
   async function remove(rev) {
     const { error } = await supabase.from('route_reviews').delete().eq('id', rev.id)
     setConfirm(null)
-    if (error) { setErr(error.message); return }
+    if (error) { await tell('Recenzi se nepodařilo smazat: ' + staffErr(error), { danger: true }); return }
     setReviews(rs => rs.filter(r => r.id !== rev.id))
     loadTotals()
     onChanged?.()
@@ -190,21 +196,15 @@ export default function TrasyRecenze({ routes, onOpenRoute, onChanged }) {
         </div>
         <span className="ml-auto text-xs font-bold" style={{ color: '#6b8f7b' }}>
           {totals
-            ? `${totals.count} recenzí · ${totals.comments} s komentářem · ${totals.hidden} skrytých${totals.avg != null ? ` · průměr ★ ${totals.avgPartial ? '~' : ''}${totals.avg}` : ''}`
-            : 'počítám souhrn…'}
+            ? `${num(totals.count)} recenzí · ${totals.comments} s komentářem · ${totals.hidden} skrytých${totals.avg != null ? ` · průměr ★ ${totals.avgPartial ? '~' : ''}${totals.avg}` : ''}`
+            : totals === false ? 'souhrn se nepodařilo načíst' : 'počítám souhrn…'}
         </span>
       </div>
 
-      {err && <p className="text-sm mb-3" style={{ color: '#dc2626' }}>{err}</p>}
+      <LoadError error={err} onRetry={() => load(false)} what="recenze tras" />
 
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-7 w-7 border-t-2 border-brand-gd" />
-        </div>
-      ) : reviews.length === 0 ? (
-        <p className="text-sm py-8 text-center" style={{ color: '#6b8f7b' }}>
-          {filter === 'all' && !dSearch ? 'Zatím žádné recenze tras.' : 'Žádná recenze neodpovídá filtru.'}
-        </p>
+      {loading ? <Loading /> : reviews.length === 0 ? (
+        !err && <Empty>{filter === 'all' && !dSearch ? 'Zatím žádné recenze tras.' : 'Žádná recenze neodpovídá filtru.'}</Empty>
       ) : (
         <>
           <div className="flex flex-col gap-3">
@@ -235,7 +235,7 @@ export default function TrasyRecenze({ routes, onOpenRoute, onChanged }) {
                       )}
                     </div>
                     <span className="text-xs" style={{ color: '#6b8f7b' }}>
-                      {new Date(rev.created_at).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' })}
+                      {dateTimeText(rev.created_at)}
                     </span>
                   </div>
                   {rev.review_text?.trim()

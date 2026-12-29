@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { dateText } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
@@ -39,7 +40,7 @@ export function MotoCard({ m, logs: mLogs, expanded, setExpanded, onAction, onRe
           {isStuck && <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: '#fef3c7', color: '#b45309' }}>Otevřený log — stav: {m.status}</span>}
           {upcoming && !term && mLogs[0]?.service_date && (
             <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: '#ecfdf5', color: '#059669' }}>
-              {new Date(mLogs[0].service_date).toLocaleDateString('cs-CZ')}
+              {dateText(mLogs[0].service_date)}
             </span>
           )}
         </div>

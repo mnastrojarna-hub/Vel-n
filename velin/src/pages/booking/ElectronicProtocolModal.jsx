@@ -2,6 +2,10 @@ import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { uploadHtmlAsPdf } from '../../lib/htmlToPdf'
 import Modal from '../../components/ui/Modal'
+import { Loading, LoadError } from '../../components/ui/States'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
+import { dateTimeText } from '../../lib/format'
 import Button from '../../components/ui/Button'
 import SignaturePad from '../../components/ui/SignaturePad'
 import { buildDocVars, listAccessoryItems } from './bookingDocTemplates'
@@ -28,6 +32,7 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [vars, setVars] = useState(null)
+  const [loadFailed, setLoadFailed] = useState(false)   // údaje protokolu se nenačetly → neukládat
   const [docLang, setDocLang] = useState('cs')   // bookings.language → dvojjazyčný protokol (protocolI18n.js)
   const [accessories, setAccessories] = useState([])
   // Číselník velikostí per typ výbavy (accessory_types) — pro změnu velikosti při předání
@@ -47,7 +52,7 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
   const [codeVerified, setCodeVerified] = useState(false)
   const [codeChecked, setCodeChecked] = useState(false)
   // Samoobslužná pobočka (branches.type = 'samoobslužná', shodně s DB _is_self_service_booking): podpis
-  // ve Velíně nastaví bookings.handover_protocol_filled_at (hradlo kódu motorky na displeji, §1 návrhu);
+  // ve Velínu nastaví bookings.handover_protocol_filled_at (hradlo kódu motorky na displeji, §1 návrhu);
   // už podepsaný protokol (displej pobočky; starší buildy appky) se podruhé nevystavuje — `alreadySigned` modal zablokuje.
   const [selfService, setSelfService] = useState(false)
   const [alreadySigned, setAlreadySigned] = useState(null)
@@ -68,12 +73,12 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
   useEffect(() => { if (open) load() }, [open, bookingId, type])
 
   async function load() {
-    setLoading(true); setError(null); errReveal.clear()
+    setLoading(true); setError(null); setLoadFailed(false); errReveal.clear()
     try {
       const { data: booking, error: bErr } = await supabase.from('bookings').select(`*, ${BOOKING_BRANCH_EMBED}, motorcycles!moto_id(model, spz, vin, year, license_required, branches(type, address, zip, city))`).eq('id', bookingId).single()
-      if (bErr || !booking) throw new Error('Rezervace nenalezena: ' + (bErr?.message || 'no data'))
+      if (bErr || !booking) throw new Error('Rezervaci se nepodařilo načíst: ' + (bErr?.message || 'nenalezena'))
       let customer = {}
-      if (booking.user_id) { const { data: prof } = await supabase.from('profiles').select('id, full_name, email, phone, street, city, zip, country, ico, dic, license_number, license_expiry').eq('id', booking.user_id).single(); if (prof) customer = prof }
+      if (booking.user_id) { const { data: prof, error: pErr } = await supabase.from('profiles').select('id, full_name, email, phone, street, city, zip, country, ico, dic, license_number, license_expiry').eq('id', booking.user_id).maybeSingle(); if (pErr) throw pErr; if (prof) customer = prof }
       await loadCompanyInfo() // „Pronajímatel" v protokolu = aktuální provozovatel (company_info)
       const v = buildDocVars(booking, customer, bookingId)
       v._customer_id = customer.id || booking.user_id || null
@@ -115,13 +120,14 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
       }
       // Načti přístupový kód k motorce pro tuto rezervaci (pro ověření identity).
       setCodeInput(''); setCodeVerified(false); setCodeChecked(false)
-      const { data: dc } = await supabase.from('branch_door_codes').select('door_code')
+      const { data: dc, error: dcErr } = await supabase.from('branch_door_codes').select('door_code')
         .eq('booking_id', bookingId).eq('code_type', g ? 'accessories' : 'motorcycle')
         .order('created_at', { ascending: false }).limit(1)
+      if (dcErr) throw dcErr   // jinak by se ověření kódem při výpadku tiše přeskočilo
       const code = dc?.[0]?.door_code || ''
       setMotoCode(code || verifiedCode)
       if (verifiedCode) { setCodeInput(verifiedCode); setCodeVerified(true); setCodeChecked(true) }
-    } catch (e) { setError(e.message) }
+    } catch (e) { setLoadFailed(true); setError(staffErr(e)) }
     setLoading(false)
   }
 
@@ -134,7 +140,14 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
     setCodeVerified(ok); setCodeChecked(true)
   }
 
+  const busyRef = useRef(false)   // druhý klik nesmí vystavit druhý protokol
   async function handleSave() {
+    if (busyRef.current) return
+    busyRef.current = true
+    try { await saveProtocol() } finally { busyRef.current = false }
+  }
+
+  async function saveProtocol() {
     // Identita: pokud má rezervace kód k motorce, musí se před uložením ověřit.
     if (motoCode && !codeVerified) {
       setError(`Ověřte ${gearOnly ? 'kód šatny' : 'kód k motorce'} (identita zákazníka) — zadejte kód, který zákazník obdržel, a klikněte na „Ověřit“.`)
@@ -213,7 +226,7 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
         gearRemovalFailed = !!rErr || !rRows?.length
         if (gearRemovalFailed) console.warn('[ElectronicProtocolModal] removing unticked gear from booking failed:', rErr?.message || '0 rows updated')
       }
-      // Samoobslužná pobočka: podpis ve Velíně = stav protokolu na rezervaci. Trigger
+      // Samoobslužná pobočka: podpis ve Velínu = stav protokolu na rezervaci. Trigger
       // trg_handover_signed_notify_kiosk pak jednotce pošle protocol_signed (overlay na
       // displeji zmizí / kóje se otevře). `.is(null)`:
       // kdyby mezitím podepsal zákazník, jeho čas se nepřepíše. Obslužnou pobočku řeší
@@ -247,14 +260,14 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
       if (info.customerEmail) {
         try { emailResult = await sendProtocolEmail(info) } catch (e) { emailResult = { sent: false, error: e.message || String(e) } }
       }
-      if (gearRemovalFailed) window.alert('Protokol je uložený, ale odškrtnutou výbavu (' + accessories.filter(a => a.field && !a.added && (a.deleted || !a.checked)).map(a => a.label || a.field).join(', ') + ') se nepodařilo odebrat z rezervace — upravte výbavu v rezervaci ručně.')
+      if (gearRemovalFailed) await tell('Protokol je uložený, ale odškrtnutou výbavu (' + accessories.filter(a => a.field && !a.added && (a.deleted || !a.checked)).map(a => a.label || a.field).join(', ') + ') se nepodařilo odebrat z rezervace — upravte výbavu v rezervaci ručně.', { title: 'Protokol uložen', danger: true })
       onSaved && onSaved({ ...info, emailSent: emailResult.sent, emailError: emailResult.error, protocolStateSet, gearRemovalFailed })
     } catch (e) {
       // 23505 = unikátní index generated_documents_handover_once (protokol ze samoobsluhy už existuje)
       const dup = e?.code === '23505' || /handover_once/.test(e?.message || '')
       setError(dup
         ? 'Předávací protokol už je podepsán (displej pobočky) — najdete ho v Dokumentech. Druhý se nevystavuje.'
-        : 'Uložení selhalo: ' + e.message)
+        : 'Uložení selhalo: ' + staffErr(e))
       errReveal.reveal()
     }
     setSaving(false)
@@ -271,7 +284,9 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
   return (
     <Modal open={open} title={title} onClose={onClose} wide>
       {loading ? (
-        <div className="py-8 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
+        <Loading />
+      ) : loadFailed ? (
+        <><LoadError error={error} onRetry={load} what="údaje pro protokol" /><div className="flex justify-end"><Button onClick={onClose}>Zavřít</Button></div></>
       ) : alreadySigned ? (
         // Samoobsluha: protokol se podepisuje právě jednou (displej pobočky / Velín) — podruhé se nevystavuje
         <div className="space-y-4">
@@ -281,7 +296,7 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
             </div>
           )}
           <div className="p-3 rounded-card" style={{ background: '#dcfce7', color: '#166534', fontSize: 13 }}>
-            <strong>Předávací protokol už je podepsán</strong> ({new Date(alreadySigned).toLocaleString('cs-CZ')}) — zákazník ho podepsal
+            <strong>Předávací protokol už je podepsán</strong> ({dateTimeText(alreadySigned)}) — zákazník ho podepsal
             na displeji pobočky. Podepsané PDF je v Dokumentech; na samoobslužné pobočce se protokol podepisuje jen jednou.
           </div>
           <div className="flex justify-end"><Button onClick={onClose}>Zavřít</Button></div>
@@ -296,7 +311,7 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
           )}
           {kioskPf && (
             <div className="p-3 rounded-card" style={{ background: '#dbeafe', fontSize: 13, color: '#1e3a8a', border: '1px solid #93c5fd' }}>
-              <strong>Předvyplněno na kiosku</strong> {new Date(kioskPf.at).toLocaleString('cs-CZ')}{kioskPf.by ? ` (${kioskPf.by})` : ''} — zkontrolujte (stav km opravte na skutečný),
+              <strong>Předvyplněno na kiosku</strong> {dateTimeText(kioskPf.at)}{kioskPf.by ? ` (${kioskPf.by})` : ''} — zkontrolujte (stav km opravte na skutečný),
               zákazník nadiktuje kód k motorce a podepíše se. Podpisem se rezervace aktivuje.
             </div>
           )}

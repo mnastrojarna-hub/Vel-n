@@ -31,6 +31,7 @@ const Government = lazy(() => import('./pages/Government'))
 const AICopilot = lazy(() => import('./pages/AICopilot'))
 const SOSPanel = lazy(() => import('./pages/SOSPanel'))
 const Branches = lazy(() => import('./pages/Branches'))
+const BranchPage = lazy(() => import('./pages/pobocky/BranchPage'))
 const Logistika = lazy(() => import('./pages/Logistika'))
 const Trasy = lazy(() => import('./pages/Trasy'))
 const Employees = lazy(() => import('./pages/Employees'))
@@ -97,6 +98,7 @@ export default function App() {
           <Route path="/ai-copilot" element={G('ai', <AICopilot admin={admin} />)} />
           <Route path="/slevove-kody" element={G('discount-codes', <DiscountCodes />)} />
           <Route path="/pobocky" element={G('branches', <Branches />)} />
+          <Route path="/pobocky/:id" element={G('branches', <BranchPage admin={admin} />)} />
           <Route path="/logistika" element={G('logistics', <Logistika />)} />
           <Route path="/trasy" element={G('trasy', <Trasy />)} />
           <Route path="/sos" element={G('sos', <SOSPanel />)} />

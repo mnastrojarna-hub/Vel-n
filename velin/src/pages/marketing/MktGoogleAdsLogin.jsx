@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import Button from '../../components/ui/Button'
 import { Notice, L, Muted, inputCls, inputStyle } from './mktUi'
-import { Fold } from './mktFold'
+import { Fold, openFold } from './mktFold'
+import { askText } from '../../lib/ask'
 
 // Připojení Google Ads přihlášením Google účtem (OAuth) — pro účty, kde nejde vytvořit klíč servisního účtu.
 // Vše se děje jen v prohlížeči majitele: Velín nic neukládá ani neposílá na server. Výsledkem jsou tři hodnoty,
-// které majitel uloží do GitHub Secrets (pracovník je čte jako GOOGLE_ADS_CLIENT_ID / _SECRET / _REFRESH_TOKEN).
+// které majitel uloží do GitHub Secrets (zpracování na pozadí je čte jako GOOGLE_ADS_CLIENT_ID / _SECRET / _REFRESH_TOKEN).
 const KEY = 'mkt_gads_oauth'
 const SCOPE = 'https://www.googleapis.com/auth/adwords'
 const SECRETS_URL = 'https://github.com/mnastrojarna-hub/Vel-n/settings/secrets/actions/new'
@@ -20,7 +21,7 @@ const read = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || 'nul
 
 function CopyRow({ name, value }) {
   const [done, setDone] = useState(false)
-  const copy = async () => { try { await navigator.clipboard.writeText(value); setDone(true); setTimeout(() => setDone(false), 2500) } catch { window.prompt(`Zkopírujte hodnotu pro ${name}:`, value) } }
+  const copy = async () => { try { await navigator.clipboard.writeText(value); setDone(true); setTimeout(() => setDone(false), 2500) } catch { await askText('Prohlížeč kopírování nepovolil. Označte hodnotu a zkopírujte ji ručně.', { title: name, value, confirmLabel: 'Hotovo' }) } }
   return (
     <div className="flex items-center justify-between gap-3 py-2 text-sm" style={{ borderBottom: '1px solid #eef5f1' }}>
       <div className="min-w-0"><b style={{ fontFamily: 'monospace' }}>{name}</b><div className="text-xs" style={{ color: '#6b7280', overflowWrap: 'anywhere' }}>{value.slice(0, 8)}… ({value.length} znaků)</div></div>
@@ -43,8 +44,8 @@ export default function MktGoogleAdsLogin({ saved }) {
     const q = new URLSearchParams(window.location.search), state = q.get('state') || ''
     if (!state.startsWith('gads-')) return
     const mem = read()
-    window.history.replaceState(null, '', '/marketing?tab=Nastavení')   // kód nenechávat v adrese
-    setOpen(true)
+    window.history.replaceState(null, '', '/marketing?tab=nastaveni&pohled=pripojeni')   // kód nenechávat v adrese
+    setOpen(true); openFold('set.gads_login')
     if (!mem || mem.state !== state) { setMsg({ bad: true, t: 'Návrat z Googlu nepatří k přihlášení zahájenému v tomto okně — začněte znovu.' }); return }
     setClientId(mem.client_id)
     if (q.get('error')) { setMsg({ bad: true, t: ERR[q.get('error')] || `Google přihlášení odmítl (${q.get('error')}).` }); return }
@@ -110,7 +111,7 @@ export default function MktGoogleAdsLogin({ saved }) {
           <CopyRow name="GOOGLE_ADS_REFRESH_TOKEN" value={out.refresh} />
           <div className="mt-3 flex gap-2 flex-wrap items-center">
             <a href={SECRETS_URL} target="_blank" rel="noreferrer" className="text-sm font-extrabold" style={{ color: '#1a8a18' }}>Otevřít GitHub — nový secret ↗</a>
-            <Button small onClick={() => { setOut(null); setOpen(false); setMsg({ t: 'Hodnoty jsou z Velínu pryč. Po uložení na GitHubu klepněte nahoře na „Zjistit přístupy“.' }) }}>Mám uloženo — zapomenout</Button>
+            <Button small onClick={() => { setOut(null); setOpen(false); setMsg({ t: 'Hodnoty jsou z Velínu pryč. Po uložení na GitHubu klepněte v bloku Přístupy na GitHubu na „Zjistit přístupy“.' }) }}>Mám uloženo — zapomenout</Button>
           </div>
           <div className="mt-2"><Muted>Hodnoty jsou jen v tomto okně — po jeho zavření zmizí a přihlášení by se muselo zopakovat.</Muted></div>
         </div>

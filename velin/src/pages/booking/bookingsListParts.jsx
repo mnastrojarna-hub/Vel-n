@@ -7,6 +7,7 @@ import { paymentStatusInfo } from './bookingConstants'
 import { rentalDays } from '../../lib/rentalDays'
 import { SubscriptionTag } from '../subscriptions/subscriptionBookings'
 import { SwapTag } from './SwapChainInfo'
+import { czk } from '../../lib/format'
 
 /** Počet dní + změna termínu oproti původní rezervaci (štítek +Nd / −Nd). */
 export function bookingDaysInfo(b) {
@@ -35,6 +36,19 @@ export function SourceTags({ b, install, fs = 'text-[9px]' }) {
       {b.booking_source === 'web' ? <span className={`ml-1 ${fs} font-extrabold px-1.5 py-0.5 rounded-btn`} style={{ background: '#dbeafe', color: '#2563eb' }}>WEB</span> : b.booking_source === 'app' ? <span className={`ml-1 ${fs} font-extrabold px-1.5 py-0.5 rounded-btn`} style={{ background: '#dcfce7', color: '#16a34a' }}>APP</span> : null}
       {b.created_via_ai ? <span className={`ml-1 ${fs} font-extrabold px-1.5 py-0.5 rounded-btn`} style={{ background: '#fef3c7', color: '#92400e' }} title="Vytvořeno přes AI asistenta">🤖 AI</span> : null}
       <AppInstallBadge install={install} />
+    </>
+  )
+}
+
+/** Cena rezervace (podle ní se řadí, filtruje i exportuje) + drobně „zaplaceno X“ podle dokladů, když se liší. */
+export function PriceCell({ b, paid }) {
+  const price = Number(b.total_price) || 0
+  const differs = paid !== undefined && Math.round(paid * 100) !== Math.round(price * 100)
+  return (
+    <>
+      <span style={{ whiteSpace: 'nowrap' }}>{price || paid !== undefined ? czk(price) : '—'}</span>
+      {differs && <span className="block font-semibold" style={{ fontSize: 11, color: '#6b7280', whiteSpace: 'nowrap' }}
+        title="Přijaté platby podle dokladů minus dobropisy">zaplaceno {czk(paid)}</span>}
     </>
   )
 }

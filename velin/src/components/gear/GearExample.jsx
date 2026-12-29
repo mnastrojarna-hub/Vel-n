@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { quote, itemsSum, czk, daysLabel, INPUT } from './gearShared'
+import { czk } from '../../lib/format'
+import { quote, itemsSum, daysText, INPUT } from './gearShared'
 
 // Živý příklad výpočtu podle aktuálního ceníku: pro každý aktivní komplet
 // „zákazník vybere všechny jeho kusy na N dní“ → kolik zaplatí (stejné pravidlo jako DB).
@@ -16,7 +17,7 @@ export default function GearExample({ prices }) {
         <span>na</span>
         <input type="number" min="1" max="366" value={days} onChange={e => setDays(e.target.value)}
           style={{ ...INPUT, width: 70, padding: '3px 8px', background: '#fff' }} className="max-lg:min-h-[36px]" />
-        <span>{daysLabel(n)}:</span>
+        <span>{daysText(n).split(' ').pop()}:</span>
       </div>
       {sets.length === 0 && activeItems.length === 0 && <div>Ceník je prázdný.</div>}
       <ul className="space-y-1" style={{ margin: 0, paddingLeft: 18 }}>
@@ -32,7 +33,7 @@ export default function GearExample({ prices }) {
               {!complete
                 ? <span style={{ color: '#b45309' }}> — obsahuje neaktivní nebo smazaný kus, na webu ho nejde složit</span>
                 : <>
-                    {' '}{n} {daysLabel(n)} = <strong>{czk(q.perDay * n)}</strong>
+                    {' '}{daysText(n)} = <strong>{czk(q.perDay * n)}</strong>
                     {applied
                       ? <span style={{ color: '#1a8a18' }}> (kusy zvlášť by stály {czk(sum * n)})</span>
                       : <span style={{ color: '#b45309' }}> — tento komplet se neuplatní, není levnější než jeho kusy ({czk(sum)} / den)</span>}
@@ -41,7 +42,7 @@ export default function GearExample({ prices }) {
           )
         })}
         {activeItems.slice(0, 1).map(i => (
-          <li key={i.key}>Jen {String(i.label).toLowerCase()} {n} {daysLabel(n)} = <strong>{czk(Number(i.price_per_day) * n)}</strong></li>
+          <li key={i.key}>Jen {String(i.label).toLowerCase()} {daysText(n)} = <strong>{czk(Number(i.price_per_day) * n)}</strong></li>
         ))}
       </ul>
       <p className="text-xs mt-2" style={{ color: '#6b7a72' }}>

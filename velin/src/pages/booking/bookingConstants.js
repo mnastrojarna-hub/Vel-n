@@ -1,7 +1,10 @@
 import { isGearHistoryEntry, describeGearHistory } from './gearHistory'
 import { STATUS_MAP } from '../../components/ui/StatusBadge'
 
-export const TABS = ['Detail', 'Mapa a poloha', 'Kalendář motorky', 'Dokumenty', 'Platby', 'Reklamace']
+export const TABS = [
+  { key: 'detail', label: 'Detail' }, { key: 'poloha', label: 'Mapa a poloha' }, { key: 'kalendar', label: 'Kalendář motorky' },
+  { key: 'dokumenty', label: 'Dokumenty' }, { key: 'platby', label: 'Platby' }, { key: 'reklamace', label: 'Reklamace' },
+]
 
 export const ACTIONS = {
   pending: [
@@ -45,7 +48,7 @@ export const CANCEL_SOURCE_LABELS = Object.fromEntries(CANCEL_REASONS.map(r => [
 
 // Texty stavů rezervace — stejná slova jako štítek v seznamu rezervací (StatusBadge).
 export const STATUS_LABELS = Object.fromEntries(
-  ['pending', 'reserved', 'active', 'completed', 'cancelled', 'upcoming', 'completed_sos'].map(k => [k, STATUS_MAP[k].label])
+  ['pending', 'reserved', 'active', 'completed', 'cancelled', 'upcoming', 'not_picked_up', 'completed_sos'].map(k => [k, STATUS_MAP[k].label])
 )
 
 export function describeModification(fromStart, fromEnd, toStart, toEnd) {
@@ -231,7 +234,8 @@ export function paymentStatusInfo(booking) {
   return { key: 'unpaid', label: 'Nezaplaceno', icon: '⚠️', color: '#dc2626', bg: '#fee2e2' }
 }
 
-// Volby filtru „Platba" v seznamu rezervací. Hodnoty = enum payment_status.
+// Volby filtru „Platba" v seznamu rezervací. Klíče = paymentStatusInfo().key; dotaz staví paymentOrFilter
+// (bookingDisplayStatus.js), aby filtr našel přesně to, co ukazuje štítek.
 export const PAYMENT_STATUS_FILTER_OPTIONS = [
   { value: 'paid', label: 'Zaplaceno' },
   { value: 'refund_pending', label: 'Čeká na vrácení' },

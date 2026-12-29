@@ -1,3 +1,5 @@
+import { Loading } from '../../components/ui/States'
+
 export default function BookingMotoSelector({
   changingMoto, setChangingMoto, branchFilter, setBranchFilter, branches,
   availableMotos, unavailableMotos, loadingMotos, selectedMotoId, setSelectedMotoId,
@@ -9,7 +11,7 @@ export default function BookingMotoSelector({
         <h3 className="text-sm font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Motorka</h3>
         <button onClick={() => setChangingMoto(!changingMoto)}
           className="text-sm font-bold cursor-pointer max-lg:min-h-[36px]" style={{ color: '#2563eb', background: 'none', border: 'none', padding: 0 }}>
-          {changingMoto ? 'Skryt vyber' : 'Zmenit motorku'}
+          {changingMoto ? 'Skrýt výběr' : 'Změnit motorku'}
         </button>
       </div>
 
@@ -28,7 +30,7 @@ export default function BookingMotoSelector({
               <div className="text-xs" style={{ color: '#9ca3af' }}>bylo: {booking.motorcycles?.model}</div>
               <button onClick={() => { setSelectedMotoId(booking.moto_id); setChangingMoto(false) }}
                 className="text-xs font-bold cursor-pointer max-lg:min-h-[36px]" style={{ color: '#dc2626', background: 'none', border: 'none', padding: 0 }}>
-                Vratit puvodni
+                Vrátit původní
               </button>
             </div>
           )}
@@ -40,13 +42,13 @@ export default function BookingMotoSelector({
           <div className="flex items-center gap-3 mb-2">
             <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)}
               className="text-sm font-bold cursor-pointer" style={{ padding: '4px 8px', borderRadius: 8, border: '1px solid #d4e8e0', background: '#f1faf7', color: '#1a2e22' }}>
-              <option value="">Vsechny pobocky</option>
+              <option value="">Všechny pobočky</option>
               {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
-            <span className="text-xs font-bold" style={{ color: '#1a8a18' }}>{availableMotos.length} volnych</span>
+            <span className="text-xs font-bold" style={{ color: '#1a8a18' }}>{availableMotos.length} volných</span>
           </div>
           {loadingMotos ? (
-            <div className="py-4 text-center"><div className="animate-spin inline-block rounded-full h-5 w-5 border-t-2 border-brand-gd" /></div>
+            <Loading compact />
           ) : (
             <div style={{ maxHeight: 260, overflowY: 'auto' }}>
               {availableMotos.map(m => {
@@ -67,7 +69,7 @@ export default function BookingMotoSelector({
                     )}
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-bold" style={{ color: '#0f1a14' }}>
-                        {m.model} {isCurrent && <span className="text-xs font-bold" style={{ color: '#1a8a18' }}>(aktualni)</span>}
+                        {m.model} {isCurrent && <span className="text-xs font-bold" style={{ color: '#1a8a18' }}>(aktuální)</span>}
                       </div>
                       <div className="text-xs" style={{ color: '#1a2e22' }}>{m.spz || '\u2014'} {'\u00b7'} {m.category || '\u2014'}</div>
                     </div>
@@ -85,11 +87,11 @@ export default function BookingMotoSelector({
               })}
               {unavailableMotos.length > 0 && (
                 <>
-                  <div className="text-xs font-bold uppercase tracking-wide mt-3 mb-1" style={{ color: '#dc2626' }}>Obsazene ({unavailableMotos.length})</div>
+                  <div className="text-xs font-bold uppercase tracking-wide mt-3 mb-1" style={{ color: '#dc2626' }}>Obsazené ({unavailableMotos.length})</div>
                   {unavailableMotos.map(m => (
                     <div key={m.id} className="flex items-center gap-3 p-2 rounded-lg mb-1" style={{ background: '#fafafa', border: '1px solid #f3f4f6', opacity: 0.4 }}>
                       <div style={{ width: 56, height: 38, borderRadius: 6, background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>&#127949;&#65039;</div>
-                      <div className="flex-1"><div className="text-sm font-bold" style={{ color: '#1a2e22' }}>{m.model}</div><div className="text-xs" style={{ color: '#1a2e22' }}>{m.spz || '\u2014'} {'\u00b7'} Obsazena</div></div>
+                      <div className="flex-1"><div className="text-sm font-bold" style={{ color: '#1a2e22' }}>{m.model}</div><div className="text-xs" style={{ color: '#1a2e22' }}>{m.spz || '\u2014'} {'\u00b7'} Obsazená</div></div>
                     </div>
                   ))}
                 </>

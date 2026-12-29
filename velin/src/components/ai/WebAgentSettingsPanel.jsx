@@ -4,6 +4,8 @@ import {
   DEFAULT_TONE_OPTIONS, buildSystemPromptPreview,
 } from './_settingsPrimitives'
 
+import { Loading, LoadError } from '../ui/States'
+
 const SETTINGS_KEY = 'ai_public_agent_config'
 
 const DEFAULT_CONFIG = {
@@ -82,12 +84,11 @@ Novinky a vše, co se mění ve Velínu (předplatné, platba kryptoměnou, QR /
 }
 
 export default function WebAgentSettingsPanel() {
-  const { config, loading, saving, saved, error, saveConfig, updateField, resetToDefault } =
+  const { config, loading, loadErr, reload, saving, saved, error, saveConfig, updateField, resetToDefault } =
     useAgentConfig(SETTINGS_KEY, DEFAULT_CONFIG)
 
-  if (loading) {
-    return <div style={{ textAlign: 'center', padding: 40, color: '#999', fontSize: 13 }}>Načítám nastavení web agenta...</div>
-  }
+  if (loading) return <Loading label="Načítám nastavení…" />
+  if (loadErr) return <LoadError error={loadErr} onRetry={reload} what="nastavení web agenta" />
 
   const buildPreview = () => buildSystemPromptPreview(config, DEFAULT_TONE_OPTIONS, {
     footer: '[edge funkce navíc automaticky vloží: dnešní datum, identitu firmy, jazyk konverzace a fixní bezpečnostní pravidla]',
@@ -128,14 +129,14 @@ export default function WebAgentSettingsPanel() {
       <KnowledgeExtraBlock
         value={config.knowledge_extra}
         onChange={v => updateField('knowledge_extra', v)}
-        helpText={<>Cokoliv napíšeš sem, agent zná OKAMŽITĚ při příští otázce zákazníka — bez deploye edge funkce. Použij na: probíhající slevy, dočasně nedostupné motorky, nové modely co ještě nejsou v katalogu, otevírací hodiny pobočky o svátcích, info pro VIP zákazníky atd.<br/>Tato znalost má <strong>vyšší prioritu než COMPANY_BRAIN</strong> v edge funkci, pokud se jedna informace s druhou tluče.</>}
+        helpText={<>Cokoliv napíšeš sem, agent zná hned při příští otázce zákazníka. Použij na: probíhající slevy, dočasně nedostupné motorky, nové modely co ještě nejsou v katalogu, otevírací hodiny pobočky o svátcích, info pro VIP zákazníky atd.<br/>Tato znalost má <strong>vyšší prioritu než COMPANY_BRAIN</strong> v edge funkci, pokud se jedna informace s druhou tluče.</>}
         placeholder="Např.: Akce duben 2026 — naked motorky -20 %.&#10;Yamaha MT-09 #2 (SPZ 1AB 2345) je do 3.5. v servisu, nenabízej.&#10;Pobočka Mezná je 1.5. zavřená (obslužná – výdej ten den nenabízej); samoobslužná pobočka Velké Němčice funguje normálně 24/7."
       />
 
       <InfoBox color="blue">
         <strong>Jak to funguje:</strong> Konfigurace se ukládá do <code>app_settings.ai_public_agent_config</code>.
         Edge funkce <code>ai-public-agent</code> ji načítá při <strong>každém dotazu</strong> z chatu na motogo24.cz a sestavuje z ní system prompt.
-        Změny se projeví okamžitě bez deploye.
+        Změny se projeví hned.
         <br/><br/>
         <strong>Co agent ČTE ŽIVĚ z DB při každém dotazu</strong> (web změníš → agent ví hned):
         <ul style={{ margin: '4px 0 0 18px', padding: 0, listStyle: 'disc' }}>
@@ -143,8 +144,8 @@ export default function WebAgentSettingsPanel() {
           <li>Dostupnost / obsazené termíny — RPC <code>get_moto_booked_dates</code></li>
           <li>Příslušenství a ceny extras — tabulka <code>extras_catalog</code></li>
           <li>Pobočky — tabulka <code>branches</code></li>
-          <li>Promo kódy a vouchery — RPC <code>validate_promo_code</code> + <code>validate_voucher_code</code></li>
-          <li>FAQ — tabulka <code>faq_items</code> (CMS → Texty webu → Časté dotazy; stejný zdroj jako web, jen published položky; když uložíš, agent ví hned)</li>
+          <li>Slevové kódy a poukazy — RPC <code>validate_promo_code</code> + <code>validate_voucher_code</code></li>
+          <li>FAQ — tabulka <code>faq_items</code> (Web a přepínače → Texty webu → Časté dotazy; stejný zdroj jako web, jen published položky; když uložíš, agent ví hned)</li>
           <li>Aktuální znalosti — <code>app_settings.ai_public_agent_config.knowledge_extra</code> (textarea výše)</li>
         </ul>
         <br/>

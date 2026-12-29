@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
+import { Empty, Loading, LoadError } from '../ui/States'
+import { dateTimeText } from '../../lib/format'
 import { AGENTS } from '../../lib/aiAgents'
 import { useIsMobile } from '../../hooks/useIsMobile'
 
 export default function AiActivityLog({ limit = 20 }) {
   const [actions, setActions] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const isMobile = useIsMobile() // mobil/tablet: větší „Obnovit“, seznam bez vnořeného scrollu (posouvá se celý panel)
 
   useEffect(() => { load() }, [])
@@ -13,13 +16,14 @@ export default function AiActivityLog({ limit = 20 }) {
   async function load() {
     setLoading(true)
     try {
-      const { data } = await supabase
+      const { data, error: e } = await supabase
         .from('ai_actions')
         .select('*')
         .order('created_at', { ascending: false })
         .limit(limit)
-      setActions(data || [])
-    } catch { setActions([]) }
+      if (e) throw e
+      setError(null); setActions(data || [])
+    } catch (e) { setError(e); setActions([]) }
     finally { setLoading(false) }
   }
 
@@ -30,18 +34,17 @@ export default function AiActivityLog({ limit = 20 }) {
     return null
   }
 
-  if (loading) return <div className="text-sm" style={{ color: '#999', padding: 12 }}>Načítám aktivitu...</div>
+  if (loading) return <Loading compact />
+  if (error) return <LoadError error={error} onRetry={load} what="historii akcí" />
 
   if (actions.length === 0) return (
-    <div className="text-sm" style={{ color: '#999', textAlign: 'center', padding: 20 }}>
-      Zatím žádná AI aktivita
-    </div>
+    <Empty compact>Copilot zatím nic neprovedl.</Empty>
   )
 
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <span className="text-sm font-bold" style={{ color: '#0f1a14' }}>AI Aktivita ({actions.length})</span>
+        <span className="text-sm font-bold" style={{ color: '#0f1a14' }}>Co Copilot provedl ({actions.length})</span>
         <button onClick={load} style={{ fontSize: 11, color: '#2563eb', background: 'none', border: 'none', cursor: 'pointer', ...(isMobile ? { fontSize: 13, minHeight: 36, padding: '0 4px 0 12px' } : null) }}>Obnovit</button>
       </div>
       <div style={{ maxHeight: isMobile ? 'none' : 400, overflow: 'auto' }}>
@@ -74,7 +77,7 @@ export default function AiActivityLog({ limit = 20 }) {
                 </div>
               )}
               <div className="text-sm" style={{ color: '#999', fontSize: isMobile ? 11 : 10, marginTop: 2 }}>
-                {a.created_at ? new Date(a.created_at).toLocaleString('cs-CZ') : ''}
+                {a.created_at ? dateTimeText(a.created_at) : ''}
                 {agent ? ` — ${agent.name}` : ''}
               </div>
             </div>

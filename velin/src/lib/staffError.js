@@ -13,6 +13,7 @@ export const GENERAL = {
   booking_not_found: 'Rezervace se nenašla — obnovte stránku.', user_not_found: 'Zákazník se nenašel — obnovte stránku.',
   moto_not_found: 'Motorka se nenašla — obnovte stránku.', branch_not_found: 'Pobočka se nenašla — obnovte stránku.',
   ride_not_found: 'Jízda se nenašla — mezitím byla nejspíš uzavřena nebo smazána.', already_finished: 'Jízda je už uzavřená.',
+  bad_status: 'Dokončenou ani zrušenou výpůjčku nelze upravit.', bad_customer: 'Neplatný zákazník.',
   not_cancellable: 'Rezervaci v tomto stavu nejde stornovat.', already_cancelled: 'Rezervace je už stornovaná.',
   email_exists: 'Zákazník s tímto e-mailem už existuje.', email_required: 'Vyplňte e-mail.', invalid_email: 'E-mail nemá platný tvar.',
   no_inventory_item: 'Položka není v centrálním skladu — nejdřív ji založte ve Skladu.', no_supplier: 'U skladové položky chybí dodavatel — doplňte ho ve Skladu.',
@@ -32,6 +33,20 @@ export const GENERAL = {
 }
 
 const SLUG = /^[a-z][a-z0-9_]{2,}$/
+// Chyba přímo z databáze ({ code: 'P0001' | '42501' | 'PGRST116' | '', message }): platí věta, ne číslo chyby.
+const DB_CODE = /^([0-9A-Z]{5}|PGRST\w+|)$/
+// Anglické hlášky databáze a sítě → česky (vlastní české věty z RPC projdou beze změny).
+const DB_TEXTS = [
+  [/permission denied|row-level security|not authorized/i, 'Na tuto akci nemáte oprávnění.'],
+  [/duplicate key value/i, 'Takový záznam už existuje.'],
+  [/violates foreign key constraint/i, 'Záznam nejde uložit ani smazat — navazují na něj další údaje.'],
+  [/violates (not-null|check) constraint|invalid input syntax|invalid input value/i, 'Server údaje nepřijal — zkontrolujte vyplněná pole.'],
+  [/jwt expired|invalid jwt|refresh token/i, 'Přihlášení vypršelo — přihlaste se znovu.'],
+  [/failed to fetch|networkerror|load failed|network request failed/i, 'Server neodpověděl — zkontrolujte připojení a zkuste to znovu.'],
+  [/statement timeout|canceling statement/i, 'Server to nestihl — zkuste to znovu.'],
+  [/could not find the (function|table)|does not exist/i, 'Tahle část ještě není v databázi zapnutá.'],
+]
+export const dbText = (msg) => DB_TEXTS.find(([re]) => re.test(msg))?.[1] || null
 
 /**
  * Text chyby pro obsluhu. `input` = kód, věta, Error nebo tělo odpovědi ({ error, code, params… });
@@ -39,11 +54,12 @@ const SLUG = /^[a-z][a-z0-9_]{2,}$/
  */
 export function staffErr(input, fallback = '', local = null) {
   const body = input && typeof input === 'object' && !(input instanceof Error) ? input : null
-  const raw = body ? (body.error ?? body.code ?? body.message) : input instanceof Error ? input.message : input
+  const db = body && body.error == null && typeof body.message === 'string' && body.message && DB_CODE.test(String(body.code ?? ''))
+  const raw = body ? (db ? body.message : body.error ?? body.code ?? body.message) : input instanceof Error ? input.message : input
   const code = typeof raw === 'string' ? raw.trim() : raw && typeof raw === 'object' ? String(raw.message || raw.error || '') : raw == null ? '' : String(raw)
   if (!code) return fallback || errText({ code: 'error' })
   if (local && local[code]) return local[code]
-  if (!SLUG.test(code)) return humanizeSubError(code)          // hotová věta (nebo známá doslovná hláška)
+  if (!SLUG.test(code)) return dbText(code) || humanizeSubError(code)          // hotová věta (nebo známá doslovná hláška)
   if (!knownErr(code) && GENERAL[code]) return GENERAL[code]
   return errText({ code, data: body || {} })                    // známý kód s fakty, jinak věta pro neznámý kód
 }

@@ -6,12 +6,17 @@ import ServiceChecklistView from '../../components/fleet/ServiceChecklistView'
 import { labelsToItems } from '../../components/fleet/CustomServiceItems'
 import { SCHEDULE_TYPES, INSPECTION_ITEMS } from './scheduleConstants'
 import { termSupported } from '../../lib/serviceTerm'
+import { LoadError } from '../../components/ui/States'
+import { ask, tell } from '../../lib/ask'
+import { dateText } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
 import { RecurringForm, InspectionChecklist, MotoPicker } from './ScheduleServiceForms'
 
 export default function ScheduleServiceModal({ open, onClose, onDone }) {
   const [type, setType] = useState(null)
   const [branches, setBranches] = useState([])
   const [allMotos, setAllMotos] = useState([])
+  const [loadErr, setLoadErr] = useState(null)
 
   useEffect(() => {
     if (open) {
@@ -19,7 +24,7 @@ export default function ScheduleServiceModal({ open, onClose, onDone }) {
       Promise.all([
         supabase.from('branches').select('id, name, type, active').order('name'),
         supabase.from('motorcycles').select('id, model, spz, status, branch_id, mileage, branches(name)').order('model'),
-      ]).then(([b, m]) => { setBranches(b.data || []); setAllMotos(m.data || []) })
+      ]).then(([b, m]) => { setLoadErr(b.error || m.error || null); setBranches(b.data || []); setAllMotos(m.data || []) })
     }
   }, [open])
 
@@ -27,6 +32,7 @@ export default function ScheduleServiceModal({ open, onClose, onDone }) {
 
   return (
     <Modal open={open} onClose={onClose} title="Naplánovat servis / kontrolu" wide>
+      <LoadError error={loadErr} what="motorky a pobočky" />
       {!type ? (
         <div className="grid grid-cols-2 gap-3">
           {SCHEDULE_TYPES.map(t => (
@@ -50,6 +56,13 @@ export default function ScheduleServiceModal({ open, onClose, onDone }) {
   )
 }
 
+/** Část kontrol se nezapsala → hláška; true = nezapsala se žádná (okno zůstane otevřené). */
+async function reportFailed(errors, total) {
+  if (!errors.length) return false
+  await tell(`Nepodařilo se naplánovat ${errors.length} z ${total}: ${staffErr(errors[0])}`, { danger: true })
+  return errors.length >= total
+}
+
 function SingleServiceForm({ motos, onBack, onDone }) {
   const [motoId, setMotoId] = useState('')
   const [busy, setBusy] = useState(false)
@@ -64,10 +77,10 @@ function SingleServiceForm({ motos, onBack, onDone }) {
     try {
       const today = new Date().toISOString().slice(0, 10)
       const { data: active } = await supabase.from('bookings').select('id, status, profiles(full_name)').eq('moto_id', motoId).eq('status', 'active').gte('end_date', today)
-      if (active?.length > 0) { const names = active.map(b => b.profiles?.full_name || '?').join(', '); if (!window.confirm(`Motorka má ${active.length} aktivní pronájem (${names}). Pokračovat?`)) { setBusy(false); return } }
+      if (active?.length > 0) { const names = active.map(b => b.profiles?.full_name || '?').join(', '); if (!(await ask(`Motorka má ${active.length} aktivní pronájem (${names}). Pokračovat?`))) { setBusy(false); return } }
       const { data: future } = await supabase.from('bookings').select('id, start_date, end_date, profiles(full_name)').eq('moto_id', motoId).in('status', ['pending', 'reserved']).gte('start_date', today).order('start_date').limit(5)
       const planLater = (serviceDateFrom || today) > today && await termSupported()   // plán nic neblokuje, rezervace se kontrolují při potvrzení termínu
-      if (!planLater && future?.length > 0) { const lines = future.map(b => `  ${b.profiles?.full_name || '?'}: ${new Date(b.start_date).toLocaleDateString('cs-CZ')} – ${new Date(b.end_date).toLocaleDateString('cs-CZ')}`).join('\n'); window.alert(`Upozornění — nadcházející rezervace (${future.length}):\n${lines}`) }
+      if (!planLater && future?.length > 0) { const lines = future.map(b => `  ${b.profiles?.full_name || '?'}: ${dateText(b.start_date)} – ${dateText(b.end_date)}`).join('\n'); await tell(`Upozornění — nadcházející rezervace (${future.length}):\n${lines}`, { title: 'Upozornění' }) }
       const serviceStart = serviceDateFrom || today
       const isFuture = serviceStart > today
       if (!isFuture) await supabase.from('motorcycles').update({ status: 'maintenance' }).eq('id', motoId)
@@ -75,7 +88,7 @@ function SingleServiceForm({ motos, onBack, onDone }) {
       if (logErr) throw logErr
       await supabase.from('service_orders').insert({ moto_id: motoId, type: fullDescription || 'Mimořádný servis', notes: selectedLabels.join(', '), status: isFuture ? 'pending' : 'in_service', maintenance_log_id: newLog?.id })
       setBusy(false); onDone?.()
-    } catch (e) { setError(e.message); setBusy(false) }
+    } catch (e) { setError(staffErr(e)); setBusy(false) }
   }
 
   return (
@@ -113,8 +126,10 @@ function InspectionMotoForm({ motos, onBack, onDone }) {
     if (selectedIds.size === 0 || !date) return
     setBusy(true)
     const items = INSPECTION_ITEMS.filter(i => checks[i.id]).map(i => ({ label: i.label, done: false, note: '' }))
-    for (const motoId of selectedIds) { await supabase.from('maintenance_log').insert({ moto_id: motoId, description: note || 'Zevrubná inspekce', service_type: 'inspection', service_date: date, scheduled_date: date, status: 'pending', items: items.length > 0 ? items : null }) }
-    setBusy(false); onDone?.()
+    const errors = []
+    for (const motoId of selectedIds) { const { error } = await supabase.from('maintenance_log').insert({ moto_id: motoId, description: note || 'Zevrubná inspekce', service_type: 'inspection', service_date: date, scheduled_date: date, status: 'pending', items: items.length > 0 ? items : null }); if (error) errors.push(error) }
+    setBusy(false); if (await reportFailed(errors, selectedIds.size)) return
+    onDone?.()
   }
 
   return (
@@ -156,19 +171,21 @@ function InspectionBranchForm({ branches, motos, onBack, onDone }) {
     if (!branchId || !date) return
     setBusy(true)
     const items = INSPECTION_ITEMS.filter(i => checks[i.id]).map(i => ({ label: i.label, done: false, note: '' }))
+    const errors = []
     if (includeMotos && branchMotos.length > 0) {
-      for (const m of branchMotos) { await supabase.from('maintenance_log').insert({ moto_id: m.id, description: `Kontrola pobočky ${branch?.name || '—'}: ${note || 'zevrubná inspekce'}`, service_type: 'inspection', service_date: date, scheduled_date: date, status: 'pending', items: items.length > 0 ? items : null }) }
+      for (const m of branchMotos) { const { error } = await supabase.from('maintenance_log').insert({ moto_id: m.id, description: `Kontrola pobočky ${branch?.name || '—'}: ${note || 'zevrubná inspekce'}`, service_type: 'inspection', service_date: date, scheduled_date: date, status: 'pending', items: items.length > 0 ? items : null }); if (error) errors.push(error) }
     } else {
       const firstMoto = branchMotos[0]
-      if (firstMoto) { await supabase.from('maintenance_log').insert({ moto_id: firstMoto.id, description: `Kontrola pobočky ${branch?.name || '—'}: ${note || 'pouze stanoviště'}`, service_type: 'inspection', service_date: date, scheduled_date: date, status: 'pending', items: items.length > 0 ? items : null }) }
+      if (firstMoto) { const { error } = await supabase.from('maintenance_log').insert({ moto_id: firstMoto.id, description: `Kontrola pobočky ${branch?.name || '—'}: ${note || 'pouze stanoviště'}`, service_type: 'inspection', service_date: date, scheduled_date: date, status: 'pending', items: items.length > 0 ? items : null }); if (error) errors.push(error) }
     }
-    setBusy(false); onDone?.()
+    setBusy(false); if (await reportFailed(errors, includeMotos ? branchMotos.length : 1)) return
+    onDone?.()
   }
 
   return (
     <div>
       <h3 className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Kontrola pobočky</h3>
-      <div className="text-xs mb-3" style={{ color: '#1a8a18' }}>Autonomní kontrola — neblokuje rezervace.</div>
+      <div className="text-xs mb-3" style={{ color: '#1a8a18' }}>Neblokuje rezervace — motorky se dál půjčují.</div>
       <div className="mb-3">
         <label className="block text-xs font-bold mb-1" style={{ color: '#1a2e22' }}>Pobočka</label>
         <select value={branchId} onChange={e => setBranchId(e.target.value)} className="w-full rounded-btn text-sm outline-none" style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }}>

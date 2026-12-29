@@ -89,7 +89,7 @@ export default function EventEditModal({ event, onClose, onSave }) {
             </select>
           </div>
           <div>
-            <label className="text-[11px] lg:text-[9px] font-extrabold uppercase tracking-wide" style={{ color: '#6b7280' }}>Status</label>
+            <label className="text-[11px] lg:text-[9px] font-extrabold uppercase tracking-wide" style={{ color: '#6b7280' }}>Stav</label>
             <select value={status} onChange={e => setStatus(e.target.value)} style={inputStyle}>
               {STATUSES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
@@ -139,7 +139,7 @@ export default function EventEditModal({ event, onClose, onSave }) {
           <button onClick={handleSave} disabled={saving}
             className="text-sm font-bold cursor-pointer rounded max-lg:min-h-[40px]"
             style={{ padding: '8px 20px', background: '#1a8a18', border: 'none', color: '#fff', opacity: saving ? 0.5 : 1 }}>
-            {saving ? 'Ukládám...' : 'Uložit'}
+            {saving ? 'Ukládám…' : 'Uložit'}
           </button>
         </div>
       </div>

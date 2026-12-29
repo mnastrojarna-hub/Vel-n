@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
+import { Loading, LoadError, Empty } from '../../components/ui/States'
+import { staffErr } from '../../lib/staffError'
+import { dateTimeText } from '../../lib/format'
 import { SmallActionBtn } from './BookingUIHelpers'
 
 export default function ComplaintsTab({ bookingId, booking, setBooking }) {
@@ -11,18 +14,20 @@ export default function ComplaintsTab({ bookingId, booking, setBooking }) {
   const [form, setForm] = useState({ subject: '', description: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const [loadError, setLoadError] = useState(null)
 
   useEffect(() => { load() }, [bookingId])
 
   async function load() {
     setLoading(true)
-    const { data } = await supabase.from('booking_complaints').select('*').eq('booking_id', bookingId).order('created_at', { ascending: false })
+    const { data, error: e } = await supabase.from('booking_complaints').select('*').eq('booking_id', bookingId).order('created_at', { ascending: false })
+    setLoadError(e || null)
     setComplaints(data || [])
     setLoading(false)
   }
 
   async function handleAdd() {
-    if (!form.subject.trim()) return
+    if (!form.subject.trim() || saving) return
     setSaving(true); setError(null)
     try {
       const { error: err } = await supabase.from('booking_complaints').insert({
@@ -35,14 +40,18 @@ export default function ComplaintsTab({ bookingId, booking, setBooking }) {
       setForm({ subject: '', description: '' })
       setShowAdd(false)
       load()
-    } catch (e) { setError(e.message) } finally { setSaving(false) }
+    } catch (e) { setError(staffErr(e)) } finally { setSaving(false) }
   }
 
   async function updateStatus(complaintId, status) {
-    await supabase.from('booking_complaints').update({ status, updated_at: new Date().toISOString(), ...(status === 'resolved' ? { resolved_at: new Date().toISOString() } : {}) }).eq('id', complaintId)
+    if (saving) return
+    setSaving(true); setError(null)
+    const { error: e } = await supabase.from('booking_complaints').update({ status, updated_at: new Date().toISOString(), ...(status === 'resolved' ? { resolved_at: new Date().toISOString() } : {}) }).eq('id', complaintId)
+    if (e) { setError(staffErr(e)); setSaving(false); return }
     const newBookingStatus = status === 'resolved' || status === 'rejected' ? null : status
     await supabase.from('bookings').update({ complaint_status: newBookingStatus }).eq('id', bookingId)
     if (setBooking) setBooking(b => ({ ...b, complaint_status: newBookingStatus }))
+    setSaving(false)
     load()
   }
 
@@ -71,10 +80,9 @@ export default function ComplaintsTab({ bookingId, booking, setBooking }) {
         </div>
       )}
 
-      {loading ? (
-        <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
-      ) : complaints.length === 0 ? (
-        <p style={{ color: '#1a2e22', fontSize: 13 }}>Žádné reklamace</p>
+      {!showAdd && error && <p className="text-sm mb-3" style={{ color: '#dc2626' }}>{error}</p>}
+      {loading ? <Loading /> : loadError ? <LoadError error={loadError} onRetry={load} what="reklamace" /> : complaints.length === 0 ? (
+        <Empty compact>Žádné reklamace</Empty>
       ) : (
         <div className="space-y-3">
           {complaints.map(c => (
@@ -84,7 +92,7 @@ export default function ComplaintsTab({ bookingId, booking, setBooking }) {
                 <span className="text-sm font-extrabold uppercase px-2 py-0.5 rounded-btn" style={{ background: statusBgs[c.status] || '#f3f4f6', color: statusColors[c.status] || '#6b7280' }}>
                   {statusLabels[c.status] || c.status}
                 </span>
-                <span className="text-sm ml-auto" style={{ color: '#1a2e22' }}>{c.created_at ? new Date(c.created_at).toLocaleString('cs-CZ') : ''}</span>
+                <span className="text-sm ml-auto" style={{ color: '#1a2e22' }}>{dateTimeText(c.created_at)}</span>
               </div>
               {c.description && <p className="text-sm mb-2" style={{ color: '#1a2e22' }}>{c.description}</p>}
               {c.resolution && <p className="text-sm mb-2" style={{ color: '#1a8a18' }}><strong>Řešení:</strong> {c.resolution}</p>}

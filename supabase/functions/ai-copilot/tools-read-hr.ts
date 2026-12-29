@@ -20,7 +20,7 @@ export async function execReadHR(name: string, input: R, sb: SB): Promise<unknow
         sb.from('emp_vacations').select('*').eq('employee_id', id).order('start_date', { ascending: false }).limit(10),
         sb.from('emp_shifts').select('*').eq('employee_id', id).order('date', { ascending: false }).limit(30),
         sb.from('emp_documents').select('*').eq('employee_id', id).order('created_at', { ascending: false }),
-        sb.from('acc_payrolls').select('*').eq('employee_id', id).order('period', { ascending: false }).limit(12),
+        sb.from('acc_payrolls').select('*').eq('employee_id', id).order('year', { ascending: false }).order('month', { ascending: false }).limit(12),
       ])
       if (!empR.data) return { error: 'Zaměstnanec nenalezen' }
       return { employee: empR.data, attendance: attR.data || [], vacations: vacR.data || [], shifts: shiftR.data || [], documents: docR.data || [], payrolls: payR.data || [] }
@@ -50,7 +50,7 @@ export async function execReadHR(name: string, input: R, sb: SB): Promise<unknow
 
     case 'get_payrolls': {
       const limit = (input.limit as number) || 20
-      const { data } = await sb.from('acc_payrolls').select('*, acc_employees(name)').order('period', { ascending: false }).limit(limit)
+      const { data } = await sb.from('acc_payrolls').select('*, acc_employees(name)').order('year', { ascending: false }).order('month', { ascending: false }).limit(limit)
       return { payrolls: data || [], count: (data || []).length }
     }
 

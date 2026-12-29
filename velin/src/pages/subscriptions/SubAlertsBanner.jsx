@@ -10,6 +10,7 @@ import { fmtDate } from './subscriptionFormat'
 export default function SubAlertsBanner({ onOpen }) {
   const { available } = useSubscriptionState()
   const [items, setItems] = useState([])
+  const [failed, setFailed] = useState(false)   // část se nenačetla → prázdno pak neznamená „nic nečeká“
 
   useEffect(() => {
     if (!available) return undefined
@@ -24,6 +25,7 @@ export default function SubAlertsBanner({ onOpen }) {
           .or('status.eq.suspended,status.eq.defaulted,overdue_since.not.is.null').in('status', ['active', 'suspended', 'defaulted']).limit(30),
       ])
       if (!on) return
+      setFailed(!!(sig.error || conf.error || subs.error))
       const out = []
       for (const b of sig.data || []) out.push({ key: 'sig' + b.id, to: `/rezervace/${b.id}`, who: b.profiles?.full_name || `#${String(b.id).slice(-8).toUpperCase()}`, text: `chybí podpis předávacího protokolu (od ${fmtDate(b.start_date)})` })
       for (const b of conf.data || []) out.push({ key: 'c' + b.id, to: `/rezervace/${b.id}`, who: b.profiles?.full_name || `#${String(b.id).slice(-8).toUpperCase()}`, text: `výpůjčka z předplatného ${fmtDate(b.start_date)} koliduje s pauzou` })
@@ -33,15 +35,17 @@ export default function SubAlertsBanner({ onOpen }) {
       }
       setItems(out)
     }
-    load()
-    const t = setInterval(() => { if (!document.hidden) load() }, 120000)
+    const safe = () => load().catch(() => { if (on) setFailed(true) })
+    safe()
+    const t = setInterval(() => { if (!document.hidden) safe() }, 120000)
     return () => { on = false; clearInterval(t) }
   }, [available])
 
-  if (!items.length) return null
+  if (!items.length && !failed) return null
   return (
     <div className="mb-5 rounded-card" style={{ background: '#f5f3ff', border: '2px solid #7c3aed', padding: 14 }}>
-      <div className="font-black uppercase tracking-wide mb-2" style={{ color: '#5b21b6', fontSize: 15 }}>🎫 Předplatné — k vyřízení ({items.length})</div>
+      <div className="font-black uppercase tracking-wide mb-2" style={{ color: '#5b21b6', fontSize: 15 }}>🎫 Předplatné — k vyřízení ({items.length}{failed ? '+' : ''})</div>
+      {failed && <div className="mb-2" style={{ fontSize: 13, color: '#92400e', fontWeight: 700 }}>Část údajů se nepodařilo načíst — zkusí se to znovu samo.</div>}
       <div className="space-y-1.5">
         {items.slice(0, 10).map(i => (
           <div key={i.key} className="flex flex-wrap items-center gap-2 rounded-btn" style={{ background: '#fff', padding: '6px 10px', fontSize: 13, color: '#1a2e22' }}>

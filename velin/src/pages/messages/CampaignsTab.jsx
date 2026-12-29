@@ -3,7 +3,6 @@ import { supabase } from '../../lib/supabase'
 import { debugAction, debugLog, debugError } from '../../lib/debugLog'
 import { useDebugMode } from '../../hooks/useDebugMode'
 import { useIsMobile } from '../../hooks/useIsMobile'
-import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import Badge from '../../components/ui/Badge'
 import Modal from '../../components/ui/Modal'
@@ -12,11 +11,16 @@ import SearchInput from '../../components/ui/SearchInput'
 import Pagination from '../../components/ui/Pagination'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
+import { Loading, Empty, LoadError } from '../../components/ui/States'
+import { tell } from '../../lib/ask'
+import { dateText, dateTimeText } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
 import CampaignCreateModal from './CampaignCreateModal'
 import CampaignsMobileList from './CampaignsMobileList'
 import CampaignsMobileDetail from './CampaignsMobileDetail'
 
 const PAGE_SIZE = 15
+const LOGS_PREVIEW = 20
 const CHANNEL_LABELS = { sms: 'SMS', email: 'E-mail', whatsapp: 'WhatsApp' }
 
 const STATUS_MAP = {
@@ -46,6 +50,7 @@ export default function CampaignsTab({ channel }) {
   const [detail, setDetail] = useState(null)
   const [detailLogs, setDetailLogs] = useState([])
   const [detailLogsLoading, setDetailLogsLoading] = useState(false)
+  const [detailLogsErr, setDetailLogsErr] = useState(null)
   const [showCreate, setShowCreate] = useState(false)
   const [confirm, setConfirm] = useState(null)
 
@@ -90,14 +95,17 @@ export default function CampaignsTab({ channel }) {
       setTotal(count || 0)
     } catch (e) {
       debugError('CampaignsTab', 'load', e)
-      setError(e.message)
+      setError(e)
       setCampaigns([])
       setTotal(0)
     } finally { setLoading(false) }
   }, [channel, page, filters])
 
-  async function loadDetailLogs(campaignId) {
-    setDetailLogsLoading(true)
+  // SMS a WhatsApp se ke kampani zapisují až od 12/2026 → starší kampaně je mají jen v historii
+  const noLogsText = channel === 'email' ? 'Žádné záznamy' : 'Žádné záznamy. Zprávy starších kampaní najdete v záložce Historie zpráv.'
+
+  async function loadDetailLogs(campaignId, all = false) {
+    setDetailLogsLoading(true); setDetailLogsErr(null)
     try {
       const { data, error: err } = await debugAction('campaigns.detailLogs', 'CampaignsTab', () =>
         supabase
@@ -105,13 +113,13 @@ export default function CampaignsTab({ channel }) {
           .select('*')
           .eq('metadata->>campaign_id', campaignId)
           .order('created_at', { ascending: false })
-          .limit(20)
+          .limit(all ? 1000 : LOGS_PREVIEW)
       )
       if (err) throw err
       setDetailLogs(data || [])
     } catch (e) {
       debugError('CampaignsTab', 'loadDetailLogs', e)
-      setDetailLogs([])
+      setDetailLogs([]); setDetailLogsErr(e)
     } finally { setDetailLogsLoading(false) }
   }
 
@@ -130,6 +138,7 @@ export default function CampaignsTab({ channel }) {
       load()
     } catch (e) {
       debugError('CampaignsTab', 'delete', e)
+      await tell('Kampaň se nepodařilo smazat: ' + staffErr(e), { danger: true })
     }
     setConfirm(null)
   }
@@ -144,20 +153,9 @@ export default function CampaignsTab({ channel }) {
       load()
     } catch (e) {
       debugError('CampaignsTab', 'cancel', e)
+      await tell('Kampaň se nepodařilo zastavit: ' + staffErr(e), { danger: true })
     }
     setConfirm(null)
-  }
-
-  function formatDate(iso) {
-    if (!iso) return '—'
-    const d = new Date(iso)
-    return d.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' })
-  }
-
-  function formatDateTime(iso) {
-    if (!iso) return '—'
-    const d = new Date(iso)
-    return d.toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
   }
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
@@ -195,18 +193,18 @@ export default function CampaignsTab({ channel }) {
       {isMobile ? (
         <>
           <CampaignsMobileList
-            channel={channel} campaigns={campaigns} total={total} loading={loading} error={error} debugMode={debugMode}
+            channel={channel} campaigns={campaigns} total={total} loading={loading} error={error} onRetry={load} debugMode={debugMode}
             page={page} totalPages={totalPages} setPage={setPage} filters={filters} setFilters={setFilters}
             statusOptions={STATUS_OPTIONS} statusMap={STATUS_MAP}
             onReset={() => { setPage(1); setFilters({ ...defaultFilters }); localStorage.removeItem(storageKey) }}
             onCreate={() => setShowCreate(true)} onOpen={openDetail} onAction={setConfirm}
-            fmtDate={formatDate} fmtDateTime={formatDateTime}
+            fmtDate={dateText} fmtDateTime={dateTimeText}
           />
           {detail && (
             <CampaignsMobileDetail
               detail={detail} channelLabel={CHANNEL_LABELS[channel] || channel} statusMap={STATUS_MAP}
-              logs={detailLogs} logsLoading={detailLogsLoading} onClose={() => setDetail(null)} onAction={setConfirm}
-              fmtDateTime={formatDateTime}
+              logs={detailLogs} logsLoading={detailLogsLoading} logsErr={detailLogsErr} noLogsText={noLogsText} onAllLogs={detailLogs.length === LOGS_PREVIEW ? () => loadDetailLogs(detail.id, true) : null} onClose={() => setDetail(null)} onAction={setConfirm}
+              fmtDateTime={dateTimeText}
             />
           )}
         </>
@@ -232,7 +230,7 @@ export default function CampaignsTab({ channel }) {
         />
 
         <CheckboxFilterGroup
-          label="Status"
+          label="Stav"
           values={filters.statuses || []}
           onChange={v => setFilters(f => ({ ...f, statuses: v }))}
           options={STATUS_OPTIONS}
@@ -243,7 +241,7 @@ export default function CampaignsTab({ channel }) {
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
           style={{ padding: '8px 14px', background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}
         >
-          Reset
+          Zrušit filtry
         </button>
       </div>
 
@@ -253,30 +251,20 @@ export default function CampaignsTab({ channel }) {
           <strong>DIAGNOSTIKA CampaignsTab ({channel})</strong><br/>
           <div>campaigns: {campaigns.length} zobrazeno / {total} celkem (strana {page}/{totalPages || 1})</div>
           <div>filtry: statuses={filters.statuses?.length > 0 ? filters.statuses.join(',') : 'vše'}, search="{filters.search}"</div>
-          {error && <div style={{ color: '#dc2626' }}>ERROR: {error}</div>}
+          {error && <div style={{ color: '#dc2626' }}>ERROR: {error.message}</div>}
         </div>
       )}
 
-      {/* Error */}
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
-
       {/* Tabulka */}
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : campaigns.length === 0 ? (
-        <div className="text-center py-16">
-          <div style={{ fontSize: 48, marginBottom: 12 }}>📢</div>
-          <div style={{ color: '#1a2e22', fontSize: 14, fontWeight: 700 }}>
-            Zatím žádné kampaně. Vytvořte první!
-          </div>
-        </div>
+      {error ? <LoadError error={error} onRetry={load} what="kampaně" /> : loading ? <Loading /> : campaigns.length === 0 ? (
+        <Empty>{filters.search || filters.statuses?.length ? 'Žádná kampaň neodpovídá filtrům.' : 'Zatím žádné kampaně. Vytvořte první!'}</Empty>
       ) : (
         <>
           <Table>
             <thead>
               <TRow header>
                 <TH>Název</TH>
-                <TH>Status</TH>
+                <TH>Stav</TH>
                 <TH>Příjemci</TH>
                 <TH>Odesláno</TH>
                 <TH>Selhalo</TH>
@@ -288,8 +276,8 @@ export default function CampaignsTab({ channel }) {
               {campaigns.map(c => {
                 const st = STATUS_MAP[c.status] || { label: c.status || '—', color: '#1a2e22', bg: '#f3f4f6' }
                 return (
-                  <TRow key={c.id} onClick={() => openDetail(c)} style={{ cursor: 'pointer' }}>
-                    <TD bold>{c.name || '—'}</TD>
+                  <TRow key={c.id}>
+                    <TD bold><button type="button" onClick={() => openDetail(c)} className="font-bold underline text-left cursor-pointer border-none bg-transparent p-0" style={{ color: '#2563eb' }}>{c.name || '—'}</button></TD>
                     <TD>
                       {c.status === 'sending' ? (
                         <span className="inline-flex items-center gap-1">
@@ -303,8 +291,8 @@ export default function CampaignsTab({ channel }) {
                     <TD mono>{c.total_recipients ?? '—'}</TD>
                     <TD mono>{c.sent_count ?? '—'}</TD>
                     <TD mono>{c.failed_count ?? '—'}</TD>
-                    <TD mono>{formatDateTime(c.scheduled_at)}</TD>
-                    <TD mono>{formatDate(c.created_at)}</TD>
+                    <TD mono>{dateTimeText(c.scheduled_at)}</TD>
+                    <TD mono>{dateText(c.created_at)}</TD>
                   </TRow>
                 )
               })}
@@ -377,20 +365,18 @@ export default function CampaignsTab({ channel }) {
             </div>
           )}
 
-          {/* Log zpráv */}
+          {/* Historie odeslání */}
           <div className="mb-4">
-            <div className="text-sm font-extrabold uppercase tracking-wide mb-2" style={{ color: '#1a2e22' }}>Log zpráv</div>
-            {detailLogsLoading ? (
-              <div className="flex justify-center py-4"><div className="animate-spin rounded-full h-5 w-5 border-t-2 border-brand-gd" /></div>
-            ) : detailLogs.length === 0 ? (
-              <div className="text-center py-4" style={{ color: '#6b7280', fontSize: 13 }}>Žádné záznamy</div>
+            <div className="text-sm font-extrabold uppercase tracking-wide mb-2" style={{ color: '#1a2e22' }}>Komu odešla</div>
+            {detailLogsErr ? <LoadError error={detailLogsErr} onRetry={() => loadDetailLogs(detail.id)} what="odeslané zprávy" /> : detailLogsLoading ? <Loading compact /> : detailLogs.length === 0 ? (
+              <Empty compact>{noLogsText}</Empty>
             ) : (
               <>
                 <Table>
                   <thead>
                     <TRow header>
                       <TH>Příjemce</TH>
-                      <TH>Status</TH>
+                      <TH>Stav</TH>
                       <TH>Čas</TH>
                     </TRow>
                   </thead>
@@ -405,16 +391,14 @@ export default function CampaignsTab({ channel }) {
                             bg={log.status === 'sent' ? '#dbeafe' : log.status === 'delivered' ? '#dcfce7' : log.status === 'failed' ? '#fee2e2' : '#f3f4f6'}
                           />
                         </TD>
-                        <TD mono>{formatDateTime(log.created_at)}</TD>
+                        <TD mono>{dateTimeText(log.created_at)}</TD>
                       </TRow>
                     ))}
                   </tbody>
                 </Table>
-                {detailLogs.length >= 20 && (
+                {detailLogs.length === LOGS_PREVIEW && (
                   <div className="text-center mt-2">
-                    <span className="text-sm font-bold cursor-pointer" style={{ color: '#2563eb' }}>
-                      Zobrazit vše →
-                    </span>
+                    <Button small onClick={() => loadDetailLogs(detail.id, true)}>Zobrazit vše</Button>
                   </div>
                 )}
               </>

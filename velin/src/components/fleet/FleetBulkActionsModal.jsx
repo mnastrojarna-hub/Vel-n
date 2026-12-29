@@ -8,6 +8,9 @@ import { fetchBlockingBookings, fetchOverlappingBookings, blockingBookingsMessag
 import { confirmTrailerBranchMove } from '../../pages/BranchHelpers'
 import { moveMotos } from '../../lib/motoMove'
 import { useOdometerPrompt } from './OdometerReadingModal'
+import { ask } from '../../lib/ask'
+import { dateText, plural } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
 
 const CATEGORIES = [
   { value: 'cestovni', label: 'Cestovní' },
@@ -19,6 +22,11 @@ const CATEGORIES = [
   { value: 'detske', label: 'Dětské' },
   { value: 'ostatni', label: 'Ostatní (přívěs…)' },
 ]
+
+// sloupce ceny: motorcycles (bere web a aplikace) → moto_day_prices (bere Velín)
+const DAY_PRICES = { price_mon: 'price_monday', price_tue: 'price_tuesday', price_wed: 'price_wednesday', price_thu: 'price_thursday', price_fri: 'price_friday', price_sat: 'price_saturday', price_sun: 'price_sunday' }
+// Zápis, který se nepovedl, se NESMÍ tvářit jako hotový.
+const must = async (query) => { const { data, error } = await query; if (error) throw error; return data }
 
 export default function FleetBulkActionsModal({ open, onClose, selectedMotos, onUpdated }) {
   const [branches, setBranches] = useState([])
@@ -42,7 +50,7 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
 
   useEffect(() => {
     if (open) {
-      supabase.from('branches').select('id, name, type').order('name').then(({ data }) => setBranches(data || []))
+      supabase.from('branches').select('id, name, type').order('name').then(({ data, error: e }) => { setBranches(data || []); if (e) setError(`Pobočky se nepodařilo načíst: ${staffErr(e)}`) })
       setMode(null); setError(null); setSuccess(null)
       setTargetBranch(''); setTargetCategory(''); setReason(''); setCustomReason(''); setUnavailableUntil('')
       setBookingFrom(''); setBookingTo(''); setBookingNote(''); setPriceField('all'); setPriceValue('')
@@ -65,14 +73,14 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
     setBusy(true); setError(null); setSuccess(null)
     try {
       if (await fn() === false) return   // zrušeno uživatelem (okno stavu tachometru) — nic se nestalo
-      setSuccess(`${actionLabel} (${count} motorek)`)
+      setSuccess(`${actionLabel} (${plural(count, 'motorka', 'motorky', 'motorek')})`)
       purgeWebCache()
       onUpdated?.()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(staffErr(e)) } finally { setBusy(false) }
   }
 
   async function handleMigrate() {
-    if (!targetBranch) { setError('Vyber pobočku'); return }
+    if (!targetBranch) { setError('Vyberte pobočku'); return }
     const target = branches.find(b => b.id === targetBranch)
     // Samoobslužná pobočka vozík nevydává — živé rezervace s vozíkem potvrdit.
     // MUSÍ být PŘED run(): předčasný return uvnitř callbacku by run nezastavil
@@ -89,7 +97,7 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
   }
 
   async function handleSetCategory() {
-    if (!targetCategory) { setError('Vyber kategorii'); return }
+    if (!targetCategory) { setError('Vyberte kategorii'); return }
     await run(`Kategorie změněna`, async () => {
       const { error: err } = await supabase.from('motorcycles').update({ category: targetCategory }).in('id', ids)
       if (err) throw err
@@ -113,8 +121,8 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
       const upd = { status: newStatus }
       if (newStatus === 'active') {
         upd.unavailable_until = null; upd.unavailable_reason = null; upd.last_service_date = today
-        await supabase.from('maintenance_log').update({ completed_date: today, status: 'completed' })
-          .in('moto_id', ids).is('completed_date', null)
+        await must(supabase.from('maintenance_log').update({ completed_date: today, status: 'completed' })
+          .in('moto_id', ids).is('completed_date', null))
         await supabase.from('service_orders').update({ status: 'completed', completed_at: new Date().toISOString() })
           .in('moto_id', ids).in('status', ['pending', 'in_service'])
       }
@@ -146,20 +154,21 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
         const motosById = Object.fromEntries(selectedMotos.map(m => [m.id, m]))
         throw new Error(blockingBookingsMessage(blocking, { motosById }))
       }
-      await supabase.from('motorcycles').update({ status: 'maintenance' }).in('id', ids)
+      await must(supabase.from('motorcycles').update({ status: 'maintenance' }).in('id', ids))
       const description = bookingNote || 'Hromadné odeslání do servisu'
       const logs = ids.map(mid => ({
         moto_id: mid, description, service_type: 'extraordinary',
         service_date: today, scheduled_date: today,
         status: 'in_service', is_urgent: false, items: [],
       }))
-      await supabase.from('maintenance_log').insert(logs)
+      const { error: logErr } = await supabase.from('maintenance_log').insert(logs)
+      if (logErr) throw new Error(`Motorky jsou v servisu, ale servisní záznamy se neuložily: ${staffErr(logErr)}`)
       await logAudit('motorcycle_bulk_to_service', { count: ids.length, ids })
     })
   }
 
   async function handleBulkBook() {
-    if (!bookingFrom || !bookingTo) { setError('Vyplň datum od a do'); return }
+    if (!bookingFrom || !bookingTo) { setError('Vyplňte datum od a do'); return }
     if (bookingFrom > bookingTo) { setError('Začátek musí být před koncem'); return }
     // Vyřazení motorky platí od okamžiku uložení — blokace od pozdějšího dne se dřív jen tvářila jako uložená a nic neblokovala
     if (bookingFrom > new Date().toLocaleDateString('sv-SE')) { setError('Hromadná blokace platí hned od dneška. Blokaci od pozdějšího dne zadejte u motorky: Flotila → motorka → kalendář → „+ Servisní událost“ a termín potvrďte v Servisu.'); return }
@@ -174,7 +183,7 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
       const upd = {
         status: 'unavailable',
         unavailable_until: `${bookingTo}T23:59:59`,
-        unavailable_reason: bookingNote || `Blokace ${bookingFrom} – ${bookingTo}`,
+        unavailable_reason: bookingNote || `Blokace ${dateText(bookingFrom)} – ${dateText(bookingTo)}`,
       }
       const { error: err } = await supabase.from('motorcycles').update(upd).in('id', ids)
       if (err) throw err
@@ -184,7 +193,7 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
 
   async function handlePriceUpdate() {
     const v = Number(priceValue)
-    if (!priceValue || isNaN(v) || v < 0) { setError('Zadej platnou cenu'); return }
+    if (!priceValue || isNaN(v) || v < 0) { setError('Zadejte platnou cenu'); return }
     await run('Cena aktualizována', async () => {
       const fields = priceField === 'all'
         ? ['price_mon', 'price_tue', 'price_wed', 'price_thu', 'price_fri', 'price_sat', 'price_sun']
@@ -193,8 +202,24 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
       fields.forEach(f => { upd[f] = v })
       const { error: err } = await supabase.from('motorcycles').update(upd).in('id', ids)
       if (err) throw err
+      await syncDayPrices()
       await logAudit('motorcycle_bulk_price', { count: ids.length, fields, value: v, ids })
     })
+  }
+
+  // Velín počítá cenu z moto_day_prices — bez dorovnání by nová rezervace brala starou cenu a záložka Ceník
+  // by ji při uložení vrátila i na web. Řádky, které motorka nemá, se nezakládají (platí motorcycles).
+  async function syncDayPrices() {
+    const cols = Object.keys(DAY_PRICES)
+    const [motos, rows] = await Promise.all([
+      must(supabase.from('motorcycles').select(`id, ${cols.join(', ')}`).in('id', ids)),
+      must(supabase.from('moto_day_prices').select('*').in('moto_id', ids)),
+    ])
+    const byId = Object.fromEntries((motos || []).map(m => [m.id, m]))
+    const next = (rows || []).filter(r => byId[r.moto_id]).map(r => ({
+      moto_id: r.moto_id, ...Object.fromEntries(cols.map(c => [DAY_PRICES[c], byId[r.moto_id][c] ?? r[DAY_PRICES[c]]])),
+    }))
+    if (next.length) await must(supabase.from('moto_day_prices').upsert(next, { onConflict: 'moto_id' }))
   }
 
   function reasonText() {
@@ -221,10 +246,10 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
 
       {!mode && (
         <div className="grid grid-cols-2 gap-3">
-          <ModeBtn label="Přesunout na pobočku" desc="Změna branch_id pro všechny" onClick={() => setMode('migrate')} />
+          <ModeBtn label="Přesunout na pobočku" desc="Nová pobočka pro všechny vybrané" onClick={() => setMode('migrate')} />
           <ModeBtn label="Změnit stav" desc="Aktivní / servis / vyřazené" onClick={() => setMode('status')} />
           <ModeBtn label="Odeslat do servisu" desc="Vytvoří servisní záznam" onClick={() => setMode('service')} />
-          <ModeBtn label="Hromadná blokace" desc="Vytvoří interní rezervaci" onClick={() => setMode('book')} />
+          <ModeBtn label="Hromadná blokace" desc="Dočasně vyřadí z půjčování do zvoleného dne" onClick={() => setMode('book')} />
           <ModeBtn label="Aktualizovat cenu" desc="Cena/den, jeden nebo všechny dny" onClick={() => setMode('price')} />
           <ModeBtn label="Změnit kategorii" desc="Cestovní / sportovní / naked…" onClick={() => setMode('category')} />
         </div>
@@ -233,7 +258,7 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
       {mode === 'migrate' && (
         <Section title="Přesunout na pobočku" onBack={() => setMode(null)}>
           <Select value={targetBranch} onChange={setTargetBranch}
-            options={[{ value: '', label: '— vyber pobočku —' }, ...branches.map(b => ({ value: b.id, label: b.name }))]} />
+            options={[{ value: '', label: '— vyberte pobočku —' }, ...branches.map(b => ({ value: b.id, label: b.name }))]} />
           <div className="flex justify-end gap-2 mt-4">
             <Button onClick={() => setMode(null)}>Zpět</Button>
             <Button green onClick={handleMigrate} disabled={busy || !targetBranch}>{busy ? 'Pracuji…' : `Přesunout (${count})`}</Button>
@@ -247,8 +272,8 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
             <StatusBtn label="✅ Aktivní" color="#16a34a" onClick={() => handleStatusChange('active')} disabled={busy} />
             <StatusBtn label="🔧 V servisu" color="#f59e0b" onClick={() => handleStatusChange('maintenance')} disabled={busy} />
             <StatusBtn label="⏸ Dočasně vyřadit" color="#6b7280" onClick={() => handleStatusChange('unavailable')} disabled={busy} />
-            <StatusBtn label="🚫 Trvale vyřadit" color="#dc2626" onClick={() => {
-              if (window.confirm(`Trvale vyřadit ${count} motorek? Tato akce by měla být použita jen pro motorky, které už nebudou v provozu.`)) handleStatusChange('retired')
+            <StatusBtn label="🚫 Trvale vyřadit" color="#dc2626" onClick={async () => {
+              if (await ask(`Trvale vyřadit ${plural(count, 'motorku', 'motorky', 'motorek')}? Tato akce by měla být použita jen pro motorky, které už nebudou v provozu.`, { danger: true, confirmLabel: 'Trvale vyřadit' })) handleStatusChange('retired')
             }} disabled={busy} />
           </div>
           <div className="text-sm font-bold mb-1" style={{ color: '#1a2e22' }}>Důvod (pro dočasné vyřazení):</div>
@@ -277,7 +302,7 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
       )}
 
       {mode === 'book' && (
-        <Section title="Hromadná blokace (interní rezervace)" onBack={() => setMode(null)}>
+        <Section title="Hromadná blokace" onBack={() => setMode(null)}>
           <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
             <div>
               <Label>Od</Label>
@@ -293,12 +318,12 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
           <div className="mt-3">
             <Label>Poznámka</Label>
             <input value={bookingNote} onChange={e => setBookingNote(e.target.value)}
-              placeholder="Důvod blokace (event, focení, vlastní jízda…)"
+              placeholder="Důvod blokace (akce, focení, vlastní jízda…)"
               className="w-full rounded-btn text-sm outline-none" style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }} />
           </div>
           <div className="flex justify-end gap-2 mt-4">
             <Button onClick={() => setMode(null)}>Zpět</Button>
-            <Button green onClick={handleBulkBook} disabled={busy || !bookingFrom || !bookingTo}>{busy ? 'Pracuji…' : `Vytvořit blokace (${count})`}</Button>
+            <Button green onClick={handleBulkBook} disabled={busy || !bookingFrom || !bookingTo}>{busy ? 'Pracuji…' : `Zablokovat (${count})`}</Button>
           </div>
         </Section>
       )}
@@ -330,7 +355,7 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
       {mode === 'category' && (
         <Section title="Změnit kategorii" onBack={() => setMode(null)}>
           <Select value={targetCategory} onChange={setTargetCategory}
-            options={[{ value: '', label: '— vyber kategorii —' }, ...CATEGORIES]} />
+            options={[{ value: '', label: '— vyberte kategorii —' }, ...CATEGORIES]} />
           <div className="flex justify-end gap-2 mt-4">
             <Button onClick={() => setMode(null)}>Zpět</Button>
             <Button green onClick={handleSetCategory} disabled={busy || !targetCategory}>{busy ? 'Pracuji…' : `Nastavit (${count})`}</Button>

@@ -1,44 +1,28 @@
-import { useState, useEffect } from 'react'
+import { useEffect } from 'react'
 import { debugLog } from '../lib/debugLog'
+import Tabs, { useTabParam } from '../components/ui/Tabs'
 import PromoCodes from './PromoCodes'
 import GiftVouchers from './GiftVouchers'
 import Slevomat from './Slevomat'
 
-const TABS = ['Promo kódy', 'Dárkové poukazy', 'Slevomat']
+const TABS = [
+  { key: 'kody', label: 'Slevové kódy' },
+  { key: 'poukazy', label: 'Dárkové poukazy' },
+  { key: 'slevomat', label: 'Slevomat' },
+]
 
+// Slevy a poukazy. Slevový kód = sleva v % nebo Kč; poukaz = předplacená částka (i ze Slevomatu).
 export default function DiscountCodes() {
-  const [tab, setTab] = useState(TABS[0])
-
+  const [tab, setTab] = useTabParam(TABS.map(t => t.key), { page: 'DiscountCodes' })
   useEffect(() => { debugLog('page.mount', 'DiscountCodes') }, [])
 
   return (
     <div>
-      <h1 className="text-2xl font-extrabold mb-1" style={{ color: '#1a2e22' }}>Slevové kódy</h1>
-      <p className="text-sm mb-5" style={{ color: '#888' }}>Promo kódy & Dárkové poukazy</p>
-
-      {/* flex-wrap + nowrap: na telefonu se záložky zalomí celé (ne text uvnitř tlačítka); PC beze změny */}
-      <div className="flex flex-wrap gap-2 mb-5">
-        {TABS.map(t => (
-          <button
-            key={t}
-            onClick={() => { debugLog('tab.switch', 'DiscountCodes', { tab: t }); setTab(t) }}
-            className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer whitespace-nowrap max-lg:min-h-[40px]"
-            style={{
-              padding: '8px 18px',
-              background: tab === t ? '#74FB71' : '#f1faf7',
-              color: '#1a2e22',
-              border: 'none',
-              boxShadow: tab === t ? '0 4px 16px rgba(116,251,113,.35)' : 'none',
-            }}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'Promo kódy' && <PromoCodes />}
-      {tab === 'Dárkové poukazy' && <GiftVouchers />}
-      {tab === 'Slevomat' && <Slevomat />}
+      <p className="text-sm mb-4" style={{ color: '#4a6357' }}>Slevový kód ubere z ceny procenta nebo pevnou částku, poukaz je předplacená částka v korunách.</p>
+      <Tabs tabs={TABS} active={tab} onChange={setTab} />
+      {tab === 'kody' && <PromoCodes />}
+      {tab === 'poukazy' && <GiftVouchers />}
+      {tab === 'slevomat' && <Slevomat />}
     </div>
   )
 }

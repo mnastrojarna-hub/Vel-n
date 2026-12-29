@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { debugAction, debugError } from '../../lib/debugLog'
 import { useDebugMode } from '../../hooks/useDebugMode'
@@ -7,6 +8,9 @@ import Button from '../../components/ui/Button'
 import SearchInput from '../../components/ui/SearchInput'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
+import { Loading, Empty, LoadError } from '../../components/ui/States'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 import TemplateEditModal from './TemplateEditModal'
 import TemplatesMobile from './TemplatesMobile'
 import { useIsMobile } from '../../hooks/useIsMobile'
@@ -49,7 +53,7 @@ export default function MessageTemplatesTab({ channel }) {
       setTemplates(data || [])
     } catch (e) {
       debugError('MessageTemplatesTab', 'load', e)
-      setError(e.message)
+      setError(e)
       setTemplates([])
     }
     setLoading(false)
@@ -58,11 +62,20 @@ export default function MessageTemplatesTab({ channel }) {
   function openNew() { setEditing(null); setShowEdit(true) }
   function openEdit(tpl) { setEditing(tpl); setShowEdit(true) }
 
+  // Kód kopie musí být volný (kód + kanál + jazyk je v databázi jedinečný)
+  function freeSlug(tpl) {
+    const used = new Set(templates.filter(t => (t.language || 'cs') === (tpl.language || 'cs')).map(t => t.slug))
+    let slug = tpl.slug + '_copy'
+    for (let i = 2; used.has(slug); i++) slug = `${tpl.slug}_copy${i}`
+    return slug
+  }
+
   async function handleDuplicate(tpl) {
     try {
       const payload = {
-        slug: tpl.slug + '_copy', name: tpl.name + ' (kopie)', channel: tpl.channel,
+        slug: freeSlug(tpl), name: tpl.name + ' (kopie)', channel: tpl.channel,
         language: tpl.language || 'cs', body_template: tpl.body_template || tpl.content || '',
+        content: tpl.body_template || tpl.content || '',   // povinný sloupec — bez něj databáze kopii odmítne
         subject_template: tpl.subject_template || tpl.subject || null, is_marketing: tpl.is_marketing || false,
         is_active: false, wa_template_id: tpl.wa_template_id || null,
       }
@@ -73,7 +86,7 @@ export default function MessageTemplatesTab({ channel }) {
       load()
     } catch (e) {
       debugError('MessageTemplatesTab', 'duplicate', e)
-      window.alert('Chyba při duplikaci: ' + e.message)
+      await tell('Chyba při duplikaci: ' + staffErr(e), { danger: true })
     }
   }
 
@@ -84,7 +97,10 @@ export default function MessageTemplatesTab({ channel }) {
       )
       if (err) throw err
       load()
-    } catch (e) { debugError('MessageTemplatesTab', 'toggleActive', e) }
+    } catch (e) {
+      debugError('MessageTemplatesTab', 'toggleActive', e)
+      await tell('Změna stavu šablony se neuložila: ' + staffErr(e), { danger: true })
+    }
     setConfirm(null)
   }
 
@@ -97,11 +113,12 @@ export default function MessageTemplatesTab({ channel }) {
       load()
     } catch (e) {
       debugError('MessageTemplatesTab', 'delete', e)
-      window.alert('Chyba při mazání: ' + e.message)
+      await tell('Chyba při mazání: ' + staffErr(e), { danger: true })
     }
     setConfirm(null)
   }
 
+  const hasTrigger = templates.some(t => 'trigger_type' in t)   // sloupec v databázi zatím není
   const filtered = templates.filter(t => {
     if (!search) return true
     const s = search.toLowerCase()
@@ -110,10 +127,13 @@ export default function MessageTemplatesTab({ channel }) {
 
   return (
     <div>
+      <p className="text-sm mb-4" style={{ color: '#1a2e22' }}>
+        E-mailové šablony rezervací jsou v <Link to="/dokumenty?tab=sablony" className="font-bold underline">Dokumenty → E-mailové šablony</Link>.
+      </p>
       {isMobile ? (
         <TemplatesMobile
           channel={channel} channelLabel={CHANNEL_LABELS[channel]} totalCount={templates.length} filtered={filtered}
-          loading={loading} error={error} debugMode={debugMode} search={search} setSearch={setSearch}
+          loading={loading} error={error} debugMode={debugMode} search={search} setSearch={setSearch} onRetry={load}
           langLabel={lang => LANG_OPTIONS.find(l => l.value === lang)?.label || lang || 'cs'}
           onAdd={openNew} onEdit={openEdit} onDuplicate={handleDuplicate}
           onToggle={tpl => setConfirm({ tpl, action: 'toggle' })} onDelete={tpl => setConfirm({ tpl, action: 'delete' })}
@@ -121,7 +141,7 @@ export default function MessageTemplatesTab({ channel }) {
       ) : (<>
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>{CHANNEL_LABELS[channel]} Šablony</h2>
+          <h2 className="text-sm font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Šablony — {CHANNEL_LABELS[channel]}</h2>
           <Badge label={String(templates.length)} color="#1a2e22" bg="#f1faf7" />
         </div>
         <div className="flex items-center gap-3">
@@ -134,26 +154,17 @@ export default function MessageTemplatesTab({ channel }) {
         <div className="mb-3 p-3 rounded-card" style={{ background: '#fffbeb', border: '1px solid #fbbf24', fontSize: 13, fontFamily: 'monospace', color: '#78350f' }}>
           <strong>DIAGNOSTIKA MessageTemplatesTab ({channel})</strong><br />
           <div>templates: {templates.length}, filtered: {filtered.length}, search: "{search}"</div>
-          {error && <div style={{ color: '#dc2626' }}>ERROR: {error}</div>}
+          {error && <div style={{ color: '#dc2626' }}>ERROR: {error.message}</div>}
         </div>
       )}
 
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
-
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : filtered.length === 0 ? (
-        <div className="text-center py-16">
-          <div style={{ fontSize: 48, marginBottom: 12 }}>📝</div>
-          <div style={{ color: '#1a2e22', fontSize: 14, fontWeight: 700 }}>
-            {search ? 'Žádné šablony odpovídající hledání' : `Zatím žádné ${CHANNEL_LABELS[channel]} šablony. Vytvořte první!`}
-          </div>
-        </div>
+      {error ? <LoadError error={error} onRetry={load} what="šablony" /> : loading ? <Loading /> : filtered.length === 0 ? (
+        <Empty>{search ? 'Žádné šablony odpovídající hledání' : `Zatím žádné ${CHANNEL_LABELS[channel]} šablony. Vytvořte první!`}</Empty>
       ) : (
         <Table>
           <thead>
             <TRow header>
-              <TH>Slug</TH><TH>Název</TH><TH>Marketing</TH><TH>Jazyk</TH><TH>Trigger</TH><TH>Stav</TH><TH>Akce</TH>
+              <TH>Kód</TH><TH>Název</TH><TH>Druh</TH><TH>Jazyk</TH>{hasTrigger && <TH>Spouští se</TH>}<TH>Stav</TH><TH>Akce</TH>
             </TRow>
           </thead>
           <tbody>
@@ -163,7 +174,7 @@ export default function MessageTemplatesTab({ channel }) {
                 <TD bold>{tpl.name || '—'}</TD>
                 <TD>{tpl.is_marketing ? <Badge label="Marketing" color="#7c3aed" bg="#ede9fe" /> : <Badge label="Transakční" color="#1a8a18" bg="#dcfce7" />}</TD>
                 <TD><span className="text-sm" style={{ color: '#1a2e22' }}>{LANG_OPTIONS.find(l => l.value === tpl.language)?.label || tpl.language || 'cs'}</span></TD>
-                <TD>{tpl.trigger_type ? <Badge label={tpl.trigger_type} color="#b45309" bg="#fef3c7" /> : <span style={{ color: '#9ca3af', fontSize: 12 }}>Žádný</span>}</TD>
+                {hasTrigger && <TD>{tpl.trigger_type ? <Badge label={tpl.trigger_type} color="#b45309" bg="#fef3c7" /> : <span style={{ color: '#9ca3af', fontSize: 12 }}>Žádný</span>}</TD>}
                 <TD><Badge label={tpl.is_active ? 'Aktivní' : 'Neaktivní'} color={tpl.is_active ? '#1a8a18' : '#6b7280'} bg={tpl.is_active ? '#dcfce7' : '#f3f4f6'} /></TD>
                 <TD>
                   <div className="flex gap-1.5">
@@ -184,7 +195,7 @@ export default function MessageTemplatesTab({ channel }) {
       </>)}
 
       {showEdit && (
-        <TemplateEditModal channel={channel} template={editing} onClose={() => setShowEdit(false)} onSaved={() => { setShowEdit(false); load() }} />
+        <TemplateEditModal hasTrigger={hasTrigger} channel={channel} template={editing} onClose={() => setShowEdit(false)} onSaved={() => { setShowEdit(false); load() }} />
       )}
 
       <ConfirmDialog

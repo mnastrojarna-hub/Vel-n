@@ -1,31 +1,33 @@
 import { useState, useEffect } from 'react'
 import { listAdClicks, saveSetting } from './mktApi'
+import { LoadError } from '../../components/ui/States'
 import { Notice, Muted, Toggle, errText, num } from './mktUi'
+import { askCost } from './mktActions'
 import { Fold } from './mktFold'
-import { ask } from '../../lib/ask'
 
 // Hlášení zaplacených rezervací do Google Ads (marketing-worker/src/ads/conversions.js). Karta se ukáže, až existuje
 // tabulka mkt_ad_clicks; zapíná jen majitel (nastavení ads.conversions.enabled), výchozí stav je vypnuto.
 const LABEL = { waiting: 'čeká na zaplacení nebo odeslání', sent: 'odesláno, Google zpracovává', accepted: 'přijato Googlem', rejected: 'odmítnuto Googlem' }
-const ASK = 'Zapnout hlášení zaplacených rezervací do Google Ads?\n\nV účtu Google Ads se založí měřená akce „MotoGo24 – zaplacená rezervace (server)“. Je vedlejší — nabídky neřídí, dokud ji tam neoznačíte jako hlavní. Zaplacené rezervace návštěvníků, kteří přišli z reklamy a souhlasili s marketingovými cookies, se pak hlásí s částkou (bez jména, e-mailu a telefonu).'
+const ASK = 'V účtu Google Ads se založí měřená akce „MotoGo24 – zaplacená rezervace (server)“. Je vedlejší — nabídky neřídí, dokud ji tam neoznačíte jako hlavní. Zaplacené rezervace návštěvníků, kteří přišli z reklamy a souhlasili s marketingovými cookies, se pak hlásí s částkou (bez jména, e-mailu a telefonu).'
 
 export default function MktConversions({ ctx }) {
   const [rows, setRows] = useState(null)
+  const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
   useEffect(() => {
     let live = true
-    listAdClicks().then(r => { if (live) setRows(r.ok ? r.data || [] : null) })
+    listAdClicks().then(r => { if (!live) return; setErr(r.ok || r.missing ? null : r.lost ? 'network' : r.code); if (r.ok) setRows(r.data || []) })
     return () => { live = false }
   }, [ctx.tick])
-  if (!rows) return null
+  if (!rows) return <LoadError error={err} onRetry={ctx.bump} what="hlášení rezervací do Google Ads" />
 
   const ads = ctx.settings.ads || {}, on = ads.conversions?.enabled === true
   const counts = rows.reduce((a, r) => ({ ...a, [r.status]: (a[r.status] || 0) + 1 }), {})
   const parts = Object.entries(LABEL).filter(([k]) => counts[k]).map(([k, l]) => `${l}: ${num(counts[k])}`)
 
   async function toggle(v) {
-    if (busy || (v && !(await ask(ASK)))) return
+    if (busy || (v && !(await askCost(ASK, 'Zapnout hlášení', 'Zapnout hlášení zaplacených rezervací do Google Ads')))) return
     setBusy(true); setMsg(null)
     const r = await saveSetting('ads', { ...ads, conversions: { ...ads.conversions, enabled: v } })
     setBusy(false)

@@ -61,7 +61,7 @@ Při analýze VŽDY: rozlišuj reálná data vs odhad, upozorni na předběžnos
 NAVIGACE:
 - Zprávy uživatele mohou začínat [Kontext: stránka "X"] — to značí odkud se ptá
 - Pokud je vhodné přejít na jinou stránku, přidej do odpovědi [NAV:/cesta] (např. [NAV:/flotila/uuid])
-- Dostupné cesty: /, /flotila, /flotila/:id, /rezervace, /rezervace/:id, /rezervace?kind=gear (jen výpůjčky výbavy), /flotila/obleceni (ceník výpůjčky výbavy), /zakaznici, /zakaznici/:id, /finance, /dokumenty, /pobocky, /logistika, /trasy, /servis, /zpravy, /cms, /analyza, /slevove-kody, /e-shop, /statni-sprava, /sos, /zamestnanci, /sklady, /sklady/:id, /ai-copilot
+- Dostupné cesty: /, /flotila, /flotila/:id, /rezervace, /rezervace/:id, /rezervace?kind=gear (jen výpůjčky výbavy), /flotila/obleceni (ceník výpůjčky výbavy), /zakaznici, /zakaznici/:id, /finance, /dokumenty, /pobocky, /pobocky/:id, /logistika (Sklad a výbava), /sklady/:id, /trasy, /servis, /servis/motorka/:id, /zpravy, /cms (Web a přepínače), /analyza, /marketing, /predplatne, /slevove-kody (Slevy a poukazy), /e-shop, /statni-sprava (Firemní údaje), /sos, /ai-copilot; záložku přidej jako ?tab=… (viz get_system_guide velin-navigace)
 
 Odpovídej v češtině, stručně, s konkrétními čísly.`
 

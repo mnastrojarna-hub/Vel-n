@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Loading } from '../components/ui/States'
+import { tell } from '../lib/ask'
+import { dateTimeText } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import TrasyJizdaMapa from './TrasyJizdaMapa'
 import TrasyJizdaDiag from './TrasyJizdaDiag'
@@ -16,7 +19,6 @@ import { staffErr } from '../lib/staffError'
 // zastávky (název, popisek, mazání fotek i celé zastávky — TrasyJizdaBody).
 // Zápis jde přímo do tabulek (Velín má admin RLS politiku).
 
-const fmtDate = (v) => v ? new Date(v).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
 // < 1024 px: na nízkém displeji (telefon na šířku) nižší mapa — jinak vyplní celou
 // plochu mezi lepivou hlavičkou a patičkou a tah prstem jen posouvá mapu, ne detail.
 const MAP_H = 'max-lg:!h-[min(320px,45dvh)]'
@@ -38,6 +40,7 @@ export default function TrasyJizdaModal({ ride, authorName, onClose, onChanged, 
   // „pauzy jízd" ještě nenasazené) prostě etapy nemá.
   const [stages, setStages] = useState(Array.isArray(ride.stages) ? ride.stages : [])
   const [closing, setClosing] = useState(false)
+  const [trackFailed, setTrackFailed] = useState(false)   // stopa se nenačetla ≠ jízda bez stopy
 
   useEffect(() => {
     if (track !== null) return
@@ -49,7 +52,7 @@ export default function TrasyJizdaModal({ ride, authorName, onClose, onChanged, 
         ;({ data, error } = await one('track'))
       }
       if (!alive) return
-      if (error) { setErr(error.message); setTrack([]); return }
+      if (error) { setErr('Stopu jízdy se nepodařilo načíst: ' + staffErr(error)); setTrack([]); setTrackFailed(true); return }
       setTrack(Array.isArray(data?.track) ? data.track : [])
       if (Array.isArray(data?.stages)) setStages(data.stages)
     })()
@@ -82,7 +85,7 @@ export default function TrasyJizdaModal({ ride, authorName, onClose, onChanged, 
 
     const { error } = await supabase.from('user_rides').update(patch).eq('id', ride.id)
     setSaving(false)
-    if (error) { setErr(error.message); return }
+    if (error) { setErr('Jízdu se nepodařilo uložit: ' + staffErr(error)); return }
     onChanged?.()
     onClose?.()
   }
@@ -94,18 +97,18 @@ export default function TrasyJizdaModal({ ride, authorName, onClose, onChanged, 
       const { data, error } = await supabase
         .rpc('admin_finish_user_ride', { p_ride_id: ride.id })
       if (error) throw error
-      if (data?.success === false) throw new Error(staffErr(data))
+      if (data?.success === false) throw data
       // Uzavření jízdy pod 1 km ji SMAŽE (stejné pravidlo jako v appce).
       // Operátor to musí vidět — jinak klikne, dostane zelenou a jízda
       // beze slova zmizí ze seznamu.
       if (data?.discarded) {
-        window.alert('Záznam ukončen. Jízda měla méně než 1 km ověřené trasy, '
+        await tell('Záznam ukončen. Jízda měla méně než 1 km ověřené trasy, '
           + 'takže byla podle pravidel smazána (parkování se do deníku neukládá).')
       }
       onChanged?.()
       onClose?.()
     } catch (e) {
-      setErr(e.message || String(e))
+      setErr(staffErr(e, 'Záznam se nepodařilo ukončit.'))
     } finally {
       setClosing(false)
     }
@@ -129,10 +132,10 @@ export default function TrasyJizdaModal({ ride, authorName, onClose, onChanged, 
           style={{ borderBottom: '1px solid #d4e8e0', position: 'sticky', top: 0, background: '#fff', zIndex: 2 }}>
           <div className="min-w-0">
             <h3 className="font-extrabold text-lg truncate" style={{ color: '#0f1a14' }}>
-              🏍️ {ride.name || 'Projetá jízda'}
+              {ride.name || 'Projetá jízda'}
             </h3>
             <p className="text-xs" style={{ color: '#6b8f7b' }}>
-              {authorName || 'Motorkář'} · {fmtDate(ride.started_at)}
+              {authorName || 'Motorkář'} · {dateTimeText(ride.started_at)}
               {ride.moto_name ? ` · ${ride.moto_name}` : ''}
               {ride.source === 'manual' ? ' · ručně vytvořená' : ' · automatický záznam'}
             </p>
@@ -147,7 +150,7 @@ export default function TrasyJizdaModal({ ride, authorName, onClose, onChanged, 
           {track === null ? (
             <div className={`rounded-card flex justify-center items-center ${MAP_H}`}
               style={{ border: '1px solid #d4e8e0', height: 320, background: '#f1faf7' }}>
-              <div className="animate-spin rounded-full h-7 w-7 border-t-2 border-brand-gd" />
+              <Loading label="Načítám mapu…" />
             </div>
           ) : (
             <TrasyJizdaMapa
@@ -160,7 +163,7 @@ export default function TrasyJizdaModal({ ride, authorName, onClose, onChanged, 
                 isLive: recState === 'live',
                 paused: recState === 'standing',
                 label: stuck
-                  ? `Naposledy viděn ${fmtDate(ride.last_fix_at)}`
+                  ? `Naposledy viděn ${dateTimeText(ride.last_fix_at)}`
                   : recState === 'standing'
                     ? `Stojí od ${fmtSince(ride.last_fix_at || ride.updated_at)}`
                     : 'Poslední známá poloha',
@@ -199,9 +202,9 @@ export default function TrasyJizdaModal({ ride, authorName, onClose, onChanged, 
             ['📅', 'Dny', cz(days, 'den', 'dny', 'dní'), 'Dny, kdy se opravdu jelo (z etap; jinak kalendářní dny jízdy)'],
             ['📍', 'Zastávek', String(points.filter(p => p.kind === 'stop').length), 'Místa, která si zákazník uložil (fotky, popisky)'],
             ['📷', 'Fotek', String(points.reduce((n, p) => n + (Array.isArray(p.photos) ? p.photos.length : 0), 0))],
-            ['🛰️', 'Bodů stopy', track === null ? '…' : String(q.points)],
-            ['🚦', 'Start', fmtDate(ride.started_at)],
-            ['🏁', 'Konec', ride.ended_at ? fmtDate(ride.ended_at)
+            ['🛰️', 'Bodů stopy', track === null ? '…' : trackFailed ? '—' : String(q.points)],
+            ['🚦', 'Start', dateTimeText(ride.started_at)],
+            ['🏁', 'Konec', ride.ended_at ? dateTimeText(ride.ended_at)
               : (stuck ? 'záznam visí' : recState === 'awaiting' ? 'čeká na data z telefonu'
                 : (recState === 'standing' ? 'stojí (pauza)' : 'nahrává se'))],
           ]} />
@@ -233,7 +236,7 @@ export default function TrasyJizdaModal({ ride, authorName, onClose, onChanged, 
               </select>
             </div>
             <div>
-              {label('Moderace')}
+              {label('Zobrazení ostatním')}
               <select style={inputStyle} value={status} onChange={e => setStatus(e.target.value)}>
                 <option value="approved">✅ Zobrazená</option>
                 <option value="hidden">🙈 Skrytá (nevhodný obsah)</option>

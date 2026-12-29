@@ -1,6 +1,7 @@
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import SOSWorkflowStepper, { WORKFLOWS } from './SOSWorkflowStepper'
+import { dateTimeText } from '../../lib/format'
 import { DECISION_LABELS, REPLACEMENT_STATUS_LABELS, REPLACEMENT_STATUS_COLORS, InfoRow, STATUS_COLORS, SEVERITY_MAP, TYPE_LABELS, TYPE_ICONS } from './SOSDetailConstants'
 
 export function HeaderCard({ incident, sev, sc, displayTitle, isActive, admins, assignAdmin, updateIncidentStatus, timelineActions, motoInService, moto, onClose, customer, setMotoToService }) {
@@ -41,7 +42,7 @@ export function HeaderCard({ incident, sev, sc, displayTitle, isActive, admins, 
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
           <InfoRow label="ID" value={incident.id?.slice(0, 8)} mono />
-          <InfoRow label="Nahlášeno" value={incident.created_at ? new Date(incident.created_at).toLocaleString('cs-CZ') : '—'} />
+          <InfoRow label="Nahlášeno" value={dateTimeText(incident.created_at)} />
           <InfoRow label="Kontakt" value={incident.contact_phone || customer?.phone || incident.profiles?.phone} />
           {incident.moto_rideable !== null && incident.moto_rideable !== undefined && (
             <InfoRow label="Pojízdná" value={incident.moto_rideable ? 'Ano' : 'NE — nepojízdná'} />
@@ -199,7 +200,7 @@ export function HeaderCard({ incident, sev, sc, displayTitle, isActive, admins, 
   )
 }
 
-export function NotesCard({ incidentNotes, noteText, setNoteText, addNote, savingNote }) {
+export function NotesCard({ incidentNotes, failed, noteText, setNoteText, addNote, savingNote }) {
   return (
       <Card>
         <div style={{
@@ -220,7 +221,7 @@ export function NotesCard({ incidentNotes, noteText, setNoteText, addNote, savin
                   }}>
                     <div style={{ color: '#0f1a14', whiteSpace: 'pre-wrap' }}>{n.description}</div>
                     <div className="text-sm mt-1" style={{ color: '#1a2e22' }}>
-                      {n.created_at ? new Date(n.created_at).toLocaleString('cs-CZ') : ''}
+                      {n.created_at ? dateTimeText(n.created_at) : ''}
                       {n.performed_by && ` · ${n.performed_by}`}
                     </div>
                   </div>
@@ -229,7 +230,7 @@ export function NotesCard({ incidentNotes, noteText, setNoteText, addNote, savin
             )}
             {incidentNotes.length === 0 && (
               <div className="text-sm mb-3" style={{ color: '#92400e', fontStyle: 'italic' }}>
-                Zatím žádné poznámky.
+                {failed ? 'Poznámky se nepodařilo načíst — můžou existovat.' : 'Zatím žádné poznámky.'}
               </div>
             )}
             <textarea value={noteText} onChange={e => setNoteText(e.target.value)}

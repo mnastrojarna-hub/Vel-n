@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import Button from '../ui/Button'
+import { Loading, LoadError } from '../ui/States'
 
 export default function ReplacementMotoPicker({ branchId, excludeMotoId, onSelect, onCancel }) {
   const [motos, setMotos] = useState([])
   const [branches, setBranches] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [selected, setSelected] = useState(null)
   const [filter, setFilter] = useState('all')
 
@@ -19,6 +21,7 @@ export default function ReplacementMotoPicker({ branchId, excludeMotoId, onSelec
         .in('status', ['active', 'unavailable', 'maintenance']).neq('id', excludeMotoId || ''),
       supabase.from('branches').select('id, name, type').eq('active', true),
     ])
+    setError(mRes.error || bRes.error || null)
     setMotos(mRes.data || [])
     setBranches(bRes.data || [])
     setLoading(false)
@@ -38,10 +41,11 @@ export default function ReplacementMotoPicker({ branchId, excludeMotoId, onSelec
   const statusLabel = { active: 'Aktivní', unavailable: 'Dočasně vyřazena', maintenance: 'V servisu' }
   const statusColor = { active: '#1a8a18', unavailable: '#7c3aed', maintenance: '#b45309' }
 
-  if (loading) return <div className="py-4 text-center text-sm" style={{ color: '#6b7280' }}>Načítám dostupné motorky…</div>
+  if (loading) return <Loading compact label="Načítám dostupné motorky…" />
 
   return (
     <div>
+      <LoadError error={error} onRetry={load} what="dostupné motorky" />
       <div className="flex gap-1 mb-3 flex-wrap">
         {[['all', 'Vše'], ['deactivated', `Mimo provoz (${grouped.deactivated.length})`], ['staffed', `Obslužné pob. (${grouped.staffed.length})`], ['noBranch', `Bez pobočky (${grouped.noBranch.length})`]].map(([k, l]) => (
           <button key={k} onClick={() => setFilter(k)} className="rounded-btn text-xs font-bold cursor-pointer"
@@ -61,7 +65,7 @@ export default function ReplacementMotoPicker({ branchId, excludeMotoId, onSelec
             <span className="text-xs" style={{ color: '#6b7280' }}>{m.branches?.name || 'Bez pobočky'}</span>
           </div>
         ))}
-        {filtered.length === 0 && <div className="text-sm py-4 text-center" style={{ color: '#6b7280' }}>Žádné dostupné motorky</div>}
+        {!error && filtered.length === 0 && <div className="text-sm py-4 text-center" style={{ color: '#6b7280' }}>Žádné dostupné motorky</div>}
       </div>
       <div className="flex gap-2 mt-3 justify-end">
         <Button onClick={onCancel}>Zrušit</Button>

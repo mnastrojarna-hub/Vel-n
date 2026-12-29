@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import Button from '../../components/ui/Button'
 import { useAdminIdentity } from '../../hooks/useAdminIdentity'
+import { ask, tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 import { fmtDate, fmtMoney } from '../../lib/serviceBook'
 import { extractInvoiceData, uploadInvoiceFile, registerServiceInvoice, fetchServiceInvoices, signedInvoiceUrl, deleteServiceInvoice } from '../../lib/serviceInvoices'
 
@@ -30,7 +32,10 @@ export default function ServiceInvoicesPanel({ log, moto, onChanged, compact = f
   useEffect(() => { load() }, [log?.id])
   useEffect(() => { if (me?.id) supabase.from('service_provider_profiles').select('*').eq('admin_id', me.id).maybeSingle().then(({ data }) => setProfile(data || null)) }, [me?.id])
 
-  async function load() { if (log?.id) setRows(await fetchServiceInvoices([log.id])) }
+  async function load() {
+    if (!log?.id) return
+    try { setRows(await fetchServiceInvoices([log.id])) } catch (e) { setErr('Doklady se nepodařilo načíst: ' + staffErr(e)) }
+  }
 
   async function pick(f) {
     if (!f) return
@@ -52,13 +57,13 @@ export default function ServiceInvoicesPanel({ log, moto, onChanged, compact = f
       await registerServiceInvoice({ log, moto, file, storagePath: path, meta, uploadedBy: me })
       setFile(null); setMeta(null); if (inputRef.current) inputRef.current.value = ''
       await load(); onChanged?.()
-    } catch (e) { setErr(e.message) } finally { setBusy(false) }
+    } catch (e) { setErr('Doklad se nepodařilo uložit: ' + staffErr(e)) } finally { setBusy(false) }
   }
 
-  async function open(row) { const u = await signedInvoiceUrl(row); if (u) window.open(u, '_blank', 'noopener') }
+  async function open(row) { const u = await signedInvoiceUrl(row); if (u) window.open(u, '_blank', 'noopener'); else await tell('Soubor dokladu se nepodařilo otevřít — zkuste to znovu.', { danger: true }) }
   async function remove(row) {
-    if (!window.confirm(`Smazat doklad ${row.invoice_number || row.file_name || ''} včetně záznamu ve Financích?`)) return
-    setBusy(true); try { await deleteServiceInvoice(row); await load(); onChanged?.() } catch (e) { setErr(e.message) } finally { setBusy(false) }
+    if (!(await ask(`Smazat doklad ${row.invoice_number || row.file_name || ''} včetně záznamu ve Financích?`, { danger: true }))) return
+    setBusy(true); setErr(null); try { await deleteServiceInvoice(row); await load(); onChanged?.() } catch (e) { setErr('Doklad se nepodařilo smazat: ' + staffErr(e)) } finally { setBusy(false) }
   }
 
   const total = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0)

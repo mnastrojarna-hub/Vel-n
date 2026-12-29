@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
+import { LoadError } from '../../components/ui/States'
+import { staffErr } from '../../lib/staffError'
 import { logAudit } from './bookingMessageHelpers'
 import PickupReadiness from './PickupReadiness'
 import { isGearBooking, bookingIdentityCodeType, gearSizeSummary } from '../../lib/bookingKind'
@@ -48,21 +50,24 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
 
   const [motoCode, setMotoCode] = useState('')
   const [loadingCode, setLoadingCode] = useState(true)
+  const [codeError, setCodeError] = useState(null)   // výpadek ≠ „kód není vygenerován“ (to by svádělo odbavit ručně)
   const [codeInput, setCodeInput] = useState('')
   const [codeChecked, setCodeChecked] = useState(false)
   const [codeOk, setCodeOk] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
 
-  useEffect(() => {
+  function loadCode() {
     if (!open || !booking?.id) return
     setCodeInput(''); setCodeChecked(false); setCodeOk(false); setError(null)
-    setLoadingCode(true)
+    setLoadingCode(true); setCodeError(null)
     supabase.from('branch_door_codes').select('door_code')
       .eq('booking_id', booking.id).eq('code_type', bookingIdentityCodeType(booking))
       .order('created_at', { ascending: false }).limit(1)
-      .then(({ data }) => { setMotoCode(data?.[0]?.door_code || ''); setLoadingCode(false) })
-  }, [open, booking?.id, booking?.booking_kind])
+      .then(({ data, error: err }) => { setCodeError(err || null); setMotoCode(data?.[0]?.door_code || ''); setLoadingCode(false) },
+        err => { setCodeError(err); setLoadingCode(false) })
+  }
+  useEffect(loadCode, [open, booking?.id, booking?.booking_kind])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Odjezd je vyřízen, když má rezervace picked_up_at / aktivní stav / protokol
   // (event.pickupDone). 2h pravidlo měří od reálného vyzvednutí (event.pickupAt),
@@ -75,6 +80,13 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
   function verifyCode() {
     const ok = !!motoCode && codeInput.trim() === String(motoCode).trim()
     setCodeOk(ok); setCodeChecked(true)
+  }
+
+  const busyRef = useRef(false)   // druhý klik nic neukládá
+  const once = async (fn) => {
+    if (busyRef.current) return
+    busyRef.current = true
+    try { await fn() } finally { busyRef.current = false }
   }
 
   async function markPickedUp(via) {
@@ -90,7 +102,7 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
     if (!selfService) upd.handover_protocol_filled_at = now
     const { error: err } = await supabase.from('bookings')
       .update(upd).eq('id', booking.id)
-    if (err) { setError(err.message); setSaving(false); return }
+    if (err) { setError(staffErr(err)); setSaving(false); return }
     await logAudit('booking_checkin_pickup', { booking_id: booking.id, method: via, branch_type: branchType })
     setSaving(false)
     onDone?.()
@@ -101,7 +113,7 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
     const now = new Date().toISOString()
     const { error: err } = await supabase.from('bookings')
       .update({ status: 'completed', returned_at: now, actual_return_date: now.slice(0, 10) }).eq('id', booking.id)
-    if (err) { setError(err.message); setSaving(false); return }
+    if (err) { setError(staffErr(err)); setSaving(false); return }
     await logAudit('booking_checkin_return', { booking_id: booking.id, method: via, branch_type: branchType })
     setSaving(false)
     onDone?.()
@@ -116,6 +128,8 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
     <div className="space-y-3">
       {loadingCode ? (
         <p className="text-sm" style={{ color: '#64748b' }}>Načítám kód…</p>
+      ) : codeError ? (
+        <LoadError error={codeError} onRetry={loadCode} what="kód rezervace" />
       ) : motoCode ? (
         <>
           <div>
@@ -176,7 +190,7 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
               Doklady musí mít nahrané předem (bez nich se mu kód nevydal).
             </div>
             {booking?.handover_protocol_filled_at ? (
-              codeBlock('Odbavit odjezd', () => markPickedUp('self_service_code'))
+              codeBlock('Odbavit odjezd', () => once(() => markPickedUp('self_service_code')))
             ) : (
               <>
                 {/* 2026-09-28: „Vydáno" jen po kódu + podepsaném protokolu — protokol podepisuje
@@ -197,7 +211,7 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
                 nadiktuje kód k motorce a podepíše protokol zde. Podpisem se rezervace aktivuje.
               </div>
             )}
-            <PickupReadiness booking={booking} onClose={onClose} onProtocolDone={() => markPickedUp('protocol')} />
+            <PickupReadiness booking={booking} onClose={onClose} onProtocolDone={() => once(() => markPickedUp('protocol'))} />
           </>
         ))}
 
@@ -223,7 +237,7 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
               <div style={noteBox('#2563eb', '#eff6ff', '#1e3a8a')}>
                 <strong>Samoobslužná pobočka.</strong> Zákazník zadá {codeLbl} — ověřte jej a odbavte návrat.
               </div>
-              {codeBlock('Odbavit návrat', () => markReturned('self_service_code'))}
+              {codeBlock('Odbavit návrat', () => once(() => markReturned('self_service_code')))}
             </>
           )
         ) : (
@@ -234,7 +248,7 @@ export default function CheckInModal({ open, event, onClose, onDone }) {
             </div>
             <div className="flex justify-end gap-3">
               <Button onClick={onClose} disabled={saving}>Zrušit</Button>
-              <Button green disabled={saving} onClick={() => markReturned('manual')}>{saving ? 'Ukládám…' : 'Označit jako vrácené'}</Button>
+              <Button green disabled={saving} onClick={() => once(() => markReturned('manual'))}>{saving ? 'Ukládám…' : 'Označit jako vrácené'}</Button>
             </div>
           </>
         ))}

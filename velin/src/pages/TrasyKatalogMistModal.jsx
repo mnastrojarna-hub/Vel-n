@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { staffErr } from '../lib/staffError'
 import { supabase } from '../lib/supabase'
 import ImageUploader from '../components/ui/ImageUploader'
 import { SmallBtn } from './BranchHelpers'
@@ -17,7 +18,7 @@ import { autoTranslateRow } from '../lib/autoTranslate'
 //   * po uložení spustit automatický překlad (points_of_interest edge funkce
 //     translate-content povoluje, jen to Velín nikdy nevolal).
 
-export default function PoiEditModal({ poi, onClose, onSaved, onError }) {
+export default function PoiEditModal({ poi, onClose, onSaved }) {
   const isNew = !!poi._new
   const [f, setF] = useState({
     ...poi,
@@ -25,6 +26,7 @@ export default function PoiEditModal({ poi, onClose, onSaved, onError }) {
     lat: poi.lat ?? '', lng: poi.lng ?? '',
   })
   const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState(null)
   // Nové místo ještě nemá id — fotky by jinak všechna nová místa sypala do
   // jedné společné složky `poi/new`.
   const [newId] = useState(() =>
@@ -49,11 +51,11 @@ export default function PoiEditModal({ poi, onClose, onSaved, onError }) {
   async function save() {
     const lat = num(f.lat)
     const lng = num(f.lng)
-    if (!f.name?.trim()) { onError?.('Název je povinný.'); return }
+    if (!f.name?.trim()) { setErr('Název je povinný.'); return }
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-      onError?.('Zadej platné souřadnice (např. 49.4039 a 15.3278).'); return
+      setErr('Zadejte platné souřadnice (např. 49.4039 a 15.3278).'); return
     }
-    setSaving(true)
+    setSaving(true); setErr(null)
     try {
       const payload = {
         name: f.name.trim(),
@@ -88,7 +90,7 @@ export default function PoiEditModal({ poi, onClose, onSaved, onError }) {
       } catch {}
       onSaved?.(isNew ? 'catalog_poi_created' : 'catalog_poi_updated', payload.name)
     } catch (e) {
-      onError?.(`Uložení selhalo: ${e.message}`)
+      setErr('Místo se nepodařilo uložit. ' + staffErr(e))
     } finally { setSaving(false) }
   }
 
@@ -143,7 +145,7 @@ export default function PoiEditModal({ poi, onClose, onSaved, onError }) {
         </div>
         <p className="text-xs mb-3" style={{ color: '#6b7280' }}>
           Souřadnice se dají zkopírovat z Mapy.com / Google Maps. Celý pár
-          „49.4039, 15.3278" můžeš vložit do pole Šířka — rozdělí se sám.
+          „49.4039, 15.3278" lze vložit do pole Šířka — rozdělí se sám.
           Desetinná čárka i tečka fungují.
         </p>
 
@@ -153,11 +155,11 @@ export default function PoiEditModal({ poi, onClose, onSaved, onError }) {
             value={f.images}
             onChange={(urls) => set({ images: urls })}
             folder={`poi/${f.id || newId}`}
-            helperText="Nahrané fotky jdou do bucketu media. První fotka je titulní a zobrazí se v seznamu i na kartě místa."
+            helperText="První fotka je titulní a zobrazí se v seznamu i na kartě místa."
           />
         </div>
 
-        <label className="block text-xs font-bold mb-1">URL titulní fotky (když se nenahrává)</label>
+        <label className="block text-xs font-bold mb-1">Adresa titulní fotky (když se nenahrává)</label>
         <input style={{ ...sel, width: '100%', marginBottom: 10 }} value={f.image_url || ''}
           onChange={e => set({ image_url: e.target.value })} />
 
@@ -167,6 +169,7 @@ export default function PoiEditModal({ poi, onClose, onSaved, onError }) {
           Aktivní (zobrazuje se v appce)
         </label>
 
+        {err && <p role="alert" className="text-sm mb-3" style={{ color: '#dc2626' }}>{err}</p>}
         <div className="flex justify-end gap-2 max-lg:[&>button]:min-h-[40px] max-lg:[&>button]:!px-4">
           <SmallBtn color="#6b7280" onClick={onClose}>Zrušit</SmallBtn>
           <SmallBtn color="#1a8a18" onClick={saving ? undefined : save}>{saving ? 'Ukládám…' : 'Uložit'}</SmallBtn>

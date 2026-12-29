@@ -57,7 +57,7 @@ export async function execReadAccounting(name: string, input: R, sb: SB): Promis
     }
 
     case 'get_vat_returns': {
-      const { data } = await sb.from('acc_vat_returns').select('*').order('period', { ascending: false }).limit(8)
+      const { data } = await sb.from('acc_vat_returns').select('*').order('period_from', { ascending: false }).limit(8)
       return { returns: data || [], count: (data || []).length }
     }
 

@@ -38,7 +38,7 @@ export default function CustomerDocRemoveModal({ kind, customer, docsByKind, onC
   if (kind === 'dl') {
     add('Číslo ŘP', customer.license_number)
     add('Platnost ŘP', fmtAny(customer.license_expiry))
-    add('Platnost z OCR', fmtDate(customer.license_verified_until))
+    add('Platnost ze čtečky', fmtDate(customer.license_verified_until))
     add('Ověřeno', fmtDate(customer.license_verified_at))
   } else {
     const p = kind === 'id' ? 'id' : 'passport'
@@ -86,7 +86,7 @@ export default function CustomerDocRemoveModal({ kind, customer, docsByKind, onC
         </div>
       )}
       <p className="text-xs mb-4" style={{ color: '#92400e' }}>
-        Akce je nevratná. Kódy k boxu, které už zákazník dostal, zůstávají; nové se vydají jen s kompletními
+        Akce je nevratná. Kódy ke kóji, které už zákazník dostal, zůstávají; nové se vydají jen s kompletními
         doklady (OP líc + rub nebo pas, ŘP líc + rub).
       </p>
       <div className="flex justify-end gap-2 max-sm:flex-wrap">

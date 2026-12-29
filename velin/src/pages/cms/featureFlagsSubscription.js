@@ -1,4 +1,4 @@
-// Popisy přepínačů prodeje předplatného (CMS → Feature flags). Řádky zakládá SQL předplatného (p01, výchozí vypnuto,
+// Popisy přepínačů prodeje předplatného (Texty webu → Přepínače funkcí). Řádky zakládá SQL předplatného (p01, výchozí vypnuto,
 // chybějící řádek = vypnuto). Server je vynucuje sám (get_subscription_offer, subscription_create_pending, _sub_sales_active).
 const KEEP = 'Stávající předplatná při vypnutí doběhnou: čerpání, úpravy výpůjček, správa, odstoupení a Velín fungují dál.'
 const RENEW = 'Obnovení, přechod na vyšší tarif, tarif dalšího období a rezervace za konec období fungují, když je zapnutý ASPOŇ jeden z přepínačů prodeje.'

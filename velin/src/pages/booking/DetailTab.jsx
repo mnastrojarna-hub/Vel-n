@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import Card from '../../components/ui/Card'
+import { LoadError } from '../../components/ui/States'
+import { czk, dateText, dateTimeText } from '../../lib/format'
 import { InfoRow } from './BookingUIHelpers'
 import { CANCEL_SOURCE_LABELS } from './bookingConstants'
 import BookingSummary from './BookingSummary'
@@ -21,15 +23,15 @@ function motoStatusDisplay(status, openLogs) {
   if (!Array.isArray(openLogs)) return base
   const today = new Date().toLocaleDateString('sv-SE')
   const futurePlan = openLogs.find(l => l.status === 'pending' && l.service_date && l.service_date.slice(0, 10) > today)
-  const planLbl = futurePlan ? `servis naplánován od ${new Date(futurePlan.service_date).toLocaleDateString('cs-CZ')}` : null
+  const planLbl = futurePlan ? `servis naplánován od ${dateText(futurePlan.service_date)}` : null
   if (status === 'active' && planLbl) return `Aktivní · ${planLbl}`
   return base
 }
 
-function loadDoorCodes(bookingId, setDoorCodes) {
+function loadDoorCodes(bookingId, setDoorCodes, setError) {
   return supabase.from('branch_door_codes').select('*')
     .eq('booking_id', bookingId).order('code_type').order('created_at', { ascending: false })
-    .then(({ data }) => { if (data) setDoorCodes(data) }, () => {})
+    .then(({ data, error }) => { if (data) setDoorCodes(data); setError(error || null) }, setError)
 }
 
 export default function DetailTab({ booking, set, error, saving, actions, onAction, navigate, promoUsage, voucherUsed, onModify }) {
@@ -37,6 +39,8 @@ export default function DetailTab({ booking, set, error, saving, actions, onActi
   const [bookingExtras, setBookingExtras] = useState([])
   const [cancellation, setCancellation] = useState(null)
   const [doorCodes, setDoorCodes] = useState([])
+  const [codesError, setCodesError] = useState(null)
+  const [partsError, setPartsError] = useState(null)   // SOS, výbava a poplatky, slevy, storno
   const [bookingDiscounts, setBookingDiscounts] = useState([])
   const [motoOpenLogs, setMotoOpenLogs] = useState(null)
   // Brána dokladů (backend get_docs_gate_checklist) — jen když už má rezervace ODESLANÝ kód:
@@ -51,24 +55,27 @@ export default function DetailTab({ booking, set, error, saving, actions, onActi
   const isDelivery = booking?.pickup_method === 'delivery' || !!String(booking?.pickup_address || '').trim()
   const gateCode = isDelivery ? null : branchGateCode
 
-  useEffect(() => {
+  function loadParts() {
     if (!booking?.id) return
+    setPartsError(null)
+    const into = (set) => [({ data, error }) => { if (error) setPartsError(error); else if (data) set(data) }, setPartsError]
     supabase.from('sos_incidents').select('id,type,title,status,severity,created_at,resolved_at,description,damage_severity,customer_fault,replacement_booking_id,original_booking_id,replacement_status,replacement_data,moto_id,original_moto_id,replacement_moto_id,customer_decision,latitude,longitude,address')
       .or(`booking_id.eq.${booking.id},original_booking_id.eq.${booking.id},replacement_booking_id.eq.${booking.id}`)
       .order('created_at', { ascending: false })
-      .then(({ data }) => { if (data) setSosIncidents(data) }).catch(() => {})
+      .then(...into(setSosIncidents))
     supabase.from('booking_extras').select('*, extras_catalog(name, price_per_day)')
       .eq('booking_id', booking.id)
-      .then(({ data }) => { if (data) setBookingExtras(data) }).catch(() => {})
+      .then(...into(setBookingExtras))
     supabase.from('booking_discounts').select('*')
       .eq('booking_id', booking.id).order('created_at')
-      .then(({ data }) => { if (data) setBookingDiscounts(data) }).catch(() => {})
+      .then(...into(setBookingDiscounts))
     if (booking.status === 'cancelled') {
       supabase.from('booking_cancellations').select('*')
-        .eq('booking_id', booking.id).limit(1).single()
-        .then(({ data }) => { if (data) setCancellation(data) }).catch(() => {})
+        .eq('booking_id', booking.id).limit(1).maybeSingle()
+        .then(...into(setCancellation))
     }
-  }, [booking?.id])
+  }
+  useEffect(loadParts, [booking?.id])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Přístupové kódy VŽDY aktuální (2026-10-05, zadání majitele): načíst při otevření i po změně motorky a průběžně
   // přes realtime — dřív se načetly jen jednou a po změně motorky / přesunu / uvolnění kódu Velín ukazoval starý stav.
@@ -78,12 +85,12 @@ export default function DetailTab({ booking, set, error, saving, actions, onActi
     if (!booking?.id) return
     const channel = supabase.channel(`booking-door-codes-${booking.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'branch_door_codes', filter: `booking_id=eq.${booking.id}` },
-        () => loadDoorCodes(booking.id, setDoorCodes))
+        () => loadDoorCodes(booking.id, setDoorCodes, setCodesError))
       .subscribe()
     return () => { supabase.removeChannel(channel) }
   }, [booking?.id])
   useEffect(() => {
-    if (booking?.id) loadDoorCodes(booking.id, setDoorCodes)
+    if (booking?.id) loadDoorCodes(booking.id, setDoorCodes, setCodesError)
   }, [booking?.id, booking?.moto_id])
   useEffect(() => {
     if (!booking?.id || !anyCodeSent) { setDocsGate(null); return }
@@ -114,7 +121,7 @@ export default function DetailTab({ booking, set, error, saving, actions, onActi
       rows.push({
         key: `bd-${d.id}`,
         label: d.kind === 'voucher' ? 'Dárkový poukaz' : (d.discount_type === 'percent' ? `Slevový kód (${d.value} %)` : 'Slevový kód'),
-        value: `${d.code} → -${Number(d.amount || 0).toLocaleString('cs-CZ')} Kč`,
+        value: `${d.code} → -${czk(d.amount || 0)}`,
       })
     }
     for (const pu of (promoUsage || [])) {
@@ -125,7 +132,7 @@ export default function DetailTab({ booking, set, error, saving, actions, onActi
       rows.push({
         key: `pu-${pu.id}`,
         label: pc.type === 'percent' ? `Slevový kód (${pc.value} %)` : `Slevový kód (${pc.value} Kč)`,
-        value: applied > 0 ? `${pc.code} → -${applied.toLocaleString('cs-CZ')} Kč` : pc.code,
+        value: applied > 0 ? `${pc.code} → -${czk(applied)}` : pc.code,
       })
     }
     if (voucherUsed?.code && !seen.has(norm(voucherUsed.code))) {
@@ -136,16 +143,22 @@ export default function DetailTab({ booking, set, error, saving, actions, onActi
       rows.push({ key: 'code', label: 'Slevový kód', value: booking.discount_code })
     }
     if (booking.loyalty_discount_amount > 0) {
-      rows.push({ key: 'loyalty', label: `★ Věrnostní sleva${booking.loyalty_percent ? ` ${booking.loyalty_percent} %` : ''} (jen app)`, value: `-${Number(booking.loyalty_discount_amount).toLocaleString('cs-CZ')} Kč` })
+      rows.push({ key: 'loyalty', label: `★ Věrnostní sleva${booking.loyalty_percent ? ` ${booking.loyalty_percent} %` : ''} (jen app)`, value: `-${czk(booking.loyalty_discount_amount)}` })
     }
     if (booking.late_pickup_discount_amount > 0) {
-      rows.push({ key: 'late-pickup', label: '🌗 Sleva 50 % na 1. den (pozdní vyzvednutí)', value: `-${Number(booking.late_pickup_discount_amount).toLocaleString('cs-CZ')} Kč` })
+      rows.push({ key: 'late-pickup', label: '🌗 Sleva 50 % na 1. den (pozdní vyzvednutí)', value: `-${czk(booking.late_pickup_discount_amount)}` })
     }
     return rows
   })()
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+      {(codesError || partsError) && (
+        <div className="md:col-span-2">
+          <LoadError error={codesError} onRetry={() => loadDoorCodes(booking.id, setDoorCodes, setCodesError)} what="přístupové kódy" />
+          <LoadError error={partsError} onRetry={loadParts} what="SOS, poplatky a slevy rezervace" />
+        </div>
+      )}
       <Card>
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Zákazník</h3>
@@ -154,7 +167,7 @@ export default function DetailTab({ booking, set, error, saving, actions, onActi
           )}
         </div>
         <InfoRow label="Jméno" value={booking.profiles?.full_name} />
-        <InfoRow label="Email" value={booking.profiles?.email} />
+        <InfoRow label="E-mail" value={booking.profiles?.email} />
         <InfoRow label="Telefon" value={booking.profiles?.phone} />
         <InfoRow label="Město" value={booking.profiles?.city} />
       </Card>
@@ -187,7 +200,7 @@ export default function DetailTab({ booking, set, error, saving, actions, onActi
                 </div>
               ))}
               {booking.discount_amount > 0 && discountRows.length !== 1 && (
-                <InfoRow label="Sleva celkem" value={`-${Number(booking.discount_amount).toLocaleString('cs-CZ')} Kč`} />
+                <InfoRow label="Sleva celkem" value={`-${czk(booking.discount_amount)}`} />
               )}
             </div>
           </div>
@@ -204,12 +217,12 @@ export default function DetailTab({ booking, set, error, saving, actions, onActi
           <div className="p-4 rounded-lg" style={{ background: '#fef2f2', border: '1px solid #fecaca' }}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <InfoRow label="Zdroj" value={CANCEL_SOURCE_LABELS[booking.cancelled_by_source] || booking.cancelled_by_source || '—'} />
-              <InfoRow label="Kdy" value={booking.cancelled_at ? new Date(booking.cancelled_at).toLocaleString('cs-CZ') : '—'} />
+              <InfoRow label="Kdy" value={dateTimeText(booking.cancelled_at)} />
               <div className="sm:col-span-2"><InfoRow label="Důvod" value={booking.cancellation_reason || '—'} /></div>
-              <InfoRow label="Email odeslán" value={booking.cancellation_notified ? 'Ano' : 'Ne'} />
+              <InfoRow label="E-mail odeslán" value={booking.cancellation_notified ? 'Ano' : 'Ne'} />
               {cancellation && (
                 <InfoRow label="Vráceno" value={Number(cancellation.refund_amount) > 0
-                  ? `${Number(cancellation.refund_amount).toLocaleString('cs-CZ')} Kč${cancellation.refund_percent != null ? ` (${cancellation.refund_percent} %)` : ''}`
+                  ? `${czk(cancellation.refund_amount)}${cancellation.refund_percent != null ? ` (${cancellation.refund_percent} %)` : ''}`
                   : 'Bez vratky'} />
               )}
             </div>
@@ -226,7 +239,7 @@ export default function DetailTab({ booking, set, error, saving, actions, onActi
       </Card>
 
       <Card className="md:col-span-2">
-        <h3 className="text-sm font-extrabold uppercase tracking-wide mb-4" style={{ color: '#1a2e22' }}>Timeline</h3>
+        <h3 className="text-sm font-extrabold uppercase tracking-wide mb-4" style={{ color: '#1a2e22' }}>Časová osa</h3>
         <Timeline booking={booking} />
       </Card>
     </div>

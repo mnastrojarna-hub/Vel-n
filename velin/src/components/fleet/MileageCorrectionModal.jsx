@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import Modal from '../ui/Modal'
 import Button from '../ui/Button'
+import { staffErr } from '../../lib/staffError'
 import { fmtKm } from '../../lib/motoMove'
 
 const inputStyle = { padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#0f1a14' }
@@ -29,13 +30,13 @@ export default function MileageCorrectionModal({ moto, onClose, onDone }) {
     try {
       if (belowPurchase) {
         const { error } = await supabase.from('motorcycles').update({ purchase_mileage: km }).eq('id', moto.id)
-        if (error) { setErr('Nepodařilo se snížit „Zakoupeno s KM“: ' + error.message); return }
+        if (error) { setErr('Nepodařilo se snížit „Zakoupeno s KM“: ' + staffErr(error)); return }
       }
       const { data, error } = await supabase.rpc('correct_motorcycle_mileage', { p_moto_id: moto.id, p_km: km, p_note: 'Ruční korekce ve Flotile' })
-      if (error) { setErr('Korekce selhala: ' + error.message); return }
+      if (error) { setErr('Korekce selhala: ' + staffErr(error)); return }
       onDone({ mileage: data?.mileage ?? km, purchase_mileage: belowPurchase ? km : moto.purchase_mileage })
     } catch (ex) {
-      setErr(ex?.message || String(ex))
+      setErr(staffErr(ex))
     } finally {
       setBusy(false)
     }

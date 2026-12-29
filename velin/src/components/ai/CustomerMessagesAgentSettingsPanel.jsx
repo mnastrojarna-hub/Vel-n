@@ -5,6 +5,8 @@ import {
 } from './_settingsPrimitives'
 import { useIsMobile, useMediaQuery } from '../../hooks/useIsMobile'
 
+import { Loading, LoadError } from '../ui/States'
+
 const SETTINGS_KEY = 'ai_customer_messages_config'
 
 const CHANNELS = [
@@ -162,12 +164,11 @@ function ModeCard({ config, onChange }) {
 }
 
 export default function CustomerMessagesAgentSettingsPanel() {
-  const { config, loading, saving, saved, error, saveConfig, updateField, resetToDefault } =
+  const { config, loading, loadErr, reload, saving, saved, error, saveConfig, updateField, resetToDefault } =
     useAgentConfig(SETTINGS_KEY, DEFAULT_CONFIG)
 
-  if (loading) {
-    return <div style={{ textAlign: 'center', padding: 40, color: '#999', fontSize: 13 }}>Načítám nastavení správce zpráv...</div>
-  }
+  if (loading) return <Loading label="Načítám nastavení…" />
+  if (loadErr) return <LoadError error={loadErr} onRetry={reload} what="nastavení správce zpráv" />
 
   const buildPreview = () => buildSystemPromptPreview(config, DEFAULT_TONE_OPTIONS, {
     footer: '[edge funkce ai-customer-messages-suggest navíc vloží: kontext zákazníka (rezervace, doklady, platby, historie vlákna), info o kanálu, dnešní datum, identitu firmy, fixní bezpečnostní pravidla]',
@@ -210,7 +211,7 @@ export default function CustomerMessagesAgentSettingsPanel() {
       <KnowledgeExtraBlock
         value={config.knowledge_extra}
         onChange={v => updateField('knowledge_extra', v)}
-        helpText={<>Sezónní info, dočasná omezení, aktuální problémy ve flotile, info pro VIP. Agent to vidí okamžitě bez deploye edge funkce.<br/>Příklad: <em>„Tento týden zpoždění odpovědí na e-maily kvůli dovolené účetní — info zákazníkovi že odpovíme do 48h."</em></>}
+        helpText={<>Sezónní info, dočasná omezení, aktuální problémy ve flotile, info pro VIP. Agent to vidí hned po uložení.<br/>Příklad: <em>„Tento týden zpoždění odpovědí na e-maily kvůli dovolené účetní — info zákazníkovi že odpovíme do 48h."</em></>}
         placeholder="Např.: 1.5.-3.5. zavřená kancelář, e-maily vyřizujeme s 2denní prodlevou.&#10;Reklamace #B-2026-04-XYZ — VŽDY eskalovat na Petru, neslibovat nic.&#10;Akce duben 2026 — naked motorky -20 %, voucher kód SPRING20."
       />
 

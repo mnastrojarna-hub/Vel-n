@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import Button from '../../components/ui/Button'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 import { todayIso } from '../../lib/serviceBook'
 import { INSPECTION_ITEMS } from './scheduleConstants'
 
@@ -36,10 +38,10 @@ export function RecurringForm({ motos, branches = [], onBack, onDone }) {
         moto_id: motoId, active: true, description: desc.trim(), schedule_type: 'mileage', interval_km: Number(km), source: 'manual',
         baseline_source: 'manual', last_service_date: todayIso(), last_performed: todayIso(), last_service_km: moto?.mileage ?? null,
       })
-      if (error) { console.error('[RecurringForm] schedule insert failed:', error); errors.push(error.message) }
+      if (error) { console.error('[RecurringForm] schedule insert failed:', error); errors.push(error) }
     }
     setBusy(false)
-    if (errors.length > 0) { alert(`Nepodařilo se vytvořit ${errors.length} z ${selectedIds.size} servisních plánů: ${errors[0]}`); return }
+    if (errors.length > 0) { await tell(`Nepodařilo se vytvořit ${errors.length} z ${selectedIds.size} servisních plánů: ${staffErr(errors[0])}`, { danger: true }); return }
     onDone?.()
   }
 

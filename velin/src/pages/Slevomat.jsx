@@ -1,152 +1,85 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAllRows } from '../lib/branchFleet'
 import { debugLog } from '../lib/debugLog'
+import { dateTimeText } from '../lib/format'
+import Button from '../components/ui/Button'
+import { Table, TRow, TH, TD } from '../components/ui/Table'
+import { Loading, Empty, LoadError } from '../components/ui/States'
+import { StatusPill, Summary, voucherAmount } from './DiscountCodesParts'
 
-// Monitorovací panel automatického uplatňování Slevomat poukazů.
-// Vlastní uplatnění dělá nezávislý automat (GitHub Actions, denně) na partner
-// portálu — tato záložka jen ŽIVĚ zobrazuje stav z vouchers.slevomat_apply_*.
-// Auto-refresh každých 30 s = „non-stop hlídání".
-
+// Přehled automatického uplatňování poukazů na Slevomatu. Uplatňuje je samostatný automat (GitHub Actions,
+// jednou denně) a výsledek zapisuje do vouchers.slevomat_apply_*; tady se jen čte.
+const OK = { bg: '#dcfce7', color: '#1a8a18' }, BAD = { bg: '#fee2e2', color: '#dc2626' }
 const STATUS = {
-  applied: { label: 'Uplatněno', bg: '#e6f9ec', fg: '#137a3a' },
-  already_redeemed: { label: 'Už bylo uplatněno', bg: '#e6f9ec', fg: '#137a3a' },
-  invalid: { label: 'Neplatný', bg: '#fde8e8', fg: '#b42318' },
-  not_paid: { label: 'Nezaplaceno', bg: '#fde8e8', fg: '#b42318' },
-  cancelled: { label: 'Storno/refund', bg: '#fde8e8', fg: '#b42318' },
-  failed: { label: 'Chyba (zkusí znovu)', bg: '#fff4e5', fg: '#b25e09' },
-  pending: { label: 'Čeká na automat', bg: '#eef2ff', fg: '#3538cd' },
+  applied: { ...OK, label: 'Uplatněno' }, already_redeemed: { ...OK, label: 'Už bylo uplatněno' },
+  invalid: { ...BAD, label: 'Neplatný' }, not_paid: { ...BAD, label: 'Nezaplaceno' }, cancelled: { ...BAD, label: 'Stornováno' },
+  failed: { bg: '#fef3c7', color: '#b45309', label: 'Chyba (zkusí znovu)' }, pending: { bg: '#dbeafe', color: '#2563eb', label: 'Čeká na automat' },
+}
+const PROBLEMS = ['failed', 'invalid', 'not_paid', 'cancelled']
+const SHOWN = 300
+
+async function loadAll() {
+  const slevomat = (cols, opt) => supabase.from('vouchers').select(cols, opt).eq('source', 'slevomat')
+  const [list, applied, queue] = await Promise.all([
+    slevomat('id, code, amount, currency, status, redeemed_at, slevomat_applied_at, slevomat_apply_status, slevomat_apply_error, slevomat_apply_attempts, slevomat_apply_last_at')
+      .order('redeemed_at', { ascending: false, nullsFirst: false }).limit(SHOWN),
+    slevomat('id', { count: 'exact', head: true }).not('slevomat_applied_at', 'is', null),
+    fetchAllRows(() => slevomat('id, slevomat_apply_status').eq('status', 'redeemed').is('slevomat_applied_at', null).order('id')),
+  ])
+  if (list.error || applied.error) throw list.error || applied.error
+  const problems = queue.filter(r => PROBLEMS.includes(r.slevomat_apply_status)).length
+  return { rows: list.data || [], applied: applied.count ?? 0, problems, waiting: queue.length - problems, at: new Date() }
 }
 
-function Badge({ status }) {
-  const s = STATUS[status] || STATUS.pending
-  return (
-    <span className="text-xs font-bold rounded-btn max-lg:inline-block" style={{ padding: '3px 10px', background: s.bg, color: s.fg }}>
-      {s.label}
-    </span>
-  )
-}
-
-function Stat({ label, value, color }) {
-  return (
-    // telefon (< 768 px): 3 stejně široké dlaždice v řadě (jinak každá na vlastním řádku různé šířky)
-    <div className="rounded-card max-md:flex-1 max-md:!min-w-[92px] max-md:!px-3" style={{ padding: '16px 20px', background: '#fff', border: '1px solid #eef2ef', minWidth: 140 }}>
-      <div className="text-3xl font-extrabold" style={{ color }}>{value}</div>
-      <div className="text-xs font-bold uppercase tracking-wide" style={{ color: '#888' }}>{label}</div>
-    </div>
-  )
-}
-
-function fmt(ts) {
-  if (!ts) return '—'
-  try { return new Date(ts).toLocaleString('cs-CZ') } catch { return ts }
-}
+// uplatněný u nás → výsledek na Slevomatu; dosud neuplatněný = nic se neposílá
+const stateOf = (r) => (r.slevomat_applied_at ? r.slevomat_apply_status : r.status === 'redeemed' ? (r.slevomat_apply_status || 'pending') : null)
 
 export default function Slevomat() {
-  const [rows, setRows] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const [lastSync, setLastSync] = useState(null)
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('vouchers')
-      .select('id, code, amount, status, redeemed_at, slevomat_applied_at, slevomat_apply_status, slevomat_apply_error, slevomat_apply_attempts, slevomat_apply_last_at')
-      .eq('source', 'slevomat')
-      .order('redeemed_at', { ascending: false, nullsFirst: false })
-      .limit(300)
-    if (error) { setError(error.message); setLoading(false); return }
-    setRows(data || [])
-    setError(null)
-    setLoading(false)
-    setLastSync(new Date())
+    try { setData(await loadAll()); setError(null) } catch (e) { setError(e) }
   }, [])
-
   useEffect(() => {
     debugLog('page.mount', 'Slevomat')
     load()
-    const t = setInterval(load, 30000) // auto-refresh = non-stop hlídání
+    const t = setInterval(() => { if (!document.hidden) load() }, 30000)
     return () => clearInterval(t)
   }, [load])
 
-  // Stav řádku: hotovo / čeká / chyba (pro frontu počítáme jen redeemed bez applied).
-  const effStatus = (r) =>
-    r.slevomat_applied_at ? r.slevomat_apply_status
-      : r.status === 'redeemed' ? (r.slevomat_apply_status || 'pending')
-      : null
-
-  const queue = rows.filter((r) => r.status === 'redeemed' && !r.slevomat_applied_at)
-  const pending = queue.filter((r) => (r.slevomat_apply_status || 'pending') === 'pending' || !r.slevomat_apply_status).length
-  const failed = queue.filter((r) => ['failed', 'invalid', 'not_paid', 'cancelled'].includes(r.slevomat_apply_status)).length
-  const applied = rows.filter((r) => r.slevomat_applied_at).length
-
   return (
     <div>
-      <p className="text-sm mb-5" style={{ color: '#888' }}>
-        Automatické uplatňování poukazů přes Slevomat Partner API · panel se obnovuje každých 30 s
-      </p>
-
-      <div className="flex gap-3 mb-5 flex-wrap">
-        <Stat label="Čeká na uplatnění" value={pending} color="#3538cd" />
-        <Stat label="Chyby / k řešení" value={failed} color="#b42318" />
-        <Stat label="Uplatněno celkem" value={applied} color="#137a3a" />
-      </div>
-
+      <p className="text-sm mb-4" style={{ color: '#4a6357' }}>Poukazy uplatněné u nás odepisuje na Slevomatu automat, jednou denně ráno. Tady je vidět výsledek; přehled se obnovuje sám každých 30 sekund.</p>
+      <Summary items={[['Čeká na uplatnění', data?.waiting, '#2563eb'], ['Chyby k řešení', data?.problems, '#dc2626'], ['Uplatněno celkem', data?.applied, '#1a8a18']]} />
       <div className="flex items-center gap-3 mb-3">
-        <button
-          onClick={load}
-          className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
-          style={{ padding: '8px 18px', background: '#74FB71', color: '#1a2e22', border: 'none' }}
-        >
-          Obnovit
-        </button>
-        <span className="text-xs" style={{ color: '#aaa' }}>Naposledy: {lastSync ? lastSync.toLocaleTimeString('cs-CZ') : '—'}</span>
+        <Button small onClick={load}>Obnovit</Button>
+        {data && <span className="text-xs" style={{ color: '#4a6357' }}>Naposledy {data.at.toLocaleTimeString('cs-CZ')}</span>}
       </div>
-
-      {error && (
-        <div className="rounded-card text-sm mb-4" style={{ padding: '12px 16px', background: '#fde8e8', color: '#b42318' }}>
-          Chyba načtení: {error}
-        </div>
-      )}
-
-      {/* mg-stack = na telefonu karty místo tabulky (jinak by se sloupce za „Uplatněno u nás“ ořízly); PC beze změny */}
-      {/* tablet (768–1023): co se přesto nevejde, posune se uvnitř karty (ne ořízne) */}
-      <div className="rounded-card mg-stack-wrap max-md:!border-0 md:max-lg:!overflow-x-auto" style={{ background: '#fff', border: '1px solid #eef2ef', overflow: 'hidden' }}>
-        <table className="w-full text-sm mg-stack" style={{ borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ background: '#f7faf9', color: '#888', textAlign: 'left' }}>
-              <th style={{ padding: '10px 14px' }}>Kód</th>
-              <th style={{ padding: '10px 14px' }}>Částka</th>
-              <th style={{ padding: '10px 14px' }}>Stav na Slevomatu</th>
-              <th style={{ padding: '10px 14px' }}>Uplatněno u nás</th>
-              <th style={{ padding: '10px 14px' }}>Odesláno na Slevomat</th>
-              <th style={{ padding: '10px 14px' }}>Pokusů</th>
-              <th style={{ padding: '10px 14px' }}>Poznámka</th>
-            </tr>
-          </thead>
+      <LoadError error={error} what="poukazy ze Slevomatu" onRetry={load} />
+      {!data ? !error && <Loading /> : data.rows.length === 0 ? <Empty>Zatím žádné poukazy ze Slevomatu.</Empty> : (
+        <Table stack>
+          <thead><TRow header><TH>Kód</TH><TH>Částka</TH><TH>Stav na Slevomatu</TH><TH>Uplatněno u nás</TH><TH>Odesláno na Slevomat</TH><TH>Pokusů</TH><TH>Poznámka</TH></TRow></thead>
           <tbody>
-            {loading && (
-              <tr><td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#aaa' }}>Načítám…</td></tr>
-            )}
-            {!loading && rows.length === 0 && (
-              <tr><td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#aaa' }}>Žádné Slevomat poukazy.</td></tr>
-            )}
-            {!loading && rows.map((r) => {
-              const st = effStatus(r)
+            {data.rows.map(r => {
+              const st = stateOf(r)
               return (
-                <tr key={r.id} style={{ borderTop: '1px solid #f0f4f2' }}>
-                  <td style={{ padding: '10px 14px', fontFamily: 'monospace', fontWeight: 700 }}>{r.code}</td>
-                  <td style={{ padding: '10px 14px' }}>{r.amount != null ? `${r.amount} Kč` : '—'}</td>
-                  <td style={{ padding: '10px 14px' }}>{st ? <Badge status={st} /> : <span style={{ color: '#bbb' }}>—</span>}</td>
-                  <td style={{ padding: '10px 14px', color: '#666' }}>{fmt(r.redeemed_at)}</td>
-                  <td style={{ padding: '10px 14px', color: '#666' }}>{fmt(r.slevomat_applied_at)}</td>
-                  <td style={{ padding: '10px 14px', textAlign: 'center', color: '#666' }}>{r.slevomat_apply_attempts || 0}</td>
-                  <td className="max-lg:[overflow-wrap:anywhere]" style={{ padding: '10px 14px', color: '#b42318', fontSize: 12, maxWidth: 320 }}>{r.slevomat_apply_error || ''}</td>
-                </tr>
+                <TRow key={r.id}>
+                  <TD mono bold>{r.code}</TD>
+                  <TD className="whitespace-nowrap">{r.amount != null ? voucherAmount(r) : '—'}</TD>
+                  <TD>{st ? <StatusPill state={STATUS[st] || STATUS.pending} /> : '—'}</TD>
+                  <TD>{dateTimeText(r.redeemed_at)}</TD>
+                  <TD>{dateTimeText(r.slevomat_applied_at)}</TD>
+                  <TD>{r.slevomat_apply_attempts || 0}</TD>
+                  <TD color="#dc2626" style={{ maxWidth: 320, overflowWrap: 'anywhere' }}>{r.slevomat_apply_error || '—'}</TD>
+                </TRow>
               )
             })}
           </tbody>
-        </table>
-      </div>
+        </Table>
+      )}
+      {data?.rows.length === SHOWN && <p className="text-xs mt-2" style={{ color: '#4a6357' }}>Zobrazeno posledních {SHOWN} poukazů; počty nahoře jsou ze všech.</p>}
     </div>
   )
 }

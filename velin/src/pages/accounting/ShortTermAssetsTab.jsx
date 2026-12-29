@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
+import { fetchAllRows } from '../../lib/branchFleet'
 import { exportToCsv, bulkDelete } from '../../lib/bulkActions'
 import { supabase } from '../../lib/supabase'
 import { debugAction, debugLog, debugError } from '../../lib/debugLog'
@@ -10,16 +11,20 @@ import Modal from '../../components/ui/Modal'
 import Pagination from '../../components/ui/Pagination'
 import { useDebugMode } from '../../hooks/useDebugMode'
 import { TAB2, TOUCH_BTNS, CB_ROW } from './FinanceBStack'
+import { Loading, LoadError } from '../../components/ui/States'
+import { runBulk, must } from '../finance/financeUi'
+import { ask, tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 const CATEGORIES = [
-  { value: 'material', label: 'Material' },
-  { value: 'inventory', label: 'Drobny majetek' },
-  { value: 'supplies', label: 'Zasoby' },
+  { value: 'material', label: 'Materiál' },
+  { value: 'inventory', label: 'Drobný majetek' },
+  { value: 'supplies', label: 'Zásoby' },
   { value: 'receivables', label: 'Pohledávky' },
-  { value: 'cash', label: 'Penize' },
-  { value: 'bank', label: 'Bankovni ucet' },
-  { value: 'prepaid', label: 'Naklady pristich období' },
+  { value: 'cash', label: 'Peníze' },
+  { value: 'bank', label: 'Bankovní účet' },
+  { value: 'prepaid', label: 'Náklady příštích období' },
 ]
 
 export default function ShortTermAssetsTab() {
@@ -50,8 +55,8 @@ export default function ShortTermAssetsTab() {
       setTotal(count || 0)
 
       // Load summary
-      const { data: all } = await supabase.from('acc_short_term_assets').select('category, current_value, status')
-        .eq('status', 'active')
+      const all = await fetchAllRows(() => supabase.from('acc_short_term_assets').select('category, current_value, status')
+        .eq('status', 'active').order('id'))
       const byCategory = {}
       let totalVal = 0
       for (const a of (all || [])) {
@@ -62,14 +67,15 @@ export default function ShortTermAssetsTab() {
       setSummary({ total: totalVal, byCategory })
     } catch (e) {
       debugError('ShortTermAssetsTab', 'load', e)
-      setError(e.message)
+      setError(e)
     } finally {
       setLoading(false)
     }
   }
 
   async function dispose(id) {
-    await supabase.from('acc_short_term_assets').update({ status: 'disposed', disposed_date: new Date().toISOString().slice(0, 10) }).eq('id', id)
+    if (!(await ask('Vyřadit tuto položku z majetku?', { danger: true, confirmLabel: 'Vyřadit' }))) return
+    try { await must(supabase.from('acc_short_term_assets').update({ status: 'disposed', disposed_date: new Date().toISOString().slice(0, 10) }).eq('id', id)) } catch (e) { tell(`Položku se nepodařilo vyřadit. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true }) }
     await load()
   }
 
@@ -79,36 +85,34 @@ export default function ShortTermAssetsTab() {
   return (
     <div>
       <div className="flex items-center gap-3 mb-4">
-        <Button green onClick={() => setShowAdd(true)}>+ Novy krátkodobý majetek</Button>
+        <Button green onClick={() => setShowAdd(true)}>+ Nový krátkodobý majetek</Button>
       </div>
 
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <LoadError error={error} what="krátkodobý majetek" onRetry={load} />}
 
       {/* Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <MiniStat label="Krátkodobý majetek celkem" value={fmt(summary.total)} color="#1a2e22" />
+        <MiniStat label="Krátkodobý majetek celkem" value={error ? '—' : fmt(summary.total)} color="#1a2e22" />
         {Object.entries(summary.byCategory).slice(0, 3).map(([cat, val]) => (
-          <MiniStat key={cat} label={CATEGORIES.find(c => c.value === cat)?.label || cat} value={fmt(val)} color="#2563eb" />
+          <MiniStat key={cat} label={CATEGORIES.find(c => c.value === cat)?.label || cat} value={error ? '—' : fmt(val)} color="#2563eb" />
         ))}
       </div>
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {loading ? <Loading /> : error ? null : (
         <>
           <BulkActionsBar count={selectedIds.size} onClear={() => setSelectedIds(new Set())} actions={[
-            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('short-term-assets', [
+            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('kratkodoby-majetek', [
               { key: 'name', label: 'Název' }, { key: 'category', label: 'Kategorie' },
               { key: 'purchase_price', label: 'Pořizovací cena' }, { key: 'current_value', label: 'Aktuální hodnota' },
               { key: 'acquired_date', label: 'Datum pořízení' }, { key: 'status', label: 'Stav' },
             ], assets.filter(a => selectedIds.has(a.id))) },
-            { label: 'Smazat', icon: '🗑', danger: true, confirm: 'Trvale smazat {count} položek krátkodobého majetku?', onClick: async () => { await bulkDelete('acc_short_term_assets', [...selectedIds], 'short_assets_bulk_deleted'); setSelectedIds(new Set()); load() } },
+            { label: 'Smazat', icon: '🗑', danger: true, onClick: () => runBulk({ question: `Trvale smazat ${selectedIds.size} položek krátkodobého majetku?`, danger: true, confirmLabel: 'Smazat', run: () => bulkDelete('acc_short_term_assets', [...selectedIds], 'short_assets_bulk_deleted'), done: () => { setSelectedIds(new Set()); load() } }) },
           ]} />
           <Table stack="tablet" className={`${TAB2} ${CB_ROW} ${TOUCH_BTNS}`}>
             <thead>
               <TRow header>
                 <TH><SelectAllCheckbox items={assets} selectedIds={selectedIds} setSelectedIds={setSelectedIds} /></TH>
-                <TH>Název</TH><TH>Kategorie</TH><TH>Pořizovací cena</TH><TH>Aktualni hodnota</TH>
+                <TH>Název</TH><TH>Kategorie</TH><TH>Pořizovací cena</TH><TH>Aktuální hodnota</TH>
                 <TH>Datum pořízení</TH><TH>Stav</TH><TH>Akce</TH>
               </TRow>
             </thead>
@@ -131,7 +135,7 @@ export default function ShortTermAssetsTab() {
                     <div className="flex gap-1 max-lg:flex-wrap">
                       <button onClick={() => setDetail(a)} className="text-sm font-bold cursor-pointer bg-transparent border-none max-lg:px-2" style={{ color: '#2563eb' }}>Detail</button>
                       {a.status === 'active' && (
-                        <button onClick={() => dispose(a.id)} className="text-sm font-bold cursor-pointer bg-transparent border-none max-lg:px-2" style={{ color: '#dc2626' }}>Vyradit</button>
+                        <button onClick={() => dispose(a.id)} className="text-sm font-bold cursor-pointer bg-transparent border-none max-lg:px-2" style={{ color: '#dc2626' }}>Vyřadit</button>
                       )}
                     </div>
                   </TD>
@@ -151,14 +155,14 @@ export default function ShortTermAssetsTab() {
             <DetailRow label="Název" value={detail.name} />
             <DetailRow label="Kategorie" value={CATEGORIES.find(c => c.value === detail.category)?.label || detail.category} />
             <DetailRow label="Pořizovací cena" value={fmt(detail.purchase_price)} />
-            <DetailRow label="Aktualni hodnota" value={fmt(detail.current_value)} />
+            <DetailRow label="Aktuální hodnota" value={fmt(detail.current_value)} />
             <DetailRow label="Datum pořízení" value={detail.acquired_date ? new Date(detail.acquired_date).toLocaleDateString('cs-CZ') : '—'} />
             <DetailRow label="Stav" value={detail.status === 'active' ? 'Aktivní' : 'Vyřazeno'} />
             {detail.description && <div className="col-span-2"><DetailRow label="Popis" value={detail.description} /></div>}
             {detail.invoice_number && <DetailRow label="Číslo faktury" value={detail.invoice_number} />}
             {detail.supplier && <DetailRow label="Dodavatel" value={detail.supplier} />}
           </div>
-          <div className="flex justify-end mt-5"><Button onClick={() => setDetail(null)}>Zavrit</Button></div>
+          <div className="flex justify-end mt-5"><Button onClick={() => setDetail(null)}>Zavřít</Button></div>
         </Modal>
       )}
     </div>
@@ -189,20 +193,20 @@ function AddAssetModal({ onClose, onSaved }) {
       if (error) throw error
 
       // Auto accounting entry
-      await supabase.from('accounting_entries').insert({
+      await must(supabase.from('accounting_entries').insert({
         type: 'expense',
         amount: price,
         description: `Pořízení: ${form.name}`,
         category: 'kratkodoby_majetek',
         date: form.acquired_date,
-      })
+      }))
 
       onSaved()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e, 'Uložení se nepodařilo. Zkuste to znovu.')) } finally { setSaving(false) }
   }
 
   return (
-    <Modal open title="Novy krátkodobý majetek" onClose={onClose}>
+    <Modal open title="Nový krátkodobý majetek" onClose={onClose}>
       <div className="space-y-3">
         <div><Label>Název</Label><input type="text" value={form.name} onChange={e => set('name', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
         <div><Label>Kategorie</Label>
@@ -219,7 +223,7 @@ function AddAssetModal({ onClose, onSaved }) {
       {err && <p className="mt-3 text-sm" style={{ color: '#dc2626' }}>{err}</p>}
       <div className="flex justify-end gap-3 mt-5">
         <Button onClick={onClose}>Zrušit</Button>
-        <Button green onClick={handleSave} disabled={saving || !form.name || !form.purchase_price}>{saving ? 'Ukladam...' : 'Uložit'}</Button>
+        <Button green onClick={handleSave} disabled={saving || !form.name || !form.purchase_price}>{saving ? 'Ukládám…' : 'Uložit'}</Button>
       </div>
     </Modal>
   )

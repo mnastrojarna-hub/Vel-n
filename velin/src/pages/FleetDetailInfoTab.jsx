@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { motoKmStats } from './analyza/najezdCalc'
 import { supabase } from '../lib/supabase'
 import { purgeWebCache } from '../lib/webCache'
 import { debugAction } from '../lib/debugLog'
@@ -13,6 +14,11 @@ import { moveMotos } from '../lib/motoMove'
 import { useOdometerPrompt } from '../components/fleet/OdometerReadingModal'
 import MileageCorrectionModal from '../components/fleet/MileageCorrectionModal'
 import MobileSaveBar from './FleetDetailSaveBar'
+import FleetDetailManual from './FleetDetailManual'
+import { LoadError } from '../components/ui/States'
+import { tell } from '../lib/ask'
+import { plural } from '../lib/format'
+import { staffErr } from '../lib/staffError'
 
 // Skupiny ŘP, které lze přiřadit vozidlu (OR — stačí, aby zákazník měl kteroukoliv).
 // 'N' = bez ŘP (dětské). Vícenásobný výběr: skútr může být A1 i B, přívěs B atd.
@@ -61,34 +67,35 @@ const SHORT_DESC_FIELDS = [
 
 function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onMotoReload, onOpenService }) {
   const navigate = useNavigate()
-  const [kmStats, setKmStats] = useState(null) // z analytics_moto_km (na půjčovní/kalendářní den)
+  const [kmStats, setKmStats] = useState(null) // najezdCalc.motoKmStats (stejný výpočet jako Analýza → Motorky → Nájezd)
   const [correcting, setCorrecting] = useState(false)
   const [branches, setBranches] = useState([])
   const [showMigrate, setShowMigrate] = useState(false)
   const [migrateTo, setMigrateTo] = useState('')
   const [migrating, setMigrating] = useState(false)
-  const [manualUrl, setManualUrl] = useState(null)
-  const [uploadingManual, setUploadingManual] = useState(false)
-  const [externalUrl, setExternalUrl] = useState(moto.manual_external_url || '')
-  const [savingExternal, setSavingExternal] = useState(false)
-  const [externalError, setExternalError] = useState('')
   const [sosIncidents, setSosIncidents] = useState([])
+  const [sideError, setSideError] = useState(null)   // SOS, pobočky, průměry — výpadek ≠ „žádné“
   const [odoModal, askOdometer] = useOdometerPrompt()
   const unit = moto.tracking_unit || 'km'
   const unitLabel = unit === 'mh' ? 'MH' : 'km'
 
-  useEffect(() => {
-    supabase.from('sos_incidents').select('id, type, status, severity, created_at, description, booking_id')
-      .eq('moto_id', moto.id).order('created_at', { ascending: false }).limit(10)
-      .then(({ data }) => setSosIncidents(data || []))
-    supabase.from('branches').select('id, name, type').order('name').then(({ data }) => setBranches(data || []))
-    // Přesné km průměry (na kalendářní i půjčovní den) z protokolových čtení.
-    supabase.rpc('analytics_moto_km').then(({ data }) => {
-      const row = (data || []).find(r => r.moto_id === moto.id)
-      if (row) setKmStats(row)
-    }).catch(() => {})
-    loadManual()
-  }, [moto.id])
+  useEffect(() => { loadSide() }, [moto.id])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function loadSide() {
+    setSideError(null)
+    const [sos, br, bk, ret] = await Promise.all([
+      supabase.from('sos_incidents').select('id, type, status, severity, created_at, description, booking_id')
+        .eq('moto_id', moto.id).order('created_at', { ascending: false }).limit(10),
+      supabase.from('branches').select('id, name, type').order('name'),
+      // Nájezd za půjčení = vrácení − převzetí téže rezervace (přesuny a servisní jízdy se nepočítají)
+      supabase.from('bookings').select('id, moto_id, user_id, booking_kind, start_date, end_date, status, payment_status, is_test, mileage_start, mileage_end').eq('moto_id', moto.id),
+      supabase.from('moto_odometer_readings').select('moto_id, booking_id, km, recorded_at').eq('moto_id', moto.id).eq('kind', 'return').eq('status', 'accepted').order('recorded_at'),
+    ])
+    setSosIncidents(sos.data || [])
+    setBranches(br.data || [])
+    setKmStats(bk.error || ret.error ? null : motoKmStats(moto, bk.data || [], ret.data || []))
+    setSideError(sos.error || br.error || bk.error || ret.error || null)
+  }
 
   // Ruční korekce nájezdu — zapíše přes RPC (audit + srovnání na purchase_mileage).
   function handleMileageCorrected({ mileage, purchase_mileage }) {
@@ -97,55 +104,6 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
     set('purchase_mileage', purchase_mileage)
     onMotoReload && onMotoReload()
   }
-  // Adresu návodu do karty motorky (čte ji appka) zapisuje jen po nahrání, nebo když v kartě chybí / nesedí.
-  async function loadManual(uploaded = false) {
-    try {
-      const { data } = await supabase.storage.from('media').list(`motos/${moto.id}/manual`)
-      const file = data?.find(f => f.name !== '.emptyFolderPlaceholder')
-      if (file) {
-        const url = supabase.storage.from('media').getPublicUrl(`motos/${moto.id}/manual/${file.name}`).data.publicUrl
-        setManualUrl(url)
-        if (uploaded || moto.manual_url !== url) await supabase.from('motorcycles').update({ manual_url: url }).eq('id', moto.id)
-      }
-    } catch {}
-  }
-
-  async function handleManualUpload(e) {
-    const file = e.target.files?.[0]; if (!file) return
-    setUploadingManual(true)
-    // Remove old manual
-    const { data: old } = await supabase.storage.from('media').list(`motos/${moto.id}/manual`)
-    if (old?.length) await supabase.storage.from('media').remove(old.map(f => `motos/${moto.id}/manual/${f.name}`))
-    await supabase.storage.from('media').upload(`motos/${moto.id}/manual/${file.name}`, file)
-    await loadManual(true)
-    setUploadingManual(false)
-  }
-
-  async function handleManualDelete() {
-    if (!confirm('Opravdu smazat nahraný PDF návod?')) return
-    setUploadingManual(true)
-    const { data: old } = await supabase.storage.from('media').list(`motos/${moto.id}/manual`)
-    if (old?.length) await supabase.storage.from('media').remove(old.map(f => `motos/${moto.id}/manual/${f.name}`))
-    await supabase.from('motorcycles').update({ manual_url: null }).eq('id', moto.id)
-    setManualUrl(null)
-    setUploadingManual(false)
-  }
-
-  async function handleExternalSave() {
-    setExternalError('')
-    const trimmed = (externalUrl || '').trim()
-    if (trimmed && !/^https?:\/\//i.test(trimmed)) {
-      setExternalError('URL musí začínat http:// nebo https://')
-      return
-    }
-    setSavingExternal(true)
-    const { error: updErr } = await supabase.from('motorcycles')
-      .update({ manual_external_url: trimmed || null }).eq('id', moto.id)
-    setSavingExternal(false)
-    if (updErr) { setExternalError(updErr.message); return }
-    if (!trimmed) setExternalUrl('')
-  }
-
   async function handleMigrate() {
     if (!migrateTo) return
     const targetBranch = branches.find(b => b.id === migrateTo)
@@ -163,7 +121,7 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
       }), { moto_id: moto.id, to_branch: targetBranch?.name })
     } catch (e) {
       setMigrating(false)
-      window.alert('Přesun motorky se nezdařil: ' + (e?.message || e))
+      await tell('Přesun motorky se nezdařil: ' + staffErr(e), { danger: true })
       return
     }
     if (!result?.data) { setMigrating(false); return }   // zrušeno v okně stavu tachometru — nic se nepřesunulo
@@ -186,6 +144,10 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
           <Field label="VIN" value={moto.vin} onChange={v => set('vin', v)} />
           <Field label="Značka" value={moto.brand} onChange={v => set('brand', v)} placeholder="např. BMW, Honda, Yamaha" />
           <Field label="Pořizovací cena (Kč)" value={moto.purchase_price} onChange={v => set('purchase_price', v)} type="number" />
+          <div>
+            <Field label="Cena pojištění (Kč)" value={moto.insurance_price} onChange={v => set('insurance_price', v)} type="number" />
+            <p className="text-xs mt-1" style={{ color: '#5b7065' }}>Vypisuje se v přehledu Pojištění a v dokumentech, jejichž šablona obsahuje proměnnou {'{{insurance}}'}.</p>
+          </div>
           <div>
             <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Kategorie</label>
             <select value={moto.category || ''} onChange={e => set('category', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#0f1a14' }}>
@@ -214,7 +176,7 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
                 const days = Math.ceil((new Date(moto.stk_valid_until) - new Date()) / 86400000)
                 const color = days < 0 ? '#dc2626' : days < 30 ? '#dc2626' : days < 90 ? '#b45309' : '#1a8a18'
                 return <span className="text-sm font-bold whitespace-nowrap" style={{ color }}>
-                  {days < 0 ? `${Math.abs(days)} dní po` : `${days} dní`}
+                  {days < 0 ? `${plural(Math.abs(days), 'den', 'dny', 'dní')} po` : plural(days, 'den', 'dny', 'dní')}
                 </span>
               })()}
             </div>
@@ -342,7 +304,7 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
                 <button onClick={handleMigrate} disabled={!migrateTo || migrating}
                   className="rounded-btn text-sm font-extrabold uppercase cursor-pointer"
                   style={{ padding: '6px 12px', background: migrating ? '#d4e8e0' : '#74FB71', color: '#1a2e22', border: 'none' }}>
-                  {migrating ? 'Přesouvám...' : 'Potvrdit'}
+                  {migrating ? 'Přesouvám…' : 'Potvrdit'}
                 </button>
               </div>
             )}
@@ -359,7 +321,7 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
             <p className="text-xs mt-1" style={{ color: '#5a6b62' }}>Formátování (tučně, kurzíva, podtržení, velikost, barva) se 1:1 přenese na web.</p>
           </div>
           <div>
-            <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Vlastnosti / Features (každá na nový řádek)</label>
+            <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Vlastnosti (každá na nový řádek)</label>
             <textarea value={(moto.features || []).join('\n')} onChange={e => set('features', e.target.value.split('\n'))}
               className="w-full rounded-btn text-sm outline-none" rows={3}
               style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', resize: 'vertical' }}
@@ -367,7 +329,7 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
           </div>
           <div>
             <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Základní údaje na webu — zobrazené parametry</label>
-            <p className="text-xs mb-2" style={{ color: '#5a6b62' }}>Zaškrtnuté parametry se vypíšou jako odrážky v sekci „Základní údaje" na detailu motorky <strong>i v náhledu na kartě v katalogu</strong>. Když nevybereš nic, použije se výchozí sada (výkon, typ, motor, pohon, spotřeba).</p>
+            <p className="text-xs mb-2" style={{ color: '#5a6b62' }}>Zaškrtnuté parametry se vypíšou jako odrážky v sekci „Základní údaje“ na detailu motorky <strong>i v náhledu na kartě v katalogu</strong>. Když nevyberete nic, použije se výchozí sada (výkon, typ, motor, pohon, spotřeba).</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
               {SHORT_DESC_FIELDS.map(o => {
                 const arr = Array.isArray(moto.short_desc_fields) ? moto.short_desc_fields : []
@@ -383,67 +345,10 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
           </div>
         </div>
 
-        {/* Manual — PDF nebo externí URL (PDF má přednost) */}
-        <div className="mt-5 p-3 rounded-lg space-y-3" style={{ background: '#f1faf7', border: '1px solid #d4e8e0' }}>
-          <div>
-            <div className="flex items-center gap-3 flex-wrap">
-              <span className="text-sm font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Návod k motorce (PDF)</span>
-              <label className="rounded-btn text-sm font-extrabold cursor-pointer max-lg:!py-2"
-                style={{ padding: '4px 14px', background: '#dbeafe', color: '#2563eb' }}>
-                {uploadingManual ? 'Nahrávám...' : manualUrl ? 'Aktualizovat' : '+ Nahrát'}
-                <input type="file" accept=".pdf" onChange={handleManualUpload} className="hidden" />
-              </label>
-              {manualUrl && (
-                <>
-                  <a href={manualUrl} target="_blank" rel="noopener noreferrer"
-                    className="text-sm font-bold underline" style={{ color: '#1a8a18' }}>
-                    Zobrazit PDF ↗
-                  </a>
-                  <button type="button" onClick={handleManualDelete} disabled={uploadingManual}
-                    className="rounded-btn text-sm font-extrabold cursor-pointer max-lg:!py-2"
-                    style={{ padding: '4px 10px', background: '#fee2e2', color: '#dc2626', border: 'none' }}>
-                    Smazat
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="border-t pt-3" style={{ borderColor: '#d4e8e0' }}>
-            <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>
-              Externí odkaz na návod
-            </label>
-            <div className="flex items-center gap-2 flex-wrap">
-              <input type="url" value={externalUrl} onChange={e => setExternalUrl(e.target.value)}
-                placeholder="https://www.priklad-vyrobce.cz/manual.html"
-                className="flex-1 min-w-[260px] rounded-btn text-sm outline-none max-sm:min-w-0 max-sm:basis-full"
-                style={{ padding: '8px 12px', background: '#fff', border: '1px solid #d4e8e0', color: '#0f1a14' }} />
-              <button type="button" onClick={handleExternalSave} disabled={savingExternal}
-                className="rounded-btn text-sm font-extrabold cursor-pointer"
-                style={{ padding: '8px 14px', background: '#74FB71', color: '#1a2e22', border: 'none' }}>
-                {savingExternal ? 'Ukládám…' : 'Uložit URL'}
-              </button>
-              {moto.manual_external_url && (
-                <a href={moto.manual_external_url} target="_blank" rel="noopener noreferrer"
-                  className="text-sm font-bold underline" style={{ color: '#1a8a18' }}>
-                  Otevřít ↗
-                </a>
-              )}
-            </div>
-            {externalError && <p className="text-sm mt-1" style={{ color: '#dc2626' }}>{externalError}</p>}
-          </div>
-
-          <p className="text-sm" style={{ color: '#1a2e22' }}>
-            Pokud je nahráno <strong>PDF</strong>, zobrazí se zákazníkům jako návod ke stažení. Pokud PDF není, použije se <strong>externí odkaz</strong>. {manualUrl
-              ? <span style={{ color: '#1a8a18' }}>Aktivní zdroj: PDF.</span>
-              : moto.manual_external_url
-                ? <span style={{ color: '#1a8a18' }}>Aktivní zdroj: externí odkaz.</span>
-                : <span style={{ color: '#b45309' }}>Žádný návod není nastaven.</span>}
-          </p>
-        </div>
+        <FleetDetailManual moto={moto} set={set} />
 
         <PhotoGallery motoId={moto.id} />
-        {error && <p className="mt-3 text-sm" style={{ color: '#dc2626' }}>{error}</p>}
+        {error && <p className="mt-3 text-sm" style={{ color: '#dc2626', whiteSpace: 'pre-line' }}>{error}</p>}
         {/* < lg: „Uložit“ v liště přilepené ke spodku obrazovky (formulář je na telefonu tisíce px dlouhý) */}
         <MobileSaveBar onSave={onSave} saving={saving} error={error} />
         <div className="flex gap-3 mt-6 max-lg:mt-2 max-lg:flex-wrap">
@@ -452,6 +357,7 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
           <Button onClick={onDelete} style={{ color: '#dc2626' }}>Smazat</Button>
         </div>
       </Card>
+      <LoadError error={sideError} onRetry={loadSide} what="SOS události, pobočky nebo průměrné nájezdy" />
       <ServiceScheduleCard moto={moto} kmStats={kmStats} unitLabel={unitLabel} onOpenService={onOpenService} />
       <SOSIncidentsCard sosIncidents={sosIncidents} motoId={moto.id} />
       {odoModal}

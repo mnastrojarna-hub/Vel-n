@@ -1,136 +1,69 @@
-import { useState, useEffect } from 'react'
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid } from 'recharts'
-import { supabase } from '../../lib/supabase'
-import { fetchAllRows } from '../../lib/branchFleet'
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Legend } from 'recharts'
+import { STATUS_MAP, getDisplayStatus } from '../../components/ui/StatusBadge'
+import { Empty } from '../../components/ui/States'
+import { isRealizedBooking } from '../../lib/revenueUtils'
+import { localIso } from '../../lib/localDate'
+import { Section } from '../analyza/analyzaUi'
 
-import Card from '../../components/ui/Card'
-import { localIso, monthEndIso } from '../../lib/localDate'
+const COLORS = { active: '#74FB71', pending: '#fbbf24', completed: '#94a3b8', completed_sos: '#b91c1c', cancelled: '#f87171', upcoming: '#7c3aed', not_picked_up: '#f97316' }
 
-const STATUS_COLORS = {
-  active: '#74FB71',
-  pending: '#fbbf24',
-  completed: '#94a3b8',
-  cancelled: '#f87171',
-  reserved: '#2563eb',
-}
-
-const STATUS_LABELS = {
-  active: 'Aktivní',
-  pending: 'Čeká na platbu',
-  completed: 'Dokončené',
-  cancelled: 'Zrušené',
-  reserved: 'Nadcházející',
-}
-
-export function BookingsByStatus() {
-  const [data, setData] = useState([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => { load() }, [])
-
-  async function load() {
-    let bookings = null
-    try { bookings = await fetchAllRows(() => supabase.from('bookings').select('status').not('is_test', 'is', true).order('id')) } catch (e) { console.error('BookingsByStatus', e) }
-    if (bookings) {
-      const counts = {}
-      bookings.forEach(b => { counts[b.status] = (counts[b.status] || 0) + 1 })
-      setData(Object.entries(counts).map(([status, count]) => ({
-        name: STATUS_LABELS[status] || status,
-        value: count,
-        color: STATUS_COLORS[status] || '#94a3b8',
-      })))
-    }
-    setLoading(false)
-  }
-
-  if (loading) return <Card><div className="flex justify-center py-8"><div className="animate-spin rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div></Card>
-
+/** Rezervace podle stavu — stejný zobrazený stav (štítek) jako v Rezervacích. */
+export function BookingsByStatus({ bookings }) {
+  const counts = {}
+  for (const b of bookings) { const s = getDisplayStatus(b), k = s === 'reserved' ? 'upcoming' : s; counts[k] = (counts[k] || 0) + 1 }
+  const data = Object.entries(counts).map(([k, value]) => ({ name: STATUS_MAP[k]?.label || k, value, color: COLORS[k] || '#94a3b8' })).sort((a, b) => b.value - a.value)
   return (
-    <Card>
-      <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Rezervace podle statusu</h3>
-      <div className="flex items-center">
-        <ResponsiveContainer width="60%" height={200}>
-          <PieChart>
-            <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={80}>
-              {data.map((d, i) => <Cell key={i} fill={d.color} />)}
-            </Pie>
-            <Tooltip />
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="flex-1 space-y-2">
-          {data.map(d => (
-            <div key={d.name} className="flex items-center gap-2">
-              <span className="inline-block w-3 h-3 rounded-full" style={{ background: d.color }} />
-              <span className="text-sm font-medium" style={{ color: '#1a2e22' }}>{d.name}</span>
-              <span className="ml-auto text-sm font-bold" style={{ color: '#0f1a14' }}>{d.value}</span>
-            </div>
-          ))}
+    <Section title="Rezervace podle stavu" hint="Všechny rezervace s termínem ve zvoleném období — i nezaplacené, zrušené a budoucí. Bez testovacích.">
+      {data.length === 0 ? <Empty compact>Za zvolené období není žádná rezervace.</Empty> : (
+        <div className="flex items-center gap-3 max-sm:flex-col">
+          <div className="w-[60%] max-sm:w-full">
+            <ResponsiveContainer width="100%" height={200}>
+              <PieChart>
+                <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={80}>
+                  {data.map(d => <Cell key={d.name} fill={d.color} />)}
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="flex-1 space-y-2 max-sm:w-full">
+            {data.map(d => (
+              <div key={d.name} className="flex items-center gap-2">
+                <span className="inline-block w-3 h-3 rounded-full shrink-0" style={{ background: d.color }} />
+                <span className="text-sm font-medium" style={{ color: '#1a2e22' }}>{d.name}</span>
+                <span className="ml-auto text-sm font-bold" style={{ color: '#0f1a14' }}>{d.value}</span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
-    </Card>
+      )}
+    </Section>
   )
 }
 
-export function CustomerRetention() {
-  const [data, setData] = useState([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => { load() }, [])
-
-  async function load() {
-    const months = []
-    const now = new Date()
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-      months.push({
-        start: localIso(d),
-        end: monthEndIso(d.getFullYear(), d.getMonth()),
-        label: d.toLocaleDateString('cs-CZ', { month: 'short' }),
-      })
-    }
-
-    let bookings = null
-    try {
-      bookings = await fetchAllRows(() => supabase.from('bookings').select('user_id, start_date')
-        .not('is_test', 'is', true).gte('start_date', months[0].start).order('id'))
-    } catch (e) { console.error('CustomerRetention', e) }
-
-    if (bookings) {
-      // Count users with >1 booking as "returning"
-      const userBookingCounts = {}
-      bookings.forEach(b => { userBookingCounts[b.user_id] = (userBookingCounts[b.user_id] || 0) + 1 })
-
-      const chart = months.map(m => {
-        // den z časového údaje — jinak by rezervace z posledního dne měsíce ('…-31T10:00' > '…-31') vypadla
-        const mBookings = bookings.filter(b => { const day = (b.start_date || '').slice(0, 10); return day >= m.start && day <= m.end })
-        const mUsers = [...new Set(mBookings.map(b => b.user_id))]
-        const returning = mUsers.filter(u => userBookingCounts[u] > 1).length
-        return {
-          name: m.label,
-          celkem: mUsers.length,
-          vracející: returning,
-        }
-      })
-      setData(chart)
-    }
-    setLoading(false)
-  }
-
-  if (loading) return <Card><div className="flex justify-center py-8"><div className="animate-spin rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div></Card>
-
+/** Kolik různých lidí v měsíci začalo půjčení a kolik z nich už u nás někdy předtím jelo (posledních 12 měsíců). */
+export function CustomerRetention({ bookings }) {
+  const now = new Date(), today = localIso(now), paid = (bookings || []).filter(b => b.user_id && isRealizedBooking(b) && String(b.start_date || '').slice(0, 10) <= today).map(b => ({ u: b.user_id, m: String(b.start_date || '').slice(0, 7), d: String(b.start_date || '') }))
+  const first = {}
+  for (const b of paid) if (!first[b.u] || b.d < first[b.u]) first[b.u] = b.d
+  const data = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1), key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    const starts = paid.filter(b => b.m === key), people = new Set(starts.map(b => b.u))
+    return { name: d.toLocaleDateString('cs-CZ', { month: 'short', year: '2-digit' }), 'všichni zákazníci': people.size, 'vracející se': new Set(starts.filter(b => first[b.u] < b.d).map(b => b.u)).size }
+  })
   return (
-    <Card>
-      <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Zákaznická retence</h3>
+    <Section title="Vracejí se zákazníci?" hint="Kolik různých lidí v daném měsíci začalo půjčení a kolik z nich u nás jelo už dřív. Posledních 12 měsíců, nezávisle na zvoleném období.">
       <ResponsiveContainer width="100%" height={250}>
-        <LineChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#d4e8e0" />
-          <XAxis dataKey="name" tick={{ fontSize: 13, fill: '#1a2e22' }} />
-          <YAxis tick={{ fontSize: 13, fill: '#1a2e22' }} />
+        <LineChart data={data} margin={{ top: 5, right: 12, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#d4e8e0" vertical={false} />
+          <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#1a2e22' }} />
+          <YAxis tick={{ fontSize: 11, fill: '#1a2e22' }} allowDecimals={false} width={32} />
           <Tooltip />
-          <Line type="monotone" dataKey="celkem" stroke="#74FB71" strokeWidth={2} name="Celkem zákazníků" />
-          <Line type="monotone" dataKey="vracející" stroke="#3dba3a" strokeWidth={2} strokeDasharray="5 5" name="Vracející se" />
+          <Legend wrapperStyle={{ fontSize: 13 }} />
+          <Line type="monotone" dataKey="všichni zákazníci" stroke="#74FB71" strokeWidth={2.5} />
+          <Line type="monotone" dataKey="vracející se" stroke="#14532d" strokeWidth={2} strokeDasharray="5 5" />
         </LineChart>
       </ResponsiveContainer>
-    </Card>
+    </Section>
   )
 }

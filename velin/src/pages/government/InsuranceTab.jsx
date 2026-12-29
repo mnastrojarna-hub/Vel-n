@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugAction, debugLog, debugError } from '../../lib/debugLog'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
+import { Loading, LoadError } from '../../components/ui/States'
 
 // Stav MOTORKY (ne pojistky) — stejný číselník jako v Servisu (ActiveServiceTab).
 const MOTO_STATUS_LABEL = { active: 'Aktivní', maintenance: 'V servisu', unavailable: 'Dočasně vyřazena', retired: 'Trvale vyřazena' }
@@ -11,28 +12,30 @@ const MOTO_STATUS_BG = { active: '#dcfce7', maintenance: '#fef3c7', unavailable:
 export default function InsuranceTab() {
   const [motos, setMotos] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
   useEffect(() => { load() }, [])
 
   async function load() {
-    setLoading(true)
+    setLoading(true); setError(null)
     try {
       debugLog('InsuranceTab', 'load')
-      const { data, error } = await debugAction('motorcycles.insurance', 'InsuranceTab', () =>
+      const { data, error: err } = await debugAction('motorcycles.insurance', 'InsuranceTab', () =>
         supabase
           .from('motorcycles')
           .select('id, model, spz, insurance_price, status')
           .order('model')
       )
-      if (error) throw error
+      if (err) throw err
       setMotos(data || [])
     } catch (e) {
-      debugError('InsuranceTab', 'load', e)
+      debugError('InsuranceTab', 'load', e); setError(e)
     }
     setLoading(false)
   }
 
-  if (loading) return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading />
+  if (error) return <LoadError error={error} what="pojistky" onRetry={load} />
 
   return (
     <Table stack>

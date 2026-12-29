@@ -1,23 +1,18 @@
 import { useState } from 'react'
-import { CHAR_LIMITS } from './messageHelpers'
+import { czk } from '../../lib/format'
+import { CHAR_LIMITS, SMS_PRICE } from './messageHelpers'
 
 // Náhled ruční zprávy na telefonu/tabletu: rozbalovací panel pod formulářem.
-// Souhrn (znaky, segmenty, cena / předmět) je vidět i ve sbaleném stavu.
+// Souhrn (znaky, počet SMS, cena / předmět) je vidět i ve sbaleném stavu.
 const BUBBLE = { padding: '12px 14px', color: '#0f1a14', fontSize: 14, lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', borderRadius: '16px 16px 4px 16px', maxHeight: 320, overflow: 'auto' }
 const META = { fontSize: 12, color: '#1a2e22', marginTop: 8, lineHeight: 1.6 }
 
-function segWord(n) {
-  return n === 1 ? 'segment' : n >= 2 && n <= 4 ? 'segmenty' : 'segmentů'
-}
-
-function smsCost(info) {
-  return (info.segments * 0.5).toFixed(1).replace('.', ',')
-}
+const smsCost = info => czk(info.segments * SMS_PRICE)
 
 function summaryText(channel, finalText, subject, smsInfo) {
   if (channel === 'email') return subject ? `Předmět: ${subject}` : (finalText ? 'Bez předmětu' : 'Zatím prázdný e-mail')
   if (!finalText) return 'Začněte psát pro zobrazení náhledu'
-  if (channel === 'sms') return `${smsInfo.chars} znaků · ${smsInfo.segments} ${segWord(smsInfo.segments)} · ~${smsCost(smsInfo)} Kč`
+  if (channel === 'sms') return `${smsInfo.chars} znaků · ${smsInfo.segments} SMS · ~${smsCost(smsInfo)}`
   return `${finalText.length} / ${CHAR_LIMITS.whatsapp} znaků`
 }
 
@@ -52,9 +47,9 @@ export default function ManualSendMobilePreview({ channel, finalText, subject, s
             <div>
               <div className="rounded-card" style={{ ...BUBBLE, background: '#dcfce7' }}>{finalText}</div>
               <div style={META}>
-                <div>{smsInfo.chars} znaků · {smsInfo.isUcs2 ? 'UCS-2 (diakritika)' : 'GSM 7-bit'}</div>
-                <div>{smsInfo.segments} {segWord(smsInfo.segments)} ({smsInfo.perSegment} znaků/segment)</div>
-                <div className="font-bold">Odhadovaná cena: ~{smsCost(smsInfo)} Kč</div>
+                <div>{smsInfo.chars} znaků · {smsInfo.isUcs2 ? 's diakritikou (kratší SMS)' : 'bez diakritiky'}</div>
+                <div>{smsInfo.segments} SMS (po {smsInfo.perSegment} znacích)</div>
+                <div className="font-bold">Odhadovaná cena: ~{smsCost(smsInfo)}</div>
               </div>
             </div>
           ) : channel === 'whatsapp' ? (

@@ -1,5 +1,5 @@
 // MotoGo24 — Velín: konfigurace přepínačů výpůjčky výbavy (props pro GearSettingToggle).
-// Sdílí je Flotila → Půjčení oblečení (GearSettingsCard) i hlavička Logistiky zboží,
+// Sdílí je Flotila → Půjčení výbavy (GearSettingsCard) i Sklad a výbava,
 // aby obě místa ovládala STEJNÉ nastavení se stejným vysvětlením.
 import { STOCK_KEY, STOCK_DEFAULTS } from './gearSettingsApi'
 import { SETTINGS_KEY, DEFAULT_SETTINGS } from './gearShared'
@@ -13,10 +13,10 @@ export const STOCK_TOGGLE = {
   title: 'Kontrolovat sklad',
   auditAction: 'gear_stock_check_updated',
   help: 'Zapnuto = web výpůjčku výbavy odmítne (a velikost nenabídne), když na pobočce v daném termínu nezbývá volný kus — '
-    + 'podle Logistiky zboží: sklad pobočky minus výbava už rezervovaná k motorkám i k jiným výpůjčkám. '
+    + 'podle sekce Sklad a výbava: sklad pobočky minus výbava už rezervovaná k motorkám i k jiným výpůjčkám. '
     + 'Typ výbavy, který pobočka na skladě vůbec neeviduje, se nehlídá. Velín při ručním zadání jen upozorní. '
     + 'Rezervace motorek se tím neblokují.',
-  // viditelná jednořádková nápověda u kompaktního přepínače (hlavička Logistiky)
+  // viditelná jednořádková nápověda u kompaktního přepínače (Sklad a výbava)
   hint: 'Zapnuto = web odmítne výpůjčku výbavy, když na pobočce v termínu není volný kus.',
 }
 
@@ -29,11 +29,11 @@ export const SELF_SERVICE_TOGGLE = {
   title: 'Samoobslužná pobočka',
   auditAction: 'gear_rental_self_service_updated',
   help: 'Zapnuto = výpůjčku výbavy jde objednat i na samoobslužné pobočce (Velké Němčice): kódy k bráně a šatně, '
-    + 'protokol a vrácení na displeji kiosku. Zapni AŽ když kiosk pobočky běží na verzi 1.3.0 (Pobočky → Samoobsluha) — '
+    + 'protokol a vrácení na displeji kiosku. Zapněte AŽ když kiosk pobočky běží na verzi 1.3.0 (Pobočky → pobočka → Technik) — '
     + 'starší kiosk by po zákazníkovi chtěl kód motorky a výbavu by nevydal. Obslužné pobočky fungují vždy.',
   confirmOn: {
     title: 'Povolit výpůjčku výbavy na samoobslužné pobočce?',
-    message: 'Zapni jen tehdy, když kiosk pobočky už běží na verzi 1.3.0 nebo novější.',
+    message: 'Zapněte jen tehdy, když kiosk pobočky už běží na verzi 1.3.0 nebo novější.',
   },
 }
 
@@ -45,12 +45,12 @@ export const APP_VISIBLE_TOGGLE = {
   defaults: { ...DEFAULT_SETTINGS, app_visible: false },
   title: 'Zobrazit v aplikaci',
   auditAction: 'gear_rental_app_visible_updated',
-  help: 'Zapnuto = zákaznická aplikace uvidí výpůjčky výbavy mezi svými rezervacemi. Zapni AŽ po vydání verze aplikace '
+  help: 'Zapnuto = zákaznická aplikace uvidí výpůjčky výbavy mezi svými rezervacemi. Zapněte AŽ po vydání verze aplikace '
     + 's podporou výpůjček výbavy (Android i iOS) — starší verze by výpůjčku ukázaly jako rozbitou rezervaci motorky. '
     + 'Web, e-maily, kódy a Velín fungují bez ohledu na tento přepínač.',
   confirmOn: {
     title: 'Zobrazit výpůjčky výbavy v aplikaci?',
-    message: 'Zapni jen tehdy, když je v App Storu i Google Play vydaná verze aplikace s podporou výpůjček výbavy. '
+    message: 'Zapněte jen tehdy, když je v App Storu i Google Play vydaná verze aplikace s podporou výpůjček výbavy. '
       + 'Zákazníci se starší verzí by výpůjčku viděli jako rezervaci motorky bez motorky.',
   },
 }

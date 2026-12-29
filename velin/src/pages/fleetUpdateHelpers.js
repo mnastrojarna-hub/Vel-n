@@ -1,12 +1,12 @@
 import { supabase } from '../lib/supabase'
 import { isRpiDevice } from './BranchRpiUi'
+import { isOnline } from './pobocky/deviceOnline'
 import { staffErr } from '../lib/staffError'
 
 // ─── Hromadná aktualizace řídicích jednotek — datová vrstva + čisté helpery ──
 // Tabulky: kiosk_releases, kiosk_rollouts, kiosk_rollout_devices, kiosk_devices, kiosk_fleet_settings.
 // RPC: kiosk_rollout_start / kiosk_rollout_cancel / kiosk_rollout_tick (kontrakt §2).
 
-export const ONLINE_MS = 70 * 1000
 export const ACTIVE_STATUSES = ['canary', 'soak', 'rollout']
 export const DEFAULT_SETTINGS = {
   id: true, nightly_enabled: false, nightly_hour: 3, canary_device_id: null, soak_minutes: 180, wait_idle_s: 1800,
@@ -14,14 +14,14 @@ export const DEFAULT_SETTINGS = {
 }
 
 export const ROLLOUT_STATUS_CZ = {
-  canary: 'Kanárek', soak: 'Sledování', rollout: 'Rozesílání', done: 'Hotovo', failed: 'Selhalo', cancelled: 'Zrušeno',
+  canary: 'Zkušební jednotka', soak: 'Sledování', rollout: 'Rozesílání', done: 'Hotovo', failed: 'Selhalo', cancelled: 'Zrušeno',
 }
 export const ROLLOUT_STATUS_TONE = { canary: 'amber', soak: 'blue', rollout: 'dark', done: 'green', failed: 'red', cancelled: 'gray' }
 export const DEV_STATUS_CZ = {
-  pending: 'čeká na řadu', commanded: 'příkaz odeslán', updated: 'aktualizováno', failed: 'selhalo', offline: 'offline', skipped: 'přeskočeno',
+  pending: 'čeká na řadu', commanded: 'příkaz odeslán', updated: 'aktualizováno', failed: 'selhalo', offline: 'nepřipojená', skipped: 'přeskočeno',
 }
 export const DEV_STATUS_TONE = { pending: 'gray', commanded: 'amber', updated: 'green', failed: 'red', offline: 'red', skipped: 'gray' }
-export const KIND_CZ = { software: 'Software', system: 'OS (Debian)' }
+export const KIND_CZ = { software: 'Program', system: 'Systém (OS)' }
 export const MODE_CZ = { manual: 'ručně', nightly: 'noční automatika' }
 
 const RPC_ERRORS_CZ = {
@@ -29,11 +29,11 @@ const RPC_ERRORS_CZ = {
   invalid_kind: 'Neplatný typ aktualizace.',
   invalid_mode: 'Neplatný režim spuštění.',
   rollout_active: 'Už probíhá jiná hromadná aktualizace — nejdřív ji nechte doběhnout nebo ji zrušte.',
-  release_not_found: 'Release nebyl nalezen — GitHub Action ho zatím do kiosk_releases nezapsala.',
-  no_canary: 'Žádná řídicí jednotka není online — kanárka není z čeho vybrat.',
-  canary_not_found: 'Vybraný kanárek není aktivní řídicí jednotka (Raspberry).',
-  not_found: 'Rollout nebyl nalezen.',
-  not_active: 'Rollout už neběží (je dokončený nebo zrušený).',
+  release_not_found: 'Verze nebyla nalezena — zatím není zapsaná v seznamu verzí.',
+  no_canary: 'Žádná řídicí jednotka není připojená — zkušební jednotku není z čeho vybrat.',
+  canary_not_found: 'Vybraná zkušební jednotka není zapnutá.',
+  not_found: 'Hromadná aktualizace nebyla nalezena.',
+  not_active: 'Hromadná aktualizace už neběží (doběhla, nebo je zrušená).',
 }
 // Celé číslo v rozsahu CHECK; prázdné / neplatné → fallback (NIKDY 0 — prázdné „čekání na klid“ by vypnulo pojistku 1),
 // desetinné → zaokrouhlit (int sloupce / int parametry RPC by Postgres odmítl)
@@ -51,10 +51,10 @@ export function rpcErrorText(code) {
 export function rolloutErrorText(err) {
   if (!err) return ''
   const s = String(err)
-  if (s.startsWith('canary_failed')) return `Kanárek selhal (${s.slice('canary_failed:'.length).trim() || '?'})`
-  if (s === 'canary_timeout') return 'Kanárek se v limitu neaktualizoval (čekání na klid + 45 min)'
-  if (s.startsWith('canary_errors')) return `Kanárek během sledování hlásil chyby (${s.split(':')[1]?.trim() || '?'})`
-  if (s === 'canary_offline') return 'Kanárek během sledování přestal komunikovat (offline > 10 min)'
+  if (s.startsWith('canary_failed')) return `Zkušební jednotka selhala (${s.slice('canary_failed:'.length).trim() || '?'})`
+  if (s === 'canary_timeout') return 'Zkušební jednotka se včas neaktualizovala (čekání na klid + 45 min)'
+  if (s.startsWith('canary_errors')) return `Zkušební jednotka během sledování hlásila chyby (${s.split(':')[1]?.trim() || '?'})`
+  if (s === 'canary_offline') return 'Zkušební jednotka se během sledování odpojila (déle než 10 min)'
   if (s.startsWith('devices_failed')) return `Aktualizace selhala na ${s.split(':')[1]?.trim() || '?'} jednotkách`
   if (s === 'cancelled') return 'Zrušeno z Velína'
   return s
@@ -72,15 +72,15 @@ const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
 export const deviceStatus = dev => obj(dev?.status)
 export const deviceSys = dev => obj(obj(deviceStatus(dev).health).sys)
 export const deviceUpdate = dev => obj(deviceStatus(dev).update)
-export const isOnline = (dev, now) => !!(dev?.last_seen_at && now - new Date(dev.last_seen_at).getTime() < ONLINE_MS)
+export { isOnline }   // jediný práh „připojeno“: pobocky/deviceOnline.js
 
 // Stav aktualizace na jednotce (status.update.state) → {text, tone} nebo null (idle / neznámé)
 export function updateStateInfo(upd) {
   const st = String(upd?.state || 'idle')
-  const kind = upd?.kind === 'system' ? 'OS' : 'software'
+  const kind = upd?.kind === 'system' ? 'systém' : 'program'
   if (st === 'waiting') return { text: `čeká na klid (${kind})`, tone: 'amber' }
   if (st === 'running') return { text: `probíhá (${kind})`, tone: 'blue' }
-  if (st === 'rebooting') return { text: 'restart OS', tone: 'amber' }
+  if (st === 'rebooting') return { text: 'jednotka se restartuje', tone: 'amber' }
   const err = upd?.error == null ? '' : typeof upd.error === 'string' ? upd.error : JSON.stringify(upd.error)
   if (st === 'failed') return { text: `selhalo (${kind})${err ? `: ${err.slice(0, 120)}` : ''}`, tone: 'red' }
   if (st === 'done') return { text: `hotovo (${kind})`, tone: 'green' }
@@ -105,7 +105,7 @@ export function phaseText(rollout, rows, devById) {
   if (!rollout) return ''
   if (rollout.status === 'canary') {
     const canary = devById[rollout.canary_device_id]
-    return `Kanárek: čeká na aktualizaci „${canary?.branches?.name || canary?.name || '?'}“`
+    return `Zkušební jednotka: čeká na aktualizaci „${canary?.branches?.name || canary?.name || '?'}“`
   }
   if (rollout.status === 'soak') return `Sledování: bez chyb do ${fmtTime(rollout.soak_until)}`
   if (rollout.status === 'rollout') {
@@ -144,7 +144,7 @@ export async function loadFleetData() {
   }
 }
 
-// Jeden příkaz jedné jednotce (stejně jako BranchSelfService.sendCommand — branch_id + created_by). Vrací true/false.
+// Jeden příkaz jedné jednotce (stejně jako pobocky/useUnitCommands.sendCommand — branch_id + created_by). Vrací true/false.
 export async function sendDeviceCommand(dev, command, params = {}) {
   const { data: { user } } = await supabase.auth.getUser()
   const { error } = await supabase.from('kiosk_commands').insert({

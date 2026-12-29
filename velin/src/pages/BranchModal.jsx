@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { ask } from '../lib/ask'
+import { staffErr } from '../lib/staffError'
 import { purgeWebCache } from '../lib/webCache'
 import { debugAction } from '../lib/debugLog'
 import Button from '../components/ui/Button'
 import Modal from '../components/ui/Modal'
-import { FormField, generateBranchCode, SELF_SERVICE_LAYOUT_NOTE, SELF_SERVICE_TYPE, countTrailerBookings, pluralCs } from './BranchHelpers'
+import { FormField, generateBranchCode, MAX_MOTOS, SELF_SERVICE_TYPE, countTrailerBookings, pluralCs } from './BranchHelpers'
 import { autoTranslateRow } from '../lib/autoTranslate'
 
 // Změna obslužná ↔ samoobslužná by přesunula všechny motorky pobočky bez stavu tachometru → DB ji odmítne
@@ -55,11 +57,12 @@ function BranchModal({ existing, onClose, onSaved }) {
       const head = n < 0
         ? `Nepodařilo se ověřit, jestli některá živá rezervace na pobočce „${form.name.trim()}“ veze vozík (chyba dotazu).`
         : `Pozor: na pobočce „${form.name.trim()}“ ${pluralCs(n, 'je 1 živá rezervace, která veze', 'jsou ' + n + ' živé rezervace, které vezou', 'je ' + n + ' živých rezervací, které vezou')} vozík.`
-      if (n !== 0 && !window.confirm(
-        head + '\n\n' +
-        'Samoobslužná pobočka vozík nevydává (7 kójí + šatna, výdej 24/7 kódem bez obsluhy). ' +
-        'Přepnout režim? Vozík u těch rezervací zůstane a bude ho potřeba vyřešit ručně.'
-      )) { setSaving(false); return }
+      if (n !== 0 && !(await ask(
+        head + '\n' +
+        'Samoobslužná pobočka vozík nevydává (výdej kódem bez obsluhy). ' +
+        'Přepnout typ? Vozík u těch rezervací zůstane a bude ho potřeba vyřešit ručně.',
+        { title: 'Přepnout na samoobslužnou', danger: true, confirmLabel: 'Přepnout' }
+      ))) { setSaving(false); return }
     }
     try {
       const { data: { user } } = await supabase.auth.getUser()
@@ -85,8 +88,7 @@ function BranchModal({ existing, onClose, onSaved }) {
       , payload)
       if (result?.error) {
         if (String(result.error.message || '').includes('branch_type_change_requires_odometer')) throw new Error(TYPE_CHANGE_BLOCKED)
-        const msg = result.error.message || 'Neznámá chyba'
-        throw new Error(msg + (result.error.code === '42501' ? ' — Zkontrolujte RLS politiky v Supabase.' : ''))
+        throw new Error(staffErr(result.error, 'Pobočku se nepodařilo uložit.'))
       }
       await supabase.from('admin_audit_log').insert({
         admin_id: user?.id,
@@ -100,7 +102,7 @@ function BranchModal({ existing, onClose, onSaved }) {
       }
       purgeWebCache() // pobočka na webu hned (katalog, kalkulačka, kontakt)
       onSaved()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e, 'Pobočku se nepodařilo uložit.')) } finally { setSaving(false) }
   }
 
   return (
@@ -108,7 +110,7 @@ function BranchModal({ existing, onClose, onSaved }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <FormField label="Název pobočky *" value={form.name} onChange={v => set('name', v)} />
         <FormField label="Kód pobočky" value={form.branch_code} onChange={v => set('branch_code', v)}
-          placeholder="Automaticky generován pokud prázdný" />
+          placeholder="Prázdné = vytvoří se sám" />
         <FormField label="Město" value={form.city} onChange={v => set('city', v)} />
         <FormField label="Telefon" value={form.phone} onChange={v => set('phone', v)} />
         <div>
@@ -125,8 +127,8 @@ function BranchModal({ existing, onClose, onSaved }) {
           <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Typ pobočky</label>
           <select value={form.type} onChange={e => set('type', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#0f1a14' }}>
             <option value="">—</option>
-            <option value="samoobslužná">Samoobslužná ({SELF_SERVICE_LAYOUT_NOTE})</option>
-            <option value="obslužná">Obslužná — servisní místo (max 24 motorek)</option>
+            <option value="samoobslužná">Samoobslužná — kóje a šatna na kód, bez obsluhy</option>
+            <option value="obslužná">Obslužná — servisní místo (nejvýš {MAX_MOTOS} motorek)</option>
           </select>
         </div>
         <div className="sm:col-span-2">
@@ -137,7 +139,7 @@ function BranchModal({ existing, onClose, onSaved }) {
         <FormField label="GPS délka" value={form.gps_lng} onChange={v => set('gps_lng', v)} type="number"
           placeholder="např. 15.3386" />
         <div className="sm:col-span-2">
-          <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Poznámky</label>
+          <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Poznámky (vidí je i zákazníci na webu)</label>
           <textarea value={form.notes} onChange={e => set('notes', e.target.value)}
             className="w-full rounded-btn text-sm outline-none"
             style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', minHeight: 60, resize: 'vertical' }} />
@@ -161,8 +163,8 @@ function BranchModal({ existing, onClose, onSaved }) {
           </label>
           <div className="w-full text-sm" style={{ color: form.is_open ? '#6b7280' : '#dc2626' }}>
             {form.is_open
-              ? 'Zavřená pobočka = žádnou její motorku nelze zarezervovat (v žádném termínu). Sezónní zavření od–do se nastavuje v detailu pobočky → Zavírací období.'
-              : 'POZOR: pobočka je ZAVŘENÁ — žádnou její motorku nelze zarezervovat v žádném termínu. Pro sezónní zavření (např. zima) nechte pobočku otevřenou a zadejte období v detailu → Zavírací období.'}
+              ? 'Zavřená pobočka = žádnou její motorku nelze zarezervovat (v žádném termínu). Sezónní zavření od–do se nastavuje u pobočky v části Nastavení → Zavírací období.'
+              : 'POZOR: pobočka je ZAVŘENÁ — žádnou její motorku nelze zarezervovat v žádném termínu. Pro sezónní zavření (např. zima) nechte pobočku otevřenou a zadejte období v části Nastavení → Zavírací období.'}
           </div>
         </div>
       </div>

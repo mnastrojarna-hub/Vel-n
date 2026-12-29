@@ -3,8 +3,10 @@ import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useSubscriptionState } from './subscriptions/subscriptionProbe'
 import { listSubscriptions } from './subscriptions/subscriptionApi'
-import { Notice, Spinner } from './accounting/crypto/cryptoUi'
-import { errText } from './subscriptions/subscriptionFormat'
+import Tabs, { useTabParam } from '../components/ui/Tabs'
+import { Loading, LoadError } from '../components/ui/States'
+import { Notice } from './accounting/crypto/cryptoUi'
+import { loadErrText } from './subscriptions/subscriptionFormat'
 import SubOverview from './subscriptions/SubOverview'
 import SubList from './subscriptions/SubList'
 import SubDetail from './subscriptions/SubDetail'
@@ -21,10 +23,7 @@ const TABS = ['Přehled', 'Předplatitelé', 'Pohledávky', 'Vratky', 'Tarify a 
 export default function Subscriptions() {
   const sub = useSubscriptionState()
   const [params, setParams] = useSearchParams()
-  const [tab, setTab] = useState(() => (TABS.includes(params.get('tab')) ? params.get('tab') : 'Přehled'))
-  // odkaz zvenku (zvonek, Dashboard) na jinou záložku, když už je stránka otevřená
-  const tabParam = params.get('tab')
-  useEffect(() => { if (TABS.includes(tabParam)) setTab(tabParam) }, [tabParam])
+  const [tab, setTab] = useTabParam(TABS, { page: 'Subscriptions' })
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -55,27 +54,22 @@ export default function Subscriptions() {
   }, [sub.available])
 
   const open = (id) => { const p = new URLSearchParams(params); if (id) p.set('id', id); else p.delete('id'); setParams(p, { replace: true }) }
-  const go = (t) => { setTab(t); const p = new URLSearchParams(params); p.set('tab', t); setParams(p, { replace: true }) }
   const refresh = () => setTick(x => x + 1)
+  const blind = !!error && !rows.length   // seznam se nenačetl → netvářit se, že žádné předplatné není
 
-  if (!sub.known) return <Spinner />
+  if (!sub.known) return <Loading />
   if (!sub.available) {
     return <Notice>Předplatné zatím není v databázi nasazené (čeká na schválení SQL). Sekce se zapne sama po nasazení.</Notice>
   }
 
   return (
     <div>
-      <div className="flex gap-2 mb-5 flex-wrap">
-        {TABS.map(t => (
-          <button key={t} onClick={() => go(t)} className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer max-lg:min-h-[40px]"
-            style={{ padding: '8px 18px', background: tab === t ? '#74FB71' : '#f1faf7', color: '#1a2e22', border: 'none', boxShadow: tab === t ? '0 4px 16px rgba(116,251,113,.35)' : 'none' }}>{t}</button>
-        ))}
-      </div>
-      {error && error !== 'missing' && <div className="mb-3"><Notice tone="bad">Načtení seznamu se nezdařilo — {errText({ code: error })} <button onClick={refresh} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice></div>}
-      {loading ? <Spinner /> : (
+      <Tabs tabs={TABS.map(t => ({ key: t, label: t }))} active={tab} onChange={setTab} />
+      <LoadError error={error && error !== 'missing' ? loadErrText({ code: error }) : null} onRetry={refresh} what="seznam předplatných" />
+      {loading ? <Loading /> : (
         <>
-          {tab === 'Přehled' && <SubOverview rows={rows} onOpen={open} onTab={go} tick={tick} />}
-          {tab === 'Předplatitelé' && <SubList rows={rows} onOpen={open} onChanged={refresh} />}
+          {tab === 'Přehled' && !blind && <SubOverview rows={rows} onOpen={open} onTab={setTab} tick={tick} />}
+          {tab === 'Předplatitelé' && !blind && <SubList rows={rows} onOpen={open} onChanged={refresh} />}
           {tab === 'Pohledávky' && <SubDebts onOpen={open} tick={tick} />}
           {tab === 'Vratky' && <SubRefunds onOpen={open} tick={tick} />}
           {tab === 'Tarify a nastavení' && <><SubPlans annualPct={sub.settings?.annual_discount_pct ?? 8} /><div className="mt-5"><SubSettings /></div></>}

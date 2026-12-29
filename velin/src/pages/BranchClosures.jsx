@@ -4,8 +4,10 @@ import { purgeWebCache } from '../lib/webCache'
 import { debugAction } from '../lib/debugLog'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { branchOrFilter } from '../lib/bookingBranch'
-import { Spinner, EmptyState } from './BranchHelpers'
-import { localIso } from '../lib/localDate'
+import { Empty, LoadError, Loading } from '../components/ui/States'
+import { plural } from '../lib/format'
+import { staffErr } from '../lib/staffError'
+import { pragueToday } from './pobocky/branchState'
 
 // Zavírací období pobočky (od–do, inkluzivně). V termínu nelze rezervovat
 // žádnou motorku pobočky — hlídá DB (branch_is_closed → kalendář, kontroly
@@ -22,11 +24,8 @@ export function fmtDate(d) {
   return `${Number(day)}. ${Number(m)}. ${y}`
 }
 
-function todayIso() {
-  return localIso()
-}
-
-export function TabClosures({ branch }) {
+/** `onChanged` = po přidání / smazání období (štítek v hlavičce pobočky). */
+export function TabClosures({ branch, onChanged }) {
   const branchId = branch.id
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
@@ -35,6 +34,7 @@ export function TabClosures({ branch }) {
   const [reason, setReason] = useState('')
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState(null)
+  const [loadErr, setLoadErr] = useState(null)
   const [conflictNote, setConflictNote] = useState(null)
   const [deleteRow, setDeleteRow] = useState(null)
 
@@ -49,11 +49,8 @@ export function TabClosures({ branch }) {
         .eq('branch_id', branchId)
         .order('closed_from')
       if (error) throw error
-      setRows(data || [])
-    } catch (e) {
-      setErr(`Načtení období selhalo: ${e.message}`)
-      setRows([])
-    }
+      setRows(data || []); setLoadErr(null)
+    } catch (e) { setLoadErr(e) }
     setLoading(false)
   }
 
@@ -105,15 +102,15 @@ export function TabClosures({ branch }) {
       })
       const conflicts = await countConflicts(from, to)
       if (conflicts > 0) {
-        setConflictNote(`Pozor: v tomto termínu už je na pobočce ${conflicts} živých rezervací. Období je uložené, ale stávající rezervace se samy neruší — přesuňte je, nebo stornujte.`)
+        setConflictNote(`Pozor: v tomto termínu už na pobočce ${conflicts >= 2 && conflicts <= 4 ? 'jsou' : 'je'} ${plural(conflicts, 'živá rezervace', 'živé rezervace', 'živých rezervací')}. Období je uložené, ale stávající rezervace se samy neruší — přesuňte je, nebo stornujte.`)
       } else if (conflicts === null) {
         setConflictNote('Období je uložené, ale kontrola stávajících rezervací v termínu selhala — ověřte je ručně v Rezervacích.')
       }
       setFrom(''); setTo(''); setReason('')
       purgeWebCache() // dostupnost na webu hned
-      load()
+      load(); onChanged?.()
     } catch (e) {
-      setErr(`Uložení selhalo: ${e.message}`)
+      setErr(staffErr(e, 'Období se nepodařilo uložit.'))
     } finally {
       setSaving(false)
     }
@@ -131,13 +128,13 @@ export function TabClosures({ branch }) {
         new_data: { branch: branch.name, from: row.closed_from, to: row.closed_to },
       })
       purgeWebCache() // dostupnost na webu hned
-      load()
+      load(); onChanged?.()
     } catch (e) {
-      setErr(`Smazání selhalo: ${e.message}`)
+      setErr(staffErr(e, 'Období se nepodařilo smazat.'))
     }
   }
 
-  const today = todayIso()
+  const today = pragueToday()
 
   return (
     <div>
@@ -150,7 +147,7 @@ export function TabClosures({ branch }) {
       {branch.is_open !== true && (
         <div className="rounded-lg mb-3 text-sm" style={{ padding: '10px 12px', background: '#fee2e2', color: '#dc2626' }}>
           Pobočka je přepínačem nastavená jako <strong>ZAVŘENÁ</strong> — motorky na ní nejdou rezervovat v <strong>žádném</strong> termínu,
-          bez ohledu na období níže. Pro běžný provoz ji přepněte na „Otevřená“ (Pobočky → sloupec Provoz nebo Upravit).
+          bez ohledu na období níže. Pro běžný provoz ji přepněte na „Otevřená“ (tlačítko Upravit nahoře, nebo sloupec Provoz v seznamu poboček).
         </div>
       )}
 
@@ -179,8 +176,9 @@ export function TabClosures({ branch }) {
       {err && <p className="mb-2 text-sm" style={{ color: '#dc2626' }}>{err}</p>}
       {conflictNote && <p className="mb-2 text-sm font-bold" style={{ color: '#b45309' }}>{conflictNote}</p>}
 
-      {loading ? <Spinner /> : rows.length === 0 ? (
-        <EmptyState text="Žádné zavírací období — pobočka je celoročně v provozu" />
+      <LoadError error={loadErr} what="zavírací období" onRetry={load} />
+      {loading ? <Loading compact /> : rows.length === 0 ? !loadErr && (
+        <Empty compact>Žádné zavírací období — pobočka je celoročně v provozu.</Empty>
       ) : (
         <div className="space-y-1">
           {rows.map((r, i) => {
@@ -192,7 +190,7 @@ export function TabClosures({ branch }) {
                 <span className="font-bold font-mono max-lg:whitespace-nowrap" style={{ color: '#0f1a14' }}>
                   {fmtDate(r.closed_from)} – {fmtDate(r.closed_to)}
                 </span>
-                <span className="inline-block rounded-btn text-[9px] max-lg:text-[11px] font-extrabold tracking-wide uppercase"
+                <span className="inline-block rounded-btn text-[11px] font-extrabold tracking-wide uppercase"
                   style={{
                     padding: '2px 6px',
                     background: now ? '#fee2e2' : past ? '#f3f4f6' : '#fef3c7',

@@ -1,4 +1,5 @@
-import { CHANNEL_LABELS, CHAR_LIMITS } from './messageHelpers'
+import { czk } from '../../lib/format'
+import { CHANNEL_LABELS, CHAR_LIMITS, SMS_PRICE } from './messageHelpers'
 
 export default function ManualSendPreview({ channel, finalText, smsInfo, subject }) {
   return (
@@ -15,9 +16,9 @@ export default function ManualSendPreview({ channel, finalText, smsInfo, subject
                 {finalText}
               </div>
               <div className="mt-2 space-y-0.5" style={{ fontSize: 11, color: '#1a2e22' }}>
-                <div>{smsInfo.chars} znaků · {smsInfo.isUcs2 ? 'UCS-2 (diakritika)' : 'GSM 7-bit'}</div>
-                <div>{smsInfo.segments} {smsInfo.segments === 1 ? 'segment' : smsInfo.segments < 5 ? 'segmenty' : 'segmentů'} ({smsInfo.perSegment} znaků/segment)</div>
-                <div>Odhadovaná cena: ~{(smsInfo.segments * 0.5).toFixed(1)} Kč</div>
+                <div>{smsInfo.chars} znaků · {smsInfo.isUcs2 ? 's diakritikou (kratší SMS)' : 'bez diakritiky'}</div>
+                <div>{smsInfo.segments} SMS (po {smsInfo.perSegment} znacích)</div>
+                <div>Odhadovaná cena: ~{czk(smsInfo.segments * SMS_PRICE)}</div>
               </div>
             </div>
           )}

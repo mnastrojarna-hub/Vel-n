@@ -5,6 +5,8 @@ import Button from '../components/ui/Button'
 import Badge from '../components/ui/Badge'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import VelinUserModal, { ROLE_LABELS, callAdminUsers } from './VelinUserModal'
+import { Loading, LoadError } from '../components/ui/States'
+import { dateTimeText } from '../lib/format'
 import { describeSections } from '../lib/velinSections'
 
 /**
@@ -17,7 +19,8 @@ import { describeSections } from '../lib/velinSections'
 export default function VelinUsers({ admin }) {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [error, setError] = useState(null)      // akce (deaktivace, odebrání)
+  const [loadErr, setLoadErr] = useState(null)  // seznam se nenačetl
   const [showAdd, setShowAdd] = useState(false)
   const [editUser, setEditUser] = useState(null)
   const [confirm, setConfirm] = useState(null) // { kind: 'remove'|'toggle', user }
@@ -33,8 +36,8 @@ export default function VelinUsers({ admin }) {
         .select('id, email, name, role, phone, active, permissions, last_login_at, created_at')
         .order('created_at', { ascending: true })
       if (e) throw e
-      setUsers(data || [])
-    } catch (e) { setError(e.message) } finally { setLoading(false) }
+      setUsers(data || []); setLoadErr(null)
+    } catch (e) { setLoadErr(e) } finally { setLoading(false) }
   }
 
   async function runConfirm() {
@@ -48,11 +51,10 @@ export default function VelinUsers({ admin }) {
       }
       setConfirm(null)
       await load()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setConfirm(null); setError(e.message) } finally { setBusy(false) }
   }
 
   const isSelf = (u) => u.id === admin?.id
-  const fmtDate = (d) => d ? new Date(d).toLocaleString('cs-CZ', { dateStyle: 'short', timeStyle: 'short' }) : '—'
 
   return (
     <div>
@@ -64,9 +66,7 @@ export default function VelinUsers({ admin }) {
         </span>
       </div>
       {error && <div className="mb-3 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {loadErr ? <LoadError error={loadErr} onRetry={load} what="uživatele" /> : loading ? <Loading /> : (
         // 7 sloupců → na telefonu i tabletu karty; akce přes celou šířku karty (desktop beze změny)
         <Table stack="tablet" className="mg-stack-2col">
           <thead>
@@ -84,7 +84,7 @@ export default function VelinUsers({ admin }) {
                   color={u.role === 'superadmin' ? '#1a8a18' : '#2563eb'}
                   bg={u.role === 'superadmin' ? '#dcfce7' : '#dbeafe'} /></TD>
                 <TD>{describeSections(u)}</TD>
-                <TD>{fmtDate(u.last_login_at)}</TD>
+                <TD>{dateTimeText(u.last_login_at)}</TD>
                 <TD><span className="text-sm font-bold" style={{ color: u.active ? '#1a8a18' : '#dc2626' }}>
                   {u.active ? 'Aktivní' : 'Neaktivní'}</span></TD>
                 <TD className="mg-stack-full">

@@ -2,6 +2,7 @@ import Card from '../components/ui/Card'
 import { MAPY_CZ_API_KEY, mapyLinkUrl, mapyNavigateUrl } from '../lib/mapyCz'
 import { TYPE_LABELS, TYPE_ICONS, SEVERITY_MAP, STATUS_COLORS } from './SOSConstants'
 import { esc, jsonForScript } from '../lib/htmlEscape'
+import { czk } from '../lib/format'
 
 const DECISION_LABELS = {
   replacement_moto: 'Chce náhradní motorku',
@@ -162,7 +163,7 @@ function IncidentCard({ incident: inc, selected, onSelect, onUpdateStatus, onAdd
                 {inc.replacement_data?.replacement_model && (
                   <div className="text-sm font-bold mt-1" style={{ color: '#1a2e22' }}>
                     {inc.replacement_data.replacement_model}
-                    {inc.replacement_data.payment_amount > 0 && ` · ${Number(inc.replacement_data.payment_amount).toLocaleString('cs-CZ')} Kč`}
+                    {inc.replacement_data.payment_amount > 0 && ` · ${czk(inc.replacement_data.payment_amount)}`}
                     {inc.replacement_data.payment_status === 'free' && ' · zdarma'}
                     {inc.replacement_data.payment_status === 'paid' && ' · zaplaceno'}
                     {inc.replacement_data.payment_status === 'pending' && ' · nezaplaceno'}
@@ -302,7 +303,7 @@ if (markers.length > 1) { map.fitBounds([[${minLat}, ${minLng}], [${maxLat}, ${m
     <Card>
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-sm font-extrabold uppercase tracking-widest" style={{ color: '#1a2e22' }}>
-          Mapa SOS incidentu
+          Mapa SOS incidentů
         </h3>
         <span className="text-sm font-bold px-2 py-0.5 rounded-btn" style={{ background: '#dbeafe', color: '#2563eb' }}>
           {withGps.length} s GPS

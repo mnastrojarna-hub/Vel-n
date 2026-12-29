@@ -1,8 +1,12 @@
 import { useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import Card from '../components/ui/Card'
-import ConfirmDialog from '../components/ui/ConfirmDialog'
-import { SmallBtn, Spinner, EmptyState } from './BranchHelpers'
+import { Loading, Empty, LoadError } from '../components/ui/States'
+import { ask, tell } from '../lib/ask'
+import { staffErr } from '../lib/staffError'
+import { plural } from '../lib/format'
+import { once } from './sos/once'
+import { SmallBtn } from './BranchHelpers'
 import { catLabel, POI_COUNTRIES, poiPhoto } from '../lib/poiCategories'
 
 // Hledání a slučování DUPLICITNÍCH míst v katalogu (points_of_interest).
@@ -33,7 +37,6 @@ export default function TrasyPoiDuplicates() {
   const [pairs, setPairs] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
-  const [merging, setMerging] = useState(null)   // { keep, drop }
   const [done, setDone] = useState(() => new Set())
 
   const load = useCallback(async () => {
@@ -47,12 +50,12 @@ export default function TrasyPoiDuplicates() {
       setPairs(Array.isArray(data) ? data : [])
       setDone(new Set())
     } catch (e) {
-      setError(`Hledání duplicit selhalo: ${e.message}`)
-      setPairs([])
+      setError(e)
     } finally { setLoading(false) }
   }, [radius, country, showAll])
 
-  async function merge(keep, drop) {
+  const merge = (keep, drop) => once('mista-sloucit', async () => {
+    if (!(await ask(`Zůstane „${keep.name}“. Bod „${drop.name}“ se skryje a jeho fotka, popis, překlady i hodnocení přejdou na ponechaný bod.`, { title: 'Sloučit místa?' }))) return
     try {
       const { error: err } = await supabase.rpc('admin_poi_merge', { p_keep: keep.id, p_drop: drop.id })
       if (err) throw err
@@ -64,20 +67,19 @@ export default function TrasyPoiDuplicates() {
         })
       } catch {}
       setDone(s => new Set(s).add(drop.id))
-      setMerging(null)
       // Seznam je jen snímek — po sloučení se načte znovu, aby z něj zmizely
       // dvojice, kterých se právě skrytý bod týká (jinak by šlo „sloučit"
       // podruhé do bodu, který už není aktivní).
       load()
-    } catch (e) { setError(`Sloučení selhalo: ${e.message}`); setMerging(null) }
-  }
+    } catch (e) { await tell('Místa se nepodařilo sloučit. ' + staffErr(e), { danger: true }) }
+  })
 
   const sel = { padding: '7px 10px', borderRadius: 8, border: '1px solid #d6ddd8', fontSize: 13, background: '#fff' }
 
   return (
     <Card className="mt-6 max-sm:!px-3">
       <div className="flex flex-wrap items-center gap-3 mb-4 max-lg:[&>button]:min-h-[36px]">
-        <h2 className="font-bold" style={{ fontSize: 16 }}>♊ Duplicitní místa</h2>
+        <h2 className="font-bold" style={{ fontSize: 16 }}>Duplicitní místa</h2>
         <div className="flex-1" />
         <select style={sel} value={country} onChange={e => setCountry(e.target.value)}>
           <option value="CZ">CZ</option>
@@ -104,15 +106,14 @@ export default function TrasyPoiDuplicates() {
         hodnocení a značky „navštíveno" a poražený se skryje — nemaže se.
       </p>
 
-      {error && <div className="p-3 mb-3 rounded-card text-sm" style={{ background: '#fee2e2', color: '#dc2626' }}>{error}</div>}
-
-      {loading ? <Spinner />
-        : pairs === null ? <EmptyState text={'Zvol zemi a vzdálenost a klikni na „Najít duplicity".'} />
-        : pairs.length === 0 ? <EmptyState text="Žádné duplicity v daném okruhu." />
+      {error ? <LoadError error={error} onRetry={load} what="duplicitní místa" />
+        : loading ? <Loading label="Hledám…" />
+        : pairs === null ? <Empty>Zvolte zemi a vzdálenost a klikněte na „Najít duplicity“.</Empty>
+        : pairs.length === 0 ? <Empty>Žádné duplicity v daném okruhu.</Empty>
         : (
           <div className="flex flex-col gap-2">
             <div className="text-sm font-semibold" style={{ color: '#374151' }}>
-              Nalezeno {pairs.length} dvojic{pairs.length >= 300 ? ' (zobrazeno prvních 300)' : ''}
+              Nalezeno {plural(pairs.length, 'dvojice', 'dvojice', 'dvojic')}{pairs.length >= 300 ? ' (zobrazeno prvních 300)' : ''}
             </div>
             {pairs.map((p, i) => {
               const gone = done.has(p.a?.id) || done.has(p.b?.id)
@@ -139,7 +140,7 @@ export default function TrasyPoiDuplicates() {
                             <div className="text-xs" style={{ color: '#9ca3af' }}>{me.source || '—'}</div>
                             {!gone && (
                               <SmallBtn color="#1a8a18" disabled={loading}
-                                onClick={() => setMerging({ keep: me, drop: other })}>
+                                onClick={() => merge(me, other)}>
                                 Nechat tenhle
                               </SmallBtn>
                             )}
@@ -153,15 +154,6 @@ export default function TrasyPoiDuplicates() {
             })}
           </div>
         )}
-
-      {merging && (
-        <ConfirmDialog
-          open title="Sloučit místa?"
-          message={`Zůstane „${merging.keep.name}". Bod „${merging.drop.name}" se skryje a jeho fotka, popis, překlady i hodnocení přejdou na ponechaný bod.`}
-          onConfirm={() => merge(merging.keep, merging.drop)}
-          onCancel={() => setMerging(null)}
-        />
-      )}
     </Card>
   )
 }

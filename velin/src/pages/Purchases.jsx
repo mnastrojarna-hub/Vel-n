@@ -1,39 +1,30 @@
-import { useState, useEffect } from 'react'
+import { useEffect } from 'react'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { debugLog } from '../lib/debugLog'
-import SuppliersTab from './purchases/SuppliersTab'
-import OrdersTab from './purchases/OrdersTab'
+import Tabs, { useTabParam } from '../components/ui/Tabs'
 import ShopOrdersTab from './purchases/ShopOrdersTab'
 import ProductsTab from './purchases/ProductsTab'
 
-const TABS = ['Objednávky', 'Produkty', 'Nákupy', 'Dodavatelé']
+const TABS = [{ key: 'objednavky', label: 'Objednávky zákazníků' }, { key: 'produkty', label: 'Produkty' }]
+// Nákupy od dodavatelů a dodavatelé jsou ve Skladu a výbavě → staré odkazy tam přesměrují
+const MOVED = { nakupy: 'orders', dodavatele: 'suppliers' }
 
+// E-shop: objednávky zákazníků a produkty
 export default function Purchases() {
-  const [tab, setTab] = useState('Objednávky')
-
+  const [params] = useSearchParams()
+  const [tab, setTab] = useTabParam(TABS.map(t => t.key), { page: 'Purchases' })
   useEffect(() => { debugLog('page.mount', 'Purchases') }, [])
+
+  const moved = MOVED[params.get('tab')]
+  if (moved) return <Navigate to={`/logistika?tab=${moved}`} replace />
 
   return (
     <div>
-      {/* flex-wrap: na telefonu se záložky zalomí na 2 řádky (všechny vidět); na PC se vejdou do 1 řádku */}
-      <div className="flex flex-wrap gap-2 mb-5">
-        {TABS.map(t => (
-          <button key={t} onClick={() => { debugLog('tab.switch', 'Purchases', { tab: t }); setTab(t) }}
-            className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer whitespace-nowrap max-lg:min-h-[40px]"
-            style={{
-              padding: '8px 18px',
-              background: tab === t ? '#74FB71' : '#f1faf7',
-              color: tab === t ? '#1a2e22' : '#1a2e22',
-              border: 'none',
-              boxShadow: tab === t ? '0 4px 16px rgba(116,251,113,.35)' : 'none',
-            }}>
-            {t}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-start justify-between gap-x-4">
+        <Tabs tabs={TABS} active={tab} onChange={setTab} />
+        <Link to="/logistika?tab=orders" className="text-sm font-semibold mb-5 max-lg:min-h-[36px] inline-flex items-center" style={{ color: '#1a8a18' }}>Nákupy od dodavatelů → Sklad a výbava</Link>
       </div>
-      {tab === 'Objednávky' && <ShopOrdersTab />}
-      {tab === 'Produkty' && <ProductsTab />}
-      {tab === 'Nákupy' && <OrdersTab />}
-      {tab === 'Dodavatelé' && <SuppliersTab />}
+      {tab === 'produkty' ? <ProductsTab /> : <ShopOrdersTab />}
     </div>
   )
 }
