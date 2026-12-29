@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugLog, debugError } from '../../lib/debugLog'
+import { fetchAllRows } from '../../lib/branchFleet'
+import { staffErr } from '../../lib/staffError'
 import { createInvoice, calculateTotals, renderAndStoreInvoicePdf, generateInvoiceNumber } from '../../lib/invoiceUtils'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
@@ -78,7 +80,7 @@ export default function InvoiceCreateModal({ onClose, onSaved, prefillBooking })
   const [deductibles, setDeductibles] = useState([])
 
   useEffect(() => {
-    supabase.from('profiles').select('id, full_name, email').order('full_name').then(({ data }) => setCustomers(data || []))
+    fetchAllRows(() => supabase.from('profiles').select('id, full_name, email').order('full_name').order('id')).then(setCustomers, e => setErr(`Zákazníky se nepodařilo načíst. ${staffErr(e, 'Okno zavřete a otevřete znovu.')}`))
     supabase.from('bookings').select('id, start_date, end_date, total_price, profiles(full_name, email), motorcycles!moto_id(model), sos_incident_id')
       .order('start_date', { ascending: false }).limit(100).then(({ data }) => setBookings(data || []))
     supabase.from('inventory').select('id, name, sku, category, stock, unit_price').order('name').then(({ data }) => setInventory(data || []))
@@ -222,6 +224,7 @@ export default function InvoiceCreateModal({ onClose, onSaved, prefillBooking })
       // (Dokumenty → Emailové šablony) dle typu dokladu (invoice_advance pro ZF,
       // invoice_final pro KF/FV, invoice_payment_receipt pro DP …) a správné
       // pojmenování typu (zálohová faktura = zálohová faktura), ne natvrdo psaný text.
+      let mailFailed = false
       if (form.send_email && invoice) {
         const customer = customers.find(c => c.id === form.customer_id)
         if (customer?.email) {
@@ -230,6 +233,7 @@ export default function InvoiceCreateModal({ onClose, onSaved, prefillBooking })
               body: { invoice_id: invoice.id, customer_email: customer.email, customer_name: customer.full_name, invoice_number: invoice.number },
             })
             if (efErr || (efData && efData.success === false)) {
+              mailFailed = true
               debugError('InvoiceCreateModal', 'send_email', efErr || new Error(efData?.error || 'send-invoice-email vrátil success=false'), { invoice_id: invoice.id })
               // POZOR: sloupec recipient_id v živé sent_emails NEEXISTUJE — nesmí
               // se posílat, jinak celý fallback insert tiše spadne.
@@ -240,13 +244,13 @@ export default function InvoiceCreateModal({ onClose, onSaved, prefillBooking })
                 status: 'queued',
               })
             }
-          } catch {}
+          } catch { mailFailed = true }
         }
       }
-      onSaved(invoice)
+      onSaved(invoice, { mailFailed })
     } catch (e) {
       debugError('InvoiceCreateModal', 'create_failed', e, { type: form.type, issue_date: form.issue_date })
-      setErr(e.message)
+      setErr(`Doklad se nepodařilo vystavit. ${staffErr(e, 'Zkuste to znovu.')}`)
     } finally { setSaving(false) }
   }
 
