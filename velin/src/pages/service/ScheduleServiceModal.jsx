@@ -69,7 +69,8 @@ function SingleServiceForm({ motos, onBack, onDone }) {
       const serviceStart = serviceDateFrom || today
       const isFuture = serviceStart > today
       if (!isFuture) await supabase.from('motorcycles').update({ status: 'maintenance' }).eq('id', motoId)
-      const { data: newLog } = await supabase.from('maintenance_log').insert({ moto_id: motoId, description: fullDescription || 'Plánovaný servis', service_type: 'extraordinary', service_date: serviceStart, scheduled_date: serviceDateTo || null, status: isFuture ? 'pending' : 'in_service', is_urgent: isUrgent, items: labelsToItems(selectedLabels) })   // km doplní DB (km_auto).select('id').single()
+      const { data: newLog, error: logErr } = await supabase.from('maintenance_log').insert({ moto_id: motoId, description: fullDescription || 'Plánovaný servis', service_type: 'extraordinary', service_date: serviceStart, scheduled_date: serviceDateTo || null, status: isFuture ? 'pending' : 'in_service', is_urgent: isUrgent, items: labelsToItems(selectedLabels) }).select('id').single()   // km doplní DB (km_auto)
+      if (logErr) throw logErr
       await supabase.from('service_orders').insert({ moto_id: motoId, type: fullDescription || 'Mimořádný servis', notes: selectedLabels.join(', '), status: isFuture ? 'pending' : 'in_service', maintenance_log_id: newLog?.id })
       setBusy(false); onDone?.()
     } catch (e) { setError(e.message); setBusy(false) }

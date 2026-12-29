@@ -1,6 +1,7 @@
 // Read tools: Analýza+ — návštěvnost webu, funnely, AI konverzace, aplikace, km, servisní plán, loyalty, trasy
 import type { SB } from './tools-constants.ts'
 import { PAID_BOOKING_STATUSES } from './tools-constants.ts'
+import { serviceDueKm } from './service-due.ts'
 import { selectGearSafe } from '../_shared/agent-knowledge/gear-booking.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -132,12 +133,12 @@ export async function execReadAnalyticsPlus(name: string, input: R, sb: SB, sbUs
       return { per_motorcycle: motoR.data || [], top_customers_by_km: topCust, note: 'km z předávacích protokolů (mileage_start segmenty), jen uzavřené segmenty' }
     }
 
-    // Servisní plán per motorka × typ servisu (olej/pneu/komplet)
+    // Servisní plán per motorka × úkon, jen podle km
     case 'get_service_plan': {
-      const { data, error } = await rpc.rpc('analytics_service_plan', { p_default_daily_km: (input.default_daily_km as number) || 50 })
-      if (error) return { error: `analytics_service_plan: ${error.message}` }
-      const rows = data || []
-      return { due_soon: rows.filter((r: R) => r.due_soon && !r.overdue), overdue: rows.filter((r: R) => r.overdue), all_count: rows.length, all: rows }
+      const { rows, error } = await serviceDueKm(rpc)
+      if (error) return { error }
+      const by = (s: string) => rows.filter((r: R) => r.state === s)
+      return { overdue: by('overdue'), due_within_1000_km: by('due_soon'), missing_km: by('unknown'), all_count: rows.length, all: rows }
     }
 
     // Věrnostní program — úrovně, měsíční výherci, využití app slev

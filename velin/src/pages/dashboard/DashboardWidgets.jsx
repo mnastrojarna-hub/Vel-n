@@ -175,7 +175,7 @@ export function ServiceCard({ logs, inServiceCount, nav }) {
 
 export function StkCard({ stkExpiring, nav }) {
   return (
-    <WidgetCard icon="🏛️" title="Blížící se STK" onOpen={() => nav('/servis')}>
+    <WidgetCard icon="🏛️" title="Blížící se STK" onOpen={() => nav('/servis?tab=stk')}>
       {stkExpiring.length > 0 ? stkExpiring.slice(0, 4).map(m => {
         const days = Math.ceil((new Date(m.stk_valid_until) - new Date()) / 86400000)
         return (

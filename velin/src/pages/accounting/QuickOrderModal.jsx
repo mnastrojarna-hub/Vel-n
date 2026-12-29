@@ -38,7 +38,7 @@ export default function QuickOrderModal({ onClose, onSaved }) {
       const orderPayload = { supplier_id: form.supplier_id, notes: form.notes, status: 'draft', total_amount: total }
       const { data: order, error: oErr } = await supabase.from('purchase_orders').insert(orderPayload).select().single()
       if (oErr) throw oErr
-      const orderItems = items.filter(it => it.item_id).map(it => ({ order_id: order.id, item_id: it.item_id, quantity: Number(it.quantity), unit_price: Number(it.unit_price) }))
+      const orderItems = items.filter(it => it.item_id).map(it => ({ order_id: order.id, inventory_id: it.item_id, quantity: Number(it.quantity), unit_price: Number(it.unit_price) }))
       if (orderItems.length > 0) { const { error: iErr } = await supabase.from('purchase_order_items').insert(orderItems); if (iErr) throw iErr }
       if (sendEmail) {
         const email = form.email_override || selectedSupplier?.contact_email

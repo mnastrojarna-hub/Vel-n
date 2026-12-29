@@ -1,41 +1,23 @@
 import { supabase } from './supabase'
 import { TASK_BY_ID } from '../components/fleet/serviceCatalog'
-import { todayIso, tomorrowIso, audit, confirmServiceStart } from './serviceBook'
+import { todayIso, tomorrowIso, audit, confirmServiceStart, withBigServiceChecks } from './serviceBook'
 
 // Sdružování servisních úkonů (zadání majitele: „servisy sdružovat, dělat najednou, ne po drobkách“).
-// Z hlídání intervalů (get_service_due) sestaví doporučený SPOLEČNÝ servis: vše po termínu + blížící se
-// + úkony, které dozrají krátce po nich (okno km / dní), s navrženým termínem a km.
-export const BUNDLE_KM_WINDOW = 2000      // úkony dozrávající do 2 000 km od nejbližšího se vezmou s sebou
-export const BUNDLE_DAYS_WINDOW = 60      // … nebo do 60 dní
+// Společný servis = vše po termínu + vše, co je potřeba do 1 000 km (stav z get_service_due, jen podle km).
+// Je-li mezi úkony velký servis, přidají se body kontroly bez km intervalu (withBigServiceChecks).
 
-const cmpNum = (a, b) => (a ?? Infinity) - (b ?? Infinity)
-
-/**
- * rows = řádky get_service_due jedné motorky. Vrací null, nebo
- * { items: [rows], date (ISO navržený termín), km (navržený stav), reason, extra: [rows „vezmi s sebou“] }
- */
-export function computeBundle(rows, { kmWindow = BUNDLE_KM_WINDOW, daysWindow = BUNDLE_DAYS_WINDOW } = {}) {
-  const open = (rows || []).filter(r => !r.open_log_id && r.state !== 'unknown')
-  const urgent = open.filter(r => r.state === 'overdue' || r.state === 'due_soon')
-  if (urgent.length === 0) return null
-  const anchor = [...urgent].sort((a, b) => cmpNum(a.km_remaining, b.km_remaining) || cmpNum(a.days_remaining, b.days_remaining))[0]
-  const aKm = anchor.km_remaining ?? null, aDays = anchor.days_remaining ?? null
-  const extra = open.filter(r => r.state === 'ok' && (
-    (r.km_remaining !== null && r.km_remaining !== undefined && r.km_remaining <= Math.max(aKm ?? 0, 0) + kmWindow) ||
-    (r.days_remaining !== null && r.days_remaining !== undefined && r.days_remaining <= Math.max(aDays ?? 0, 0) + daysWindow)))
-  const items = [...urgent, ...extra]
-  const overdue = urgent.some(r => r.state === 'overdue')
-  const dates = urgent.map(r => r.est_date || r.next_date).filter(Boolean).sort()
-  const date = overdue ? todayIso() : (dates[0] || todayIso())
-  const cur = anchor.current_km ?? 0
-  const km = overdue ? cur : Math.max(cur, Math.min(...urgent.map(r => r.next_km ?? Infinity).filter(Number.isFinite), cur + Math.max(aKm ?? 0, 0)))
-  const t = tomorrowIso()
-  return { items, extra, date: date < t ? t : date, km: Number.isFinite(km) ? km : cur, overdue, anchor }
+/** rows = řádky get_service_due jedné motorky → null, nebo { items: [rows], overdue, km (stav tachometru, při kterém servis udělat) } */
+export function computeBundle(rows) {
+  const items = (rows || []).filter(r => !r.open_log_id && (r.state === 'overdue' || r.state === 'due_soon'))
+    .sort((a, b) => a.km_remaining - b.km_remaining)
+  if (items.length === 0) return null
+  const cur = items[0].current_km ?? 0
+  return { items, overdue: items[0].state === 'overdue', km: Math.max(cur, items[0].next_km ?? cur) }
 }
 
 /** Založí JEDEN plánovaný servisní záznam se všemi úkony sdruženého servisu. Vrací null, když obsluha zruší. */
 export async function planServiceBundle(motoId, rows, { date, note } = {}) {
-  const items = rows.map(r => ({ label: TASK_BY_ID[r.task_key]?.label || r.label, done: false, note: '', key: r.task_key || undefined }))
+  const items = await withBigServiceChecks(motoId, rows.map(r => ({ label: TASK_BY_ID[r.task_key]?.label || r.label, done: false, note: '', key: r.task_key || undefined })))
   const service_date = date || tomorrowIso()
   if (!(await confirmServiceStart(motoId, service_date, 'Společný servis'))) return null
   const future = service_date > todayIso()

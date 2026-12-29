@@ -9,7 +9,12 @@ chování — jen bezpečnější z možností. **Tučně** = potřebuji před d
 - **4 — průchod běžícím Velínem**: nebude. Místo něj seznam k ověření majitelem — `KONTROLA_NAZIVO.md`.
 - **5 — tržby**: závazný zdroj jsou doklady (faktury − dobropisy), v celém Velínu.
 - **13 — schovat**: Zaměstnanci, Státní správa, AI Ředitel a zvonek AI, žluté bloky. Provedeno jen to, co
-  hlubší kontrola dovolila — viz `OPRAVENO.md` §5; zbývá rozhodnout 13a a 13b níže.
+  hlubší kontrola dovolila — viz `OPRAVENO.md` §5; zbývá rozhodnout 13b níže.
+- **9 — zápisy při otevření stránky**: ano, přesunout na server („Jo, tak dej zápis přes server.“).
+- **12 — co smí zaměstnanec**: stačí skrývání sekcí v menu, omezení rolí v databázi se nedělá.
+- **13a — AI Ředitel**: nastavení tří agentů do AI Copilota (záložka „Agenti“), AI Ředitel pryč z menu.
+- **Ostatní otázky**: majitel s plánem souhlasí „ve podstatě se vším“ → platí uvedená doporučení. Výjimka:
+  14 (datová schránka) se nezapíná a každá změna databáze jde vždy nejdřív jako text ke schválení.
 
 ## Servis (etapa 1)
 

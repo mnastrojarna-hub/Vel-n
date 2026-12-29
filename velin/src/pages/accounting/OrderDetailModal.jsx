@@ -5,7 +5,7 @@ import Button from '../../components/ui/Button'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import { ROWS_WHITE } from './FinanceBStack'
 
-const STATUS_LABELS = { draft: 'Koncept', sent: 'Odesláno', received: 'Přijato', cancelled: 'Zrušeno' }
+const STATUS_LABELS = { draft: 'Koncept', pending_approval: 'Ke schválení', approved: 'Schváleno', ordered: 'Odesláno', received: 'Přijato', cancelled: 'Zrušeno' }
 
 export default function OrderDetailModal({ order, onClose, onUpdated, onSendEmail }) {
   const [items, setItems] = useState([])
@@ -19,9 +19,9 @@ export default function OrderDetailModal({ order, onClose, onUpdated, onSendEmai
   async function markReceived() {
     await supabase.from('purchase_orders').update({ status: 'received' }).eq('id', order.id)
     for (const item of items) {
-      if (item.item_id && item.quantity) {
-        const { data: inv } = await supabase.from('inventory').select('stock').eq('id', item.item_id).single()
-        if (inv) await supabase.from('inventory').update({ stock: (inv.stock || 0) + item.quantity }).eq('id', item.item_id)
+      if (item.inventory_id && item.quantity) {
+        const { data: inv } = await supabase.from('inventory').select('stock').eq('id', item.inventory_id).single()
+        if (inv) await supabase.from('inventory').update({ stock: (inv.stock || 0) + item.quantity }).eq('id', item.inventory_id)
       }
     }
     onUpdated()

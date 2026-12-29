@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { fetchServiceDueCount } from '../lib/serviceDue'
 import { VELIN_SECTIONS, sectionForPath } from '../lib/velinSections'
 import { subscribeRatingAlerts } from '../lib/ratingAlerts'
 import { subscribeOpenRefunds, urgentBookingCount, anyOverdue, urgentSubscriptionRefundCount, anySubscriptionRefundOverdue } from '../pages/booking/refundBadgeStore'
@@ -63,7 +64,7 @@ export default function Topbar() {
         supabase.from('inventory').select('id, stock, min_stock'),
         supabase.from('motorcycles').select('id, stk_valid_until, license_required'),
         supabase.from('kiosk_alerts').select('id', { count: 'exact', head: true }).is('acknowledged_at', null),
-        supabase.rpc('get_service_due_count'),
+        fetchServiceDueCount().catch(() => null),
       ])
       // „Nízké zásoby" jen když je nastavené smysluplné minimum (> 0). Položka
       // s minimem 0 (např. nevedená velikost) se nikdy nehlásí jako nízká.
@@ -71,7 +72,7 @@ export default function Topbar() {
       const in30days = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
       // bez motorek, které STK nemají (dětské / bez ŘP) — stejně jako záložka Servis → STK
       const stkSoon = (stkRes.data || []).filter(m => m.license_required !== 'N' && m.stk_valid_until && m.stk_valid_until <= in30days).length
-      setNotifs({ messages: msgRes.count || 0, sos: sosRes.count || 0, lowStock, stkSoon, kiosk: kioskRes.count || 0, service: svcRes.data?.motos_overdue || 0 })
+      setNotifs({ messages: msgRes.count || 0, sos: sosRes.count || 0, lowStock, stkSoon, kiosk: kioskRes.count || 0, service: svcRes?.motos_overdue || 0 })
     } catch {
       setNotifs({ messages: 0, sos: 0, lowStock: 0, stkSoon: 0, kiosk: 0, service: 0 })
     }
@@ -89,7 +90,7 @@ export default function Topbar() {
     lowRatings > 0 && { icon: '⭐', text: `${lowRatings}× nízké hodnocení jízdy (1–3 ★) k vyřízení`, path: '/zpravy?channel=ratings', color: '#dc2626' },
     notifs.lowStock > 0 && { icon: '📦', text: `${notifs.lowStock} pod minimem`, path: '/logistika?tab=stock', color: '#b45309' },
     notifs.stkSoon > 0 && { icon: '🔧', text: `${notifs.stkSoon} STK brzy vyprší`, path: '/servis?tab=stk', color: '#b45309' },
-    notifs.service > 0 && { icon: '🛠', text: `${notifs.service} motorek má servis po termínu`, path: '/servis?tab=planovane', color: '#dc2626' },
+    notifs.service > 0 && { icon: '🛠', text: `${notifs.service} motorek má servis po termínu`, path: '/servis', color: '#dc2626' },
   ].filter(Boolean)
 
   return (

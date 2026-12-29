@@ -252,7 +252,7 @@ export default function FleetDetail() {
       </div>
       )}
 
-      {tab === 'Info' && <InfoTab moto={moto} set={set} error={error} saving={saving} onSave={handleSave} onDeactivate={handleDeactivate} onDelete={() => setConfirm({ type: 'delete' })} onMotoReload={loadMoto} />}
+      {tab === 'Info' && <InfoTab moto={moto} set={set} error={error} saving={saving} onSave={handleSave} onDeactivate={handleDeactivate} onDelete={() => setConfirm({ type: 'delete' })} onOpenService={() => setTab('Servis')} onMotoReload={loadMoto} />}
       {tab === 'Rezervace' && <BookingsCalendar motoId={id} onSwitchTab={setTab} />}
       {tab === 'Ceník' && <PricingTab motoId={id} />}
       {tab === 'Servis' && <ServiceTab motoId={id} motoMileage={moto.mileage} purchaseMileage={moto.purchase_mileage} trackingUnit={moto.tracking_unit || 'km'} logAudit={logAudit} />}

@@ -1,6 +1,7 @@
 // Read tools 9-18: Finance, Invoices, Shop, Vouchers, Service, Messages, Stats, Inventory, Branch Detail
 import type { SB } from './tools-constants.ts'
 import { PAID_BOOKING_STATUSES } from './tools-constants.ts'
+import { serviceDueKm } from './service-due.ts'
 
 // deno-lint-ignore no-explicit-any
 type R = Record<string, any>
@@ -61,13 +62,15 @@ export async function execReadFinance(name: string, input: R, sb: SB): Promise<u
     }
 
     case 'get_service_status': {
-      const daysAhead = (input.days_ahead as number) || 30
-      const futureDate = new Date(now.getTime() + daysAhead * 86400000).toISOString().slice(0, 10)
-      const [upR, ordR] = await Promise.all([
-        sb.from('motorcycles').select('id, model, brand, spz, mileage, next_service_date, last_service_date').not('next_service_date', 'is', null).lte('next_service_date', futureDate).order('next_service_date', { ascending: true }),
+      const [due, ordR] = await Promise.all([
+        serviceDueKm(sb),
         sb.from('service_orders').select('id, moto_id, status, created_at').in('status', ['pending', 'in_service']),
       ])
-      return { upcoming_services: upR.data || [], active_orders: ordR.data || [] }
+      if (due.error) return { error: due.error }
+      return {
+        overdue: due.rows.filter((r: R) => r.state === 'overdue' && !r.planned), due_within_1000_km: due.rows.filter((r: R) => r.state === 'due_soon' && !r.planned),
+        already_planned: due.rows.filter((r: R) => r.planned && r.state !== 'ok'), active_orders: ordR.data || [],
+      }
     }
 
     case 'get_messages_overview': {

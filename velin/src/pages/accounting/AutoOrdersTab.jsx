@@ -14,7 +14,7 @@ import OrderDetailModal from './OrderDetailModal'
 import { TAB2, TAB2_GRID, TOUCH_BTNS, CB_ROW } from './FinanceBStack'
 
 const PER_PAGE = 25
-const STATUS_LABELS = { draft: 'Koncept', sent: 'Odesláno', received: 'Přijato', cancelled: 'Zrušeno' }
+const STATUS_LABELS = { draft: 'Koncept', pending_approval: 'Ke schválení', approved: 'Schváleno', ordered: 'Odesláno', received: 'Přijato', cancelled: 'Zrušeno' }
 const TRIGGER_LABELS = { stock_low: 'Nizky sklad', interval: 'Pravidelny interval', manual: 'Jednorazova' }
 const TRIGGER_COLORS = { stock_low: '#dc2626', interval: '#2563eb', manual: '#b45309' }
 const TRIGGER_BGS = { stock_low: '#fee2e2', interval: '#dbeafe', manual: '#fef3c7' }
@@ -79,7 +79,8 @@ export default function AutoOrdersTab() {
       const orderPayload = { supplier_id: rule.supplier_id, notes: rule.notes || `Auto-objednavka: ${inv?.name || 'položka'}`, status: 'draft', total_amount: qty * (inv?.unit_price || 0) }
       const { data: order, error: oErr } = await supabase.from('purchase_orders').insert(orderPayload).select().single()
       if (oErr) throw oErr
-      await supabase.from('purchase_order_items').insert({ order_id: order.id, item_id: rule.inventory_item_id, quantity: qty, unit_price: inv?.unit_price || 0 })
+      const { error: iErr } = await supabase.from('purchase_order_items').insert({ order_id: order.id, inventory_id: rule.inventory_item_id, quantity: qty, unit_price: inv?.unit_price || 0 })
+      if (iErr) throw iErr
       const result = await supabase.functions.invoke('send-order-email', { body: { supplier_email: sup.contact_email, supplier_name: sup.name, items: [{ name: inv?.name || '', sku: inv?.sku || '', quantity: qty, unit_price: inv?.unit_price || 0 }], notes: orderPayload.notes, order_id: order.id } })
       if (result?.error) throw result.error
       await supabase.from('auto_order_rules').update({ last_triggered_at: new Date().toISOString() }).eq('id', rule.id)
@@ -115,7 +116,7 @@ export default function AutoOrdersTab() {
           {loading ? <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div> : (
             <>
               <BulkActionsBar count={selOrderIds.size} onClear={() => setSelOrderIds(new Set())} actions={[
-                { label: 'Označit odeslané', icon: '📤', onClick: async () => { await bulkUpdate('purchase_orders', [...selOrderIds], { status: 'sent', sent_at: new Date().toISOString() }, 'auto_orders_bulk_sent'); setSelOrderIds(new Set()); load() } },
+                { label: 'Označit odeslané', icon: '📤', onClick: async () => { await bulkUpdate('purchase_orders', [...selOrderIds], { status: 'ordered', sent_at: new Date().toISOString() }, 'auto_orders_bulk_sent'); setSelOrderIds(new Set()); load() } },
                 { label: 'Označit přijaté', icon: '✓', onClick: async () => { await bulkUpdate('purchase_orders', [...selOrderIds], { status: 'received' }, 'auto_orders_bulk_received'); setSelOrderIds(new Set()); load() } },
                 { label: 'Zrušit', icon: '✗', onClick: async () => { await bulkUpdate('purchase_orders', [...selOrderIds], { status: 'cancelled' }, 'auto_orders_bulk_cancelled'); setSelOrderIds(new Set()); load() }, confirm: 'Zrušit {count} objednávek?' },
                 { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('auto-orders', [
@@ -141,9 +142,9 @@ export default function AutoOrdersTab() {
                       <TD>{o.created_at ? new Date(o.created_at).toLocaleDateString('cs-CZ') : '\u2014'}</TD>
                       <TD bold>{fmt(o.total_amount)}</TD>
                       <TD>
-                        <span className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase" style={{ padding: '4px 10px', background: o.status === 'received' ? '#dcfce7' : o.status === 'sent' ? '#dbeafe' : o.status === 'cancelled' ? '#fee2e2' : '#fef3c7', color: o.status === 'received' ? '#1a8a18' : o.status === 'sent' ? '#2563eb' : o.status === 'cancelled' ? '#dc2626' : '#b45309' }}>{STATUS_LABELS[o.status] || o.status}</span>
+                        <span className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase" style={{ padding: '4px 10px', background: o.status === 'received' ? '#dcfce7' : o.status === 'ordered' ? '#dbeafe' : o.status === 'cancelled' ? '#fee2e2' : '#fef3c7', color: o.status === 'received' ? '#1a8a18' : o.status === 'ordered' ? '#2563eb' : o.status === 'cancelled' ? '#dc2626' : '#b45309' }}>{STATUS_LABELS[o.status] || o.status}</span>
                       </TD>
-                      <TD label="" className="mg-stack-full">{(o.status === 'draft' || o.status === 'sent') && <button onClick={() => sendOrderEmail(o)} className="rounded-btn text-sm font-bold cursor-pointer" style={{ padding: '4px 10px', background: '#dbeafe', color: '#2563eb', border: 'none' }}>{o.status === 'draft' ? 'Odeslat email' : 'Preposlat'}</button>}</TD>
+                      <TD label="" className="mg-stack-full">{(o.status === 'draft' || o.status === 'ordered') && <button onClick={() => sendOrderEmail(o)} className="rounded-btn text-sm font-bold cursor-pointer" style={{ padding: '4px 10px', background: '#dbeafe', color: '#2563eb', border: 'none' }}>{o.status === 'draft' ? 'Odeslat email' : 'Preposlat'}</button>}</TD>
                     </tr>
                   ))}
                   {orders.length === 0 && <TRow><TD colSpan={8} label="" className="mg-stack-full">Žádné objednavky</TD></TRow>}

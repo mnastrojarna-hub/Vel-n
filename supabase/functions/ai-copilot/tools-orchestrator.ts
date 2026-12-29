@@ -1,6 +1,7 @@
 // Orchestrator + enhanced tester tools
 import type { SB } from './tools-constants.ts'
 import { diffDays } from './tools-constants.ts'
+import { serviceDueKm } from './service-due.ts'
 
 // deno-lint-ignore no-explicit-any
 type R = Record<string, any>
@@ -12,15 +13,16 @@ export async function execOrchestrator(name: string, input: R, sb: SB): Promise<
   switch (name) {
     // === ORCHESTRATOR: Daily Briefing ===
     case 'generate_daily_briefing': {
-      const [bookingsR, activeR, sosR, invR, svcR, msgR, statsR, motosR] = await Promise.all([
+      const [bookingsR, activeR, sosR, invR, svcR, msgR, statsR, motosR, dueR] = await Promise.all([
         sb.from('bookings').select('id, status, payment_status, total_price, created_at, is_test').eq('is_test', false).gte('created_at', today + 'T00:00:00'),
         sb.from('bookings').select('id, status, payment_status').in('status', ['active', 'reserved', 'pending']),
         sb.from('sos_incidents').select('id, status, severity, created_at').in('status', ['reported', 'acknowledged', 'in_progress']),
         sb.from('invoices').select('id, total, status, due_date, type').in('type', ['advance', 'proforma', 'shop_proforma']).not('status', 'in', '(cancelled,refunded,paid)'),
-        sb.from('motorcycles').select('id, model, next_service_date, status, stk_valid_until').eq('status', 'active'),
+        sb.from('motorcycles').select('id, model, status, stk_valid_until').eq('status', 'active'),
         sb.from('message_threads').select('id, status').eq('status', 'open'),
         sb.from('daily_stats').select('*').gte('date', new Date(now.getTime() - 7 * 86400000).toISOString().slice(0, 10)).order('date', { ascending: false }),
         sb.from('motorcycles').select('id, status'),
+        serviceDueKm(sb),
       ])
       const todayBookings = bookingsR.data || []
       const PAID = ['paid', 'partial_refund', 'refund_pending', 'refunded']
@@ -31,7 +33,7 @@ export async function execOrchestrator(name: string, input: R, sb: SB): Promise<
       const overdue = unpaidInv.filter((i: R) => i.due_date && i.due_date < today)
       const svc = svcR.data || []
       const d30 = new Date(now.getTime() + 30 * 86400000).toISOString().slice(0, 10)
-      const svcDue = svc.filter((m: R) => m.next_service_date && m.next_service_date <= d30)
+      const svcDue = dueR.rows.filter((r: R) => !r.planned && (r.state === 'overdue' || r.state === 'due_soon'))   // po termínu nebo do 1 000 km
       const stkExpiring = svc.filter((m: R) => m.stk_valid_until && m.stk_valid_until <= d30)
       const openMsgs = msgR.data || []
       const allMotos = motosR.data || []
@@ -60,7 +62,8 @@ export async function execOrchestrator(name: string, input: R, sb: SB): Promise<
           proforma_awaiting_payment: unpaidInv.length,
           overdue_invoices: overdue.length,
           overdue_total: overdue.reduce((s: number, i: R) => s + (i.total || 0), 0),
-          service_due_30d: svcDue.length,
+          service_motos_overdue: new Set(svcDue.filter((r: R) => r.state === 'overdue').map((r: R) => r.moto_id)).size,
+          service_motos_due_1000km: new Set(svcDue.map((r: R) => r.moto_id)).size,
           stk_expiring_30d: stkExpiring.length,
           open_messages: openMsgs.length,
         },

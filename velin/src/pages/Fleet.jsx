@@ -13,7 +13,8 @@ import MotoActionModal from '../components/fleet/MotoActionModal'
 import FleetBulkActionsModal from '../components/fleet/FleetBulkActionsModal'
 import AddMotoModal from './FleetAddMotoModal'
 import { useIsMobile } from '../hooks/useIsMobile'
-import { FleetMobileFilters, FleetMobileCards } from './FleetListMobile'
+import { FleetMobileFilters, FleetMobileCards, NextService } from './FleetListMobile'
+import { fetchServiceDue, nearestDueByMoto } from '../lib/serviceBook'
 
 const PER_PAGE = 25
 
@@ -84,6 +85,8 @@ export default function Fleet() {
   // Realtime: změna motorky (stav, pobočka, kóje) nebo servisního záznamu
   // (i z DB triggeru / cronu) → seznam se obnoví hned, bez reloadu stránky.
   const loadMotosRef = useRef(null)
+  const [nextService, setNextService] = useState({})   // nejbližší servis podle km (stejná data jako sekce Servis)
+  useEffect(() => { fetchServiceDue(null).then(d => setNextService(nearestDueByMoto(d))).catch(() => {}) }, [])
   useEffect(() => { loadMotosRef.current = loadMotos })
   useEffect(() => {
     let timer = null
@@ -310,7 +313,7 @@ export default function Fleet() {
       ) : (
         <>
           {isMobile ? (
-            <FleetMobileCards motos={motos} selected={selected} setSelected={setSelected} missingAssetDocs={missingAssetDocs}
+            <FleetMobileCards motos={motos} nextService={nextService} selected={selected} setSelected={setSelected} missingAssetDocs={missingAssetDocs}
               catLabels={CAT_LABELS} onOpen={m => navigate(`/flotila/${m.id}`)} onAction={setActionMoto} />
           ) : (
           <Table>
@@ -380,7 +383,7 @@ export default function Fleet() {
                   })()}</TD>
                   <TD mono>{m.mileage != null ? `${m.mileage.toLocaleString('cs-CZ')}${m.tracking_unit === 'mh' ? ' MH' : ''}` : '—'}</TD>
                   <TD>{m.acquired_at ? new Date(m.acquired_at).toLocaleDateString('cs-CZ') : '—'}</TD>
-                  <TD>{m.next_service_date || '—'}</TD>
+                  <TD><NextService due={nextService[m.id]} /></TD>
                   <TD>
                     <button
                       onClick={e => { e.stopPropagation(); setActionMoto(m) }}

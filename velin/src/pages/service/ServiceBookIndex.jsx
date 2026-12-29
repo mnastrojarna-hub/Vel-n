@@ -61,8 +61,8 @@ export default function ServiceBookIndex() {
                 <div className="text-xs mb-2" style={{ color: '#6b7280' }}>{m.branches?.name || 'bez pobočky'} · {fmtKm(m.mileage, unit)}{stkDays !== null ? ` · STK ${stkDays < 0 ? `${-stkDays} dní po` : `${stkDays} dní`}` : ''}</div>
                 <div className="flex gap-2 flex-wrap text-xs font-bold mb-2">
                   {g?.overdue > 0 && <span className="rounded-full px-2" style={{ background: DUE_STATE.overdue.bg, color: DUE_STATE.overdue.color }}>{g.overdue} po termínu</span>}
-                  {g?.due_soon > 0 && <span className="rounded-full px-2" style={{ background: DUE_STATE.due_soon.bg, color: DUE_STATE.due_soon.color }}>{g.due_soon} blíží se</span>}
-                  {g?.unknown > 0 && <span className="rounded-full px-2" style={{ background: DUE_STATE.unknown.bg, color: DUE_STATE.unknown.color }}>{g.unknown} neověřeno</span>}
+                  {g?.due_soon > 0 && <span className="rounded-full px-2" style={{ background: DUE_STATE.due_soon.bg, color: DUE_STATE.due_soon.color }}>{g.due_soon} do 1 000 km</span>}
+                  {g?.unknown > 0 && <span className="rounded-full px-2" style={{ background: DUE_STATE.unknown.bg, color: DUE_STATE.unknown.color }}>{g.unknown} bez km</span>}
                   {open > 0 && <span className="rounded-full px-2" style={{ background: '#eef2ff', color: '#4f46e5' }}>{open} otevřený servis</span>}
                   {!g && <span className="rounded-full px-2" style={{ background: '#f3f4f6', color: '#6b7280' }}>bez plánu údržby</span>}
                   {g && !g.overdue && !g.due_soon && !g.unknown && !open && <span className="rounded-full px-2" style={{ background: DUE_STATE.ok.bg, color: DUE_STATE.ok.color }}>v pořádku</span>}

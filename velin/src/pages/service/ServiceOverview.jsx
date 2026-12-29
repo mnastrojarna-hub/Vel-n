@@ -1,136 +1,124 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import Card from '../../components/ui/Card'
+import SearchInput from '../../components/ui/SearchInput'
+import ServiceBundleBox from '../../components/fleet/ServiceBundleBox'
 import { useAdminIdentity } from '../../hooks/useAdminIdentity'
-import { fetchServiceDue, groupDueByMoto, DUE_STATE, dueText, fmtDate, fmtKm, logState, LOG_STATE, planServiceFromDue } from '../../lib/serviceBook'
-import { computeBundle, planServiceBundle } from '../../lib/serviceBundle'
+import { fetchServiceDue, groupDueByMoto, DUE_STATE, dueText, intervalText, fmtDate, fmtKm, acceptServiceState, todayIso } from '../../lib/serviceBook'
+import { technicianLocked } from './ServiceFormFields'
 
 /**
- * Servis → Přehled: co je potřeba řešit (hlídání intervalů z DB — po termínu / blíží se / neověřeno),
- * moje otevřené servisy (technik = přihlášený účet), nadcházející naplánované servisy.
+ * Servis → K řešení: motorky, kterým něco chybí podle km — po termínu nebo do 1 000 km (get_service_due).
+ * Všechny intervaly motorky (i ty daleko) jsou v její servisní knížce; otevřené servisy v záložce „V servisu“.
+ * „Naplánovat“ otevře společný servis motorky (výběr úkonů + datum) a založí jeden servisní záznam.
  */
-export default function ServiceOverview({ onOpenMoto }) {
-  const me = useAdminIdentity()
+export default function ServiceOverview({ onRefresh, onStk }) {
   const navigate = useNavigate()
+  const me = useAdminIdentity()
+  const isSuper = !technicianLocked(me)   // hromadné „Vše v pořádku k dnešku“ = jen superadmin (podúčet ne)
   const [due, setDue] = useState([])
-  const [open, setOpen] = useState([])
+  const [stk, setStk] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [onlyMine, setOnlyMine] = useState(false)
-  const [busy, setBusy] = useState(null)
+  const [error, setError] = useState(null)
+  const [q, setQ] = useState('')
+  const [openId, setOpenId] = useState(null)
+  const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
 
   useEffect(() => { load() }, [])
   async function load() {
-    setLoading(true)
-    const [d, o] = await Promise.all([
-      fetchServiceDue(null).catch(() => []),
-      supabase.from('maintenance_log').select('id, moto_id, service_date, scheduled_date, status, description, is_urgent, items, performed_by, technician_admin_id, created_by, motorcycles!moto_id(model, spz, mileage, tracking_unit, branches(name))').is('completed_date', null).not('is_test', 'is', true).order('service_date'),
-    ])
-    setDue(d); setOpen(o.data || []); setLoading(false)
+    setError(null)
+    try {
+      const in30 = new Date(Date.now() + 30 * 86400000).toLocaleDateString('sv-SE')   // stejná hranice jako zvonek nahoře
+      const [d, s] = await Promise.all([
+        fetchServiceDue(null),
+        supabase.from('motorcycles').select('id, license_required').neq('status', 'retired').lte('stk_valid_until', in30),
+      ])
+      setDue(d); setStk((s.data || []).filter(m => m.license_required !== 'N').length)
+    } catch (e) { setError(e.message) }
+    setLoading(false)
   }
+  const reload = () => { load(); onRefresh?.() }
 
-  const groups = groupDueByMoto(due).filter(g => g.overdue + g.due_soon + g.unknown > 0)
-  const totals = due.reduce((a, r) => { if (r.open_log_id) a.planned++; else a[r.state] = (a[r.state] || 0) + 1; return a }, { overdue: 0, due_soon: 0, unknown: 0, ok: 0, planned: 0 })
-  const mine = open.filter(l => l.technician_admin_id === me?.id || l.created_by === me?.id)
-  const shownOpen = onlyMine ? mine : open
-  const goMoto = (id) => onOpenMoto ? onOpenMoto(id) : navigate(`/servis/motorka/${id}`)
+  const groups = useMemo(() => {
+    const has = (s) => (s || '').toLowerCase().includes(q.trim().toLowerCase())
+    return groupDueByMoto(due).filter(g => !q.trim() || has(g.model) || has(g.spz) || g.rows.some(r => has(r.label)))
+  }, [due, q])
+  const todo = groups.filter(g => g.overdue + g.due_soon > 0)
+  const missing = groups.filter(g => g.unknown > 0)
 
-  async function plan(d) {
-    setBusy(d.schedule_id); setMsg(null)
-    try { const r = await planServiceFromDue(d); if (r) { setMsg(`Naplánováno: ${d.model} — ${d.label}`); load() } } catch (e) { setMsg(e.message) } finally { setBusy(null) }
-  }
-  // Sdružený servis motorky: po termínu + blížící se + co dozraje do 2 000 km / 60 dní → jeden záznam
-  async function planBundle(g) {
-    const b = computeBundle(g.rows); if (!b) return
-    if (!window.confirm(`${g.model}: naplánovat jeden společný servis (${b.items.length} úkonů) na ${fmtDate(b.date)}?\n${b.items.map(r => '• ' + r.label).join('\n')}`)) return
-    setBusy(g.moto_id); setMsg(null)
-    try { const r = await planServiceBundle(g.moto_id, b.items, { date: b.date }); if (r) { setMsg(`Naplánován společný servis: ${g.model} (${b.items.length} úkonů) na ${fmtDate(b.date)}`); load() } } catch (e) { setMsg(e.message) } finally { setBusy(null) }
+  // „Vše v pořádku k dnešku“ pro celou flotilu — stav hlídaný jinde (papír); plány v pořádku se nemění
+  async function acceptFleet() {
+    const n = due.filter(r => !r.open_log_id && r.state !== 'ok' && !(r.state === 'due_soon' && r.baseline_source === 'log')).length
+    if (!n) { setMsg('Žádný úkon není po termínu, do 1 000 km ani bez km — není co převzít.'); return }
+    if (!window.confirm(`Převzít stav z jiné evidence pro CELOU flotilu: ${n} úkonů (po termínu / do 1 000 km / chybí km) dostane „naposledy provedeno“ = dnes při aktuálním stavu tachometru každé motorky. Úkony v pořádku a úkony blížící se podle skutečného servisního záznamu se nemění. Pokračovat?`)) return
+    setBusy(true); setMsg(null)
+    try { const r = await acceptServiceState(null, `stav převzat z evidence ${fmtDate(todayIso())}`); setMsg(`Převzato: ${r?.updated || 0} úkonů u ${r?.motos || 0} motorek se počítá od dnešního stavu tachometru.`); reload() }
+    catch (e) { setError(`Nepodařilo se: ${e.message}`) }
+    setBusy(false)
   }
 
   if (loading) return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
 
-  const Tile = ({ k, label, value, color }) => (
-    <div className="p-3 rounded-lg" style={{ background: DUE_STATE[k]?.bg || '#eef2ff', border: `1px solid ${DUE_STATE[k]?.border || '#c7d2fe'}` }}>
-      <div className="text-xs font-extrabold uppercase" style={{ color: color || DUE_STATE[k]?.color }}>{label}</div>
-      <div className="text-xl font-extrabold" style={{ color: '#0f1a14' }}>{value}</div>
-    </div>
-  )
-
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <Tile k="overdue" label="Po termínu" value={totals.overdue} />
-        <Tile k="due_soon" label="Blíží se" value={totals.due_soon} />
-        <Tile k="unknown" label="Neověřeno" value={totals.unknown} />
-        <Tile k="ok" label="V pořádku" value={totals.ok} />
-        <Tile k="planned" label="Naplánováno" value={totals.planned} color="#4f46e5" />
+      <div className="flex items-center gap-3 flex-wrap">
+        <SearchInput value={q} onChange={setQ} placeholder="Hledat motorku / SPZ / úkon…" />
+        <span className="text-xs flex-1 max-md:basis-full" style={{ color: '#6b7280' }}>Jen to, co je po termínu nebo zbývá nejvýš 1 000 km. Počítá se od km posledního servisu, u nového stroje od nákupu.</span>
+        {isSuper && <button onClick={acceptFleet} disabled={busy} className="rounded-btn text-xs font-extrabold uppercase tracking-wide cursor-pointer px-3.5 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): úkony po termínu, do 1 000 km a bez km začnou v celé flotile počítat od dnešního stavu tachometru (jen superadmin)">Vše v pořádku k dnešku</button>}
       </div>
       {msg && <div className="text-sm p-2 rounded" style={{ background: '#dcfce7', color: '#1a8a18' }}>{msg}</div>}
+      {error && <div className="text-sm p-2 rounded" style={{ background: '#fee2e2', color: '#dc2626' }}>{error}</div>}
+      {stk > 0 && <button onClick={onStk} className="w-full text-left text-sm font-bold p-2.5 rounded cursor-pointer" style={{ background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>STK: {stk} {stk === 1 ? 'motorka má' : stk < 5 ? 'motorky mají' : 'motorek má'} propadlou nebo končící STK do 30 dní →</button>}
 
-      <Card>
-        <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-          <h3 className="text-sm font-extrabold uppercase tracking-widest" style={{ color: '#1a2e22' }}>Otevřené servisy ({shownOpen.length})</h3>
-          <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: '#1a2e22' }}>
-            <input type="checkbox" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} style={{ accentColor: '#16a34a' }} /> jen moje ({mine.length})
-          </label>
-        </div>
-        {shownOpen.length === 0 ? <p className="text-sm" style={{ color: '#6b7280' }}>Žádné otevřené servisy.</p> : (
-          <div className="space-y-1">
-            {shownOpen.map(l => {
-              const st = LOG_STATE[logState(l)]; const m = l.motorcycles
-              const items = (l.items || []).filter(i => i?.label)
-              return (
-                <div key={l.id} onClick={() => goMoto(l.moto_id)} className="flex items-center gap-3 flex-wrap p-2 rounded-lg cursor-pointer hover:bg-[#f1faf7]" style={{ border: '1px solid #e5efe9' }}>
-                  <span className="text-xs font-extrabold rounded-full" style={{ padding: '1px 8px', background: st.bg, color: st.color }}>{st.label}</span>
-                  {l.is_urgent && <span className="text-xs font-bold px-1.5 rounded" style={{ background: '#dc2626', color: '#fff' }}>URGENT</span>}
-                  <span className="font-extrabold text-sm" style={{ color: '#0f1a14' }}>{m?.model}</span>
-                  <span className="font-mono text-xs" style={{ color: '#1a2e22' }}>{m?.spz}</span>
-                  <span className="text-xs" style={{ color: '#6b7280' }}>{m?.branches?.name || ''}</span>
-                  <span className="text-xs" style={{ color: '#1a2e22' }}>od {fmtDate(l.service_date)}{l.scheduled_date ? ` → ${fmtDate(l.scheduled_date)}` : ''}</span>
-                  <span className="text-xs flex-1 truncate max-lg:basis-full" style={{ color: '#1a2e22' }}>{items.length > 0 ? `${items.filter(i => i.done).length}/${items.length} úkonů: ${items.slice(0, 4).map(i => i.label).join(', ')}${items.length > 4 ? '…' : ''}` : (l.description || '')}</span>
-                  <span className="text-xs font-bold" style={{ color: '#1a2e22' }}>{l.performed_by || '—'}</span>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </Card>
+      {todo.length === 0 && !error && <Card><p className="text-sm font-bold" style={{ color: '#1a8a18' }}>{q ? 'Nic neodpovídá hledání.' : 'Vše v pořádku — do 1 000 km není potřeba žádný servis.'}</p></Card>}
+      {todo.map(g => {
+        const unit = g.tracking_unit === 'mh' ? 'MH' : 'km'
+        return (
+          <Card key={g.moto_id} style={{ padding: 0, overflow: 'hidden' }}>
+            <div className="flex items-center gap-3 flex-wrap p-3" style={{ background: g.overdue ? '#fee2e2' : '#fef3c7' }}>
+              <button onClick={() => navigate(`/servis/motorka/${g.moto_id}`)} className="font-extrabold text-sm cursor-pointer text-left" style={{ color: '#0f1a14', background: 'none', border: 'none', padding: 0 }} title="Otevřít servisní knížku">{g.model}</button>
+              <span className="font-mono text-xs" style={{ color: '#1a2e22' }}>{g.spz}</span>
+              <span className="text-xs" style={{ color: '#1a2e22' }}>{fmtKm(g.rows[0]?.current_km, unit)}</span>
+              <span className="ml-auto flex items-center gap-3 text-xs font-bold max-md:ml-0 max-md:w-full max-md:flex-wrap">
+                {g.overdue > 0 && <span style={{ color: DUE_STATE.overdue.color }}>{g.overdue} po termínu</span>}
+                {g.due_soon > 0 && <span style={{ color: DUE_STATE.due_soon.color }}>{g.due_soon} do 1 000 km</span>}
+                {g.planned > 0 && <span style={{ color: '#4f46e5' }}>{g.planned} už naplánováno</span>}
+                <button onClick={() => { setOpenId(openId === g.moto_id ? null : g.moto_id); setMsg(null) }} className="rounded-btn font-extrabold uppercase cursor-pointer px-3 py-1 max-lg:py-2" style={{ background: '#74FB71', color: '#1a2e22', border: 'none' }}>{openId === g.moto_id ? 'Zavřít' : 'Naplánovat'}</button>
+              </span>
+            </div>
+            <div className="p-3">
+              {openId === g.moto_id
+                ? <ServiceBundleBox moto={{ id: g.moto_id }} due={g.rows} unitLabel={unit} onPlanned={() => { setOpenId(null); setMsg(`Naplánováno: ${g.model}. Záznam je v záložce „V servisu“.`); reload() }} />
+                : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-1">
+                    {g.rows.filter(r => !r.open_log_id && (r.state === 'overdue' || r.state === 'due_soon')).map(r => (
+                      <div key={r.schedule_id} className="flex items-center gap-2 text-sm max-lg:flex-wrap px-1.5 py-1">
+                        <span style={{ color: DUE_STATE[r.state].color, fontSize: 10 }}>●</span>
+                        <span className="font-bold" style={{ color: '#0f1a14' }}>{r.label}</span>
+                        <span className="text-xs" style={{ color: '#9ca3af' }}>{intervalText(r, unit)}</span>
+                        <span className="text-xs font-bold ml-auto" style={{ color: DUE_STATE[r.state].color }}>{dueText(r, unit)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+            </div>
+          </Card>
+        )
+      })}
 
-      <Card>
-        <h3 className="text-sm font-extrabold uppercase tracking-widest mb-1" style={{ color: '#1a2e22' }}>Hlídání intervalů — co motorkám chybí</h3>
-        <p className="text-xs mb-3" style={{ color: '#6b7280' }}>Z plánů údržby (výrobce / standard) a dokončených servisů. „Neověřeno“ = chybí záznam o posledním provedení — doplňte v servisní knížce motorky.</p>
-        {groups.length === 0 ? <p className="text-sm" style={{ color: '#1a8a18' }}>Vše v pořádku — žádný interval po termínu ani blížící se.</p> : (
-          <div className="space-y-2">
-            {groups.map(g => (
-              <div key={g.moto_id} className="rounded-lg" style={{ border: '1px solid #d4e8e0' }}>
-                <div className="flex items-center gap-3 flex-wrap p-2 cursor-pointer" style={{ background: g.overdue ? '#fee2e2' : g.due_soon ? '#fef3c7' : '#f3f4f6' }} onClick={() => goMoto(g.moto_id)}>
-                  <span className="font-extrabold text-sm" style={{ color: '#0f1a14' }}>{g.model}</span>
-                  <span className="font-mono text-xs" style={{ color: '#1a2e22' }}>{g.spz}</span>
-                  <span className="text-xs" style={{ color: '#1a2e22' }}>{fmtKm(g.rows[0]?.current_km, g.tracking_unit === 'mh' ? 'MH' : 'km')}</span>
-                  <span className="ml-auto flex gap-2 text-xs font-bold max-md:ml-0 max-md:w-full max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-1">
-                    {g.overdue > 0 && <span style={{ color: DUE_STATE.overdue.color }}>{g.overdue} po termínu</span>}
-                    {g.due_soon > 0 && <span style={{ color: DUE_STATE.due_soon.color }}>{g.due_soon} blíží se</span>}
-                    {g.unknown > 0 && <span style={{ color: DUE_STATE.unknown.color }}>{g.unknown} neověřeno</span>}
-                    {computeBundle(g.rows) && <button onClick={e => { e.stopPropagation(); planBundle(g) }} disabled={busy === g.moto_id} className="rounded-btn font-extrabold uppercase cursor-pointer px-[10px] py-[2px] max-lg:py-2" style={{ background: '#74FB71', color: '#1a2e22', border: 'none', fontSize: 11 }} title="Založí jeden servisní záznam se všemi úkony po termínu / blížícími se">Naplánovat společně</button>}
-                    <span style={{ color: '#2563eb' }}>servisní knížka →</span>
-                  </span>
-                </div>
-                <div className="p-2 grid grid-cols-1 md:grid-cols-2 gap-1">
-                  {g.rows.filter(r => !r.open_log_id && r.state !== 'ok').map(r => (
-                    <div key={r.schedule_id} className="flex items-center gap-2 text-sm rounded max-lg:flex-wrap" style={{ padding: '3px 6px', background: '#fff', border: `1px solid ${DUE_STATE[r.state].border}` }}>
-                      <span style={{ color: DUE_STATE[r.state].color, fontSize: 10 }}>●</span>
-                      <span className="font-bold flex-1 max-lg:basis-[calc(100%-24px)]" style={{ color: '#0f1a14' }}>{r.label}</span>
-                      <span className="text-xs max-lg:flex-1 max-lg:pl-4" style={{ color: DUE_STATE[r.state].color }}>{r.state === 'unknown' ? 'doplnit poslední provedení' : dueText(r, g.tracking_unit === 'mh' ? 'MH' : 'km')}</span>
-                      {r.state !== 'unknown' && <button onClick={e => { e.stopPropagation(); plan(r) }} disabled={busy === r.schedule_id} className="text-xs font-bold cursor-pointer max-lg:px-2 max-lg:py-2" style={{ background: 'none', border: 'none', color: '#1a8a18' }}>naplánovat</button>}
-                    </div>
-                  ))}
-                </div>
-              </div>
+      {missing.length > 0 && (
+        <Card>
+          <h3 className="text-sm font-extrabold uppercase tracking-widest mb-1" style={{ color: '#1a2e22' }}>Chybí km posledního servisu</h3>
+          <p className="text-xs mb-2" style={{ color: '#6b7280' }}>Bez km při nákupu nebo při posledním servisu nejde spočítat, kdy je potřeba další. Doplňte je v servisní knížce motorky.</p>
+          <div className="flex gap-2 flex-wrap">
+            {missing.map(g => (
+              <button key={g.moto_id} onClick={() => navigate(`/servis/motorka/${g.moto_id}`)} className="rounded-btn text-sm font-bold cursor-pointer px-3 py-1.5" style={{ background: DUE_STATE.unknown.bg, color: '#1a2e22', border: `1px solid ${DUE_STATE.unknown.border}` }}>{g.model} <span style={{ color: '#6b7280' }}>· {g.unknown}</span></button>
             ))}
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
     </div>
   )
 }

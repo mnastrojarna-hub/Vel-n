@@ -32,7 +32,7 @@ Soubory: `ROZBOR_SERVIS.md`, `ROZBOR_ANALYZA.md`, `ROZBOR_POBOCKY.md`, `ROZBOR_M
 |---|---|---|---|
 | ✔ | Rozbor | hotovo — tato složka | — |
 | ✔ | Jednoznačné chyby | hotovo — `OPRAVENO.md` | — |
-| 1 | **Servis jen podle km** | databáze + Velín + automatické objednávky dílů + AI nástroje (`ROZBOR_SERVIS.md` §6–7) | 9–11 h |
+| 1 | **Servis jen podle km** — Velín hotový, SQL čeká na „ano“ | databáze + Velín + automatické objednávky dílů + AI nástroje (`ROZBOR_SERVIS.md` §6–7) | 9–11 h |
 | 2 | **Zápisy při otevření stránky → server** | Rezervace, Flotila, Chybí kus: ověřit serverovou obdobu, pak z prohlížeče odstranit (`ROZPORY_2.md` §11) | 3–4 h |
 | 3 | **Jedno číslo = jeden zdroj** | tržby, „zaplaceno“, vytížení, částka rezervace, doklady zákazníka, stav rezervace × filtr (`ROZPORY*.md`) | 8–10 h |
 | 4 | **Analýza přesně** | pryč odhady a pevné konstanty, 16 záložek → 6–7, zdroje a návštěvnost do Marketingu (`ROZBOR_ANALYZA.md` §5) | 8–10 h |
@@ -40,7 +40,7 @@ Soubory: `ROZBOR_SERVIS.md`, `ROZBOR_ANALYZA.md`, `ROZBOR_POBOCKY.md`, `ROZBOR_M
 | 6 | **Společné stavební kameny** | záložky (se záložkou v adrese), částka / datum / km, potvrzovací okno místo systémového, načítání / prázdno / chyba | 8–10 h |
 | 7 | **Pobočky** | detail jako stránka; tři oblasti Provoz / Nastavení / Technik; potvrzení u nebezpečných akcí; výsledek příkazu (`ROZBOR_POBOCKY.md`) | 10–12 h |
 | 8 | **Marketing** | 8 záložek → 5; akce za peníze a zveřejnění odlišené; chyby vidět; formulář místo nahrání souboru (`ROZBOR_MARKETING.md`) | 10–12 h |
-| 9 | **Menu a role pro zaměstnance** | skupiny místo 23 položek, slovník, co vidí zaměstnanec; role, které opravdu omezují (`ROZBOR_CELEK.md` §3, §7) | 6–8 h |
+| 9 | **Menu a role pro zaměstnance** | skupiny místo 23 položek, slovník, co vidí zaměstnanec (stačí skrývání sekcí — majitel 2026-12-29; role v databázi se nemění) | 6–8 h |
 | — | ~~Průchod běžícím Velínem~~ | majitel 2026-12-29: nebude; rozpory na skutečných datech ověří sám podle `KONTROLA_NAZIVO.md` | — |
 
 Celkem asi **70–90 h práce modelu**, tedy 14–18 sezení. Odhad je hrubý — etapy 6–8 se dají dělit po
@@ -59,7 +59,7 @@ a „Do 1 000 km“. U motorek vedených v motohodinách práh 10 MH. Dny, data 
    skutečných, AI nástroj přes `get_service_due`.
 2. Před návrhem: přečíst živé počty plánů (přes veřejný klíč nejdou — čte je majitel dotazem, který pošlu).
 3. Po „ano“: migrace + STATE soubory; Velín: záložky 6 → 4 (K řešení · V servisu · Servisní knížka · STK),
-   pryč „Pravidelný servis“, pole dnů, sloupce data a odhadu; karta Info ve Flotile a sloupec „Další
+   „Pravidelný servis“ zůstal, ale jen v km (plán pro více motorek najednou); pryč pole dnů, sloupce data a odhadu; karta Info ve Flotile a sloupec „Další
    servis“ čtou totéž co Servis; smazat mrtvou sezónní logiku.
 4. Zkouška: tabulka „před × po“ pro všech 27 motorek (co se ukázalo dřív, co teď a proč).
 
@@ -71,7 +71,7 @@ Rozhodnuto (2026-12-29): úkony jen podle času = body kontroly při velkém ser
 - **Tržby = doklady** (faktury − dobropisy) v celém Velínu → etapy 3 a 4: Analýza a Statistiky přejdou z
   ceny rezervací a z účetních záznamů na doklady; rozpad na motorku a pobočku přes rezervaci dokladu.
 - **Schováno**: Zaměstnanci z menu, Státní správa zúžená na Firemní údaje, zvonek AI pryč, žluté bloky
-  jdou vypnout (`OPRAVENO.md` §5). AI Ředitel čeká na `OTAZKY.md` 13a.
+  jdou vypnout (`OPRAVENO.md` §5). AI Ředitel: nastavení agentů do AI Copilota, pak pryč z menu.
 
 ## 3. Co se nemění
 
