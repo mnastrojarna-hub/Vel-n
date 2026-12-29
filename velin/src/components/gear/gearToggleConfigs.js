@@ -29,7 +29,7 @@ export const SELF_SERVICE_TOGGLE = {
   title: 'Samoobslužná pobočka',
   auditAction: 'gear_rental_self_service_updated',
   help: 'Zapnuto = výpůjčku výbavy jde objednat i na samoobslužné pobočce (Velké Němčice): kódy k bráně a šatně, '
-    + 'protokol a vrácení na displeji kiosku. Zapněte AŽ když kiosk pobočky běží na verzi 1.3.0 (Pobočky → Samoobsluha) — '
+    + 'protokol a vrácení na displeji kiosku. Zapněte AŽ když kiosk pobočky běží na verzi 1.3.0 (Pobočky → pobočka → Technik) — '
     + 'starší kiosk by po zákazníkovi chtěl kód motorky a výbavu by nevydal. Obslužné pobočky fungují vždy.',
   confirmOn: {
     title: 'Povolit výpůjčku výbavy na samoobslužné pobočce?',

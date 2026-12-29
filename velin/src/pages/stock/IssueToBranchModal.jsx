@@ -45,7 +45,7 @@ export default function IssueToBranchModal({ item, onClose, onSaved }) {
       const { error: brErr } = exErr ? { error: exErr } : existing
         ? await supabase.from('branch_accessories').update({ quantity: (existing.quantity || 0) + n }).eq('id', existing.id)
         : await supabase.from('branch_accessories').insert({ branch_id: branchId, type: parsed.type, size: parsed.size, quantity: n })
-      if (brErr) throw new Error(`Ze skladu se ${n} ks odečetlo, ale pobočce se nepřičetly — doplňte je v Pobočky → pobočka → Výbava. (${staffErr(brErr)})`)
+      if (brErr) throw new Error(`Ze skladu se ${n} ks odečetlo, ale pobočce se nepřičetly — doplňte je v Pobočky → pobočka → Nastavení → Výbava. (${staffErr(brErr)})`)
       await supabase.from('admin_audit_log').insert({
         admin_id: user?.id, action: 'inventory_issued_to_branch',
         new_data: { sku: item.sku, branch_id: branchId, branch_name: branchName, qty: n },

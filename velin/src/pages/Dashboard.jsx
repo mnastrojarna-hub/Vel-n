@@ -62,7 +62,7 @@ export default function Dashboard() {
   return (
     <div>
       <LoadError error={failed.length ? state.error || util.error : null} what={failed.join(', ')} onRetry={() => load({ all: true })} />
-      <KioskAlertsBanner alerts={kioskAlerts.alerts} onAck={kioskAlerts.reload} onOpenBranch={id => nav(`/pobocky?branch=${id}&tab=4`)} />
+      <KioskAlertsBanner alerts={kioskAlerts.alerts} onAck={kioskAlerts.reload} onOpenBranch={id => nav(`/pobocky/${id}`)} />
       {/* nevyřízené vratky všech způsobů platby (bez SQL se nezobrazí) */}
       <RefundsDueBanner onOpen={nav} />
       <SubAlertsBanner onOpen={nav} />

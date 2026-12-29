@@ -98,7 +98,7 @@ export default function CalendarTab({ branchId, from, to, setFrom, setTo }) {
       )}
 
       {loading ? <Loading /> : error ? null
-        : rented.length === 0 && consumed.length === 0 ? <Empty hint="Druhy a velikosti se přidávají v Pobočky → pobočka → Výbava.">Pobočka nemá žádné druhy výbavy.</Empty>
+        : rented.length === 0 && consumed.length === 0 ? <Empty hint="Druhy a velikosti se přidávají v Pobočky → pobočka → Nastavení → Výbava.">Pobočka nemá žádné druhy výbavy.</Empty>
         : (
           <>
             <SectionTitle>Půjčovaná výbava</SectionTitle>
