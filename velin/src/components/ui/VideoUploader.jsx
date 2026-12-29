@@ -1,3 +1,4 @@
+import { ask } from '../../lib/ask'
 import { useState, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 
@@ -191,7 +192,7 @@ export default function VideoUploader({
                   <button
                     type="button"
                     // dotyk: akce jsou vidět trvale vedle ovládání videa → odebrání raději potvrdit
-                    onClick={() => { if (window.matchMedia?.('(hover: none)').matches && !window.confirm('Odebrat toto video?')) return; handleRemove(url) }}
+                    onClick={async () => { if (window.matchMedia?.('(hover: none)').matches && !(await ask('Odebrat toto video?', { danger: true, confirmLabel: 'Odebrat' }))) return; handleRemove(url) }}
                     title="Odebrat"
                     className="cursor-pointer"
                     style={{

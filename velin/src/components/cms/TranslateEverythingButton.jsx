@@ -1,3 +1,4 @@
+import { ask } from '../../lib/ask'
 import { useState } from 'react'
 import { supabase, supabaseUrl, supabaseAnonKey } from '../../lib/supabase'
 import { autoTranslate, TRANSLATE_TARGET_LANGS, pickTranslatableFields } from '../../lib/autoTranslate'
@@ -91,9 +92,9 @@ export default function TranslateEverythingButton() {
   const [doneSummary, setDoneSummary] = useState(null)
 
   async function run() {
-    if (!confirm(force
-      ? 'Přeložit znovu VŠECHNO do EN/DE/ES/FR/NL/PL/UK a přepsat i hotové překlady? Trvá desítky minut. Kartu nech otevřenou — hotové překlady zůstanou uložené.'
-      : 'Doplnit chybějící překlady do EN/DE/ES/FR/NL/PL/UK? Přeloží se jen texty bez překladu a stránky se změněným českým textem. Kartu nech otevřenou — hotové překlady zůstanou uložené.')) return
+    if (!(await ask(force
+      ? 'Přeložit znovu VŠECHNO do EN/DE/ES/FR/NL/PL/UK a přepsat i hotové překlady? Trvá desítky minut. Okno nechte otevřené — hotové překlady zůstanou uložené.'
+      : 'Doplnit chybějící překlady do EN/DE/ES/FR/NL/PL/UK? Přeloží se jen texty bez překladu a stránky se změněným českým textem. Okno nechte otevřené — hotové překlady zůstanou uložené.', { title: 'Přeložit texty webu', confirmLabel: 'Přeložit' }))) return
     setRunning(true); setPhase(null); setErrors([]); setDoneSummary(null)
     const newErrors = []
 
