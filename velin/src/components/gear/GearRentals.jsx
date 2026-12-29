@@ -118,7 +118,7 @@ export default function GearRentals({ prices }) {
         {rows.length >= LIMIT && <span style={{ color: '#b45309' }}> · zobrazeno prvních {LIMIT}</span>}
       </div>
       <p className="text-xs" style={{ color: '#6b7a72' }}>
-        Stav vede obsluha: {RENTAL_STATUS.reserved.label} → {RENTAL_STATUS.picked_up.label} → {RENTAL_STATUS.returned.label}
+        Stav vede obsluha: {RENTAL_STATUS.reserved.label} → {RENTAL_STATUS.picked_up.label} → {RENTAL_STATUS.returned.label}{' '}
         (případně {RENTAL_STATUS.cancelled.label}). Zrušení tady platbu automaticky nevrací.
       </p>
 

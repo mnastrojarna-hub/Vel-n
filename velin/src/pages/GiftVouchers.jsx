@@ -87,7 +87,7 @@ export default function GiftVouchers() {
     if (await bulkWrite('vouchers', sel, status && { status, updated_at: new Date().toISOString() }, audit, question)) reload(true)
   }
   const bulkActions = [
-    { label: 'Aktivovat', icon: '✓', onClick: () => bulk('active', 'vouchers_bulk_activated', used > 0 && { text: `Aktivovat ${n}? ${used === 1 ? 'Jeden z nich už zákazník uplatnil' : `${used} z nich už zákazníci uplatnili`} — půjde použít znovu.`, title: 'Aktivovat poukazy', danger: true, confirmLabel: 'Ano, aktivovat' }) },
+    { label: 'Aktivovat', icon: '✓', onClick: () => bulk('active', 'vouchers_bulk_activated', used > 0 && { text: `Aktivovat ${n}? ${used === 1 ? 'Jeden z nich už zákazník uplatnil — půjde použít znovu.' : `${used} z nich už zákazníci uplatnili — půjdou použít znovu.`}`, title: 'Aktivovat poukazy', danger: true, confirmLabel: 'Ano, aktivovat' }) },
     { label: 'Označit prošlé', icon: '⏱', onClick: () => bulk('expired', 'vouchers_bulk_expired') },
     { label: 'Zrušit poukazy', icon: '✕', onClick: () => bulk('cancelled', 'vouchers_bulk_cancelled', { text: `Zrušit ${n}?\nZpět je vrátíte volbou „Aktivovat“.`, title: 'Zrušit poukazy', danger: true, confirmLabel: 'Ano, zrušit' }) },
     { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('poukazy', [
