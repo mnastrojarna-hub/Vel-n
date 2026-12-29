@@ -13,6 +13,9 @@ import { convertPdfToHtml } from '../../lib/pdfImport'
 import { useSubscriptionState } from '../subscriptions/subscriptionProbe'
 import { purgeWebAndAgentCache } from '../../lib/webCache'
 import { SUB_VARIANT_TYPES, SUB_TEMPLATE_VARS, isSubTemplate, fillSampleVars, SampleToggle, TemplateVarsHelp } from './subscriptionTemplates'
+import { Loading, LoadError } from '../../components/ui/States'
+import { ask } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 const BASE_CONTRACT_TYPES = [
   { type: 'vop', label: 'Obchodní podmínky (VOP)', icon: '📜', description: 'Všeobecné obchodní podmínky pro pronájem motocyklů' },
@@ -136,7 +139,7 @@ export default function ContractTermsTab() {
   // Přeloží naráz všechny smluvní šablony do všech 7 jazyků. Bez force jen chybějící
   // a ZASTARALÉ překlady (česká verze se od překladu změnila), s force úplně vše znovu.
   async function handleTranslateAll({ force = false } = {}) {
-    if (force && !window.confirm(`Přeložit znovu všechny smluvní texty do ${TR_LANGS.length} jazyků (${TR_LANGS.join(', ')}) — i ty aktuální? Trvá to desítky minut, nechte stránku otevřenou.`)) return
+    if (force && !(await ask(`Přeložit znovu všechny smluvní texty do ${TR_LANGS.length} jazyků (${TR_LANGS.join(', ')}) — i ty aktuální? Trvá to desítky minut, nechte stránku otevřenou.`, { confirmLabel: 'Přeložit znovu vše' }))) return
     setBulk({ text: 'Načítám šablony…' })
     // select('*') — snese i DB bez sloupce translation_src (pak je vše zastaralé)
     const { data: rows, error: err } = await supabase
@@ -144,7 +147,7 @@ export default function ContractTermsTab() {
       .select('*')
       .in('type', CONTRACT_TYPES.map(c => c.type))
       .order('type')
-    if (err) { setBulk({ text: 'Chyba: ' + err.message, done: true }); return }
+    if (err) { setBulk({ text: staffErr(err, 'Šablony se nepodařilo načíst — nic se nepřeložilo.'), done: true }); return }
     const res = await translateAllRows('document_templates', rows || [], {
       force,
       labelOf: r => CONTRACT_TYPES.find(c => c.type === r.type)?.label || r.type,
@@ -179,7 +182,7 @@ export default function ContractTermsTab() {
       .select('*')
       .in('type', (subOn ? [...BASE_CONTRACT_TYPES, ...SUBSCRIPTION_CONTRACT_TYPES, ...SUB_VARIANT_TYPES] : BASE_CONTRACT_TYPES).map(c => c.type))
       .order('type')
-    if (err) setError(err.message)
+    if (err) setError(err)
     else setTemplates(data || [])
     setLoading(false)
   }
@@ -192,7 +195,8 @@ export default function ContractTermsTab() {
   // Sloupec translation_src ještě v DB není (migrace 20261011) → aktuálnost nejde ověřit
   const srcMissing = templates.length > 0 && !templates.some(t => 'translation_src' in t)
 
-  if (loading) return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading />
+  if (error && !templates.length) return <LoadError error={error} what="smluvní texty" onRetry={load} />
 
   return (
     <div className="space-y-4">
@@ -209,7 +213,7 @@ export default function ContractTermsTab() {
         </div>
       )}
 
-      {error && <div className="p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <LoadError error={error} what="smluvní texty" onRetry={load} />}
 
       <input
         ref={fileInputRef}
@@ -224,7 +228,7 @@ export default function ContractTermsTab() {
           {bulk && !bulk.done ? 'Překládám…' : `🌍 Přeložit chybějící a zastaralé (${TR_LANGS.length} jazyků)`}
         </Button>
         <Button onClick={() => handleTranslateAll({ force: true })} disabled={!!bulk && !bulk.done}>
-          Přeložit znovu vše (force)
+          Přeložit znovu vše
         </Button>
         {bulk && <span className="text-sm" style={{ color: bulk.done ? '#15803d' : '#6b7a72' }}>{bulk.text}</span>}
       </div>
@@ -389,14 +393,14 @@ function EditContractModal({ template, onClose, onSaved }) {
           .from('document_templates').select('version, name').eq('id', template.id).maybeSingle()
         if (verifyErr) throw verifyErr
         if (!verify || verify.version !== newVersion) {
-          throw new Error('Šablona se neuložila. Zkontrolujte, že máte admin přístup (RLS politika `document_templates_admin`).')
+          throw Object.assign(new Error('unsaved'), { staff: 'Šablona se neuložila — váš účet nejspíš nesmí smluvní texty měnit.' })
         }
         await safeAudit('contract_template_updated', { template_id: template.id, type: template.type, version: newVersion })
       }
       // web (dokumenty, náhled smlouvy o předplatném) a AI agenti ukážou nové znění hned, ne po vypršení mezipaměti
       purgeWebAndAgentCache()
       onSaved()
-    } catch (e) { setErr(e.message || String(e)) } finally { setSaving(false) }
+    } catch (e) { setErr(e.staff || staffErr(e, 'Šablona se neuložila. Zkuste to znovu.')) } finally { setSaving(false) }
   }
 
   // Odsazení lišty = vnitřní odsazení Modalu (telefon < 640 px: 16 px, jinak 28 px) — třídy stickyBarCls

@@ -9,6 +9,8 @@ import { isGearSlug, emailTypeForSlug } from './gearEmailTemplates'
 import { withBookingKind, kindCol } from './bookingKindQuery'
 import { isGearBooking } from '../../lib/bookingKind'
 import { staffErr } from '../../lib/staffError'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Note } from '../finance/financeUi'
 
 // Mapování jazyka na vlaječku/label pro náhled (informativní).
 const LANG_LABEL = { cs: '🇨🇿 Čeština', en: '🇬🇧 English', de: '🇩🇪 Deutsch', es: '🇪🇸 Español', fr: '🇫🇷 Français', nl: '🇳🇱 Nederlands', pl: '🇵🇱 Polski', uk: '🇺🇦 Українська' }
@@ -47,9 +49,11 @@ export default function ResendMailTab() {
   const [bookings, setBookings] = useState([])
   const [orders, setOrders] = useState([])
   const [loadingItems, setLoadingItems] = useState(false)
+  const [itemsErr, setItemsErr] = useState(null)
   const [selected, setSelected] = useState(null) // { kind:'booking'|'order', data }
 
   const [templates, setTemplates] = useState([])
+  const [tplErr, setTplErr] = useState(null)
   const [slug, setSlug] = useState('')
   const [regenAttach, setRegenAttach] = useState(false)
 
@@ -61,11 +65,13 @@ export default function ResendMailTab() {
 
   async function loadTemplates() {
     try {
-      const { data } = await supabase.from('email_templates').select('slug, name, active, attachments').eq('active', true).order('name')
+      const { data, error: err } = await supabase.from('email_templates').select('slug, name, active, attachments').eq('active', true).order('name')
+      if (err) throw err
+      setTplErr(null)
       // Protokolové maily nejdou smysluplně přeposlat — přílohu protokolu předává
       // odesílací flow ve Velíně přes attachment_paths, tady by odešly bez ní.
       setTemplates((data || []).filter(t => !PROTOCOL_SLUGS.includes(t.slug)))
-    } catch (e) { debugError('ResendMailTab', 'loadTemplates', e) }
+    } catch (e) { debugError('ResendMailTab', 'loadTemplates', e); setTplErr(e) }
   }
 
   async function handleSearch(e) {
@@ -80,21 +86,22 @@ export default function ResendMailTab() {
       if (err) throw err
       setCustomers(data || [])
       if (!(data || []).length) setError('Žádný zákazník nenalezen.')
-    } catch (e) { setError(`Hledání selhalo: ${e.message}`) }
+    } catch (e) { setError(staffErr(e, 'Hledání se nepodařilo. Zkuste to znovu.')) }
     setSearching(false)
   }
 
   async function selectCustomer(c) {
-    setSelectedCustomer(c); setSelected(null); setResult(null); setError(null); setLoadingItems(true)
+    setSelectedCustomer(c); setSelected(null); setResult(null); setError(null); setItemsErr(null); setLoadingItems(true)
     try {
       const [bRes, oRes] = await Promise.all([
         // booking_kind = výpůjčka výbavy (migrace 20261023a) — bez sloupce se dotaz zopakuje bez něj (bookingKindQuery)
         withBookingKind((withKind) => supabase.from('bookings').select(`id, start_date, end_date, total_price, status, booking_source, language${kindCol(withKind)}, motorcycles!moto_id(model), branch:branches!bookings_branch_id_fkey(name)`).eq('user_id', c.id).order('start_date', { ascending: false }).limit(50)),
         supabase.from('shop_orders').select('id, order_number, total, status, language, created_at').eq('customer_id', c.id).order('created_at', { ascending: false }).limit(50),
       ])
+      if (bRes.error || oRes.error) throw bRes.error || oRes.error
       setBookings(bRes.data || [])
       setOrders(oRes.data || [])
-    } catch (e) { setError(`Načtení rezervací selhalo: ${e.message}`) }
+    } catch (e) { setBookings([]); setOrders([]); setItemsErr(e) }
     setLoadingItems(false)
   }
 
@@ -105,34 +112,39 @@ export default function ResendMailTab() {
     return selectedCustomer?.language || 'cs'
   }
 
+  // Vrací názvy příloh, které se nepřegenerovaly (volání funkce chybu nevyhazuje, jen ji vrátí v odpovědi).
   async function regenerateAttachments() {
-    const warnings = []
-    const inv = (body) => supabase.functions.invoke('generate-invoice', { body: { ...body, send_email: false } })
+    const inv = (body) => supabase.functions.invoke('generate-invoice', { body: { ...body, regenerate: true, send_email: false } })
+    const id = selected.data.id
+    let tasks
     if (selected.kind === 'booking') {
-      const bid = selected.data.id
-      const tasks = [
-        inv({ regenerate: true, booking_id: bid, type: 'advance' }),
-        inv({ regenerate: true, booking_id: bid, type: 'payment_receipt' }),
-        // smlouva/VOP v jazyce zákazníka — bez jazyka by česká verze přepsala (smazala) zákaznickou
-        generateBookingDoc('rental_contract', bid, bookingDocLang(selected.data, selectedCustomer?.language)),
-        generateBookingDoc('vop', bid, bookingDocLang(selected.data, selectedCustomer?.language)),
+      // smlouva/VOP v jazyce zákazníka — bez jazyka by česká verze přepsala (smazala) zákaznickou
+      const lang = bookingDocLang(selected.data, selectedCustomer?.language)
+      tasks = [
+        ['zálohová faktura', inv({ booking_id: id, type: 'advance' })],
+        ['doklad o platbě', inv({ booking_id: id, type: 'payment_receipt' })],
+        ['smlouva', generateBookingDoc('rental_contract', id, lang)],
+        ['VOP', generateBookingDoc('vop', id, lang)],
       ]
       // KF (konečná faktura) vystavuje DB trigger s číslem KF-… — generate-invoice
       // s type='final' by vyrobil JINÝ doklad (prefix FV, přepočítané položky).
       // Pro přílohu jen dorenderujeme PDF stávající KF z uložených položek.
-      if (selected.data.status === 'completed') tasks.push(inv({ render_existing: true, booking_id: bid, type: 'final' }))
-      const res = await Promise.allSettled(tasks)
-      res.forEach((r, i) => { if (r.status === 'rejected') warnings.push(`příloha #${i + 1}: ${r.reason?.message || 'chyba'}`) })
+      if (selected.data.status === 'completed') {
+        tasks.push(['konečná faktura', supabase.functions.invoke('generate-invoice', { body: { render_existing: true, booking_id: id, type: 'final', send_email: false } })])
+      }
     } else {
-      const oid = selected.data.id
-      const res = await Promise.allSettled([
-        inv({ regenerate: true, order_id: oid, type: 'shop_proforma', source: 'shop' }),
-        inv({ regenerate: true, order_id: oid, type: 'payment_receipt', source: 'shop' }),
-        inv({ regenerate: true, order_id: oid, type: 'shop_final', source: 'shop' }),
-      ])
-      res.forEach((r, i) => { if (r.status === 'rejected') warnings.push(`příloha #${i + 1}: ${r.reason?.message || 'chyba'}`) })
+      tasks = [
+        ['zálohová faktura', inv({ order_id: id, type: 'shop_proforma', source: 'shop' })],
+        ['doklad o platbě', inv({ order_id: id, type: 'payment_receipt', source: 'shop' })],
+        ['konečná faktura', inv({ order_id: id, type: 'shop_final', source: 'shop' })],
+      ]
     }
-    return warnings
+    const res = await Promise.allSettled(tasks.map(t => t[1]))
+    // skipped = doklad se u této rezervace nevystavuje (nulová částka…), není to chyba
+    return tasks.filter((t, i) => {
+      const r = res[i]
+      return r.status === 'rejected' || r.value?.error || (r.value?.data?.success === false && !r.value.data.skipped)
+    }).map(t => t[0])
   }
 
   async function handleSend() {
@@ -144,7 +156,7 @@ export default function ResendMailTab() {
     let warnings = []
     try {
       if (regenAttach) {
-        try { warnings = await regenerateAttachments() } catch (e) { warnings.push(`regenerace: ${e.message}`) }
+        try { warnings = await regenerateAttachments() } catch (e) { warnings.push(staffErr(e, 'přílohy se nepodařilo přegenerovat')) }
       }
       // type = logický typ; source rozhodne web_/app variantu (edge fn fallbackuje na base slug).
       // Gear šablona → bez gear_ prefixu (edge gear variantu vybere podle rezervace sama).
@@ -194,7 +206,7 @@ export default function ResendMailTab() {
       setResult({ ok: true, email, lang: effectiveLang(), warnings })
     } catch (e) {
       debugError('ResendMailTab', 'handleSend', e)
-      setError(`Odeslání selhalo: ${e.message}`)
+      setError(e.staff || staffErr(e, 'E-mail se nepodařilo odeslat. Zkuste to znovu.'))
     }
     setSending(false)
   }
@@ -214,7 +226,7 @@ export default function ResendMailTab() {
       <Card>
         <h3 className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Znovu zaslat e-mail</h3>
         <p style={{ fontSize: 13, color: '#1a2e22', marginBottom: 12 }}>
-          Najdi zákazníka, vyber jeho rezervaci nebo objednávku a e-mailovou šablonu. Mail se odešle v jazyce zákazníka s aktuálními přílohami.
+          Najděte zákazníka, vyberte jeho rezervaci nebo objednávku a e-mailovou šablonu. Mail se odešle v jazyce zákazníka s aktuálními přílohami.
           Hodí se pro aktualizaci smlouvy, telefonickou úpravu rezervace nebo úpravu na místě.
         </p>
         <form onSubmit={handleSearch} className="flex gap-2 flex-wrap">
@@ -224,7 +236,7 @@ export default function ResendMailTab() {
         </form>
       </Card>
 
-      {error && <div className="p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <Note onClose={() => setError(null)}>{error}</Note>}
 
       {customers.length > 0 && !selectedCustomer && (
         <Card>
@@ -252,7 +264,7 @@ export default function ResendMailTab() {
             <button onClick={() => { setSelectedCustomer(null); setSelected(null) }} className="text-sm font-bold cursor-pointer max-lg:min-h-[40px]" style={{ color: '#2563eb', background: 'none', border: 'none' }}>← Zpět na výsledky</button>
           </div>
 
-          {loadingItems ? <div className="py-6 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div> : (
+          {loadingItems ? <Loading compact /> : itemsErr ? <LoadError error={itemsErr} what="rezervace a objednávky" onRetry={() => selectCustomer(selectedCustomer)} /> : (
             <>
               <div className="text-xs font-bold uppercase tracking-wide mb-2" style={{ color: '#6b7280' }}>Rezervace ({bookings.length})</div>
               {bookings.length === 0 ? <p style={{ fontSize: 13, color: '#9ca3af', marginBottom: 10 }}>Žádné rezervace</p> : bookings.map(b => {
@@ -294,14 +306,15 @@ export default function ResendMailTab() {
             <div>
               <label className="text-xs font-bold uppercase tracking-wide block mb-1" style={{ color: '#6b7280' }}>E-mailová šablona</label>
               <select value={slug} onChange={e => setSlug(e.target.value)} className="w-full text-sm outline-none" style={inputStyle}>
-                <option value="">— vyber šablonu —</option>
+                <option value="">— vyberte šablonu —</option>
                 {shownTemplates.map(t => <option key={t.slug} value={t.slug}>{t.name} ({t.slug})</option>)}
               </select>
-              {gearSel && (
+              {tplErr && <div className="mt-2"><LoadError error={tplErr} what="šablony" onRetry={loadTemplates} /></div>}
+              {gearSel && !tplErr && (
                 <div className="text-xs mt-1" style={{ color: '#6b7280' }}>
                   {shownTemplates.length > 0
-                    ? 'Výpůjčka výbavy — nabízím jen šablony „Půjčení výbavy“ (gear_…).'
-                    : 'Výpůjčka výbavy — žádná aktivní šablona „Půjčení výbavy“ (gear_…) není. Zkontroluj Dokumenty → E-mailové šablony.'}
+                    ? 'Výpůjčka výbavy — nabízejí se jen šablony „Půjčení výbavy“ (gear_…).'
+                    : 'Výpůjčka výbavy — žádná aktivní šablona „Půjčení výbavy“ (gear_…) není. Zkontrolujte Dokumenty → E-mailové šablony.'}
                 </div>
               )}
             </div>
@@ -323,8 +336,8 @@ export default function ResendMailTab() {
 
           {result?.ok && (
             <div className="p-3 rounded-card mt-3" style={{ background: '#dcfce7', color: '#166534', fontSize: 13 }}>
-              ✓ E-mail odeslán na <strong>{result.email}</strong> ({langLabel(result.lang)}). Najdeš ho v záložce „Zaslané emaily".
-              {result.warnings?.length > 0 && <div style={{ color: '#92400e', marginTop: 6 }}>Pozn. k přílohám: {result.warnings.join('; ')}</div>}
+              ✓ E-mail odeslán na <strong>{result.email}</strong> ({langLabel(result.lang)}). Najdete ho v záložce „Zaslané maily“.
+              {result.warnings?.length > 0 && <div style={{ color: '#92400e', marginTop: 6 }}>Nepřegenerovaly se: {result.warnings.join(', ')}</div>}
             </div>
           )}
         </Card>

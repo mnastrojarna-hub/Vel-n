@@ -10,6 +10,10 @@ import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { sanitizeHtml } from '../../lib/sanitize'
 import { DocCheckAll, DocCheckRow } from './DocStackChecks'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Note } from '../finance/financeUi'
+import { ask } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 
@@ -29,11 +33,15 @@ const STATUS_OPTIONS = [
   { value: 'bounced', label: 'Nedoručeno' },
 ]
 
+// „Object not found“ apod. = soubor v úložišti už není; jiná chyba projde společným překladem.
+const fileErr = (e, text) => (/not.?found|nenalezen|chybí/i.test(e?.message || '') ? `${text} Soubor v úložišti už není.` : `${text} ${staffErr(e, 'Zkuste to znovu.')}`)
+
 export default function SentEmailsTab() {
   const debugMode = useDebugMode()
   const [emails, setEmails] = useState([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [error, setError] = useState(null) // načtení seznamu
+  const [msg, setMsg] = useState(null) // mazání, přílohy
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const defaultFilters = { search: '', statuses: [], sort: 'date_desc' }
@@ -46,6 +54,7 @@ export default function SentEmailsTab() {
   })
   useEffect(() => { try { localStorage.setItem('velin_sentemails_filters', JSON.stringify(filters)) } catch { /* plné/blokované úložiště nesmí shodit stránku */ } }, [filters])
   const [preview, setPreview] = useState(null)
+  const [attErr, setAttErr] = useState(null) // chyba přílohy — ukazuje se v okně náhledu (nad seznamem by byla schovaná pod ním)
   const [selected, setSelected] = useState(() => new Set())
   const [deleting, setDeleting] = useState(false)
   // Historické e-maily neukládaly attachments_meta → přílohu dohledáme podle rezervace.
@@ -71,7 +80,7 @@ export default function SentEmailsTab() {
       setSelected(new Set())
     } catch (e) {
       debugError('SentEmailsTab', 'load', e)
-      setError(e.message)
+      setError(e)
     } finally { setLoading(false) }
   }
 
@@ -87,8 +96,8 @@ export default function SentEmailsTab() {
   }
   async function deleteSelected() {
     if (selected.size === 0) return
-    if (!window.confirm(`Opravdu smazat ${selected.size} zaslaných emailů? Tato akce je nevratná.`)) return
-    setDeleting(true); setError(null)
+    if (!(await ask(`Smazat vybrané zaslané e-maily (${selected.size})? Smaže se jen záznam ve Velínu, vrátit to nejde.`, { danger: true, confirmLabel: 'Smazat' }))) return
+    setDeleting(true); setMsg(null)
     try {
       const ids = [...selected]
       const { error: err } = await debugAction('sent_emails.delete', 'SentEmailsTab', () => supabase.from('sent_emails').delete().in('id', ids))
@@ -98,7 +107,7 @@ export default function SentEmailsTab() {
       else load()
     } catch (e) {
       debugError('SentEmailsTab', 'deleteSelected', e)
-      setError('Mazání selhalo: ' + (e.message || e))
+      setMsg(staffErr(e, 'E-maily se nepodařilo smazat. Zkuste to znovu.'))
     } finally { setDeleting(false) }
   }
 
@@ -169,7 +178,7 @@ export default function SentEmailsTab() {
 
   // Při otevření náhledu bez attachments_meta zkus přílohu dohledat podle rezervace.
   useEffect(() => {
-    setDerivedAtt(null)
+    setDerivedAtt(null); setAttErr(null)
     if (!preview) return
     const logged = Array.isArray(preview.attachments_meta) ? preview.attachments_meta : []
     if (logged.length > 0) return // máme uložené přílohy, dohledávat netřeba
@@ -212,6 +221,7 @@ export default function SentEmailsTab() {
   }
 
   async function openAttachment(path, filename) {
+    setAttErr(null)
     try {
       let { data, error } = await supabase.storage.from('documents').createSignedUrl(path, 60)
       if (error || !data?.signedUrl) {
@@ -222,11 +232,12 @@ export default function SentEmailsTab() {
       window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
     } catch (e) {
       debugError('SentEmailsTab', 'openAttachment', e)
-      setError('Náhled přílohy selhal: ' + (e.message || e))
+      setAttErr(fileErr(e, 'Přílohu se nepodařilo otevřít.'))
     }
   }
 
   async function downloadAttachment(path, filename) {
+    setAttErr(null)
     try {
       let { data, error } = await supabase.storage.from('documents').download(path)
       if (error || !data) {
@@ -244,7 +255,7 @@ export default function SentEmailsTab() {
       URL.revokeObjectURL(url)
     } catch (e) {
       debugError('SentEmailsTab', 'downloadAttachment', e)
-      setError('Stažení přílohy selhalo: ' + (e.message || e))
+      setAttErr(fileErr(e, 'Přílohu se nepodařilo stáhnout.'))
     }
   }
 
@@ -259,7 +270,7 @@ export default function SentEmailsTab() {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3 mb-4">
-        <SearchInput value={filters.search} onChange={v => { setPage(1); setFilters(f => ({ ...f, search: v })) }} placeholder="Hledat email, předmět…" />
+        <SearchInput value={filters.search} onChange={v => { setPage(1); setFilters(f => ({ ...f, search: v })) }} placeholder="Hledat e-mail, předmět…" />
         <CheckboxFilterGroup label="Stav" values={filters.statuses || []}
           onChange={v => { setPage(1); setFilters(f => ({ ...f, statuses: v })) }}
           options={STATUS_OPTIONS} />
@@ -272,7 +283,7 @@ export default function SentEmailsTab() {
         <button onClick={() => { setPage(1); setFilters({ ...defaultFilters }); localStorage.removeItem('velin_sentemails_filters') }}
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
           style={{ padding: '8px 14px', background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}>
-          Reset
+          Zrušit filtry
         </button>
         {selected.size > 0 && (
           <button onClick={deleteSelected} disabled={deleting}
@@ -289,15 +300,14 @@ export default function SentEmailsTab() {
         <strong>DIAGNOSTIKA SentEmailsTab</strong><br/>
         <div>emails: {emails.length} zobrazeno / {total} celkem (strana {page}/{totalPages || 1})</div>
         <div>filtry: statuses={filters.statuses?.length > 0 ? filters.statuses.join(',') : 'vše'}, sort={filters.sort}, search="{filters.search}"</div>
-        {error && <div style={{ color: '#dc2626' }}>ERROR: {error}</div>}
+        {error && <div style={{ color: '#dc2626' }}>ERROR: {String(error?.message || error)}</div>}
       </div>
       )}
 
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <LoadError error={error} what="zaslané maily" onRetry={load} />}
+      {msg && <Note onClose={() => setMsg(null)}>{msg}</Note>}
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {loading ? <Loading /> : error ? null : (
         <>
           {/* < 1024 px: řádky jako karty (7 sloupců s dlouhým předmětem se nevejde) */}
           <Table stack="tablet">
@@ -335,7 +345,7 @@ export default function SentEmailsTab() {
                   </TRow>
                 )
               })}
-              {emails.length === 0 && <TRow><TD colSpan={7}>Žádné zaslané emaily</TD></TRow>}
+              {emails.length === 0 && <TRow><TD colSpan={7}>{filters.search || filters.statuses?.length ? 'Filtrům neodpovídá žádný e-mail.' : 'Žádné zaslané maily'}</TD></TRow>}
             </tbody>
           </Table>
           <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
@@ -343,13 +353,14 @@ export default function SentEmailsTab() {
       )}
 
       {preview && (
-        <Modal open title={`Email: ${preview.subject || '—'}`} onClose={() => setPreview(null)} wide>
+        <Modal open title={`E-mail: ${preview.subject || '—'}`} onClose={() => setPreview(null)} wide>
           <div className="mb-3 text-sm" style={{ color: '#1a2e22' }}>
             <span className="font-bold">Příjemce:</span> {preview.recipient_email} | <span className="font-bold">Datum:</span> {preview.created_at ? new Date(preview.created_at).toLocaleString('cs-CZ') : '—'}
             {preview.template_slug && (
               <> | <span className="font-bold">Šablona:</span> {preview.template_slug}</>
             )}
           </div>
+          {attErr && <Note onClose={() => setAttErr(null)}>{attErr}</Note>}
           {attDeriving && (
             <div className="mb-3 p-3 rounded-card text-sm" style={{ background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22' }}>
               Dohledávám přílohy podle rezervace…
@@ -391,7 +402,7 @@ export default function SentEmailsTab() {
                           </button>
                         </>
                       ) : (
-                        <span className="text-xs" style={{ color: '#9ca3af', fontStyle: 'italic' }} title="Soubor nebyl uložen do storage">nedostupné</span>
+                        <span className="text-xs" style={{ color: '#9ca3af', fontStyle: 'italic' }} title="Soubor se k e-mailu neuložil">nedostupné</span>
                       )}
                     </li>
                   )

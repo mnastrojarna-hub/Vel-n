@@ -8,6 +8,10 @@ import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import RichTextEditor, { buildPreviewHtml } from '../../components/ui/RichTextEditor'
 import { TR_LANGS, useSourceHashes, pickLangs, runDocTranslation, translateAllRows, bulkResultText } from './docTranslations'
 import TranslationStatusChips from './TranslationStatusChips'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Note } from '../finance/financeUi'
+import { ask } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 // Vlastní dokumenty vytvořené ve Velíně (mimo 5 pevných smluvních typů).
 // Tabulka: custom_documents (title, slug, description, kind 'html'|'pdf',
@@ -27,6 +31,7 @@ export default function CustomDocumentsSection() {
   const [docs, setDocs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [msg, setMsg] = useState(null)
   const [tableMissing, setTableMissing] = useState(false)
   const [editing, setEditing] = useState(null)
   const [preview, setPreview] = useState(null)
@@ -55,7 +60,7 @@ export default function CustomDocumentsSection() {
 
   // Všechny vlastní dokumenty naráz: bez force chybějící + zastaralé, s force úplně vše znovu.
   async function handleTranslateAll({ force = false } = {}) {
-    if (force && !window.confirm(`Přeložit znovu všechny vlastní dokumenty do ${TR_LANGS.length} jazyků (${TR_LANGS.join(', ')}) — i ty aktuální? Trvá to desítky minut, nechte stránku otevřenou.`)) return
+    if (force && !(await ask(`Přeložit znovu všechny vlastní dokumenty do ${TR_LANGS.length} jazyků (${TR_LANGS.join(', ')}) — i ty aktuální? Trvá to desítky minut, nechte stránku otevřenou.`, { confirmLabel: 'Přeložit znovu vše' }))) return
     setBulk({ text: 'Překládám…' })
     const res = await translateAllRows('custom_documents', docs, { force, labelOf: d => d.title || d.slug, onText: text => setBulk({ text }) })
     setBulk({ text: bulkResultText(res, 'Vlastní dokumenty'), done: true })
@@ -70,7 +75,7 @@ export default function CustomDocumentsSection() {
       // tabulka ještě neexistuje → schovej sekci místo červené chyby
       if (/relation .*custom_documents.* does not exist|could not find the table/i.test(err.message || '')) {
         setTableMissing(true)
-      } else setError(err.message)
+      } else setError(err)
     } else { setDocs(data || []); setTableMissing(false) }
     setLoading(false)
   }, [])
@@ -82,12 +87,13 @@ export default function CustomDocumentsSection() {
     setToDelete(null)
     const { error: err } = await debugAction('customDocument.delete', 'CustomDocumentsSection', () =>
       supabase.from('custom_documents').delete().eq('id', doc.id), { id: doc.id })
-    if (err) { setError(err.message); return }
+    if (err) { setMsg(staffErr(err, 'Dokument se nepodařilo smazat. Zkuste to znovu.')); return }
+    setMsg(null)
     load()
   }
 
   if (tableMissing) return null
-  if (loading) return <div className="flex justify-center py-8"><div className="animate-spin rounded-full h-7 w-7 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading compact />
 
   return (
     <div className="space-y-3 mt-8">
@@ -97,7 +103,7 @@ export default function CustomDocumentsSection() {
           <p className="text-sm mt-1" style={{ color: '#1a2e22' }}>
             Vlastní texty nebo nahraná PDF. Se zapnutým „Zobrazit na webu" se automaticky objeví v sekci
             {' '}<strong>Dokumenty a návody</strong> na webu vedle ostatních ke stažení. Pro cizojazyčné verze webu
-            klikni <strong>🌍 Přeložit</strong> — Claude přeloží obsah (i z nahraného PDF) do {TR_LANGS.length} jazyků ({TR_LANGS.join(', ')}); cizojazyčná
+            klikněte na <strong>🌍 Přeložit</strong> — obsah se přeloží sám (i z nahraného PDF) do {TR_LANGS.length} jazyků ({TR_LANGS.join(', ')}); cizojazyčná
             verze se pak zobrazí jako přeložená HTML stránka (český originál zůstává beze změny). Po změně textu nebo PDF je překlad
             {' '}<strong>ZASTARALÝ</strong> a web místo něj ukáže závaznou českou verzi, dokud ho znovu nepřeložíte.
           </p>
@@ -107,19 +113,20 @@ export default function CustomDocumentsSection() {
         </Button>
       </div>
 
-      {error && <div className="p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <LoadError error={error} what="vlastní dokumenty" onRetry={load} />}
+      {msg && <Note onClose={() => setMsg(null)}>{msg}</Note>}
 
       {docs.length > 0 && (
         <div className="flex items-center gap-3 flex-wrap">
           <Button onClick={() => handleTranslateAll()} disabled={bulkBusy || !!translatingId}>
             {bulkBusy ? 'Překládám…' : `🌍 Přeložit chybějící a zastaralé (${TR_LANGS.length} jazyků)`}
           </Button>
-          <Button onClick={() => handleTranslateAll({ force: true })} disabled={bulkBusy || !!translatingId}>Přeložit znovu vše (force)</Button>
+          <Button onClick={() => handleTranslateAll({ force: true })} disabled={bulkBusy || !!translatingId}>Přeložit znovu vše</Button>
           {bulk && <span className="text-sm" style={{ color: bulk.done ? '#15803d' : '#6b7a72' }}>{bulk.text}</span>}
         </div>
       )}
 
-      {docs.length === 0 ? (
+      {docs.length === 0 ? !error && (
         <div className="p-3 rounded-card text-center" style={{ background: '#f1faf7', fontSize: 13, color: '#1a2e22' }}>
           Zatím žádné vlastní dokumenty. Klikněte „+ Nový dokument" pro vytvoření textu nebo nahrání PDF.
         </div>
@@ -234,7 +241,7 @@ function EditCustomDocModal({ doc, existingSlugs, onClose, onSaved }) {
       if (upErr) throw upErr
       const { data } = supabase.storage.from('media').getPublicUrl(path)
       setPdfPath(data.publicUrl)
-    } catch (e) { setErr('Nahrání PDF selhalo: ' + (e.message || e)) } finally { setUploading(false) }
+    } catch (e) { setErr(staffErr(e, 'PDF se nepodařilo nahrát. Zkuste to znovu.')) } finally { setUploading(false) }
   }
 
   async function handleSave() {
@@ -278,7 +285,7 @@ function EditCustomDocModal({ doc, existingSlugs, onClose, onSaved }) {
         if (res?.error) throw res.error
       }
       onSaved()
-    } catch (e) { setErr(e.message || String(e)) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e, 'Dokument se neuložil. Zkuste to znovu.')) } finally { setSaving(false) }
   }
 
   // Odsazení lišty = vnitřní odsazení Modalu (telefon < 640 px: 16 px, jinak 28 px) — třídy stickyBarCls
