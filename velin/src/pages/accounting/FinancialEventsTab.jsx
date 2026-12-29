@@ -162,10 +162,10 @@ export default function FinancialEventsTab() {
   return (
     <div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <StatCard label="Čekající ke schválení" value={stats.pending} color="#b45309" />
-        <StatCard label="Připraveno k exportu" value={stats.validated} color="#2563eb" />
-        <StatCard label="Schváleno" value={stats.approved} color="#1a8a18" />
-        <StatCard label="Chyby" value={stats.error} color="#dc2626" />
+        <StatCard label="Čekající ke schválení" value={error ? '—' : stats.pending} color="#b45309" />
+        <StatCard label="Připraveno k exportu" value={error ? '—' : stats.validated} color="#2563eb" />
+        <StatCard label="Schváleno" value={error ? '—' : stats.approved} color="#1a8a18" />
+        <StatCard label="Chyby" value={error ? '—' : stats.error} color="#dc2626" />
       </div>
 
       {stats.approved > 0 && <div className="mb-4"><Button green onClick={pushAllApprovedToFlexi} disabled={bulkPushing}>{bulkPushing ? 'Odesílám…' : `Poslat vše do Flexi (${stats.approved})`}</Button></div>}

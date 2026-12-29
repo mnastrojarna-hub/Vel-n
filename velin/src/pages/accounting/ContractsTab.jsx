@@ -140,10 +140,10 @@ export default function ContractsTab() {
     <div>
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-        <StatCard label="Celkem smluv" value={stats.total} color="#1a2e22" />
-        <StatCard label="Aktivní" value={stats.active} color="#1a8a18" />
-        <StatCard label="Ke schválení" value={stats.pending} color="#b45309" />
-        <StatCard label="Brzy vyprší (30d)" value={stats.expiringSoon} color="#dc2626" />
+        <StatCard label="Celkem smluv" value={error ? '—' : stats.total} color="#1a2e22" />
+        <StatCard label="Aktivní" value={error ? '—' : stats.active} color="#1a8a18" />
+        <StatCard label="Ke schválení" value={error ? '—' : stats.pending} color="#b45309" />
+        <StatCard label="Brzy vyprší (30 dní)" value={error ? '—' : stats.expiringSoon} color="#dc2626" />
       </div>
 
       {/* Filters */}
@@ -252,16 +252,16 @@ export default function ContractsTab() {
       {detail && (
         <Modal open title="Detail smlouvy" onClose={() => setDetail(null)}>
           <div className="grid grid-cols-2 gap-4 mb-4">
-            <MiniField label="Číslo smlouvy" value={detail.contract_number || '—'} mono />
-            <MiniField label="Typ" value={(CONTRACT_TYPES[detail.contract_type] || CONTRACT_TYPES.other).label} />
-            <MiniField label="Název" value={detail.title || '—'} />
-            <MiniField label="Protistrana" value={detail.counterparty || '—'} />
-            <MiniField label="IČO protistrany" value={detail.counterparty_ico || '—'} mono />
-            <MiniField label="Částka" value={detail.amount ? fmt(detail.amount) : '—'} />
-            <MiniField label="Platnost od" value={detail.valid_from ? new Date(detail.valid_from).toLocaleDateString('cs-CZ') : '—'} />
-            <MiniField label="Platnost do" value={detail.valid_until ? new Date(detail.valid_until).toLocaleDateString('cs-CZ') : 'Neurčito'} />
-            <MiniField label="Frekvence platby" value={detail.payment_frequency || '—'} />
-            <MiniField label="Status" value={(STATUS_MAP[detail.status] || STATUS_MAP.draft).label} />
+            <MiniField label="Číslo smlouvy" value={error ? '—' : detail.contract_number || '—'} mono />
+            <MiniField label="Typ" value={error ? '—' : (CONTRACT_TYPES[detail.contract_type] || CONTRACT_TYPES.other).label} />
+            <MiniField label="Název" value={error ? '—' : detail.title || '—'} />
+            <MiniField label="Protistrana" value={error ? '—' : detail.counterparty || '—'} />
+            <MiniField label="IČO protistrany" value={error ? '—' : detail.counterparty_ico || '—'} mono />
+            <MiniField label="Částka" value={error ? '—' : detail.amount ? fmt(detail.amount) : '—'} />
+            <MiniField label="Platnost od" value={error ? '—' : detail.valid_from ? new Date(detail.valid_from).toLocaleDateString('cs-CZ') : '—'} />
+            <MiniField label="Platnost do" value={error ? '—' : detail.valid_until ? new Date(detail.valid_until).toLocaleDateString('cs-CZ') : 'Neurčito'} />
+            <MiniField label="Frekvence platby" value={error ? '—' : detail.payment_frequency || '—'} />
+            <MiniField label="Status" value={error ? '—' : (STATUS_MAP[detail.status] || STATUS_MAP.draft).label} />
           </div>
 
           {/* Employee link */}

@@ -19,11 +19,11 @@ import { staffErr } from '../../lib/staffError'
 const PER_PAGE = 25
 
 const CATEGORIES = [
-  { value: 'vehicles', label: 'Dopravni prostredky' },
-  { value: 'machinery', label: 'Stroje a pristroje' },
+  { value: 'vehicles', label: 'Dopravní prostředky' },
+  { value: 'machinery', label: 'Stroje a přístroje' },
   { value: 'buildings', label: 'Stavby' },
   { value: 'land', label: 'Pozemky' },
-  { value: 'equipment', label: 'Vybaveni' },
+  { value: 'equipment', label: 'Vybavení' },
   { value: 'intangible', label: 'Nehmotný majetek' },
 ]
 
@@ -38,8 +38,8 @@ const DEPRECIATION_GROUPS = [
 ]
 
 const DEPRECIATION_METHODS = [
-  { value: 'linear', label: 'Rovnomerne (linearni)' },
-  { value: 'accelerated', label: 'Zrychlene' },
+  { value: 'linear', label: 'Rovnoměrné (lineární)' },
+  { value: 'accelerated', label: 'Zrychlené' },
 ]
 
 export default function LongTermAssetsTab() {
@@ -255,7 +255,7 @@ export default function LongTermAssetsTab() {
       {subTab === 'assets' && unlinkedMotos.length > 0 && (
         <div className="mb-4 p-4 rounded-card" style={{ background: '#fef3c7', border: '1px solid #fcd34d' }}>
           <div className="text-sm font-extrabold uppercase tracking-wide mb-2" style={{ color: '#b45309' }}>
-            Motorky ve flotile bez zaneseni do majetku ({unlinkedMotos.length})
+            Motorky ve flotile bez zanesení do majetku ({unlinkedMotos.length})
           </div>
           <div className="flex flex-wrap gap-2">
             {unlinkedMotos.map(m => (
@@ -267,7 +267,7 @@ export default function LongTermAssetsTab() {
                   disabled={addingMotoId === m.id}
                   className="text-xs font-bold cursor-pointer rounded max-lg:min-h-[36px] max-lg:!px-3 max-lg:whitespace-nowrap max-lg:shrink-0"
                   style={{ padding: '2px 8px', background: '#1a8a18', color: '#fff', border: 'none', opacity: addingMotoId === m.id ? 0.5 : 1 }}>
-                  {addingMotoId === m.id ? '...' : '+ Pridat'}
+                  {addingMotoId === m.id ? '...' : '+ Přidat'}
                 </button>
               </div>
             ))}
@@ -279,9 +279,9 @@ export default function LongTermAssetsTab() {
 
       {subTab === 'assets' && assets.length > 0 && (
         <div className="grid grid-cols-3 gap-3 mb-4">
-          <MiniStat label="Pořizovací cena celkem" value={fmt(totalPurchase)} color="#1a2e22" />
-          <MiniStat label="Zustat. hodnota celkem" value={fmt(totalCurrent)} color="#1a8a18" />
-          <MiniStat label="Odepsáno celkem" value={fmt(totalDepreciated)} color="#dc2626" />
+          <MiniStat label="Pořizovací cena celkem" value={error ? '—' : fmt(totalPurchase)} color="#1a2e22" />
+          <MiniStat label="Zůstat. hodnota celkem" value={error ? '—' : fmt(totalCurrent)} color="#1a8a18" />
+          <MiniStat label="Odepsáno celkem" value={error ? '—' : fmt(totalDepreciated)} color="#dc2626" />
         </div>
       )}
 
@@ -362,7 +362,7 @@ export default function LongTermAssetsTab() {
                   <TD bold color="#dc2626">{fmt(d.annual_amount)}</TD>
                   <TD>{fmt(d.cumulative_amount)}</TD>
                   <TD color="#1a8a18">{fmt(d.remaining_value)}</TD>
-                  <TD>{d.method === 'linear' ? 'Rovnomerne' : 'Zrychlene'}</TD>
+                  <TD>{d.method === 'linear' ? 'Rovnomerne' : 'Zrychlené'}</TD>
                 </TRow>
               ))}
               {depreciations.length === 0 && <TRow><TD colSpan={7} label="">Žádné odpisy</TD></TRow>}

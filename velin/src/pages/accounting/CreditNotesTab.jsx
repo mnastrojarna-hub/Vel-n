@@ -142,10 +142,10 @@ export default function CreditNotesTab() {
     <div>
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Celkem dobropisů" value={stats.count} color="#dc2626" />
-        <StatCard label="Celkem vráceno" value={fmt(stats.totalRefunded)} color="#dc2626" />
-        <StatCard label="Tento měsíc" value={stats.thisMonthCount} color="#b45309" />
-        <StatCard label="Tento měsíc vráceno" value={fmt(stats.thisMonth)} color="#b45309" />
+        <StatCard label="Celkem dobropisů" value={error ? '—' : stats.count} color="#dc2626" />
+        <StatCard label="Celkem vráceno" value={error ? '—' : fmt(stats.totalRefunded)} color="#dc2626" />
+        <StatCard label="Tento měsíc" value={error ? '—' : stats.thisMonthCount} color="#b45309" />
+        <StatCard label="Tento měsíc vráceno" value={error ? '—' : fmt(stats.thisMonth)} color="#b45309" />
       </div>
 
       {/* Filters */}

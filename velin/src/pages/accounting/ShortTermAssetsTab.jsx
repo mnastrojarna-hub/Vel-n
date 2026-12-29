@@ -18,13 +18,13 @@ import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 const CATEGORIES = [
-  { value: 'material', label: 'Material' },
-  { value: 'inventory', label: 'Drobny majetek' },
-  { value: 'supplies', label: 'Zasoby' },
+  { value: 'material', label: 'Materiál' },
+  { value: 'inventory', label: 'Drobný majetek' },
+  { value: 'supplies', label: 'Zásoby' },
   { value: 'receivables', label: 'Pohledávky' },
-  { value: 'cash', label: 'Penize' },
-  { value: 'bank', label: 'Bankovni ucet' },
-  { value: 'prepaid', label: 'Naklady pristich období' },
+  { value: 'cash', label: 'Peníze' },
+  { value: 'bank', label: 'Bankovní účet' },
+  { value: 'prepaid', label: 'Náklady příštích období' },
 ]
 
 export default function ShortTermAssetsTab() {
@@ -92,9 +92,9 @@ export default function ShortTermAssetsTab() {
 
       {/* Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <MiniStat label="Krátkodobý majetek celkem" value={fmt(summary.total)} color="#1a2e22" />
+        <MiniStat label="Krátkodobý majetek celkem" value={error ? '—' : fmt(summary.total)} color="#1a2e22" />
         {Object.entries(summary.byCategory).slice(0, 3).map(([cat, val]) => (
-          <MiniStat key={cat} label={CATEGORIES.find(c => c.value === cat)?.label || cat} value={fmt(val)} color="#2563eb" />
+          <MiniStat key={cat} label={CATEGORIES.find(c => c.value === cat)?.label || cat} value={error ? '—' : fmt(val)} color="#2563eb" />
         ))}
       </div>
 
@@ -135,7 +135,7 @@ export default function ShortTermAssetsTab() {
                     <div className="flex gap-1 max-lg:flex-wrap">
                       <button onClick={() => setDetail(a)} className="text-sm font-bold cursor-pointer bg-transparent border-none max-lg:px-2" style={{ color: '#2563eb' }}>Detail</button>
                       {a.status === 'active' && (
-                        <button onClick={() => dispose(a.id)} className="text-sm font-bold cursor-pointer bg-transparent border-none max-lg:px-2" style={{ color: '#dc2626' }}>Vyradit</button>
+                        <button onClick={() => dispose(a.id)} className="text-sm font-bold cursor-pointer bg-transparent border-none max-lg:px-2" style={{ color: '#dc2626' }}>Vyřadit</button>
                       )}
                     </div>
                   </TD>

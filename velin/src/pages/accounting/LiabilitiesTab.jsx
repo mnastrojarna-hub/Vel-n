@@ -19,13 +19,13 @@ import { staffErr } from '../../lib/staffError'
 const PER_PAGE = 25
 
 const LIABILITY_TYPES = [
-  { value: 'supplier', label: 'Dodavatele' },
-  { value: 'tax', label: 'Dane a poplatky' },
-  { value: 'social', label: 'Socialni pojištění' },
-  { value: 'health', label: 'Zdravotni pojištění' },
+  { value: 'supplier', label: 'Dodavatelé' },
+  { value: 'tax', label: 'Daně a poplatky' },
+  { value: 'social', label: 'Sociální pojištění' },
+  { value: 'health', label: 'Zdravotní pojištění' },
   { value: 'salary', label: 'Mzdy zaměstnanců' },
-  { value: 'loan', label: 'Uvery a pujcky' },
-  { value: 'other', label: 'Ostatni' },
+  { value: 'loan', label: 'Úvěry a půjčky' },
+  { value: 'other', label: 'Ostatní' },
 ]
 
 const STATUS_OPTIONS = [
@@ -34,6 +34,9 @@ const STATUS_OPTIONS = [
   { value: 'paid', label: 'Uhrazeno' },
   { value: 'overdue', label: 'Po splatnosti' },
 ]
+
+// Po splatnosti = neuhrazený po datu splatnosti (i částečně uhrazený — tomu zůstává stav „Částečně“).
+const isLate = (l) => l.status !== 'paid' && (l.status === 'overdue' || (!!l.due_date && l.due_date < new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' })))
 
 // Stránka při otevření jen čte: údaje podle dokladu srovnává databáze při změně dokladu (trg_sync_liability_from_event),
 // závazek smazaného dokladu maže cizí klíč a „po splatnosti“ nastavuje velin_upkeep (každých 10 minut).
@@ -69,7 +72,7 @@ export default function LiabilitiesTab() {
       setTotal(count || 0)
 
       // Summary
-      const all = await fetchAllRows(() => supabase.from('acc_liabilities').select('type, amount, paid_amount, status')
+      const all = await fetchAllRows(() => supabase.from('acc_liabilities').select('type, amount, paid_amount, status, due_date')
         .in('status', ['pending', 'partial', 'overdue']).order('id'))
       const byType = {}
       let totalOwed = 0
@@ -77,7 +80,7 @@ export default function LiabilitiesTab() {
       for (const l of (all || [])) {
         const remaining = (l.amount || 0) - (l.paid_amount || 0)
         totalOwed += remaining
-        if (l.status === 'overdue') totalOverdue += remaining
+        if (isLate(l)) totalOverdue += remaining
         byType[l.type] = (byType[l.type] || 0) + remaining
       }
       setSummary({ total: totalOwed, overdue: totalOverdue, byType })
@@ -157,13 +160,13 @@ export default function LiabilitiesTab() {
       {error && <LoadError error={error} what="závazky" onRetry={load} />}
 
       {/* Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+      {!error && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         <MiniStat label="Neuhrazeno celkem" value={fmt(summary.total)} color="#dc2626" />
         <MiniStat label="Po splatnosti" value={fmt(summary.overdue)} color="#b45309" />
         {Object.entries(summary.byType).slice(0, 2).map(([type, val]) => (
           <MiniStat key={type} label={LIABILITY_TYPES.find(t => t.value === type)?.label || type} value={fmt(val)} color="#6b7280" />
         ))}
-      </div>
+      </div>}
 
       {loading ? <Loading /> : error ? null : (
         <>
@@ -187,7 +190,7 @@ export default function LiabilitiesTab() {
             <tbody>
               {liabilities.map(l => {
                 const remaining = (l.amount || 0) - (l.paid_amount || 0)
-                const isOverdue = l.status === 'overdue'
+                const isOverdue = isLate(l)
                 return (
                   <TRow key={l.id}>
                     <TD><RowCheckbox id={l.id} selectedIds={selectedIds} setSelectedIds={setSelectedIds} stopPropagation={false} /></TD>

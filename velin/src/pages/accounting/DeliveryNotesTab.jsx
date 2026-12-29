@@ -20,8 +20,8 @@ const PER_PAGE = 25
 
 const MATCH_STATUS = {
   matched: { label: 'Napárováno', color: '#1a8a18', bg: '#dcfce7' },
-  unmatched: { label: 'Čeká na FA', color: '#b45309', bg: '#fef3c7' },
-  missing_dl: { label: 'Chybí DL', color: '#dc2626', bg: '#fee2e2' },
+  unmatched: { label: 'Čeká na fakturu', color: '#b45309', bg: '#fef3c7' },
+  missing_dl: { label: 'Chybí dodací list', color: '#dc2626', bg: '#fee2e2' },
   manual: { label: 'Ručně', color: '#6b7280', bg: '#f3f4f6' },
 }
 
@@ -196,17 +196,17 @@ export default function DeliveryNotesTab() {
     <div>
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-        <StatCard label="Celkem DL" value={stats.total} color="#1a2e22" />
-        <StatCard label="Napárováno" value={stats.matched} color="#1a8a18" />
-        <StatCard label="DL čeká na FA" value={stats.unmatched} color="#b45309" />
-        <StatCard label="FA bez DL" value={stats.missingDl} color="#dc2626" />
+        <StatCard label="Dodacích listů" value={error ? '—' : stats.total} color="#1a2e22" />
+        <StatCard label="Napárováno" value={error ? '—' : stats.matched} color="#1a8a18" />
+        <StatCard label="Čeká na fakturu" value={error ? '—' : stats.unmatched} color="#b45309" />
+        <StatCard label="Faktur bez dodacího listu" value={error ? '—' : stats.missingDl} color="#dc2626" />
       </div>
 
       {/* AI matching button */}
       {(stats.unmatched > 0 || stats.missingDl > 0) && (
         <div className="mb-4">
           <Button green onClick={runAiMatching}>
-            AI párování ({stats.unmatched} DL + {stats.missingDl} FA)
+            Spárovat automaticky ({stats.unmatched} dodacích listů, {stats.missingDl} faktur)
           </Button>
         </div>
       )}
@@ -215,9 +215,9 @@ export default function DeliveryNotesTab() {
       <div className="flex flex-wrap items-center gap-3 mb-4">
         {[
           { value: 'all', label: 'Vše' },
-          { value: 'unmatched', label: 'DL bez FA' },
+          { value: 'unmatched', label: 'Čeká na fakturu' },
           { value: 'matched', label: 'Napárováno' },
-          { value: 'missing_dl', label: 'FA bez DL' },
+          { value: 'missing_dl', label: 'Faktury bez dodacího listu' },
         ].map(f => (
           <button key={f.value} onClick={() => { setPage(1); setFilter(f.value) }}
             className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer max-lg:min-h-[36px]"
@@ -255,7 +255,7 @@ export default function DeliveryNotesTab() {
             <thead>
               <TRow header>
                 <TH><SelectAllCheckbox items={notes.filter(n => !n._isInvoice)} selectedIds={selectedIds} setSelectedIds={setSelectedIds} /></TH>
-                <TH>{filter === 'missing_dl' ? 'Č. faktury' : 'Č. DL'}</TH>
+                <TH>{filter === 'missing_dl' ? 'Č. faktury' : 'Číslo'}</TH>
                 <TH>Dodavatel</TH>
                 <TH>Částka</TH>
                 <TH>Datum</TH>
@@ -315,7 +315,7 @@ export default function DeliveryNotesTab() {
                   </tr>
                 )
               })}
-              {notes.length === 0 && <tr style={{ borderBottom: '1px solid #d4e8e0' }}><TD label="" colSpan={8}>{filter === 'missing_dl' ? 'Žádné faktury bez DL' : 'Žádné dodací listy'}</TD></tr>}
+              {notes.length === 0 && <tr style={{ borderBottom: '1px solid #d4e8e0' }}><TD label="" colSpan={8}>{filter === 'missing_dl' ? 'Žádné faktury bez dodacího listu' : 'Žádné dodací listy'}</TD></tr>}
             </tbody>
           </Table>
           <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />

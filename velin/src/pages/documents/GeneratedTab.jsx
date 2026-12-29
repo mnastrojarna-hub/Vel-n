@@ -186,7 +186,7 @@ export default function GeneratedTab() {
             onClick={() => { setPage(1); setFilters({ ...defaultFilters }) }}
             className="text-sm font-bold cursor-pointer rounded-btn"
             style={{ padding: '8px 14px', background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}>
-            Resetovat filtry
+            Zrušit filtry
           </button>
         )}
         <div className="ml-auto">

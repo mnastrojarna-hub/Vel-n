@@ -16,7 +16,7 @@ const Act = ({ color = '#1a2e22', onClick, disabled, children }) => (
 /** Tabulka dokladů. `actions` = { open, print, download, send, cancel }; `busy` = id dokladu, kde akce právě běží. */
 export default function InvoicesTable({ rows, selectedIds, setSelectedIds, actions, busy }) {
   return (
-    <Table stack="tablet">
+    <Table stack="tablet" className="lg:max-2xl:[&_td]:!px-2 lg:max-2xl:[&_th]:!px-2">
       <thead>
         <TRow header>
           <TH><SelectAllCheckbox items={rows} selectedIds={selectedIds} setSelectedIds={setSelectedIds} /></TH>
@@ -49,7 +49,7 @@ export default function InvoicesTable({ rows, selectedIds, setSelectedIds, actio
               <TD>{dateText(inv.due_date)}</TD>
               <TD><Badge label={st.label} color={st.color} bg={st.bg} /></TD>
               <TD className="mg-stack-full">
-                <div className="flex gap-1 flex-wrap max-lg:justify-end lg:min-w-[235px]" onClick={e => e.stopPropagation()}>
+                <div className="flex gap-1 flex-wrap max-lg:justify-end lg:min-w-[172px]" onClick={e => e.stopPropagation()}>
                   <Act color="#2563eb" onClick={() => actions.open(inv)}>Náhled</Act>
                   <Act disabled={off} onClick={() => actions.print(inv)}>Tisk</Act>
                   <Act disabled={off} onClick={() => actions.download(inv)}>Stáhnout</Act>

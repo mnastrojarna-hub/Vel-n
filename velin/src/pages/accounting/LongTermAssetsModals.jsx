@@ -9,9 +9,9 @@ import { staffErr } from '../../lib/staffError'
 import { LoadError } from '../../components/ui/States'
 
 const CATEGORIES = [
-  { value: 'vehicles', label: 'Dopravni prostredky' }, { value: 'machinery', label: 'Stroje a pristroje' },
+  { value: 'vehicles', label: 'Dopravní prostředky' }, { value: 'machinery', label: 'Stroje a přístroje' },
   { value: 'buildings', label: 'Stavby' }, { value: 'land', label: 'Pozemky' },
-  { value: 'equipment', label: 'Vybaveni' }, { value: 'intangible', label: 'Nehmotný majetek' },
+  { value: 'equipment', label: 'Vybavení' }, { value: 'intangible', label: 'Nehmotný majetek' },
 ]
 
 const DEPRECIATION_GROUPS = [
@@ -24,7 +24,7 @@ const DEPRECIATION_GROUPS = [
 ]
 
 const DEPRECIATION_METHODS = [
-  { value: 'linear', label: 'Rovnomerne (linearni)' }, { value: 'accelerated', label: 'Zrychlene' },
+  { value: 'linear', label: 'Rovnoměrné (lineární)' }, { value: 'accelerated', label: 'Zrychlené' },
 ]
 
 const inputStyle = { padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }
@@ -88,10 +88,10 @@ export function AssetDetailModal({ asset, onClose }) {
         <DetailRow label="Název" value={asset.name} />
         <DetailRow label="Kategorie" value={CATEGORIES.find(c => c.value === asset.category)?.label || asset.category} />
         <DetailRow label="Pořizovací cena" value={fmt(asset.purchase_price)} />
-        <DetailRow label="Zustat. hodnota" value={fmt(asset.current_value)} />
+        <DetailRow label="Zůstat. hodnota" value={fmt(asset.current_value)} />
         <DetailRow label="Odepsáno" value={`${fmt(asset.total_depreciated)} (${pct}%)`} />
         <DetailRow label="Odpisová skupina" value={group ? group.label : `Sk. ${asset.depreciation_group}`} />
-        <DetailRow label="Metoda" value={asset.depreciation_method === 'linear' ? 'Rovnomerne' : 'Zrychlene'} />
+        <DetailRow label="Metoda" value={asset.depreciation_method === 'linear' ? 'Rovnomerne' : 'Zrychlené'} />
         <DetailRow label="Datum pořízení" value={asset.acquired_date ? new Date(asset.acquired_date).toLocaleDateString('cs-CZ') : '—'} />
       </div>
       <div className="mb-4">

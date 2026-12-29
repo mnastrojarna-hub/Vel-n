@@ -9,6 +9,7 @@ import { isGearSlug, emailTypeForSlug } from './gearEmailTemplates'
 import { withBookingKind, kindCol } from './bookingKindQuery'
 import { isGearBooking } from '../../lib/bookingKind'
 import { staffErr } from '../../lib/staffError'
+import { dateText } from '../../lib/format'
 import { Loading, LoadError } from '../../components/ui/States'
 import { Note } from '../finance/financeUi'
 
@@ -274,7 +275,7 @@ export default function ResendMailTab() {
                     <span style={{ fontSize: 16 }}>{isGearBooking(b) ? '🧥' : '🏍️'}</span>
                     <span className="text-sm font-bold font-mono">{b.id.slice(-8).toUpperCase()}</span>
                     <span className="text-sm">{isGearBooking(b) ? `Výpůjčka výbavy${b.branch?.name ? ` · ${b.branch.name}` : ''}` : (b.motorcycles?.model || '—')}</span>
-                    <span className="text-sm" style={{ color: '#1a2e22' }}>{(b.start_date || '').slice(0, 10)} → {(b.end_date || '').slice(0, 10)}</span>
+                    <span className="text-sm" style={{ color: '#1a2e22' }}>{dateText((b.start_date || '').slice(0, 10))} → {dateText((b.end_date || '').slice(0, 10))}</span>
                     <Badge label={STATUS_LABEL[b.status] || b.status} color="#1a2e22" bg="#e2f5ec" />
                     <span className="text-sm font-bold ml-auto">{Number(b.total_price || 0).toLocaleString('cs-CZ')} Kč</span>
                   </div>
@@ -288,7 +289,7 @@ export default function ResendMailTab() {
                   <div key={o.id} onClick={() => setSelected({ kind: 'order', data: o })} className="flex items-center gap-3 p-3 rounded-lg mb-2 transition-shadow max-lg:flex-wrap max-lg:gap-y-1.5" style={rowSel(isSel)}>
                     <span style={{ fontSize: 16 }}>📦</span>
                     <span className="text-sm font-bold font-mono">{o.order_number || o.id.slice(-8).toUpperCase()}</span>
-                    <span className="text-sm" style={{ color: '#1a2e22' }}>{(o.created_at || '').slice(0, 10)}</span>
+                    <span className="text-sm" style={{ color: '#1a2e22' }}>{dateText((o.created_at || '').slice(0, 10))}</span>
                     <Badge label={STATUS_LABEL[o.status] || o.status} color="#1a2e22" bg="#e2f5ec" />
                     <span className="text-sm font-bold ml-auto">{Number(o.total || 0).toLocaleString('cs-CZ')} Kč</span>
                   </div>

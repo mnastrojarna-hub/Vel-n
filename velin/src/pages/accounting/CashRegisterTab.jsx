@@ -88,7 +88,7 @@ export default function CashRegisterTab() {
         </select>
         <button onClick={() => { setPage(1); setFilters({ ...defaultFilters }); localStorage.removeItem('velin_cashregister_filters') }}
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
-          style={{ padding: '8px 14px', background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}>Reset</button>
+          style={{ padding: '8px 14px', background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}>Zrušit filtry</button>
         <div className="ml-auto">
           <Button green onClick={() => setShowAdd(true)}>+ Nový záznam</Button>
         </div>

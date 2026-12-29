@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react'
+import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { debugLog } from '../lib/debugLog'
 import ErrorBoundary from '../components/ErrorBoundary'
@@ -22,13 +22,17 @@ export default function Government() {
   const [params] = useSearchParams()
   const [tab, setTab] = useTabParam(TABS.map(t => t.key), { page: 'Government' })
   const [showAll, setShowAll] = useState(() => !!params.get('tab') && tab !== 'firma')
+  const top = useRef(null)
   useEffect(() => { debugLog('page.mount', 'Government') }, [])
+  // odkaz je pod stránkou, záložky nahoře → po rozbalení je ukaž
+  const toggle = () => { setShowAll(v => !v); setTab('firma'); if (!showAll) setTimeout(() => top.current?.scrollIntoView({ block: 'end' }), 0) }
   const { Screen } = TABS.find(t => t.key === tab)
   return (
     <div>
+      <div ref={top} />
       {showAll && <Tabs tabs={TABS} active={tab} onChange={setTab} />}
       <Suspense fallback={<Loading />}><ErrorBoundary key={tab}><Screen /></ErrorBoundary></Suspense>
-      <button type="button" onClick={() => { setShowAll(v => !v); setTab('firma') }} className="mt-6 text-sm font-bold cursor-pointer underline max-lg:min-h-[40px]"
+      <button type="button" onClick={toggle} className="mt-6 text-sm font-bold cursor-pointer underline max-lg:min-h-[40px]"
         style={{ color: '#6b7280', background: 'none', border: 'none', padding: 0 }}>
         {showAll ? 'Skrýt nepoužívané záložky' : 'Zobrazit i nepoužívané záložky (pojistky, datová schránka, výkazy a přiznání)'}
       </button>

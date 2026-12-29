@@ -125,7 +125,7 @@ export default function TaxTab() {
         <button onClick={() => { setFilters({ ...defaultFilters }); localStorage.removeItem('velin_tax_filters') }}
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
           style={{ padding: '8px 14px', background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}>
-          Reset
+          Zrušit filtry
         </button>
         <div className="ml-auto flex gap-2">
           <Button onClick={() => handleExport('csv')}>CSV</Button>
