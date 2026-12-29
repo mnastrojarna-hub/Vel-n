@@ -1,7 +1,6 @@
 // ===== ai-public-agent/tools-defs-manage.ts =====
 // Definice nástrojů webového agenta — dohledání a úpravy existující rezervace, objednávky, přesměrování. Vyčleněno z index.ts (2026-12-17) beze změny obsahu;
 // úplný seznam skládá tools-defs.ts.
-
 export const MANAGE_TOOLS = [
   {
     name: 'find_my_booking',
@@ -9,12 +8,23 @@ export const MANAGE_TOOLS = [
     input_schema: {
       type: 'object',
       properties: {
-        booking_id: { type: 'string', description: 'Číslo rezervace `#XXXXXXXX` (z potvrzovacího e-mailu nebo booking_number z lookup_my_bookings), plné UUID, nebo odkaz „Upravit rezervaci".' },
-        contact: { type: 'string', description: 'VOLITELNÉ — vyplň až ve FULL ověření (změna za peníze). Email NEBO telefon, na který přišlo potvrzení (email = obsahuje @, jinak CZ telefon 9 číslic).' },
-        password_last4: { type: 'string', description: 'VOLITELNÉ — vyplň až ve FULL ověření (změna za peníze). POSLEDNÍ 4 znaky hesla (string). NIKDY si je nevymýšlej. U LIGHT (jen číslo rezervace) nech prázdné — server vrátí stav bez PII.' },
+        booking_id: {
+          type: 'string',
+          description: 'Číslo rezervace `#XXXXXXXX` (z potvrzovacího e-mailu nebo booking_number z lookup_my_bookings), plné UUID, nebo odkaz „Upravit rezervaci".'
+        },
+        contact: {
+          type: 'string',
+          description: 'VOLITELNÉ — vyplň až ve FULL ověření (změna za peníze). Email NEBO telefon, na který přišlo potvrzení (email = obsahuje @, jinak CZ telefon 9 číslic).'
+        },
+        password_last4: {
+          type: 'string',
+          description: 'VOLITELNÉ — vyplň až ve FULL ověření (změna za peníze). POSLEDNÍ 4 znaky hesla (string). NIKDY si je nevymýšlej. U LIGHT (jen číslo rezervace) nech prázdné — server vrátí stav bez PII.'
+        }
       },
-      required: ['booking_id'],
-    },
+      required: [
+        'booking_id'
+      ]
+    }
   },
   {
     name: 'lookup_my_bookings',
@@ -22,10 +32,15 @@ export const MANAGE_TOOLS = [
     input_schema: {
       type: 'object',
       properties: {
-        contact: { type: 'string', description: 'E-mail (obsahuje @) NEBO telefon (CZ = 9 číslic, +420 prefix OK), na který zákazník rezervoval.' },
+        contact: {
+          type: 'string',
+          description: 'E-mail (obsahuje @) NEBO telefon (CZ = 9 číslic, +420 prefix OK), na který zákazník rezervoval.'
+        }
       },
-      required: ['contact'],
-    },
+      required: [
+        'contact'
+      ]
+    }
   },
   {
     name: 'get_booking_emails',
@@ -33,10 +48,15 @@ export const MANAGE_TOOLS = [
     input_schema: {
       type: 'object',
       properties: {
-        booking_id: { type: 'string', description: 'Číslo rezervace `#XXXXXXXX`, plné UUID, nebo odkaz „Upravit rezervaci".' },
+        booking_id: {
+          type: 'string',
+          description: 'Číslo rezervace `#XXXXXXXX`, plné UUID, nebo odkaz „Upravit rezervaci".'
+        }
       },
-      required: ['booking_id'],
-    },
+      required: [
+        'booking_id'
+      ]
+    }
   },
   {
     name: 'get_booking_readiness',
@@ -44,10 +64,15 @@ export const MANAGE_TOOLS = [
     input_schema: {
       type: 'object',
       properties: {
-        booking_id: { type: 'string', description: 'Číslo rezervace `#XXXXXXXX`, plné UUID, nebo odkaz „Upravit rezervaci".' },
+        booking_id: {
+          type: 'string',
+          description: 'Číslo rezervace `#XXXXXXXX`, plné UUID, nebo odkaz „Upravit rezervaci".'
+        }
       },
-      required: ['booking_id'],
-    },
+      required: [
+        'booking_id'
+      ]
+    }
   },
   {
     name: 'get_order_status',
@@ -55,10 +80,15 @@ export const MANAGE_TOOLS = [
     input_schema: {
       type: 'object',
       properties: {
-        contact: { type: 'string', description: 'E-mail (obsahuje @) NEBO číslo objednávky (např. „OBJ-2026-0007"), případně kód voucheru.' },
+        contact: {
+          type: 'string',
+          description: 'E-mail (obsahuje @) NEBO číslo objednávky (např. „OBJ-2026-0007"), případně kód voucheru.'
+        }
       },
-      required: ['contact'],
-    },
+      required: [
+        'contact'
+      ]
+    }
   },
   {
     name: 'preview_booking_change',
@@ -66,21 +96,55 @@ export const MANAGE_TOOLS = [
     input_schema: {
       type: 'object',
       properties: {
-        booking_id: { type: 'string' },
-        contact: { type: 'string', description: 'Email nebo telefon (totožně jako u find_my_booking).' },
-        password_last4: { type: 'string' },
-        new_start_date: { type: 'string', description: 'YYYY-MM-DD nebo nech prázdné pokud beze změny.' },
-        new_end_date: { type: 'string', description: 'YYYY-MM-DD nebo nech prázdné pokud beze změny.' },
-        new_moto_id: { type: 'string', description: 'UUID nové motorky pokud chce vyměnit, jinak prázdné.' },
-        new_pickup_method: { type: 'string', description: 'self / delivery — pokud mění způsob vyzvednutí.' },
-        new_pickup_address: { type: 'string' },
-        new_pickup_fee: { type: 'number', description: 'Kč za přistavení k zákazníkovi (pokud delivery). 0 pokud self.' },
-        new_return_method: { type: 'string', description: 'self / delivery — pokud mění způsob vrácení.' },
-        new_return_address: { type: 'string' },
-        new_return_fee: { type: 'number', description: 'Kč za vyzvednutí od zákazníka (pokud delivery). 0 pokud self.' },
+        booking_id: {
+          type: 'string'
+        },
+        contact: {
+          type: 'string',
+          description: 'Email nebo telefon (totožně jako u find_my_booking).'
+        },
+        password_last4: {
+          type: 'string'
+        },
+        new_start_date: {
+          type: 'string',
+          description: 'YYYY-MM-DD nebo nech prázdné pokud beze změny.'
+        },
+        new_end_date: {
+          type: 'string',
+          description: 'YYYY-MM-DD nebo nech prázdné pokud beze změny.'
+        },
+        new_moto_id: {
+          type: 'string',
+          description: 'UUID nové motorky pokud chce vyměnit, jinak prázdné.'
+        },
+        new_pickup_method: {
+          type: 'string',
+          description: 'self / delivery — pokud mění způsob vyzvednutí.'
+        },
+        new_pickup_address: {
+          type: 'string'
+        },
+        new_pickup_fee: {
+          type: 'number',
+          description: 'Kč za přistavení k zákazníkovi (pokud delivery). 0 pokud self.'
+        },
+        new_return_method: {
+          type: 'string',
+          description: 'self / delivery — pokud mění způsob vrácení.'
+        },
+        new_return_address: {
+          type: 'string'
+        },
+        new_return_fee: {
+          type: 'number',
+          description: 'Kč za vyzvednutí od zákazníka (pokud delivery). 0 pokud self.'
+        }
       },
-      required: ['booking_id'],
-    },
+      required: [
+        'booking_id'
+      ]
+    }
   },
   {
     name: 'apply_booking_change',
@@ -88,21 +152,50 @@ export const MANAGE_TOOLS = [
     input_schema: {
       type: 'object',
       properties: {
-        booking_id: { type: 'string' },
-        contact: { type: 'string' },
-        password_last4: { type: 'string' },
-        new_start_date: { type: 'string' },
-        new_end_date: { type: 'string' },
-        new_moto_id: { type: 'string' },
-        new_pickup_method: { type: 'string' },
-        new_pickup_address: { type: 'string' },
-        new_pickup_fee: { type: 'number' },
-        new_return_method: { type: 'string' },
-        new_return_address: { type: 'string' },
-        new_return_fee: { type: 'number' },
-        reason: { type: 'string', description: 'Krátký důvod změny (např. "kratší pobyt", "jiný den", "změna adresy").' },
+        booking_id: {
+          type: 'string'
+        },
+        contact: {
+          type: 'string'
+        },
+        password_last4: {
+          type: 'string'
+        },
+        new_start_date: {
+          type: 'string'
+        },
+        new_end_date: {
+          type: 'string'
+        },
+        new_moto_id: {
+          type: 'string'
+        },
+        new_pickup_method: {
+          type: 'string'
+        },
+        new_pickup_address: {
+          type: 'string'
+        },
+        new_pickup_fee: {
+          type: 'number'
+        },
+        new_return_method: {
+          type: 'string'
+        },
+        new_return_address: {
+          type: 'string'
+        },
+        new_return_fee: {
+          type: 'number'
+        },
+        reason: {
+          type: 'string',
+          description: 'Krátký důvod změny (např. "kratší pobyt", "jiný den", "změna adresy").'
+        }
       },
-      required: ['booking_id'],
-    },
-  },
-]
+      required: [
+        'booking_id'
+      ]
+    }
+  }
+];
