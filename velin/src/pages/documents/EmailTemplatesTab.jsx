@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import Card from '../../components/ui/Card'
@@ -14,6 +15,9 @@ import { GEAR_CATEGORY, gearTemplateMeta, sampleVarsFor } from './gearEmailTempl
 import { SUBSCRIPTION_CATEGORY, subscriptionTemplateMeta, subscriptionSampleVars, templateDisplayName } from './subscriptionEmailTemplates'
 import { loadCompanyInfo, currentIssuer, companyDocVars, formatIban, registerFooterLine } from '../../lib/company'
 import { staffErr } from '../../lib/staffError'
+import { Loading, LoadError } from '../../components/ui/States'
+import { must } from '../finance/financeUi'
+import { askText } from '../../lib/ask'
 
 const SAMPLE_VARS = {
   // Booking email vars
@@ -215,8 +219,8 @@ const ATTACHMENT_OPTIONS = [
   { value: 'KF',       label: 'KF — Konečná faktura' },
   { value: 'Smlouva',  label: 'Smlouva — Nájemní smlouva' },
   { value: 'VOP',      label: 'VOP — Všeobecné obchodní podmínky' },
-  { value: 'Dobropis', label: 'Dobropis — Credit note (storno/zkrácení)' },
-  { value: 'Voucher',  label: 'Voucher — Dárkový poukaz' },
+  { value: 'Dobropis', label: 'Dobropis — vrácení peněz (storno, zkrácení)' },
+  { value: 'Voucher',  label: 'Dárkový poukaz' },
   { value: 'eshop_DP', label: 'eshop DP — Doklad o platbě (e-shop)' },
   { value: 'eshop_KF', label: 'eshop KF — Konečná faktura (e-shop)' },
 ]
@@ -283,6 +287,7 @@ function wrapPreview(bodyHtml) {
 export default function EmailTemplatesTab() {
   const [templates, setTemplates] = useState([])
   const [sentEmails, setSentEmails] = useState([])
+  const [sentErr, setSentErr] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(null)
@@ -300,24 +305,24 @@ export default function EmailTemplatesTab() {
   useEffect(() => { load(); loadSent(); loadCompanyInfo() }, [])
 
   async function load() {
-    setLoading(true)
+    setLoading(true); setError(null)
     try {
       const { data, error: err } = await supabase.from('email_templates').select('*').order('name')
       if (err) throw err
       setTemplates(data || [])
-    } catch (e) { setError(e.message) }
+    } catch (e) { setError(e) }
     setLoading(false)
   }
 
   async function loadSent() {
     try {
-      const { data } = await supabase.from('sent_emails').select('*').order('created_at', { ascending: false }).limit(30)
-      setSentEmails(data || [])
-    } catch {}
+      setSentErr(null)
+      setSentEmails(await must(supabase.from('sent_emails').select('*').order('created_at', { ascending: false }).limit(30)) || [])
+    } catch (e) { setSentErr(e) }
   }
 
-  if (loading) return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-  if (error) return <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>
+  if (loading) return <Loading />
+  if (error) return <LoadError error={error} what="e-mailové šablony" onRetry={load} />
 
   const filteredTemplates = templates.filter(t => {
     const meta = getTemplateMeta(t.slug)
@@ -351,7 +356,13 @@ export default function EmailTemplatesTab() {
   return (
     <div>
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
-        <h2 className="text-lg font-extrabold" style={{ color: '#1a2e22' }}>E-mailové šablony</h2>
+        <div>
+          <h2 className="text-lg font-extrabold" style={{ color: '#1a2e22' }}>E-mailové šablony</h2>
+          <p className="text-sm mt-1" style={{ color: '#6b7280', maxWidth: 720 }}>
+            Texty e-mailů, které systém posílá sám (potvrzení, doklady, kódy, storno). Krátké zprávy, SMS a WhatsApp mají šablony ve{' '}
+            <Link to="/zpravy?tab=sablony" className="font-bold" style={{ color: '#2563eb' }}>Zprávy → Šablony</Link>.
+          </p>
+        </div>
         <button onClick={() => setCreating(true)}
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
           style={{ padding: '10px 18px', background: '#74FB71', border: '1px solid #1a8a18', color: '#0a1f15' }}>
@@ -376,7 +387,7 @@ export default function EmailTemplatesTab() {
           <button onClick={() => { setFilters({ ...defaultFilters }); localStorage.removeItem('velin_emailtemplates_filters') }}
             className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
             style={{ padding: '8px 14px', background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}>
-            Reset
+            Zrušit filtry
           </button>
         )}
       </div>
@@ -402,7 +413,7 @@ export default function EmailTemplatesTab() {
       )}
 
       <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3 mt-8" style={{ color: '#1a2e22' }}>Poslední odeslané e-maily</h3>
-      <SentEmailsTable emails={filteredEmails} />
+      {sentErr ? <LoadError error={sentErr} what="poslední odeslané e-maily" onRetry={loadSent} /> : <SentEmailsTable emails={filteredEmails} />}
 
       {editing && (
         <EditEmailTemplateModal
@@ -453,7 +464,7 @@ function TemplateCard({ template, onEdit }) {
           <Badge label={chanDef.label} color={chanDef.color} bg={chanDef.bg} />
           <Badge label={catDef.label} color={catDef.color} bg={catDef.bg} />
           <Badge label={template.active ? 'Aktivní' : 'Neaktivní'} color={template.active ? '#1a8a18' : '#6b7280'} bg={template.active ? '#dcfce7' : '#f3f4f6'} />
-          {isEmptyBody && <Badge label="PRÁZDNÉ BODY" color="#ffffff" bg="#dc2626" />}
+          {isEmptyBody && <Badge label="CHYBÍ TEXT" color="#ffffff" bg="#dc2626" />}
           {!isEmptyBody && bodyLangCount === 0 && <Badge label="Bez překladů" color="#92400e" bg="#fef3c7" />}
         </div>
       </div>
@@ -461,7 +472,7 @@ function TemplateCard({ template, onEdit }) {
 
       {isEmptyBody && (
         <div className="rounded-btn max-lg:rounded-2xl text-xs mb-2" style={{ padding: '6px 10px', background: '#fee2e2', border: '1px solid #fca5a5', color: '#991b1b' }}>
-          ⚠️ Šablona má prázdné tělo — při odeslání se použije systémový fallback text z kódu, který tady ve Velíně nevidíš. Doplň prosím obsah níže.
+          ⚠️ Šablona nemá text — při odeslání se použije náhradní text, který tady ve Velíně nevidíte. Doplňte prosím obsah.
         </div>
       )}
 
@@ -574,8 +585,8 @@ function EditEmailTemplateModal({ template, onClose, onSaved, isNew = false }) {
     setSaving(true); setErr(null)
     try {
       if (isNew) {
-        if (!slug || !slug.trim()) throw new Error('Slug je povinný (kód šablony, např. booking_reminder)')
-        if (!/^[a-z0-9_]+$/.test(slug.trim())) throw new Error('Slug může obsahovat jen malá písmena, čísla a podtržítka')
+        if (!slug || !slug.trim()) throw new Error('Vyplňte kód šablony, např. booking_reminder.')
+        if (!/^[a-z0-9_]+$/.test(slug.trim())) throw new Error('Kód šablony může obsahovat jen malá písmena, číslice a podtržítka.')
       }
       const { data: { user } } = await supabase.auth.getUser()
       const payload = {
@@ -601,7 +612,7 @@ function EditEmailTemplateModal({ template, onClose, onSaved, isNew = false }) {
         await supabase.from('admin_audit_log').insert({ admin_id: user?.id, action: 'email_template_updated', new_data: { template_id: template.id } })
       }
       onSaved()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e, 'Šablona se neuložila. Zkuste to znovu.')) } finally { setSaving(false) }
   }
 
   async function handleTestSend() {
@@ -617,9 +628,9 @@ function EditEmailTemplateModal({ template, onClose, onSaved, isNew = false }) {
         } catch { /* fallback na auth.user.email */ }
       }
       if (!to) {
-        const prompted = window.prompt('E-mail pro test (admin nemá uložený e-mail v profilu):', '')
-        if (!prompted) { setTesting(false); return }
-        to = prompted.trim()
+        const typed = await askText('Váš účet nemá uložený e-mail. Kam zkušební e-mail poslat?', { title: 'Zkušební e-mail', placeholder: 'jmeno@example.cz', required: true, confirmLabel: 'Odeslat test' })
+        if (!typed?.trim()) { setTesting(false); return }
+        to = typed.trim()
       }
 
       // Renderuj subject + body s ukázkovými proměnnými (jako náhled, aby test
@@ -640,7 +651,7 @@ function EditEmailTemplateModal({ template, onClose, onSaved, isNew = false }) {
       if (payload && payload.success === false) throw new Error(staffErr(payload, 'Zkušební e-mail se nepodařilo odeslat — zkuste to znovu.'))
       setTestOk(`Test odeslán na ${to}.`)
     } catch (e) {
-      setErr(`Test e-mail se nepodařilo odeslat: ${e.message || 'Edge Function nemusí být nasazena.'}`)
+      setErr(staffErr(e, 'Zkušební e-mail se nepodařilo odeslat. Zkuste to znovu.'))
     }
     setTesting(false)
   }
@@ -653,7 +664,7 @@ function EditEmailTemplateModal({ template, onClose, onSaved, isNew = false }) {
         <div className="flex flex-wrap gap-x-4 gap-y-1" style={{ fontSize: 12 }}>
           <span><strong style={{ color: '#1a2e22' }}>Spouštěč:</strong> {meta.trigger || '—'}</span>
           <span><strong style={{ color: '#1a2e22' }}>Přílohy (reálně):</strong> {attachmentsSel.length > 0 ? attachmentsSel.join(', ') : '—'}</span>
-          <span><strong style={{ color: '#1a2e22' }}>Slug:</strong> <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: 4 }}>{template.slug}</code></span>
+          <span><strong style={{ color: '#1a2e22' }}>Kód:</strong> <code style={{ background: '#e5e7eb', padding: '1px 4px', borderRadius: 4 }}>{template.slug}</code></span>
         </div>
       </div>
 
@@ -661,12 +672,12 @@ function EditEmailTemplateModal({ template, onClose, onSaved, isNew = false }) {
         <div><Label>Název</Label><input type="text" value={name} onChange={e => setName(e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} placeholder="např. Připomínka 24h před převzetím" /></div>
         {isNew && (
           <div>
-            <Label>Slug (kód šablony)</Label>
+            <Label>Kód šablony</Label>
             <input type="text" value={slug} onChange={e => setSlug(e.target.value.toLowerCase().replace(/\s+/g, '_'))}
               className="w-full rounded-btn text-sm outline-none font-mono"
               style={inputStyle} placeholder="např. booking_reminder_24h" />
             <div className="text-xs mt-1" style={{ color: '#6b7280' }}>
-              Malá písmena, čísla, podtržítka. Slug je trvalý identifikátor — nelze později změnit.
+              Malá písmena, čísla, podtržítka. Kód je trvalý — později ho nejde změnit.
             </div>
           </div>
         )}
@@ -694,7 +705,7 @@ function EditEmailTemplateModal({ template, onClose, onSaved, isNew = false }) {
         <div>
           <Label>Přílohy</Label>
           <div className="text-xs mb-2" style={{ color: '#6b7280' }}>
-            Vyberte které dokumenty se k tomuto e-mailu automaticky přiloží. Edge funkce je vygeneruje (nebo dohledá v invoices/documents) podle booking/order ID.
+            Vyberte, které dokumenty se k tomuto e-mailu automaticky přiloží. Server je při odeslání dohledá u rezervace nebo objednávky, případně vygeneruje.
           </div>
           <div className="flex flex-wrap gap-2">
             {ATTACHMENT_OPTIONS.map(opt => {

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
+import { fetchAllRows } from '../../lib/branchFleet'
 import { exportToCsv, bulkDelete } from '../../lib/bulkActions'
 import { supabase } from '../../lib/supabase'
 import { debugAction, debugLog, debugError } from '../../lib/debugLog'
@@ -10,15 +11,19 @@ import Pagination from '../../components/ui/Pagination'
 import { useDebugMode } from '../../hooks/useDebugMode'
 import { AddAssetModal, AssetDetailModal } from './LongTermAssetsModals'
 import { TAB2, TOUCH_BTNS, ROWS_WHITE, CB_ROW } from './FinanceBStack'
+import { Loading, LoadError } from '../../components/ui/States'
+import { runBulk, must } from '../finance/financeUi'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 
 const CATEGORIES = [
-  { value: 'vehicles', label: 'Dopravni prostredky' },
-  { value: 'machinery', label: 'Stroje a pristroje' },
+  { value: 'vehicles', label: 'Dopravní prostředky' },
+  { value: 'machinery', label: 'Stroje a přístroje' },
   { value: 'buildings', label: 'Stavby' },
   { value: 'land', label: 'Pozemky' },
-  { value: 'equipment', label: 'Vybaveni' },
+  { value: 'equipment', label: 'Vybavení' },
   { value: 'intangible', label: 'Nehmotný majetek' },
 ]
 
@@ -33,8 +38,8 @@ const DEPRECIATION_GROUPS = [
 ]
 
 const DEPRECIATION_METHODS = [
-  { value: 'linear', label: 'Rovnomerne (linearni)' },
-  { value: 'accelerated', label: 'Zrychlene' },
+  { value: 'linear', label: 'Rovnoměrné (lineární)' },
+  { value: 'accelerated', label: 'Zrychlené' },
 ]
 
 export default function LongTermAssetsTab() {
@@ -83,7 +88,7 @@ export default function LongTermAssetsTab() {
       }
     } catch (e) {
       debugError('LongTermAssetsTab', 'load', e)
-      setError(e.message)
+      setError(e)
     } finally {
       setLoading(false)
     }
@@ -95,11 +100,12 @@ export default function LongTermAssetsTab() {
         supabase.from('motorcycles').select('id, model, spz, vin, acquired_at, status'),
         supabase.from('acc_long_term_assets').select('motorcycle_id').not('motorcycle_id', 'is', null),
       ])
+      if (motosRes.error || assetsRes.error) throw motosRes.error || assetsRes.error
       const linkedIds = new Set((assetsRes.data || []).map(a => a.motorcycle_id))
       const unlinked = (motosRes.data || []).filter(m => !linkedIds.has(m.id) && m.status !== 'retired')
       setUnlinkedMotos(unlinked)
     } catch (e) {
-      console.error('checkUnlinkedMotorcycles:', e)
+      debugError('LongTermAssetsTab', 'checkUnlinkedMotorcycles', e)
     }
   }
 
@@ -122,7 +128,7 @@ export default function LongTermAssetsTab() {
       if (err) throw err
       await load()
     } catch (e) {
-      setError('Chyba přidání motorky do majetku: ' + e.message)
+      tell(`Motorku se nepodařilo přidat do majetku. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true })
     } finally {
       setAddingMotoId(null)
     }
@@ -132,22 +138,24 @@ export default function LongTermAssetsTab() {
     setGenerating(true)
     setError(null)
     try {
-      const { data: allAssets } = await supabase.from('acc_long_term_assets').select('*')
-        .eq('status', 'active')
+      const allAssets = await fetchAllRows(() => supabase.from('acc_long_term_assets').select('*')
+        .eq('status', 'active').order('id'))
 
       for (const asset of (allAssets || [])) {
         // Check if already generated
         const existing = await supabase.from('acc_depreciation_entries').select('id')
-          .eq('asset_id', asset.id).eq('year', year).maybeSingle()
+          .eq('asset_id', asset.id).eq('year', year).limit(1).maybeSingle()
+        if (existing.error) throw existing.error
         if (existing.data) continue
 
         const group = DEPRECIATION_GROUPS.find(g => g.value === asset.depreciation_group)
         if (!group) continue
 
         // Count existing depreciation years
-        const { count: depYears } = await supabase.from('acc_depreciation_entries').select('id', { count: 'exact', head: true })
+        const { count: depYears, error: cntErr } = await supabase.from('acc_depreciation_entries').select('id', { count: 'exact', head: true })
           .eq('asset_id', asset.id)
 
+        if (cntErr) throw cntErr
         const isFirstYear = depYears === 0
         const yearNumber = (depYears || 0) + 1
 
@@ -178,7 +186,7 @@ export default function LongTermAssetsTab() {
         const newValue = (asset.current_value || 0) - annualAmount
         const totalDepreciated = (asset.total_depreciated || 0) + annualAmount
 
-        await supabase.from('acc_depreciation_entries').insert({
+        await must(supabase.from('acc_depreciation_entries').insert({
           asset_id: asset.id,
           year,
           year_number: yearNumber,
@@ -187,26 +195,27 @@ export default function LongTermAssetsTab() {
           remaining_value: newValue,
           method: asset.depreciation_method,
           depreciation_group: asset.depreciation_group,
-        })
+        }))
 
-        await supabase.from('acc_long_term_assets').update({
+        await must(supabase.from('acc_long_term_assets').update({
           current_value: newValue,
           total_depreciated: totalDepreciated,
-        }).eq('id', asset.id)
+        }).eq('id', asset.id))
 
         // Auto accounting entry
-        await supabase.from('accounting_entries').insert({
+        await must(supabase.from('accounting_entries').insert({
           type: 'expense',
           amount: annualAmount,
           description: `Odpis: ${asset.name} (rok ${yearNumber}/${group.years})`,
           category: 'odpisy',
           date: `${year}-12-31`,
-        })
+        }))
       }
 
       await load()
     } catch (e) {
-      setError('Chyba generovani odpisů: ' + e.message)
+      tell(`Odpisy se nepodařilo vygenerovat celé. ${staffErr(e, 'Zkuste to znovu — hotové položky se přeskočí.')}`, { danger: true })
+      load()
     } finally {
       setGenerating(false)
     }
@@ -234,10 +243,10 @@ export default function LongTermAssetsTab() {
       </div>
 
       <div className="flex items-center gap-3 mb-4">
-        {subTab === 'assets' && <Button green onClick={() => setShowAdd(true)}>+ Novy dlouhodobý majetek</Button>}
+        {subTab === 'assets' && <Button green onClick={() => setShowAdd(true)}>+ Nový dlouhodobý majetek</Button>}
         {subTab === 'depreciations' && (
           <Button green onClick={() => generateDepreciation(now.getFullYear())} disabled={generating}>
-            {generating ? 'Generuji...' : `Generovat odpisy ${now.getFullYear()}`}
+            {generating ? 'Generuji…' : `Generovat odpisy ${now.getFullYear()}`}
           </Button>
         )}
       </div>
@@ -246,7 +255,7 @@ export default function LongTermAssetsTab() {
       {subTab === 'assets' && unlinkedMotos.length > 0 && (
         <div className="mb-4 p-4 rounded-card" style={{ background: '#fef3c7', border: '1px solid #fcd34d' }}>
           <div className="text-sm font-extrabold uppercase tracking-wide mb-2" style={{ color: '#b45309' }}>
-            Motorky ve flotile bez zaneseni do majetku ({unlinkedMotos.length})
+            Motorky ve flotile bez zanesení do majetku ({unlinkedMotos.length})
           </div>
           <div className="flex flex-wrap gap-2">
             {unlinkedMotos.map(m => (
@@ -258,7 +267,7 @@ export default function LongTermAssetsTab() {
                   disabled={addingMotoId === m.id}
                   className="text-xs font-bold cursor-pointer rounded max-lg:min-h-[36px] max-lg:!px-3 max-lg:whitespace-nowrap max-lg:shrink-0"
                   style={{ padding: '2px 8px', background: '#1a8a18', color: '#fff', border: 'none', opacity: addingMotoId === m.id ? 0.5 : 1 }}>
-                  {addingMotoId === m.id ? '...' : '+ Pridat'}
+                  {addingMotoId === m.id ? '...' : '+ Přidat'}
                 </button>
               </div>
             ))}
@@ -266,35 +275,33 @@ export default function LongTermAssetsTab() {
         </div>
       )}
 
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <LoadError error={error} what="dlouhodobý majetek" onRetry={load} />}
 
       {subTab === 'assets' && assets.length > 0 && (
         <div className="grid grid-cols-3 gap-3 mb-4">
-          <MiniStat label="Pořizovací cena celkem" value={fmt(totalPurchase)} color="#1a2e22" />
-          <MiniStat label="Zustat. hodnota celkem" value={fmt(totalCurrent)} color="#1a8a18" />
-          <MiniStat label="Odepsáno celkem" value={fmt(totalDepreciated)} color="#dc2626" />
+          <MiniStat label="Pořizovací cena celkem" value={error ? '—' : fmt(totalPurchase)} color="#1a2e22" />
+          <MiniStat label="Zůstat. hodnota celkem" value={error ? '—' : fmt(totalCurrent)} color="#1a8a18" />
+          <MiniStat label="Odepsáno celkem" value={error ? '—' : fmt(totalDepreciated)} color="#dc2626" />
         </div>
       )}
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : subTab === 'assets' ? (
+      {loading ? <Loading /> : error ? null : subTab === 'assets' ? (
         <>
           <BulkActionsBar count={selectedIds.size} onClear={() => setSelectedIds(new Set())} actions={[
-            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('long-term-assets', [
+            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('dlouhodoby-majetek', [
               { key: 'name', label: 'Název' }, { key: 'category', label: 'Kategorie' },
               { key: 'depreciation_group', label: 'Skupina' }, { key: 'depreciation_method', label: 'Metoda' },
-              { key: 'purchase_price', label: 'Pořizovací cena' }, { key: 'residual_value', label: 'Zůst. hodnota' },
+              { key: 'purchase_price', label: 'Pořizovací cena' }, { key: 'current_value', label: 'Zůst. hodnota' },
               { key: 'total_depreciated', label: 'Odepsáno' }, { key: 'invoice_number', label: 'Doklad' },
             ], assets.filter(a => selectedIds.has(a.id))) },
-            { label: 'Smazat', icon: '🗑', danger: true, confirm: 'Trvale smazat {count} položek dlouhodobého majetku?', onClick: async () => { await bulkDelete('acc_long_term_assets', [...selectedIds], 'long_assets_bulk_deleted'); setSelectedIds(new Set()); load() } },
+            { label: 'Smazat', icon: '🗑', danger: true, onClick: () => runBulk({ question: `Trvale smazat ${selectedIds.size} položek dlouhodobého majetku?`, danger: true, confirmLabel: 'Smazat', run: () => bulkDelete('acc_long_term_assets', [...selectedIds], 'long_assets_bulk_deleted'), done: () => { setSelectedIds(new Set()); load() } }) },
           ]} />
           <Table stack="tablet" className={`${TAB2} ${CB_ROW} ${TOUCH_BTNS}`}>
             <thead>
               <TRow header>
                 <TH><SelectAllCheckbox items={assets} selectedIds={selectedIds} setSelectedIds={setSelectedIds} /></TH>
                 <TH>Název</TH><TH>Kategorie</TH><TH>Sk.</TH><TH>Metoda</TH>
-                <TH>Poriz. cena</TH><TH>Zust. hodnota</TH><TH>Odepsáno</TH><TH>Stav</TH><TH>Doklad</TH><TH>Akce</TH>
+                <TH>Pořiz. cena</TH><TH>Zůst. hodnota</TH><TH>Odepsáno</TH><TH>Stav</TH><TH>Doklad</TH><TH>Akce</TH>
               </TRow>
             </thead>
             <tbody>
@@ -319,7 +326,7 @@ export default function LongTermAssetsTab() {
                     </TD>
                     <TD>
                       {a.missing_purchase_doc ? (
-                        <span className="text-xs font-bold" style={{ color: '#dc2626' }}>Chybi doklad</span>
+                        <span className="text-xs font-bold" style={{ color: '#dc2626' }}>Chybí doklad</span>
                       ) : a.invoice_number ? (
                         <span className="text-xs font-bold" style={{ color: '#1a8a18' }}>OK</span>
                       ) : (
@@ -332,7 +339,7 @@ export default function LongTermAssetsTab() {
                   </TRow>
                 )
               })}
-              {assets.length === 0 && <TRow><TD colSpan={11} label="" className="mg-stack-full">Zadny dlouhodobý majetek</TD></TRow>}
+              {assets.length === 0 && <TRow><TD colSpan={11} label="" className="mg-stack-full">Žádný dlouhodobý majetek</TD></TRow>}
             </tbody>
           </Table>
           <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
@@ -343,7 +350,7 @@ export default function LongTermAssetsTab() {
             <thead>
               <TRow header>
                 <TH>Majetek</TH><TH>Rok</TH><TH>Rok odpisů</TH><TH>Roční odpis</TH>
-                <TH>Kumulativne</TH><TH>Zbyva</TH><TH>Metoda</TH>
+                <TH>Kumulativně</TH><TH>Zbývá</TH><TH>Metoda</TH>
               </TRow>
             </thead>
             <tbody>
@@ -355,7 +362,7 @@ export default function LongTermAssetsTab() {
                   <TD bold color="#dc2626">{fmt(d.annual_amount)}</TD>
                   <TD>{fmt(d.cumulative_amount)}</TD>
                   <TD color="#1a8a18">{fmt(d.remaining_value)}</TD>
-                  <TD>{d.method === 'linear' ? 'Rovnomerne' : 'Zrychlene'}</TD>
+                  <TD>{d.method === 'linear' ? 'Rovnomerne' : 'Zrychlené'}</TD>
                 </TRow>
               ))}
               {depreciations.length === 0 && <TRow><TD colSpan={7} label="">Žádné odpisy</TD></TRow>}

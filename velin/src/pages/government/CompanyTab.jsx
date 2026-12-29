@@ -5,6 +5,9 @@ import { purgeWebCache } from '../../lib/webCache'
 import { OPERATOR, setCompanyInfoCache, validateCompanyInfo } from '../../lib/company'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Note } from '../finance/financeUi'
+import { staffErr } from '../../lib/staffError'
 
 // Firemní údaje = `app_settings.company_info` — JEDINÉ místo, odkud provozovatele a účet čtou
 // faktury, smlouvy, QR platba, e-maily, web i appka. (Dřív tahle záložka zapisovala
@@ -75,7 +78,7 @@ async function issuedDocsAreFrozen() {
 export default function CompanyTab() {
   const [values, setValues] = useState({})
   const [loaded, setLoaded] = useState(false)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(null) // chyba načtení — formulář se záložními údaji by šel omylem uložit
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState(null)
   const base = useRef(null) // hodnota z DB, ze které formulář vznikl (kontrola souběžné změny při uložení)
@@ -83,14 +86,14 @@ export default function CompanyTab() {
   useEffect(() => { load() }, [])
 
   async function load() {
+    setLoaded(false)
     try {
       // řádek v DB ještě není → předvyplní se záložní údaje provozovatele
       base.current = await readCompanyInfo()
       setValues(toForm(base.current || OPERATOR))
-      setLoadFailed(false)
+      setLoadFailed(null)
     } catch (e) {
-      setLoadFailed(true)
-      setMsg({ type: 'error', text: `Firemní údaje se nepodařilo načíst: ${e.message}` })
+      setLoadFailed(e)
     }
     setLoaded(true)
   }
@@ -113,7 +116,7 @@ export default function CompanyTab() {
       const same = (k) => String(current?.[k] ?? '') === String(next[k] ?? '') || (k === 'vat_payer' && (current?.[k] === true) === next[k])
       const identityChanged = !current || IDENTITY_KEYS.some(k => !same(k))
       if (identityChanged && !(await issuedDocsAreFrozen())) {
-        setMsg({ type: 'error', text: 'Změnu provozovatele nebo účtu teď nelze uložit: některé už vystavené doklady nemají uloženého vystavitele (invoices.issuer_snapshot) a změna by je přepsala. Počkejte na dokončení nasazení databáze, případně kontaktujte správce.' })
+        setMsg({ type: 'error', text: 'Změnu provozovatele nebo účtu teď nelze uložit: některé už vystavené doklady nemají uloženého vystavitele a změna by je přepsala. Počkejte na dokončení nasazení databáze, případně kontaktujte správce.' })
         return
       }
       const value = { ...(current || {}), ...next }
@@ -132,13 +135,14 @@ export default function CompanyTab() {
       purgeWebCache() // web čte company_info (JSON-LD) přes file-cache
       setMsg({ type: 'ok', text: 'Firemní údaje uloženy.' })
     } catch (e) {
-      setMsg({ type: 'error', text: `Uložení selhalo: ${e.message}` })
+      setMsg({ type: 'error', text: staffErr(e, 'Firemní údaje se neuložily. Zkuste to znovu.') })
     } finally {
       setSaving(false)
     }
   }
 
-  if (!loaded) return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+  if (!loaded) return <Loading />
+  if (loadFailed) return <LoadError error={loadFailed} what="firemní údaje" onRetry={load} />
 
   return (
     <div className="max-w-lg">
@@ -173,10 +177,10 @@ export default function CompanyTab() {
           </div>
         ))}
         {msg && (
-          <div className="mt-4 p-3 rounded-card" style={{ background: msg.type === 'ok' ? '#dcfce7' : '#fee2e2', color: msg.type === 'ok' ? '#166534' : '#dc2626', fontSize: 13 }}>{msg.text}</div>
+          <div className="mt-4"><Note kind={msg.type === 'ok' ? 'ok' : 'error'} onClose={() => setMsg(null)}>{msg.text}</Note></div>
         )}
         <div className="mt-5">
-          <Button green onClick={save} disabled={saving || loadFailed}>{saving ? 'Ukládám…' : 'Uložit údaje'}</Button>
+          <Button green onClick={save} disabled={saving}>{saving ? 'Ukládám…' : 'Uložit údaje'}</Button>
         </div>
       </Card>
     </div>

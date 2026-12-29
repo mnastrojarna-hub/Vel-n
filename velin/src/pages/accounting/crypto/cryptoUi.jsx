@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Loading } from '../../../components/ui/States'
 
 // Drobné sdílené kousky UI záložky Krypto (a karty krypto vratky v detailu rezervace).
 
@@ -12,9 +13,7 @@ export function Notice({ children, tone }) {
   )
 }
 
-export function Spinner() {
-  return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-}
+export const Spinner = () => <Loading />
 
 export function Pill({ s }) {
   return (

@@ -40,7 +40,7 @@ export default function CryptoWallets({ notify, onChanged }) {
     <div className="mb-6">
       <p className="mb-3" style={{ fontSize: 13, color: '#1a2e22', lineHeight: 1.55 }}>
         Zadávejte jen <b>veřejný klíč účtu</b> (xpub / zpub…) nebo <b>adresu</b> firemní peněženky — nikdy obnovovací slova ani soukromý klíč.
-        Každá změna minci vypne; zapnout jde až po kontrole adres ve vaší peněžence (po změně už dříve nastavené peněženky nejdřív za 24 hodin — o změně chodí e-mail na adresu firmy). Zákazníci minci uvidí, až bude zapnutá i platba kryptoměnou v CMS → Feature flags.
+        Každá změna minci vypne; zapnout jde až po kontrole adres ve vaší peněžence (po změně už dříve nastavené peněženky nejdřív za 24 hodin — o změně chodí e-mail na adresu firmy). Zákazníci minci uvidí, až bude zapnutá i platba kryptoměnou v Texty webu → Přepínače funkcí.
       </p>
       <Table stack="tablet">
         <thead><TRow header><TH>Mince</TH><TH>Režim</TH><TH>Klíč / adresa</TH><TH>Potvrzení</TH><TH>Ověřeno</TH><TH>Stav</TH><TH>Akce</TH></TRow></thead>

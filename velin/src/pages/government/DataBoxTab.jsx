@@ -10,6 +10,8 @@ import Button from '../../components/ui/Button'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import Modal from '../../components/ui/Modal'
 import { staffErr } from '../../lib/staffError'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Note, must } from '../finance/financeUi'
 
 const REPORT_LABELS = {
   vat_return: 'Přiznání k DPH',
@@ -34,6 +36,9 @@ const RECIPIENT_LABELS = {
 export default function DataBoxTab() {
   const [dsId, setDsId] = useState('')
   const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(null)
+  const [cfgErr, setCfgErr] = useState(null)
+  const [reportsErr, setReportsErr] = useState(null)
   const [loaded, setLoaded] = useState(false)
   const [reports, setReports] = useState([])
   const [submittedReports, setSubmittedReports] = useState([])
@@ -46,34 +51,42 @@ export default function DataBoxTab() {
   useEffect(() => { load(); loadReports() }, [])
 
   async function load() {
-    const { data } = await supabase.from('cms_variables').select('value').eq('key', 'datove_schranky_id').single()
-    if (data) setDsId(data.value || '')
-    setLoaded(true)
+    setCfgErr(null)
+    try {
+      const row = await must(supabase.from('cms_variables').select('value').eq('key', 'datove_schranky_id').maybeSingle())
+      if (row) setDsId(row.value || '')
+      setLoaded(true)
+    } catch (e) { setCfgErr(e) }
   }
 
   async function loadReports() {
-    setLoadingReports(true)
-    const [approved, submitted] = await Promise.all([
-      supabase.from('flexi_reports').select('*').eq('status', 'approved').order('year', { ascending: false }),
-      supabase.from('flexi_reports').select('*').eq('status', 'submitted').order('submitted_at', { ascending: false }).limit(20),
-    ])
-    setReports(approved.data || [])
-    setSubmittedReports(submitted.data || [])
+    setLoadingReports(true); setReportsErr(null)
+    try {
+      const [approved, submitted] = await Promise.all([
+        must(supabase.from('flexi_reports').select('*').eq('status', 'approved').order('year', { ascending: false })),
+        must(supabase.from('flexi_reports').select('*').eq('status', 'submitted').order('submitted_at', { ascending: false }).limit(20)),
+      ])
+      setReports(approved || [])
+      setSubmittedReports(submitted || [])
+    } catch (e) { setReportsErr(e) }
     setLoadingReports(false)
   }
 
   async function save() {
-    setSaving(true)
-    const { data: existing } = await supabase.from('cms_variables').select('id').eq('key', 'datove_schranky_id').single()
-    if (existing) {
-      await debugAction('dataBox.update', 'DataBoxTab', () =>
-        supabase.from('cms_variables').update({ value: dsId }).eq('id', existing.id)
-      , { key: 'datove_schranky_id', value: dsId })
-    } else {
-      await debugAction('dataBox.create', 'DataBoxTab', () =>
-        supabase.from('cms_variables').insert({ key: 'datove_schranky_id', value: dsId, group: 'general' })
-      , { key: 'datove_schranky_id', value: dsId })
-    }
+    setSaving(true); setSaved(null)
+    try {
+      const existing = await must(supabase.from('cms_variables').select('id').eq('key', 'datove_schranky_id').maybeSingle())
+      if (existing) {
+        await must(debugAction('dataBox.update', 'DataBoxTab', () =>
+          supabase.from('cms_variables').update({ value: dsId }).eq('id', existing.id)
+        , { key: 'datove_schranky_id', value: dsId }))
+      } else {
+        await must(debugAction('dataBox.create', 'DataBoxTab', () =>
+          supabase.from('cms_variables').insert({ key: 'datove_schranky_id', value: dsId, category: 'general' })
+        , { key: 'datove_schranky_id', value: dsId }))
+      }
+      setSaved({ kind: 'ok', text: 'Uloženo.' })
+    } catch (e) { setSaved({ kind: 'error', text: staffErr(e, 'ID datové schránky se neuložilo. Zkuste to znovu.') }) }
     setSaving(false)
   }
 
@@ -88,7 +101,7 @@ export default function DataBoxTab() {
       setResult(data)
       await loadReports()
     } catch (e) {
-      setError('Odeslání selhalo: ' + e.message)
+      setError(staffErr(e, 'Výkaz se nepodařilo odeslat.'))
     }
     setSending(null); setConfirmReport(null)
   }
@@ -100,6 +113,7 @@ export default function DataBoxTab() {
       {/* DS configuration */}
       <Card className="mb-4">
         <div className="text-sm font-bold mb-3" style={{ color: '#0f1a14' }}>Nastavení datové schránky</div>
+        {cfgErr && <LoadError error={cfgErr} what="nastavení" onRetry={load} />}
         {loaded && (
           <div className="flex items-end gap-3">
             <div className="flex-1">
@@ -112,9 +126,10 @@ export default function DataBoxTab() {
             <Button green onClick={save} disabled={saving}>{saving ? 'Ukládám…' : 'Uložit'}</Button>
           </div>
         )}
+        {saved && <div className="mt-3"><Note kind={saved.kind} onClose={() => setSaved(null)}>{saved.text}</Note></div>}
       </Card>
 
-      {error && <div className="mb-3 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <Note onClose={() => setError(null)}>{error}</Note>}
 
       {result && (
         <Card className="mb-4" style={{ background: '#dcfce7' }}>
@@ -136,12 +151,8 @@ export default function DataBoxTab() {
         <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>
           Schválené výkazy k odeslání
         </h3>
-        {loadingReports ? (
-          <div className="flex justify-center py-4">
-            <div className="animate-spin rounded-full h-6 w-6 border-t-2" style={{ borderColor: '#74FB71' }} />
-          </div>
-        ) : reports.length === 0 ? (
-          <p className="text-sm py-2" style={{ color: '#6b7280' }}>Žádné schválené výkazy. Schvalte je nejdřív v záložce Státní správa → Výkazy a přiznání.</p>
+        {loadingReports ? <Loading compact /> : reportsErr ? <LoadError error={reportsErr} what="výkazy" onRetry={loadReports} /> : reports.length === 0 ? (
+          <p className="text-sm py-2" style={{ color: '#6b7280' }}>Žádné schválené výkazy. Schvalte je nejdřív v záložce Výkazy a přiznání.</p>
         ) : (
           <Table stack>
             <thead>
@@ -163,7 +174,7 @@ export default function DataBoxTab() {
                       disabled={sending === r.id}
                       className="rounded-btn text-xs font-bold cursor-pointer max-lg:!py-2.5 max-lg:!px-4"
                       style={{ padding: '4px 12px', background: '#2563eb', border: 'none', color: '#fff' }}>
-                      {sending === r.id ? 'Odesílám...' : 'Odeslat datovkou'}
+                      {sending === r.id ? 'Odesílám…' : 'Odeslat datovkou'}
                     </button>
                   </TD>
                 </TRow>
@@ -215,7 +226,7 @@ export default function DataBoxTab() {
           <div className="flex justify-end gap-2">
             <Button onClick={() => setConfirmReport(null)}>Zrušit</Button>
             <Button green onClick={() => handleSend(confirmReport)} disabled={!!sending}>
-              {sending ? 'Odesílám...' : 'Odeslat'}
+              {sending ? 'Odesílám…' : 'Odeslat'}
             </Button>
           </div>
         </Modal>

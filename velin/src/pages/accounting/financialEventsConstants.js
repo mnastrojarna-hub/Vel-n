@@ -3,34 +3,34 @@ export const PER_PAGE = 25
 export const STATUS_MAP = {
   pending:   { label: 'Čeká',        color: '#6b7280', bg: '#f3f4f6' },
   enriched:  { label: 'Ke schválení', color: '#b45309', bg: '#fef3c7' },
-  validated: { label: 'Pripraven',    color: '#2563eb', bg: '#dbeafe' },
+  validated: { label: 'Připraveno',    color: '#2563eb', bg: '#dbeafe' },
   exported:  { label: 'Odesláno',     color: '#7c3aed', bg: '#ede9fe' },
   approved:  { label: 'Schváleno',    color: '#1a8a18', bg: '#dcfce7' },
-  submitted: { label: 'Podano FU',   color: '#059669', bg: '#d1fae5' },
+  submitted: { label: 'Podáno FÚ',   color: '#059669', bg: '#d1fae5' },
   error:     { label: 'Chyba',        color: '#dc2626', bg: '#fee2e2' },
 }
 
 export const TYPE_MAP = {
   revenue: { label: 'Příjem',  color: '#1a8a18', bg: '#dcfce7' },
-  expense: { label: 'Vydaj',   color: '#dc2626', bg: '#fee2e2' },
+  expense: { label: 'Výdaj',   color: '#dc2626', bg: '#fee2e2' },
   asset:   { label: 'Majetek', color: '#7c3aed', bg: '#ede9fe' },
   payroll: { label: 'Mzdy',    color: '#b45309', bg: '#fef3c7' },
 }
 
-export const SOURCE_LABELS = { stripe: 'Stripe', ocr: 'OCR', system: 'System', manual: 'Rucne', scanner: 'Skener' }
+export const SOURCE_LABELS = { stripe: 'Stripe', ocr: 'OCR', system: 'Systém', manual: 'Ručně', scanner: 'Skener' }
 
 export const DOC_TYPE_MAP = {
   faktura_prijata: { label: 'Faktura přijatá', color: '#2563eb', bg: '#dbeafe', route: 'Faktury přijaté' },
-  dodaci_list: { label: 'Dodaci list', color: '#0891b2', bg: '#cffafe', route: 'Dodaci listy' },
-  záloha: { label: 'Zalohova FA', color: '#7c3aed', bg: '#ede9fe', route: 'Faktury' },
-  doklad_platby: { label: 'Doklad k platbe', color: '#059669', bg: '#d1fae5', route: 'Faktury' },
+  dodaci_list: { label: 'Dodací list', color: '#0891b2', bg: '#cffafe', route: 'Dodací listy' },
+  záloha: { label: 'Zálohová faktura', color: '#7c3aed', bg: '#ede9fe', route: 'Faktury' },
+  doklad_platby: { label: 'Doklad k platbě', color: '#059669', bg: '#d1fae5', route: 'Faktury' },
   smlouva: { label: 'Smlouva', color: '#b45309', bg: '#fef3c7', route: 'Smlouvy' },
-  pracovni_smlouva: { label: 'Pracovni smlouva', color: '#92400e', bg: '#fef3c7', route: 'Smlouvy' },
-  zadost_dovolena: { label: 'Zadost o dovolenou', color: '#0284c7', bg: '#e0f2fe', route: 'Zamestnanci' },
-  objednavka: { label: 'Objednavka', color: '#1a8a18', bg: '#dcfce7', route: 'Objednavky' },
-  skladovy_doklad: { label: 'Skladovy doklad', color: '#6d28d9', bg: '#ede9fe', route: 'Sklad' },
-  pokladni_doklad: { label: 'Pokladni doklad', color: '#dc2626', bg: '#fee2e2', route: 'Pokladna' },
-  other: { label: 'Nerozpoznano', color: '#6b7280', bg: '#f3f4f6', route: null },
+  pracovni_smlouva: { label: 'Pracovní smlouva', color: '#92400e', bg: '#fef3c7', route: 'Smlouvy' },
+  zadost_dovolena: { label: 'Žádost o dovolenou', color: '#0284c7', bg: '#e0f2fe', route: 'Zaměstnanci' },
+  objednavka: { label: 'Objednávka', color: '#1a8a18', bg: '#dcfce7', route: 'Objednávky' },
+  skladovy_doklad: { label: 'Skladový doklad', color: '#6d28d9', bg: '#ede9fe', route: 'Sklad' },
+  pokladni_doklad: { label: 'Pokladní doklad', color: '#dc2626', bg: '#fee2e2', route: 'Pokladna' },
+  other: { label: 'Nerozpoznáno', color: '#6b7280', bg: '#f3f4f6', route: null },
 }
 
 export const STORAGE_FOLDERS = {
@@ -48,25 +48,25 @@ export const STORAGE_FOLDERS = {
 }
 
 export const CATEGORY_LABELS = {
-  phm: 'PHM', pojištění: 'Pojištění', servis_opravy: 'Servis', nájem: 'Nájem',
+  phm: 'PHM', pojištění: 'Pojištění', pojisteni: 'Pojištění', servis_opravy: 'Servis', nájem: 'Nájem', najem: 'Nájem',
   energie: 'Energie', telekomunikace: 'Telekom', marketing: 'Marketing',
-  kancelar: 'Kancelar', mzdy: 'Mzdy', dane_odvody: 'Dane', ostatni_naklady: 'Ostatni',
-  pronajem_motorek: 'Pronajem', prodej_zbozi: 'E-shop', dlouhodoby_majetek: 'DM',
-  kratkodoby_majetek: 'KM', zbozi: 'Zbozi', drobna_rezie: 'Rezie', material: 'Material',
-  sluzba: 'Sluzba',
+  kancelar: 'Kancelář', mzdy: 'Mzdy', dane_odvody: 'Daně a odvody', ostatni_naklady: 'Ostatní',
+  pronajem_motorek: 'Pronájem', prodej_zbozi: 'E-shop', dlouhodoby_majetek: 'Dlouhodobý majetek',
+  kratkodoby_majetek: 'Krátkodobý majetek', zbozi: 'Zboží', drobna_rezie: 'Režie', material: 'Materiál',
+  sluzba: 'Služba',
 }
 
 export const ASSET_TYPE_LABELS = {
   dlouhodoby_majetek: 'Dlouhodobý majetek',
   kratkodoby_majetek: 'Krátkodobý majetek',
-  zbozi: 'Zbozi',
-  material: 'Material',
-  drobna_rezie: 'Drobna rezie',
-  sluzba: 'Sluzba',
+  zbozi: 'Zboží',
+  material: 'Materiál',
+  drobna_rezie: 'Drobná režie',
+  sluzba: 'Služba',
 }
 
 export const PAYMENT_LABELS = {
-  bank_transfer: 'Bankovni převod',
+  bank_transfer: 'Bankovní převod',
   cash: 'Hotovost',
   card: 'Karta',
 }

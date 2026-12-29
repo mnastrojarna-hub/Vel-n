@@ -1,4 +1,4 @@
-// Popisy přepínačů plateb kryptoměnou (CMS → Feature flags). Řádky zakládá migrace 20261214a (výchozí vypnuto,
+// Popisy přepínačů plateb kryptoměnou (Texty webu → Přepínače funkcí). Řádky zakládá migrace 20261214a (výchozí vypnuto,
 // chybějící řádek = vypnuto). Server (crypto-payment, get_crypto_payment_options) je vynucuje sám.
 const BEFORE = 'Zapínejte až po nastavení a ověření peněženek (Finance → Krypto → Peněženky) a po zkušební platbě malou částkou.'
 

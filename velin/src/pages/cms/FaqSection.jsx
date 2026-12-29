@@ -7,6 +7,10 @@ import { autoTranslate } from '../../lib/autoTranslate'
 import { debugAction } from '../../lib/debugLog'
 import { sanitizeHtml } from '../../lib/sanitize'
 import { purgeWebAndAgentCache } from '../../lib/webCache'
+import { Loading, LoadError } from '../../components/ui/States'
+import { must } from '../finance/financeUi'
+import { ask, tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 // Kategorie a jejich pořadí jako na webu (motogo-web-php/pages/faq.php, SQL 20270103a) — přidat lze i ručně přes editor (free text).
 const DEFAULT_CATEGORIES = [
@@ -25,6 +29,7 @@ const DEFAULT_CATEGORIES = [
 export default function FaqSection() {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [filterCat, setFilterCat] = useState('')
   const [onlyUnpublished, setOnlyUnpublished] = useState(false)
   const [showAdd, setShowAdd] = useState(false)
@@ -34,13 +39,13 @@ export default function FaqSection() {
   useEffect(() => { load() }, [])
 
   async function load() {
-    setLoading(true)
-    const { data } = await supabase
+    setLoading(true); setError(null)
+    const { data, error: err } = await supabase
       .from('faq_items')
       .select('*')
       .order('category_key', { ascending: true })
       .order('sort_order', { ascending: true })
-    setItems(data || [])
+    if (err) setError(err); else setItems(data || [])
     setLoading(false)
   }
 
@@ -69,29 +74,22 @@ export default function FaqSection() {
     return out
   }, [filtered])
 
-  async function togglePublished(it) {
-    await debugAction('faq.togglePublished', 'FaqSection', () =>
-      supabase.from('faq_items').update({ published: !it.published }).eq('id', it.id)
-    , { id: it.id, was: it.published })
-    purgeWebAndAgentCache()
-    load()
+  async function change(action, run, args, fallback) {
+    try {
+      await must(debugAction(action, 'FaqSection', run, args))
+      purgeWebAndAgentCache()
+      load()
+    } catch (e) { tell(staffErr(e, fallback), { danger: true }) }
   }
+  const togglePublished = (it) => change('faq.togglePublished', () =>
+    supabase.from('faq_items').update({ published: !it.published }).eq('id', it.id), { id: it.id, was: it.published }, 'Otázku se nepodařilo změnit. Zkuste to znovu.')
 
-  async function toggleFeatured(it) {
-    await debugAction('faq.toggleFeatured', 'FaqSection', () =>
-      supabase.from('faq_items').update({ featured_home: !it.featured_home }).eq('id', it.id)
-    , { id: it.id, was: it.featured_home })
-    purgeWebAndAgentCache()
-    load()
-  }
+  const toggleFeatured = (it) => change('faq.toggleFeatured', () =>
+    supabase.from('faq_items').update({ featured_home: !it.featured_home }).eq('id', it.id), { id: it.id, was: it.featured_home }, 'Otázku se nepodařilo změnit. Zkuste to znovu.')
 
   async function deleteItem(it) {
-    if (!confirm(`Smazat otázku „${stripTagsLite(it.question).slice(0, 60)}"?`)) return
-    await debugAction('faq.delete', 'FaqSection', () =>
-      supabase.from('faq_items').delete().eq('id', it.id)
-    , { id: it.id })
-    purgeWebAndAgentCache()
-    load()
+    if (!(await ask(`Smazat otázku „${stripTagsLite(it.question).slice(0, 60)}“? Zmizí i z webu a vrátit to nejde.`, { danger: true, confirmLabel: 'Smazat otázku' }))) return
+    change('faq.delete', () => supabase.from('faq_items').delete().eq('id', it.id), { id: it.id }, 'Otázku se nepodařilo smazat. Zkuste to znovu.')
   }
 
   const featuredCount = items.filter(i => i.featured_home && i.published).length
@@ -118,10 +116,10 @@ export default function FaqSection() {
       <div className="flex items-center gap-3 mb-4 p-4 rounded-card max-lg:flex-wrap" style={{ background: '#f1faf7', border: '2px dashed #74FB71' }}>
         <div className="flex-1 max-lg:min-w-[200px]">
           <div className="text-sm font-extrabold" style={{ color: '#1a2e22' }}>Přidat novou otázku</div>
-          <div className="text-xs mt-0.5" style={{ color: '#6b8f7b' }}>Vyber kategorii, napiš otázku a odpověď. HTML v odpovědi je povolený.</div>
+          <div className="text-xs mt-0.5" style={{ color: '#6b8f7b' }}>Vyberte kategorii, napište otázku a odpověď. V odpovědi můžete použít i HTML.</div>
         </div>
         <div className="text-xs font-bold mr-2" style={{ color: '#1a2e22' }}>
-          {totalPublished} publikováno · ⭐ {featuredCount} na home
+          {totalPublished} publikováno · ⭐ {featuredCount} na hlavní stránce
         </div>
         <Button green onClick={() => setShowAdd(true)} className="max-lg:ml-auto">+ Nová otázka</Button>
       </div>
@@ -140,13 +138,9 @@ export default function FaqSection() {
         </label>
       </div>
 
-      {loading ? (
-        <div className="flex justify-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" />
-        </div>
-      ) : Object.keys(grouped).length === 0 ? (
+      {loading ? <Loading /> : error ? <LoadError error={error} what="časté dotazy" onRetry={load} /> : Object.keys(grouped).length === 0 ? (
         <div className="text-center py-8 text-sm" style={{ color: '#9ab3a5' }}>
-          Žádné otázky. Klikni na „+ Nová otázka" a vytvoř první.
+          {items.length ? 'Filtrům neodpovídá žádná otázka.' : 'Zatím žádné otázky. Klikněte na „+ Nová otázka“ a vytvořte první.'}
         </div>
       ) : (
         Object.entries(grouped).map(([catKey, cat]) => {
@@ -331,7 +325,7 @@ function FaqEditor({ entry, categories, onClose, onSaved }) {
       purgeWebAndAgentCache()
       onSaved()
     } catch (e) {
-      setErr(e.message || String(e))
+      setErr(staffErr(e, 'Otázka se neuložila. Zkuste to znovu.'))
     } finally { setSaving(false) }
   }
 
