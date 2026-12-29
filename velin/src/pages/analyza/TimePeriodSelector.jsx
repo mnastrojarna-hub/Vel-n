@@ -29,7 +29,7 @@ export function filterByPeriod(items, period, dateField = 'created_at') {
     const r = getFiscalYearRange(period.year)
     from = r.from; to = r.to
   } else if (period.type === 'custom') {
-    from = new Date(period.from)
+    from = new Date(period.from + 'T00:00:00')   // místní půlnoc, ne UTC
     to = new Date(period.to + 'T23:59:59')
   }
   return items.filter(item => {

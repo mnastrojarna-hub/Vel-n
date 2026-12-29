@@ -34,7 +34,7 @@ const TYPE_OPTIONS = [
 ]
 
 // E-mailový log zobrazuje pouze marketingová sdělení a běžnou konverzaci.
-// Transakční / rezervační maily (potvrzení, storno, faktury…) jsou v Dokumenty → Zaslané emaily.
+// Transakční / rezervační maily (potvrzení, storno, faktury…) jsou v Dokumenty → Zaslané maily.
 const EMAIL_TYPE_OPTIONS = [
   { value: 'all', label: 'Všechny' },
   { value: 'marketing', label: 'Marketingové' },

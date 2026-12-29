@@ -62,7 +62,7 @@ export default function FinancePrehledTab() {
         <SummaryCard label={`Zisk · ${label.toLowerCase()}`} value={czk(profit)} color={profit === null || profit >= 0 ? '#1a8a18' : '#dc2626'} />
         <SummaryCard label="Neuhrazené zálohy · k dnešku" value={czk(o.unpaid)} count={o.unpaidCount} color="#b45309" />
       </div>
-      <p className="text-sm mb-5" style={{ color: '#6b7280' }}>{REVENUE_HINT.replace('Stejné číslo jako ve Finance.', 'Stejné číslo ukazuje i Dashboard.')} Neuhrazené zálohy = vystavené zálohové faktury, ke kterým ještě nepřišla platba, bez ohledu na období.</p>
+      <p className="text-sm mb-5" style={{ color: '#6b7280' }}>{REVENUE_HINT.replace('Stejné číslo jako ve Finance.', 'Stejné číslo ukazuje i Přehled dne.')} Neuhrazené zálohy = vystavené zálohové faktury, ke kterým ještě nepřišla platba, bez ohledu na období.</p>
       <div className="grid grid-cols-1 xl:grid-cols-2 xl:gap-5 items-start">
         <RevenueParts parts={o.parts} range={range} />
         <ExpenseParts expenses={o.expenses} range={range} />

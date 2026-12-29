@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
 
 /**
- * Sdílený fulltext filtr seznamů faktur (Finance → Faktury i Dokumenty → Faktury).
+ * Sdílený fulltext filtr seznamů faktur (Finance → Faktury).
  * Hledá číslo dokladu, variabilní symbol, jméno a e-mail ze zamraženého
  * customer_snapshot a zákazníky dle profiles (jméno/e-mail/telefon — přes seznam
  * id, protože PostgREST or() neumí filtrovat řádky podle joinované tabulky bez !inner).

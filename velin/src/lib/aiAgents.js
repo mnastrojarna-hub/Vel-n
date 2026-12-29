@@ -78,7 +78,7 @@ export const AGENTS = [
   },
   {
     id: 'government',
-    name: 'Státní správa',
+    name: 'Firemní údaje',
     icon: '🏛️',
     desc: 'Datová schránka, STK, pojistky, daňová přiznání, DPH',
     tools: ['update_stk_date', 'submit_government_report'],

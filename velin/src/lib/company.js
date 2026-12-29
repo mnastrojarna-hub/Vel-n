@@ -1,7 +1,7 @@
 /**
  * Provozovatel (firma) — JEDINÝ zdroj firemních údajů ve Velínu.
  *
- * Zdroj pravdy je `app_settings.company_info` (edituje se ve Státní správa → Firemní údaje;
+ * Zdroj pravdy je `app_settings.company_info` (edituje se ve Firemní údaje;
  * čtou ho i edge funkce, web a appka). `OPERATOR` jsou jen záložní hodnoty pro případ,
  * že se nastavení nepodaří načíst — nikde jinde ve Velínu firemní údaje natvrdo nepiš.
  *

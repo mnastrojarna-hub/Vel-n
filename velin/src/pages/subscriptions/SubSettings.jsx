@@ -8,7 +8,7 @@ import { errText } from './subscriptionFormat'
 import { purgeWebAndAgentCache } from '../../lib/webCache'
 
 // Nastavení předplatného = app_settings.subscription (veřejně čitelné, NETAJNÉ hodnoty) přes admin_subscription_save_settings
-// (slučuje se). Prodej se zapíná v CMS → Feature flags (subscription_web / _app / _app_ios).
+// (slučuje se). Prodej se zapíná ve Web a přepínače → Přepínače funkcí (subscription_web / _app / _app_ios).
 const NUMS = [
   ['annual_discount_pct', 'Sleva za roční platbu (%)'], ['period_months', 'Délka období (měsíce)'],
   ['pending_days', 'Nezaplacená objednávka propadne po (dny)'], ['withdrawal_days', 'Lhůta pro odstoupení (dny)'],
@@ -79,7 +79,7 @@ export default function SubSettings() {
   return (
     <Card>
       <h3 className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Nastavení předplatného</h3>
-      <div className="text-xs mb-3" style={{ color: '#6b8c7a' }}>Prodej se zapíná v Texty webu → Feature flags. Hodnoty jsou veřejné (web / appka je čtou) — nic tajného sem nepatří.</div>
+      <div className="text-xs mb-3" style={{ color: '#6b8c7a' }}>Prodej se zapíná ve Web a přepínače → Přepínače funkcí. Hodnoty jsou veřejné (web / appka je čtou) — nic tajného sem nepatří.</div>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
         {NUMS.map(([k, l]) => num(k, l))}
         <div><L>Upozornění na obnovení (dny před koncem, čárkou)</L><input value={f.renewal_notice_days} onChange={e => set('renewal_notice_days', e.target.value)} className={inputCls} style={inputStyle} /></div>

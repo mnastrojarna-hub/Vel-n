@@ -1,6 +1,6 @@
 /**
  * ReportsTab — Výkazy a přiznání z Abra Flexi
- * Pull z Flexi → flexi_reports → schválení → odeslání datovkou (ve Státní správě)
+ * Pull z Flexi → flexi_reports → schválení → odeslání datovkou (ve Firemních údajích)
  */
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'

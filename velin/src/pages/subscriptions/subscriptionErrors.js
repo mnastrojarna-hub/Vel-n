@@ -16,7 +16,7 @@ const ERR = {
   plan_unavailable: 'Tarif není k dispozici.', plan_gone: 'Tarif už není v nabídce.', not_upgrade: 'Vybraný tarif není vyšší než současný.',
   note_required: 'Poznámka (důvod) je povinná.', confirm_required: 'Akce se dotkne budoucích výpůjček — je potřeba ji výslovně potvrdit.',
   blocked: 'Zákazník je zablokovaný.', dob_required: 'Zákazník nemá vyplněné datum narození.', underage: 'Zákazníkovi není 18 let.',
-  monthly_card_only: 'Měsíční platba jde jen kartou.', sales_closed: 'Prodej předplatného je vypnutý (CMS → Feature flags).',
+  monthly_card_only: 'Měsíční platba jde jen kartou.', sales_closed: 'Prodej předplatného je vypnutý (Web a přepínače → Přepínače funkcí).',
   already_subscribed: 'Zákazník už má živé předplatné.', other_subscription: 'Zákazník má mezitím jiné živé předplatné.', sold_out: 'Tarif je vyprodaný (strop počtu).',
   no_debt: 'Není co doplatit.', nothing_to_pay: 'Není co platit — zákazník nemá otevřenou platbu ani dluh.', use_card: 'Tuto platbu jde provést jen kartou.',
   sub_payment_overdue: 'Předplatné má neuhrazenou platbu.', not_subscription: 'Rezervace není z předplatného.',
