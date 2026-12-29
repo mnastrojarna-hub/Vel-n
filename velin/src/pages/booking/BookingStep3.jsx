@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import Button from '../../components/ui/Button'
 import { latePickupDiscount, LATE_PICKUP_LABEL, LATE_PICKUP_HINT, LATE_PICKUP_KIOSK_HINT, SELF_SERVICE_BRANCH_TYPE } from '../../lib/latePickup'
+import { PAID_HINT, UNPAID_HINT } from './newBookingRow'
 import SubBookingOption from '../subscriptions/SubBookingOption'
 
 function fmtDate(d) { return d ? d.toLocaleDateString('cs-CZ') : '—' }
@@ -118,7 +119,7 @@ export default function BookingStep3({ selectedMoto, startDate, endDate, days, t
             <div>
               <div className="text-sm font-bold" style={{ color: '#0f1a14' }}>Bez platby</div>
               <div className="text-sm" style={{ color: '#1a2e22' }}>
-                {noPayment ? 'Rezervace bude označena jako zaplacená' : 'Zákazníkovi se v appce zobrazí výzva k platbě'}
+                {noPayment ? PAID_HINT : UNPAID_HINT}
               </div>
             </div>
           </label>}
@@ -130,7 +131,7 @@ export default function BookingStep3({ selectedMoto, startDate, endDate, days, t
         <div className="flex justify-between mt-5 max-sm:flex-col-reverse max-sm:gap-2">
           <Button onClick={onBack} className="max-sm:justify-center">← Zpět</Button>
           <Button green className="max-sm:justify-center" onClick={() => onCreate({ selectedCustomer, pickupTime, notes })} disabled={saving || !selectedCustomer}>
-            {saving ? 'Vytvářím…' : useSub ? 'Vytvořit z předplatného' : noPayment ? 'Vytvořit (zaplaceno)' : 'Vytvořit a odeslat k platbě'}
+            {saving ? 'Vytvářím…' : useSub ? 'Vytvořit z předplatného' : noPayment ? 'Vytvořit (zaplaceno)' : 'Vytvořit (čeká na platbu)'}
           </Button>
         </div>
       </div>

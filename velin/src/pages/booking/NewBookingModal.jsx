@@ -11,6 +11,7 @@ import { staffErr } from '../../lib/staffError'
 import { fetchAllRows } from '../../lib/branchFleet'
 import { STATUS_MAP } from '../../components/ui/StatusBadge'
 import { useIsMobile } from '../../hooks/useIsMobile'
+import { newBookingState } from './newBookingRow'
 import GearNewBookingFlow from './GearNewBookingFlow'
 import { applySubscriptionToNewBooking, createSubscriptionBooking } from '../subscriptions/SubBookingOption'
 
@@ -242,7 +243,7 @@ export default function NewBookingModal({ onClose, onSaved }) {
         setSubOpts({ override: false, note: '' })   // RPC v databázi není → dosavadní cesta (bez možnosti přebití)
       }
       const lateDiscount = latePickupDiscount(startDate, endDate, pickupTime, firstDayPrice(selectedMoto.id))
-      const bookingData = { user_id: selectedCustomer.id, moto_id: selectedMoto.id, start_date: isoDate(startDate), end_date: isoDate(endDate), pickup_time: pickupTime, total_price: Math.max(0, (totalPrice || 0) - lateDiscount), late_pickup_discount_amount: lateDiscount, status: 'reserved', payment_status: noPayment ? 'paid' : 'pending', notes: notes || null }
+      const bookingData = { user_id: selectedCustomer.id, moto_id: selectedMoto.id, start_date: isoDate(startDate), end_date: isoDate(endDate), pickup_time: pickupTime, total_price: Math.max(0, (totalPrice || 0) - lateDiscount), late_pickup_discount_amount: lateDiscount, ...(useSub ? {} : newBookingState(noPayment)), notes: notes || null }
       // Předplatné: čekající nezaplacená → apply_subscription_to_booking (server přecení na 0 Kč a potvrdí), bez slevy za pozdní vyzvednutí
       if (useSub) Object.assign(bookingData, { status: 'pending', payment_status: 'unpaid', total_price: totalPrice || 0, late_pickup_discount_amount: 0 })
       const result = await debugAction('bookings.create', 'NewBookingModal', () => supabase.from('bookings').insert(bookingData).select().single(), bookingData)

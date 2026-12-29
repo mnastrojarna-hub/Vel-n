@@ -8,6 +8,7 @@ import { LoadError } from '../ui/States'
 import { czk, dateText } from '../../lib/format'
 import { staffErr } from '../../lib/staffError'
 import { fetchAllRows } from '../../lib/branchFleet'
+import { newBookingState, PAID_HINT, UNPAID_HINT } from '../../pages/booking/newBookingRow'
 import { monthStartIso, monthEndIso } from '../../lib/localDate'
 
 const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
@@ -190,8 +191,7 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
         pickup_time: pickupTime,
         total_price: finalPrice || 0,
         late_pickup_discount_amount: lateDiscount,
-        status: 'reserved',
-        payment_status: noPayment ? 'paid' : 'pending',
+        ...newBookingState(noPayment),
         notes: notes || null,
       }
       const result = await debugAction('bookings.create', 'BookingsCalendar', () =>
@@ -346,7 +346,7 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
                 <div>
                   <div className="text-sm font-bold" style={{ color: '#0f1a14' }}>Bez platby</div>
                   <div className="text-sm" style={{ color: '#1a2e22' }}>
-                    {noPayment ? 'Rezervace bude označena jako zaplacená' : 'Zákazníkovi se v appce zobrazí výzva k platbě'}
+                    {noPayment ? PAID_HINT : UNPAID_HINT}
                   </div>
                 </div>
               </label>
@@ -356,7 +356,7 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
           <div className="flex justify-between mt-5 max-sm:flex-col-reverse max-sm:gap-2">
             <Button onClick={() => setStep(1)} className="max-sm:justify-center">← Zpět</Button>
             <Button green onClick={handleCreate} disabled={saving || !selectedCustomer || !moto || !!loadError} className="max-sm:justify-center">
-              {saving ? 'Vytvářím…' : noPayment ? 'Vytvořit (zaplaceno)' : 'Vytvořit a odeslat k platbě'}
+              {saving ? 'Vytvářím…' : noPayment ? 'Vytvořit (zaplaceno)' : 'Vytvořit (čeká na platbu)'}
             </Button>
           </div>
         </div>
