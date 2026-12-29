@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Button from '../ui/Button'
+import { staffErr } from '../../lib/staffError'
 import { DUE_STATE, fmtKm, dueText, tomorrowIso, fetchBigServiceChecks } from '../../lib/serviceBook'
 import { TASK_BY_ID } from './serviceCatalog'
 import { computeBundle, planServiceBundle } from '../../lib/serviceBundle'
@@ -31,7 +32,7 @@ export default function ServiceBundleBox({ moto, due, onPlanned, unitLabel = 'km
   async function plan() {
     if (chosen.length === 0) return
     setBusy(true); setErr(null)
-    try { const r = await planServiceBundle(moto.id, chosen, { date }); if (r) onPlanned?.() } catch (e) { setErr(e.message) } finally { setBusy(false) }
+    try { const r = await planServiceBundle(moto.id, chosen, { date }); if (r) onPlanned?.() } catch (e) { setErr(staffErr(e)) } finally { setBusy(false) }
   }
 
   return (

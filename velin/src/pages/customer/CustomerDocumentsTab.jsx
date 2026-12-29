@@ -10,9 +10,13 @@ import Badge from '../../components/ui/Badge'
 import SearchInput from '../../components/ui/SearchInput'
 import Pagination from '../../components/ui/Pagination'
 import Modal from '../../components/ui/Modal'
+import { Loading, LoadError } from '../../components/ui/States'
 import CustomerVerificationSection from './CustomerVerificationSection'
-import { computeDocVerification, isChildMotoRow, isMarkerPath } from '../../lib/docVerification'
-import { customerDocsVerdicts, worstVerdict } from '../../lib/docsGate'
+import { isChildMotoRow, isMarkerPath } from '../../lib/docVerification'
+import { isGearBooking } from '../../lib/bookingKind'
+import { staffErr } from '../../lib/staffError'
+import { plural } from '../../lib/format'
+import { customerGateVerdict, docsVerdict, noLicenseNeeded, OPEN_BOOKING_STATUSES } from './docsResult'
 import { storedIfIssuedBeforeSwitch, downloadStored, STORED_MISSING_NOTE } from '../../lib/storedDocument'
 import { escOnce, fillDocVars } from '../../lib/htmlEscape'
 
@@ -25,7 +29,7 @@ const DOC_ICONS = {
 const DOC_TYPE_LABELS = {
   contract: 'Smlouva', rental_contract: 'Nájemní smlouva', protocol: 'Předávací protokol',
   handover_protocol: 'Předávací protokol', vop: 'VOP', invoice_advance: 'Zálohová faktura',
-  payment_receipt: 'Doklad k přijaté platbě', invoice_final: 'Konečná faktura', invoice_shop: 'Shop faktura',
+  payment_receipt: 'Doklad k přijaté platbě', invoice_final: 'Konečná faktura', invoice_shop: 'Faktura e-shopu',
   drivers_license: 'Řidičský průkaz', id_card: 'Občanský průkaz', passport: 'Cestovní pas',
 }
 
@@ -34,8 +38,8 @@ const INV_TYPE_MAP = {
   advance: { label: 'Zálohová faktura (ZF)', color: '#2563eb', bg: '#dbeafe' },
   payment_receipt: { label: 'Doklad k přijaté platbě (DP)', color: '#0891b2', bg: '#cffafe' },
   final: { label: 'Konečná faktura (KF)', color: '#1a8a18', bg: '#dcfce7' },
-  shop_proforma: { label: 'Shop zálohová', color: '#8b5cf6', bg: '#ede9fe' },
-  shop_final: { label: 'Shop konečná', color: '#059669', bg: '#d1fae5' },
+  shop_proforma: { label: 'E-shop zálohová', color: '#8b5cf6', bg: '#ede9fe' },
+  shop_final: { label: 'E-shop konečná', color: '#059669', bg: '#d1fae5' },
 }
 
 // Synced dokumenty z tabulky `documents` jsou jen PDF kopie, které DB trigger
@@ -68,8 +72,9 @@ export default function CustomerDocumentsTab({ userId }) {
   const [profile, setProfile] = useState(null)
   const [verificationDocs, setVerificationDocs] = useState([])
   const [upcomingBookings, setUpcomingBookings] = useState([])
-  // Verdikt dokladů per nadcházející dospělá rezervace — backend get_docs_gate_checklist (lib/docsGate)
-  const [verdicts, setVerdicts] = useState([])
+  // Výsledek dokladů přes otevřené rezervace — vydává ho server (docsResult.js, get_docs_gate_checklist)
+  const [gate, setGate] = useState(null)
+  const [loadError, setLoadError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [viewDoc, setViewDoc] = useState(null)
@@ -93,16 +98,17 @@ export default function CustomerDocumentsTab({ userId }) {
   // focení dokladů (po uložení líce se operátorovi „samo zavřelo okno").
   async function loadAll(initial = false) {
     if (initial) setLoading(true)
-    setError(null)
+    setError(null); setLoadError(null)
     try {
       const [docsRes, invRes, genRes, profRes, bkRes] = await Promise.all([
         supabase.from('documents').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
         supabase.from('invoices').select('*').eq('customer_id', userId).order('issue_date', { ascending: false, nullsFirst: false }),
         supabase.from('generated_documents').select('*').eq('customer_id', userId).order('created_at', { ascending: false }),
         supabase.from('profiles').select('id, full_name, license_number, license_expiry, license_verified_until, license_group, date_of_birth, id_number, id_verified_at, license_verified_at, passport_verified_at').eq('id', userId).single(),
-        supabase.from('bookings').select('id, status, start_date, end_date, motorcycles!moto_id(model, license_required, license_groups)').eq('user_id', userId).in('status', ['pending', 'reserved', 'active']).order('start_date', { ascending: true }),
+        supabase.from('bookings').select('id, status, booking_kind, start_date, end_date, motorcycles!moto_id(model, license_required, license_groups)').eq('user_id', userId).in('status', OPEN_BOOKING_STATUSES).order('start_date', { ascending: true }),
       ])
-      if (docsRes.error) throw docsRes.error
+      // výpadek kterékoli části nesmí vypadat jako „žádné faktury“ / „doklady chybí“
+      for (const r of [docsRes, invRes, genRes, profRes, bkRes]) if (r.error) throw r.error
 
       // Enrich generated docs with template info
       if (genRes.data?.length > 0) {
@@ -127,10 +133,9 @@ export default function CustomerDocumentsTab({ userId }) {
       setVerificationDocs(vDocs)
       setProfile(profRes.data || null)
       setUpcomingBookings(bks)
-      const childOnly = bks.length > 0 && bks.every(b => isChildMotoRow(b.motorcycles))
-      setVerdicts(childOnly || !profRes.data ? [] : await customerDocsVerdicts(vDocs, profRes.data, bks))
+      setGate(profRes.data ? await customerGateVerdict(vDocs, profRes.data, bks) : null)
     } catch (e) {
-      setError(e.message)
+      setLoadError(e)
     }
     setLoading(false)
   }
@@ -163,9 +168,9 @@ export default function CustomerDocumentsTab({ userId }) {
       const typeBadge = isMarkerPath(d?.file_path)
         ? { label: 'Ověřovací doklad · záznam bez fotky', color: '#b91c1c', bg: '#fee2e2' }
         : st === 'ok'
-        ? { label: 'Ověřovací doklad · Mindee OK', color: '#1a8a18', bg: '#dcfce7' }
+        ? { label: 'Ověřovací doklad · přečteno čtečkou', color: '#1a8a18', bg: '#dcfce7' }
         : st === 'failed'
-          ? { label: 'Ověřovací doklad · Mindee neověřil — ke kontrole', color: '#b45309', bg: '#fef3c7' }
+          ? { label: 'Ověřovací doklad · čtečka nepřečetla — ke kontrole', color: '#b45309', bg: '#fef3c7' }
           : { label: 'Ověřovací doklad · foto', color: '#1a2e22', bg: '#f1faf7' }
       items.push({
         id: d.id, kind: 'verification',
@@ -198,7 +203,7 @@ export default function CustomerDocumentsTab({ userId }) {
         const fullInv = await loadInvoiceData(item.raw.id)
         const html = generateInvoiceHtml({ ...fullInv, customer: invoiceCustomer(fullInv), items: fullInv.items || [] })
         setViewHtml(html); setViewDoc(item.raw)
-      } catch (e) { setError(`Náhled faktury selhal: ${e.message}`) }
+      } catch (e) { setError(`Náhled faktury selhal: ${staffErr(e)}`) }
       return
     }
     if (item.kind === 'verification') { await handleViewVerification(item.raw); return }
@@ -215,7 +220,7 @@ export default function CustomerDocumentsTab({ userId }) {
       if (err) throw err
       setViewImage({ url: data.signedUrl, doc })
     } catch (e) {
-      setError(/not found/i.test(e?.message || '') ? 'Soubor v úložišti chybí — doklad je potřeba nahrát znovu' : `Náhled dokladu selhal: ${e.message}`)
+      setError(/not found/i.test(e?.message || '') ? 'Soubor v úložišti chybí — doklad je potřeba nahrát znovu' : `Náhled dokladu selhal: ${staffErr(e)}`)
     }
   }
 
@@ -284,7 +289,7 @@ export default function CustomerDocumentsTab({ userId }) {
         }
       }
       setError('Soubor není dostupný ke stažení')
-    } catch (e) { setError(`Stažení selhalo: ${e.message}`) }
+    } catch (e) { setError(`Stažení selhalo: ${staffErr(e)}`) }
   }
 
   function downloadBlob(html, filename) {
@@ -300,37 +305,37 @@ export default function CustomerDocumentsTab({ userId }) {
         printInvoiceHtml(html); return
       }
       if (viewHtml) printInvoiceHtml(viewHtml)
-    } catch (e) { setError(`Tisk selhal: ${e.message}`) }
+    } catch (e) { setError(`Tisk selhal: ${staffErr(e)}`) }
   }
 
-  if (loading) return <div className="py-8 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading />
+  if (loadError && !profile) return <LoadError error={loadError} onRetry={() => loadAll(true)} what="dokumenty zákazníka" />
 
   const filteredItems = getFilteredItems()
   const totalPages = Math.ceil(filteredItems.length / PER_PAGE)
   const pagedItems = filteredItems.slice((page - 1) * PER_PAGE, page * PER_PAGE)
 
   // Kontext nadcházejících rezervací — určuje, jestli vůbec potřebujeme ŘP
-  const hasAdultBooking = upcomingBookings.some(b => !isChildMotoRow(b.motorcycles))
-  const allChildOnly = upcomingBookings.length > 0 && !hasAdultBooking
+  const hasAdultBooking = upcomingBookings.some(b => !isGearBooking(b) && !isChildMotoRow(b.motorcycles))
+  const allChildOnly = upcomingBookings.length > 0 && upcomingBookings.every(b => !isGearBooking(b) && isChildMotoRow(b.motorcycles))
   const noUpcoming = upcomingBookings.length === 0
-  // Dětské-only rezervace: doklady se nevyžadují (backend _docs_gate_checklist). Jinak NEJHORŠÍ
-  // backendový verdikt přes dospělé rezervace; záloha klientský helper (bez rezervace = dnešek).
-  const vs = allChildOnly
-    ? computeDocVerification(verificationDocs, profile, 'N')
-    : (worstVerdict(verdicts) || computeDocVerification(verificationDocs, profile, null))
+  // NEJHORŠÍ výsledek serveru přes otevřené rezervace, které doklady potřebují; bez rezervace = dnešek
+  const vs = gate?.vs || docsVerdict(verificationDocs, profile)
 
   return (
     <div className="space-y-5">
       {error && <div className="p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      <LoadError error={loadError} onRetry={() => loadAll()} what="aktuální dokumenty" />
 
       <CustomerVerificationSection
         vs={vs}
-        verdicts={allChildOnly ? [] : verdicts}
+        verdicts={allChildOnly ? [] : gate?.list || []}
         profile={profile}
         verificationDocs={verificationDocs}
         upcomingBookings={upcomingBookings}
         hasAdultBooking={hasAdultBooking}
         allChildOnly={allChildOnly}
+        licenseNotNeeded={noLicenseNeeded(upcomingBookings)}
         noUpcoming={noUpcoming}
         onChanged={loadAll}
       />
@@ -355,7 +360,7 @@ export default function CustomerDocumentsTab({ userId }) {
             <option value="date_asc">Nejstarší</option>
           </select>
           <span className="text-sm" style={{ color: '#1a2e22' }}>
-            {filteredItems.length} {filteredItems.length === 1 ? 'dokument' : filteredItems.length < 5 ? 'dokumenty' : 'dokumentů'}
+            {plural(filteredItems.length, 'dokument', 'dokumenty', 'dokumentů')}
           </span>
         </div>
 
@@ -419,7 +424,7 @@ export default function CustomerDocumentsTab({ userId }) {
         <Modal open title={viewImage.doc?.name || viewImage.doc?.file_name || 'Foto dokladu'} onClose={() => setViewImage(null)} wide>
           {viewImage.doc?.metadata?.mindee_status === 'failed' && (
             <div className="p-2 mb-3 rounded-lg" style={{ background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: 13 }}>
-              ⚠️ Mindee OCR tento doklad neověřil — fotka je uložená pro ruční kontrolu. Údaje případně doplňte ručně do profilu zákazníka.
+              ⚠️ Čtečka tento doklad nepřečetla — fotka je uložená pro ruční kontrolu. Údaje případně doplňte ručně do profilu zákazníka.
             </div>
           )}
           <div className="flex justify-center" style={{ background: '#0f1a14', padding: 12, borderRadius: 8 }}>

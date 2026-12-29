@@ -4,6 +4,10 @@ import Card from '../components/ui/Card'
 import Button from '../components/ui/Button'
 import { C, fmtDate, SectionTitle, Field } from './customer/profileUi'
 import CustomerProfileDocs from './customer/CustomerProfileDocs'
+import useCustomerDocs from './customer/useCustomerDocs'
+import { shortMissing } from './customer/docsResult'
+import { askText } from '../lib/ask'
+import { staffErr } from '../lib/staffError'
 
 function czAge(dob) {
   if (!dob) return null
@@ -18,19 +22,27 @@ function czAge(dob) {
   return `${age} ${unit}`
 }
 
-function Chip({ label, value, tone }) {
+function Chip({ label, value, tone, hint }) {
   const map = {
     green: { bg: '#dcfce7', col: '#16a34a' },
     blue: { bg: '#dbeafe', col: '#2563eb' },
+    amber: { bg: '#fef3c7', col: '#b45309' },
     plain: { bg: C.g100, col: C.dark },
   }
   const t = map[tone] || map.plain
   return (
     <div className="rounded-xl px-3 py-2 min-w-0" style={{ background: t.bg }}>
       <div className="text-[10px] font-bold uppercase tracking-wide truncate" style={{ color: t.col, opacity: 0.65 }}>{label}</div>
-      <div className="text-sm font-extrabold truncate" style={{ color: t.col }}>{value}</div>
+      <div className="text-sm font-extrabold truncate" style={{ color: t.col }} title={typeof value === 'string' ? value : undefined}>{value}</div>
+      {hint && <div className="text-[11px]" style={{ color: C.muted }}>{hint}</div>}
     </div>
   )
+}
+
+// Stejný výsledek jako štítek „Doklady“ v seznamu a u rezervace; poznámka = proč (čtečka, chybějící fotka)
+function DocChip({ label, part, failed }) {
+  const value = !part ? (failed ? '? nenačteno' : '…') : part.ok ? part.text : shortMissing({ missing: [part.text] })[0]
+  return <Chip label={label} value={part && !part.ok ? `Chybí: ${value}`.replace(/^Chybí: (není|skupina|ŘP propadlý)/, '$1') : value} hint={part?.note} tone={part?.ok ? 'green' : part ? 'amber' : undefined} />
 }
 
 function ConsentRow({ label, desc, checked, onChange, required = false, readOnly = false, unknown = false }) {
@@ -118,14 +130,14 @@ function LoyaltyChip({ userId }) {
 
   async function adjust(ranks) {
     const what = ranks < 0 ? 'Degradovat' : 'Vrátit'
-    const reason = window.prompt(`${what} rank o ${Math.abs(ranks)} — důvod (např. nehoda 12.9.):`, '')
+    const reason = await askText(`${what} rank o ${Math.abs(ranks)} — důvod (např. nehoda 12.9.):`, { title: 'Věrnostní rank', confirmLabel: what })
     if (reason === null) return
     setBusy(true); setErr(null)
     const { error } = await supabase.rpc('admin_loyalty_adjust_rank', {
       p_user_id: userId, p_ranks: ranks, p_reason: reason,
     })
     setBusy(false)
-    if (error) { setErr(error.message); return }
+    if (error) { setErr(staffErr(error)); return }
     load()
   }
 
@@ -162,7 +174,8 @@ function LoyaltyChip({ userId }) {
   )
 }
 
-export default function ProfileTab({ customer, set, error, saving, onSave, onDelete, onBlock, onDocsPatched }) {
+export default function ProfileTab({ customer, original, set, error, saving, deleting = false, onSave, onDelete, onBlock, onDocsPatched }) {
+  const check = useCustomerDocs(original)   // doklady: jeden výsledek pro dlaždice i kartu níž
   const age = czAge(customer.date_of_birth)
   // NULL/undefined souhlas = zákazník ho nikdy explicitně nenastavil (stará
   // verze appky / řádek před sjednocením defaultů). Zbytek systému (app, web)
@@ -182,8 +195,8 @@ export default function ProfileTab({ customer, set, error, saving, onSave, onDel
         <Chip label="Jazyk" value={(customer.language || '—').toUpperCase()} />
         <Chip label="Registrace" value={fmtDate(customer.created_at) || '—'} />
         <Chip label="Věk" value={age || '—'} />
-        <Chip label="Doklad" value={customer.id_verified_at ? 'Ověřen' : (customer.id_number ? 'Zadán' : '—')} tone={customer.id_verified_at ? 'green' : undefined} />
-        <Chip label="Řidičák" value={customer.license_verified_at ? 'Ověřen' : (customer.license_number ? 'Zadán' : '—')} tone={customer.license_verified_at ? 'green' : undefined} />
+        <DocChip label="Doklad totožnosti" part={check.parts?.id} failed={!!check.error} />
+        <DocChip label="Řidičský průkaz" part={check.parts?.dl} failed={!!check.error} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
@@ -192,7 +205,7 @@ export default function ProfileTab({ customer, set, error, saving, onSave, onDel
           <SectionTitle>Osobní údaje</SectionTitle>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="sm:col-span-2"><Field label="Jméno" value={customer.full_name} onChange={v => set('full_name', v)} /></div>
-            <div className="sm:col-span-2"><Field label="Email" value={customer.email} disabled /></div>
+            <div className="sm:col-span-2"><Field label="E-mail" value={customer.email} disabled /></div>
             <Field label="Telefon" value={customer.phone} onChange={v => set('phone', v)} />
             <Field label={`Datum narození${age ? ` · ${age}` : ''}`} value={customer.date_of_birth} onChange={v => set('date_of_birth', v)} type="date" />
           </div>
@@ -221,7 +234,7 @@ export default function ProfileTab({ customer, set, error, saving, onSave, onDel
         </Card>
 
         {/* Doklady a oprávnění — úprava platnosti a odebrání dokladu (customer/CustomerProfileDocs) */}
-        <CustomerProfileDocs customer={customer} set={set} onPatched={onDocsPatched} />
+        <CustomerProfileDocs customer={customer} set={set} onPatched={onDocsPatched} check={check} />
 
         {/* Výbava */}
         <Card>
@@ -229,16 +242,16 @@ export default function ProfileTab({ customer, set, error, saving, onSave, onDel
           <GearSizes gearSizes={customer.gear_sizes} />
         </Card>
 
-        {/* Admin poznámky */}
+        {/* Poznámky obsluhy */}
         <Card>
-          <SectionTitle>Admin poznámky</SectionTitle>
+          <SectionTitle>Poznámky obsluhy</SectionTitle>
           <Field label="Poznámka k zákazníkovi" value={customer.reliability_score?.notes} onChange={v => set('reliability_score', { ...customer.reliability_score, notes: v })} />
         </Card>
 
         {/* Komunikace a notifikace — položkově */}
         <Card>
-          <SectionTitle right={<span className="text-[11px]" style={{ color: C.muted }}>Klikem přepneš</span>}>Komunikace a notifikace</SectionTitle>
-          <ConsentRow label="Email" desc="Transakční vždy · marketing jen se souhlasem" checked={!!customer.consent_email} unknown={unknownC(customer.consent_email)} onChange={v => set('consent_email', v)} />
+          <SectionTitle right={<span className="text-[11px]" style={{ color: C.muted }}>Kliknutím přepnete</span>}>Komunikace a notifikace</SectionTitle>
+          <ConsentRow label="E-mail" desc="Transakční vždy · marketing jen se souhlasem" checked={!!customer.consent_email} unknown={unknownC(customer.consent_email)} onChange={v => set('consent_email', v)} />
           <ConsentRow label="SMS" desc="Transakční vždy · marketing jen se souhlasem" checked={!!customer.consent_sms} unknown={unknownC(customer.consent_sms)} onChange={v => set('consent_sms', v)} />
           <ConsentRow label="WhatsApp" desc="Transakční vždy · marketing jen se souhlasem" checked={!!customer.consent_whatsapp} unknown={unknownC(customer.consent_whatsapp)} onChange={v => set('consent_whatsapp', v)} />
           <ConsentRow label="Push" desc="Při vypnutí se push neodešle (mimo rezervaci)" checked={!!customer.consent_push} unknown={unknownC(customer.consent_push)} onChange={v => set('consent_push', v)} />
@@ -247,7 +260,7 @@ export default function ProfileTab({ customer, set, error, saving, onSave, onDel
 
         {/* Soukromí a souhlasy — položkově */}
         <Card>
-          <SectionTitle right={<span className="text-[11px]" style={{ color: C.muted }}>Klikem přepneš</span>}>Soukromí a souhlasy</SectionTitle>
+          <SectionTitle right={<span className="text-[11px]" style={{ color: C.muted }}>Kliknutím přepnete</span>}>Soukromí a souhlasy</SectionTitle>
           <ConsentRow label="VOP" required desc="Obchodní podmínky — nutné pro rezervaci" checked={!!customer.consent_vop} unknown={unknownC(customer.consent_vop)} onChange={v => set('consent_vop', v)} />
           <ConsentRow label="GDPR" required desc="Souhlas se zpracováním osobních údajů" checked={!!customer.consent_gdpr} unknown={unknownC(customer.consent_gdpr)} onChange={v => set('consent_gdpr', v)} />
           <ConsentRow label="Zpracování dat" required desc="Nutné pro vyřízení rezervace" checked={!!customer.consent_data_processing} unknown={unknownC(customer.consent_data_processing)} onChange={v => set('consent_data_processing', v)} />
@@ -296,8 +309,8 @@ export default function ProfileTab({ customer, set, error, saving, onSave, onDel
           {customer.is_blocked ? 'Odblokovat' : 'Zablokovat'}
         </button>
         <div className="flex-1" />
-        <button onClick={onDelete} className="text-sm font-bold cursor-pointer max-lg:py-2.5" style={{ background: 'none', border: 'none', color: C.red, opacity: 0.8 }}>
-          Smazat zákazníka
+        <button onClick={onDelete} disabled={deleting} className="text-sm font-bold cursor-pointer max-lg:py-2.5" style={{ background: 'none', border: 'none', color: C.red, opacity: 0.8 }}>
+          {deleting ? 'Mažu…' : 'Smazat zákazníka'}
         </button>
       </div>
     </div>

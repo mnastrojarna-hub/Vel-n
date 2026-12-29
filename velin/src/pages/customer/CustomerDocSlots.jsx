@@ -22,8 +22,8 @@ const OCR_FIELD_LABELS = {
 }
 
 function MindeeStatusBadge({ status }) {
-  if (status === 'ok') return <Badge label="Mindee sken OK" color="#1a8a18" bg="#dcfce7" />
-  if (status === 'failed') return <Badge label="Mindee selhal — manuální" color="#b45309" bg="#fef3c7" />
+  if (status === 'ok') return <Badge label="Přečteno čtečkou" color="#1a8a18" bg="#dcfce7" />
+  if (status === 'failed') return <Badge label="Čtečka nepřečetla" color="#b45309" bg="#fef3c7" />
   return <Badge label="Foto v archivu" color="#1a2e22" bg="#f1faf7" />
 }
 
@@ -100,7 +100,7 @@ function DocPageRow({ doc, onPreview, onDelete, onSwapSide }) {
       {!marker && status === 'ok' && <OcrFieldsSummary fields={ocr} />}
       {!marker && status === 'failed' && (
         <div className="mt-2 text-xs italic" style={{ color: '#92400e' }}>
-          Mindee OCR selhal — fotka je uložená v archivu, údaje doplňte ručně do profilu zákazníka.
+          Čtečka doklad nepřečetla — fotka je uložená v archivu, údaje doplňte ručně do profilu zákazníka.
         </div>
       )}
     </div>
@@ -131,8 +131,8 @@ function ScanCounts({ docs }) {
   return (
     <div className="text-xs mb-2" style={{ color: '#1a2e22' }}>
       Celkem skenů: <strong>{docs.length}</strong>
-      {' '}• Mindee OK: <strong style={{ color: ok > 0 ? '#1a8a18' : '#1a2e22' }}>{ok}</strong>
-      {' '}• Manuálně (Mindee selhal): <strong style={{ color: fail > 0 ? '#b45309' : '#1a2e22' }}>{fail}</strong>
+      {' '}• Přečteno čtečkou: <strong style={{ color: ok > 0 ? '#1a8a18' : '#1a2e22' }}>{ok}</strong>
+      {' '}• Nepřečteno (ke kontrole): <strong style={{ color: fail > 0 ? '#b45309' : '#1a2e22' }}>{fail}</strong>
       {legacy > 0 && <> • Legacy: <strong>{legacy}</strong></>}
       {markers > 0 && <> • Bez fotky: <strong style={{ color: '#dc2626' }}>{markers}</strong></>}
     </div>

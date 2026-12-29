@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import Button from '../../components/ui/Button'
+import { czk } from '../../lib/format'
 import Modal from '../../components/ui/Modal'
 import { CANCEL_REASONS } from './bookingConstants'
 import RefundAmountPicker, { refundAmountValid } from './RefundAmountPicker'
@@ -43,10 +44,10 @@ export default function BookingCancelModal({ open, onClose, cancelReason, setCan
 
   return (
     <Modal open title="Zrušit rezervaci" onClose={onClose}>
-      <p className="text-sm mb-4" style={{ color: '#1a2e22' }}>Zákazník bude informován emailem.</p>
+      <p className="text-sm mb-4" style={{ color: '#1a2e22' }}>Zákazník bude informován e-mailem.</p>
       {paid && (
         <>
-          <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>1. Vrácení platby (zaplaceno {total.toLocaleString('cs-CZ')} Kč)</label>
+          <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>1. Vrácení platby (zaplaceno {czk(total)})</label>
           <CancelTermsNote terms={terms} className="mb-2"
             onUse={(pct) => { setRefundMode('refund'); setRefund({ pct: String(pct), amount: String(Math.min(max, Math.round(total * pct / 100))) }) }} />
           <ChainCapNote cap={chainCap} max={max} total={total} className="mb-2" />
@@ -67,18 +68,18 @@ export default function BookingCancelModal({ open, onClose, cancelReason, setCan
             <div className="rounded-btn mb-3" style={inputStyle}>
               <RefundAmountPicker total={total} max={max} pct={refund.pct} amount={refund.amount} onChange={setRefund} />
               {!amountValid && (
-                <p className="text-sm mt-2" style={{ color: '#dc2626' }}>Částka vratky musí být mezi 1 a {max.toLocaleString('cs-CZ')} Kč. Pro storno bez vratky použijte volbu „Bez vratky a dobropisu".</p>
+                <p className="text-sm mt-2" style={{ color: '#dc2626' }}>Částka vratky musí být mezi 1 a {czk(max)}. Pro storno bez vratky použijte volbu „Bez vratky a dobropisu".</p>
               )}
               {amountValid && amountNum > 0 && amountNum < total && (
                 <p className="text-sm mt-2" style={{ color: '#b45309' }}>
-                  Částečná vratka {amountNum.toLocaleString('cs-CZ')} Kč — u Stripe platby se vrátí na kartu, u QR/převodu na Fio účet se odešle automaticky převodem přes Fio API; u ostatních (hotovost, platba mimo Fio) se vystaví dobropis a vratku pošlete převodem na účet (tlačítko „Vratka odeslána" v detailu).
+                  Částečná vratka {czk(amountNum)} — u Stripe platby se vrátí na kartu, u QR/převodu na Fio účet se odešle automaticky převodem přes Fio API; u ostatních (hotovost, platba mimo Fio) se vystaví dobropis a vratku pošlete převodem na účet (tlačítko „Vratka odeslána" v detailu).
                 </p>
               )}
             </div>
           )}
           {refundMode === 'none' && (
             <p className="text-sm mb-3" style={{ color: '#b45309' }}>
-              Storno bez vratky — platba zůstává u nás: neproběhne Stripe vratka, nevystaví se dobropis a rezervace nebude čekat na potvrzení vrácení. Zákazníkovi odejde storno email bez informace o vratce.
+              Storno bez vratky — platba zůstává u nás: neproběhne Stripe vratka, nevystaví se dobropis a rezervace nebude čekat na potvrzení vrácení. Zákazníkovi odejde storno e-mail bez informace o vratce.
             </p>
           )}
         </>
@@ -100,7 +101,7 @@ export default function BookingCancelModal({ open, onClose, cancelReason, setCan
         <Button onClick={() => onCancel(paid ? { amount: finalAmount } : {})}
           disabled={saving || !cancelReason || (cancelReason === 'admin' && !cancelReasonCustom) || !modeChosen || !amountValid}
           style={{ background: '#dc2626', color: '#fff', boxShadow: '0 4px 16px rgba(220,38,38,.25)' }}>
-          {saving ? 'Ruším…' : paid && modeChosen ? (refundMode === 'none' ? 'Zrušit bez vratky' : `Zrušit a vrátit ${finalAmount.toLocaleString('cs-CZ')} Kč`) : 'Zrušit rezervaci'}
+          {saving ? 'Ruším…' : paid && modeChosen ? (refundMode === 'none' ? 'Zrušit bez vratky' : `Zrušit a vrátit ${czk(finalAmount)}`) : 'Zrušit rezervaci'}
         </Button>
       </div>
     </Modal>

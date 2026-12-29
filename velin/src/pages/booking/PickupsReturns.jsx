@@ -4,16 +4,18 @@ import { supabase } from '../../lib/supabase'
 import StatusBadge, { getDisplayStatus } from '../../components/ui/StatusBadge'
 import Card from '../../components/ui/Card'
 import DocsStatusPills, { loadDocScans } from '../../components/DocsStatusPills'
-import DocsPillsTouch from './DocsPillsTouch'
 import CheckInModal from './CheckInModal'
 import SwapModal from './SwapModal'
 import { shortBranchName } from './BranchChips'
 import { effBranchId, effBranch, BOOKING_BRANCH_EMBED } from '../../lib/bookingBranch'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { revealBelowOnMobile } from './bookingsMobileScroll'
-import { isGearBooking, bookingNeedsLicense, gearSizeSummary } from '../../lib/bookingKind'
+import { isGearBooking, gearSizeSummary } from '../../lib/bookingKind'
 import { isDeliverySide } from './protocolPrefill'   // 🚚 i u webového přistavení (metoda 'store' + adresa) — P11b 6.6
 import { localIso } from '../../lib/localDate'
+import { fetchAllRows } from '../../lib/branchFleet'
+import { useTabParam } from '../../components/ui/Tabs'
+import { Loading, LoadError } from '../../components/ui/States'
 
 // Odjezdy (vyzvednutí) a návraty (vrácení) — události seřazené podle data a času,
 // kdy se zákazník má dostavit na pobočku. Plus kalendář (heatmapa) zvýrazňující
@@ -211,16 +213,11 @@ const SwapBtn = ({ ev, onSwap }) => (
 
 // Jednořádková kompaktní položka události. `dense` = úzký dvouřádkový layout
 // (pro boční panel detailu dne, kde by horizontální řádek přetékal).
-// Stav dokladů zákazníka (Č = vypsaná čísla, 📷 = sken/fotka) — stejné pilulky
-// jako v seznamu rezervací (BookingsTable), ať je před odbavením hned vidět,
-// jestli má zákazník nahrané fotky dokladů a vyplněná čísla.
-// Mobil/tablet: DocsPillsTouch (11 px + co chybí přímo v pilulce); desktop beze změny.
+// Stav dokladů zákazníka pro tuhle rezervaci — stejný výsledek jako v seznamu rezervací i při vydání kódů
+// (components/DocsStatusPills; na mobilu/tabletu sám ukáže dotykovou variantu s důvody).
 function DocsPills({ ev, scans }) {
-  const touch = useIsMobile()
   if (!ev.booking.user_id) return null
-  const Pills = touch ? DocsPillsTouch : DocsStatusPills
-  return <Pills profile={ev.booking.profiles} scan={scans?.[ev.booking.user_id]}
-    requireLicense={bookingNeedsLicense(ev.booking)} />
+  return <DocsStatusPills profile={ev.booking.profiles} scan={scans?.[ev.booking.user_id]} booking={ev.booking} />
 }
 
 function EventRow({ ev, onClick, showStatus, dense, onCheckIn, onSwap, scans, showBranch }) {
@@ -253,7 +250,7 @@ function EventRow({ ev, onClick, showStatus, dense, onCheckIn, onSwap, scans, sh
         {/* mobil/tablet: delší pilulky dokladů (co chybí) se zalomí pod jméno, ať ho neořežou */}
         <div className="flex items-center gap-2 max-lg:flex-wrap max-lg:gap-y-1">
           <span className="text-sm truncate" style={{ color: '#1a2e22', minWidth: 0 }}>{ev.customer} <span className="font-mono" style={{ color: '#64748b' }}>{bookingNo(ev.booking.id)}</span></span>
-          <span className="shrink-0 ml-auto"><DocsPills ev={ev} scans={scans} /></span>
+          <span className="lg:shrink-0 max-lg:min-w-0 ml-auto"><DocsPills ev={ev} scans={scans} /></span>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-sm truncate" style={{ color: '#64748b' }}>{place}</span>
@@ -308,8 +305,9 @@ export default function PickupsReturns({ compact = false, onExpand, branchId }) 
   const [branchFilter, setBranchFilter] = useState('')
   const [month, setMonth] = useState(new Date())
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [selectedDay, setSelectedDay] = useState(localIso(new Date()))
-  const [subView, setSubView] = useState('list') // 'list' | 'calendar'
+  const [subView, setSubView] = useTabParam(['list', 'calendar'], { param: 'zobrazeni' })   // v adrese
   const [splitList, setSplitList] = useState(false) // seznam: společně vs. dvě tabulky
   const [checkInEvent, setCheckInEvent] = useState(null) // událost odbavovaná v CheckInModal
   const [swapEvent, setSwapEvent] = useState(null) // odjezd odbavovaný jako výměna motorky
@@ -323,28 +321,23 @@ export default function PickupsReturns({ compact = false, onExpand, branchId }) 
   }, [compact])
 
   async function loadData() {
-    setLoading(true)
-    const { data } = await supabase.from('bookings')
-      // `*` (ne výčet): booking_kind + velikosti výpůjčky výbavy bez závislosti na pořadí nasazení migrace
-      .select(`*, ${BOOKING_BRANCH_EMBED}, profiles(full_name, id_number, license_number, id_verified_at, license_verified_at, passport_verified_at), motorcycles!moto_id(model, spz, branch_id, license_required, branches(name, type))`)
-      .in('status', ['reserved', 'active', 'pending'])
-      // Nezaplacené rezervace (unpaid) se v odjezdech a návratech nezobrazují —
-      // dokud zákazník nezaplatí, není co odbavovat.
-      .neq('payment_status', 'unpaid')
-      .order('start_date', { ascending: true })
-    const list = data || []
-    setBookings(list)
-    // Zjisti, které rezervace už mají vystavený předávací protokol (odjezd odbaven).
-    const ids = list.map(b => b.id)
-    let pSet = new Set()
-    if (ids.length) {
-      const { data: docs } = await supabase.from('documents')
-        .select('booking_id, type').in('booking_id', ids).in('type', ['protocol', 'handover_protocol'])
-      pSet = new Set((docs || []).map(d => d.booking_id))
-    }
-    setProtocolIds(pSet)
-    // Skeny dokladů pro pilulky „Č / 📷" (stejný dávkový dotaz jako Rezervace/Zákazníci).
-    loadDocScans(supabase, list.map(b => b.user_id)).then(setScanStatus)
+    setLoading(true); setError(null)
+    try {
+      const list = await fetchAllRows(() => supabase.from('bookings')
+        // `*` (ne výčet): booking_kind + velikosti výpůjčky výbavy bez závislosti na pořadí nasazení migrace
+        .select(`*, ${BOOKING_BRANCH_EMBED}, profiles(full_name, id_number, license_number, id_verified_at, license_verified_at, passport_verified_at, license_group, date_of_birth, license_expiry, license_verified_until), motorcycles!moto_id(model, spz, branch_id, license_required, license_groups, branches(name, type))`)
+        .in('status', ['reserved', 'active', 'pending'])
+        // Nezaplacené rezervace (unpaid) se v odjezdech a návratech nezobrazují —
+        // dokud zákazník nezaplatí, není co odbavovat.
+        .neq('payment_status', 'unpaid')
+        .order('start_date', { ascending: true }).order('id'))
+      // Zjisti, které rezervace už mají vystavený předávací protokol (odjezd odbaven).
+      const docs = list.length ? await fetchAllRows(() => supabase.from('documents')
+        .select('id, booking_id, type').in('booking_id', list.map(b => b.id)).in('type', ['protocol', 'handover_protocol']).order('id')) : []
+      setBookings(list)
+      setProtocolIds(new Set(docs.map(d => d.booking_id)))
+      loadDocScans(supabase, list.map(b => b.user_id)).then(setScanStatus)
+    } catch (e) { setError(e) }
     setLoading(false)
   }
 
@@ -377,9 +370,7 @@ export default function PickupsReturns({ compact = false, onExpand, branchId }) 
           <span className="inline-block rounded-full text-sm font-extrabold" style={{ background: '#dcfce7', color: '#15803d', padding: '1px 9px' }}>{upcoming.length}</span>
           <span className="ml-auto text-sm font-bold max-lg:whitespace-nowrap" style={{ color: '#1a8a18' }}>Otevřít kalendář →</span>
         </div>
-        {loading ? (
-          <div className="py-6 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
-        ) : (
+        {loading ? <Loading compact /> : error ? <LoadError error={error} onRetry={loadData} what="odjezdy a návraty" /> : (
           <EventList events={upcoming} onOpen={openBooking} limit={8} onSwap={setSwapEvent} scans={scanStatus} dense={isMobile} />
         )}
         {swapEvent && (
@@ -403,7 +394,8 @@ export default function PickupsReturns({ compact = false, onExpand, branchId }) 
     return m
   }, [events, month])
 
-  if (loading) return <div className="py-8 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading />
+  if (error) return <LoadError error={error} onRetry={loadData} what="odjezdy a návraty" />
 
   const toggleBtn = (key, label) => (
     <button onClick={() => setSubView(key)}

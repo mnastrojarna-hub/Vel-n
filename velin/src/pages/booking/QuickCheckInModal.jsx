@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
+import { staffErr } from '../../lib/staffError'
 import { logAudit } from './bookingMessageHelpers'
 import PickupReadiness from './PickupReadiness'
 import { isGearBooking, bookingBranchType, gearSizeSummary } from '../../lib/bookingKind'
@@ -63,7 +64,7 @@ export default function QuickCheckInModal({ open, onClose, onDone }) {
       .select('booking_id, code_type, created_at, bookings!booking_id(*, profiles(full_name), motorcycles!moto_id(model, spz, branches(name, type)), branch:branches!bookings_branch_id_fkey(name, type))')
       .eq('door_code', code).in('code_type', ['motorcycle', 'accessories'])
       .order('created_at', { ascending: false })
-    if (err) { setError('Vyhledání selhalo: ' + err.message); setSearching(false); return }
+    if (err) { setError('Vyhledání selhalo: ' + staffErr(err)); setSearching(false); return }
     // Dedup na rezervaci (víc řádků kódů k jedné rezervaci) + jen čekající na odjezd.
     const seen = new Set()
     const found = []
@@ -85,13 +86,19 @@ export default function QuickCheckInModal({ open, onClose, onDone }) {
   }
 
   // Po podpisu protokolu: aktivace rezervace (vyzvednutí) — stejně jako CheckInModal.
+  const busyRef = useRef(false)   // druhé podepsání nic neukládá
   async function markPickedUp() {
+    if (busyRef.current) return
+    busyRef.current = true
+    try { await savePickedUp() } finally { busyRef.current = false }
+  }
+  async function savePickedUp() {
     setSaving(true); setError(null)
     const now = new Date().toISOString()
     const { error: err } = await supabase.from('bookings')
       .update({ status: 'active', picked_up_at: now, handover_protocol_filled_at: now })
       .eq('id', booking.id)
-    if (err) { setError('Aktivace rezervace selhala: ' + err.message); setSaving(false); return }
+    if (err) { setError('Aktivace rezervace selhala: ' + staffErr(err)); setSaving(false); return }
     await logAudit('booking_checkin_pickup', {
       booking_id: booking.id, method: isGearBooking(booking) ? 'locker_code' : 'moto_code',
       branch_type: bookingBranchType(booking),

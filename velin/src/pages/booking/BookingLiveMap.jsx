@@ -6,6 +6,10 @@ import { rideRecState, rideCoreStats, rideAutoCloseHint, rentalHoldsRide, fmtSin
 import { RideStatTiles, RideAwaitBox, confirmRideEnd } from '../TrasyJizdaStav'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import { staffErr } from '../../lib/staffError'
+import { tell } from '../../lib/ask'
+import { Loading, LoadError } from '../../components/ui/States'
+import { displayBookingStatus } from '../../components/ui/StatusBadge'
+import { STATUS_LABELS } from './bookingConstants'
 
 // Detail rezervace → „Mapa a poloha": kde zákazník právě je a kudy dosud jel.
 //
@@ -75,7 +79,7 @@ export default function BookingLiveMap({ bookingId, booking }) {
       setData(res)
       setErr(null)
     } catch (e) {
-      setErr(e.message || String(e))
+      setErr(staffErr(e))
     } finally {
       setLoading(false)
     }
@@ -109,12 +113,12 @@ export default function BookingLiveMap({ bookingId, booking }) {
       // klikne, dostane zelenou a záznam beze slova zmizí.
       if (res?.discarded) {
         setJustDiscarded(true)
-        window.alert('Záznam ukončen. Jízda měla méně než 1 km ověřené trasy, '
-          + 'takže byla podle pravidel smazána (parkování se do deníku neukládá).')
+        await tell('Záznam ukončen. Jízda měla méně než 1 km ověřené trasy, '
+          + 'takže byla podle pravidel smazána (parkování se do deníku neukládá).', { title: 'Záznam ukončen' })
       }
       await load(true)
     } catch (e) {
-      setErr(e.message || String(e))
+      setErr(staffErr(e))
     } finally {
       setClosing(false)
     }
@@ -126,21 +130,13 @@ export default function BookingLiveMap({ bookingId, booking }) {
 
   if (loading && !data) {
     return (
-      <div className="rounded-card flex justify-center py-12" style={card}>
-        <div className="animate-spin rounded-full h-7 w-7 border-t-2 border-brand-gd" />
-      </div>
+      <div className="rounded-card" style={card}><Loading label="Načítám polohu…" /></div>
     )
   }
 
   if (err) {
     return (
-      <div className="rounded-card" style={{ ...card, background: '#fef2f2', border: '1px solid #fecaca' }}>
-        <p className="text-sm font-bold" style={{ color: '#dc2626' }}>{err}</p>
-        <button onClick={() => load(false)} className="rounded-btn text-xs font-extrabold cursor-pointer mt-2 max-lg:min-h-[40px]"
-          style={{ padding: '6px 12px', border: 'none', background: '#f1faf7', color: '#1a2e22' }}>
-          Zkusit znovu
-        </button>
-      </div>
+      <LoadError error={err} onRetry={() => load(false)} what="polohu" />
     )
   }
 
@@ -159,7 +155,7 @@ export default function BookingLiveMap({ bookingId, booking }) {
         <p className="text-sm mb-3" style={{ color: '#4a6357' }}>{r.hint}</p>
         <p className="text-xs" style={{ color: '#6b8f7b' }}>
           Appka naposledy online: {fmtTime(data?.app_last_seen)}
-          {' · '}stav rezervace: {data?.booking_status || booking?.status || '—'}
+          {' · '}stav rezervace: {STATUS_LABELS[displayBookingStatus({ ...booking, status: data?.booking_status || booking?.status })] || '—'}
         </p>
         <button onClick={() => load(false)} className="rounded-btn text-xs font-extrabold cursor-pointer mt-3 max-lg:min-h-[40px]"
           style={{ padding: '6px 12px', border: 'none', background: '#f1faf7', color: '#1a2e22' }}>

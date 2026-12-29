@@ -1,5 +1,5 @@
-const DAY_NAMES = ['Po', 'Ut', 'St', 'Ct', 'Pa', 'So', 'Ne']
-const MONTH_NAMES = ['Leden', 'Unor', 'Brezen', 'Duben', 'Kveten', 'Cerven', 'Cervenec', 'Srpen', 'Zari', 'Rijen', 'Listopad', 'Prosinec']
+const DAY_NAMES = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
+const MONTH_NAMES = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec']
 
 function sameDay(a, b) { return a && b && isoDate(a) === isoDate(b) }
 function isoDate(d) {
@@ -65,8 +65,8 @@ export default function BookingCalendar({ calMonth, setCalMonth, calStep, startD
         })}
       </div>
       <div className="flex items-center gap-4 mt-2 text-xs" style={{ color: '#1a2e22' }}>
-        <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#fef3c7', border: '1px solid #fde68a', verticalAlign: 'middle', marginRight: 3 }} />Puvodni termin</span>
-        <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#d1fae5', border: '1px solid #a7f3d0', verticalAlign: 'middle', marginRight: 3 }} />Novy termin</span>
+        <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#fef3c7', border: '1px solid #fde68a', verticalAlign: 'middle', marginRight: 3 }} />Původní termín</span>
+        <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: '#d1fae5', border: '1px solid #a7f3d0', verticalAlign: 'middle', marginRight: 3 }} />Nový termín</span>
       </div>
     </div>
   )

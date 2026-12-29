@@ -3,6 +3,8 @@ import { supabase } from '../../lib/supabase'
 import { purgeWebCache } from '../../lib/webCache'
 import Card from '../ui/Card'
 import Button from '../ui/Button'
+import { Loading, LoadError } from '../ui/States'
+import { staffErr } from '../../lib/staffError'
 
 const DAY_LABELS = ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle']
 const DAY_KEYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
@@ -11,22 +13,25 @@ export default function PricingTab({ motoId }) {
   const [prices, setPrices] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [loadError, setLoadError] = useState(null)   // výpadek ≠ ceník samých nul (uložením by přepsal ceny)
   const [error, setError] = useState(null)
   const [success, setSuccess] = useState(false)
 
   useEffect(() => { loadPrices() }, [motoId])
 
   async function loadPrices() {
-    setLoading(true)
-    const { data } = await supabase.from('moto_day_prices').select('*').eq('moto_id', motoId).single()
+    setLoading(true); setLoadError(null)
+    const { data, error: e1 } = await supabase.from('moto_day_prices').select('*').eq('moto_id', motoId).maybeSingle()
+    if (e1) { setLoadError(e1); setLoading(false); return }
 
     if (data) {
       setPrices(data)
     } else {
       // Fallback: load day prices from motorcycles table (price_mon..price_sun)
-      const { data: moto } = await supabase.from('motorcycles')
+      const { data: moto, error: e2 } = await supabase.from('motorcycles')
         .select('price_mon, price_tue, price_wed, price_thu, price_fri, price_sat, price_sun')
-        .eq('id', motoId).single()
+        .eq('id', motoId).maybeSingle()
+      if (e2) { setLoadError(e2); setLoading(false); return }
       const defaults = { moto_id: motoId }
       if (moto) {
         defaults.price_monday = Number(moto.price_mon) || 0
@@ -82,7 +87,7 @@ export default function PricingTab({ motoId }) {
         (Number(payload.price_saturday) || 0) +
         (Number(payload.price_sunday) || 0)
       ) / 2)
-      await supabase.from('motorcycles').update({
+      const { error: syncErr } = await supabase.from('motorcycles').update({
         price_mon: Number(payload.price_monday) || 0,
         price_tue: Number(payload.price_tuesday) || 0,
         price_wed: Number(payload.price_wednesday) || 0,
@@ -93,6 +98,7 @@ export default function PricingTab({ motoId }) {
         price_weekday: weekdayAvg,
         price_weekend: weekendAvg,
       }).eq('id', motoId)
+      if (syncErr) throw syncErr
 
       const { data: { user } } = await supabase.auth.getUser()
       await supabase.from('admin_audit_log').insert({
@@ -104,7 +110,7 @@ export default function PricingTab({ motoId }) {
       purgeWebCache() // ceny na webu hned, ne až po vypršení cache (~40 min)
       setTimeout(() => setSuccess(false), 3000)
     } catch (e) {
-      setError(e.message)
+      setError(staffErr(e))
     } finally {
       setSaving(false)
     }
@@ -114,7 +120,8 @@ export default function PricingTab({ motoId }) {
     setPrices(p => ({ ...p, [`price_${key}`]: value }))
   }
 
-  if (loading) return <div className="py-8 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading compact />
+  if (loadError) return <LoadError error={loadError} onRetry={loadPrices} what="ceník motorky" />
 
   return (
     <Card>
@@ -122,7 +129,7 @@ export default function PricingTab({ motoId }) {
         Ceník podle dne v týdnu
       </h3>
       <p className="text-sm mb-4" style={{ color: '#1a2e22' }}>
-        Ceny za den pronájmu. Změny se projeví na všech frontech (web, aplikace).
+        Ceny za den pronájmu. Změny se projeví na webu i v aplikaci.
       </p>
       <div className="space-y-2">
         {DAY_KEYS.map((key, i) => {
@@ -155,10 +162,10 @@ export default function PricingTab({ motoId }) {
         })}
       </div>
       {error && <p className="mt-3 text-sm" style={{ color: '#dc2626' }}>{error}</p>}
-      {success && <p className="mt-3 text-sm font-bold" style={{ color: '#1a8a18' }}>Ceník uložen a aktualizován na všech frontech.</p>}
+      {success && <p className="mt-3 text-sm font-bold" style={{ color: '#1a8a18' }}>Ceník je uložený a platí na webu i v aplikaci.</p>}
       <div className="flex justify-end mt-5">
         <Button green onClick={handleSave} disabled={saving}>
-          {saving ? 'Ukládám...' : 'Uložit ceník'}
+          {saving ? 'Ukládám…' : 'Uložit ceník'}
         </Button>
       </div>
     </Card>

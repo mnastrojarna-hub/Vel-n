@@ -51,9 +51,9 @@ export default function TempCodesList({ booking }) {
       // Vazba na branch_doors ještě není ve schema cache PostgRESTu → bez názvu dveří z vazby (doplní se z `doors`)
       if (error?.code === 'PGRST200') ({ data, error } = await q(CODE_COLS))
       setNow(Date.now())
-      if (error) { if (isMissingRelation(error)) setAvailable(false); else setErr(`Krátkodobé kódy se nepodařilo načíst: ${error.message}`); return }
+      if (error) { if (isMissingRelation(error)) setAvailable(false); else setErr(`Krátkodobé kódy se nepodařilo načíst: ${staffErr(error)}`); return }
       setAvailable(true); setErr(null); setCodes(data || [])
-    } catch (e) { setErr(e?.message || String(e)) }
+    } catch (e) { setErr(staffErr(e)) }
   }, [b.id])
 
   // Vydané kódy + pobočka vrácení na kiosku (řádek existuje jen u samoobslužné pobočky; tabulka nenasazena → null)
@@ -99,9 +99,9 @@ export default function TempCodesList({ booking }) {
     setBusy(true); setErr(null)
     try {
       const { data, error } = await supabase.rpc('admin_revoke_temp_door_code', { p_id: c.id })
-      if (error) setErr(`Zrušení selhalo: ${error.message}`)
+      if (error) setErr(`Zrušení selhalo: ${staffErr(error)}`)
       else if (!data?.ok) setErr(data?.error === 'forbidden' ? 'Nemáte oprávnění rušit kódy.' : data?.error === 'not_found' ? 'Kód nenalezen.' : staffErr(data, 'Zrušení se nepodařilo — zkuste to znovu.'))
-    } catch (e) { setErr(`Zrušení selhalo: ${e?.message || e}`) }
+    } catch (e) { setErr(`Zrušení selhalo: ${staffErr(e)}`) }
     setRevoke(null); setBusy(false)
     loadCodes()
   }

@@ -1,4 +1,6 @@
 import { supabase } from '../../lib/supabase'
+import { dateText } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
 
 // Rezervace, které BRÁNÍ vyřazení / servisu / smazání motorky.
 // Pravidlo (potvrzeno provozem): hromadné ani fleet akce NIKDY neruší ani nemažou
@@ -8,20 +10,24 @@ import { supabase } from '../../lib/supabase'
 export const BLOCKING_STATUSES = ['pending', 'reserved', 'active']
 
 const STATUS_LABEL = { pending: 'čekající', reserved: 'nadcházející', active: 'aktivní' }
-const fmtD = (d) => (d ? new Date(d).toLocaleDateString('cs-CZ') : '—')
+const fmtD = dateText
+
+// Výpadek dotazu NESMÍ vypadat jako „žádná rezervace nebrání“ — akce se neprovede.
+const checkFailed = (e) => new Error('Nepodařilo se ověřit rezervace motorky, proto se nic nezměnilo. Zkuste to znovu. (' + staffErr(e) + ')')
 
 /** Rezervace bránící vyřazení/servisu/smazání (pending/reserved/active, konec dnes nebo později). */
 export async function fetchBlockingBookings(motoIds) {
   const ids = (Array.isArray(motoIds) ? motoIds : [motoIds]).filter(Boolean)
   if (!ids.length) return []
   const today = new Date().toISOString().slice(0, 10)
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('bookings')
     .select('id, moto_id, status, start_date, end_date, profiles(full_name)')
     .in('moto_id', ids)
     .in('status', BLOCKING_STATUSES)
     .gte('end_date', today)
     .order('start_date')
+  if (error) throw checkFailed(error)
   return data || []
 }
 
@@ -30,13 +36,14 @@ export async function fetchActiveBookings(motoIds) {
   const ids = (Array.isArray(motoIds) ? motoIds : [motoIds]).filter(Boolean)
   if (!ids.length) return []
   const today = new Date().toISOString().slice(0, 10)
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('bookings')
     .select('id, moto_id, status, start_date, end_date, profiles(full_name)')
     .in('moto_id', ids)
     .eq('status', 'active')
     .gte('end_date', today)
     .order('start_date')
+  if (error) throw checkFailed(error)
   return data || []
 }
 
@@ -44,7 +51,7 @@ export async function fetchActiveBookings(motoIds) {
 export async function fetchOverlappingBookings(motoIds, from, to) {
   const ids = (Array.isArray(motoIds) ? motoIds : [motoIds]).filter(Boolean)
   if (!ids.length) return []
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('bookings')
     .select('id, moto_id, status, start_date, end_date, profiles(full_name)')
     .in('moto_id', ids)
@@ -52,6 +59,7 @@ export async function fetchOverlappingBookings(motoIds, from, to) {
     .lte('start_date', to)
     .gte('end_date', from)
     .order('start_date')
+  if (error) throw checkFailed(error)
   return data || []
 }
 
@@ -63,7 +71,7 @@ export async function fetchOverlappingBookings(motoIds, from, to) {
 export function blockingBookingsMessage(bookings, { motosById = null, max = 10 } = {}) {
   const n = bookings.length
   const head =
-    `Akci nelze provést — ${n} ${n === 1 ? 'rezervace brání' : 'rezervací brání'} této operaci.\n` +
+    `Akci nelze provést — ${n} ${n === 1 ? 'rezervace brání' : n < 5 ? 'rezervace brání' : 'rezervací brání'} této operaci.\n` +
     `Žádná rezervace se neruší ani nemaže. Vyřešte každou individuálně přes úpravu ` +
     `rezervace dle dohody se zákazníkem, teprve poté motorku vyřaďte / odešlete do servisu.\n\n`
   const lines = bookings.slice(0, max).map((b) => {

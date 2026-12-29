@@ -7,6 +7,9 @@ import Button from '../ui/Button'
 import ReplacementMotoPicker from './ReplacementMotoPicker'
 import ServiceChecklistView from './ServiceChecklistView'
 import { labelsToItems, mergeItemsByLabel } from './CustomServiceItems'
+import { ask, tell } from '../../lib/ask'
+import { dateText, dateTimeText, plural } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
 import { UNAVAILABLE_REASONS } from './motoActionConstants'
 import MotoStatusPanel from './MotoStatusPanel'
 import { fetchBlockingBookings, fetchActiveBookings, blockingBookingsMessage } from './bookingGuard'
@@ -14,6 +17,9 @@ import { confirmTrailerBranchMove } from '../../pages/BranchHelpers'
 import { moveMotos } from '../../lib/motoMove'
 import { useOdometerPrompt } from './OdometerReadingModal'
 import { MOBILE_QUERY } from '../../hooks/useIsMobile'
+
+// Zápis, který se nepovedl, se NESMÍ tvářit jako hotový (dřív „Motorka odeslána do servisu“ i po chybě).
+const must = async (query) => { const { data, error } = await query; if (error) throw error; return data }
 
 export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
   const [branches, setBranches] = useState([])
@@ -48,11 +54,11 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
   useEffect(() => {
     if (open && moto?.id) {
       supabase.from('branches').select('id, name, type, active').order('name')
-        .then(({ data }) => setBranches(data || []))
+        .then(({ data, error: e }) => { setBranches(data || []); if (e) setError(`Pobočky se nepodařilo načíst: ${staffErr(e)}`) })
       // Check for open maintenance_log entries
       supabase.from('maintenance_log').select('id, description, service_date, scheduled_date, status, items, is_urgent')
         .eq('moto_id', moto.id).is('completed_date', null)
-        .then(({ data }) => setOpenLogs(data || []))
+        .then(({ data, error: e }) => { setOpenLogs(data || []); if (e) setError(`Otevřené servisy se nepodařilo načíst — okno zavřete a otevřete znovu. ${staffErr(e)}`) })
       setSelectedBranch(''); setReason(''); setCustomReason(''); setError(null); setSuccess(null)
       setShowChecklist(false); setChecklistEdit(false); setShowReplacement(false); setShowDeactReplace(false); setPendingLogId(null); setUnavailableUntil('')
     }
@@ -84,7 +90,7 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
       const moved = await moveMotos({ motos: [moto], branchId: selectedBranch, branchName: target?.name, askOdometer, note: 'Velín — správa motorky' })
       if (!moved) return   // zrušeno — nic se nepřesunulo
       setSuccess(`Přesunuto na ${target?.name} · kódy rezervací zůstávají (nové jen při kolizi), zákazníci s vydanými kódy dostali zprávu s novou pobočkou`); refresh()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(staffErr(e)) } finally { setBusy(false) }
   }
 
   async function handleSendToService({ selected, selectedLabels, fullDescription, isUrgent, serviceDateFrom, serviceDateTo }) {
@@ -102,27 +108,27 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
         // (úprava rezervace dle dohody se zákazníkem).
         const active = await fetchActiveBookings(moto.id)
         if (active.length > 0) {
-          window.alert(blockingBookingsMessage(active))
+          await tell(blockingBookingsMessage(active), { title: 'Nejde provést', danger: true })
           setBusy(false); return
         }
       }
-      const { data: future } = await supabase.from('bookings').select('id, start_date, end_date').eq('moto_id', moto.id).eq('status', 'reserved').gte('end_date', serviceStart).order('start_date').limit(5)
+      const future = await must(supabase.from('bookings').select('id, start_date, end_date').eq('moto_id', moto.id).eq('status', 'reserved').gte('end_date', serviceStart).order('start_date').limit(5))
       // plán na jindy nic neblokuje — rezervace zkontroluje potvrzení termínu (Servis → V servisu)
       const planLater = isFuture && !isUrgent && await termSupported()
       if (!planLater && future?.length > 0) {
-        const lines = future.map(b => `  ${new Date(b.start_date).toLocaleDateString('cs-CZ')} – ${new Date(b.end_date).toLocaleDateString('cs-CZ')}`).join('\n')
-        window.alert(`Upozornění — budoucí rezervace (${future.length}):\n${lines}\nMotorka musí být ze servisu zpět včas.`)
+        const lines = future.map(b => `${dateText(b.start_date)} – ${dateText(b.end_date)}`).join('\n')
+        await tell(`Budoucí rezervace (${future.length}):\n${lines}\nMotorka musí být ze servisu zpět včas.`, { title: 'Upozornění' })
       }
-      if (!isFuture) await supabase.from('motorcycles').update({ status: 'maintenance' }).eq('id', moto.id)
+      if (!isFuture) await must(supabase.from('motorcycles').update({ status: 'maintenance' }).eq('id', moto.id))
       const { data: logData, error: logErr } = await supabase.from('maintenance_log').insert({
         moto_id: moto.id, description: fullDescription, service_type: 'extraordinary',
         service_date: serviceStart, scheduled_date: serviceDateTo || serviceStart,
         status: isFuture ? 'pending' : 'in_service', is_urgent: isUrgent,   // km doplní DB ze stavu tachometru (km_auto)
         items: labelsToItems(selectedLabels),
       }).select('id').single()
-      if (logErr) setError(`Záznam: ${logErr.message}`)
+      if (logErr) throw new Error(`${isFuture ? 'Servis se nenaplánoval' : 'Motorka je v servisu, ale servisní záznam se neuložil'}: ${staffErr(logErr)}`)
       await supabase.from('service_orders').insert({
-        moto_id: moto.id, type: fullDescription, notes: selectedLabels.join(', '),
+        moto_id: moto.id, type: fullDescription || 'Mimořádný servis', notes: selectedLabels.join(', '),
         status: isFuture ? 'pending' : 'in_service', maintenance_log_id: logData?.id,
       })
       await logAudit('motorcycle_status_changed', { moto_id: moto.id, to_status: 'maintenance', is_urgent: isUrgent, checklist: selected })
@@ -133,7 +139,7 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
         setPendingLogId(logData?.id); setShowReplacement(true); setShowChecklist(false); setBusy(false); return
       }
       setSuccess(planLater ? 'Servis naplánován. Motorka se dál půjčuje, dokud v Servisu → V servisu nepotvrdíte termín.' : isFuture ? 'Servis naplánován' : 'Motorka odeslána do servisu'); refresh()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(staffErr(e)) } finally { setBusy(false) }
   }
 
   // Update existing maintenance_log entry (edit mode)
@@ -143,17 +149,17 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
     setBusy(true); setError(null)
     try {
       const today = new Date().toISOString().slice(0, 10)
-      await supabase.from('maintenance_log').update({
+      await must(supabase.from('maintenance_log').update({
         description: fullDescription,
         service_date: serviceDateFrom || today,
         scheduled_date: serviceDateTo || serviceDateFrom || today,
         is_urgent: isUrgent,
         items: mergeItemsByLabel(logToUpdate.items, selectedLabels),   // zachová odškrtnutí, poznámky a úkony přidané technikem
-      }).eq('id', logToUpdate.id)
+      }).eq('id', logToUpdate.id))
       await logAudit('maintenance_log_updated', { log_id: logToUpdate.id, moto_id: moto.id })
       setShowChecklist(false)
       setSuccess('Servisní plán aktualizován'); refresh()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(staffErr(e)) } finally { setBusy(false) }
   }
 
   // Close open maintenance logs + set status active
@@ -161,14 +167,14 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
     setBusy(true); setError(null)
     try {
       const today = new Date().toISOString().slice(0, 10)
-      await supabase.from('maintenance_log').update({ completed_date: today, status: 'completed' })
-        .eq('moto_id', moto.id).is('completed_date', null)
+      await must(supabase.from('maintenance_log').update({ completed_date: today, status: 'completed' })
+        .eq('moto_id', moto.id).is('completed_date', null))
       await supabase.from('service_orders').update({ status: 'completed', completed_at: new Date().toISOString() })
         .eq('moto_id', moto.id).in('status', ['pending', 'in_service'])
-      await supabase.from('motorcycles').update({ status: 'active', last_service_date: today }).eq('id', moto.id)
+      await must(supabase.from('motorcycles').update({ status: 'active', last_service_date: today }).eq('id', moto.id))
       await logAudit('motorcycle_service_closed', { moto_id: moto.id, open_logs: openLogs.length })
       setSuccess('Servis ukončen, motorka aktivní'); refresh()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(staffErr(e)) } finally { setBusy(false) }
   }
 
   async function handleStatusChange(newStatus) {
@@ -181,7 +187,7 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
         // individuálně (úprava rezervace dle dohody se zákazníkem).
         const blocking = await fetchBlockingBookings(moto.id)
         if (blocking.length > 0) {
-          window.alert(blockingBookingsMessage(blocking))
+          await tell(blockingBookingsMessage(blocking), { title: 'Nejde provést', danger: true })
           setBusy(false); return
         }
       }
@@ -189,17 +195,17 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
       if (newStatus === 'active') {
         upd.last_service_date = today; upd.unavailable_until = null; upd.unavailable_reason = null
         // Check for open maintenance logs — warn before closing them
-        const { data: openSvcLogs } = await supabase.from('maintenance_log').select('id, description, items')
-          .eq('moto_id', moto.id).is('completed_date', null)
+        const openSvcLogs = await must(supabase.from('maintenance_log').select('id, description, items')
+          .eq('moto_id', moto.id).is('completed_date', null))
         if (openSvcLogs?.length > 0) {
           const itemCount = openSvcLogs.reduce((sum, l) => sum + (l.items?.length || 0), 0)
-          if (!window.confirm(`Motorka má ${openSvcLogs.length} otevřený servisní záznam (${itemCount} úkonů). Vrácením do provozu se všechny záznamy uzavřou.\n\nPokud chcete zachovat servisní záznamy, použijte „Vrátit do servisu".\n\nPokračovat a uzavřít záznamy?`)) {
+          if (!(await ask(`Motorka má ${plural(openSvcLogs.length, 'otevřený servisní záznam', 'otevřené servisní záznamy', 'otevřených servisních záznamů')} (${plural(itemCount, 'úkon', 'úkony', 'úkonů')}). Vrácením do provozu se všechny záznamy uzavřou.\n\nPokud chcete zachovat servisní záznamy, použijte „Vrátit do servisu“.\n\nPokračovat a uzavřít záznamy?`, { confirmLabel: 'Uzavřít a vrátit do provozu' }))) {
             setBusy(false); return
           }
         }
         // Close open maintenance logs + service orders
-        await supabase.from('maintenance_log').update({ completed_date: today, status: 'completed' })
-          .eq('moto_id', moto.id).is('completed_date', null)
+        await must(supabase.from('maintenance_log').update({ completed_date: today, status: 'completed' })
+          .eq('moto_id', moto.id).is('completed_date', null))
         await supabase.from('service_orders').update({ status: 'completed', completed_at: new Date().toISOString() })
           .eq('moto_id', moto.id).in('status', ['pending', 'in_service'])
       }
@@ -219,13 +225,13 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
           upd.unavailable_until = `${maxYear}-02-28T23:59:59`
         }
       }
-      await supabase.from('motorcycles').update(upd).eq('id', moto.id)
+      await must(supabase.from('motorcycles').update(upd).eq('id', moto.id))
       const reasonText = reason === 'other' ? customReason : UNAVAILABLE_REASONS.find(r => r.value === reason)?.label
       await logAudit('motorcycle_status_changed', { moto_id: moto.id, from_status: moto.status, to_status: newStatus, reason: reasonText || null })
       const labels = { active: 'Aktivní', maintenance: 'V servisu', unavailable: 'Dočasně vyřazena', retired: 'Trvale vyřazena' }
-      setSuccess(`Stav: ${labels[newStatus] || newStatus}${unavailableUntil ? ` (do ${new Date(unavailableUntil).toLocaleString('cs-CZ')})` : ''}`)
+      setSuccess(`Stav: ${labels[newStatus] || newStatus}${unavailableUntil ? ` (do ${dateTimeText(unavailableUntil)})` : ''}`)
       refresh()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(staffErr(e)) } finally { setBusy(false) }
   }
 
   async function handleDeactivateReplace(replacement) {
@@ -236,7 +242,7 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
       // admin ji vyřeší individuálně (úprava rezervace) ještě před deaktivací.
       const blocking = await fetchBlockingBookings(moto.id)
       if (blocking.length > 0) {
-        window.alert(blockingBookingsMessage(blocking))
+        await tell(blockingBookingsMessage(blocking), { title: 'Nejde provést', danger: true })
         setShowDeactReplace(false)
         return
       }
@@ -263,7 +269,7 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
       if (dErr) throw dErr
       await logAudit('moto_deactivated_replaced', { moto_id: moto.id, replacement_id: replacement?.id, branch_id: moto.branch_id })
       setSuccess('Deaktivováno, náhrada přiřazena'); refresh()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(staffErr(e)) } finally { setBusy(false) }
   }
 
   // Náhrada za kus poslaný do dlouhého servisu (>3 dny v sezóně).
@@ -277,32 +283,35 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
         if (!moved) return   // zrušeno v okně stavu tachometru
         const { error: rErr } = await supabase.from('motorcycles').update({ status: 'active' }).eq('id', r.id)
         if (rErr) throw rErr
-        if (pendingLogId) await supabase.from('maintenance_log').update({ replacement_moto_id: r.id }).eq('id', pendingLogId)
+        if (pendingLogId) await must(supabase.from('maintenance_log').update({ replacement_moto_id: r.id }).eq('id', pendingLogId))
         await logAudit('moto_replaced_long_service', { moto_id: moto.id, replacement_id: r.id })
       }
       setShowReplacement(false); setSuccess('Motorka v servisu, náhrada přiřazena'); refresh()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(staffErr(e)) } finally { setBusy(false) }
   }
 
   async function handleDeactivateSimple() {
-    // Deaktivace NESMÍ osiřet zákaznickou rezervaci — pokud nějaká existuje,
-    // admin ji vyřeší individuálně (úprava rezervace) ještě před deaktivací.
-    const blocking = await fetchBlockingBookings(moto.id)
-    if (blocking.length > 0) {
-      window.alert(blockingBookingsMessage(blocking))
-      return
-    }
-    setBusy(true)
-    const now = new Date()
-    const maxYear = now.getMonth() <= 1 ? now.getFullYear() : now.getFullYear() + 1
-    const reasonText = reason === 'other' ? customReason : UNAVAILABLE_REASONS.find(r => r.value === reason)?.label
-    await supabase.from('motorcycles').update({
-      status: 'unavailable',
-      unavailable_reason: reasonText || 'Deaktivováno',
-      unavailable_until: unavailableUntil || `${maxYear}-02-28T23:59:59`,
-    }).eq('id', moto.id)
-    await logAudit('moto_deactivated', { moto_id: moto.id })
-    setBusy(false); setSuccess('Motorka dočasně vyřazena'); refresh()
+    if (busy) return
+    setBusy(true); setError(null)
+    try {
+      // Deaktivace NESMÍ osiřet zákaznickou rezervaci — pokud nějaká existuje,
+      // admin ji vyřeší individuálně (úprava rezervace) ještě před deaktivací.
+      const blocking = await fetchBlockingBookings(moto.id)
+      if (blocking.length > 0) {
+        await tell(blockingBookingsMessage(blocking), { title: 'Nejde provést', danger: true })
+        return
+      }
+      const now = new Date()
+      const maxYear = now.getMonth() <= 1 ? now.getFullYear() : now.getFullYear() + 1
+      const reasonText = reason === 'other' ? customReason : UNAVAILABLE_REASONS.find(r => r.value === reason)?.label
+      await must(supabase.from('motorcycles').update({
+        status: 'unavailable',
+        unavailable_reason: reasonText || 'Deaktivováno',
+        unavailable_until: unavailableUntil || `${maxYear}-02-28T23:59:59`,
+      }).eq('id', moto.id))
+      await logAudit('moto_deactivated', { moto_id: moto.id })
+      setSuccess('Motorka dočasně vyřazena'); refresh()
+    } catch (e) { setError(staffErr(e)) } finally { setBusy(false) }
   }
 
   const hasOpenLogs = openLogs.length > 0
@@ -311,7 +320,7 @@ export default function MotoActionModal({ open, onClose, moto, onUpdated }) {
   return (
     <>
     <Modal open={open} onClose={showChecklist ? () => setShowChecklist(false) : onClose}
-      title={showChecklist ? `${moto.model} — ${checklistEdit ? 'Upravit servisní plán' : 'Servisní checklist'}` : `${moto.model} — Správa`} wide>
+      title={showChecklist ? `${moto.model} — ${checklistEdit ? 'Upravit servisní plán' : 'Úkony servisu'}` : `${moto.model} — Správa`} wide>
       <i ref={topRef} hidden />
 
       {showChecklist ? (

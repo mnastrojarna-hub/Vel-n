@@ -4,6 +4,8 @@ import Modal from '../components/ui/Modal'
 import Button from '../components/ui/Button'
 import { subscriptionBlocksDelete } from './subscriptions/subscriptionApi'
 import { staffErr } from '../lib/staffError'
+import { ask } from '../lib/ask'
+import { localIso } from '../lib/localDate'
 
 export default function CustomersBulkActionsModal({ open, onClose, selectedCustomers, onUpdated }) {
   const [busy, setBusy] = useState(false)
@@ -38,12 +40,13 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
   }
 
   async function run(label, fn) {
+    if (busy) return
     setBusy(true); setError(null); setSuccess(null)
     try {
       await fn()
       setSuccess(`${label} (${count} zákazníků)`)
       onUpdated?.()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(staffErr(e)) } finally { setBusy(false) }
   }
 
   async function handleBlock(blocked) {
@@ -63,20 +66,22 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
   }
 
   async function handleAddLicenseGroup() {
-    if (!licenseGroup) { setError('Vyber skupinu'); return }
+    if (!licenseGroup) { setError('Vyberte skupinu'); return }
     await run(`Přidána skupina ${licenseGroup}`, async () => {
-      // Read each customer's current license_group, append, write back
+      const failed = []   // selhání jednoho zákazníka se dřív tiše přešlo
       for (const c of selectedCustomers) {
         const current = Array.isArray(c.license_group) ? c.license_group : []
         if (current.includes(licenseGroup)) continue
-        await supabase.from('profiles').update({ license_group: [...current, licenseGroup] }).eq('id', c.id)
+        const { error: err } = await supabase.from('profiles').update({ license_group: [...current, licenseGroup] }).eq('id', c.id)
+        if (err) failed.push(`${c.email || c.full_name || c.id}: ${staffErr(err)}`)
       }
-      await logAudit('customer_bulk_add_license_group', { count, group: licenseGroup, ids })
+      await logAudit('customer_bulk_add_license_group', { count, group: licenseGroup, ids, ...(failed.length ? { failed_count: failed.length } : {}) })
+      if (failed.length) throw new Error(`Nepřidáno ${failed.length} z ${count}: ${failed.join('; ')}`)
     })
   }
 
   async function handleSetCountry() {
-    if (!country) { setError('Vyber zemi'); return }
+    if (!country) { setError('Vyberte zemi'); return }
     await run(`Země nastavena na ${country}`, async () => {
       const { error: err } = await supabase.from('profiles').update({ country }).in('id', ids)
       if (err) throw err
@@ -86,7 +91,7 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
 
   async function handleMarketingConsent() {
     const val = marketingValue === 'true'
-    await run(`Marketing souhlas: ${val ? 'ANO' : 'NE'}`, async () => {
+    await run(`Marketingový souhlas: ${val ? 'ANO' : 'NE'}`, async () => {
       const { error: err } = await supabase.from('profiles')
         .update({ marketing_consent: val, consent_email: val }).in('id', ids)
       if (err) throw err
@@ -95,7 +100,7 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
   }
 
   async function handleDelete() {
-    if (!window.confirm(`TRVALE smazat ${count} zákaznických profilů?\n\nSmaže identitu (auth.users) i profil. Rezervace, faktury a vouchery zůstanou v DB odpojené. Zákazníci s aktivní/čekající rezervací se přeskočí.`)) return
+    if (busy || !(await ask(`TRVALE smazat ${count} zákaznických profilů?\n\nSmaže přihlášení i profil. Rezervace, faktury a poukazy zůstanou bez vazby na zákazníka. Zákazníci s aktivní nebo čekající rezervací se přeskočí.`, { title: 'Smazat zákazníky', danger: true, confirmLabel: 'Trvale smazat' }))) return
     await run('Profily smazány', async () => {
       // POZOR: NIKDY nemazat jen public.profiles. FK profiles.id → auth.users je
       // jednosměrný (ON DELETE CASCADE), takže smazání profilu NEsmaže auth.users.
@@ -118,7 +123,7 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
 
         const { data, error: err } = await supabase.rpc('delete_customer_account', { p_user_id: c.id })
         const who = c.email || c.full_name || c.id
-        if (err) { failed.push(`${who}: ${err.message}`); continue }
+        if (err) { failed.push(`${who}: ${staffErr(err)}`); continue }
         if (data?.error) {
           const e = data.error
           failed.push(`${who}: ${e === 'active_bookings'
@@ -153,7 +158,7 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-    a.href = url; a.download = `zakaznici-${new Date().toISOString().slice(0, 10)}.csv`
+    a.href = url; a.download = `zakaznici-${localIso()}.csv`
     a.click(); URL.revokeObjectURL(url)
     setSuccess(`Exportováno ${count} zákazníků do CSV`)
     logAudit('customer_bulk_exported', { count })
@@ -174,10 +179,10 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
   }
 
   async function handleSendEmail() {
-    if (!emailSubject || !emailBody) { setError('Vyplň předmět a obsah'); return }
+    if (!emailSubject || !emailBody) { setError('Vyplňte předmět a obsah'); return }
     const recipients = selectedCustomers.map(c => c.email).filter(Boolean)
     if (recipients.length === 0) { setError('Žádný e-mail ve výběru'); return }
-    if (!window.confirm(`Odeslat e-mail ${recipients.length} zákazníkům?`)) return
+    if (busy || !(await ask(`Odeslat e-mail ${recipients.length} zákazníkům?`, { title: 'Hromadný e-mail', confirmLabel: 'Odeslat' }))) return
     await run('E-maily odeslány', async () => {
       // Use Supabase edge function send-email if available; fallback: log only
       const { error: err } = await supabase.functions.invoke('send-bulk-email', {
@@ -186,7 +191,7 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
       if (err) {
         // Fallback: just log without sending
         await logAudit('customer_bulk_email_failed', { count: recipients.length, subject: emailSubject, error: String(err) })
-        throw new Error(`Edge funkce send-bulk-email selhala: ${err.message || err}`)
+        throw new Error(`Hromadný e-mail se nepodařilo odeslat: ${err.message || err}`)
       }
       await logAudit('customer_bulk_email_sent', { count: recipients.length, subject: emailSubject })
     })
@@ -210,8 +215,8 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
 
       {!mode && (
         <div className="grid grid-cols-2 gap-3">
-          <ModeBtn label="Zablokovat / odblokovat" desc="is_blocked + důvod" onClick={() => setMode('block')} />
-          <ModeBtn label="Marketing souhlas" desc="Zapnout / vypnout newsletter" onClick={() => setMode('marketing')} />
+          <ModeBtn label="Zablokovat / odblokovat" desc="Zakázat půjčování, s důvodem" onClick={() => setMode('block')} />
+          <ModeBtn label="Marketingový souhlas" desc="Zapnout / vypnout newsletter" onClick={() => setMode('marketing')} />
           <ModeBtn label="Přidat skupinu ŘP" desc="A / A1 / A2 / AM / B" onClick={() => setMode('license')} />
           <ModeBtn label="Nastavit zemi" desc="CZ / SK / DE / AT / PL" onClick={() => setMode('country')} />
           <ModeBtn label="Kopírovat kontakty" desc="E-maily nebo telefony do schránky" onClick={() => setMode('copy')} />
@@ -236,7 +241,7 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
       )}
 
       {mode === 'marketing' && (
-        <Section title="Marketing souhlas" onBack={() => setMode(null)}>
+        <Section title="Marketingový souhlas" onBack={() => setMode(null)}>
           <Label>Hodnota</Label>
           <Select value={marketingValue} onChange={setMarketingValue}
             options={[{ value: 'true', label: 'ANO — odebírá newsletter' }, { value: 'false', label: 'NE — odhlásit' }]} />
@@ -250,7 +255,7 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
       {mode === 'license' && (
         <Section title="Přidat skupinu řidičského průkazu" onBack={() => setMode(null)}>
           <Select value={licenseGroup} onChange={setLicenseGroup}
-            options={[{ value: '', label: '— vyber skupinu —' },
+            options={[{ value: '', label: '— vyberte skupinu —' },
               { value: 'AM', label: 'AM' }, { value: 'A1', label: 'A1' },
               { value: 'A2', label: 'A2' }, { value: 'A', label: 'A' }, { value: 'B', label: 'B' }]} />
           <div className="flex justify-end gap-2 mt-4">
@@ -263,7 +268,7 @@ export default function CustomersBulkActionsModal({ open, onClose, selectedCusto
       {mode === 'country' && (
         <Section title="Nastavit zemi" onBack={() => setMode(null)}>
           <Select value={country} onChange={setCountry}
-            options={[{ value: '', label: '— vyber zemi —' },
+            options={[{ value: '', label: '— vyberte zemi —' },
               { value: 'CZ', label: 'Česko (CZ)' }, { value: 'SK', label: 'Slovensko (SK)' },
               { value: 'DE', label: 'Německo (DE)' }, { value: 'AT', label: 'Rakousko (AT)' },
               { value: 'PL', label: 'Polsko (PL)' }]} />

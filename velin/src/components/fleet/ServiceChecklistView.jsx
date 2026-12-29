@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import Button from '../ui/Button'
+import { plural } from '../../lib/format'
 import { SERVICE_TASKS, TASK_BY_ID } from './serviceCatalog'
 import { SERVICE_LABEL_TO_ID } from './motoActionConstants'
 import ServiceChecklistPicker from './ServiceChecklistPicker'
@@ -55,7 +56,7 @@ export default function ServiceChecklistView({ moto, onConfirm, onBack, busy, er
       <div className="mb-4">
         <label className="flex items-center gap-2 cursor-pointer p-2 rounded" style={{ background: isUrgent ? '#fef2f2' : '#f1faf7', border: `1px solid ${isUrgent ? '#dc2626' : '#d4e8e0'}` }}>
           <input type="checkbox" checked={isUrgent} onChange={e => setIsUrgent(e.target.checked)} style={{ accentColor: '#dc2626', width: 18, height: 18 }} />
-          <span className="text-sm font-bold" style={{ color: isUrgent ? '#dc2626' : '#1a2e22' }}>URGENT — Mimořádný/SOS servis</span>
+          <span className="text-sm font-bold" style={{ color: isUrgent ? '#dc2626' : '#1a2e22' }}>URGENTNÍ — mimořádný / SOS servis</span>
         </label>
       </div>
 
@@ -80,7 +81,7 @@ export default function ServiceChecklistView({ moto, onConfirm, onBack, busy, er
       {error && <div className="mb-3 p-2 rounded text-sm" style={{ background: '#fee2e2', color: '#dc2626' }}>{error}</div>}
 
       <div className="flex items-center justify-between max-md:flex-wrap max-md:gap-2">
-        <span className="text-sm font-bold" style={{ color: '#1a2e22' }}>{checkedCount > 0 ? `Zaškrtnuto: ${checkedCount} úkonů` : 'Nic nezaškrtnuto'}</span>
+        <span className="text-sm font-bold" style={{ color: '#1a2e22' }}>{checkedCount > 0 ? `Zaškrtnuto: ${plural(checkedCount, 'úkon', 'úkony', 'úkonů')}` : 'Nic nezaškrtnuto'}</span>
         <div className="flex gap-2 max-md:ml-auto">
           <Button onClick={onBack}>Zpět</Button>
           <Button green onClick={handleConfirm} disabled={busy || (!note.trim() && checkedCount === 0)}>

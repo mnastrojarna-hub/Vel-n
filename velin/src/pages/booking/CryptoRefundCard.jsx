@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { cryptoLink } from '../../lib/financeLinks'
 import { assetOf, fmtCrypto, fmtCzk, fmtDateTime, fmtRate, rawCrypto, refundStatusOf, addrUrl, txUrl, shortTx } from '../accounting/crypto/cryptoFormat'
+import { tell } from '../../lib/ask'
 import { refundLinkState } from '../accounting/crypto/cryptoRefundApi'
 import { CopyBtn, ExtLink, Pill, TargetLink } from '../accounting/crypto/cryptoUi'
 import CryptoRefundActions from '../accounting/crypto/CryptoRefundActions'
@@ -15,7 +16,7 @@ export default function CryptoRefundCard({ refund: f, onChanged, notify, showTar
   const overdue = open && f.due_at && Date.parse(f.due_at) < Date.now()
   const link = open ? refundLinkState(f) : null
   const uncovered = Number(f.uncovered_czk) || 0
-  const done = (text, tone = 'ok') => { if (notify) notify(tone, text); else if (tone !== 'ok') window.alert(text); onChanged && onChanged() }
+  const done = async (text, tone = 'ok') => { if (notify) notify(tone, text); else if (tone !== 'ok') await tell(text, { danger: tone === 'error', title: tone === 'error' ? undefined : 'Upozornění' }); onChanged && onChanged() }
   return (
     <div className="p-3 mb-2 rounded-card" data-crypto-refund={f.status} style={{ background: open ? '#fff7f7' : '#fff', border: `${open ? 2 : 1}px solid ${open ? '#fca5a5' : '#d4e8e0'}`, fontSize: 13 }}>
       <div className="flex flex-wrap items-center gap-2 mb-1.5">

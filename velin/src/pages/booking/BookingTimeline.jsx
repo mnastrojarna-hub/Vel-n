@@ -1,4 +1,5 @@
 import { CANCEL_SOURCE_LABELS } from './bookingConstants'
+import { dateTimeText } from '../../lib/format'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import { effBranch } from '../../lib/bookingBranch'
 
@@ -39,14 +40,14 @@ export default function Timeline({ booking }) {
                 <span style={{ fontSize: 14 }}>✓</span>
               </div>
               <span className="text-sm font-extrabold uppercase tracking-wide mt-1" style={{ color: '#1a8a18' }}>{s.label}</span>
-              {s.time && <span className="text-[9px] max-lg:text-[11px] mt-0.5" style={{ color: '#1a2e22' }}>{new Date(s.time).toLocaleString('cs-CZ')}</span>}
+              {s.time && <span className="text-[9px] max-lg:text-[11px] mt-0.5" style={{ color: '#1a2e22' }}>{dateTimeText(s.time)}</span>}
             </div>
           ))}
         </div>
         )}
         <div className="p-4 rounded-lg" style={{ background: '#fee2e2' }}>
           <span style={{ color: '#dc2626', fontWeight: 700, fontSize: 13 }}>Zrušena</span>
-          {booking.cancelled_at && <span className="ml-3 text-sm" style={{ color: '#dc2626' }}>{new Date(booking.cancelled_at).toLocaleString('cs-CZ')}</span>}
+          {booking.cancelled_at && <span className="ml-3 text-sm" style={{ color: '#dc2626' }}>{dateTimeText(booking.cancelled_at)}</span>}
           {sourceLabel && <span className="ml-3 text-sm font-bold" style={{ color: '#991b1b' }}>— {sourceLabel}</span>}
         </div>
       </div>
@@ -62,7 +63,7 @@ export default function Timeline({ booking }) {
               {s.done && <span style={{ fontSize: 14 }}>✓</span>}
             </div>
             <span className="text-sm font-extrabold uppercase tracking-wide mt-1" style={{ color: s.done ? '#1a8a18' : '#1a2e22' }}>{s.label}</span>
-            {s.time && <span className="text-[9px] max-lg:text-[11px] mt-0.5" style={{ color: '#1a2e22' }}>{new Date(s.time).toLocaleString('cs-CZ')}</span>}
+            {s.time && <span className="text-[9px] max-lg:text-[11px] mt-0.5" style={{ color: '#1a2e22' }}>{dateTimeText(s.time)}</span>}
           </div>
           {i < steps.length - 1 && <div style={{ width: 60, height: 2, background: s.done ? '#74FB71' : '#d4e8e0', margin: '0 4px', marginBottom: 20 }} />}
         </div>
@@ -85,7 +86,7 @@ function VerticalSteps({ steps }) {
           </div>
           <div className={i < steps.length - 1 ? 'pb-3' : ''} style={{ paddingTop: 4 }}>
             <div className="text-sm font-extrabold uppercase tracking-wide" style={{ color: s.done ? '#1a8a18' : '#1a2e22' }}>{s.label}</div>
-            {s.time && <div className="text-xs mt-0.5" style={{ color: '#1a2e22' }}>{new Date(s.time).toLocaleString('cs-CZ')}</div>}
+            {s.time && <div className="text-xs mt-0.5" style={{ color: '#1a2e22' }}>{dateTimeText(s.time)}</div>}
           </div>
         </div>
       ))}
