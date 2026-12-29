@@ -1,14 +1,16 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
-import { fetchServiceDueCount } from '../lib/serviceDue'
-import { visibleSections } from '../lib/velinSections'
+import { groupSections, visibleSections } from '../lib/velinSections'
+import { kioskAlertPath, subscribeNavCounters } from '../lib/navCounters'
+import { bankLink, cryptoLink } from '../lib/financeLinks'
 import { subscribeRatingAlerts } from '../lib/ratingAlerts'
 import { subscribeBankBadge } from '../pages/accounting/bank/bankBadgeStore'
 import { subscribeCryptoBadge } from '../pages/accounting/crypto/cryptoBadgeStore'
 import { subscribeOpenRefunds, urgentBookingCount, anyOverdue, urgentSubscriptionRefundCount } from '../pages/booking/refundBadgeStore'
 import { useSubscriptionState } from '../pages/subscriptions/subscriptionProbe'
 import { useMarketingState } from '../pages/marketing/mktProbe'
+
+const ROLE_NAMES = { superadmin: 'Majitel', operator: 'Operátor', manager: 'Manažer', viewer: 'Prohlížeč' }
 
 // Položky menu = VELIN_SECTIONS (lib/velinSections.js) filtrované podle oprávnění
 // účtu (admin_users.permissions.sections); superadmin vidí vše.
@@ -38,7 +40,8 @@ const Logo = ({ size = 44 }) => (
 export default function Sidebar({ admin, onSignOut }) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [badges, setBadges] = useState({ messages: 0, sos: 0, gear: 0, kiosk: 0, service: 0 })
+  const [badges, setBadges] = useState({ messages: 0, sos: 0, gear: 0, kiosk: 0, service: 0 })   // sdílené se zvonkem (lib/navCounters.js)
+  useEffect(() => subscribeNavCounters(setBadges), [])
   // Nízká hodnocení jízd (1–3 ★) k vyřízení — přičtou se k odznaku Zprávy a obarví ho červeně.
   const [lowRatings, setLowRatings] = useState(0)
   useEffect(() => subscribeRatingAlerts(setLowRatings), [])
@@ -64,40 +67,16 @@ export default function Sidebar({ admin, onSignOut }) {
   useEffect(() => (seesBookings || seesSubs ? subscribeOpenRefunds(o => setRefunds({ count: o.available && seesBookings ? urgentBookingCount(o.rows) : 0, overdue: o.available && anyOverdue(o.rows),
     sub: o.available && seesSubs ? urgentSubscriptionRefundCount(o.rows) : 0 })) : undefined), [seesBookings, seesSubs])
 
-  useEffect(() => {
-    loadBadges()
-
-    // Polling every 15s + realtime subscription pro badge aktualizace
-    const interval = setInterval(loadBadges, 15000)
-    const channel = supabase.channel('sidebar-badges')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => loadBadges())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'sos_incidents' }, () => loadBadges())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'gear_shortages' }, () => loadBadges())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'kiosk_alerts' }, () => loadBadges())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'maintenance_log' }, () => loadBadges())
-      .subscribe()
-    return () => { clearInterval(interval); supabase.removeChannel(channel) }
-  }, [])
-
-  async function loadBadges() {
-    try {
-      const [msgRes, sosRes, gearRes, kioskRes, svcRes] = await Promise.all([
-        supabase.from('messages').select('id', { count: 'exact', head: true }).eq('direction', 'customer').is('read_at', null),
-        supabase.from('sos_incidents').select('id', { count: 'exact', head: true }).in('status', ['reported', 'acknowledged', 'in_progress']),
-        supabase.from('gear_shortages').select('id', { count: 'exact', head: true }).eq('status', 'open'),
-        supabase.from('kiosk_alerts').select('id', { count: 'exact', head: true }).is('acknowledged_at', null),
-        fetchServiceDueCount().catch(() => null),   // servis po termínu podle km (bez naplánovaného záznamu)
-      ])
-      setBadges({ messages: msgRes.count || 0, sos: sosRes.count || 0, gear: gearRes.count || 0, kiosk: kioskRes.count || 0, service: svcRes?.motos_overdue || 0 })   // = počet motorek (stejně jako Topbar)
-    } catch {
-      setBadges({ messages: 0, sos: 0, gear: 0, kiosk: 0, service: 0 })
-    }
-  }
-
   const badgeValue = (key) => (key === 'messages' ? badges.messages + lowRatings : key === 'bank' ? bank.count + crypto.count
     : key === 'refunds' ? refunds.count : key === 'subRefunds' ? refunds.sub : badges[key])
   const badgeRed = (key) => key === 'sos' || key === 'gear' || key === 'kiosk' || key === 'refunds' || key === 'subRefunds' || (key === 'messages' && lowRatings > 0)
     || (key === 'bank' && (bank.alert || crypto.alert || crypto.count > 0))
+
+  // Odznak vede přímo na to, co hlásí (ne na úvod sekce); klik na název otevře sekci jako vždy.
+  const badgePath = (key) => ({
+    refunds: '/rezervace?refund=1', subRefunds: '/predplatne?tab=Vratky', gear: '/logistika?tab=worklist', kiosk: kioskAlertPath(badges.kioskBranch),
+    bank: bank.count > 0 ? bankLink() : cryptoLink('review'), messages: badges.messages > 0 ? '/zpravy' : '/zpravy?channel=ratings',
+  })[key]
 
   const isActive = (path) => {
     if (path === '/') return location.pathname === '/'
@@ -140,15 +119,22 @@ export default function Sidebar({ admin, onSignOut }) {
 
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto" style={{ padding: '10px 6px' }}>
-        {NAV.map((item) => {
+        {groupSections(NAV).map((group, gi) => (
+          <div key={group.id} style={{ marginTop: gi ? (collapsed ? 8 : 14) : 0, paddingTop: gi && collapsed ? 8 : 0, borderTop: gi && collapsed ? '1px solid rgba(255,255,255,.12)' : 'none' }}>
+            {!collapsed && (
+              <div className="font-bold uppercase" style={{ padding: '0 14px 5px', fontSize: 10, letterSpacing: 1.5, color: 'rgba(255,255,255,.55)' }}>{group.label}</div>
+            )}
+        {group.items.map((item) => {
           const active = isActive(item.path)
+          const count = item.badgeKey ? badgeValue(item.badgeKey) : 0
           return (
             <button
               key={item.id}
               onClick={() => handleNav(item.path)}
-              className="w-full flex items-center gap-2.5 mb-px transition-all"
+              title={collapsed ? item.label + (count > 0 ? ` (${count})` : '') : undefined}
+              className="relative w-full flex items-center gap-2.5 mb-px transition-all"
               style={{
-                padding: collapsed ? '9px 0' : '9px 14px',
+                padding: collapsible ? (collapsed ? '7px 0' : '7px 14px') : '9px 14px',   // ve výsuvném menu vyšší řádek pro prst
                 justifyContent: collapsed ? 'center' : 'flex-start',
                 borderRadius: 14,
                 border: 'none',
@@ -163,8 +149,12 @@ export default function Sidebar({ admin, onSignOut }) {
             >
               <span className="text-base shrink-0">{item.icon}</span>
               {!collapsed && <span className="flex-1 text-left">{item.label}</span>}
-              {!collapsed && item.badgeKey && badgeValue(item.badgeKey) > 0 && (
+              {collapsed && count > 0 && (
+                <span aria-hidden className="absolute" style={{ top: 6, right: 8, width: 9, height: 9, borderRadius: 5, background: badgeRed(item.badgeKey) ? '#dc2626' : '#74FB71' }} />
+              )}
+              {!collapsed && count > 0 && (
                 <span className="flex items-center justify-center shrink-0"
+                  onClick={e => { const p = badgePath(item.badgeKey); if (p) { e.stopPropagation(); handleNav(p) } }}
                   title={item.badgeKey === 'messages' && lowRatings > 0
                     ? `${badges.messages} nepřečtených zpráv · ${lowRatings} nízkých hodnocení jízd k vyřízení` : undefined}
                   style={{
@@ -173,12 +163,14 @@ export default function Sidebar({ admin, onSignOut }) {
                     color: badgeRed(item.badgeKey) ? '#fff' : '#1a2e22',
                     fontSize: 9, fontWeight: 800, padding: '0 5px',
                   }}>
-                  {badgeValue(item.badgeKey)}
+                  {count}
                 </span>
               )}
             </button>
           )
         })}
+          </div>
+        ))}
       </nav>
 
       {/* Admin profile */}
@@ -207,7 +199,7 @@ export default function Sidebar({ admin, onSignOut }) {
               {admin?.name || 'Admin'}
             </div>
             <div className="text-sm font-medium" style={{ color: 'rgba(255,255,255,.35)' }}>
-              {admin?.role || 'Správce'}
+              {ROLE_NAMES[admin?.role] || admin?.role || 'Správce'}
             </div>
           </div>
           {collapsible ? (

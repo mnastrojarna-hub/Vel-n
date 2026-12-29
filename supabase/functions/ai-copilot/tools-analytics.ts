@@ -1,7 +1,8 @@
 // Analytics tools 26-31: Branch/Moto/Category performance, Optimal fleet, Customers, Forecast
 import type { SB } from './tools-constants.ts'
-import { FLEET_CALC, fetchAnalyticsRawData, diffDays, isRealizedBooking, PAID_BOOKING_STATUSES, bookingBranchOf, branchBookingsOr, fetchAllRows } from './tools-constants.ts'
-import { branchFleetStats, profitPerMotoYear, MIN_EXPOSURE_DAYS } from './tools-branch-fleet.ts'
+import { FLEET_CALC, fetchAnalyticsRawData, isRealizedBooking, PAID_BOOKING_STATUSES, bookingBranchOf, branchBookingsOr, fetchAllRows } from './tools-constants.ts'
+import { profitPerMotoYear, MIN_EXPOSURE_DAYS } from './tools-branch-fleet.ts'
+import { loadMetrics, loadRevenue, REVENUE_NOTE, UTIL_NOTE, utilPct } from './tools-revenue.ts'
 
 // Výkon poboček: JEDNO přiřazení — rezervace/obrat = pobočka rezervace (bookings.branch_id, u NULL pobočka
 // motorky); flotila/obsazenost/zisk = moto-dny motorek, které na pobočce v okně reálně stály
@@ -16,49 +17,49 @@ export async function execAnalytics(name: string, input: R, sb: SB): Promise<unk
     case 'analyze_branch_performance': {
       const pm = (input.period_months as number) || 6
       const raw = await fetchAnalyticsRawData(sb, pm)
-      const fleet = await branchFleetStats(sb, pm, raw.motorcycles)
+      const fleet = await loadMetrics(sb, pm, raw.motorcycles)
       const nd = new Date()
-      const cms = new Date(nd.getFullYear(), nd.getMonth(), 1).toISOString()
-      const pms = new Date(nd.getFullYear(), nd.getMonth() - 1, 1).toISOString()
+      const curM = nd.toISOString().slice(0, 7), prevM = new Date(Date.UTC(nd.getUTCFullYear(), nd.getUTCMonth() - 1, 1)).toISOString().slice(0, 7)
+      const branchOfBooking: R = {}
       const completed = raw.bookings.filter((b: R) => isRealizedBooking(b))
       const mbm: R = {}, mById: R = {}
       for (const m of raw.motorcycles) { mbm[m.id] = m.branch_id; mById[m.id] = m }
+      for (const b of fleet.bookings) branchOfBooking[b.id] = bookingBranchOf(b, mbm)
       const stats = raw.branches.map((branch: R) => {
         const mc = raw.motorcycles.filter((m: R) => m.branch_id === branch.id && !m.is_trailer).length
         const bb = completed.filter((b: R) => bookingBranchOf(b, mbm) === branch.id)
-        const rev = bb.reduce((s: number, b: R) => s + (Number(b.total_price) || 0), 0)
+        const gearRevenue = fleet.split.gearByBranch[branch.id] || 0
+        const rev = Math.round((fleet.split.byBranch[branch.id] || 0) - gearRevenue)
         const st = fleet.byBranch[branch.id]
         const md = st?.motoDays || 0, rd = st?.rentedDays || 0
         const avgFleet = fleet.days > 0 ? md / fleet.days : 0
         const ok = md >= MIN_EXPOSURE_DAYS && avgFleet > 0
         const ppy = profitPerMotoYear(st, mById)
-        const curRev = bb.filter((b: R) => b.created_at >= cms).reduce((s: number, b: R) => s + (Number(b.total_price) || 0), 0)
-        const prevRev = bb.filter((b: R) => b.created_at >= pms && b.created_at < cms).reduce((s: number, b: R) => s + (Number(b.total_price) || 0), 0)
+        const month = (k: string) => fleet.allRows.filter((x: R) => x.booking_id && x.day.slice(0, 7) === k && branchOfBooking[x.booking_id] === branch.id).reduce((s: number, x: R) => s + x.amount, 0)
+        const curRev = month(curM), prevRev = month(prevM)
         const chg = prevRev > 0 ? (curRev / prevRev - 1) * 100 : 0
         // Výpůjčky JEN VÝBAVY na pobočce (bookings.branch_id) — mimo moto metriky, obrat zvlášť
         const gb = raw.gearBookings.filter((b: R) => isRealizedBooking(b) && b.branch_id === branch.id)
-        const gearRental = { reservations: gb.length, revenue: gb.reduce((s: number, b: R) => s + (Number(b.total_price) || 0), 0) }
-        return { id: branch.id, name: branch.name, city: branch.city, type: branch.type, gear_rental: gearRental, motorcycle_count: mc, avg_fleet: Math.round(avgFleet * 10) / 10, moto_days: md, reservations: bb.length, revenue: rev, revenue_per_moto: ok ? Math.round(rev / avgFleet) : null, utilization_pct: md > 0 ? Math.round(rd / md * 1000) / 10 : 0, rented_days: rd, profit_per_moto: ppy != null ? Math.round(ppy) : null, trend: chg > 10 ? 'Rostoucí' : chg < -5 ? 'Klesající' : 'Stagnující', trend_change_pct: Math.round(chg * 10) / 10 }
+        const gearRental = { reservations: gb.length, revenue: Math.round(gearRevenue) }
+        return { id: branch.id, name: branch.name, city: branch.city, type: branch.type, gear_rental: gearRental, motorcycle_count: mc, avg_fleet: Math.round(avgFleet * 10) / 10, moto_days: md, reservations: bb.length, revenue: rev, revenue_per_moto: ok ? Math.round(rev / avgFleet) : null, utilization_pct: utilPct(fleet.util.byBranch[branch.id]), rented_days: rd, estimated_profit_per_moto: ppy != null ? Math.round(ppy) : null, trend: chg > 10 ? 'Rostoucí' : chg < -5 ? 'Klesající' : 'Stagnující', trend_change_pct: Math.round(chg * 10) / 10 }
       })
       const totalRev = stats.reduce((s: number, b: R) => s + b.revenue, 0)
       const totalRes = stats.reduce((s: number, b: R) => s + b.reservations, 0)
-      const tmd = stats.reduce((s: number, b: R) => s + b.moto_days, 0), trd = stats.reduce((s: number, b: R) => s + b.rented_days, 0)
-      const avgUtil = tmd > 0 ? Math.round(trd / tmd * 1000) / 10 : 0
+      const avgUtil = utilPct(fleet.util.total)
       const gearRev = stats.reduce((s: number, b: R) => s + b.gear_rental.revenue, 0)
       const gearRes = stats.reduce((s: number, b: R) => s + b.gear_rental.reservations, 0)
-      return { branches: stats, totals: { revenue: totalRev, reservations: totalRes, avg_utilization: avgUtil, gear_rental_revenue: gearRev, gear_rental_reservations: gearRes }, period_months: pm, method: FLEET_NOTE, note: 'revenue/reservations/utilization = rezervace MOTOREK; výpůjčky jen výbavy (bez motorky) jsou zvlášť v gear_rental (obrat celkem = revenue + gear_rental_revenue).' }
+      return { branches: stats, totals: { revenue: totalRev, reservations: totalRes, avg_utilization: avgUtil, gear_rental_revenue: gearRev, gear_rental_reservations: gearRes, other_revenue: Math.round(fleet.split.other), all_revenue: Math.round(fleet.split.total) }, period_months: pm, method: FLEET_NOTE, note: REVENUE_NOTE + ' ' + UTIL_NOTE + ' estimated_profit_per_moto je ODHAD z typických nákladů kategorie, ne skutečný zisk. revenue/reservations/utilization = rezervace MOTOREK; výpůjčky jen výbavy (bez motorky) jsou zvlášť v gear_rental (tržba celkem = all_revenue; other_revenue = e-shop, poukazy, předplatné).' }
     }
 
     case 'analyze_motorcycle_performance': {
       const pm = (input.period_months as number) || 6
       const raw = await fetchAnalyticsRawData(sb, pm)
-      const pd = pm * 30
+      const metrics = await loadMetrics(sb, pm, raw.motorcycles)
       const completed = raw.bookings.filter((b: R) => isRealizedBooking(b))
       const ms = raw.motorcycles.map((moto: R) => {
         const mb = completed.filter((b: R) => b.moto_id === moto.id)
-        const rev = mb.reduce((s: number, b: R) => s + (b.total_price || 0), 0)
-        const rd = mb.reduce((s: number, b: R) => s + diffDays(b.start_date, b.end_date), 0)
-        return { id: moto.id, model: moto.model, brand: moto.brand, category: moto.category, status: moto.status, mileage: moto.mileage, purchase_price: moto.purchase_price, reservations: mb.length, revenue: rev, rented_days: rd, utilization_pct: Math.round(rd / pd * 1000) / 10, avg_daily_rate: rd > 0 ? Math.round(rev / rd) : 0 }
+        const rev = Math.round(metrics.split.byMoto[moto.id] || 0), u = metrics.util.byMoto[moto.id], rd = u?.rentedDays || 0
+        return { id: moto.id, model: moto.model, brand: moto.brand, category: moto.category, status: moto.status, mileage: moto.mileage, purchase_price: moto.purchase_price, reservations: mb.length, revenue: rev, rented_days: rd, utilization_pct: utilPct(u) ?? 0, avg_daily_rate: rd > 0 ? Math.round(rev / rd) : 0 }
       }).sort((a: R, b: R) => b.revenue - a.revenue)
       const bm: R = {}
       for (const m of ms) { const br = m.brand || 'Unknown'; if (!bm[br]) bm[br] = { revenue: 0, count: 0, utilSum: 0 }; bm[br].revenue += m.revenue; bm[br].count++; bm[br].utilSum += m.utilization_pct }
@@ -68,23 +69,26 @@ export async function execAnalytics(name: string, input: R, sb: SB): Promise<unk
         const rpm = d.count > 0 ? Math.round(d.revenue / d.count) : 0
         return { brand, motorcycle_count: d.count, total_revenue: d.revenue, revenue_per_moto: rpm, avg_utilization: au, performance_score: Math.round(((rpm / maxRPM) + (au / 100)) / 2 * 100) / 100 }
       }).sort((a, b) => b.performance_score - a.performance_score)
-      return { motorcycles: ms, brand_stats: bs, period_months: pm }
+      return { motorcycles: ms, brand_stats: bs, period_months: pm, note: REVENUE_NOTE + ' ' + UTIL_NOTE }
     }
 
     case 'analyze_category_demand': {
       const pm = (input.period_months as number) || 6
       const raw = await fetchAnalyticsRawData(sb, pm)
-      const pd = pm * 30
+      const metrics = await loadMetrics(sb, pm, raw.motorcycles)
       const mcm: R = {}; for (const m of raw.motorcycles) mcm[m.id] = m.category || 'unknown'
       const completed = raw.bookings.filter((b: R) => isRealizedBooking(b))
       const cmc: R = {}; for (const m of raw.motorcycles) { const c = m.category || 'unknown'; cmc[c] = (cmc[c] || 0) + 1 }
       const cs: R = {}
-      for (const b of completed) { const c = mcm[b.moto_id] || 'unknown'; if (!cs[c]) cs[c] = { res: 0, rev: 0, rd: 0 }; cs[c].res++; cs[c].rev += b.total_price || 0; cs[c].rd += diffDays(b.start_date, b.end_date) }
+      for (const b of completed) { const c = mcm[b.moto_id] || 'unknown'; if (!cs[c]) cs[c] = { res: 0, rev: 0, rd: 0 }; cs[c].res++; }
+      const cat0 = (c: string) => (cs[c] ||= { res: 0, rev: 0, rd: 0 })
+      for (const [id, v] of Object.entries(metrics.split.byMoto)) cat0(mcm[id] || 'unknown').rev += v
+      for (const [c, u] of Object.entries(metrics.util.byCategory)) if (u.rentedDays) cat0(c).rd = u.rentedDays
       const cats = Object.entries(cs).map(([cat, d]: [string, R]) => {
         const mc = cmc[cat] || 1
-        return { category: cat, motorcycle_count: cmc[cat] || 0, reservation_count: d.res, total_revenue: d.rev, revenue_per_moto: Math.round(d.rev / mc), avg_utilization: Math.round(d.rd / (mc * pd) * 1000) / 10, rented_days: d.rd }
+        return { category: cat, motorcycle_count: cmc[cat] || 0, reservation_count: d.res, total_revenue: Math.round(d.rev), revenue_per_moto: Math.round(d.rev / mc), avg_utilization: utilPct(metrics.util.byCategory[cat]) ?? 0, rented_days: d.rd }
       }).sort((a, b) => b.avg_utilization - a.avg_utilization)
-      return { categories: cats, period_months: pm }
+      return { categories: cats, period_months: pm, note: REVENUE_NOTE + ' ' + UTIL_NOTE }
     }
 
     case 'analyze_optimal_fleet': {
@@ -94,19 +98,19 @@ export async function execAnalytics(name: string, input: R, sb: SB): Promise<unk
       const raw = await fetchAnalyticsRawData(sb, pm)
       const branch = raw.branches.find((b: R) => b.id === branchId)
       if (!branch) return { error: 'Pobočka nenalezena' }
-      const fleet = await branchFleetStats(sb, pm, raw.motorcycles)
+      const fleet = await loadMetrics(sb, pm, raw.motorcycles)
       const pd = fleet.days
       const st = fleet.byBranch[branchId]
       const bMotos = raw.motorcycles.filter((m: R) => m.branch_id === branchId && !m.is_trailer)
       // Rezervace = pobočka rezervace; sloty/obsazenost = moto-dny kategorie na pobočce; count = AKTUÁLNÍ počet kusů
       const mbm: R = {}, mcm: R = {}
       for (const m of raw.motorcycles as R[]) { mbm[m.id] = m.branch_id; mcm[m.id] = m.category || 'unknown' }
-      const completed = raw.bookings.filter((b: R) => isRealizedBooking(b) && bookingBranchOf(b, mbm) === branchId)
+      const revRows = fleet.bookings.filter((b: R) => b.booking_kind !== 'gear' && fleet.split.byBooking[b.id] && bookingBranchOf(b, mbm) === branchId)
       const cf: R = {}
       const cfe = (c: string) => (cf[c] ||= { count: 0, rev: 0, md: st?.cats[c]?.motoDays || 0, rd: st?.cats[c]?.rentedDays || 0 })
       for (const m of bMotos) cfe(m.category || 'unknown').count++
       for (const c of Object.keys(st?.cats || {})) cfe(c)
-      for (const b of completed) cfe(mcm[b.moto_id] || 'unknown').rev += Number(b.total_price) || 0
+      for (const b of revRows) cfe(mcm[b.moto_id] || 'unknown').rev += fleet.split.byBooking[b.id]
       const minSlots = pd > 0 ? Math.min(MIN_EXPOSURE_DAYS, pd) / pd : 0
       const perSlot = (rev: number, md: number) => (pd > 0 && (md > 0 || rev > 0) ? Math.round(rev / Math.max(md / pd, minSlots)) : 0)
       const current = Object.entries(cf).map(([cat, d]: [string, R]) => ({ category: cat, count: d.count, avg_fleet: pd > 0 ? Math.round(d.md / pd * 10) / 10 : 0, revenue: d.rev, utilization_pct: d.md > 0 ? Math.round(d.rd / d.md * 1000) / 10 : 0, revenue_per_slot: perSlot(d.rev, d.md) }))
@@ -125,19 +129,21 @@ export async function execAnalytics(name: string, input: R, sb: SB): Promise<unk
       const rec = scores.map(c => { const slots = Math.max(1, Math.round(ts > 0 ? (c.score / ts) * 8 : 0)); assigned += slots; return { category: c.category, slots, expected_revenue_per_slot: c.erps, utilization_pct: c.up } })
       while (assigned > 8 && rec.length > 0) { const mi = rec.reduce((mi, r, i) => r.slots > 1 && r.expected_revenue_per_slot < (rec[mi]?.expected_revenue_per_slot || Infinity) ? i : mi, 0); rec[mi].slots--; assigned-- }
       while (assigned < 8 && rec.length > 0) { const mi = rec.reduce((mi, r, i) => r.expected_revenue_per_slot > (rec[mi]?.expected_revenue_per_slot || 0) ? i : mi, 0); rec[mi].slots++; assigned++ }
-      const crps = perSlot(completed.reduce((s: number, b: R) => s + (Number(b.total_price) || 0), 0), st?.motoDays || 0)
+      const crps = perSlot(revRows.reduce((s: number, b: R) => s + fleet.split.byBooking[b.id], 0), st?.motoDays || 0)
       const orps = rec.length > 0 ? Math.round(rec.reduce((s, r) => s + r.expected_revenue_per_slot * r.slots, 0) / 8) : 0
-      return { branch: { id: branch.id, name: branch.name, type: bt }, current, recommended: rec, potential: { current_rev_per_slot: crps, optimized_rev_per_slot: orps, improvement_pct: crps > 0 ? Math.round((orps / crps - 1) * 1000) / 10 : 0 }, period_months: pm, method: FLEET_NOTE }
+      return { branch: { id: branch.id, name: branch.name, type: bt }, current, recommended: rec, potential: { current_rev_per_slot: crps, optimized_rev_per_slot: orps, improvement_pct: crps > 0 ? Math.round((orps / crps - 1) * 1000) / 10 : 0 }, period_months: pm, method: FLEET_NOTE, note: 'ODHAD: doporučení a potenciál vycházejí z typických cen a obsazenosti kategorií, ne z účetnictví. current = skutečná data. ' + REVENUE_NOTE }
     }
 
     case 'analyze_customers': {
       const pm = (input.period_months as number) || 12
       const raw = await fetchAnalyticsRawData(sb, pm)
+      const metrics = await loadMetrics(sb, pm, raw.motorcycles)
       const mcm: R = {}; for (const m of raw.motorcycles) mcm[m.id] = m.category || 'unknown'
       // Zákaznické metriky zahrnují i výpůjčky JEN VÝBAVY (kategorie 'gear_only')
       const completed = [...raw.bookings, ...raw.gearBookings].filter((b: R) => isRealizedBooking(b))
       const cs: R = {}
-      for (const b of completed) { const uid = b.user_id; if (!uid) continue; if (!cs[uid]) cs[uid] = { rev: 0, res: 0, cats: {} as R, srcs: {} as R }; cs[uid].rev += b.total_price || 0; cs[uid].res++; const c = b.booking_kind === 'gear' ? 'gear_only' : (mcm[b.moto_id] || 'unknown'); cs[uid].cats[c] = (cs[uid].cats[c] || 0) + 1; const src = b.booking_source || 'app'; cs[uid].srcs[src] = (cs[uid].srcs[src] || 0) + 1 }
+      for (const b of completed) { const uid = b.user_id; if (!uid) continue; if (!cs[uid]) cs[uid] = { rev: 0, res: 0, cats: {} as R, srcs: {} as R }; cs[uid].res++; const c = b.booking_kind === 'gear' ? 'gear_only' : (mcm[b.moto_id] || 'unknown'); cs[uid].cats[c] = (cs[uid].cats[c] || 0) + 1; const src = b.booking_source || 'app'; cs[uid].srcs[src] = (cs[uid].srcs[src] || 0) + 1 }
+      for (const [uid, v] of Object.entries(metrics.split.byCustomer)) (cs[uid] ||= { rev: 0, res: 0, cats: {} as R, srcs: {} as R }).rev = Math.round(v)
       let vip = 0, regular = 0, occasional = 0, inactive = 0
       const top: R[] = []
       for (const p of raw.profiles) { const s = cs[p.id]; if (!s || s.res === 0) { inactive++; continue }; if (s.rev >= 20000 || s.res >= 5) vip++; else if (s.res >= 2) regular++; else occasional++; top.push({ id: p.id, name: p.full_name, email: p.email, city: p.city, revenue: s.rev, reservations: s.res, segment: s.rev >= 20000 || s.res >= 5 ? 'VIP' : s.res >= 2 ? 'Regular' : 'Occasional' }) }
@@ -162,7 +168,10 @@ export async function execAnalytics(name: string, input: R, sb: SB): Promise<unk
         return q.order('created_at', { ascending: true }).order('id')
       })
       if (!allB || allB.length === 0) return { error: 'Nedostatek dat pro predikci', available_months: 0 }
-      const md: R = {}; for (const b of allB) { const m = b.created_at.slice(0, 7); if (!md[m]) md[m] = { rev: 0, cnt: 0 }; md[m].rev += b.total_price || 0; md[m].cnt++ }
+      const md: R = {}; for (const b of allB) { const m = b.created_at.slice(0, 7); if (!md[m]) md[m] = { rev: 0, cnt: 0 }; md[m].cnt++ }
+      // Tržba měsíce = doklady (u jedné pobočky jen doklady jejích rezervací)
+      const ids = branchId ? new Set(allB.map((b: R) => b.id)) : null
+      for (const x of await loadRevenue(sb)) { if (ids && !ids.has(x.booking_id)) continue; const m = x.day.slice(0, 7); if (!md[m]) md[m] = { rev: 0, cnt: 0 }; md[m].rev += x.amount }
       const sm = Object.keys(md).sort()
       if (sm.length < 3) return { error: 'Nedostatek dat pro predikci (min 3 měsíce)', available_months: sm.length }
       const hist = sm.map(m => ({ month: m, revenue: Math.round(md[m].rev), booking_count: md[m].cnt }))
@@ -183,7 +192,7 @@ export async function execAnalytics(name: string, input: R, sb: SB): Promise<unk
       }
       let peakM = 1, lowM = 1, peakV = 0, lowV = Infinity
       for (let cm = 1; cm <= 12; cm++) { if (sc[cm] > peakV) { peakV = sc[cm]; peakM = cm }; if (sc[cm] < lowV) { lowV = sc[cm]; lowM = cm } }
-      return { historical: hist, predictions: preds, trend: { monthly_growth: Math.round(slope), peak_month: peakM, low_month: lowM }, data_quality: { months_available: sm.length, confidence_level: sm.length > 6 ? 'high' : sm.length >= 3 ? 'medium' : 'low' } }
+      return { note: 'ODHAD z minulých měsíců, ne skutečná čísla. ' + REVENUE_NOTE, historical: hist, predictions: preds, trend: { monthly_growth: Math.round(slope), peak_month: peakM, low_month: lowM }, data_quality: { months_available: sm.length, confidence_level: sm.length > 6 ? 'high' : sm.length >= 3 ? 'medium' : 'low' } }
     }
 
     default: return null

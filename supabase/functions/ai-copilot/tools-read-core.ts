@@ -1,6 +1,6 @@
 // Read tools 1-8: Bookings, Fleet, SOS, Branches, Customers
 import type { SB } from './tools-constants.ts'
-import { PAID_BOOKING_STATUSES } from './tools-constants.ts'
+import { inPeriod, loadRevenue, pragueDay, REVENUE_NOTE, sumAmount } from './tools-revenue.ts'
 import { selectGearSafe } from '../_shared/agent-knowledge/gear-booking.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -13,21 +13,20 @@ export async function execReadCore(name: string, input: R, sb: SB): Promise<unkn
 
   switch (name) {
     case 'get_bookings_summary': {
-      const [activeR, reservedR, pendingR, completedR, cancelledR, revThisR, revPrevR] = await Promise.all([
+      const [activeR, reservedR, pendingR, completedR, cancelledR, revRows] = await Promise.all([
         sb.from('bookings').select('id', { count: 'exact', head: true }).eq('status', 'active'),
         sb.from('bookings').select('id', { count: 'exact', head: true }).eq('status', 'reserved'),
         sb.from('bookings').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
         sb.from('bookings').select('id', { count: 'exact', head: true }).eq('status', 'completed').gte('updated_at', monthStart),
         sb.from('bookings').select('id', { count: 'exact', head: true }).eq('status', 'cancelled').gte('updated_at', monthStart),
-        sb.from('bookings').select('total_price').in('payment_status', PAID_BOOKING_STATUSES).neq('status', 'cancelled').eq('is_test', false).gte('created_at', monthStart),
-        sb.from('bookings').select('total_price').in('payment_status', PAID_BOOKING_STATUSES).neq('status', 'cancelled').eq('is_test', false).gte('created_at', prevMonthStart).lt('created_at', monthStart),
+        loadRevenue(sb),
       ])
-      const revThis = (revThisR.data || []).reduce((s: number, b: R) => s + (b.total_price || 0), 0)
-      const revPrev = (revPrevR.data || []).reduce((s: number, b: R) => s + (b.total_price || 0), 0)
+      const m0 = pragueDay().slice(0, 7) + '-01', prevM = new Date(Date.UTC(Number(m0.slice(0, 4)), Number(m0.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7)
+      const revThis = sumAmount(inPeriod(revRows, m0)), revPrev = sumAmount(revRows.filter((r) => r.day.slice(0, 7) === prevM))
       return {
         active: activeR.count || 0, reserved: reservedR.count || 0, pending: pendingR.count || 0,
         completed_this_month: completedR.count || 0, cancelled_this_month: cancelledR.count || 0,
-        revenue_this_month: revThis, revenue_prev_month: revPrev,
+        revenue_this_month: revThis, revenue_prev_month: revPrev, revenue_note: REVENUE_NOTE,
         revenue_change_pct: revPrev > 0 ? Math.round((revThis / revPrev - 1) * 1000) / 10 : null,
       }
     }

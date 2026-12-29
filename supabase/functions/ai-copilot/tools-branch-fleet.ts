@@ -134,15 +134,3 @@ export function profitPerMotoYear(stat: BranchStat | undefined, motosById: R): n
   for (const [id, days] of Object.entries(stat.perMoto)) fixed += fixedAnnualCost(motosById[id]) * days / 365
   return (stat.revenue * (1 - FLEET_CALC.marketingPct) - fixed) * 365 / stat.motoDays
 }
-
-/** Okno posledních `months` měsíců končící dnes + souhrn po pobočkách (rezervace jako kotvy = všechny, ne jen v okně). */
-export async function branchFleetStats(sb: SB, months: number, motorcycles: R[]) {
-  const since = new Date(); since.setMonth(since.getMonth() - months)
-  const today = dayNum(new Date()) as number, fromDay = dayNum(since) as number
-  const [anchors, moves] = await Promise.all([
-    fetchAllRows(() => sb.from('bookings').select('id, moto_id, trailer_moto_id, branch_id, start_date, end_date, total_price, status, payment_status, is_test').not('is_test', 'is', true).neq('status', 'cancelled').order('id')),
-    loadMotoMoves(sb),
-  ])
-  const tl = buildFleetTimeline({ motorcycles, bookings: anchors, moves, fromDay, toDay: today, today })
-  return { days: today - fromDay + 1, byBranch: summarizeByBranch(tl) }
-}

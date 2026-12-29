@@ -1,6 +1,6 @@
 // Read tools 9-18: Finance, Invoices, Shop, Vouchers, Service, Messages, Stats, Inventory, Branch Detail
 import type { SB } from './tools-constants.ts'
-import { PAID_BOOKING_STATUSES } from './tools-constants.ts'
+import { inPeriod, loadRevenue, pragueDay, REVENUE_NOTE, sumAmount } from './tools-revenue.ts'
 import { serviceDueKm } from './service-due.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -18,19 +18,20 @@ export async function execReadFinance(name: string, input: R, sb: SB): Promise<u
       else if (period === 'week') dateFrom = new Date(now.getTime() - 7 * 86400000).toISOString()
       else if (period === 'quarter') { const qm = Math.floor(now.getMonth() / 3) * 3; dateFrom = new Date(now.getFullYear(), qm, 1).toISOString() }
       else dateFrom = monthStart
-      const [revenueR, invoicesR, shopR, vouchersR, expR] = await Promise.all([
-        sb.from('bookings').select('total_price, status, payment_status, is_test').in('payment_status', PAID_BOOKING_STATUSES).neq('status', 'cancelled').eq('is_test', false).gte('created_at', dateFrom),
+      const [revRows, invoicesR, shopR, vouchersR, expR] = await Promise.all([
+        loadRevenue(sb),
         sb.from('invoices').select('id, total, status, type').gte('issue_date', dateFrom.slice(0, 10)),
         sb.from('shop_orders').select('id, total, payment_status').gte('created_at', dateFrom),
         sb.from('vouchers').select('amount').eq('status', 'active'),
         sb.from('accounting_entries').select('amount, type, category').eq('type', 'expense').gte('date', dateFrom.slice(0, 10)),
       ])
-      const revenue = (revenueR.data || []).reduce((s: number, b: R) => s + (b.total_price || 0), 0)
+      const rows = inPeriod(revRows, pragueDay(new Date(dateFrom)))
+      const revenue = sumAmount(rows), revBookings = sumAmount(rows.filter((r) => r.booking_id))
       const invoiceTotal = (invoicesR.data || []).reduce((s: number, i: R) => s + (i.total || 0), 0)
       const shopTotal = (shopR.data || []).filter((o: R) => o.payment_status === 'paid').reduce((s: number, o: R) => s + (o.total || 0), 0)
       const voucherValue = (vouchersR.data || []).reduce((s: number, v: R) => s + (v.amount || 0), 0)
       const expenses = (expR.data || []).reduce((s: number, e: R) => s + (e.amount || 0), 0)
-      return { period, revenue_bookings: revenue, revenue_note: 'Obrat = zaplacené, nestornované, netestovací rezervace (vč. partial_refund/refund_pending) dle vzniku v období', invoice_count: (invoicesR.data || []).length, invoice_total: invoiceTotal, shop_orders_paid_total: shopTotal, shop_orders_count: (shopR.data || []).length, active_voucher_value: voucherValue, expenses_accounting: expenses }
+      return { period, revenue_total: revenue, revenue_bookings: revBookings, revenue_other: Math.round((revenue - revBookings) * 100) / 100, revenue_note: REVENUE_NOTE + ' revenue_other = e-shop, poukazy a předplatné.', invoice_count: (invoicesR.data || []).length, invoice_total: invoiceTotal, shop_orders_paid_total: shopTotal, shop_orders_count: (shopR.data || []).length, active_voucher_value: voucherValue, expenses_accounting: expenses }
     }
 
     case 'get_invoices': {

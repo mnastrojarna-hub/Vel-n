@@ -1,15 +1,15 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
-import { fetchServiceDueCount } from '../lib/serviceDue'
-import { VELIN_SECTIONS, sectionForPath } from '../lib/velinSections'
+import { canSeeSection, VELIN_SECTIONS, sectionForPath } from '../lib/velinSections'
+import { plural } from '../lib/format'
+import { kioskAlertPath, subscribeNavCounters } from '../lib/navCounters'
 import { subscribeRatingAlerts } from '../lib/ratingAlerts'
 import { subscribeOpenRefunds, urgentBookingCount, anyOverdue, urgentSubscriptionRefundCount, anySubscriptionRefundOverdue } from '../pages/booking/refundBadgeStore'
 
 
 // Nadpis stránky = název sekce z menu (lib/velinSections) — dřív tu byl vlastní seznam, ve kterém chybělo
 // Předplatné a všechny detaily (rezervace, zákazník, motorka…), takže v nadpisu stálo „Velín“.
-const EXTRA_LABELS = { '/flotila/obleceni': 'Půjčení oblečení', '/sklady': 'Sklady' }
+const EXTRA_LABELS = { '/flotila/obleceni': 'Půjčení výbavy' }
 function routeLabel(pathname) {
   if (EXTRA_LABELS[pathname]) return EXTRA_LABELS[pathname]
   if (pathname.startsWith('/servis/motorka/')) return 'Servisní knížka'
@@ -17,9 +17,10 @@ function routeLabel(pathname) {
   return VELIN_SECTIONS.find(sec => sec.id === id)?.label || 'Velín'
 }
 
-export default function Topbar() {
+export default function Topbar({ admin }) {
   const [time, setTime] = useState(new Date())
-  const [notifs, setNotifs] = useState({ messages: 0, sos: 0, lowStock: 0, stkSoon: 0, kiosk: 0, service: 0 })
+  const [notifs, setNotifs] = useState({ messages: 0, sos: 0, lowStock: 0, stkSoon: 0, kiosk: 0, service: 0 })   // stejná čísla jako odznaky v menu (lib/navCounters.js)
+  useEffect(() => subscribeNavCounters(setNotifs), [])
   const [dropdownOpen, setDropdownOpen] = useState(false)
   // Nízká hodnocení jízd (1–3 ★) k vyřízení (sdílený výpočet se Sidebarem, realtime).
   const [lowRatings, setLowRatings] = useState(0)
@@ -37,16 +38,6 @@ export default function Topbar() {
     return () => clearInterval(interval)
   }, [])
 
-  useEffect(() => { loadNotifications() }, [])
-  useEffect(() => {
-    const interval = setInterval(loadNotifications, 30000)
-    // poplach samoobsluhy (dveře bez kódu) musí do zvonku hned, ne až za 30 s
-    const channel = supabase.channel('topbar-kiosk-alerts')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'kiosk_alerts' }, () => loadNotifications())
-      .subscribe()
-    return () => { clearInterval(interval); supabase.removeChannel(channel) }
-  }, [])
-
   useEffect(() => {
     function handleClick(e) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) setDropdownOpen(false)
@@ -55,43 +46,22 @@ export default function Topbar() {
     return () => document.removeEventListener('mousedown', handleClick)
   }, [])
 
-  async function loadNotifications() {
-    try {
-      const [msgRes, sosRes, invRes, stkRes, kioskRes, svcRes] = await Promise.all([
-        // Stejná pravidla jako odznaky v menu (Sidebar) a Dashboard: zprávy jen od zákazníků, SOS včetně řešených.
-        supabase.from('messages').select('id', { count: 'exact', head: true }).eq('direction', 'customer').is('read_at', null),
-        supabase.from('sos_incidents').select('id', { count: 'exact', head: true }).in('status', ['reported', 'acknowledged', 'in_progress']),
-        supabase.from('inventory').select('id, stock, min_stock'),
-        supabase.from('motorcycles').select('id, stk_valid_until, license_required'),
-        supabase.from('kiosk_alerts').select('id', { count: 'exact', head: true }).is('acknowledged_at', null),
-        fetchServiceDueCount().catch(() => null),
-      ])
-      // „Nízké zásoby" jen když je nastavené smysluplné minimum (> 0). Položka
-      // s minimem 0 (např. nevedená velikost) se nikdy nehlásí jako nízká.
-      const lowStock = (invRes.data || []).filter(i => (i.min_stock || 0) > 0 && i.stock <= i.min_stock).length
-      const in30days = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-      // bez motorek, které STK nemají (dětské / bez ŘP) — stejně jako záložka Servis → STK
-      const stkSoon = (stkRes.data || []).filter(m => m.license_required !== 'N' && m.stk_valid_until && m.stk_valid_until <= in30days).length
-      setNotifs({ messages: msgRes.count || 0, sos: sosRes.count || 0, lowStock, stkSoon, kiosk: kioskRes.count || 0, service: svcRes?.motos_overdue || 0 })
-    } catch {
-      setNotifs({ messages: 0, sos: 0, lowStock: 0, stkSoon: 0, kiosk: 0, service: 0 })
-    }
-  }
-
-  const totalNotifs = notifs.messages + notifs.sos + notifs.lowStock + notifs.stkSoon + notifs.kiosk + notifs.service + lowRatings + refunds.count + refunds.sub
   const label = routeLabel(location.pathname)
 
   const notifItems = [
-    notifs.kiosk > 0 && { icon: '🚨', text: `${notifs.kiosk}× dveře otevřeny bez kódu (samoobsluha)`, path: '/', color: '#dc2626' },
-    notifs.sos > 0 && { icon: '🚨', text: `${notifs.sos} aktivních SOS`, path: '/sos', color: '#dc2626' },
-    refunds.count > 0 && { icon: '↩️', text: `Vratky k odeslání: ${refunds.count}${refunds.overdue ? ' (některé po lhůtě)' : ''}`, path: '/rezervace?refund=1', color: '#dc2626' },
-    refunds.sub > 0 && { icon: '↩️', text: `Vratky předplatného k odeslání: ${refunds.sub}${refunds.subOverdue ? ' (některé po lhůtě)' : ''}`, path: '/predplatne?tab=Vratky', color: '#dc2626' },
-    notifs.messages > 0 && { icon: '💬', text: `${notifs.messages} nepřečtených zpráv`, path: '/zpravy', color: '#8b5cf6' },
-    lowRatings > 0 && { icon: '⭐', text: `${lowRatings}× nízké hodnocení jízdy (1–3 ★) k vyřízení`, path: '/zpravy?channel=ratings', color: '#dc2626' },
-    notifs.lowStock > 0 && { icon: '📦', text: `${notifs.lowStock} pod minimem`, path: '/logistika?tab=stock', color: '#b45309' },
-    notifs.stkSoon > 0 && { icon: '🔧', text: `${notifs.stkSoon} STK brzy vyprší`, path: '/servis?tab=stk', color: '#b45309' },
-    notifs.service > 0 && { icon: '🛠', text: `${notifs.service} motorek má servis po termínu`, path: '/servis', color: '#dc2626' },
+    notifs.kiosk > 0 && { icon: '🚨', text: `${notifs.kiosk}× dveře otevřeny bez kódu (samoobsluha)`, path: kioskAlertPath(notifs.kioskBranch), color: '#dc2626', n: notifs.kiosk },
+    notifs.sos > 0 && { icon: '🚨', text: `SOS k vyřešení: ${notifs.sos}`, path: '/sos', color: '#dc2626', n: notifs.sos },
+    refunds.count > 0 && { icon: '↩️', text: `Vratky k odeslání: ${refunds.count}${refunds.overdue ? ' (některé po lhůtě)' : ''}`, path: '/rezervace?refund=1', color: '#dc2626', n: refunds.count },
+    refunds.sub > 0 && { icon: '↩️', text: `Vratky předplatného k odeslání: ${refunds.sub}${refunds.subOverdue ? ' (některé po lhůtě)' : ''}`, path: '/predplatne?tab=Vratky', color: '#dc2626', n: refunds.sub },
+    notifs.messages > 0 && { icon: '💬', text: plural(notifs.messages, 'nepřečtená zpráva', 'nepřečtené zprávy', 'nepřečtených zpráv'), path: '/zpravy', color: '#8b5cf6', n: notifs.messages },
+    lowRatings > 0 && { icon: '⭐', text: `${lowRatings}× nízké hodnocení jízdy (1–3 ★) k vyřízení`, path: '/zpravy?channel=ratings', color: '#dc2626', n: lowRatings },
+    notifs.lowStock > 0 && { icon: '📦', text: `Sklad pod minimem: ${plural(notifs.lowStock, 'položka', 'položky', 'položek')}`, path: '/logistika?tab=stock', color: '#b45309', n: notifs.lowStock },
+    notifs.stkSoon > 0 && { icon: '🔧', text: `STK do 30 dnů: ${plural(notifs.stkSoon, 'motorka', 'motorky', 'motorek')}`, path: '/servis?tab=stk', color: '#b45309', n: notifs.stkSoon },
+    notifs.service > 0 && { icon: '🛠', text: `Servis po termínu: ${plural(notifs.service, 'motorka', 'motorky', 'motorek')}`, path: '/servis', color: '#dc2626', n: notifs.service },
   ].filter(Boolean)
+    // jen to, kam účet smí — odkaz do nepovolené sekce by ho přesměroval jinam
+    .filter(i => !admin || canSeeSection(admin, sectionForPath(i.path.split('?')[0])))
+  const totalNotifs = notifItems.reduce((s, i) => s + i.n, 0)
 
   return (
     <div
@@ -130,7 +100,7 @@ export default function Topbar() {
             onClick={() => setDropdownOpen(!dropdownOpen)}
             className="relative cursor-pointer bg-transparent border-none text-xl max-lg:min-w-[40px] max-lg:min-h-[40px]"
             style={{ lineHeight: 1 }}
-            title="Notifikace"
+            title="Upozornění" aria-label="Upozornění"
           >
             🔔
             {totalNotifs > 0 && (
@@ -149,10 +119,10 @@ export default function Topbar() {
             <div className="absolute right-0 top-full mt-2 z-50 rounded-card shadow-card"
               style={{ width: 280, background: '#ffffff', border: '1px solid #1a2e22' }}>
               <div className="p-3 text-sm font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22', borderBottom: '1px solid #1a2e22' }}>
-                Notifikace
+                Upozornění
               </div>
               {notifItems.length === 0 ? (
-                <div className="p-4 text-center text-sm" style={{ color: '#1a2e22' }}>Žádné notifikace</div>
+                <div className="p-4 text-center text-sm" style={{ color: '#1a2e22' }}>Nic nečeká</div>
               ) : (
                 notifItems.map((n, i) => (
                   <div key={i}

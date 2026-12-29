@@ -163,7 +163,8 @@ serve(async (req) => {
       .not(contactField, 'is', null)
 
     if (segment === 'vip') {
-      query = query.or('reliability_score->>score.gt.80')
+      // skóre zákazníka (0–100) je v klíči `total`; jedna šipka = číselné porovnání jsonb (`->>` by porovnávalo text)
+      query = query.gt('reliability_score->total', 80)
     } else if (segment === 'past_customers') {
       const { data: bookingUsers } = await supabase
         .from('bookings')
