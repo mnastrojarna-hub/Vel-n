@@ -75,7 +75,8 @@ rezervace, chybějící konečné faktury, prošlé slevové kódy, závazky po 
 objednávka z „Chybí kus“, **časová osa SOS** (sloupec `sos_timeline.performed_by` čeká číslo účtu, Velín posílá
 e-mail → neuložil se žádný krok obsluhy ani poznámka). Po nasazení SQL se zbylé zápisy z prohlížeče odstraní.
 
-Ověřeno: 33 obrazovek otevřeno naslepo nad podvrženým systémem s výpisem každého zápisu, i při výpadku.
+Ověřeno: 25 obrazovek otevřeno naslepo nad podvrženým systémem s výpisem každého zápisu, Závazky a Skóre i při výpadku;
+zdrojový kód všech obrazovek prohledán strojově na zápisy spouštěné otevřením.
 
 ## 6. Nalezeno, zatím beze změny
 
