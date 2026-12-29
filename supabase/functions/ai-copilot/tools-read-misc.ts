@@ -18,7 +18,7 @@ export async function execReadMisc(name: string, input: R, sb: SB): Promise<unkn
         if (docType === 'contracts') { const { data } = await sb.from('documents').select('id, type, user_id, created_at').order('created_at', { ascending: false }).limit(limit); return { documents: data || [], total_count: (data || []).length } }
         if (docType === 'templates') { const { data } = await sb.from('document_templates').select('id, type, name, active, version, updated_at').order('name', { ascending: true }); return { documents: data || [], total_count: (data || []).length } }
         if (docType === 'generated') { const { data } = await sb.from('generated_documents').select('*').order('created_at', { ascending: false }).limit(limit); return { documents: data || [], total_count: (data || []).length } }
-        if (docType === 'emails') { const { data } = await sb.from('sent_emails').select('id, template_slug, recipient_email, subject, status, error_message, booking_id, sent_at, created_at, attachments_meta').order('created_at', { ascending: false }).limit(limit); return { documents: data || [], total_count: (data || []).length } }
+        if (docType === 'emails') { const { data } = await sb.from('sent_emails').select('id, template_slug, recipient_email, subject, status, error_message, booking_id, created_at, attachments_meta').order('created_at', { ascending: false }).limit(limit); return { documents: data || [], total_count: (data || []).length } }
         const [cR, tR, gR, eR] = await Promise.all([
           sb.from('documents').select('id, type, created_at').order('created_at', { ascending: false }).limit(5),
           sb.from('document_templates').select('id, type, name, active').order('name', { ascending: true }),

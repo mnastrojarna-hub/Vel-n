@@ -202,7 +202,6 @@ export default function BookingDocumentsTab({ bookingId, userId }) {
       const { data: syncedDocs } = await supabase.from('documents').select('id, file_name').eq('booking_id', inv.booking_id)
       const toDelete = (syncedDocs || []).filter(d => d.file_name?.includes(inv.number))
       if (toDelete.length > 0) await supabase.from('documents').delete().in('id', toDelete.map(d => d.id))
-      await supabase.from('invoice_items').delete().eq('invoice_id', inv.id)
       if (inv.pdf_path) { try { await supabase.storage.from('documents').remove([inv.pdf_path]) } catch {} }
       const { error: err } = await supabase.from('invoices').delete().eq('id', inv.id); if (err) throw err; await loadAll()
     } catch (e) { setError(`Smazání faktury selhalo: ${staffErr(e)}`) }

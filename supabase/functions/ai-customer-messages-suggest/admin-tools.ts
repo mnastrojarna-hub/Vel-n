@@ -37,7 +37,7 @@ async function customerOverview(sb: SupabaseClient, cid: string): Promise<unknow
   ])
   const email = (prof.data as { email?: string } | null)?.email
   const mails = email
-    ? await sb.from('sent_emails').select('template_slug, subject, status, sent_at, booking_id').eq('recipient_email', email).order('created_at', { ascending: false }).limit(15)
+    ? await sb.from('sent_emails').select('template_slug, subject, status, sent_at:created_at, booking_id').eq('recipient_email', email).order('created_at', { ascending: false }).limit(15)
     : { data: [] }
   const bookings = ((bk.data || []) as Array<Record<string, unknown>>).map((b) => ({
     summary: bookingLine(b).slice(2),

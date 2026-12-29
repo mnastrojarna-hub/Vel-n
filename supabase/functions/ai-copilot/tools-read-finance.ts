@@ -76,7 +76,7 @@ export async function execReadFinance(name: string, input: R, sb: SB): Promise<u
 
     case 'get_messages_overview': {
       const limit = (input.limit as number) || 20
-      let q = sb.from('message_threads').select('id, customer_id, channel, status, assigned_admin, created_at, updated_at').order('updated_at', { ascending: false }).limit(limit)
+      let q = sb.from('message_threads').select('id, customer_id, channel, status, assigned_admin, created_at, last_message_at').order('last_message_at', { ascending: false }).limit(limit)
       if (input.unread_only) q = q.eq('status', 'open')
       const { data } = await q
       return { threads: data || [], count: (data || []).length }

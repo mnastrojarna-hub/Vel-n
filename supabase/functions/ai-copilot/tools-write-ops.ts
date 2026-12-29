@@ -52,7 +52,7 @@ export async function execWriteOps(name: string, input: R, sb: SB, dryRun: boole
       if (!moto) return { error: 'Motorka nenalezena' }
       const summary = `Vytvoření servisní objednávky pro ${moto.model} (${moto.spz})`
       if (dryRun) return { status: 'preview', summary, motorcycle: moto }
-      const { data, error } = await sb.from('service_orders').insert({ moto_id, description, status: st || 'pending', created_at: new Date().toISOString() }).select().single()
+      const { data, error } = await sb.from('service_orders').insert({ moto_id, type: 'repair', notes: description || null, status: st || 'pending', created_at: new Date().toISOString() }).select().single()
       if (error) return { error: error.message }
       return { status: 'executed', summary, order_id: data?.id }
     }
@@ -215,10 +215,8 @@ export async function execWriteOps(name: string, input: R, sb: SB, dryRun: boole
       const { flag_name, enabled } = input
       const summary = `Feature flag "${flag_name}": ${enabled ? 'ZAPNUTO' : 'VYPNUTO'}`
       if (dryRun) return { status: 'preview', summary }
-      // Kanonický identifikátor je `key`; fallback na legacy `name`
       const { data: byKey } = await sb.from('feature_flags').select('id').eq('key', flag_name).limit(1)
-      let flagId = byKey?.[0]?.id
-      if (!flagId) { const { data: byName } = await sb.from('feature_flags').select('id').eq('name', flag_name).limit(1); flagId = byName?.[0]?.id }
+      const flagId = byKey?.[0]?.id
       if (!flagId) return { error: `Feature flag "${flag_name}" nenalezen` }
       const { error } = await sb.from('feature_flags').update({ enabled }).eq('id', flagId)
       if (error) return { error: error.message }

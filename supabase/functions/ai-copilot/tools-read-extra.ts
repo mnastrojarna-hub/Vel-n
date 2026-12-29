@@ -27,7 +27,7 @@ export async function execReadExtra(name: string, input: R, sb: SB): Promise<unk
       const bookingId = input.booking_id as string
       if (!bookingId) return { error: 'booking_id je povinný' }
       const [extrasR, catalogR] = await Promise.all([
-        sb.from('booking_extras').select('*, extras_catalog(name, price)').eq('booking_id', bookingId),
+        sb.from('booking_extras').select('*, extras_catalog(name, price_per_day)').eq('booking_id', bookingId),
         sb.from('extras_catalog').select('*').order('name'),
       ])
       return { extras: extrasR.data || [], catalog: catalogR.data || [] }
@@ -83,7 +83,7 @@ export async function execReadExtra(name: string, input: R, sb: SB): Promise<unk
 
     case 'get_message_templates': {
       const [smsR, emailR] = await Promise.all([
-        sb.from('message_templates_sms').select('*').order('slug'),
+        sb.from('message_templates').select('*').eq('channel', 'sms').order('slug'),
         sb.from('email_templates').select('*').order('slug'),
       ])
       return { sms_templates: smsR.data || [], email_templates: emailR.data || [] }

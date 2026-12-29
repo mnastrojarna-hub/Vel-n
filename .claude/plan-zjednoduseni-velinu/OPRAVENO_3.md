@@ -65,6 +65,9 @@ ne číslem). Chyba načtení se nikde nesmí tvářit jako „nic tu není“ n
 - Zákazník bez historie už není „F · Rizikový“.
 - „Vše v pořádku k dnešku“ v Servisu vypadalo jako stav → „Převzít stav z papíru“.
 - Technické tlačítko LOG vidí jen majitel (ostatní s adresou `?debug=1`).
+- Mzdy (Zaměstnanci → Mzdy): uložení výpočtu i seznam fungují — dřív se ptaly na sloupce, které databáze nemá.
+- AI Copilot: přehled zpráv, mzdy, DPH, odeslané e-maily, doplňky rezervace a založení servisní objednávky
+  se ptají na skutečné sloupce (dřív vracely prázdno).
 
 ## 7. Ověření (podvržený backend, ne živá databáze)
 
@@ -93,3 +96,12 @@ ne číslem). Chyba načtení se nikde nesmí tvářit jako „nic tu není“ n
 8. Nastavení agentů AI Copilota a nouzové zastavení platí jen v prohlížeči toho, kdo je změnil.
 9. „Deaktivovat pobočku“ neskryje její motorky na webu.
 10. Prodloužení běžícího servisu neupozorní na blížící se rezervace.
+11. Dotazy porovnané se skutečnými sloupci databáze ukázaly, co na serveru nefunguje (neopravováno — peníze, e-maily
+    a účetnictví až po rozhodnutí majitele):
+    - `process-refund` (objednávka e-shopu placená kartou): čte `shop_orders.total_amount`, sloupec je `total` →
+      vratka vždy skončí „Order not found“. Velín ji pro kartu nikde nenabízí, vrací se ručně ve Stripe.
+    - `auto-check-service-parts`: čte `purchase_orders.order_number` → objednávky dílů se dodavatelům e-mailem
+      neposílají (oprava by je začala posílat sama).
+    - `receive-invoice` (doklad z mobilu): doklad se zapíše do účetních událostí, ale ne mezi přijaté faktury.
+    - `generate-tax`: daňové podklady nikdy nešly vytvořit (sloupce neexistují) → otázka 13c: zrušit bez náhrady.
+    - `send-cancellation-email`: záložní pojistka proti druhému e-mailu o stornu neplatí (hlavní ano).

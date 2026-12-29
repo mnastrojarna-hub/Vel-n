@@ -124,17 +124,6 @@ export default function TaxReturnsTab() {
       })
       if (insertErr) throw insertErr
 
-      // Create tax_records entry
-      await supabase.from('tax_records').upsert({
-        type: 'income_tax',
-        period_from: yearStart,
-        period_to: yearEnd,
-        tax_base: taxBase,
-        vat_amount: 0,
-        total: taxAfterDiscount,
-        status: 'prepared',
-      }, { onConflict: 'type,period_from' }).then(() => {}, () => {})   // builder nemá metodu catch → then(ok, err), best-effort
-
       await load()
     } catch (e) {
       debugError('TaxReturnsTab', 'generate', e)

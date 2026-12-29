@@ -11,6 +11,11 @@ import { staffErr } from '../../lib/staffError'
 import { tell } from '../../lib/ask'
 import { useEmployees, EmpPicker } from './useEmployees'
 
+// Řádek acc_payrolls → názvy, se kterými počítá tabulka
+const fromRow = (r) => ({ id: r.id, status: r.status, period: `${r.year}-${String(r.month).padStart(2, '0')}`, gross: r.gross_salary, net: r.net_salary,
+  social_insurance: r.social_employee, health_insurance: r.health_employee, employer_social: r.social_employer, employer_health: r.health_employer,
+  income_tax: r.tax_advance, total_cost: r.total_employer_cost })
+
 export default function PayrollTab() {
   const { employees, selEmp, setSelEmp, emp, instead } = useEmployees()
   const [payrolls, setPayrolls] = useState([])
@@ -21,8 +26,8 @@ export default function PayrollTab() {
 
   async function loadPayrolls() {
     const { data, error: e } = await supabase.from('acc_payrolls').select('*')
-      .eq('employee_id', selEmp).order('period', { ascending: false }).limit(24)
-    setPayrolls(data || []); setError(e || null)
+      .eq('employee_id', selEmp).order('year', { ascending: false }).order('month', { ascending: false }).limit(24)
+    setPayrolls((data || []).map(fromRow)); setError(e || null)
   }
 
   const fmt = n => czk(n || 0)
@@ -80,7 +85,7 @@ export default function PayrollTab() {
               <TD bold color="#1a8a18">{fmt(p.net)}</TD>
               <TD bold color="#dc2626">{fmt(p.total_cost)}</TD>
               <TD>
-                <Badge label={p.status === 'paid' ? 'Vyplaceno' : p.status === 'calculated' ? 'Vypočteno' : p.status ? 'Jiný stav' : '—'}
+                <Badge label={p.status === 'paid' ? 'Vyplaceno' : p.status === 'prepared' ? 'Vypočteno' : p.status ? 'Jiný stav' : '—'}
                   color={p.status === 'paid' ? '#1a8a18' : '#b45309'}
                   bg={p.status === 'paid' ? '#dcfce7' : '#fef3c7'} />
               </TD>
@@ -120,12 +125,13 @@ function CalcModal({ emp, onClose, onSaved }) {
   async function save() {
     setSaving(true)
     try {
+      const [year, month] = period.split('-').map(Number)
       const { error } = await supabase.from('acc_payrolls').insert({
-        employee_id: emp.id, period, gross,
-        social_insurance: socEmp, health_insurance: healthEmp,
-        employer_social: socEmpr, employer_health: healthEmpr,
-        income_tax: tax, net, total_cost: totalCost, status: 'calculated',
+        employee_id: emp.id, year, month, contract_type: emp.contract_type || null, gross_salary: gross,
+        social_employee: socEmp, health_employee: healthEmp, social_employer: socEmpr, health_employer: healthEmpr,
+        tax_advance: tax, net_salary: net, total_employer_cost: totalCost, status: 'prepared',
       })
+      if (error?.code === '23505') throw new Error('Mzda za tento měsíc už je uložená.')
       if (error) throw error
       onSaved()
     } catch (e) { await tell('Mzda se neuložila: ' + staffErr(e), { danger: true }) } finally { setSaving(false) }
