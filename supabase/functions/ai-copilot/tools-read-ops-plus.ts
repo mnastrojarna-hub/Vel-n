@@ -17,7 +17,7 @@ const QUERYABLE_TABLES = [
   'routes', 'route_pois', 'user_pois', 'route_reviews', 'poi_ratings', 'points_of_interest', 'user_saved_routes', 'user_visited_places',
   'promo_codes', 'promo_code_usage', 'vouchers', 'loyalty_levels', 'loyalty_monthly_winners',
   'maintenance_log', 'maintenance_schedules', 'service_parts', 'service_orders', 'moto_locations',
-  'accounting_entries', 'financial_events', 'document_number_counters', 'cash_register', 'tax_records', 'daily_stats',
+  'accounting_entries', 'financial_events', 'document_number_counters', 'cash_register', 'daily_stats',
   'moto_performance', 'branch_performance', 'acc_employees', 'acc_payrolls', 'emp_attendance', 'emp_vacations', 'emp_shifts', 'emp_documents',
   'acc_vat_returns', 'acc_tax_returns', 'acc_short_term_assets', 'acc_long_term_assets', 'acc_depreciation_entries', 'acc_liabilities',
   'flexi_reports', 'accounting_exceptions', 'approval_queue', 'flexi_sync_log', 'delivery_notes', 'contracts',

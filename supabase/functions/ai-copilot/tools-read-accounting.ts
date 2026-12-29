@@ -66,12 +66,6 @@ export async function execReadAccounting(name: string, input: R, sb: SB): Promis
       return { returns: data || [], count: (data || []).length }
     }
 
-    case 'get_tax_records': {
-      const limit = (input.limit as number) || 30
-      const { data } = await sb.from('tax_records').select('*').order('created_at', { ascending: false }).limit(limit)
-      return { records: data || [], count: (data || []).length }
-    }
-
     case 'get_flexi_reports': {
       const { data } = await sb.from('flexi_reports').select('*').order('created_at', { ascending: false }).limit(20)
       const byStatus: R = {}

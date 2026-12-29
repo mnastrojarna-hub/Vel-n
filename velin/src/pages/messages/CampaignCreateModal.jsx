@@ -17,7 +17,7 @@ import { once } from '../sos/once'
 
 const STEP_LABELS = ['Základní info', 'Příjemci', 'Náhled', 'Odeslání']
 
-export default function CampaignCreateModal({ open, channel, onClose, onCreated }) {
+export default function CampaignCreateModal({ scheduleOn = false, open, channel, onClose, onCreated }) {
   const isMobile = useIsMobile()
   const [step, setStep] = useState(1)
   const [name, setName] = useState('')
@@ -102,7 +102,7 @@ export default function CampaignCreateModal({ open, channel, onClose, onCreated 
   const step1Valid = name.trim() && templateId
   const step2Valid = segment && recipientCount > 0
   const step3Valid = variables.length === 0 || variables.every(v => templateVars[v]?.trim())
-  const step4Valid = confirmed && (scheduleMode === 'now' || scheduledAt)
+  const step4Valid = confirmed && (scheduleMode === 'now' || new Date(scheduledAt) > new Date())   // jen termín v budoucnu
 
   function canNext() {
     if (step === 1) return step1Valid
@@ -144,7 +144,7 @@ export default function CampaignCreateModal({ open, channel, onClose, onCreated 
         sent_count: 0,
         failed_count: 0,
         status: asDraft ? 'draft' : (scheduleMode === 'scheduled' ? 'scheduled' : 'draft'),
-        scheduled_at: scheduleMode === 'scheduled' && !asDraft ? scheduledAt : null,
+        scheduled_at: scheduleMode === 'scheduled' && !asDraft ? new Date(scheduledAt).toISOString() : null,   // místní čas → okamžik (dřív se uložil jako UTC, o 1–2 h jinak)
       }
 
       debugLog('CampaignCreateModal', 'submit', payload)
@@ -170,7 +170,7 @@ export default function CampaignCreateModal({ open, channel, onClose, onCreated 
 
       onClose()
       onCreated()
-      await tell(asDraft ? 'Kampaň uložena jako koncept.' : scheduleMode === 'scheduled' ? 'Kampaň naplánována.' : 'Kampaň odeslána!', { title: 'Kampaň' })
+      await tell(asDraft ? 'Kampaň uložena jako koncept.' : scheduleMode === 'scheduled' ? (scheduleOn ? 'Kampaň je naplánovaná — v daný čas odejde sama.' : 'Kampaň je uložená s termínem. Sama neodejde, automatické odesílání je vypnuté.') : 'Kampaň odeslána!', { title: 'Kampaň' })
     } catch (e) {
       debugError('CampaignCreateModal', 'submit', e)
       await tell('Chyba: ' + staffErr(e, 'Nepodařilo se vytvořit kampaň'), { title: 'Kampaň', danger: true })
@@ -280,7 +280,7 @@ export default function CampaignCreateModal({ open, channel, onClose, onCreated 
       )}
 
       {step === 4 && (
-        <Step4 name={name} channel={channel} selectedTemplate={selectedTemplate} recipientCount={recipientCount} estimatePrice={estimatePrice} scheduleMode={scheduleMode} setScheduleMode={setScheduleMode} scheduledAt={scheduledAt} setScheduledAt={setScheduledAt} confirmed={confirmed} setConfirmed={setConfirmed} />
+        <Step4 scheduleOn={scheduleOn} name={name} channel={channel} selectedTemplate={selectedTemplate} recipientCount={recipientCount} estimatePrice={estimatePrice} scheduleMode={scheduleMode} setScheduleMode={setScheduleMode} scheduledAt={scheduledAt} setScheduledAt={setScheduledAt} confirmed={confirmed} setConfirmed={setConfirmed} />
       )}
 
       {/* Footer buttons */}

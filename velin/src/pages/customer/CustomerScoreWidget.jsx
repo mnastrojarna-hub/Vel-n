@@ -56,9 +56,9 @@ export default function CustomerScoreWidget({ userId }) {
     if (!score || !userId || !loadedRef.current) return
     const cur = rsRef.current
     if (cur.by === 'server' && !ratingChanged.current) return   // skóre drží server — při otevření se nic nezapisuje
-    if (cur.total === score.total && cur.rank === score.rank.rank && Number(cur.admin_rating || 0) === adminRating) return
-    if (!ratingChanged.current && cur.total == null && !score.breakdown.bookings.value && !score.totalNegative) return   // bez historie není co ukládat
-    const next = { total: score.total, rank: score.rank.rank, admin_rating: adminRating, computed_at: new Date().toISOString() }
+    const total = score.rated ? score.total : null, rankNow = score.rated ? score.rank.rank : null   // nehodnocený = bez skóre
+    if ((cur.total ?? null) === total && (cur.rank ?? null) === rankNow && Number(cur.admin_rating || 0) === adminRating) return
+    const next = { total, rank: rankNow, admin_rating: adminRating, computed_at: new Date().toISOString() }
     rsRef.current = { ...cur, ...next }
     if (ratingChanged.current) setSaving(true)
     queueRef.current = queueRef.current.then(async () => {
@@ -79,9 +79,10 @@ export default function CustomerScoreWidget({ userId }) {
   if (!score) return null
 
   const { total, breakdown, adminRating: ar, penalties, totalPositive, totalNegative } = score
-  // Nový zákazník bez dokončené rezervace, srážek i ručního hodnocení není „rizikový“ — jen o něm nic nevíme
-  const noHistory = !breakdown.bookings.value && totalNegative === 0 && !ar.value
-  const rank = noHistory ? { rank: '–', label: 'Zatím bez historie — nový', color: '#6b7280', bg: '#f3f4f6' } : score.rank
+  // Hodnotí se až od druhé půjčky (customerScore.js) — do té doby není „rizikový“, jen o něm zatím moc nevíme
+  const unrated = !score.rated
+  const rank = unrated ? { rank: '–', color: '#6b7280', bg: '#f3f4f6',
+    label: breakdown.bookings.value ? 'Zatím nehodnoceno — má za sebou jednu půjčku' : 'Zatím nehodnoceno — ještě si nepůjčil' } : score.rank
 
   return (
     <div className="space-y-3">
@@ -92,8 +93,9 @@ export default function CustomerScoreWidget({ userId }) {
             {rank.rank}
           </div>
           <div>
-            <div className="text-2xl font-extrabold" style={{ color: '#0f1a14' }}>{total} <span className="text-sm font-bold" style={{ color: '#1a2e22' }}>(−100 až 100)</span></div>
-            <div className="text-sm font-bold" style={{ color: rank.color }}>{rank.label} zákazník</div>
+            {!unrated && <div className="text-2xl font-extrabold" style={{ color: '#0f1a14' }}>{total} <span className="text-sm font-bold" style={{ color: '#1a2e22' }}>(−100 až 100)</span></div>}
+            <div className="text-sm font-bold" style={{ color: rank.color }}>{unrated ? rank.label : `${rank.label} zákazník`}</div>
+            {unrated && <div className="text-sm" style={{ color: '#6b7280' }}>Skóre se počítá od druhé půjčky. Dřív jen po SOS, pozdním vrácení, reklamaci nebo ručním hodnocení.</div>}
           </div>
           <div className="flex-1" />
           <div className="text-right">
@@ -103,14 +105,14 @@ export default function CustomerScoreWidget({ userId }) {
           </div>
         </div>
         {/* Progress bar — centered at 0, range -100 to 100 */}
-        <div className="mt-3 rounded-full overflow-hidden relative" style={{ height: 8, background: '#e5e7eb' }}>
+        {!unrated && <div className="mt-3 rounded-full overflow-hidden relative" style={{ height: 8, background: '#e5e7eb' }}>
           {total >= 0 ? (
             <div className="absolute rounded-r-full h-full transition-all" style={{ left: '50%', width: `${(total / 100) * 50}%`, background: rank.color }} />
           ) : (
             <div className="absolute rounded-l-full h-full transition-all" style={{ right: '50%', width: `${(Math.abs(total) / 100) * 50}%`, background: '#dc2626' }} />
           )}
           <div className="absolute h-full" style={{ left: '50%', width: 2, background: '#9ca3af' }} />
-        </div>
+        </div>}
       </Card>
 
       {/* Pozitivní faktory */}

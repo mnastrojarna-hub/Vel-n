@@ -37,7 +37,7 @@ export const AGENTS = [
     icon: '💰',
     desc: 'Účetnictví, fakturace, DPH, párování dokladů, závazky, majetek, odpisy',
     tools: ['create_invoice', 'update_invoice_status', 'create_accounting_entry', 'match_delivery_note'],
-    readTools: ['get_financial_overview', 'get_invoices', 'get_vouchers_and_promos', 'get_accounting_entries', 'get_cash_register', 'get_long_term_assets', 'get_short_term_assets', 'get_depreciation', 'get_liabilities', 'get_vat_returns', 'get_tax_returns', 'get_tax_records', 'get_flexi_reports', 'get_financial_events'],
+    readTools: ['get_financial_overview', 'get_invoices', 'get_vouchers_and_promos', 'get_accounting_entries', 'get_cash_register', 'get_long_term_assets', 'get_short_term_assets', 'get_depreciation', 'get_liabilities', 'get_vat_returns', 'get_tax_returns', 'get_flexi_reports', 'get_financial_events'],
     defaultEnabled: false,
   },
   {

@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import Button from './Button'
 
-export default function ConfirmDialog({ open, title, message, onConfirm, onCancel, danger = false, confirmLabel = 'Potvrdit', hideCancel = false }) {
+export default function ConfirmDialog({ open, title, message, onConfirm, onCancel, danger = false, confirmLabel = 'Potvrdit', cancelLabel = 'Zrušit', hideCancel = false }) {
   const openedAt = useRef(0)   // druhý klik dvojkliku dopadne na pozadí — první chvíli okno nezavírá
   if (open && !openedAt.current) openedAt.current = Date.now()
   if (!open) openedAt.current = 0
@@ -29,7 +29,7 @@ export default function ConfirmDialog({ open, title, message, onConfirm, onCance
           {message}
         </p>
         <div className="flex gap-3 justify-end">
-          {!hideCancel && <Button onClick={onCancel}>Zrušit</Button>}
+          {!hideCancel && <Button onClick={onCancel}>{cancelLabel}</Button>}
           <Button
             onClick={onConfirm}
             style={danger ? {

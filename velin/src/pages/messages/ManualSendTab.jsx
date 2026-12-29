@@ -34,6 +34,7 @@ export default function ManualSendTab({ channel }) {
   const searchTimer = useRef(null)
 
   // Bulk mode state
+  const [isAd, setIsAd] = useState(true)   // reklama = jen se souhlasem (výchozí); provozní sdělení = všichni
   const [bulkSegment, setBulkSegment] = useState('all')
   const [bulkCountry, setBulkCountry] = useState('')
   const [bulkLanguage, setBulkLanguage] = useState('')
@@ -68,13 +69,13 @@ export default function ManualSendTab({ channel }) {
   // Count bulk recipients when segment/filters change
   useEffect(() => {
     if (sendType === 'bulk') countBulkRecipients()
-  }, [bulkSegment, bulkCountry, bulkLanguage, sendType, channel])
+  }, [bulkSegment, bulkCountry, bulkLanguage, sendType, channel, isAd])
 
   async function countBulkRecipients() {
     const run = ++countRun.current
     setBulkCountLoading(true); setBulkCountErr(null)
     try {
-      const list = await loadRecipients({ channel, segment: bulkSegment, country: bulkCountry, language: bulkLanguage })
+      const list = await loadRecipients({ channel, segment: bulkSegment, country: bulkCountry, language: bulkLanguage, marketing: isAd })
       if (run === countRun.current) setBulkRecipientCount(list.length)
     } catch (e) {
       debugError('ManualSendTab', 'countBulkRecipients', e)
@@ -141,6 +142,7 @@ export default function ManualSendTab({ channel }) {
     setSelectedCustomer(null)
     setCustomerSearch('')
     setCustomers([])
+    setIsAd(true)
     setBulkSegment('all')
     setBulkCountry('')
     setBulkLanguage('')
@@ -214,7 +216,7 @@ export default function ManualSendTab({ channel }) {
   const fnName = channel === 'email' ? 'send-email' : 'send-message'
 
   async function sendBulk() {
-    const recipients = await loadRecipients({ channel, segment: bulkSegment, country: bulkCountry, language: bulkLanguage })
+    const recipients = await loadRecipients({ channel, segment: bulkSegment, country: bulkCountry, language: bulkLanguage, marketing: isAd })
     let sentOk = 0, sentFail = 0, lastErr = null
     for (const r of recipients) {
       const payload = payloadFor(r)
@@ -231,7 +233,7 @@ export default function ManualSendTab({ channel }) {
   const handleSend = () => once('zpravy-odeslat', async () => {
     if (!canSend) return
     // Hromadné odeslání se před spuštěním potvrzuje
-    if (sendType === 'bulk' && !(await ask(`Opravdu odeslat ${CHANNEL_LABELS[channel]} zprávu ${bulkRecipientCount} příjemcům?`, { title: 'Hromadné odeslání', confirmLabel: 'Odeslat' }))) return
+    if (sendType === 'bulk' && !(await ask(`Opravdu odeslat ${CHANNEL_LABELS[channel]} zprávu ${bulkRecipientCount} příjemcům?${isAd ? '' : '\nJde o provozní sdělení — odejde i zákazníkům bez souhlasu s marketingem. Reklama tak odejít nesmí.'}`, { title: 'Hromadné odeslání', confirmLabel: 'Odeslat' }))) return
 
     setSending(true)
     setResult(null)
@@ -271,7 +273,7 @@ export default function ManualSendTab({ channel }) {
     return (
       <ManualSendMobile
         channel={channel} debugMode={debugMode} sendType={sendType} setSendType={setSendType}
-        bulk={{ bulkSegment, setBulkSegment, bulkCountry, setBulkCountry, bulkLanguage, setBulkLanguage, bulkCountLoading, bulkRecipientCount, bulkCountErr, onRetryCount: countBulkRecipients }}
+        bulk={{ isAd, setIsAd, bulkSegment, setBulkSegment, bulkCountry, setBulkCountry, bulkLanguage, setBulkLanguage, bulkCountLoading, bulkRecipientCount, bulkCountErr, onRetryCount: countBulkRecipients }}
         single={{ selectedCustomer, clearCustomer, customerSearch, setCustomerSearch, customers, loadingCustomers, customersErr, selectCustomer, recipientWarning }}
         mode={mode} setMode={setMode} templates={templates} templatesErr={templatesErr} onRetryTemplates={loadTemplates}
         selectedTemplateId={selectedTemplateId} pickTemplate={pickTemplate}
@@ -313,7 +315,7 @@ export default function ManualSendTab({ channel }) {
           </div>
 
           {sendType === 'bulk' ? (
-            <BulkSegmentSelector bulkSegment={bulkSegment} setBulkSegment={setBulkSegment} bulkCountry={bulkCountry} setBulkCountry={setBulkCountry} bulkLanguage={bulkLanguage} setBulkLanguage={setBulkLanguage} bulkCountLoading={bulkCountLoading} bulkRecipientCount={bulkRecipientCount} bulkCountErr={bulkCountErr} onRetryCount={countBulkRecipients} />
+            <BulkSegmentSelector isAd={isAd} setIsAd={setIsAd} bulkSegment={bulkSegment} setBulkSegment={setBulkSegment} bulkCountry={bulkCountry} setBulkCountry={setBulkCountry} bulkLanguage={bulkLanguage} setBulkLanguage={setBulkLanguage} bulkCountLoading={bulkCountLoading} bulkRecipientCount={bulkRecipientCount} bulkCountErr={bulkCountErr} onRetryCount={countBulkRecipients} />
           ) : (
             <SingleCustomerField selectedCustomer={selectedCustomer} clearCustomer={clearCustomer} customerSearch={customerSearch} setCustomerSearch={setCustomerSearch} customers={customers} loadingCustomers={loadingCustomers} customersErr={customersErr} selectCustomer={selectCustomer} recipientWarning={recipientWarning} />
           )}

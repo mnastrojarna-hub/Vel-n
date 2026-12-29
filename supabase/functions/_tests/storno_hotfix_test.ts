@@ -131,6 +131,7 @@ const FLOW_FILES = ['./storno_hotfix_trigger_flow_test.ts', './storno_hotfix_onc
   './storno_i5r2_flow_test.ts', // + oprava i5r2 (2026-11-07): „nahrazená“ vratka jen opakováním, „Vratka odeslána“ u živé, recovery dle nejnovější vratky, přehraná selhaná vratka bez výpisu, kontrola stavu při potvrzení platby
   './storno_i6r1_flow_test.ts', // + oprava i6r1 (2026-11-07): opakování selhané vratky označené mg_retry_of + bez dvojího zbytku, Velín čte dobropisy / stav z DB, ověřený „Vráceno“, chyba přenosu confirm_payment, jeden mail ke zrušené platbě
   './storno_chain_flow_test.ts', // + řetěz výměny motorky (2026-12-17): storno A / plná vratka A / storno B / zrušená B bez záznamu
+  './order_refund_flow_test.ts', // vrácení peněz za objednávku e-shopu kartou (2026-12-29)
   './storno_i5_verify_flow_test.ts', './storno_i5v_flow_test.ts', './storno_i6v_flow_test.ts', // + ověřovací scénáře i5 / i6 (2026-12-17): všechny zelené, proto hlídané
   './storno_sub_swap_paid_flow_test.ts', // + zaplacená výměna motorky u předplatného přes webhook (2026-12-17): p_paid ze skutečné platby
   './storno_sos_return_fee_flow_test.ts', // + SOS (20261215b8c): vratka poplatku za odvoz z dokončené původní rezervace s konečnou fakturou

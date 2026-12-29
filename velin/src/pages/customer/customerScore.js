@@ -34,6 +34,9 @@ import { pragueDateStr } from '../../lib/latePickup'
  *
  * Výsledné skóre: clamp(-100, 100) = pozitivní faktory + hodnocení adminem − srážky
  * Rank: S (90+), A (75+), B (55+), C (35+), D (20+), F (<20)
+ *
+ * HODNOTÍ SE AŽ OD DRUHÉ PŮJČKY (majitel 2026-12-29): po jedné půjčce vychází kvůli malému obratu „Rizikový“ i bezvadnému
+ * zákazníkovi. Dřív jen když je proč — SOS, pozdní vrácení, reklamace, nebo ruční hodnocení (`rated`; stejně na serveru).
  */
 
 const RANK_MAP = [
@@ -152,8 +155,11 @@ export function computeScore(bookings, sosIncidents, reviews, complaints, adminR
   const totalNegative = sosPenalty + latePenalty + cancelPenalty + complaintPenalty
   const total = Math.max(-100, Math.min(100, Math.round(totalPositive + ratingScore - totalNegative)))
 
+  const rated = completed.length >= 2 || ratingScore !== 0 || sosPenalty + latePenalty + complaintPenalty > 0
+
   return {
     total,
+    rated,
     rank: getRank(total),
     breakdown: {
       revenue: { score: Math.round(revenueScore * 10) / 10, max: 40, value: totalRevenue },

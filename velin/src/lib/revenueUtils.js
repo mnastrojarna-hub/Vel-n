@@ -21,9 +21,12 @@ export function classifyEntry(entry) {
 /**
  * Skutečné výdaje z účetních záznamů. Záznam kategorie `refund` = dobropis: ten už snížil TRŽBU (doklady),
  * proto mezi výdaje nepatří — jinak by zisk vrácené peníze odečetl dvakrát.
+ * Odpisy majetku (`odpisy`) taky ne: počítá se skutečný nákup, odpisy si vede účetní (majitel 2026-12-29) —
+ * jinak by motorka byla ve výdajích dvakrát, jednou celá cena a podruhé po částech.
  */
+export const isDepreciationEntry = (entry) => String(entry?.category || '').toLowerCase() === 'odpisy'
 export const isCreditNoteEntry = (entry) => classifyEntry(entry) === 'expense' && entry.category === 'refund'
-export const expenseEntries = (entries) => (entries || []).filter(e => classifyEntry(e) === 'expense' && e.category !== 'refund')
+export const expenseEntries = (entries) => (entries || []).filter(e => classifyEntry(e) === 'expense' && e.category !== 'refund' && !isDepreciationEntry(e))
 
 /**
  * Vrací true pokud je záznam příjmový.

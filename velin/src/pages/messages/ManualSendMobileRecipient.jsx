@@ -1,7 +1,7 @@
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import { LoadError } from '../../components/ui/States'
-import { ConsentNote } from './CustomerSearchField'
-import { BULK_SEGMENTS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS } from './messageHelpers'
+import { ConsentChoice } from './CustomerSearchField'
+import { BULK_SEGMENTS, CAMPAIGN_SEGMENTS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS } from './messageHelpers'
 
 // Příjemce ruční zprávy na telefonu/tabletu (≤ 1023 px): hledání přes celou šířku,
 // výsledky jako velké řádky pro prst, skupiny pod sebou. Stav i dotazy drží ManualSendTab.
@@ -93,6 +93,7 @@ export function ManualSendMobileSingle({
 }
 
 export function ManualSendMobileBulk({
+  isAd, setIsAd,
   bulkSegment, setBulkSegment, bulkCountry, setBulkCountry, bulkLanguage, setBulkLanguage,
   bulkCountLoading, bulkRecipientCount, bulkCountErr, onRetryCount,
 }) {
@@ -100,10 +101,11 @@ export function ManualSendMobileBulk({
   const selectStyle = { ...MS_INPUT, color: '#1a2e22' }
   return (
     <div className="flex flex-col" style={{ gap: 14 }}>
+      <ConsentChoice touch isAd={isAd} setIsAd={setIsAd} />
       <div>
         <div className={MS_LABEL} style={MS_LABEL_STYLE}>Skupina příjemců</div>
         <div role="radiogroup" style={{ display: 'grid', gridTemplateColumns: twoCols ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 8 }}>
-          {BULK_SEGMENTS.map(s => {
+          {(isAd ? CAMPAIGN_SEGMENTS : BULK_SEGMENTS).map(s => {
             const on = bulkSegment === s.value
                         return (
               <button key={s.value} type="button" role="radio" aria-checked={on} onClick={() => setBulkSegment(s.value)}
@@ -149,7 +151,6 @@ export function ManualSendMobileBulk({
           </>
         )}
       </div>}
-      <ConsentNote />
     </div>
   )
 }

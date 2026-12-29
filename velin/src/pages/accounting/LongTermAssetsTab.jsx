@@ -12,7 +12,7 @@ import { useDebugMode } from '../../hooks/useDebugMode'
 import { AddAssetModal, AssetDetailModal } from './LongTermAssetsModals'
 import { TAB2, TOUCH_BTNS, ROWS_WHITE, CB_ROW } from './FinanceBStack'
 import { Loading, LoadError } from '../../components/ui/States'
-import { runBulk, must } from '../finance/financeUi'
+import { runBulk } from '../finance/financeUi'
 import { tell } from '../../lib/ask'
 import { staffErr } from '../../lib/staffError'
 
@@ -37,10 +37,6 @@ const DEPRECIATION_GROUPS = [
   { value: 6, label: 'Skupina 6 (50 let)', years: 50, firstYearRate: 1.02, nextYearRate: 2.02, accFirstRate: 0.5, accNextRate: 1.0 },
 ]
 
-const DEPRECIATION_METHODS = [
-  { value: 'linear', label: 'Rovnoměrné (lineární)' },
-  { value: 'accelerated', label: 'Zrychlené' },
-]
 
 export default function LongTermAssetsTab() {
   const debugMode = useDebugMode()
@@ -53,7 +49,6 @@ export default function LongTermAssetsTab() {
   const [showAdd, setShowAdd] = useState(false)
   const [detail, setDetail] = useState(null)
   const [subTab, setSubTab] = useState('assets')
-  const [generating, setGenerating] = useState(false)
   const [unlinkedMotos, setUnlinkedMotos] = useState([])
   const [addingMotoId, setAddingMotoId] = useState(null)
   const [selectedIds, setSelectedIds] = useState(new Set())
@@ -134,96 +129,8 @@ export default function LongTermAssetsTab() {
     }
   }
 
-  async function generateDepreciation(year) {
-    setGenerating(true)
-    setError(null)
-    try {
-      const allAssets = await fetchAllRows(() => supabase.from('acc_long_term_assets').select('*')
-        .eq('status', 'active').order('id'))
-
-      for (const asset of (allAssets || [])) {
-        // Check if already generated
-        const existing = await supabase.from('acc_depreciation_entries').select('id')
-          .eq('asset_id', asset.id).eq('year', year).limit(1).maybeSingle()
-        if (existing.error) throw existing.error
-        if (existing.data) continue
-
-        const group = DEPRECIATION_GROUPS.find(g => g.value === asset.depreciation_group)
-        if (!group) continue
-
-        // Count existing depreciation years
-        const { count: depYears, error: cntErr } = await supabase.from('acc_depreciation_entries').select('id', { count: 'exact', head: true })
-          .eq('asset_id', asset.id)
-
-        if (cntErr) throw cntErr
-        const isFirstYear = depYears === 0
-        const yearNumber = (depYears || 0) + 1
-
-        if (yearNumber > group.years) continue // Fully depreciated
-
-        let annualAmount = 0
-        const price = asset.purchase_price
-
-        if (asset.depreciation_method === 'linear') {
-          if (isFirstYear) {
-            annualAmount = Math.round(price * group.firstYearRate / 100)
-          } else {
-            annualAmount = Math.round(price * group.nextYearRate / 100)
-          }
-        } else {
-          // Accelerated depreciation
-          const remainingValue = asset.current_value || price
-          if (isFirstYear) {
-            annualAmount = Math.round(price / group.years)
-          } else {
-            const remainingYears = group.years - yearNumber + 1
-            annualAmount = Math.round((2 * remainingValue) / (remainingYears + 1))
-          }
-        }
-
-        // Don't depreciate more than remaining value
-        annualAmount = Math.min(annualAmount, asset.current_value || 0)
-        const newValue = (asset.current_value || 0) - annualAmount
-        const totalDepreciated = (asset.total_depreciated || 0) + annualAmount
-
-        await must(supabase.from('acc_depreciation_entries').insert({
-          asset_id: asset.id,
-          year,
-          year_number: yearNumber,
-          annual_amount: annualAmount,
-          cumulative_amount: totalDepreciated,
-          remaining_value: newValue,
-          method: asset.depreciation_method,
-          depreciation_group: asset.depreciation_group,
-        }))
-
-        await must(supabase.from('acc_long_term_assets').update({
-          current_value: newValue,
-          total_depreciated: totalDepreciated,
-        }).eq('id', asset.id))
-
-        // Auto accounting entry
-        await must(supabase.from('accounting_entries').insert({
-          type: 'expense',
-          amount: annualAmount,
-          description: `Odpis: ${asset.name} (rok ${yearNumber}/${group.years})`,
-          category: 'odpisy',
-          date: `${year}-12-31`,
-        }))
-      }
-
-      await load()
-    } catch (e) {
-      tell(`Odpisy se nepodařilo vygenerovat celé. ${staffErr(e, 'Zkuste to znovu — hotové položky se přeskočí.')}`, { danger: true })
-      load()
-    } finally {
-      setGenerating(false)
-    }
-  }
-
   const fmt = (n) => (n || 0).toLocaleString('cs-CZ') + ' Kč'
   const totalPages = Math.ceil(total / PER_PAGE)
-  const now = new Date()
 
   // Summary
   const totalPurchase = assets.reduce((s, a) => s + (a.purchase_price || 0), 0)
@@ -242,14 +149,10 @@ export default function LongTermAssetsTab() {
         ))}
       </div>
 
-      <div className="flex items-center gap-3 mb-4">
-        {subTab === 'assets' && <Button green onClick={() => setShowAdd(true)}>+ Nový dlouhodobý majetek</Button>}
-        {subTab === 'depreciations' && (
-          <Button green onClick={() => generateDepreciation(now.getFullYear())} disabled={generating}>
-            {generating ? 'Generuji…' : `Generovat odpisy ${now.getFullYear()}`}
-          </Button>
-        )}
-      </div>
+      {subTab === 'assets' && <div className="flex items-center gap-3 mb-4"><Button green onClick={() => setShowAdd(true)}>+ Nový dlouhodobý majetek</Button></div>}
+      {subTab === 'depreciations' && (
+        <p className="text-sm mb-4" style={{ color: '#4a6357' }}>Odpisy vede účetní. Tady je jen dřívější přehled ke čtení — do výdajů ani do zisku se nepočítají, tam je skutečný nákup majetku.</p>
+      )}
 
       {/* Warning: unlinked fleet motorcycles */}
       {subTab === 'assets' && unlinkedMotos.length > 0 && (
@@ -362,7 +265,7 @@ export default function LongTermAssetsTab() {
                   <TD bold color="#dc2626">{fmt(d.annual_amount)}</TD>
                   <TD>{fmt(d.cumulative_amount)}</TD>
                   <TD color="#1a8a18">{fmt(d.remaining_value)}</TD>
-                  <TD>{d.method === 'linear' ? 'Rovnomerne' : 'Zrychlené'}</TD>
+                  <TD>{d.method === 'linear' ? 'Rovnoměrné' : 'Zrychlené'}</TD>
                 </TRow>
               ))}
               {depreciations.length === 0 && <TRow><TD colSpan={7} label="">Žádné odpisy</TD></TRow>}

@@ -83,25 +83,20 @@ ne číslem). Chyba načtení se nikde nesmí tvářit jako „nic tu není“ n
 
 ## 8. Co zůstává otevřené
 
-1. E-shop: ruční „Zrušit“ nevrací kusy na sklad (automatické zrušení ano); u dřív doručených objednávek může být
-   ve skladu méně kusů než ve skutečnosti → jednou přepočítat.
-2. Výdaje obsahují nákup majetku i jeho odpisy → rozhodnout s účetní, co se má počítat.
-3. Daňové přiznání ve Financích počítá daň fyzické osoby, firma je s. r. o. → jen upozornění.
-4. Hodnocení zákazníka: kdo má jednu bezproblémovou půjčku, vychází kolem 16 bodů = „F Rizikový“ (vzorec).
-5. Hromadné zprávy: naplánované kampaně a automatická pravidla server nespouští; ruční hromadné odeslání nehlídá
-   souhlas s marketingem (jen upozorní).
-6. Rezervace založená ve Velínu bez platby: appka ji po 30 minutách ukáže jako zrušenou (počítá si to sama) —
+(Výdaje, skóre, zrušení a vratky v e-shopu a naplánované zprávy rozhodl majitel 2026-12-29 → `OPRAVENO_4.md`.)
+
+1. E-shop: jednou fyzicky přepočítat sklad — dřívější ruční zrušení kusy nevracela.
+2. Daňové přiznání ve Financích počítá daň fyzické osoby, firma je s. r. o. → jen upozornění.
+3. Automatická pravidla zpráv (Zprávy → Automatické) server dál nespouští.
+4. Rezervace založená ve Velínu bez platby: appka ji po 30 minutách ukáže jako zrušenou (počítá si to sama) —
    oprava patří do appky.
-7. Chybí nákupní km u KTM 1290 Super Adventure, CF MOTO 800 MT a KTM SX 50.
-8. Nastavení agentů AI Copilota a nouzové zastavení platí jen v prohlížeči toho, kdo je změnil.
-9. „Deaktivovat pobočku“ neskryje její motorky na webu.
-10. Prodloužení běžícího servisu neupozorní na blížící se rezervace.
-11. Dotazy porovnané se skutečnými sloupci databáze ukázaly, co na serveru nefunguje (neopravováno — peníze, e-maily
-    a účetnictví až po rozhodnutí majitele):
-    - `process-refund` (objednávka e-shopu placená kartou): čte `shop_orders.total_amount`, sloupec je `total` →
-      vratka vždy skončí „Order not found“. Velín ji pro kartu nikde nenabízí, vrací se ručně ve Stripe.
+5. Nákupní km u KTM 1290 Super Adventure, CF MOTO 800 MT a KTM SX 50 doplní majitel.
+6. Nastavení agentů AI Copilota a nouzové zastavení platí jen v prohlížeči toho, kdo je změnil.
+7. „Deaktivovat pobočku“ neskryje její motorky na webu.
+8. Prodloužení běžícího servisu neupozorní na blížící se rezervace.
+9. Na serveru nefunguje a bez rozhodnutí majitele se neopravuje:
     - `auto-check-service-parts`: čte `purchase_orders.order_number` → objednávky dílů se dodavatelům e-mailem
       neposílají (oprava by je začala posílat sama).
     - `receive-invoice` (doklad z mobilu): doklad se zapíše do účetních událostí, ale ne mezi přijaté faktury.
-    - `generate-tax`: daňové podklady nikdy nešly vytvořit (sloupce neexistují) → otázka 13c: zrušit bez náhrady.
     - `send-cancellation-email`: záložní pojistka proti druhému e-mailu o stornu neplatí (hlavní ano).
+    - `send-broadcast`: hlášení obsluze o dokončené / zastavené kampani se neuloží (jiné sloupce) — stav je v seznamu.

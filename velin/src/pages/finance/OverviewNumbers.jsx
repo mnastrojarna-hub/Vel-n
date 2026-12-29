@@ -62,7 +62,7 @@ export function DocTypes({ docTypes, discounts, range }) {
 }
 
 const CATEGORY = {
-  refund: 'Vrácené platby (dobropisy)', odpisy: 'Odpisy majetku', dlouhodoby_majetek: 'Nákup dlouhodobého majetku', kratkodoby_majetek: 'Nákup krátkodobého majetku',
+  refund: 'Vrácené platby (dobropisy)', odpisy: 'Odpisy majetku (do výdajů se nepočítají)', dlouhodoby_majetek: 'Nákup dlouhodobého majetku', kratkodoby_majetek: 'Nákup krátkodobého majetku',
   phm: 'PHM', servis_opravy: 'Servis a opravy', servis: 'Servis', energie: 'Energie', telekomunikace: 'Telekomunikace', marketing: 'Marketing', kancelar: 'Kancelář', mzdy: 'Mzdy',
   dane_odvody: 'Daně a odvody', ostatni_naklady: 'Ostatní náklady', material: 'Materiál', zbozi: 'Zboží', zbozi_eshop: 'Zboží (e-shop)', drobna_rezie: 'Drobná režie', sluzba: 'Služby', provoz: 'Provoz',
 }
@@ -80,7 +80,7 @@ export function ExpenseParts({ expenses, range }) {
           <span className="font-bold" style={{ color: '#1a2e22' }}>{categoryLabel(c)}</span><span className="font-extrabold whitespace-nowrap">{kc(v)}</span>
         </div>
       ))}
-      <Hint>Výdaje = účetní záznamy typu „výdaj“: schválené přijaté doklady, zaplacené závazky, nákup a odpisy majetku a ručně zapsané výdaje. Vrácené platby tu nejsou — ty už snížily tržby dobropisem. Doklad, který ještě není zapsaný v účetnictví, tu chybí. Zisk = tržby − výdaje; není to účetní ani daňový výsledek.</Hint>
+      <Hint>Výdaje = účetní záznamy typu „výdaj“: schválené přijaté doklady, zaplacené závazky, nákup majetku a ručně zapsané výdaje. Vrácené platby tu nejsou — ty už snížily tržby dobropisem. Odpisy majetku se nepočítají, vede je účetní. Doklad, který ještě není zapsaný v účetnictví, tu chybí. Zisk = tržby − výdaje; není to účetní ani daňový výsledek.</Hint>
     </Card>
   )
 }

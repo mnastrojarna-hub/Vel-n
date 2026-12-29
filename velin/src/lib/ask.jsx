@@ -18,9 +18,9 @@ const lines = (message) => String(message ?? '').split('\n').filter(Boolean)
   .map((t, i) => <span key={i} style={{ display: 'block', marginTop: i ? 8 : 0 }}>{t}</span>)
 
 /** Potvrzení → true / false. `confirmLabel` = text tlačítka („Spustit kampaň“ místo „Potvrdit“). */
-export function ask(message, { title = 'Potvrzení', danger = false, confirmLabel } = {}) {
+export function ask(message, { title = 'Potvrzení', danger = false, confirmLabel, cancelLabel } = {}) {
   return mount(done => (
-    <ConfirmDialog open title={title} danger={danger} confirmLabel={confirmLabel} message={lines(message)}
+    <ConfirmDialog open title={title} danger={danger} confirmLabel={confirmLabel} cancelLabel={cancelLabel} message={lines(message)}
       onConfirm={() => done(true)} onCancel={() => done(false)} />
   ))
 }

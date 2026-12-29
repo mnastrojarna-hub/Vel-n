@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
-import { ask } from '../../lib/ask'
+import { ask, tell } from '../../lib/ask'
 import { staffErr } from '../../lib/staffError'
 import { czk, dateTimeText } from '../../lib/format'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
@@ -9,11 +9,12 @@ import Modal from '../../components/ui/Modal'
 import { Loading, LoadError } from '../../components/ui/States'
 import { Notice } from '../logistika/ui'
 import { Heading, PaymentPill, STATUS_LABELS, StatusPill } from './ShopOrderParts'
-import { changeOrderPayment, changeOrderStatus } from './shopOrderStatus'
+import { cancelOrders, changeOrderPayment, changeOrderStatus, restockText } from './shopOrderStatus'
 import ShopOrderBilling from './ShopOrderBilling'
 import ShopOrderDocs from './ShopOrderDocs'
 import ShopOrderTotalsMobile from './ShopOrderTotalsMobile'
 import ShopCryptoRefund from './ShopCryptoRefund'
+import ShopCardRefund from './ShopCardRefund'
 
 const NEXT_STATUS = { new: 'confirmed', confirmed: 'processing', processing: 'shipped', shipped: 'delivered' }
 const STAMPS = [['created_at', 'Vytvořeno'], ['confirmed_at', 'Potvrzeno'], ['shipped_at', 'Odesláno'], ['delivered_at', 'Doručeno']]
@@ -49,17 +50,23 @@ export default function ShopOrderDetail({ order, onClose, onUpdated }) {
     try { await fn(); onUpdated() } catch (e) { setMsg({ err: true, t: staffErr(e, 'Změnu se nepodařilo uložit.') }) }
     setUpdating(false)
   }
-  const setStatus = async (status) => {
-    if (status === 'cancelled' && !(await ask(`Zrušit objednávku ${order.order_number}?${order.payment_status === 'paid' ? '\nObjednávka je zaplacená — peníze se zrušením samy nevrátí.' : ''}`, { title: 'Zrušit objednávku', danger: true, confirmLabel: 'Ano, zrušit' }))) return
-    run(() => changeOrderStatus(ord, status))
+  const setStatus = (status) => run(() => changeOrderStatus(ord, status))
+  const cancel = async () => {
+    const notes = [paid && 'Objednávka je zaplacená — peníze se zrušením samy nevrátí. Vraťte je zvlášť.',
+      vouchers.some(v => v.status === 'active') && 'Poukaz z objednávky zůstane platný — zrušte ho v sekci Slevy a poukazy.'].filter(Boolean)
+    if (!(await ask([`Zrušit objednávku ${order.order_number}?`, ...notes].join('\n'), { title: 'Zrušit objednávku', danger: true, confirmLabel: 'Ano, zrušit', cancelLabel: 'Zpět' }))) return
+    const restockShipped = order.status === 'shipped' && await ask('Objednávka už byla odeslaná. Je zboží zpátky u vás?',
+      { title: 'Zboží na sklad', confirmLabel: 'Ano, vrátit na sklad', cancelLabel: 'Ne, nevracet' })
+    run(async () => { await tell(`Objednávka ${order.order_number} je zrušená. ${restockText(await cancelOrders([order.id], { restockShipped }))}`) })
   }
   const setPaid = async () => {
     if (await ask(`Potvrdit, že objednávka ${order.order_number} (${czk(order.total)}) je zaplacená?`, { title: 'Zaplaceno', confirmLabel: 'Ano, je zaplaceno' })) run(() => changeOrderPayment(order, 'paid'))
   }
 
   const items = data?.items || [], vouchers = data?.vouchers || []
+  const returned = (data?.invoices || []).filter(i => i.type === 'credit_note' && i.status !== 'cancelled').reduce((s, i) => s + Math.abs(Number(i.total) || 0), 0)
   const next = NEXT_STATUS[order.status]
-  const paid = order.payment_status === 'paid'
+  const paid = ord.payment_status === 'paid'
   const tag = (text, bg, color) => <span className="inline-block rounded-btn text-xs font-bold" style={{ padding: '3px 8px', background: bg, color }}>{text}</span>
 
   return (
@@ -78,7 +85,7 @@ export default function ShopOrderDetail({ order, onClose, onUpdated }) {
         <div>
           <Heading>Stav</Heading>
           <div className="flex items-center gap-2 flex-wrap">
-            <StatusPill status={order.status} /><PaymentPill status={order.payment_status} />
+            <StatusPill status={order.status} /><PaymentPill status={ord.payment_status} />
             {paid && vouchers.length > 0 && order.status === 'delivered' && tag('Vyřízeno automaticky', '#dbeafe', '#2563eb')}
             {paid && vouchers.length > 0 && order.status === 'confirmed' && tag('Poukaz odeslán — čeká na fyzické odeslání', '#fef3c7', '#b45309')}
           </div>
@@ -122,9 +129,11 @@ export default function ShopOrderDetail({ order, onClose, onUpdated }) {
 
       {order.notes && <div className="mt-3 p-3 rounded-[14px] text-sm" style={{ background: '#f1faf7', color: '#1a2e22', overflowWrap: 'anywhere' }}><strong>Poznámky:</strong> {order.notes}</div>}
       <ShopCryptoRefund order={order} />
+      {data && <ShopCardRefund order={ord} returned={returned} activeVouchers={vouchers.some(v => v.status === 'active')}
+        onDone={patch => { if (patch) setOrd(o => ({ ...o, ...patch })); reloadInvoices() }} />}
       <div className="flex justify-end gap-2 mt-5 flex-wrap">
         {order.payment_status === 'pending' && <Button onClick={setPaid} disabled={updating}>Zaplaceno</Button>}
-        {!['cancelled', 'delivered', 'refunded'].includes(order.status) && <Button onClick={() => setStatus('cancelled')} disabled={updating || !data} style={{ color: '#dc2626' }}>Zrušit objednávku</Button>}
+        {!['cancelled', 'delivered', 'refunded'].includes(order.status) && <Button onClick={cancel} disabled={updating || !data} style={{ color: '#dc2626' }}>Zrušit objednávku</Button>}
         {order.status === 'confirmed' && vouchers.length > 0
           ? <Button green onClick={() => setStatus('shipped')} disabled={updating || !data}>Odeslat fyzické zboží</Button>
           : next && <Button green onClick={() => setStatus(next)} disabled={updating || !data}>{STATUS_LABELS[next]}</Button>}

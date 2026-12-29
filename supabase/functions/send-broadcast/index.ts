@@ -17,6 +17,9 @@ const CORS = {
 
 const RATE_LIMIT_MS = 100 // 10 msgs/sec max
 const FAILURE_THRESHOLD = 0.2 // stop if > 20% fail
+// Naplánovaná kampaň (`scheduled: true` posílá JEN server — SQL broadcast_tick, hlavní vypínač app_settings.broadcast_schedule):
+// jeden běh trvá nejvýš RUN_BUDGET_MS, zbytek příjemců pošle další tik. Komu už zpráva odešla, pozná z message_log.
+const RUN_BUDGET_MS = 100_000
 
 /** Replace {{var}} placeholders in template */
 function renderTemplate(template: string, vars: Record<string, string>): string {
@@ -121,7 +124,8 @@ serve(async (req) => {
   await loadCompany(supabase) // patička mailu = aktuální provozovatel (nikdy nevyhodí)
 
   try {
-    const { campaign_id } = await req.json()
+    const { campaign_id, scheduled } = await req.json()
+    const byServer = scheduled === true && !auth.userId
     if (!campaign_id) {
       return new Response(JSON.stringify({ error: 'Missing campaign_id' }), {
         status: 400,
@@ -144,11 +148,19 @@ serve(async (req) => {
       })
     }
 
-    // 2. Mark as sending
-    await supabase
+    // 2. Mark as sending — jen kdo stav opravdu přepnul, ten posílá (dvě souběžná spuštění = jedno odeslání)
+    const { data: claimed, error: claimErr } = await supabase
       .from('broadcast_campaigns')
       .update({ status: 'sending' })
       .eq('id', campaign_id)
+      .in('status', byServer ? ['scheduled'] : ['draft', 'scheduled'])
+      .select('id')
+    if (claimErr) throw claimErr
+    if (!claimed?.length) {
+      return new Response(JSON.stringify({ error: 'Campaign is already being sent' }), {
+        status: 409, headers: { ...CORS, 'Content-Type': 'application/json' },
+      })
+    }
 
     const channel = campaign.channel as string
     const segment = campaign.segment as string
@@ -196,6 +208,25 @@ serve(async (req) => {
     }
     const totalCount = allRecipients.length
 
+    // Pokračování naplánované kampaně: koho už předchozí běh obsloužil, toho vynechat; součty navazují
+    let sentCount = 0
+    let failedCount = 0
+    if (byServer) {
+      const done = await fetchAll((from, to) => supabase.from('message_log').select('customer_id, status')
+        .eq('metadata->>campaign_id', campaign_id).order('id').range(from, to))
+      // evidence neodpovídá počítadlu → nevíme, kdo už zprávu má: raději zastavit, než někomu poslat dvakrát
+      if (done.length < (campaign.sent_count || 0) + (campaign.failed_count || 0)) {
+        await supabase.from('broadcast_campaigns').update({ status: 'cancelled', completed_at: new Date().toISOString() }).eq('id', campaign_id)
+        return new Response(JSON.stringify({ success: false, error: 'Send log is incomplete — campaign stopped' }), { headers: { ...CORS, 'Content-Type': 'application/json' } })
+      }
+      const ids = new Set(done.map((m) => m.customer_id).filter(Boolean))
+      allRecipients = allRecipients.filter((r) => !ids.has(r.id))
+      failedCount = done.filter((m) => m.status === 'failed').length
+      sentCount = done.length - failedCount
+    }
+    const runStart = Date.now()
+    let cancelled = false
+
     // Update total_recipients
     await supabase
       .from('broadcast_campaigns')
@@ -215,10 +246,15 @@ serve(async (req) => {
     }
 
     // 4. Send to each recipient
-    let sentCount = 0
-    let failedCount = 0
-
     for (const recipient of allRecipients) {
+      if (byServer && Date.now() - runStart > RUN_BUDGET_MS) {
+        // zpět do fronty — zbytek pošle další tik; zrušenou kampaň neoživit
+        await supabase.from('broadcast_campaigns').update({ status: 'scheduled', sent_count: sentCount, failed_count: failedCount })
+          .eq('id', campaign_id).eq('status', 'sending')
+        return new Response(JSON.stringify({ success: true, partial: true, sent: sentCount, failed: failedCount, total: totalCount }), {
+          headers: { ...CORS, 'Content-Type': 'application/json' },
+        })
+      }
       // Check if campaign was cancelled mid-send
       if ((sentCount + failedCount) % 50 === 0 && (sentCount + failedCount) > 0) {
         const { data: check } = await supabase
@@ -228,6 +264,7 @@ serve(async (req) => {
           .single()
         if (check?.status === 'cancelled') {
           console.log(`Campaign ${campaign_id} cancelled mid-send`)
+          cancelled = true
           break
         }
       }
@@ -339,7 +376,7 @@ serve(async (req) => {
 
     // 5. Mark as completed
     await supabase.from('broadcast_campaigns').update({
-      status: 'completed',
+      status: cancelled ? 'cancelled' : 'completed', // dřív se zastavená kampaň přepsala na „Dokončeno“
       completed_at: new Date().toISOString(),
       sent_count: sentCount,
       failed_count: failedCount,
