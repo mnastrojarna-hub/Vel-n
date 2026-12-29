@@ -77,12 +77,18 @@ export default function CustomerDetail() {
     setError(null)
     const updateData = profileChanges(customer, original)
     if (Object.keys(updateData).length === 0) { setSaving(false); return }
+    if (updateData.reliability_score) {
+      // skóre a hodnocení mohla mezitím uložit záložka Skóre — z profilu se mění jen poznámka
+      const { data: fresh, error: fErr } = await supabase.from('profiles').select('reliability_score').eq('id', id).single()
+      if (fErr) { setError(fErr.message); setSaving(false); return }
+      updateData.reliability_score = { ...(fresh?.reliability_score || {}), notes: updateData.reliability_score.notes }
+    }
     const result = await debugAction('customer.save', 'CustomerDetail', () =>
       supabase.from('profiles').update(updateData).eq('id', id)
     , updateData)
     if (result?.error) setError(result.error.message)
     else {
-      setOriginal(o => ({ ...o, ...updateData }))
+      applySaved(updateData)
       await logAudit('customer_updated', { customer_id: id, fields: Object.keys(updateData) })
     }
     setSaving(false)

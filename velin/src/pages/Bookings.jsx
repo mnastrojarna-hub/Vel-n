@@ -23,7 +23,7 @@ import { CheckboxFilterGroup, FilterSelect } from './booking/BookingsFilters'
 import { CANCEL_REASONS, PAYMENT_STATUS_FILTER_OPTIONS } from './booking/bookingConstants'
 import { cancelBookingFromVelin, paidForRefund } from './booking/bookingMessageHelpers'
 import BookingsToolbarPhone from './booking/BookingsToolbarPhone'
-import { autoCancelStale, autoActivateReserved, autoFixPendingPaid, autoGenerateKF } from './booking/bookingsAutoFix'
+import { autoFixPendingPaid, autoGenerateKF } from './booking/bookingsAutoFix'
 import { branchOrFilter } from '../lib/bookingBranch'
 import { applyKindFilter } from '../lib/bookingKind'
 // Výpůjčky z předplatného: štítek + filtr „Jen předplatné“ (bez SQL nic)
@@ -106,8 +106,6 @@ export default function Bookings() {
   }, [])
 
   useEffect(() => {
-    autoCancelStale()
-    autoActivateReserved()
     autoFixPendingPaid()
     autoGenerateKF()
   }, [])

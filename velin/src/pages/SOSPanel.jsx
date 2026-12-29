@@ -54,7 +54,10 @@ export default function SOSPanel() {
   async function autoAcknowledge(incidentId, type) {
     try {
       const { data: { user } } = await supabase.auth.getUser()
-      await supabase.from('sos_incidents').update({ status: 'acknowledged' }).eq('id', incidentId)
+      // jen dokud je hlášení nové — nepřepsat, co mezitím udělal kolega, a v časové ose jen jeden záznam
+      const { data: changed } = await supabase.from('sos_incidents').update({ status: 'acknowledged' })
+        .eq('id', incidentId).eq('status', 'reported').select('id')
+      if (!changed?.length) return
       await supabase.from('sos_timeline').insert({
         incident_id: incidentId,
         action: `Automaticky potvrzeno (lehký incident: ${TYPE_LABELS[type] || type})`,

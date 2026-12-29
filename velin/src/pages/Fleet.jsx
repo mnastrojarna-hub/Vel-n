@@ -165,9 +165,7 @@ export default function Fleet() {
     setLoading(true)
     setError(null)
     try {
-      // Stav motorek dle termínu servisu řeší DB (sync_moto_service_status):
-      // servis, který začíná dnes → maintenance; jen budoucí servis → active.
-      try { await supabase.rpc('sync_moto_service_status') } catch {}
+      // Stav motorek dle termínu servisu drží server (sync_moto_service_status: trigger na servisu + každých 10 minut).
       const result = await debugAction('fleet.load', 'Fleet', () => {
         let query = supabase.from('motorcycles').select('*, branches(name), image_url, images', { count: 'exact' })
         if (filters.statuses?.length > 0) query = query.in('status', filters.statuses)

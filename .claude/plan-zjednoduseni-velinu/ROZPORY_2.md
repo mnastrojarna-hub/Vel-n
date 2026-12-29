@@ -47,6 +47,8 @@ závažnost **A** rozhodnutí / peníze, **B** mate, **C** kosmetika; cesty pod 
 
 ## 11. Stránky, které při pouhém otevření samy mění data ✔
 
+**Stav 2026-12-29:** první polovina opravena, zbytek čeká na SQL — `OPRAVENO_2.md` §5.
+
 Tohle není rozpor dvou čísel, ale důvod, proč se čísla mění „sama“ — a hlavní důvod, proč běžící Velín
 neprocházím bez pojistky, která zápisy zastaví.
 

@@ -197,6 +197,8 @@ export default function CustomerScoreWidget({ userId }) {
         supabase.from('booking_complaints').select('id, status').eq('customer_id', userId),
         supabase.from('profiles').select('reliability_score').eq('id', userId).single(),
       ])
+      // Bez úplných dat se nic nepočítá ani neukládá — výpadek jednoho dotazu by jinak přepsal poznámku a hodnocení v profilu
+      if ([bRes, sRes, rRes, cRes, pRes].some(r => r.error)) { setRaw(null); setLoading(false); return }
       rsRef.current = pRes.data?.reliability_score || {}
       setAdminRating(Math.max(-10, Math.min(10, Number(rsRef.current.admin_rating) || 0)))
       setRaw({ bookings: bRes.data || [], sos: sRes.data || [], reviews: rRes.data || [], complaints: cRes.data || [] })
@@ -213,14 +215,15 @@ export default function CustomerScoreWidget({ userId }) {
   // Persist score (+ admin rating) do profilu pro list views; zachová notes a další pole
   useEffect(() => {
     if (!score || !userId || !loadedRef.current) return
-    rsRef.current = {
-      ...rsRef.current,
-      total: score.total,
-      rank: score.rank.rank,
-      admin_rating: adminRating,
-      computed_at: new Date().toISOString(),
-    }
-    supabase.from('profiles').update({ reliability_score: rsRef.current }).eq('id', userId).then(() => {})
+    const cur = rsRef.current
+    if (cur.total === score.total && cur.rank === score.rank.rank && Number(cur.admin_rating || 0) === adminRating) return
+    const next = { total: score.total, rank: score.rank.rank, admin_rating: adminRating, computed_at: new Date().toISOString() }
+    rsRef.current = { ...cur, ...next }
+    ;(async () => {
+      // poznámku k zákazníkovi mohl mezitím změnit profil → doplnit do čerstvé hodnoty
+      const { data, error } = await supabase.from('profiles').select('reliability_score').eq('id', userId).single()
+      if (!error) await supabase.from('profiles').update({ reliability_score: { ...(data?.reliability_score || {}), ...next } }).eq('id', userId)
+    })()
   }, [score, adminRating, userId])
 
   async function changeRating(v) {

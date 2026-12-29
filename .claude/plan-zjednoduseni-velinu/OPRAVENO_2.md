@@ -50,3 +50,35 @@ nahrazuje ho naplánovaný servisní záznam na konkrétní den.
 Sestavení, strojová kontrola (0 nálezů) a zkouška v prohlížeči na 27 skutečných motorkách s vymyšlenou
 servisní historií, jednou nad dnešní a jednou nad novou databází: 11 kroků, 0 chyb, počítač i telefon.
 Převod plánů zkoušen na místní kopii databáze, dvakrát po sobě. Živý Velín jsem neviděl.
+
+## 5. Zápisy při pouhém otevření obrazovky (první polovina — bez změny databáze)
+
+Zrušeno, protože to už dělá server: rušení nezaplacených a „aktivace“ rezervací (Rezervace), přepočet stavu
+servisu (Flotila), vypínání vyčerpaných kódů (Slevové kódy), zneplatnění poukazů (Dárkové poukazy).
+
+Opraveno:
+
+- **Finance → Závazky mohlo smazat platné závazky.** Stránka při otevření mazala závazky, ke kterým se jí
+  nepodařilo načíst doklad — stačil výpadek spojení. Mazání je pryč (závazek smazaného dokladu maže databáze
+  sama), zapisuje se jen skutečný rozdíl proti dokladu.
+- **Zaplacená rezervace zaseklá v „čeká na platbu“** se přepínala rovnou na aktivní s časem převzetí = teď,
+  i když zákazník ještě nepřišel. Nově jen na rezervovanou; smlouva se nevytváří dvakrát.
+- **Konečné faktury**: Velín je vystavoval i náhradní motorce po SOS, výpůjčce z předplatného za 0 Kč a ještě
+  nevrácené motorce. Nově stejná pravidla jako server.
+- **Skóre zákazníka**: ukládá se jen při změně; výpadek už nepřepíše poznámku a hodnocení v profilu a poznámka
+  se skóre se navzájem nepřepisují.
+- **SOS**: automatické potvrzení lehkého hlášení nepřepíše, co mezitím udělal kolega. Návod k motorce se
+  zapisuje jen po nahrání.
+
+Čeká na SQL (návrh c–e, zkoušený na místní databázi): návrat motorky po „nedostupná do“, zaseklé zaplacené
+rezervace, chybějící konečné faktury, prošlé slevové kódy, závazky po splatnosti a jejich srovnání s dokladem,
+objednávka z „Chybí kus“, **časová osa SOS** (sloupec `sos_timeline.performed_by` čeká číslo účtu, Velín posílá
+e-mail → neuložil se žádný krok obsluhy ani poznámka). Po nasazení SQL se zbylé zápisy z prohlížeče odstraní.
+
+Ověřeno: 33 obrazovek otevřeno naslepo nad podvrženým systémem s výpisem každého zápisu, i při výpadku.
+
+## 6. Nalezeno, zatím beze změny
+
+- **Rozesílky „VIP zákazníci“** nikdy nikoho nenajdou (hledají údaj `score`, uložený se jmenuje `total`). Skóre se
+  navíc počítá jen zákazníkům, kterým někdo otevřel záložku Skóre → nejdřív počítat na serveru, pak opravit filtr.
+- **Blokace motorky do budoucna** (hromadná akce ve Flotile) uloží jen důvod a datum, motorka jde dál půjčit.

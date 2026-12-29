@@ -97,15 +97,15 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
     set('purchase_mileage', purchase_mileage)
     onMotoReload && onMotoReload()
   }
-  async function loadManual() {
+  // Adresu návodu do karty motorky (čte ji appka) zapisuje jen po nahrání, nebo když v kartě chybí / nesedí.
+  async function loadManual(uploaded = false) {
     try {
       const { data } = await supabase.storage.from('media').list(`motos/${moto.id}/manual`)
       const file = data?.find(f => f.name !== '.emptyFolderPlaceholder')
       if (file) {
         const url = supabase.storage.from('media').getPublicUrl(`motos/${moto.id}/manual/${file.name}`).data.publicUrl
         setManualUrl(url)
-        // Sync manual_url to DB for app access
-        await supabase.from('motorcycles').update({ manual_url: url }).eq('id', moto.id)
+        if (uploaded || moto.manual_url !== url) await supabase.from('motorcycles').update({ manual_url: url }).eq('id', moto.id)
       }
     } catch {}
   }
@@ -117,7 +117,7 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
     const { data: old } = await supabase.storage.from('media').list(`motos/${moto.id}/manual`)
     if (old?.length) await supabase.storage.from('media').remove(old.map(f => `motos/${moto.id}/manual/${f.name}`))
     await supabase.storage.from('media').upload(`motos/${moto.id}/manual/${file.name}`, file)
-    await loadManual()
+    await loadManual(true)
     setUploadingManual(false)
   }
 
