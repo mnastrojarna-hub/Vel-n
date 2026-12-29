@@ -1,6 +1,6 @@
 import { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
 
-// E-shop tabulky s <Table stack> (Objednávky, Nákupy, Dodavatelé) — zaškrtávátka pro dotyk.
+// Tabulky s <Table stack> (E-shop, Sklad a výbava) — zaškrtávátka pro dotyk.
 // PC (≥ 1024 px): label je obyčejný inline obal kolem checkboxu → vzhled beze změny.
 // Tablet: klepací plocha 36 px, telefon (karty): 40 px — klepnutí vedle checkboxu tak
 // neotevře omylem detail řádku. Řádkovou buňku vždy vykreslit jako <TD label=""> (bez popisku).

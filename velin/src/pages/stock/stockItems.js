@@ -16,11 +16,11 @@ export const isLow = (i) => (i.min_stock || 0) > 0 && (i.stock || 0) <= i.min_st
 export const PER_PAGE = 25
 
 // čárka, závorky a % mají ve filtru databáze vlastní význam — v hledaném textu by dotaz rozbily
-const clean = (s) => String(s || '').replace(/[,()%\\"]/g, ' ').trim()
+export const cleanSearch = (s) => String(s || '').replace(/[,()%\\"]/g, ' ').trim()
 
 function listQuery(filters, options) {
   let q = supabase.from('inventory').select('*, suppliers(name)', options)
-  const s = clean(filters.search)
+  const s = cleanSearch(filters.search)
   if (s) q = q.or(`name.ilike.%${s}%,sku.ilike.%${s}%`)
   if (filters.category) q = q.eq('category', filters.category)
   return q.order('name').order('id')

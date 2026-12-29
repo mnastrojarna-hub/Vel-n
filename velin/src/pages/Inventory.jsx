@@ -14,6 +14,7 @@ import { staffErr } from '../lib/staffError'
 import { plural } from '../lib/format'
 import { CATEGORIES, PER_PAGE, categoryLabel, countLow, isLow, loadStock } from './stock/stockItems'
 import { CheckboxFilterGroup, ResetFilters } from './stock/FilterParts'
+import { useSelection } from './stock/useSelection'
 import StockInventoryCards from './stock/StockInventoryCards'
 import StockTable from './stock/StockTable'
 import AddItemModal from './stock/AddItemModal'
@@ -38,7 +39,7 @@ export default function Inventory() {
     try { return { ...NO_FILTERS, ...JSON.parse(localStorage.getItem(LS_KEY) || '{}') } } catch { return NO_FILTERS }
   })
   const [showAdd, setShowAdd] = useState(false)
-  const [selected, setSelected] = useState(() => new Map()) // id → položka; výběr drží i přes strany
+  const sel = useSelection(items)
   const [issueItem, setIssueItem] = useState(null)
   const turn = useRef(0)
 
@@ -60,20 +61,15 @@ export default function Inventory() {
   const change = (patch) => { setPage(1); setFilters(f => ({ ...f, ...patch })) }
   const totalPages = Math.ceil(total / PER_PAGE)
   const filtered = !!(filters.search || filters.category || filters.stocks?.length)
-  const selectedIds = new Set(selected.keys())
-  const setSelectedIds = (ids) => setSelected(prev => {
-    const known = new Map([...prev, ...items.map(i => [i.id, i])])
-    return new Map([...ids].map(id => [id, known.get(id)]))
-  })
-  const list = { items, selectedIds, setSelectedIds, onOpen: item => navigate(`/sklady/${item.id}`), onIssue: setIssueItem }
+  const list = { items, selectedIds: sel.selectedIds, setSelectedIds: sel.setSelectedIds, onOpen: item => navigate(`/sklady/${item.id}`), onIssue: setIssueItem }
 
   async function removeSelected() {
-    const ids = [...selected.keys()]
-    const names = [...selected.values()].slice(0, 5).map(i => `${i?.name || '?'} (${i?.stock ?? 0} ks)`).join(', ')
+    const { ids } = sel
+    const names = sel.picked.slice(0, 5).map(i => `${i.name || '?'} (${i.stock ?? 0} ks)`).join(', ')
     if (!(await ask(`Trvale smazat ${plural(ids.length, 'položku', 'položky', 'položek')} skladu?\n${names}${ids.length > 5 ? ' …' : ''}\nTato akce je nevratná.`, { title: 'Smazat položky', danger: true, confirmLabel: 'Smazat' }))) return
     const r = await bulkDelete('inventory', ids, 'inventory_bulk_deleted')
     if (r.error) await tell(staffErr(r.error, 'Položky se nepodařilo smazat.'), { danger: true })
-    else setSelected(new Map())
+    else sel.clear()
     load()
   }
 
@@ -82,7 +78,7 @@ export default function Inventory() {
     { key: 'category', label: 'Kategorie', format: v => categoryLabel(v) }, { key: 'stock', label: 'Na skladě' },
     { key: 'min_stock', label: 'Minimum' }, { key: 'unit_price', label: 'Cena/ks' },
     { key: 'suppliers', label: 'Dodavatel', format: (_, r) => r.suppliers?.name || '' },
-  ], [...selected.values()].filter(Boolean))
+  ], sel.picked)
 
   return (
     <div>
@@ -114,7 +110,7 @@ export default function Inventory() {
 
       {error ? <LoadError error={error} what="sklad" onRetry={load} /> : loading ? <Loading /> : (
         <>
-          <BulkActionsBar count={selected.size} onClear={() => setSelected(new Map())} actions={[
+          <BulkActionsBar count={sel.ids.length} onClear={sel.clear} actions={[
             { label: 'Export CSV', icon: '⬇', onClick: exportSelected },
             { label: 'Smazat', icon: '🗑', danger: true, onClick: removeSelected },
           ]} />
