@@ -13,6 +13,7 @@ export const GENERAL = {
   booking_not_found: 'Rezervace se nenašla — obnovte stránku.', user_not_found: 'Zákazník se nenašel — obnovte stránku.',
   moto_not_found: 'Motorka se nenašla — obnovte stránku.', branch_not_found: 'Pobočka se nenašla — obnovte stránku.',
   ride_not_found: 'Jízda se nenašla — mezitím byla nejspíš uzavřena nebo smazána.', already_finished: 'Jízda je už uzavřená.',
+  bad_status: 'Dokončenou ani zrušenou výpůjčku nelze upravit.', bad_customer: 'Neplatný zákazník.',
   not_cancellable: 'Rezervaci v tomto stavu nejde stornovat.', already_cancelled: 'Rezervace je už stornovaná.',
   email_exists: 'Zákazník s tímto e-mailem už existuje.', email_required: 'Vyplňte e-mail.', invalid_email: 'E-mail nemá platný tvar.',
   no_inventory_item: 'Položka není v centrálním skladu — nejdřív ji založte ve Skladu.', no_supplier: 'U skladové položky chybí dodavatel — doplňte ho ve Skladu.',

@@ -41,12 +41,6 @@ export async function askRideEnd(ride, state) {
   return !q || ask(q, { title: 'Ukončit záznam jízdy?', danger: state === 'awaiting' || rideUnder1Km(ride), confirmLabel: 'Ukončit záznam' })
 }
 
-/** Stejná otázka v okně prohlížeče — už jen pro BookingLiveMap (volá ji synchronně); nové volání = askRideEnd. */
-export function confirmRideEnd(ride, state) {
-  const q = endQuestion(ride, state)
-  return !q || window.confirm(q)
-}
-
 /** Box „Čeká na data z telefonu" (detail jízdy i Mapa a poloha). */
 export function RideAwaitBox({ ride, booking = null, closing, onEnd }) {
   const aw = rideAwait(ride, booking)

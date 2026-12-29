@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import TrasyJizdaMapa from '../TrasyJizdaMapa'
 import { trackQuality, fmtGap } from '../../lib/rideTrack'
 import { rideRecState, rideCoreStats, rideAutoCloseHint, rentalHoldsRide, fmtSince } from '../../lib/rideStats'
-import { RideStatTiles, RideAwaitBox, confirmRideEnd } from '../TrasyJizdaStav'
+import { RideStatTiles, RideAwaitBox, askRideEnd } from '../TrasyJizdaStav'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import { staffErr } from '../../lib/staffError'
 import { tell } from '../../lib/ask'
@@ -26,7 +26,7 @@ import { STATUS_LABELS } from './bookingConstants'
 // dokud rezervace běží, stojící motorka nikdy „nevisí" (ani po týdnu).
 // Vrácená výpůjčka s jízdou pod 1 km „čeká na data z telefonu" (server ji
 // drží 7 dní po vrácení kvůli bodům z telefonu bez internetu) — ukončení by
-// ji smazalo, proto ne „visí" a „Ukončit" jen po varování (`confirmRideEnd`).
+// ji smazalo, proto ne „visí" a „Ukončit" jen po varování (`askRideEnd`).
 //
 // user_rides NENÍ v supabase_realtime publikaci (a tahat celý `track`
 // realtimem by ani nedávalo smysl), takže se dotazujeme pollingem.
@@ -272,7 +272,7 @@ export default function BookingLiveMap({ bookingId, booking }) {
               žádný GPS bod. Dokud visí, nemůže zákazníkovi vzniknout další
               jízda. (Server ho uklidí sám {rideAutoCloseHint(ride, rental, bk)} — tímhle to jde hned.)
             </p>
-            <button onClick={() => { if (confirmRideEnd(ride, 'stuck')) closeStuck() }} disabled={closing}
+            <button onClick={async () => { if (await askRideEnd(ride, 'stuck')) closeStuck() }} disabled={closing}
               className="rounded-btn text-xs font-extrabold cursor-pointer max-lg:min-h-[40px]"
               style={{
                 padding: '6px 12px', border: 'none', background: '#dc2626',

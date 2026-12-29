@@ -1,13 +1,17 @@
+import { useRef } from 'react'
 import Button from './Button'
 
 export default function ConfirmDialog({ open, title, message, onConfirm, onCancel, danger = false, confirmLabel = 'Potvrdit', hideCancel = false }) {
+  const openedAt = useRef(0)   // druhý klik dvojkliku dopadne na pozadí — první chvíli okno nezavírá
+  if (open && !openedAt.current) openedAt.current = Date.now()
+  if (!open) openedAt.current = 0
   if (!open) return null
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center"
       style={{ background: 'rgba(15,26,20,.45)' }}
-      onClick={onCancel}
+      onClick={() => { if (Date.now() - openedAt.current > 400) onCancel?.() }}
     >
       <div
         role="dialog" aria-modal="true"
