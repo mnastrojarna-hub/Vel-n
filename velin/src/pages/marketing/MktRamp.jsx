@@ -1,7 +1,7 @@
 import { L, Muted, Toggle, inputCls, inputStyle, czk, isoDay } from './mktUi'
 
 // Postupný náběh rozpočtu (mkt_settings.ads.ramp): kampaň založená z Velínu začne na části plánovaného
-// denního rozpočtu a roste podle kalendáře. Stejně počítá pracovník (marketing-worker/src/ads/ramp.js).
+// denního rozpočtu a roste podle kalendáře. Stejně počítá marketing-worker/src/ads/ramp.js.
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const skips = (ads) => (Array.isArray(ads?.ramp?.skip) ? ads.ramp.skip : [])
 export const rampSteps = (ads) => (Array.isArray(ads?.ramp?.steps) ? ads.ramp.steps : []).map(s => ({ from: String(s?.from || ''), pct: Math.round(Number(s?.pct)) }))
@@ -46,7 +46,7 @@ export function RampFields({ rows, setRows, on, setOn, ro }) {
   const edit = (i, k, v) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
   return (
     <div className="sm:col-span-2">
-      <L>Postupný náběh rozpočtu — kolik procent plánovaného denního rozpočtu platí od kterého dne</L>
+      <L>Kolik procent plánovaného denního rozpočtu platí od kterého dne</L>
       <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1.5">
         {rows.map((r, i) => <label key={i} className="flex items-center gap-1 text-sm">od
           <input type="date" className={inputCls} style={{ ...inputStyle, width: 160 }} value={r.from} onChange={e => edit(i, 'from', e.target.value)} />

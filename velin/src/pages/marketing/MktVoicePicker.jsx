@@ -4,7 +4,7 @@ import { enqueue, kickWorker, listJobs, fileUrl } from './mktApi'
 import { inputCls, inputStyle, errText } from './mktUi'
 
 // Výběr hlasu z knihovny ElevenLabs: jazyk → muž / žena → hlas. Ukázka u hlasu je hotová nahrávka ElevenLabs
-// (nic nestojí). Seznam načítá pracovník (úloha „voice“ { catalog: true }) do úložiště voices/katalog-<jazyk>.json.
+// (nic nestojí). Seznam načítá zpracování na pozadí (úloha „voice“ { catalog: true }) do úložiště voices/katalog-<jazyk>.json.
 const LANGS = [['cs', 'Čeština'], ['sk', 'Slovenština'], ['en', 'Angličtina'], ['ur', 'Urdština'], ['hi', 'Hindština']]
 const GENDERS = [['male', 'Muž'], ['female', 'Žena']]
 const AGE = { young: 'mladý hlas', 'middle aged': 'střední věk', old: 'starší hlas' }
@@ -17,7 +17,7 @@ export default function MktVoicePicker({ current, busy, onPick }) {
   const [gender, setGender] = useState('male')
   const [cat, setCat] = useState({})        // jazyk → seznam, nebo 'missing' (ještě nenačteno z ElevenLabs)
   const [shown, setShown] = useState(PAGE)
-  const [wait, setWait] = useState(false)   // běží načítání seznamu u pracovníka
+  const [wait, setWait] = useState(false)   // běží načítání seznamu na pozadí
   const [err, setErr] = useState(null)
   const timer = useRef(null)
 
@@ -36,7 +36,9 @@ export default function MktVoicePicker({ current, busy, onPick }) {
     setErr(null)
     const r = await enqueue('voice', { catalog: true })
     if (!r.ok) { setErr(errText(r)); return }
-    kickWorker(); setWait(true)
+    kickWorker()
+    if (r.data?.already) { setErr('Seznam se teď nezačal načítat, protože ještě běží jiná úloha s hlasy. Zkuste to za chvíli znovu.'); return }
+    setWait(true)
     const id = r.data?.job_id
     let n = 0
     clearInterval(timer.current)

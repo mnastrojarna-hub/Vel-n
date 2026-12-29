@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import Button from '../../components/ui/Button'
-import { saveAsset, uploadAssetImage, enqueue, kickWorker, fileUrl } from './mktApi'
+import { saveAsset, uploadAssetImage, fileUrl } from './mktApi'
 import { L, Notice, inputCls, inputStyle, errText } from './mktUi'
+import { queueJob } from './mktActions'
 import MktVoicePicker from './MktVoicePicker'
 import { ask } from '../../lib/ask'
 
 // Karta postavy / rekvizity / místa: obrázky (první = hlavní vzor pro video), popis podoby a hlas.
 const KIND = { character: 'postava', prop: 'rekvizita', location: 'místo', style: 'styl' }
+const SAMPLE_BUSY = 'Ukázka se teď nezadala, protože ještě běží jiná úloha s hlasy — až doběhne, klepněte na „Namluvit ukázku“.'
 const pathOf = (i) => (typeof i === 'string' ? i : i?.path)
 
 export default function MktAssetCard({ asset: a, onSaved }) {
@@ -49,33 +51,28 @@ export default function MktAssetCard({ asset: a, onSaved }) {
     if (ok && newVoice) { makeSample('Hlas je uložený. '); return }
     if (!ok || !changed) return
     // ukázka má znít jako ve videu → po změně výšky se namluví znovu
-    const r = await enqueue('voice', { key: a.key, sample: true })
-    if (r.ok) { kickWorker(); setNote('Ukázka s novou výškou hlasu se připravuje — za pár minut ji tu půjde přehrát. Hlas v hotovém dílu se změní při další výrobě videa.') }
+    const m = await queueJob('voice', { key: a.key, sample: true }, 'Ukázka s novou výškou hlasu se připravuje — za pár minut ji tu půjde přehrát. Hlas v hotovém dílu se změní při další výrobě videa.')
+    if (!m.bad) setNote(m.queued ? m.t : SAMPLE_BUSY)
   }
   async function findVoice() {
     setBusy(true); setErr(null)
-    const r = await enqueue('voice', { key: a.key }); setBusy(false)
-    if (!r.ok) { setErr(errText(r)); return }
-    kickWorker(); setNote('Hledá se hlas v ElevenLabs — za pár minut se tu objeví i s ukázkou.')
+    const m = await queueJob('voice', { key: a.key }, 'Hledá se hlas v ElevenLabs — za pár minut se tu objeví i s ukázkou.')
+    setBusy(false); if (m.bad) setErr(m.t); else setNote(m.t)
   }
   // konkurz: několik vysokých hlasů z ElevenLabs s ukázkou — vybere se poslechem
   const options = a.ext?.voice_options?.list || []
   async function audition() {
     setBusy(true); setErr(null)
-    const r = await enqueue('voice', { key: a.key, audition: true }); setBusy(false)
-    if (!r.ok) { setErr(errText(r)); return }
-    kickWorker(); setNote('Hledají se vysoké hlasy v ElevenLabs — za pár minut se tu objeví na výběr i s ukázkami.')
+    const m = await queueJob('voice', { key: a.key, audition: true }, 'Hledají se vysoké hlasy v ElevenLabs — za pár minut se tu objeví na výběr i s ukázkami.')
+    setBusy(false); if (m.bad) setErr(m.t); else setNote(m.t)
   }
   const useVoice = (o) => save({ voice_id: o.voice_id, ext: { ...(a.ext || {}), voice_pitch: 0,
     voice: { name: o.name, accent: o.note || '', sample: o.sample, library_id: o.library_id || o.voice_id, tried: [...new Set([...(v?.tried || []), o.voice_id])] } } })
   // ukázka hlasu s větou postavy (po výběru hlasu z knihovny, nebo když ukázka chybí)
   async function makeSample(lead = '') {
-    const r = await enqueue('voice', { key: a.key, sample: true })
-    if (r.ok) kickWorker()
-    setAsked(r.ok && !r.data?.already)
-    setNote(lead + (!r.ok ? `Ukázku se nepodařilo zadat (${errText(r)}).` : r.data?.already
-      ? 'Ukázka se teď nezadala, protože ještě běží jiná úloha s hlasy — až doběhne, klikněte na „Namluvit ukázku“.'
-      : 'Ukázka s větou postavy se připravuje — za pár minut ji tu půjde přehrát.'))
+    const m = await queueJob('voice', { key: a.key, sample: true }, 'Ukázka s větou postavy se připravuje — za pár minut ji tu půjde přehrát.')
+    setAsked(m.queued)
+    setNote(lead + (m.bad ? `Ukázku se nepodařilo zadat (${m.t})` : m.queued ? m.t : SAMPLE_BUSY))
   }
   async function pickVoice(o) {
     const ok = await save({ voice_id: o.voice_id, ext: { ...(a.ext || {}), voice_pitch: 0,
@@ -84,7 +81,7 @@ export default function MktAssetCard({ asset: a, onSaved }) {
   }
   const setPrimary = (n) => save({ images: imgs.map((i, k) => ({ ...(typeof i === 'string' ? { path: i } : i), primary: k === n })) })
   const remove = async (n) => {
-    if (!(await ask('Odebrat obrázek z karty?'))) return
+    if (!(await ask('Obrázek přestane sloužit jako vzor podoby. Soubor v úložišti zůstane.', { title: 'Odebrat obrázek z karty', danger: true, confirmLabel: 'Odebrat' }))) return
     const left = imgs.filter((_, k) => k !== n).map(i => (typeof i === 'string' ? { path: i } : { ...i }))
     if (left.length && !left.some(i => i.primary)) left[0].primary = true
     save({ images: left })
@@ -117,7 +114,7 @@ export default function MktAssetCard({ asset: a, onSaved }) {
           <div><L>Jméno</L><input className={inputCls} style={inputStyle} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></div>
           <div><L hint="anglicky, jde do každého záběru">Popis podoby</L><textarea className={inputCls} style={inputStyle} rows={4} value={f.prompt} onChange={e => setF({ ...f, prompt: e.target.value })} /></div>
           <div><L hint="povaha a role, česky pro scenáristu">Poznámky</L><textarea className={inputCls} style={inputStyle} rows={2} value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} /></div>
-          {a.kind === 'character' && <div><L hint="Voice ID z ElevenLabs">Hlas</L><input className={inputCls} style={inputStyle} value={f.voice_id} onChange={e => setF({ ...f, voice_id: e.target.value })} /></div>}
+          {a.kind === 'character' && <div><L hint="kód hlasu z ElevenLabs">Hlas</L><input className={inputCls} style={inputStyle} value={f.voice_id} onChange={e => setF({ ...f, voice_id: e.target.value })} /></div>}
           {a.kind === 'character' && <div><L hint="doladění v půltónech, −12 až 12: kladné číslo = vyšší hlas, 0 = jak ho ElevenLabs namluví; větší posun zní uměle">Výška hlasu</L><input className={inputCls} style={inputStyle} inputMode="decimal" value={f.pitch} onChange={e => setF({ ...f, pitch: e.target.value })} /></div>}
           <div className="flex gap-2"><Button small green disabled={busy || !f.name.trim()} onClick={saveForm}>Uložit</Button><Button small onClick={() => setF(null)}>Zrušit</Button></div>
         </div>

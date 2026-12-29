@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import Button from '../../components/ui/Button'
-import { listSourceExports, enqueue, kickWorker } from './mktApi'
-import { Notice, Muted, errText, num, dt } from './mktUi'
+import { LoadError } from '../../components/ui/States'
+import { listSourceExports } from './mktApi'
+import { Notice, Muted, Msg, num, dt } from './mktUi'
+import { queueJob, OffNote } from './mktActions'
 import { Fold, Stats, Downloads } from './mktFold'
 
 // Podklad k rozboru reklamy: ke každé rezervaci zpětně dohledá, odkud ten den člověk na web přišel (záznam návštěv,
@@ -12,7 +14,8 @@ export default function MktSourcesExport({ ctx }) {
   const [jobs, setJobs] = useState(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
-  const load = useCallback(async () => { const r = await listSourceExports(); if (r.ok) setJobs(r.data || []); else { setJobs([]); setMsg({ bad: true, t: errText(r) }) } }, [])
+  const [err, setErr] = useState(null)
+  const load = useCallback(async () => { const r = await listSourceExports(); if (r.ok) { setJobs(r.data || []); setErr(null) } else setErr(r.lost ? 'network' : r.code) }, [])
   useEffect(() => { load() }, [load, ctx.tick])
 
   const last = jobs?.[0], running = last && ['queued', 'running'].includes(last.status)
@@ -22,20 +25,19 @@ export default function MktSourcesExport({ ctx }) {
   async function start() {
     if (busy) return
     setBusy(true); setMsg(null)
-    const r = await enqueue('measure', { sources_export: true, trigger: 'manual' })
-    setBusy(false)
-    if (!r.ok) { setMsg({ bad: true, t: errText(r) }); return }
-    kickWorker(); load()
-    setMsg({ t: r.data?.already ? 'Právě běží jiné měření — zkuste to prosím za pár minut znovu.' : 'Příprava zařazena — trvá několik minut. Soubor se tu objeví sám.' })
+    const m2 = await queueJob('measure', { sources_export: true, trigger: 'manual' }, 'Příprava zařazena — trvá několik minut. Soubor se tu objeví sám.')
+    setBusy(false); setMsg(m2); load()
   }
 
-  const summary = running ? 'Právě se připravuje…' : m ? `Připraveno ${dt(m.at)} · rezervací ${num(m.bookings)} · zdroj dohledán u ${num(m.matched)} z ${num(m.web)} webových` : 'Zatím nepřipraveno'
+  const summary = err ? 'Stav se nepodařilo načíst' : running ? 'Právě se připravuje…' : m ? `Připraveno ${dt(m.at)} · rezervací ${num(m.bookings)} · zdroj dohledán u ${num(m.matched)} z ${num(m.web)} webových` : 'Zatím nepřipraveno'
   return (
     <Fold id="measure.sources_export" title="Podklad k rozboru: rezervace a odkud přišly" summary={summary}
       badge={last?.status === 'failed' ? { label: 'Poslední příprava se nepovedla', bg: '#fee2e2', color: '#b91c1c' } : null}>
       <Muted>Ke každé rezervaci od začátku roku zpětně dohledá, odkud ten den člověk na web přišel (Facebook, Instagram, Google, Seznam, napřímo…), a spočítá příchody na web podle zdroje po měsících. Nic nemění. V tabulkách není číslo rezervace ani údaj o zákazníkovi.</Muted>
-      <div className="mt-3"><Button green onClick={start} disabled={busy || running}>{running ? 'Připravuji…' : 'Připravit podklad'}</Button></div>
-      {msg && <div className="mt-3"><Notice tone={msg.bad ? 'bad' : undefined}>{msg.t}</Notice></div>}
+      <div className="mt-3"><Button green onClick={start} disabled={busy || running || !ctx.masterOn}>{running ? 'Připravuji…' : 'Připravit podklad'}</Button></div>
+      <div className="mt-2"><OffNote ctx={ctx} /></div>
+      {err && <div className="mt-3"><LoadError error={err} onRetry={load} what="připravené podklady" /></div>}
+      {msg && <div className="mt-3"><Msg m={msg} /></div>}
       {last?.status === 'failed' && <div className="mt-3"><Notice tone="bad">Poslední příprava se nepovedla: {last.error || 'neznámá chyba'}</Notice></div>}
       {m && (
         <div className="mt-4 grid grid-cols-1 gap-3">

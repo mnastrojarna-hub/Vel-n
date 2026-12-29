@@ -1,7 +1,7 @@
 // Marketing — veškerá komunikace Velínu s backendem.
 // ČTENÍ: tabulky mkt_* (RLS: jen obsluha Marketingu). ZÁPIS: stavy výhradně přes RPC mkt_*; přímo se upravuje
-// jen obsah (předlohy, karty postav, kánon, pravidla kampaní, texty dílu a záběru). Serverové akce (stav
-// připojení, zkoušky, probuzení pracovníka, zveřejnění hned) jdou přes edge funkce mkt-admin / mkt-publish.
+// jen obsah (předlohy, karty postav, co v seriálu platí, pravidla kampaní, texty dílu a záběru). Serverové akce (stav
+// připojení, zkoušky, spuštění zpracování na pozadí, zveřejnění hned) jdou přes edge funkce mkt-admin / mkt-publish.
 // Dokud databázová část neexistuje, volání vrací { ok:false, missing:true } a sekce je skrytá (mktProbe.js).
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
@@ -18,7 +18,8 @@ function fromPostgrest({ data, error, status, count }) {
   }
   return { ok: true, data, count }
 }
-async function safe(fn) {
+/** Dotaz → { ok, data } nebo { ok:false, code } s kódem, který umí přeložit errText (mktUi). */
+export async function safe(fn) {
   try { return fromPostgrest(await fn()) } catch (e) { return { ok: false, lost: true, code: e?.message || 'network' } }
 }
 const rpc = (label, name, args) => safe(() => debugAction('marketing.' + label, 'Marketing', () => supabase.rpc(name, args), args))
@@ -63,12 +64,33 @@ export const listMetaMedia = () => safe(() => supabase.from('mkt_jobs')
 export const listSourceExports = () => safe(() => supabase.from('mkt_jobs')
   .select('id, status, result, error, created_at, finished_at').eq('kind', 'measure').contains('payload', { sources_export: true })
   .order('created_at', { ascending: false }).limit(5))
+/** Všechny řádky dotazu po stránkách (server vrací nejvýš 1000 řádků na dotaz). */
+async function pages(make, max = 60) {
+  const rows = []
+  for (let i = 0; i < max; i++) {
+    const r = await safe(() => make().range(i * 1000, i * 1000 + 999))
+    if (!r.ok) return r
+    rows.push(...(r.data || []))
+    if ((r.data || []).length < 1000) break
+  }
+  return { ok: true, data: rows }
+}
+/**
+ * Co tento měsíc stály VŠECHNY úlohy — přesně to, co počítá pojistka rozpočtu před výrobou
+ * (marketing-worker/src/studio/common.js, checkBudget): od 1. dne měsíce v Praze, videa i vyhodnocení kampaní.
+ */
 export const monthCost = async () => {
-  const d = new Date(); const from = new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString()
-  const r = await safe(() => supabase.from('mkt_jobs').select('kind, cost_czk').gte('created_at', from).gt('cost_czk', 0).limit(2000))
+  const from = `${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' }).slice(0, 7)}-01T00:00:00+01:00`
+  const r = await pages(() => supabase.from('mkt_jobs').select('kind, cost_czk').gte('created_at', from).gt('cost_czk', 0).order('id'))
   if (!r.ok) return r
-  const sum = (f) => Math.round((r.data || []).filter(f).reduce((a, x) => a + Number(x.cost_czk || 0), 0))
-  return { ok: true, data: { video: sum(x => !x.kind.startsWith('ads_')), ads_ai: sum(x => x.kind.startsWith('ads_')) } }
+  const sum = (f) => Math.round(r.data.filter(f).reduce((a, x) => a + Number(x.cost_czk || 0), 0))
+  return { ok: true, data: { total: sum(() => true), video: sum(x => !x.kind.startsWith('ads_')), ads_ai: sum(x => x.kind.startsWith('ads_')) } }
+}
+/** Kolik stály poslední hotové úlohy daného druhu — { min, max, n }, nebo null, když žádná cena v datech není. */
+export async function pastCost(kind) {
+  const r = await safe(() => supabase.from('mkt_jobs').select('cost_czk').eq('kind', kind).eq('status', 'done').gt('cost_czk', 0).order('created_at', { ascending: false }).limit(5))
+  const v = (r.data || []).map(x => Number(x.cost_czk)).filter(x => x > 0)
+  return v.length ? { min: Math.min(...v), max: Math.max(...v), n: v.length } : null
 }
 
 // ── Videa ────────────────────────────────────────────────────────────────────
@@ -106,6 +128,8 @@ export const saveShotText = (id, patch) => safe(() => supabase.from('mkt_episode
 export const listPosts = () => safe(() => supabase.from('mkt_posts')
   .select('*, mkt_episodes(number, title), mkt_post_metrics(day, views, reach, likes, comments, shares, saves)')
   .order('publish_at', { ascending: false }).limit(300))
+/** Jen stavy příspěvků — podle nich se pozná díl, kterému zveřejnění selhalo. */
+export const listPostStates = () => safe(() => supabase.from('mkt_posts').select('id, episode_id, network, status').order('publish_at', { ascending: false }).limit(1000))
 export const publishNow = (postId) => edge('mkt-publish', { action: 'publish', post_id: postId })
 
 // ── Předlohy ─────────────────────────────────────────────────────────────────
@@ -139,21 +163,27 @@ export const listRules = () => safe(() => supabase.from('mkt_ad_rules').select('
 export const addRule = (body) => safe(() => supabase.from('mkt_ad_rules').insert({ body }))
 export const setRuleActive = (id, active) => safe(() => supabase.from('mkt_ad_rules').update({ active }).eq('id', id))
 export const deleteRule = (id) => safe(() => supabase.from('mkt_ad_rules').delete().eq('id', id))
-export const listCampaignDays = (fromDay) => safe(() => supabase.from('mkt_ad_snapshots')
-  .select('account_id, day, external_id, name, status, channel, budget_czk, impressions, clicks, cost_czk, conversions, conv_value_czk, meta')
-  .eq('level', 'campaign').gte('day', fromDay).order('day', { ascending: false }).limit(5000))
-// Útrata kampaní v období (jen dny s útratou). Server vrací nejvýš 1000 řádků na dotaz, proto po stránkách.
-export async function campaignSpend(from, to) {
-  const rows = []
-  for (let i = 0; i < 20; i++) {
-    const r = await safe(() => supabase.from('mkt_ad_snapshots').select('account_id, external_id, name, cost_czk, day')
-      .eq('level', 'campaign').gt('cost_czk', 0).gte('day', from).lte('day', to).order('id').range(i * 1000, i * 1000 + 999))
-    if (!r.ok) return r
-    rows.push(...(r.data || []))
-    if ((r.data || []).length < 1000) break
-  }
-  return { ok: true, data: rows }
+/** Denní řádky kampaní od nejnovějšího dne, celé období (stránkovaně — dřív se dotaz tiše zastavil na 1000 řádcích). */
+export const listCampaignDays = (from, to) => pages(() => {
+  const q = supabase.from('mkt_ad_snapshots')
+    .select('id, account_id, day, external_id, name, status, channel, budget_czk, impressions, clicks, cost_czk, conversions, conv_value_czk, meta')
+    .eq('level', 'campaign').gte('day', from)
+  return (to ? q.lte('day', to) : q).order('day', { ascending: false }).order('id')
+})
+/** Podklady pro „je založená kampaň spuštěná?“ (launchState v mktCamp.js): návrhy zapnutí a poslední čísla kampaní. */
+export async function loadLaunches(builds) {
+  const ids = [...new Set((builds || []).filter(b => b.status === 'built' && b.campaign_id).map(b => String(b.campaign_id)))]
+  if (!ids.length) return { ok: true, data: { enables: [], snaps: [] } }
+  const [e, s] = await Promise.all([
+    safe(() => supabase.from('mkt_ad_proposals').select('id, action, status, target, result, guard, applied_at, created_at').eq('action', 'enable_campaign').order('created_at', { ascending: false }).limit(500)),
+    safe(() => supabase.from('mkt_ad_snapshots').select('external_id, day, status').eq('level', 'campaign').in('external_id', ids).order('day', { ascending: false }).limit(1000)),
+  ])
+  const bad = [e, s].find(x => !x.ok)
+  return bad || { ok: true, data: { enables: e.data || [], snaps: s.data || [] } }
 }
+// Útrata kampaní v období (jen dny s útratou). Server vrací nejvýš 1000 řádků na dotaz, proto po stránkách.
+export const campaignSpend = (from, to) => pages(() => supabase.from('mkt_ad_snapshots').select('account_id, external_id, name, cost_czk, day')
+  .eq('level', 'campaign').gt('cost_czk', 0).gte('day', from).lte('day', to).order('id'))
 
 // ── Měření ───────────────────────────────────────────────────────────────────
 // Kliky z reklam připojené k rezervacím (hlášení zaplacených rezervací Googlu); bez SQL vrací missing → karta se neukáže
@@ -180,5 +210,7 @@ export async function uploadAdImage(path, blob) {
   } catch (e) { return { ok: false, lost: true, code: e?.message || 'network' } }
 }
 export const heardFromSummary = (from, to) => safe(() => supabase.rpc('heard_from_summary', { p_from: from, p_to: to }))
-export const listFacts = (fromDay) => safe(() => supabase.from('mkt_daily_facts').select('*').gte('day', fromDay).order('day'))
-export const listWeather = (fromDay) => safe(() => supabase.from('mkt_weather_daily').select('*').gte('day', fromDay).order('day'))
+export const listFacts = (from, to) => pages(() => { const q = supabase.from('mkt_daily_facts').select('*').gte('day', from); return (to ? q.lte('day', to) : q).order('day') })
+export const listWeather = (from, to) => pages(() => { const q = supabase.from('mkt_weather_daily').select('*').gte('day', from); return (to ? q.lte('day', to) : q).order('day') })
+/** Poslední den, za který jsou denní čísla spočítaná. */
+export const lastFactDay = () => safe(() => supabase.from('mkt_daily_facts').select('day').order('day', { ascending: false }).limit(1))

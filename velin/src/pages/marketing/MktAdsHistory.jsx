@@ -1,10 +1,10 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { num } from './mktUi'
+import { channelText } from './mktCamp'
 
 // Kampaně za celou historii účtu: řazení klepnutím na sloupec (na úzké obrazovce výběrem), výběr druhu a stavu,
 // hledání podle názvu. Sloupců se ukáže tolik, kolik se vejde na šířku (vždy ten, podle kterého se řadí);
 // klepnutí na kampaň ukáže všechna její čísla.
-const CHANNEL = { search: 'Vyhledávání', display: 'Obsahová síť', performance_max: 'Performance Max', video: 'Video', shopping: 'Nákupy', demand_gen: 'Demand Gen', discovery: 'Discovery', multi_channel: 'Aplikace' }
 const STATUS = { enabled: { label: 'Běží', bg: '#dcfce7', color: '#166534' }, paused: { label: 'Pozastavená', bg: '#fef3c7', color: '#92400e' }, removed: { label: 'Odstraněná', bg: '#f3f4f6', color: '#4b5563' } }
 const money = (v, cur) => `${Math.round(Number(v || 0)).toLocaleString('cs-CZ')} ${cur === 'CZK' || !cur ? 'Kč' : cur}`
 const month = (d) => { const [y, m] = String(d || '').split('-'); return y && m ? `${Number(m)}/${y}` : '' }
@@ -64,7 +64,7 @@ export default function MktAdsHistory({ camps, cur }) {
   return (
     <div className="grid grid-cols-1 gap-2">
       <div className="flex gap-x-4 gap-y-2 flex-wrap items-center">
-        <Chips value={channel} set={setChannel} label="Všechny druhy" items={channels.map(c => [c, CHANNEL[c] || c])} />
+        <Chips value={channel} set={setChannel} label="Všechny druhy" items={channels.map(c => [c, channelText(c)])} />
         <Chips value={status} set={setStatus} label="Všechny stavy" items={statuses.map(s => [s, STATUS[s].label])} />
         {camps.length > 8 && <input value={q} onChange={e => setQ(e.target.value)} placeholder="Hledat podle názvu" aria-label="Hledat kampaň podle názvu" className="rounded-btn text-sm outline-none"
           style={{ padding: '5px 12px', border: '1px solid #d4e8e0', background: '#fff', minWidth: 180, flex: '1 1 180px', maxWidth: 280 }} />}
@@ -86,7 +86,7 @@ export default function MktAdsHistory({ camps, cur }) {
                 <td style={{ padding: '8px', minWidth: nameW }}>
                   <div className="font-extrabold" style={{ color: '#1a2e22' }}>{c.name}</div>
                   <div className="flex gap-1.5 flex-wrap items-center text-xs mt-1" style={{ color: '#6b7280' }}>
-                    {c.channel && <span style={pill({ bg: '#e2f5ec', color: '#1a2e22' })}>{CHANNEL[c.channel] || c.channel}</span>}
+                    {c.channel && <span style={pill({ bg: '#e2f5ec', color: '#1a2e22' })}>{channelText(c.channel)}</span>}
                     {STATUS[c.status] && <span style={pill(STATUS[c.status])}>{STATUS[c.status].label}</span>}
                     <span style={{ whiteSpace: 'nowrap' }}>{month(c.from)} – {month(c.to)}</span>
                   </div>
