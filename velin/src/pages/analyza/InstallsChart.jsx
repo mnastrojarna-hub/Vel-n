@@ -1,23 +1,14 @@
-/**
- * MotoGo24 Velín — Analýza / Aplikace: graf instalací appky v čase.
- *
- * Data: RPC `get_app_install_timeseries()` (SECURITY DEFINER, is_admin gate)
- *  - installs      = nové instalace per den × platforma (Android/iOS) z
- *                    `app_installations.first_seen_at` — PŘESNÉ od 2026-06-28
- *                    (build s InstallationService); starší instalace se
- *                    objeví v den prvního heartbeatu po updatu.
- *  - registrations = registrace účtů per den (`profiles.created_at`) —
- *                    kompletní historie růstu uživatelské základny.
- *
- * Režimy: Nové (přírůstky za období) / Celkem (kumulativní křivka);
- * období 14 dní – Vše; agregace den/týden/měsíc se volí automaticky.
- */
+// Analýza → Appka: graf instalací v čase (RPC get_app_install_timeseries, jen admin). installs = nové instalace po dnech
+// a platformách (přesně od vzniku vlastní evidence), registrations = registrace účtů po dnech (celá historie).
+// Nové = přírůstky, Celkem = součet od začátku; sloučení po dnech / týdnech / měsících se volí samo podle délky období.
 import { useEffect, useMemo, useState } from 'react'
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, Area, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend,
 } from 'recharts'
 import { supabase } from '../../lib/supabase'
+import { Loading, LoadError } from '../../components/ui/States'
+import { localIso } from '../../lib/localDate'
 
 const RANGES = [
   { label: '14 dní', days: 14 },
@@ -41,7 +32,7 @@ function bucketKey(date, bucket) {
     const shift = (d.getDay() + 6) % 7
     d.setDate(d.getDate() - shift)
   }
-  return d.toISOString().slice(0, 10)
+  return localIso(d)   // místní den — toISOString by vrátil den předchozí
 }
 
 function bucketLabel(key, bucket) {
@@ -63,10 +54,10 @@ function buildSeries(rows, fromDate, toDateEnd, bucket, fields, baseline, cumula
   }
   const out = []
   const cum = { ...baseline }
-  const cursor = new Date(bucketKey(fromDate, bucket))
-  const last = new Date(bucketKey(toDateEnd, bucket))
+  const cursor = toDate(bucketKey(fromDate, bucket))
+  const last = toDate(bucketKey(toDateEnd, bucket))
   while (cursor <= last) {
-    const k = cursor.toISOString().slice(0, 10)
+    const k = localIso(cursor)
     const vals = map.get(k) || Object.fromEntries(fields.map((f) => [f, 0]))
     const row = { key: k, name: bucketLabel(k, bucket) }
     for (const f of fields) {
@@ -97,12 +88,14 @@ export default function InstallsChart() {
   const [range, setRange] = useState(RANGES[1])
   const [mode, setMode] = useState('new') // 'new' | 'cum'
 
-  useEffect(() => {
+  const load = () => {
+    setError(null)
     supabase.rpc('get_app_install_timeseries').then(({ data, error }) => {
-      if (error) setError(error.message || String(error))
-      else setData(typeof data === 'string' ? JSON.parse(data) : data)
+      if (error) setError(error)
+      else setData((typeof data === 'string' ? JSON.parse(data) : data) || {})
     })
-  }, [])
+  }
+  useEffect(load, [])
 
   const installs = data?.installs || []
   const regs = data?.registrations || []
@@ -138,16 +131,8 @@ export default function InstallsChart() {
     return buildSeries(regs, start, today, bucket, ['n'], { n: 0 }, true)
   }, [regs])
 
-  if (error) return (
-    <div style={{ ...cardStyle, background: '#fff3f3', border: '1px solid #f0c0c0', color: '#9a2a2a' }}>
-      <strong>Graf instalací se nepodařilo načíst.</strong>
-      <div style={{ fontSize: 13, marginTop: 6 }}>{error}</div>
-      <div style={{ fontSize: 13, marginTop: 6, color: '#666' }}>
-        Zkontroluj, že v Supabase existuje RPC <code>get_app_install_timeseries()</code>.
-      </div>
-    </div>
-  )
-  if (!data) return <div style={{ padding: 12, color: '#888' }}>Načítám graf instalací…</div>
+  if (error) return <LoadError error={error} what="graf instalací" onRetry={load} />
+  if (!data) return <Loading compact />
 
   const bucketNote = bucket === 'day' ? 'po dnech' : bucket === 'week' ? 'po týdnech' : 'po měsících'
 
@@ -156,7 +141,7 @@ export default function InstallsChart() {
       <div style={cardStyle}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 10 }}>
           <h3 style={{ fontSize: 14, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.4px', color: '#1a2e22', marginRight: 'auto' }}>
-            📈 Instalace appky v čase <span style={{ fontWeight: 600, color: '#7a8b82', textTransform: 'none' }}>({bucketNote})</span>
+            Instalace appky v čase <span style={{ fontWeight: 600, color: '#7a8b82', textTransform: 'none' }}>({bucketNote})</span>
           </h3>
           <div style={{ display: 'flex', gap: 6 }}>
             <button className="max-lg:min-h-[40px]" style={btnStyle(mode === 'new')} onClick={() => setMode('new')}>Nové</button>
@@ -178,28 +163,27 @@ export default function InstallsChart() {
             {mode === 'new' ? (
               <>
                 <Bar dataKey="android" name="Android" stackId="p" fill={C.android} />
-                <Bar dataKey="ios" name="iOS" stackId="p" fill={C.ios} />
+                <Bar dataKey="ios" name="iPhone" stackId="p" fill={C.ios} />
                 <Line type="monotone" dataKey="celkem" name="Celkem" stroke={C.total} strokeWidth={2} dot={false} />
               </>
             ) : (
               <>
                 <Line type="monotone" dataKey="android" name="Android" stroke={C.android} strokeWidth={2.5} dot={false} />
-                <Line type="monotone" dataKey="ios" name="iOS" stroke={C.ios} strokeWidth={2.5} dot={false} />
+                <Line type="monotone" dataKey="ios" name="iPhone" stroke={C.ios} strokeWidth={2.5} dot={false} />
                 <Line type="monotone" dataKey="celkem" name="Celkem" stroke={C.total} strokeWidth={2.5} dot={false} />
               </>
             )}
           </ComposedChart>
         </ResponsiveContainer>
         <p style={{ fontSize: 12, color: '#7a8b82', lineHeight: 1.55, marginTop: 8 }}>
-          Přesná evidence instalací běží od <strong>{data.tracking_since ? toDate(data.tracking_since).toLocaleDateString('cs-CZ') : '—'}</strong>
-          {' '}(build s vlastní evidencí). Zařízení nainstalovaná dřív se v grafu objeví v den, kdy se poprvé
-          ohlásila po aktualizaci — starší per-platform historie z Google Play / App Store není v DB dostupná.
+          Evidence instalací běží od <strong>{data.tracking_since ? toDate(data.tracking_since).toLocaleDateString('cs-CZ') : '—'}</strong>.
+          Appky nainstalované dřív se v grafu objeví v den, kdy se po aktualizaci poprvé ohlásily.
         </p>
       </div>
 
       <div style={cardStyle}>
         <h3 style={{ fontSize: 14, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.4px', color: '#1a2e22', marginBottom: 10 }}>
-          👤 Uživatelské účty — celá historie <span style={{ fontWeight: 600, color: '#7a8b82', textTransform: 'none' }}>(kumulativně, registrace profilů)</span>
+          Účty zákazníků — celá historie <span style={{ fontWeight: 600, color: '#7a8b82', textTransform: 'none' }}>(součet registrací)</span>
         </h3>
         <ResponsiveContainer width="100%" height={220}>
           <ComposedChart data={regSeries}>
@@ -211,8 +195,7 @@ export default function InstallsChart() {
           </ComposedChart>
         </ResponsiveContainer>
         <p style={{ fontSize: 12, color: '#7a8b82', lineHeight: 1.55, marginTop: 8 }}>
-          Historický pohled na růst uživatelské základny (registrace účtů, vč. registrací z webu) —
-          jde nejdál do minulosti, kam data sahají; rozpad na Android/iOS u starých období neexistuje.
+          Kolik účtů u nás zákazníci založili, včetně registrací z webu.
         </p>
       </div>
     </>

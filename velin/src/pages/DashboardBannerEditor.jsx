@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { purgeWebCache } from '../lib/webCache'
 import Card from '../components/ui/Card'
+import { LoadError } from '../components/ui/States'
+import { tell } from '../lib/ask'
+import { staffErr } from '../lib/staffError'
 import {
   BANNER_LANGS, sha1Hex, parseBannerValue, freshTranslations, bannerLangStatus, translateBannerText,
 } from './bannerI18n'
@@ -21,18 +24,19 @@ export default function BannerEditor() {
   const [banner, setBanner] = useState({ enabled: false, text: '', bg: '#1a2e22', color: '#74FB71' })
   const [saving, setSaving] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState(null)   // nenačtený banner se nesmí dát přepsat prázdným
   const [hash, setHash] = useState(undefined) // sha1 aktuálního CZ textu (undefined = počítá se)
   const [tr, setTr] = useState(null) // { ok: bool|null, text } — stav překladu (nevyskakovací)
 
-  useEffect(() => {
-    supabase.from('app_settings').select('value').eq('key', 'header_banner').maybeSingle()
-      .then(({ data }) => {
-        const v = parseBannerValue(data?.value)
-        if (v) setBanner(prev => ({ ...prev, ...v }))
-        setLoaded(true)
-      })
-      .catch(() => setLoaded(true))
-  }, [])
+  async function load() {
+    setError(null)
+    const { data, error: err } = await supabase.from('app_settings').select('value').eq('key', 'header_banner').maybeSingle()
+    if (err) { setError(err); return }
+    const v = parseBannerValue(data?.value)
+    if (v) setBanner(prev => ({ ...prev, ...v }))
+    setLoaded(true)
+  }
+  useEffect(() => { load() }, [])
 
   useEffect(() => {
     let alive = true
@@ -93,19 +97,20 @@ export default function BannerEditor() {
       purgeWebCache()
     } catch (e) {
       setSaving(false)
-      alert('Chyba: ' + e.message)
+      await tell(`Banner se nepodařilo uložit. ${staffErr(e)}`, { danger: true })
       return
     }
     setSaving(false)
-    alert('Banner uložen!')
     const missing = text.trim() ? BANNER_LANGS.filter(l => !fresh[l]) : []
     if (missing.length && !h) {
       setTr({ ok: false, text: 'Prohlížeč neumí spočítat otisk textu (SHA-1) — banner uložen jen česky.' })
     } else if (missing.length) {
       translateAndStore(text, h, fresh, missing)
     }
+    await tell('Banner je uložený.')
   }
 
+  if (error) return <LoadError error={error} what="banner v aplikaci a na webu" onRetry={load} />
   if (!loaded) return null
   const translating = tr?.ok === null
 

@@ -1,4 +1,7 @@
-// ─── MotoGo24 Fleet Calculation Constants ───────────────────────────
+// PŘEDPOKLADY pro plánování (Analýza → Plánování): ceny, servis, vytížení a složení flotily podle druhu pobočky.
+// Nejsou to skutečná čísla — do tržeb, vytížení ani zisku se nesmí dostat (ty počítá lib/metrics).
+import { rentalDays } from './rentalDays'
+
 export const FLEET_CALC = {
   purchasePriceMarkup: 1.20,
   marketingPct: 0.15,
@@ -34,13 +37,12 @@ export const FLEET_CALC = {
   },
 }
 
-// Real data — ekonomika jedné motorky z DB bookings
+// Ekonomika jedné motorky z jejích rezervací (náklady jsou i tak předpoklad z tabulky)
 export function calcBikeEconomicsReal(moto, motoBookings) {
   if (!motoBookings || motoBookings.length === 0) return null
   let totalRentedDays = 0, totalRevenue = 0
   for (const bk of motoBookings) {
-    const days = Math.max(1, Math.round((new Date(bk.end_date) - new Date(bk.start_date)) / 86400000))
-    totalRentedDays += days
+    totalRentedDays += rentalDays(bk.start_date, bk.end_date)
     totalRevenue += Number(bk.total_price) > 0 ? Number(bk.total_price) : 0
   }
   const utilization = Math.min(totalRentedDays / 365, 1)
