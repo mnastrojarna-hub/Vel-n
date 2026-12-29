@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { motoKmStats } from './analyza/najezdCalc'
 import { supabase } from '../lib/supabase'
 import { purgeWebCache } from '../lib/webCache'
 import { debugAction } from '../lib/debugLog'
@@ -66,7 +67,7 @@ const SHORT_DESC_FIELDS = [
 
 function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onMotoReload, onOpenService }) {
   const navigate = useNavigate()
-  const [kmStats, setKmStats] = useState(null) // z analytics_moto_km (na půjčovní/kalendářní den)
+  const [kmStats, setKmStats] = useState(null) // najezdCalc.motoKmStats (stejný výpočet jako Analýza → Motorky → Nájezd)
   const [correcting, setCorrecting] = useState(false)
   const [branches, setBranches] = useState([])
   const [showMigrate, setShowMigrate] = useState(false)
@@ -82,17 +83,18 @@ function InfoTab({ moto, set, error, saving, onSave, onDeactivate, onDelete, onM
 
   async function loadSide() {
     setSideError(null)
-    const [sos, br, km] = await Promise.all([
+    const [sos, br, bk, ret] = await Promise.all([
       supabase.from('sos_incidents').select('id, type, status, severity, created_at, description, booking_id')
         .eq('moto_id', moto.id).order('created_at', { ascending: false }).limit(10),
       supabase.from('branches').select('id, name, type').order('name'),
-      // Přesné km průměry (na kalendářní i půjčovní den) z protokolových čtení.
-      supabase.rpc('analytics_moto_km'),
+      // Nájezd za půjčení = vrácení − převzetí téže rezervace (přesuny a servisní jízdy se nepočítají)
+      supabase.from('bookings').select('id, moto_id, user_id, booking_kind, start_date, end_date, status, payment_status, is_test, mileage_start, mileage_end').eq('moto_id', moto.id),
+      supabase.from('moto_odometer_readings').select('moto_id, booking_id, km, recorded_at').eq('moto_id', moto.id).eq('kind', 'return').eq('status', 'accepted').order('recorded_at'),
     ])
     setSosIncidents(sos.data || [])
     setBranches(br.data || [])
-    setKmStats((Array.isArray(km.data) ? km.data : []).find(r => r.moto_id === moto.id) || null)
-    setSideError(sos.error || br.error || km.error || null)
+    setKmStats(bk.error || ret.error ? null : motoKmStats(moto, bk.data || [], ret.data || []))
+    setSideError(sos.error || br.error || bk.error || ret.error || null)
   }
 
   // Ruční korekce nájezdu — zapíše přes RPC (audit + srovnání na purchase_mileage).

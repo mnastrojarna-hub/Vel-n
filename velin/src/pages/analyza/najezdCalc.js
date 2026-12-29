@@ -42,6 +42,14 @@ export function rentalSum(list) {
   return { rentals: back.length, known: known.length, km: known.length ? sum(known, r => r.km) : null, days: sum(known, r => r.days) }
 }
 
+/** Nájezd jedné motorky pro její detail (stejná pravidla jako Analýza → Motorky → Nájezd); neznámé = null. */
+export function motoKmStats(moto, bookings, returns) {
+  const r = rentalSum(rentalReadings(bookings, returns, [moto])), now = Number(moto.mileage) || null
+  const driven = now == null ? null : Math.max(0, now - (Number(moto.purchase_mileage) || 0))
+  const acquired = dayNum(moto.acquired_at), days = acquired ? dayNum(new Date()) - acquired : 0
+  return { driven, perCalDay: driven != null && days > 0 ? driven / days : null, perRentalDay: r.days ? r.km / r.days : null, known: r.known, rentals: r.rentals }
+}
+
 /** Souhrn mezer: { km | null, total | null } (total = od převzetí k dalšímu převzetí, i s přesuny). */
 export function gapSum(gaps) {
   const k = gaps.filter(g => g.km != null), t = gaps.filter(g => g.total != null)

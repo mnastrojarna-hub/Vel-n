@@ -6,7 +6,9 @@ import { dateText, plural } from '../lib/format'
 import { STATUS_COLORS, SEVERITY_MAP } from './SOSConstants'
 import { fetchServiceDue, DUE_STATE, dueText, intervalText, fmtKm } from '../lib/serviceBook'
 
-/** Detail motorky → Údaje: skutečný nájezd (RPC analytics_moto_km) a nejbližší servisy podle km (get_service_due, stejné jako Servis). */
+const round1 = (v) => (v == null ? null : Math.round(v * 10) / 10)
+
+/** Detail motorky → Údaje: skutečný nájezd (najezdCalc.motoKmStats) a nejbližší servisy podle km (get_service_due, stejné jako Servis). */
 export function ServiceScheduleCard({ moto, kmStats, unitLabel, onOpenService }) {
   const [due, setDue] = useState(null)
   const [error, setError] = useState(null)   // výpadek ≠ „žádné servisní plány“
@@ -18,9 +20,9 @@ export function ServiceScheduleCard({ moto, kmStats, unitLabel, onOpenService })
   }, [moto.id, attempt])
   const stats = [
     ['Tachometr', fmtKm(moto.mileage, unitLabel)],
-    ['Najeto od nákupu', fmtKm(kmStats?.total_driven, unitLabel)],
-    ['Na kalendářní den', fmtKm(kmStats?.avg_km_per_calendar_day, unitLabel)],
-    ['Na půjčovní den', fmtKm(kmStats?.avg_km_per_rental_day, unitLabel)],
+    ['Najeto od nákupu', fmtKm(kmStats?.driven, unitLabel)],
+    ['Na kalendářní den', fmtKm(round1(kmStats?.perCalDay), unitLabel)],
+    ['Na půjčený den', fmtKm(round1(kmStats?.perRentalDay), unitLabel), kmStats?.rentals ? `ze ${kmStats.known} z ${kmStats.rentals} vrácených půjčení` : null],
   ]
   const known = (due || []).filter(d => d.km_remaining != null).sort((a, b) => a.km_remaining - b.km_remaining)
   const todo = known.filter(d => d.state !== 'ok')
@@ -34,10 +36,11 @@ export function ServiceScheduleCard({ moto, kmStats, unitLabel, onOpenService })
         {onOpenService && <button type="button" onClick={onOpenService} className="ml-auto text-sm font-bold cursor-pointer max-lg:min-h-[36px]" style={{ color: '#2563eb', background: 'none', border: 'none' }}>Celá servisní knížka →</button>}
       </div>
       <div className="flex gap-4 mb-3 flex-wrap max-sm:grid max-sm:grid-cols-2 max-sm:gap-3">
-        {stats.map(([label, value]) => (
+        {stats.map(([label, value, sub]) => (
           <div key={label} className="p-3 rounded-lg" style={{ background: '#f1faf7' }}>
             <div className="text-sm font-extrabold uppercase" style={{ color: '#1a2e22' }}>{label}</div>
             <div className="text-lg font-extrabold">{value}</div>
+            {sub && <div style={{ fontSize: 12, color: '#6b7280' }}>{sub}</div>}
           </div>
         ))}
       </div>

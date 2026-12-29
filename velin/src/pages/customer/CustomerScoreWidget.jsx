@@ -57,6 +57,7 @@ export default function CustomerScoreWidget({ userId }) {
     const cur = rsRef.current
     if (cur.by === 'server' && !ratingChanged.current) return   // skóre drží server — při otevření se nic nezapisuje
     if (cur.total === score.total && cur.rank === score.rank.rank && Number(cur.admin_rating || 0) === adminRating) return
+    if (!ratingChanged.current && cur.total == null && !score.breakdown.bookings.value && !score.totalNegative) return   // bez historie není co ukládat
     const next = { total: score.total, rank: score.rank.rank, admin_rating: adminRating, computed_at: new Date().toISOString() }
     rsRef.current = { ...cur, ...next }
     if (ratingChanged.current) setSaving(true)
@@ -77,7 +78,10 @@ export default function CustomerScoreWidget({ userId }) {
   if (error) return <LoadError error={error} onRetry={load} what="podklady pro skóre zákazníka" />
   if (!score) return null
 
-  const { total, rank, breakdown, adminRating: ar, penalties, totalPositive, totalNegative } = score
+  const { total, breakdown, adminRating: ar, penalties, totalPositive, totalNegative } = score
+  // Nový zákazník bez dokončené rezervace, srážek i ručního hodnocení není „rizikový“ — jen o něm nic nevíme
+  const noHistory = !breakdown.bookings.value && totalNegative === 0 && !ar.value
+  const rank = noHistory ? { rank: '–', label: 'Zatím bez historie — nový', color: '#6b7280', bg: '#f3f4f6' } : score.rank
 
   return (
     <div className="space-y-3">

@@ -65,7 +65,8 @@ export function ScoreBadge({ userId }) {
     if (!userId) return
     supabase.from('profiles').select('reliability_score').eq('id', userId).single()
       .then(({ data: p }) => {
-        if (p?.reliability_score?.total != null) setData(p.reliability_score)
+        const s = p?.reliability_score   // 0 bez ručního hodnocení = zatím bez historie → štítek „Rizikový“ by lhal
+        if (s?.total != null && (Number(s.total) !== 0 || Number(s.admin_rating))) setData(s)
       })
   }, [userId])
 
