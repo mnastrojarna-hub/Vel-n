@@ -1,14 +1,15 @@
-// ─── Vysvětlivky příkazů a stavů karty řídicí jednotky (BranchRpiZones.jsx) ─────────────────
+// ─── Vysvětlivky příkazů a stavů karty řídicí jednotky (pobocky/UnitCard, UnitTech, ZoneTile) ───────────
 // Jeden zdroj textu: na PC bublina `title` u tlačítka/čipu, na dotyku (< 1024 px) tentýž text pod „i“
 // (useTouchHintList / HintList v BranchRpiTouchHint.jsx) — jinak by byl na telefonu a tabletu nedosažitelný.
 
-export const NAME_ON_DISPLAY_TITLE = 'Název, který zákazník vidí v záhlaví displeje na pobočce. Jednotka ho bere VÝHRADNĚ z názvu pobočky ve Velíně — po přejmenování se propíše do 30 s (nebo hned tlačítkem „Synchronizovat konfiguraci“).'
+export const NAME_ON_DISPLAY_TITLE = 'Název, který zákazník vidí v záhlaví displeje na pobočce. Jednotka ho bere VÝHRADNĚ z názvu pobočky ve Velíně — po přejmenování se propíše do 30 s (nebo hned tlačítkem „Načíst nastavení hned“).'
 export const PIN_UNLOCK_TITLE = 'Okamžitě zruší blokaci zadávání na displeji pobočky; počítadlo chybných pokusů začne znovu od nuly.'
 export const SHELL_FREE_TITLE = 'Na displeji pobočky jde teď psát libovolné příkazy (servisní terminál). Každý příkaz se zapisuje do Hlášení a chyb.'
 export const USB_RESETS_TITLE = 'Kolikrát health monitor za posledních 24 h odpojil a připojil modem na USB (poslední stupeň obnovy před rebootem).'
 export const RNDIS_TITLE = 'EXPERIMENTÁLNÍ — jen s technikem u modemu. Přepne modem SIM7600 do režimu RNDIS (síťová karta usb0 bez ModemManageru). Při testu 26. 9. modem po přepnutí ÚPLNĚ zmizel z USB a vrátilo ho až fyzické odpojení a zapojení; na pobočce bez obsluhy by jednotka zůstala offline. Výsledek přijde do Hlášení a chyb (LTE_MODE); jednotka si nesoulad nastavení a modemu do 2 minut srovná sama.'
 export const QMI_TITLE = 'Vrátí modem do původního režimu QMI (ModemManager). Internet vypadne na ~2 minuty.'
 export const ALL_OFF_TITLE = 'Nouzové vypnutí: zhasne světla ve všech kójích i venku, zastaví hudbu, vypne signalizaci a odjistí relé. Dveře NEODEMYKÁ ani nezamyká. Použijte, když něco svítí nebo hraje a nemá.'
+export const RESTART_WAIT_TITLE = 'Restartuje celou jednotku, ale počká, až u ní nikdo nebude. První pomoc, když displej nebo ovládání zlobí.'
 export const RESTART_TITLE = 'Restartuje jen program jednotky (ne celý Raspberry). Trvá pár sekund, zóny se znovu načtou. První pomoc, když se něco zaseklo.'
 export const SYNC_TITLE = 'Jednotka si HNED stáhne aktuální nastavení z Velína (hardware, dveře, kódy, hudbu) — jinak to udělá sama do 60 s. Použijte po úpravě nastavení, když nechcete čekat.'
 export const IDENTIFY_TITLE = 'Kterou pobočku mám před sebou? Na displeji této jednotky se zobrazí „Tady jsem 👋“ a signalizace VŠECH kójí 3× blikne zeleně. Slouží k rozpoznání, který řádek ve Velíně patří které fyzické jednotce — nic neotevírá, zákazníka to neomezí.'

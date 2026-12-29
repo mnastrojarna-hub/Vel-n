@@ -108,7 +108,7 @@ export const ZONE_REFS = [
   { key: 'contact', label: 'Kontakt', idx: 'input', kind: 'input', types: ['wav617'],
     hint: 'Dveřní čidlo, podle kterého jednotka pozná, jestli jsou dveře otevřené: na kterém modulu WAV617 a na kterém vstupu je zapojené (číslo vstupu DI1–DI8 tak, jak je na modulu natištěné). POVINNÉ — bez něj by relace nikdy neskončila.' },
   { key: 'light', label: 'Světlo', idx: 'coil', kind: 'coil', types: ['wav645', 'wav617'],
-    hint: 'Bílé světlo v této kóji / šatně: modul a relé, které ho spíná. Rozsvítí se po zadání kódu a zhasne po doběhu (sekce „Časování“, nebo vlastní čas této zóny níže).' },
+    hint: 'Bílé světlo v této kóji / šatně: modul a relé, které ho spíná. Rozsvítí se po zadání kódu a zhasne po doběhu (skupina „Časování“, nebo vlastní čas této zóny).' },
   { key: 'audio', label: 'Audio', idx: 'coil', kind: 'coil', types: ['wav645', 'wav617'],
     hint: 'Ozvučení této místnosti. V režimu „selector“ je to relé audio přepínače (modul + relé). V režimu „multi“ se místo něj vybírá vlastní zvukový výstup a relé je jen nepovinné „zapnutí“ zesilovače.' },
   { key: 'red', label: 'Červená', idx: 'light', kind: 'light', types: ['shelly_rgbww'],
@@ -125,7 +125,7 @@ export const ZONE_REFS = [
 // signalizace → shelly.py. Výchozí hodnoty jsou v BRNO_DEFAULT_HARDWARE výše (šablona Brno).
 export const HW_SECTIONS = [
   { key: 'timings', title: 'Časování',
-    hint: 'Kdy se co stane od zadání kódu po zavření dveří. Platí pro kóje 1–7 i šatnu; venkovní prostor má vlastní režim v bloku „Venek“ níže.',
+    hint: 'Kdy se co stane od zadání kódu po zavření dveří. Platí pro všechny kóje i šatnu; venkovní prostor má vlastní režim ve skupině „Venek“.',
     fields: [
     { key: 'lock_pulse_ms', label: 'Pulz zámku', unit: 'ms', type: 'int',
       hint: 'Jak dlouho dostane elektrický zámek proud, aby odjistil dveře. Je to krátký impulz — zámek pak zůstane odjištěný mechanicky, dokud zákazník neotevře. Příliš krátký pulz dveře neotevře, příliš dlouhý zbytečně hřeje cívku. Typicky 800 ms.' },
@@ -176,7 +176,7 @@ export const HW_SECTIONS = [
     hint: 'Jak jednotka pozná, že jsou dveře zavřené. Závisí na typu čidla (NC / NO) a na zapojení.',
     fields: [
     { key: 'closed_level', label: 'Úroveň vstupu při zavřených dveřích', unit: '0/1', type: 'int',
-      hint: 'Jakou hodnotu hlásí vstup modulu, když jsou dveře ZAVŘENÉ. Pro běžný NC kontakt je to 1. Když je to nastavené obráceně, jednotka považuje otevřené dveře za zavřené — ověřte na prázdné kóji (blok Diagnostika → HW test).' },
+      hint: 'Jakou hodnotu hlásí vstup modulu, když jsou dveře ZAVŘENÉ. Pro běžný NC kontakt je to 1. Když je to nastavené obráceně, jednotka považuje otevřené dveře za zavřené — ověřte na prázdné kóji (Technik → Test zóny / Test kontaktu).' },
   ] },
   { key: 'security', title: 'Bezpečnost (PIN)',
     hint: 'Ochrana proti hádání kódů na displeji a platnost servisního přístupu.',
@@ -191,7 +191,7 @@ export const HW_SECTIONS = [
       hint: 'Jak dlouho zůstane po zadání servisního hesla otevřený servisní panel na displeji, než se sám zamkne. Typicky 10 min.' },
   ] },
   { key: 'audio', title: 'Audio',
-    hint: 'Hlasitost a chování přehrávání. Skladby se nahrávají v bloku „Hudba pobočky“; výstupy a režim (selector / multi) nastavíte v sekci „Audio — režim, výstupy“ níže.',
+    hint: 'Hlasitost a chování přehrávání. Skladby se nahrávají v části Nastavení → Hudba pobočky; výstupy a způsob ozvučení (selector / multi) nastavíte ve skupině „Zvuk“.',
     fields: [
     { key: 'volume', label: 'Hlasitost', unit: '%', type: 'int',
       hint: 'Hlasitost přehrávače na jednotce v procentech (0–100). Celkovou hlasitost dolaďte i na zesilovači. Typicky 70 %.' },
@@ -206,7 +206,7 @@ export const HW_SECTIONS = [
     { key: 'device', label: 'Zvukové zařízení (mpv)', unit: 'prázdné = výchozí', type: 'text',
       hint: 'Jen režim „selector“: jméno zvukové karty pro přehrávač, např. „alsa/plughw:CARD=Box1“. Seznam získáte na jednotce příkazem „aplay -L“. Prázdné = výchozí výstup systému (na Raspberry je to HDMI — pak z reproduktorů nic nehraje). V režimu „multi“ se zařízení nastavuje u každého výstupu zvlášť.' },
     { key: 'shuffle', label: 'Náhodné pořadí skladeb', type: 'bool',
-      hint: 'Zapnuto = skladby se přehrávají zamíchaně, takže zákazník neslyší pořád stejnou písničku jako první. Vypnuto = hraje se v pořadí nastaveném v bloku „Hudba pobočky“.' },
+      hint: 'Zapnuto = skladby se přehrávají zamíchaně, takže zákazník neslyší pořád stejnou písničku jako první. Vypnuto = hraje se v pořadí nastaveném v Nastavení → Hudba pobočky.' },
   ] },
   { key: 'signal', title: 'Signalizace (Shelly)',
     hint: 'Barevná světla u kójí (Shelly RGBWW): červená = zamčeno, zelená = otevřeno / probíhá relace, blikání = porucha nebo překročený čas.',

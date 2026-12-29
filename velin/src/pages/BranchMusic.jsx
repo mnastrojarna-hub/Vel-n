@@ -1,7 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
-import { EmptyState } from './BranchHelpers'
-import { RpiSection, Btn, Chip, ErrorBoundary } from './BranchRpiUi'
+import { ask } from '../lib/ask'
+import { plural } from '../lib/format'
+import { staffErr } from '../lib/staffError'
+import { Empty, LoadError, Loading } from '../components/ui/States'
+import Group from './pobocky/Group'
+import CmdStatus from './pobocky/CmdStatus'
+import { Btn, Chip, ErrorBoundary } from './BranchRpiUi'
 import { MusicDropZone, TrackRow, UnitSyncStatus } from './BranchMusicParts'
 import { fetchTracks, uploadTrack, updateTrack, deleteTrack, groupTracks, targetLabel, summaryFor, nextSortOrder, isAllowedFile, MAX_SIZE_BYTES, audioModeOf } from './branchMusicHelpers'
 
@@ -9,14 +14,14 @@ import { fetchTracks, uploadTrack, updateTrack, deleteTrack, groupTracks, target
 // Kód kóje → hudba kóje; kód šatny → hudba šatny; venek hraje při jakémkoli kódu; cíl bez vlastních skladeb hraje společnou (all).
 // Jednotka si soubory stáhne sama (kiosk_sync_config.music) — stav v kiosk_devices.status.audio.library.
 
-const HINT = 'Po kódu kóje/šatny hraje dokola 1. skladba cíle (UVÍTACÍ) — i při opakovaném otevření během vyzvedávání; když zákazník přijde VRACET '
-  + '(od prvního otevření rezervace uplynul čas „Hudba návratu po“ v Časování, výchozí 3 h), hraje 2. skladba (NÁVRAT). Pořadí měníte ▲▼; '
-  + 'pole „Konec“ u skladby zkrátí přehrávání (m:ss, prázdné = celá skladba; soubor se nemění); '
-  + 'chybí-li cíli 1./2. skladba, vezme se ze Společné. Ruční „Hudba ▶“ hraje celý seznam. '
-  + 'Každá kóje, šatna i venek může mít VLASTNÍ hudbu: zadání kódu kóje spustí hudbu té kóje, kód šatny hudbu šatny, venek hraje podle svého '
-  + 'režimu (blok „Venek“). Cíl bez vlastních skladeb hraje společnou hudbu. Formát libovolný (mp3, wav, flac, ogg, m4a, aac, wma, aiff…) — nic se nepřekódovává. '
-  + 'Aby mohly kóje hrát každá své a současně, musí být v bloku „Řídicí jednotka (Raspberry) — hardware“ → Audio zapnutý režim „multi“ a každá kóje, šatna i venek '
-  + 's reproduktorem musí mít vlastní zvukový výstup (dnes „Jen šatna (1 výstup)“, později „Vzor 9 výstupů“). V režimu „selector“ je jeden zesilovač s přepínacím relé — hraje vždy jen jedna kóje a venek nehraje vůbec.'
+const HINT = 'Po zadání kódu hraje v kóji (šatně) 1. skladba — uvítací; když zákazník přijede vracet, hraje 2. skladba — návrat. Pořadí měníte ▲▼. Kóje bez vlastních skladeb hraje společnou hudbu.'
+const DETAILS = [
+  'Za návrat se bere zadání kódu, když od prvního otevření rezervace uplynul čas „Hudba návratu po“ (Technik → Časování, obvykle 3 hodiny). Opakované otevření při vyzvedávání pouští znovu uvítací skladbu.',
+  'Chybí-li kóji 1. nebo 2. skladba, vezme se ze Společné. Tlačítko „Hudba“ v části Provoz hraje celý seznam.',
+  'Pole „Konec“ zkrátí přehrávání (např. 4:02; prázdné = celá skladba), soubor se nemění. Formát může být libovolný (mp3, wav, flac, ogg, m4a, aac, wma, aiff…).',
+  'Venek hraje podle svého režimu (Technik → Venek).',
+  'Aby mohla hrát každá kóje svou hudbu a současně, musí mít vlastní zvukový výstup a v Technik → Zvuk musí být zapnutý režim multi. Při ozvučení přepínačem (režim selector) hraje vždy jen jedna kóje a venek nehraje vůbec.',
+]
 
 function BranchMusicBlock(props) {
   return (
@@ -26,10 +31,11 @@ function BranchMusicBlock(props) {
   )
 }
 
-function BranchMusicInner({ branchId, doors, devices, now, onCommand }) {
+function BranchMusicInner({ branchId, doors, devices, now, onCommand, command }) {
   const [tracks, setTracks] = useState([])
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState(null)
+  const [loadErr, setLoadErr] = useState(null)
   const [notes, setNotes] = useState([])        // chyby jednotlivých souborů při nahrávání
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -40,10 +46,9 @@ function BranchMusicInner({ branchId, doors, devices, now, onCommand }) {
   const load = useCallback(async (keepError) => {
     try {
       setTracks(await fetchTracks(branchId))
+      setLoadErr(null)
       if (keepError !== true) setError(null)
-    } catch (e) {
-      setError(`Knihovnu hudby nelze načíst: ${e.message} (tabulka branch_music_tracks nemusí být ještě nasazená)`)
-    } finally { setLoaded(true) }
+    } catch (e) { setLoadErr(e) } finally { setLoaded(true) }
   }, [branchId])
   useEffect(() => { load() }, [load])
 
@@ -56,7 +61,7 @@ function BranchMusicInner({ branchId, doors, devices, now, onCommand }) {
     setBusy(true)
     try { await fn(); setError(null) } catch (e) {
       await load(true)                                 // vrátit optimistickou změnu ze serveru…
-      setError(e.message || String(e))                 // …a chybu nechat viditelnou
+      setError(staffErr(e, 'Změna hudby se neuložila.'))   // …a chybu nechat viditelnou
     } finally { setBusy(false) }
   }
 
@@ -79,7 +84,7 @@ function BranchMusicInner({ branchId, doors, devices, now, onCommand }) {
         current = [...current, row]
         setTracks(current)
       } catch (e) {
-        errs.push(e.message || String(e))
+        errs.push(staffErr(e, `„${file.name}“ se nepodařilo nahrát.`))
         setNotes([...errs])
       }
     }
@@ -106,8 +111,8 @@ function BranchMusicInner({ branchId, doors, devices, now, onCommand }) {
     if (newTarget === track.target) return
     patch(track, { target: newTarget, sort_order: nextSortOrder(tracks, newTarget) })
   }
-  function remove(track) {
-    if (!window.confirm(`Smazat skladbu „${track.title}“? Smaže se i soubor v úložišti a jednotka ji při dalším syncu odstraní.`)) return
+  async function remove(track) {
+    if (!(await ask(`Smazat skladbu „${track.title}“?\nSmaže se i nahraný soubor a jednotka ji do minuty odstraní.`, { title: 'Smazat skladbu', danger: true, confirmLabel: 'Smazat skladbu' }))) return
     setTracks(ts => ts.filter(t => t.id !== track.id))
     run(() => deleteTrack(track))
   }
@@ -124,15 +129,20 @@ function BranchMusicInner({ branchId, doors, devices, now, onCommand }) {
   const silent = loaded ? unitZones.filter(z => z?.speaker === true && z.door_id && summaryFor(`door:${z.door_id}`, groups).warn)
     .map(z => targetLabel(`door:${z.door_id}`, doors)) : []
   return (
-    <RpiSection title="Hudba pobočky" hint={HINT}
+    <Group title="Hudba pobočky" hint={HINT}
       action={<Btn tone="blue" onClick={() => load()} disabled={busy || uploading}>Obnovit</Btn>}>
-      <div className="p-3 rounded-card space-y-3" style={{ background: '#f8fcfa', border: '1px solid #d4e8e0' }}>
+      <details className="text-[13px] mb-3" style={{ color: '#4a6357' }}>
+        <summary className="cursor-pointer font-bold">Jak hudba na pobočce funguje</summary>
+        <ul className="mt-1 ml-4 space-y-1" style={{ listStyle: 'disc' }}>{DETAILS.map(d => <li key={d}>{d}</li>)}</ul>
+      </details>
+      <div className="space-y-3">
+        <LoadError error={loadErr} what="hudbu pobočky" onRetry={() => load()} />
         {error && <div className="p-2 rounded-card text-[12px]" style={{ background: '#fee2e2', color: '#dc2626' }}>{error}</div>}
         {selectorWarning && (
           <div className="p-2 rounded-card text-[12px]" style={{ background: '#fef3c7', color: '#b45309' }}>
-            <b>Vlastní hudba pro jednotlivé kóje zatím nebude hrát.</b> Máte skladby přiřazené konkrétním cílům ({perZoneTargets}),
-            ale jednotka běží v režimu „selector“ — jeden zesilovač s přepínacím relé, kde hraje vždy jen jedna kóje a venek nehraje vůbec.
-            Přepněte v bloku „Řídicí jednotka (Raspberry) — hardware“ → Audio režim na „multi“ (dnes stačí „Jen šatna (1 výstup)“)
+            <b>Vlastní hudba pro jednotlivé kóje zatím nebude hrát.</b> Skladby mají přiřazenou konkrétní kóji ({perZoneTargets}×),
+            ale jednotka má jeden zesilovač s přepínačem (režim selector) — hraje vždy jen jedna kóje a venek vůbec.
+            V části Technik → Zvuk přepněte způsob ozvučení na multi (dnes stačí „Jen šatna (1 výstup)“)
             a každé zapojené kóji, šatně i venku přiřaďte vlastní zvukový výstup.
           </div>
         )}
@@ -149,6 +159,7 @@ function BranchMusicInner({ branchId, doors, devices, now, onCommand }) {
           </div>
         )}
         <UnitSyncStatus devices={devices} now={now} onCommand={onCommand} />
+        <CmdStatus command={command} />
 
         {/* Souhrn: co v jednotlivých cílech hraje */}
         <div className="flex flex-wrap gap-1.5">
@@ -158,8 +169,8 @@ function BranchMusicInner({ branchId, doors, devices, now, onCommand }) {
           })}
         </div>
 
-        {!loaded ? <EmptyState text="Načítám knihovnu…" /> : total === 0 ? (
-          <EmptyState text="Zatím žádná hudba. Přetáhněte soubory do pole výše — do společné hudby, nebo rovnou ke konkrétní kóji / šatně / venku." />
+        {!loaded ? <Loading compact /> : total === 0 ? !loadErr && (
+          <Empty compact>Zatím žádná hudba. Přetáhněte soubory do pole výše — do společné hudby, nebo rovnou ke konkrétní kóji, šatně či venku.</Empty>
         ) : (
           <div className="space-y-3">
             {groups.filter(g => g.items.length > 0 || g.target === 'all').map(g => (
@@ -170,7 +181,7 @@ function BranchMusicInner({ branchId, doors, devices, now, onCommand }) {
           </div>
         )}
       </div>
-    </RpiSection>
+    </Group>
   )
 }
 
@@ -181,12 +192,12 @@ function TargetGroup({ group, groups, doors, busy, onMove, onRename, onEnd, onTo
     <div>
       <div className="flex items-center gap-2 mb-1 flex-wrap">
         <span className="text-[12px] font-extrabold uppercase" style={{ color: '#1a2e22' }}>{targetLabel(group.target, doors)}</span>
-        <Chip tone="gray">{group.items.length} skladeb</Chip>
+        <Chip tone="gray">{plural(group.items.length, 'skladba', 'skladby', 'skladeb')}</Chip>
         <span className="text-[11px]" style={{ color: s.warn ? '#b45309' : '#6b8c7a' }}>{s.text}</span>
         {unknown && <Chip tone="amber" title="Dveře tohoto cíle už neexistují — skladby přesuňte do jiného cíle">smazané dveře</Chip>}
       </div>
       {group.items.length === 0 ? (
-        <EmptyState text="Bez skladeb" />
+        <Empty compact>Bez skladeb</Empty>
       ) : (
         <div className="space-y-1">
           {group.items.map((t, i) => (

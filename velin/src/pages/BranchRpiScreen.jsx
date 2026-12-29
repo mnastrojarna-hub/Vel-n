@@ -2,29 +2,30 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { Btn } from './BranchRpiUi'
 import { useTouchHint, HintRow } from './BranchRpiTouchHint'
+import { ask } from '../lib/ask'
 import { startSession, keepalive, setControl, endSession, fetchFrame, subscribeFrames, pointInImage, fmtMb, KEEPALIVE_MS, SESSION_TTL_S } from './screenMirrorHelpers'
 
-// Tlačítko „Obrazovka“ na kartě jednotky + overlay přes celou obrazovku (CONTRACT §29). Zrcadlí displej kiosku
-// (JPEG snímky z jednotky, jen při změně, ≤ 1 fps); s přepínačem „Ovládat“ klepnutí do obrazu = dotyk na kiosku.
-// Vysvětlivka tlačítka (na PC bublina; na dotyku ji ukáže „i“ řady příkazů karty jednotky — BranchRpiZones.jsx)
+// Tlačítko „Obrazovka kiosku“ na kartě jednotky + overlay přes celou obrazovku (CONTRACT §29). Zrcadlí displej kiosku
+// (JPEG snímky z jednotky, jen při změně, ≤ 1 fps). `allowControl` (jen část Technik) = přepínač „Ovládat“:
+// klepnutí do obrazu = dotyk na kiosku; zapíná se až po potvrzení.
 export const screenMirrorTitle = online => (online
-  ? 'Ukáže živě obrazovku displeje pobočky (jen když je panel otevřený; snímky jen při změně obrazu, ~50 kB, nejvýš 1/s, max 10 min). S přepínačem „Ovládat“ klepnutí do obrazu = dotyk na kiosku. Zákazník na displeji nic nepozná.'
-  : 'Jednotka je offline — obrazovku nelze zrcadlit.')
+  ? 'Ukáže živě, co je na displeji pobočky (jen dokud je okno otevřené, nejvýš 10 minut). Zákazník na displeji nic nepozná.'
+  : 'Jednotka není připojená — obrazovku teď nejde ukázat.')
 const CONTROL_TITLE = 'Klepnutí do obrazu = dotyk na displeji pobočky (stejné jako prst zákazníka). Zapínejte jen, když víte, co děláte.'
 
-export function ScreenMirrorButton({ dev, online, onCommand }) {
+export function ScreenMirrorButton({ dev, online, onCommand, allowControl = false, label = 'Obrazovka kiosku' }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <Btn tone="blue" disabled={!online}
         title={screenMirrorTitle(online)}
-        onClick={() => setOpen(true)}>🖥 Obrazovka</Btn>
-      {open && <ScreenMirrorOverlay dev={dev} onCommand={onCommand} onClose={() => setOpen(false)} />}
+        onClick={() => setOpen(true)}>🖥 {label}</Btn>
+      {open && <ScreenMirrorOverlay dev={dev} onCommand={onCommand} allowControl={allowControl} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-function ScreenMirrorOverlay({ dev, onCommand, onClose }) {
+function ScreenMirrorOverlay({ dev, onCommand, onClose, allowControl }) {
   const [sessionId, setSessionId] = useState(null)
   const [src, setSrc] = useState(null)
   const [frameInfo, setFrameInfo] = useState({ seq: -1, capturedAt: null, meta: {} })
@@ -95,6 +96,8 @@ function ScreenMirrorOverlay({ dev, onCommand, onClose }) {
 
   async function toggleControl() {
     const next = !control
+    if (next && !(await ask('Ovládat displej pobočky na dálku?\nKaždé klepnutí do obrazu je stejné, jako by se displeje dotkl zákazník na místě. Kdo u displeje právě stojí, tím můžete přerušit nebo zmást.', { title: 'Ovládat obrazovku', danger: true, confirmLabel: 'Ovládat' }))) return
+    if (!sidRef.current) return   // okno se mezitím zavřelo
     setCtrl(next)
     await setControl(sessionId, next)
     await onCommand(dev, 'screen_mirror', { session_id: sessionId, on: true, control: next, ttl_s: SESSION_TTL_S })
@@ -118,20 +121,22 @@ function ScreenMirrorOverlay({ dev, onCommand, onClose }) {
   const dialog = frameInfo.meta && frameInfo.meta.dialog
 
   return createPortal(
-    <div className="fixed inset-0 flex flex-col" style={{ zIndex: 60, background: '#000' }} onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 flex flex-col" style={{ zIndex: 50, background: '#000' }} onClick={e => e.stopPropagation()}>
       <div className="flex items-center gap-3 flex-wrap px-4 py-2 text-[12px]" style={{ background: '#0f1a14', color: '#d4e8e0' }}>
         <span className="font-black uppercase tracking-wide" style={{ color: '#74FB71' }}>🖥 Obrazovka: {dev.name || dev.id}</span>
         <span>{src ? `snímek před ${age ?? '?'} s · ${stats.frames}× · ${fmtMb(stats.bytes)}` : (error ? '' : 'čekám na první snímek (2–10 s)…')}</span>
         <span>· zbývá {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
         {error && <span className="font-bold" style={{ color: '#fca5a5' }}>· {error}</span>}
         {ended && <span className="font-bold" style={{ color: '#fde68a' }}>· relace na jednotce skončila — zavřete a otevřete znovu</span>}
-        <label className="ml-auto flex items-center gap-2 cursor-pointer font-bold max-lg:min-h-[40px]" style={{ color: control ? '#fca5a5' : '#d4e8e0' }}
-          title={CONTROL_TITLE}>
-          <input type="checkbox" checked={control} onChange={toggleControl} disabled={!sessionId} /> Ovládat
-        </label>
-        {controlHint.toggle}
-        <button onClick={onClose} className="rounded-btn font-extrabold cursor-pointer border-none max-lg:min-h-[40px] max-lg:min-w-[80px]" style={{ padding: '5px 12px', background: '#74FB71', color: '#1a2e22' }}>Zavřít</button>
-        <HintRow body={controlHint.body} />
+        {allowControl && (
+          <label className="flex items-center gap-2 cursor-pointer font-bold max-lg:min-h-[40px]" style={{ color: control ? '#fca5a5' : '#d4e8e0' }}
+            title={CONTROL_TITLE}>
+            <input type="checkbox" checked={control} onChange={toggleControl} disabled={!sessionId} /> Ovládat
+          </label>
+        )}
+        {allowControl && controlHint.toggle}
+        <button onClick={onClose} className="ml-auto rounded-btn font-extrabold cursor-pointer border-none max-lg:min-h-[40px] max-lg:min-w-[80px]" style={{ padding: '5px 12px', background: '#74FB71', color: '#1a2e22' }}>Zavřít</button>
+        {allowControl && <HintRow body={controlHint.body} />}
       </div>
       <div className="flex-1 flex items-center justify-center relative" style={{ minHeight: 0, cursor: control ? 'crosshair' : 'default' }}>
         {src
@@ -151,7 +156,7 @@ function ScreenMirrorOverlay({ dev, onCommand, onClose }) {
                 <Btn tone="green" onClick={() => answerDialog(dialog.type === 'prompt' ? dialogText : '')}>OK</Btn>
                 <Btn tone="gray" onClick={() => answerDialog(null)}>Zrušit</Btn>
               </div>
-            ) : <div className="text-[11px]" style={{ color: '#6b8c7a' }}>Zapněte „Ovládat“, chcete-li dialog vyřídit odsud.</div>}
+            ) : <div className="text-[11px]" style={{ color: '#6b8c7a' }}>{allowControl ? 'Zapněte „Ovládat“, chcete-li dialog vyřídit odsud.' : 'Vyřídit ho odsud jde v části Technik (obrazovka s ovládáním).'}</div>}
           </div>
         )}
       </div>

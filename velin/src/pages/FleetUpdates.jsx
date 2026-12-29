@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Card from '../components/ui/Card'
+import { ask } from '../lib/ask'
+import { plural } from '../lib/format'
+import { staffErr } from '../lib/staffError'
 import { Spinner } from './BranchHelpers'
 import { ErrorBoundary, Chip, Btn } from './BranchRpiUi'
 import {
@@ -11,13 +14,13 @@ import { ReleasesList, DevicesTable, RolloutPanel, SettingsForm, HistoryList, St
 // ─── Aktualizace řídicích jednotek (všechny pobočky) — blok na stránce Pobočky ──
 // Kontrakt §6: sbalená karta se souhrnem; po rozbalení releasy, tabulka jednotek (verze + OS), spuštění rolloutu
 // (kanárek → soak → zbytek), průběh aktivního rolloutu (auto-refresh 15 s jen dokud běží), nastavení noční automatiky a historie.
-// Pojistky: nikdy neaktualizuje samo při pushi; restart programu na jednotce jen když v boxu nikdo není.
+// Pojistky: nikdy neaktualizuje samo při pushi; restart programu na jednotce jen když v kójích nikdo není.
 
 const REFRESH_ACTIVE_MS = 15 * 1000
 
 export default function FleetUpdatesBlock() {
   return (
-    <ErrorBoundary title="Aktualizace řídicích jednotek">
+    <ErrorBoundary title="Řídicí jednotky (technik)">
       <FleetUpdatesInner />
     </ErrorBoundary>
   )
@@ -42,7 +45,7 @@ function FleetUpdatesInner() {
       if (!formDirty.current) setForm(d.settings)
       setError(null)
     } catch (e) {
-      setError(e.message)
+      setError(staffErr(e))
     } finally {
       setLoading(false)
       setNow(Date.now())
@@ -70,7 +73,7 @@ function FleetUpdatesInner() {
       await fn()
       if (label) setNotice(label)
       await load()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(staffErr(e)) } finally { setBusy(false) }
   }
 
   const { releases, devices, settings, active, activeRows, history } = data
@@ -86,14 +89,14 @@ function FleetUpdatesInner() {
   }
   function startRollout({ kind, canary, soak, wait, autoReboot }) {
     setDialog(null)
-    run('Hromadná aktualizace spuštěna — kanárek dostal příkaz.', () => fleetRpc('kiosk_rollout_start', {
+    run('Hromadná aktualizace spuštěna — zkušební jednotka dostala příkaz.', () => fleetRpc('kiosk_rollout_start', {
       p_kind: kind, p_release_id: kind === 'software' ? latest?.id : null, p_canary_device_id: canary || null,
       p_soak_minutes: soak, p_wait_idle_s: wait, p_auto_reboot: kind === 'system' ? !!autoReboot : false, p_mode: 'manual',
     }))
   }
-  function cancelRollout() {
-    if (!active || !window.confirm('Zrušit probíhající hromadnou aktualizaci? Jednotky, které už příkaz dostaly, ho dokončí; ostatní se netknou.')) return
-    run('Rollout zrušen.', () => fleetRpc('kiosk_rollout_cancel', { p_id: active.id }))
+  async function cancelRollout() {
+    if (!active || !(await ask('Zrušit probíhající hromadnou aktualizaci?\nJednotky, které už příkaz dostaly, ho dokončí; ostatních se to nedotkne.', { title: 'Zrušit hromadnou aktualizaci', danger: true, confirmLabel: 'Zrušit aktualizaci' }))) return
+    run('Hromadná aktualizace zrušena.', () => fleetRpc('kiosk_rollout_cancel', { p_id: active.id }))
   }
   function tickRollout() { run('Vyhodnoceno.', () => fleetRpc('kiosk_rollout_tick', {})) }
   function saveSettings() {
@@ -103,19 +106,19 @@ function FleetUpdatesInner() {
 
   // Souhrn na jednom řádku (i ve sbaleném stavu)
   const summary = loading ? 'Načítám…' : [
-    latest ? `nejnovější ${latest.version} (${fmtDT(latest.committed_at || latest.created_at)})` : 'zatím žádný release',
-    `${upToDate} z ${seen.length} jednotek aktuálních`,
+    latest ? `nejnovější ${latest.version} (${fmtDT(latest.committed_at || latest.created_at)})` : 'zatím žádná verze',
+    `aktuální ${upToDate} z ${plural(seen.length, 'jednotky', 'jednotek', 'jednotek')}`,
     `noční automatika ${settings.nightly_enabled ? `zap. (${String(settings.nightly_hour).padStart(2, '0')}:00)` : 'vyp.'}`,
   ].join(' · ')
 
   return (
-    <Card className="mb-5" style={{ padding: 0 }}>
+    <Card className="mt-6" style={{ padding: 0 }}>
       <button type="button" onClick={() => setOpen(o => !o)}
         className="w-full flex items-center gap-3 flex-wrap text-left cursor-pointer border-none bg-transparent"
         style={{ padding: '14px 20px' }}>
         <span style={{ color: '#1a2e22', fontSize: 14 }}>{open ? '▾' : '▸'}</span>
         {/* < 1024 px: nadpis hned vedle šipky (jinak by šipka zůstala sama na řádku), souhrn pod ním */}
-        <span className="text-sm font-extrabold uppercase tracking-wide max-lg:basis-[calc(100%-40px)]" style={{ color: '#1a2e22' }}>Aktualizace řídicích jednotek (všechny pobočky)</span>
+        <span className="text-sm font-extrabold uppercase tracking-wide max-lg:basis-[calc(100%-40px)]" style={{ color: '#1a2e22' }}>Řídicí jednotky (technik)</span>
         <span className="text-[12px]" style={{ color: '#6b8c7a' }}>{summary}</span>
         {active && <Chip tone={ROLLOUT_STATUS_TONE[active.status]}>{phaseText(active, activeRows, devById)}</Chip>}
         {error && !open && <Chip tone="red">chyba načtení</Chip>}
@@ -133,22 +136,21 @@ function FleetUpdatesInner() {
           {loading ? <Spinner /> : (
             <>
               <div className="p-3 rounded-card text-[12px]" style={{ background: '#f1faf7', color: '#1a2e22' }}>
-                <b>Pojistky:</b> aktualizace se NIKDY nespouští slepě při každém pushi — jen vědomě tlačítkem zde, nebo noční automatikou
-                (výchozí 03:00, kdy v boxu nikdo není). Vždy nejdřív JEDNA pobočka (kanárek), po nastavené době sledování bez chyb zbytek.
-                Program na jednotce se restartuje až ve chvíli, kdy v boxu nikdo není (nejdéle „čekání na klid“). Bezpečnostní záplaty OS
-                instaluje unattended-upgrades v noci ve 4:00; restart OS jen odsud, nebo automaticky po novém jádru, když je box volný.
-                Vrácení zpět = revert commitu v main a nový rollout.
+                <b>Pojistky:</b> aktualizace se nikdy nespustí sama po nahrání nové verze — jen vědomě tlačítkem zde, nebo noční automatikou
+                (obvykle ve 3:00, kdy na pobočce nikdo není). Vždy nejdřív JEDNA zkušební jednotka, po nastavené době sledování bez chyb
+                zbytek. Program se na jednotce restartuje, až v kójích nikdo nebude (nejdéle „čekání na klid“). Bezpečnostní záplaty systému
+                se instalují samy v noci ve 4:00.
               </div>
               <ReleasesList releases={releases} />
               <DevicesTable devices={devices} latest={latest} now={now} onDeviceCommand={onDeviceCommand} busy={busy} />
               <div className="flex items-center gap-2 flex-wrap">
                 <Btn tone="dark" disabled={busy || !!active || !latest || onlineDevices.length === 0} onClick={() => setDialog('software')}
-                  title={active ? 'Už běží hromadná aktualizace' : !latest ? 'Není žádný release' : onlineDevices.length === 0 ? 'Žádná jednotka online' : 'Kanárek → sledování → zbytek poboček'}>
-                  Aktualizovat všechny pobočky
+                  title={active ? 'Už běží hromadná aktualizace' : !latest ? 'Není žádná nová verze' : onlineDevices.length === 0 ? 'Žádná jednotka není připojená' : 'Zkušební jednotka → sledování → zbytek poboček'}>
+                  Aktualizovat program na všech pobočkách
                 </Btn>
                 <Btn tone="blue" disabled={busy || !!active || onlineDevices.length === 0} onClick={() => setDialog('system')}
-                  title={active ? 'Už běží hromadná aktualizace' : 'apt full-upgrade na všech jednotkách (kanárek → sledování → zbytek)'}>
-                  Aktualizovat OS na všech pobočkách
+                  title={active ? 'Už běží hromadná aktualizace' : 'Celá aktualizace systému (apt full-upgrade) na všech jednotkách: zkušební → sledování → zbytek'}>
+                  Aktualizovat systém na všech pobočkách
                 </Btn>
                 <button type="button" onClick={load} disabled={busy} className="ml-auto text-[11px] font-bold cursor-pointer underline max-lg:min-h-[36px]" style={{ background: 'none', border: 'none', color: '#6b8c7a' }}>
                   Obnovit (naposledy {new Date(now).toLocaleTimeString('cs-CZ')})

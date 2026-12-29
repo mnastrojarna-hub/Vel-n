@@ -1,17 +1,19 @@
-import { fmtAlertTime } from '../hooks/useKioskAlerts'
+import { alertLine } from './pobocky/BranchesTable'
+import { branchState } from './pobocky/branchState'
 
 // Mobilní (≤ 1023 px) seznam poboček: karta místo 9sloupcové tabulky (telefon 1 sloupec, tablet 2).
-// Stejná data i akce jako řádek tabulky v Branches.jsx; desktop tuto komponentu nepoužívá.
+// Stejná data i akce jako řádek tabulky (pobocky/BranchesTable.jsx); desktop tuto komponentu nepoužívá.
 
 const BTN = 'rounded-btn text-[13px] font-bold cursor-pointer border-none min-h-[40px]'
 
-export default function BranchesListMobile({ branches, filtered, stats, bookingStats, alertsByBranch, onOpen, onToggleOpen, onEdit, onToggleActive, onDelete }) {
+export default function BranchesListMobile({ list, filtered, alertsByBranch, onOpen, onEdit }) {
+  const { stats, bookingStats, closureOf, errors, toggleOpen: onToggleOpen, toggleActive: onToggleActive, remove: onDelete } = list
   if (filtered.length === 0) {
-    return branches.length > 0 ? (
+    return (
       <div className="bg-white rounded-card shadow-card text-sm text-center" style={{ padding: 20, color: '#1a2e22' }}>
         Žádné pobočky neodpovídají filtru
       </div>
-    ) : null
+    )
   }
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -19,6 +21,7 @@ export default function BranchesListMobile({ branches, filtered, stats, bookingS
         const alerts = alertsByBranch[b.id] || []
         const st = stats[b.id] || {}
         const bk = bookingStats[b.id] || 0
+        const state = branchState(b, closureOf[b.id])
         return (
           <div key={b.id} onClick={() => onOpen(b)}
             className="rounded-card shadow-card cursor-pointer flex flex-col gap-2"
@@ -26,7 +29,7 @@ export default function BranchesListMobile({ branches, filtered, stats, bookingS
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <div className="font-extrabold" style={{ fontSize: 15, color: '#0f1a14', overflowWrap: 'anywhere' }}>
-                  {b.name} <span aria-hidden style={{ color: '#6b8c7a' }}>›</span>{/* klepnutí na kartu = detail pobočky */}
+                  {b.name} <span aria-hidden style={{ color: '#6b8c7a' }}>›</span>{/* klepnutí na kartu = stránka pobočky */}
                 </div>
                 <div className="text-[13px]" style={{ color: '#4a6357' }}>
                   <span className="font-mono font-bold">{b.branch_code || '—'}</span>{b.city ? ` · ${b.city}` : ''}
@@ -36,9 +39,9 @@ export default function BranchesListMobile({ branches, filtered, stats, bookingS
               <div className="shrink-0 flex flex-col items-end gap-0.5">
                 <span className="text-[11px] font-extrabold uppercase tracking-wide" style={{ color: '#4a6357' }}>Provoz</span>
                 <button onClick={e => { e.stopPropagation(); onToggleOpen(b) }}
-                  className="rounded-btn text-[11px] font-extrabold tracking-wide uppercase cursor-pointer min-h-[36px]"
-                  style={{ padding: '4px 12px', background: b.is_open ? '#dcfce7' : '#fff', color: b.is_open ? '#1a8a18' : '#dc2626', border: `1px solid ${b.is_open ? '#bbf7d0' : '#fca5a5'}` }}>
-                  {b.is_open ? 'Otevřená' : 'Zavřená'}
+                  className="rounded-btn text-[12px] font-extrabold cursor-pointer min-h-[36px]"
+                  style={{ padding: '4px 12px', maxWidth: 170, background: b.is_open ? state.bg : '#fff', color: state.color, border: `1px solid ${b.is_open ? state.bg : '#fca5a5'}` }}>
+                  {state.label}
                 </button>
               </div>
             </div>
@@ -47,9 +50,9 @@ export default function BranchesListMobile({ branches, filtered, stats, bookingS
               <div className="rounded-lg text-[12px]" style={{ padding: '8px 10px', background: '#dc2626', color: '#fff' }}>
                 <div className="font-extrabold uppercase">🚨 Dveře otevřeny bez kódu{alerts.length > 1 ? ` ×${alerts.length}` : ''}</div>
                 {alerts.map(a => (
-                  <div key={a.id}>{a.title} · {fmtAlertTime(a.created_at)}{a.closed_at ? ' (dveře znovu zavřeny)' : ' (dveře stále otevřené)'}</div>
+                  <div key={a.id}>{alertLine(a)}</div>
                 ))}
-                <div style={{ opacity: 0.85 }}>Otevřete detail → Samoobsluha a poplach potvrďte.</div>
+                <div style={{ opacity: 0.85 }}>Otevřete pobočku a poplach potvrďte.</div>
               </div>
             )}
 
@@ -62,10 +65,10 @@ export default function BranchesListMobile({ branches, filtered, stats, bookingS
 
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]" style={{ color: '#1a2e22' }}>
               <span>
-                Motorky: <b style={{ color: '#1a8a18' }}>{st.active || 0}</b> / {st.total || 0}
-                {st.maintenance > 0 && <span className="text-[12px] ml-1" style={{ color: '#b45309' }}>({st.maintenance} servis)</span>}
+                Motorky: {errors.motos ? '—' : <><b style={{ color: '#1a8a18' }}>{st.active || 0}</b> / {st.total || 0}</>}
+                {st.maintenance > 0 && <span className="text-[12px] ml-1" style={{ color: '#b45309' }}>({st.maintenance} v servisu)</span>}
               </span>
-              <span>Rezervace: <b style={{ color: bk > 0 ? '#8b5cf6' : '#1a2e22' }}>{bk}</b></span>
+              <span>Rezervace: <b style={{ color: bk > 0 ? '#8b5cf6' : '#1a2e22' }}>{errors.bookings ? '—' : bk}</b></span>
             </div>
 
             <div className="flex flex-wrap gap-2 pt-1 mt-auto" onClick={e => e.stopPropagation()}>{/* mt-auto: tlačítka dole i v natažené kartě (tablet, 2 sloupce) */}

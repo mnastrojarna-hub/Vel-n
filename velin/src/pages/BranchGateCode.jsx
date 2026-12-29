@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
-import { RpiSection, Btn, Chip, Input } from './BranchRpiUi'
+import { ask } from '../lib/ask'
+import { plural } from '../lib/format'
+import { staffErr } from '../lib/staffError'
+import Group from './pobocky/Group'
+import { Btn, Chip, Input } from './BranchRpiUi'
 import { GATE_CODE_RE } from '../lib/branchGate'
 
 // ─── Vjezdová brána — kód schránky s klíčem (branch_gate_access, 2026-10-04) ──────────────
@@ -16,7 +20,8 @@ const HINT = 'Kód HORNÍ schránky na sloupku vrat, ve které je klíč od visa
 const TABLE = 'branch_gate_access'
 const boxStyle = { background: '#f8fcfa', border: '1px solid #d4e8e0' }
 
-function BranchGateCodeBlock({ branchId }) {
+/** `hideWhenEmpty` = pobočka bez samoobsluhy: blok se ukáže, jen když kód brány opravdu má. */
+function BranchGateCodeBlock({ branchId, hideWhenEmpty = false }) {
   const [row, setRow] = useState(null)
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState(null)
@@ -28,7 +33,7 @@ function BranchGateCodeBlock({ branchId }) {
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.from(TABLE).select('*').eq('branch_id', branchId).maybeSingle()
-    if (e) setError(`Kód brány nelze načíst: ${e.message} (tabulka ${TABLE} nemusí být ještě nasazená)`)
+    if (e) setError(`Kód brány se nepodařilo načíst. ${staffErr(e)}`)
     else { setRow(data || null); setError(null) }
     setLoaded(true)
   }, [branchId])
@@ -46,7 +51,7 @@ function BranchGateCodeBlock({ branchId }) {
   // (dřív by po neúspěšném UPDATE nabídla rozeslat STARÝ kód všem rezervacím).
   async function run(fn) {
     setBusy(true)
-    try { await fn(); setEditing(false); await load(); return true } catch (e) { setError(e.message || String(e)); return false } finally { setBusy(false) }
+    try { await fn(); setEditing(false); await load(); return true } catch (e) { setError(staffErr(e, 'Změna se neuložila.')); return false } finally { setBusy(false) }
   }
 
   // UPDATE bez oprávnění (RLS) chybu nevrací, jen 0 řádků → ověřit přes .select()
@@ -64,7 +69,8 @@ function BranchGateCodeBlock({ branchId }) {
       if (e1 || !dry?.success) { setInfo(e1 ? `Dopo­slání kódů nelze ověřit: ${e1.message}` : null); return }
       const n = dry.count || 0
       if (!n) { setInfo('Žádná stávající rezervace s vydanými kódy — nikomu se nic neposílá.'); return }
-      if (!window.confirm(`Poslat aktuální kódy včetně kódu brány ${n} zákazníkům se stávajícími rezervacemi na této pobočce? (zpráva v aplikaci, SMS/WhatsApp a e-mail — pořadí brána → šatna → motorka)`)) {
+      if (!(await ask(`Poslat aktuální kódy včetně kódu brány ${plural(n, 'zákazníkovi', 'zákazníkům', 'zákazníkům')} se stávající rezervací na této pobočce?\nDostanou zprávu v aplikaci, SMS / WhatsApp a e-mail (pořadí brána → šatna → motorka).`,
+        { title: 'Poslat nový kód zákazníkům', confirmLabel: 'Poslat kódy' }))) {
         setInfo(`Kód uložen. Stávajícím rezervacím (${n}) se kód brány NEPOSLAL — zákazníci ho uvidí jen v aplikaci.`)
         return
       }
@@ -72,7 +78,7 @@ function BranchGateCodeBlock({ branchId }) {
       if (e2) throw e2
       setInfo(`Kódy odeslány ${data?.notified ?? 0} zákazníkům.`)
       audit('branch_gate_code_notified', { notified: data?.notified ?? 0 })
-    } catch (e) { setError(e.message || String(e)) }
+    } catch (e) { setError(staffErr(e, 'Kódy se nepodařilo odeslat.')) }
   }
 
   function startEdit() { setCode(row?.lockbox_code || ''); setNote(row?.note || ''); setError(null); setEditing(true) }
@@ -92,13 +98,14 @@ function BranchGateCodeBlock({ branchId }) {
     }).then((ok) => { if (ok && (!row || codeChanged)) return offerNotify() })
   }
 
-  function toggle() {
+  async function toggle() {
     const next = !row.is_active
-    if (!next && !window.confirm('Vypnout kód brány? Zákazníci pak kód brány ani postup s bránou nedostanou (v aplikaci, e-mailu, SMS ani ve zprávách).')) return
+    if (!next && !(await ask('Vypnout kód brány?\nZákazníci pak kód brány ani postup s bránou nedostanou — v aplikaci, e-mailu, SMS ani ve zprávách.', { title: 'Vypnout kód brány', danger: true, confirmLabel: 'Vypnout kód brány' }))) return
     return run(async () => { await update({ is_active: next }); audit('branch_gate_code_toggled', { is_active: next }) })
       .then((ok) => { if (ok && next) return offerNotify() })
   }
 
+  if (hideWhenEmpty && !row) return null
   let body
   if (!loaded) body = <div className="text-[12px]" style={{ color: '#6b8c7a' }}>Načítám…</div>
   else if (editing) body = (
@@ -138,11 +145,11 @@ function BranchGateCodeBlock({ branchId }) {
   )
 
   return (
-    <RpiSection title="Vjezdová brána — kód schránky s klíčem" hint={HINT}>
+    <Group title="Vjezdová brána — kód schránky s klíčem" hint={HINT}>
       {error && <div className="p-2 rounded-card text-sm mb-2" style={{ background: '#fee2e2', color: '#dc2626' }}>{error}</div>}
       {info && <div className="p-2 rounded-card text-sm mb-2" style={{ background: '#ecfdf5', color: '#065f46' }}>{info}</div>}
       {body}
-    </RpiSection>
+    </Group>
   )
 }
 

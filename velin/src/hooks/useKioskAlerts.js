@@ -9,6 +9,7 @@ export const KIOSK_ALERT_SELECT = 'id, branch_id, device_id, door_id, zone, box_
 export function useKioskAlerts({ branchId = null, notify = false } = {}) {
   const [alerts, setAlerts] = useState([])
   const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState(null)   // výpadek načtení se nesmí tvářit jako „žádný poplach“
   const seq = useRef(0)
 
   const load = useCallback(async () => {
@@ -19,6 +20,7 @@ export function useKioskAlerts({ branchId = null, notify = false } = {}) {
     const { data, error } = await q
     if (my !== seq.current) return           // přišel novější výsledek
     if (!error) setAlerts(data || [])
+    setError(error || null)
     setLoaded(true)
   }, [branchId])
 
@@ -33,7 +35,7 @@ export function useKioskAlerts({ branchId = null, notify = false } = {}) {
           && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
           try {
             new Notification('🚨 ' + (n.title || 'Dveře otevřeny bez kódu'), {
-              body: 'Samoobsluha — otevřete Velín → Pobočky a poplach potvrďte.', tag: 'kiosk-alert-' + n.id,
+              body: 'Otevřete Velín → Pobočky → pobočka a poplach potvrďte.', tag: 'kiosk-alert-' + n.id,
             })
           } catch { /* prohlížeč bez notifikací */ }
         }
@@ -43,7 +45,7 @@ export function useKioskAlerts({ branchId = null, notify = false } = {}) {
     return () => { clearInterval(t); supabase.removeChannel(channel) }
   }, [load, branchId, notify])
 
-  return { alerts, loaded, reload: load }
+  return { alerts, loaded, error, reload: load }
 }
 
 export async function acknowledgeKioskAlert(id) {
