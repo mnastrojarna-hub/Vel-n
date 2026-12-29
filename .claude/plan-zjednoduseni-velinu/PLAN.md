@@ -71,7 +71,7 @@ Rozhodnuto (2026-12-29): úkony jen podle času = body kontroly při velkém ser
 - **Tržby = doklady** (faktury − dobropisy) v celém Velínu → etapy 3 a 4: Analýza a Statistiky přejdou z
   ceny rezervací a z účetních záznamů na doklady; rozpad na motorku a pobočku přes rezervaci dokladu.
 - **Schováno**: Zaměstnanci z menu, Státní správa zúžená na Firemní údaje, zvonek AI pryč, žluté bloky
-  jdou vypnout (`OPRAVENO.md` §5). AI Ředitel: nastavení agentů do AI Copilota, pak pryč z menu.
+  jdou vypnout (`OPRAVENO.md` §5). AI Ředitel: nastavení agentů je v AI Copilotu, z menu pryč (`OPRAVENO_2.md` §3).
 
 ## 3. Co se nemění
 

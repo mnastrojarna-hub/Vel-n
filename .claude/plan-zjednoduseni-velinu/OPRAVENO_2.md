@@ -35,7 +35,17 @@ nahrazuje ho naplánovaný servisní záznam na konkrétní den.
   `_create_gear_po` a `auto_order_gear_shortages` („Chybí kus“ → objednávka) používají stejný neexistující
   sloupec.
 
-## 3. Ověření
+## 3. AI Ředitel → AI Copilot
+
+- AI Copilot → záložka **Agenti** → „Agenti pro zákazníky“: nastavení SOS agenta, Web agenta a Správce zpráv
+  (stejné formuláře, stejné místo uložení). Vidí je jen účet, který měl přístup do AI Ředitele; v seznamu
+  oprávnění se to jmenuje „Nastavení AI agentů“.
+- Briefing, priority a zdraví agentů = rychlá volba „Briefing & priority“ v chatu Copilota.
+- AI Ředitel není v menu. Adresa `/orchestrator` funguje dál (nic se nesmazalo); vrácení = jedno slovo
+  v `lib/velinSections.js`.
+- Ověřeno v prohlížeči naslepo: majitel, zaměstnanec bez oprávnění (nastavení nevidí), telefon. 0 chyb.
+
+## 4. Ověření Servisu
 
 Sestavení, strojová kontrola (0 nálezů) a zkouška v prohlížeči na 27 skutečných motorkách s vymyšlenou
 servisní historií, jednou nad dnešní a jednou nad novou databází: 11 kroků, 0 chyb, počítač i telefon.

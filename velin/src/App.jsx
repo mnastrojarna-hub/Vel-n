@@ -94,7 +94,7 @@ export default function App() {
           <Route path="/predplatne" element={G('subscriptions', <Subscriptions />)} />
           <Route path="/marketing" element={G('marketing', <Marketing admin={admin} />)} />
           <Route path="/statni-sprava" element={G('government', <Government />)} />
-          <Route path="/ai-copilot" element={G('ai', <AICopilot />)} />
+          <Route path="/ai-copilot" element={G('ai', <AICopilot admin={admin} />)} />
           <Route path="/slevove-kody" element={G('discount-codes', <DiscountCodes />)} />
           <Route path="/pobocky" element={G('branches', <Branches />)} />
           <Route path="/logistika" element={G('logistics', <Logistika />)} />

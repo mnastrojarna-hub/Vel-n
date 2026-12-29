@@ -32,7 +32,9 @@ export const VELIN_SECTIONS = [
   { id: 'marketing', path: '/marketing', label: 'Marketing', icon: '📣', needsSql: 'marketing' },
   { id: 'government', path: '/statni-sprava', label: 'Státní správa', icon: '🏛️' },
   { id: 'ai', path: '/ai-copilot', label: 'AI Copilot', icon: '🤖' },
-  { id: 'orchestrator', path: '/orchestrator', label: 'AI Ředitel', icon: '👔' },
+  // Skryto z menu (majitel 2026-12-29): nastavení živých agentů, briefing a priority jsou v AI Copilotovi
+  // (záložka Agenti). Oprávnění dál rozhoduje, kdo je smí měnit → v seznamu oprávnění se jmenuje podle toho.
+  { id: 'orchestrator', path: '/orchestrator', label: 'AI Ředitel', accessLabel: 'Nastavení AI agentů', icon: '👔', hidden: true },
   { id: 'sos', path: '/sos', label: 'SOS Panel', icon: '🚨', badgeKey: 'sos' },
   // Skryto z menu (majitel 2026-12-29). Pozor: seznam zaměstnanců čte Servis (výběr technika + hodinová
   // sazba — pages/service/ServiceFormFields.jsx); stránka je dál na adrese /zamestnanci.
@@ -94,7 +96,7 @@ export function describeSections(admin) {
   if (isSuperadmin(admin)) return 'Vše (superadmin)'
   const allowed = allowedSectionIds(admin)
   if (allowed === null) return 'Vše'
-  const labels = ASSIGNABLE_SECTIONS.filter(s => allowed.includes(s.id)).map(s => s.label)
+  const labels = ASSIGNABLE_SECTIONS.filter(s => allowed.includes(s.id)).map(s => s.accessLabel || s.label)
   if (labels.length === 0) return 'Nic (bez přístupu)'
   if (labels.length <= 3) return labels.join(', ')
   return `${labels.slice(0, 3).join(', ')} +${labels.length - 3}`
