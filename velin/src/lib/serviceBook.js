@@ -73,7 +73,7 @@ export async function applyServicePresets(motoId = null) {
 }
 
 /**
- * „Vše v pořádku k dnešku“: plány po termínu / blíží se / neověřené (motorka, nebo NULL = flotila) dostanou
+ * „Převzít stav z papíru“: plány po termínu / blíží se / neověřené (motorka, nebo NULL = flotila) dostanou
  * „naposledy provedeno“ = dnes při aktuálním stavu tachometru (stav převzatý z jiné evidence). Plány v pořádku
  * se nemění, dokončený servisní záznam baseline znovu přepíše.
  */

@@ -30,7 +30,7 @@ const Btn = ({ onClick, color, children, title, disabled }) => <button type="but
  */
 export default function ServicePlanCard({ moto, due, schedules, checks = [], partsBySchedule = {}, inventoryItems = [], unitLabel = 'km', onChanged, logAudit, partsApi, onAddSchedule, saving, existingTaskKeys = [] }) {
   const me = useAdminIdentity()
-  const isSuper = !technicianLocked(me)         // „Vše v pořádku k dnešku“ = rozhodnutí majitele (podúčet ne)
+  const isSuper = !technicianLocked(me)         // „Převzít stav z papíru“ = rozhodnutí majitele (podúčet ne)
   const [busy, setBusy] = useState(null)
   const [done, setDone] = useState(null)        // { id, km, date, toLog } — editor „Provedeno“
   const [editing, setEditing] = useState(null)
@@ -84,7 +84,7 @@ export default function ServicePlanCard({ moto, due, schedules, checks = [], par
           </div>
         </div>
         <div className="flex gap-2 flex-wrap">
-          {isSuper && <button onClick={acceptAll} disabled={busy === 'accept'} className="rounded-btn text-xs font-extrabold uppercase cursor-pointer px-3 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): úkony po termínu, do 1 000 km a bez km začnou počítat od dnešního stavu tachometru (jen superadmin)">Vše v pořádku k dnešku</button>}
+          {isSuper && <button onClick={acceptAll} disabled={busy === 'accept'} className="rounded-btn text-xs font-extrabold uppercase cursor-pointer px-3 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): úkony po termínu, do 1 000 km a bez km začnou počítat od dnešního stavu tachometru (jen majitel)">Převzít stav z papíru</button>}
           <button onClick={applyStd} disabled={busy === 'std'} className="rounded-btn text-xs font-extrabold uppercase cursor-pointer px-3 py-1.5 max-lg:py-2.5" style={{ background: '#eef2ff', color: '#4f46e5', border: 'none' }} title="Založí chybějící plány základního standardu dle výrobce / katalogu">Doplnit standardní plány</button>
           <AddScheduleBtn onAdd={onAddSchedule} saving={saving} unitLabel={unitLabel} existingTypes={(schedules || []).map(s => s.description)} existingTaskKeys={existingTaskKeys} />
         </div>

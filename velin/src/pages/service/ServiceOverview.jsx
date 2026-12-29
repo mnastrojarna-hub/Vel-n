@@ -20,7 +20,7 @@ import { technicianLocked } from './ServiceFormFields'
 export default function ServiceOverview({ onRefresh, onStk }) {
   const navigate = useNavigate()
   const me = useAdminIdentity()
-  const isSuper = !technicianLocked(me)   // hromadné „Vše v pořádku k dnešku“ = jen superadmin (podúčet ne)
+  const isSuper = !technicianLocked(me)   // hromadné „Převzít stav z papíru“ = jen superadmin (podúčet ne)
   const [due, setDue] = useState([])
   const [stk, setStk] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -53,11 +53,11 @@ export default function ServiceOverview({ onRefresh, onStk }) {
   const todo = groups.filter(g => g.overdue + g.due_soon > 0)
   const missing = groups.filter(g => g.unknown > 0)
 
-  // „Vše v pořádku k dnešku“ pro celou flotilu — stav hlídaný jinde (papír); plány v pořádku se nemění
+  // „Převzít stav z papíru“ pro celou flotilu — stav hlídaný jinde (papír); plány v pořádku se nemění
   async function acceptFleet() {
     const n = due.filter(r => !r.open_log_id && r.state !== 'ok' && !(r.state === 'due_soon' && r.baseline_source === 'log')).length
     if (!n) { setMsg('Žádný úkon není po termínu, do 1 000 km ani bez km — není co převzít.'); return }
-    if (!(await ask(`Převzít stav z jiné evidence pro CELOU flotilu: ${n} úkonů (po termínu / do 1 000 km / chybí km) dostane „naposledy provedeno“ = dnes při aktuálním stavu tachometru každé motorky. Úkony v pořádku a úkony blížící se podle skutečného servisního záznamu se nemění. Pokračovat?`, { title: 'Vše v pořádku k dnešku' }))) return
+    if (!(await ask(`Převzít stav z jiné evidence pro CELOU flotilu: ${n} úkonů (po termínu / do 1 000 km / chybí km) dostane „naposledy provedeno“ = dnes při aktuálním stavu tachometru každé motorky. Úkony v pořádku a úkony blížící se podle skutečného servisního záznamu se nemění. Pokračovat?`, { title: 'Převzít stav z papíru', confirmLabel: 'Převzít stav' }))) return
     setBusy(true); setMsg(null)
     try { const r = await acceptServiceState(null, `stav převzat z evidence ${fmtDate(todayIso())}`); setMsg(`Převzato: ${r?.updated || 0} úkonů u ${r?.motos || 0} motorek se počítá od dnešního stavu tachometru.`); reload() }
     catch (e) { await tell('Stav se nepodařilo převzít: ' + staffErr(e), { danger: true }) }
@@ -71,7 +71,7 @@ export default function ServiceOverview({ onRefresh, onStk }) {
       <div className="flex items-center gap-3 flex-wrap">
         <SearchInput value={q} onChange={setQ} placeholder="Hledat motorku / SPZ / úkon…" />
         <span className="text-xs flex-1 max-md:basis-full" style={{ color: '#6b7280' }}>Jen to, co je po termínu nebo zbývá nejvýš 1 000 km. Počítá se od km posledního servisu, u nového stroje od nákupu.</span>
-        {isSuper && !error && <button onClick={acceptFleet} disabled={busy} className="rounded-btn text-xs font-extrabold uppercase tracking-wide cursor-pointer px-3.5 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): úkony po termínu, do 1 000 km a bez km začnou v celé flotile počítat od dnešního stavu tachometru (jen superadmin)">Vše v pořádku k dnešku</button>}
+        {isSuper && !error && <button onClick={acceptFleet} disabled={busy} className="rounded-btn text-xs font-extrabold uppercase tracking-wide cursor-pointer px-3.5 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): úkony po termínu, do 1 000 km a bez km začnou v celé flotile počítat od dnešního stavu tachometru (jen majitel)">Převzít stav z papíru</button>}
       </div>
       {msg && <div className="text-sm p-2 rounded" style={{ background: '#dcfce7', color: '#1a8a18' }}>{msg}</div>}
       <LoadError error={error} onRetry={load} what="servisní úkony" />

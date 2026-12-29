@@ -20,7 +20,7 @@ export default function Layout({ admin, onSignOut }) {
           </ErrorBoundary>
         </div>
       </div>
-      <DebugPanel />
+      <DebugPanel technician={admin?.role === 'superadmin'} />
     </div>
   )
 }

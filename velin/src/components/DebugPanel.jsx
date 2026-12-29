@@ -3,7 +3,8 @@ import { addLogListener, getLogBuffer, clearLogBuffer, exportLogText } from '../
 import { useIsMobile } from '../hooks/useIsMobile'
 import { useDebugMode, setLocalDebugMode } from '../hooks/useDebugMode'
 
-export default function DebugPanel() {
+/** Technický záznam chyb. Vidí ho majitel; ostatní jen se zapnutou diagnostikou (adresa s ?debug=1). */
+export default function DebugPanel({ technician = false }) {
   const [open, setOpen] = useState(false)
   const [logs, setLogs] = useState(() => getLogBuffer())
   const [filter, setFilter] = useState('all')
@@ -28,6 +29,7 @@ export default function DebugPanel() {
     })
   }
 
+  if (!technician && !diag) return null
   if (!open) {
     return (
       <button
