@@ -35,6 +35,7 @@ import { customerManualCapCzk } from './manual-cap.ts'
 import { withReasons } from '../_shared/reasons/response.ts'
 import { chainAdjHaleru, chainHeldText, staffChainCapHaleru, type ChainAdj, type ChainHeld } from './chain.ts' // strop vratky přes řetěz výměny motorky
 // Krypto platby (K1 §6–7, SQL 20261214b4): ruční vratka ve stejné minci místo převodu; bez SQL nečinné (crypto-refund.ts)
+import { cardOrderRefund } from './order-refund.ts' // vrácení peněz za objednávku e-shopu placenou kartou (2026-12-29)
 import { cryptoCapacityCzk, cryptoCreditNoteLine, cryptoOrderRefund, cryptoRefundSource, openCryptoRefund } from './crypto-refund.ts'
 
 const CORS = {
@@ -104,6 +105,8 @@ function renderCreditNoteHtml(opts: {
   customer: { full_name?: string; email?: string; phone?: string; street?: string; city?: string; zip?: string; ico?: string; dic?: string; company?: string | null; company_address?: string | null };
   originalInvoiceNumber?: string | null; stripeRefundId: string | null;
   cardBrand?: string | null; cardLast4?: string | null; manual?: boolean;
+  /** dobropis k objednávce e-shopu: číslo objednávky místo řádků Rezervace / Termín (order-refund.ts) */
+  orderNumber?: string | null
   /** text způsobu vrácení u ruční vratky (krypto: cryptoCreditNoteLine); bez něj převod na účet */
   manualLine?: string | null;
   /** vystavitel = vystavitel opravovaného dokladu (credit-note-issuer.ts); bez něj aktuální provozovatel */
@@ -155,8 +158,8 @@ tr.total td{background:#fef2f2;font-weight:800;font-size:15px;color:#dc2626;bord
   </div>
   <div class="box"><h3>Detaily refundu</h3>
     <p>Důvod: <strong>${opts.reasonText}</strong></p>
-    <p>Rezervace: ${opts.motoModel}</p>
-    <p>Termín: ${opts.bookingDates}</p>
+    ${opts.orderNumber ? `<p>Objednávka: ${opts.orderNumber}</p>` : `<p>Rezervace: ${opts.motoModel}</p>
+    <p>Termín: ${opts.bookingDates}</p>`}
     <p>Procento vrácení: <strong>${opts.refundPercent} %</strong></p>
     <p style="font-size:11px;color:#4a5a52;word-break:break-all">Stripe refund: ${opts.stripeRefundId}</p>
   </div>
@@ -1638,54 +1641,15 @@ async function serve(req: Request): Promise<Response> {
     } else if (order_id) {
       entityType = 'shop'
       // Objednávka / poukaz zaplacený kryptoměnou (Velín „Založit krypto vratku“, K4 §4.6): krypto vratka bez dobropisu,
-      // PŘED čtením objednávky níže (to dnes čte neexistující total_amount → 404, STATE_6 2026-09-24). Jiné objednávky
-      // (i bez krypto SQL) → cryptoOrderRefund vrátí null a jede dnešní cesta beze změny.
+      // PŘED platbou kartou níže. Jiné objednávky (i bez krypto SQL) → cryptoOrderRefund vrátí null.
       if (!isCustomer) {
         const cr = await cryptoOrderRefund(supabase, order_id, amount, dlog)
         if (cr) return new Response(JSON.stringify(cr), { status: cr.success ? 200 : 409, headers: { ...CORS, 'Content-Type': 'application/json' } })
       }
-      const { data } = await supabase.from('shop_orders')
-        .select('customer_id, stripe_payment_intent_id, stripe_session_id, total_amount, payment_status')
-        .eq('id', order_id)
-        .single()
-
-      if (!data) {
-        return new Response(
-          JSON.stringify({ success: false, error: 'Order not found', code: 'not_found' }),
-          { status: 404, headers: { ...CORS, 'Content-Type': 'application/json' } }
-        )
-      }
-
-      // Vlastnictví: přihlášený zákazník smí refundovat jen SVOU objednávku.
-      if (caller.kind === 'user' && data.customer_id !== caller.userId) {
-        await dlog('ownership_denied', 'error')
-        return forbidden(CORS, 'not_owner')
-      }
-      if (data.payment_status !== 'paid') {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: `Order is not paid (current: ${data.payment_status}) — cannot refund`,
-            code: 'not_paid',
-            current_status: data.payment_status,
-          }),
-          { status: 400, headers: { ...CORS, 'Content-Type': 'application/json' } }
-        )
-      }
-      stripePaymentIntentId = data.stripe_payment_intent_id
-      if (!stripePaymentIntentId && data.stripe_session_id) {
-        try {
-          const sess = await stripe.checkout.sessions.retrieve(data.stripe_session_id)
-          const piFromSess = typeof sess.payment_intent === 'string'
-            ? sess.payment_intent
-            : (sess.payment_intent as any)?.id || null
-          // Stejný guard jako u bookingu: PI jen ze ZAPLACENÉ session.
-          if (piFromSess && sess.payment_status === 'paid') {
-            stripePaymentIntentId = piFromSess
-            await supabase.from('shop_orders').update({ stripe_payment_intent_id: piFromSess }).eq('id', order_id)
-          }
-        } catch (e) { console.warn('[process-refund] session PI resolve failed (order):', (e as Error).message) }
-      }
+      // Platba kartou (2026-12-29): vlastní uzavřený postup — order-refund.ts. Zákazník se sem nedostane (customer_booking_only výše).
+      const r = await cardOrderRefund({ supabase, stripe, dlog, nextNumber: () => nextDocNumber(supabase, 'DB'),
+        renderHtml: renderCreditNoteHtml, toPdf: htmlToPdf, opsMail: sendOpsMail }, order_id, amount)
+      return new Response(JSON.stringify(r.body), { status: r.status, headers: { ...CORS, 'Content-Type': 'application/json' } })
     }
 
     if (!stripePaymentIntentId) {

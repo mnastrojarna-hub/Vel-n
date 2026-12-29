@@ -15,6 +15,8 @@ import { Loading, Empty, LoadError } from '../../components/ui/States'
 import { tell } from '../../lib/ask'
 import { dateText, dateTimeText } from '../../lib/format'
 import { staffErr } from '../../lib/staffError'
+import { useBroadcastSchedule, willSend } from './broadcastSchedule'
+import ScheduleSwitch from './ScheduleSwitch'
 import CampaignCreateModal from './CampaignCreateModal'
 import CampaignsMobileList from './CampaignsMobileList'
 import CampaignsMobileDetail from './CampaignsMobileDetail'
@@ -26,6 +28,7 @@ const CHANNEL_LABELS = { sms: 'SMS', email: 'E-mail', whatsapp: 'WhatsApp' }
 const STATUS_MAP = {
   draft:     { label: 'Koncept',    color: '#6b7280', bg: '#f3f4f6' },
   scheduled: { label: 'Naplánováno', color: '#2563eb', bg: '#dbeafe' },
+  waiting:   { label: 'Neodešle se sama', color: '#92400e', bg: '#fef3c7' },   // naplánovaná, kterou server nepošle
   sending:   { label: 'Odesílá se', color: '#b45309', bg: '#fef3c7' },
   completed: { label: 'Dokončeno',  color: '#1a8a18', bg: '#dcfce7' },
   cancelled: { label: 'Zrušeno',    color: '#dc2626', bg: '#fee2e2' },
@@ -42,6 +45,8 @@ const STATUS_OPTIONS = [
 export default function CampaignsTab({ channel }) {
   const debugMode = useDebugMode()
   const isMobile = useIsMobile()
+  const schedule = useBroadcastSchedule()
+  const shown = (c) => (c.status === 'scheduled' && !willSend(c, schedule) ? 'waiting' : c.status)
   const [campaigns, setCampaigns] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -183,7 +188,7 @@ export default function CampaignsTab({ channel }) {
       onCancel={() => setConfirm(null)}
     />
   )
-  const createModal = <CampaignCreateModal open={showCreate} channel={channel} onClose={() => setShowCreate(false)} onCreated={load} />
+  const createModal = <CampaignCreateModal open={showCreate} channel={channel} scheduleOn={schedule.on} onClose={() => setShowCreate(false)} onCreated={load} />
 
   // Telefon/tablet: karty, skládací filtry a mobilní detail; data, dialogy i akce zůstávají sdílené.
   // Dialogy stojí v obou rozvrženích na stejném místě stromu — při přechodu přes 1024 px
@@ -192,7 +197,9 @@ export default function CampaignsTab({ channel }) {
     <div>
       {isMobile ? (
         <>
+          <ScheduleSwitch schedule={schedule} />
           <CampaignsMobileList
+            shownStatus={shown}
             channel={channel} campaigns={campaigns} total={total} loading={loading} error={error} onRetry={load} debugMode={debugMode}
             page={page} totalPages={totalPages} setPage={setPage} filters={filters} setFilters={setFilters}
             statusOptions={STATUS_OPTIONS} statusMap={STATUS_MAP}
@@ -202,7 +209,7 @@ export default function CampaignsTab({ channel }) {
           />
           {detail && (
             <CampaignsMobileDetail
-              detail={detail} channelLabel={CHANNEL_LABELS[channel] || channel} statusMap={STATUS_MAP}
+              detail={{ ...detail, shown: shown(detail) }} channelLabel={CHANNEL_LABELS[channel] || channel} statusMap={STATUS_MAP}
               logs={detailLogs} logsLoading={detailLogsLoading} logsErr={detailLogsErr} noLogsText={noLogsText} onAllLogs={detailLogs.length === LOGS_PREVIEW ? () => loadDetailLogs(detail.id, true) : null} onClose={() => setDetail(null)} onAction={setConfirm}
               fmtDateTime={dateTimeText}
             />
@@ -220,6 +227,8 @@ export default function CampaignsTab({ channel }) {
         </div>
         <Button green onClick={() => setShowCreate(true)}>+ Nová kampaň</Button>
       </div>
+
+      <ScheduleSwitch schedule={schedule} />
 
       {/* Filtry */}
       <div className="flex flex-wrap items-center gap-3 mb-4">
@@ -274,7 +283,7 @@ export default function CampaignsTab({ channel }) {
             </thead>
             <tbody>
               {campaigns.map(c => {
-                const st = STATUS_MAP[c.status] || { label: c.status || '—', color: '#1a2e22', bg: '#f3f4f6' }
+                const st = STATUS_MAP[shown(c)] || { label: c.status || '—', color: '#1a2e22', bg: '#f3f4f6' }
                 return (
                   <TRow key={c.id}>
                     <TD bold><button type="button" onClick={() => openDetail(c)} className="font-bold underline text-left cursor-pointer border-none bg-transparent p-0" style={{ color: '#2563eb' }}>{c.name || '—'}</button></TD>
@@ -308,7 +317,7 @@ export default function CampaignsTab({ channel }) {
           {/* Hlavička */}
           <div className="flex items-center gap-2 mb-4">
             <span className="font-extrabold" style={{ fontSize: 16, color: '#0f1a14' }}>{detail.name}</span>
-            <Badge label={(STATUS_MAP[detail.status] || {}).label || detail.status} color={(STATUS_MAP[detail.status] || {}).color || '#1a2e22'} bg={(STATUS_MAP[detail.status] || {}).bg || '#f3f4f6'} />
+            <Badge label={(STATUS_MAP[shown(detail)] || {}).label || detail.status} color={(STATUS_MAP[shown(detail)] || {}).color || '#1a2e22'} bg={(STATUS_MAP[shown(detail)] || {}).bg || '#f3f4f6'} />
             <Badge label={CHANNEL_LABELS[channel] || channel} color="#2563eb" bg="#dbeafe" />
           </div>
 

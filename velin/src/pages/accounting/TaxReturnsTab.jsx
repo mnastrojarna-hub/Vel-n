@@ -8,6 +8,9 @@ import Modal from '../../components/ui/Modal'
 import { useDebugMode } from '../../hooks/useDebugMode'
 import { Loading, LoadError } from '../../components/ui/States'
 import { must } from '../finance/financeUi'
+import { fetchAllRows } from '../../lib/branchFleet'
+import { loadInvoices, revenueIn, sumAmount } from '../../lib/metrics'
+import { expenseEntries } from '../../lib/revenueUtils'
 import { tell } from '../../lib/ask'
 import { staffErr } from '../../lib/staffError'
 
@@ -55,22 +58,20 @@ export default function TaxReturnsTab() {
       const yearEnd = `${year}-12-31`
 
       // Gather all financial data
-      const [revenueRes, expenseRes, invoicesRes, payrollsRes, depreciationRes, assetsRes] = await Promise.all([
-        supabase.from('accounting_entries').select('amount').eq('type', 'income').gte('date', yearStart).lte('date', yearEnd),
-        supabase.from('accounting_entries').select('amount').eq('type', 'expense').gte('date', yearStart).lte('date', yearEnd),
-        supabase.from('invoices').select('total, type').gte('issue_date', yearStart).lte('issue_date', yearEnd),
+      // Tržby i výdaje stejně jako Finance → Přehled: tržby z dokladů, výdaje = skutečné nákupy bez odpisů (ty vede účetní).
+      const [invoices, entries, payrollsRes] = await Promise.all([
+        loadInvoices(),
+        fetchAllRows(() => supabase.from('accounting_entries').select('id, type, amount, category, description')
+          .gte('date', yearStart).lte('date', yearEnd).order('id')),
         supabase.from('acc_payrolls').select('total_employer_cost, gross_salary').eq('year', year),
-        supabase.from('acc_depreciation_entries').select('annual_amount').eq('year', year),
-        supabase.from('acc_long_term_assets').select('purchase_price'),
       ])
+      if (payrollsRes.error) throw payrollsRes.error   // z neúplných údajů by vyšla špatná daň
 
-      const bad = [revenueRes, expenseRes, invoicesRes, payrollsRes, depreciationRes].find(r => r.error)
-      if (bad) throw bad.error   // z neúplných údajů by vyšla špatná daň
-
-      const totalRevenue = (revenueRes.data || []).reduce((s, e) => s + Math.abs(e.amount || 0), 0)
-      const totalExpenses = (expenseRes.data || []).reduce((s, e) => s + Math.abs(e.amount || 0), 0)
+      const revenueList = revenueIn(invoices, yearStart, yearEnd), expenseList = expenseEntries(entries)
+      const totalRevenue = sumAmount(revenueList)
+      const totalExpenses = expenseList.reduce((s, e) => s + Math.abs(Number(e.amount) || 0), 0)
       const totalPayroll = (payrollsRes.data || []).reduce((s, p) => s + (p.total_employer_cost || 0), 0)
-      const totalDepreciation = (depreciationRes.data || []).reduce((s, d) => s + (d.annual_amount || 0), 0)
+      const totalDepreciation = 0
 
       const grossIncome = totalRevenue
       const deductibleExpenses = totalExpenses + totalPayroll + totalDepreciation
@@ -115,9 +116,9 @@ export default function TaxReturnsTab() {
         tax_to_refund: taxToRefund,
         status: 'prepared',
         details: {
-          revenue_entries: revenueRes.data?.length || 0,
-          expense_entries: expenseRes.data?.length || 0,
-          invoices_count: invoicesRes.data?.length || 0,
+          revenue_entries: revenueList.length,
+          expense_entries: expenseList.length,
+          invoices_count: revenueList.length,
           payroll_months: payrollsRes.data?.length || 0,
           generated_at: new Date().toISOString(),
         },
@@ -156,7 +157,7 @@ export default function TaxReturnsTab() {
         </Button>
       </div>
 
-      <Card className="mb-4"><p className="text-sm m-0" style={{ color: '#b45309' }}><b>Jen orientační výpočet.</b> Počítá daň podle pravidel pro podnikatele (fyzickou osobu, 15 % / 23 % a sleva na poplatníka). Pro MotoGo24 s.r.o. tahle pravidla neplatí — k podání přiznání za firmu ho nepoužívejte.</p></Card>
+      <Card className="mb-4"><p className="text-sm m-0" style={{ color: '#b45309' }}><b>Jen orientační výpočet.</b> Počítá daň podle pravidel pro podnikatele (fyzickou osobu, 15 % / 23 % a sleva na poplatníka). Pro MotoGo24 s.r.o. tahle pravidla neplatí — k podání přiznání za firmu ho nepoužívejte. Tržby jsou z dokladů, výdaje jsou skutečné nákupy bez odpisů (ty vede účetní).</p></Card>
       {error && <LoadError error={error} what="daňová přiznání" onRetry={load} />}
 
       {loading ? (
@@ -200,7 +201,7 @@ export default function TaxReturnsTab() {
             </div>
 
             <div className="mt-3 text-sm" style={{ color: '#6b7280' }}>
-              Odpisy: {fmt(r.depreciation)} | Mzdy: {fmt(r.payroll_costs)} | Výdaje: {fmt(r.total_expenses)}
+              {r.depreciation > 0 && `Odpisy: ${fmt(r.depreciation)} | `}Mzdy: {fmt(r.payroll_costs)} | Výdaje: {fmt(r.total_expenses)}
             </div>
           </Card>
         ))

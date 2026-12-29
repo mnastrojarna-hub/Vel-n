@@ -59,7 +59,7 @@ export function AddAssetModal({ onClose, onSaved }) {
         <div><Label>Datum pořízení</Label><input type="date" value={form.acquired_date} onChange={e => set('acquired_date', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
         <div><Label>Odpisová skupina</Label><select value={form.depreciation_group} onChange={e => set('depreciation_group', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle}>{DEPRECIATION_GROUPS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}</select></div>
         <div><Label>Metoda odpisů</Label><select value={form.depreciation_method} onChange={e => set('depreciation_method', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle}>{DEPRECIATION_METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}</select></div>
-        {selectedGroup && form.purchase_price && <div className="p-3 rounded-lg" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: 12 }}><strong>Nahled odpisů:</strong> {selectedGroup.years} let, 1. rok: {fmt(Math.round(Number(form.purchase_price) * selectedGroup.firstYearRate / 100))}, další roky: {fmt(Math.round(Number(form.purchase_price) * selectedGroup.nextYearRate / 100))}</div>}
+        {selectedGroup && form.purchase_price && <div className="p-3 rounded-lg" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: 12 }}><strong>Náhled odpisů:</strong> {selectedGroup.years} let, 1. rok: {fmt(Math.round(Number(form.purchase_price) * selectedGroup.firstYearRate / 100))}, další roky: {fmt(Math.round(Number(form.purchase_price) * selectedGroup.nextYearRate / 100))}</div>}
         <div><Label>Dodavatel</Label><input type="text" value={form.supplier} onChange={e => set('supplier', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
         <div><Label>Číslo faktury</Label><input type="text" value={form.invoice_number} onChange={e => set('invoice_number', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
         <div><Label>Popis</Label><textarea value={form.description} onChange={e => set('description', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={{ ...inputStyle, minHeight: 60 }} /></div>
@@ -91,11 +91,11 @@ export function AssetDetailModal({ asset, onClose }) {
         <DetailRow label="Zůstat. hodnota" value={fmt(asset.current_value)} />
         <DetailRow label="Odepsáno" value={`${fmt(asset.total_depreciated)} (${pct}%)`} />
         <DetailRow label="Odpisová skupina" value={group ? group.label : `Sk. ${asset.depreciation_group}`} />
-        <DetailRow label="Metoda" value={asset.depreciation_method === 'linear' ? 'Rovnomerne' : 'Zrychlené'} />
+        <DetailRow label="Metoda" value={asset.depreciation_method === 'linear' ? 'Rovnoměrné' : 'Zrychlené'} />
         <DetailRow label="Datum pořízení" value={asset.acquired_date ? new Date(asset.acquired_date).toLocaleDateString('cs-CZ') : '—'} />
       </div>
       <div className="mb-4">
-        <div className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Prubeh odpisovani</div>
+        <div className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Průběh odpisování</div>
         <div style={{ background: '#e5e7eb', borderRadius: 8, height: 20, overflow: 'hidden' }}><div style={{ background: '#74FB71', height: '100%', width: `${pct}%`, transition: 'width 0.3s', borderRadius: 8 }} /></div>
         <div className="text-sm mt-1" style={{ color: '#6b7280' }}>{pct}% odepsáno</div>
       </div>

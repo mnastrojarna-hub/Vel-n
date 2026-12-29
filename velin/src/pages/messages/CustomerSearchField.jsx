@@ -1,22 +1,37 @@
 import { LoadError } from '../../components/ui/States'
 import { plural } from '../../lib/format'
-import { BULK_SEGMENTS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS } from './messageHelpers'
+import { BULK_SEGMENTS, CAMPAIGN_SEGMENTS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS } from './messageHelpers'
 
-// Hromadné ruční odeslání nehlídá souhlasy (kampaně ano) — ať to obsluha ví dřív, než klikne.
-export function ConsentNote() {
+// O co ve zprávě jde → komu smí odejít: reklama jen lidem se souhlasem (stejně jako Kampaně), provozní věc všem.
+const PURPOSES = [
+  { ad: true, label: 'Reklamní sdělení', desc: 'Nabídka, sleva, pozvánka. Dostanou ho jen zákazníci se souhlasem s marketingem.' },
+  { ad: false, label: 'Provozní sdělení', desc: 'Změna, která se zákazníků týká (zavřeno, porucha). Dostanou ho všichni ve skupině.' },
+]
+
+export function ConsentChoice({ isAd, setIsAd, touch = false }) {
   return (
-    <div className="rounded-card text-sm" style={{ padding: 12, background: '#fffbeb', border: '1px solid #fbbf24', color: '#78350f' }}>
-      Odejde všem ve skupině, i těm bez souhlasu s marketingem — používejte jen pro provozní sdělení. Reklamní sdělení posílejte přes Kampaně, ty souhlasy hlídají.
+    <div>
+      <div className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>O co jde</div>
+      <div role="radiogroup" aria-label="O co jde" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8 }}>
+        {PURPOSES.map(p => (
+          <button key={p.label} type="button" role="radio" aria-checked={isAd === p.ad} onClick={() => setIsAd(p.ad)} className="text-left cursor-pointer rounded-card"
+            style={{ padding: 10, minHeight: touch ? 56 : undefined, border: isAd === p.ad ? '2px solid #74FB71' : '2px solid #d4e8e0', background: isAd === p.ad ? '#f0fdf0' : '#fff' }}>
+            <span className="block text-sm font-bold" style={{ color: '#0f1a14' }}>{p.label}</span>
+            <span className="block" style={{ fontSize: 12, color: '#4b5563' }}>{p.desc}</span>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
 
-export function BulkSegmentSelector({ bulkSegment, setBulkSegment, bulkCountry, setBulkCountry, bulkLanguage, setBulkLanguage, bulkCountLoading, bulkRecipientCount, bulkCountErr, onRetryCount }) {
+export function BulkSegmentSelector({ isAd, setIsAd, bulkSegment, setBulkSegment, bulkCountry, setBulkCountry, bulkLanguage, setBulkLanguage, bulkCountLoading, bulkRecipientCount, bulkCountErr, onRetryCount }) {
   return (
     <div className="space-y-3">
+      <ConsentChoice isAd={isAd} setIsAd={setIsAd} />
       <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Skupina příjemců</label>
       <div className="grid grid-cols-2 gap-2">
-        {BULK_SEGMENTS.map(s => (
+        {(isAd ? CAMPAIGN_SEGMENTS : BULK_SEGMENTS).map(s => (
           <div key={s.value} onClick={() => setBulkSegment(s.value)} className="cursor-pointer rounded-card"
             style={{ padding: 10, border: bulkSegment === s.value ? '2px solid #74FB71' : '2px solid #d4e8e0', background: bulkSegment === s.value ? '#f0fdf0' : '#fff' }}>
             <div className="flex items-center gap-2 mb-0.5"><span style={{ fontSize: 16 }}>{s.icon}</span><span className="text-sm font-bold" style={{ color: '#0f1a14' }}>{s.label}</span></div>
@@ -39,7 +54,6 @@ export function BulkSegmentSelector({ bulkSegment, setBulkSegment, bulkCountry, 
           )}
         </div>
       )}
-      <ConsentNote />
     </div>
   )
 }

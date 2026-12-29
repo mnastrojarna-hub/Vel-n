@@ -2,9 +2,9 @@
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 
-const STAMP = { confirmed: 'confirmed_at', shipped: 'shipped_at', delivered: 'delivered_at', cancelled: 'cancelled_at' }
+const STAMP = { confirmed: 'confirmed_at', shipped: 'shipped_at', delivered: 'delivered_at' }
 
-/** Zápis stavu → faktura → e-mail zákazníkovi (jen „Odesláno“). Chyba zápisu stavu = výjimka. */
+/** Zápis stavu → faktura → e-mail zákazníkovi (jen „Odesláno“). Chyba zápisu stavu = výjimka. Zrušení = cancelOrders. */
 export async function changeOrderStatus(order, status) {
   const patch = { status, ...(STAMP[status] ? { [STAMP[status]]: new Date().toISOString() } : {}) }
   const result = await debugAction('shopOrder.updateStatus', 'ShopOrderDetail', () => supabase.from('shop_orders').update(patch).eq('id', order.id), patch)
@@ -29,6 +29,26 @@ export async function changeOrderStatus(order, status) {
   // Zásoby se tu NEodečítají: kusy odečte databáze už při vzniku objednávky (create_web_shop_order / create_shop_order).
   // Dřív je „Doručeno“ odečetlo podruhé.
 }
+
+/**
+ * Zrušení objednávek na serveru (RPC admin_cancel_shop_orders): zboží se vrátí na sklad, odeslané jen s `restockShipped`.
+ * → { cancelled, restocked, skipped }; dokud RPC v databázi není, objednávky se jen přepnou na „Zrušeno“ (restocked: null).
+ */
+export async function cancelOrders(ids, { restockShipped = false } = {}) {
+  const { data, error } = await debugAction('shopOrder.cancel', 'ShopOrders', () => supabase.rpc('admin_cancel_shop_orders', { p_ids: ids, p_restock_shipped: restockShipped }), { ids })
+  if (['PGRST202', '42883'].includes(error?.code)) {
+    const { error: e2 } = await supabase.from('shop_orders').update({ status: 'cancelled', cancelled_at: new Date().toISOString() }).in('id', ids).neq('status', 'cancelled')
+    if (e2) throw e2
+    return { cancelled: ids.length, restocked: null, skipped: 0 }
+  }
+  if (error) throw error
+  if (!data?.success) throw data || new Error('Objednávku se nepodařilo zrušit.')
+  return data
+}
+
+/** Věta o skladu po zrušení. */
+export const restockText = (r) => r.restocked == null ? 'Zboží se na sklad samo nevrátilo — upravte počet kusů u produktu.'
+  : r.restocked > 0 ? `Na sklad se vrátilo ${r.restocked} ks.` : 'Na sklad se nic nevracelo.'
 
 export async function changeOrderPayment(order, payment_status) {
   const result = await debugAction('shopOrder.updatePayment', 'ShopOrderDetail', () => supabase.from('shop_orders').update({ payment_status }).eq('id', order.id), { payment_status })

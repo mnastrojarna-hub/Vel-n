@@ -35,7 +35,7 @@ export function SendProgress({ sent, total, height = 6 }) {
 }
 
 export default function CampaignsMobileList({
-  channel, campaigns, total, loading, error, onRetry, debugMode, page, totalPages, setPage,
+  shownStatus, channel, campaigns, total, loading, error, onRetry, debugMode, page, totalPages, setPage,
   filters, setFilters, statusOptions, statusMap, onReset, onCreate, onOpen, onAction, fmtDate, fmtDateTime,
 }) {
   return (
@@ -71,7 +71,7 @@ export default function CampaignsMobileList({
       ) : (
         <>
           <MobileCardList tabletGrid>
-            {campaigns.map(c => <CampaignCard key={c.id} c={c} statusMap={statusMap} onOpen={onOpen} onAction={onAction} fmtDate={fmtDate} fmtDateTime={fmtDateTime} />)}
+            {campaigns.map(c => <CampaignCard key={c.id} c={c} shown={shownStatus(c)} statusMap={statusMap} onOpen={onOpen} onAction={onAction} fmtDate={fmtDate} fmtDateTime={fmtDateTime} />)}
           </MobileCardList>
           <Pager page={page} totalPages={totalPages} onPageChange={setPage} />
         </>
@@ -80,7 +80,7 @@ export default function CampaignsMobileList({
   )
 }
 
-function CampaignCard({ c, statusMap, onOpen, onAction, fmtDate, fmtDateTime }) {
+function CampaignCard({ c, shown, statusMap, onOpen, onAction, fmtDate, fmtDateTime }) {
   const action = STATUS_ACTIONS[c.status]
   const totalR = c.total_recipients
   return (
@@ -89,7 +89,7 @@ function CampaignCard({ c, statusMap, onOpen, onAction, fmtDate, fmtDateTime }) 
         <div className="font-extrabold" style={{ fontSize: 15, lineHeight: 1.35, color: '#0f1a14', minWidth: 0, overflowWrap: 'anywhere' }}>
           {c.name || '—'}
         </div>
-        <span style={{ marginTop: 1 }}><CampaignStatusPill status={c.status} statusMap={statusMap} /></span>
+        <span style={{ marginTop: 1 }}><CampaignStatusPill status={shown} statusMap={statusMap} /></span>
       </div>
       {c.message_templates?.name && (
         <div style={{ fontSize: 13, color: '#1a2e22', marginTop: 2, overflowWrap: 'anywhere' }}>📄 {c.message_templates.name}</div>

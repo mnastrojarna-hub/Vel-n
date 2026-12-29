@@ -14,4 +14,9 @@ export const CODES_E: Record<string, [string, string]> = {
   'not_free': ['price_changed', 'Koupi nejde aktivovat bez platby — sleva nepokrývá celou první platbu, nebo nejde o roční platbu.'],
   'slevomat_not_allowed': ['promo_slevomat', 'Kód nebo poukaz pochází ze Slevomatu — na předplatné se podle rozhodnutí majitele neuplatňuje.'],
   'voucher_used': ['promo_used', 'Dárkový poukaz je už uplatněný nebo prošlý (vouchers.status).'],
+  // Vrácení peněz za objednávku e-shopu kartou (process-refund/order-refund.ts, 2026-12-29) — volá jen obsluha
+  'already_refunded': ['refund_none', 'Peníze za objednávku už jsou vrácené.'],
+  'earlier_refund_found': ['refund_staff', 'Část peněz už někdo vrátil dřív ve Stripe — doplnil se k ní dobropis, nic dalšího se neposlalo.'],
+  'bundled_payment': ['refund_staff', 'Zboží bylo zaplacené jednou platbou společně s rezervací — vraťte peníze převodem na účet.'],
+  'subscription_order': ['refund_staff', 'Tohle je platba předplatného — vrací se v sekci Předplatné.'],
 }

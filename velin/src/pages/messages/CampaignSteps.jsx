@@ -5,11 +5,12 @@ import { LoadError } from '../../components/ui/States'
 import { plural } from '../../lib/format'
 import { CAMPAIGN_SEGMENTS, CHANNEL_LABELS, COUNTRY_OPTIONS, LANGUAGE_OPTIONS, calcSmsSegments } from './messageHelpers'
 
-// Naplánované kampaně zatím na serveru nic nespouští (žádná pravidelná úloha je nečte).
-export function ScheduleNote() {
+// Odejde naplánovaná kampaň sama? Rozhoduje hlavní vypínač nad seznamem kampaní (broadcastSchedule.js).
+export function ScheduleNote({ on }) {
   return (
-    <div className="rounded-card text-sm" style={{ padding: 12, background: '#fffbeb', border: '1px solid #fbbf24', color: '#78350f' }}>
-      Naplánovaná kampaň se zatím sama neodešle — uloží se jen s termínem. Pro skutečné odeslání zvolte „Odeslat ihned“.
+    <div className="rounded-card text-sm" style={{ padding: 12, ...(on ? { background: '#f0fdf0', border: '1px solid #86efac', color: '#166534' } : { background: '#fffbeb', border: '1px solid #fbbf24', color: '#78350f' }) }}>
+      {on ? 'Kampaň odejde sama v zadaný čas (nejpozději o 5 minut později). Do té doby ji můžete zrušit v seznamu kampaní.'
+        : 'Automatické odesílání je vypnuté — kampaň se jen uloží s termínem a sama neodejde. Zapíná ho majitel nad seznamem kampaní. Pro odeslání teď zvolte „Odeslat ihned“.'}
     </div>
   )
 }
@@ -178,7 +179,7 @@ export function CampaignStep3({ variables, templateVars, setTemplateVars, previe
   )
 }
 
-export function CampaignStep4({ name, selectedTemplate, recipientCount, channel, scheduleMode, setScheduleMode, scheduledAt, setScheduledAt, confirmed, setConfirmed, estimatePrice }) {
+export function CampaignStep4({ scheduleOn, name, selectedTemplate, recipientCount, channel, scheduleMode, setScheduleMode, scheduledAt, setScheduledAt, confirmed, setConfirmed, estimatePrice }) {
   return (
     <div className="space-y-4">
       <Card>
@@ -273,7 +274,7 @@ export function CampaignStep4({ name, selectedTemplate, recipientCount, channel,
         </div>
       )}
 
-      {scheduleMode === 'scheduled' && <ScheduleNote />}
+      {scheduleMode === 'scheduled' && <ScheduleNote on={scheduleOn} />}
 
       <label className="flex items-start gap-3 cursor-pointer rounded-card" style={{ padding: 12, background: confirmed ? '#f0fdf0' : '#f8fcfa', border: confirmed ? '2px solid #74FB71' : '2px solid #d4e8e0' }}>
         <input

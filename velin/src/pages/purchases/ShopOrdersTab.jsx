@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
+import { ask, tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 import { czk, dateText, dateTimeText, plural } from '../../lib/format'
 import { exportToCsv } from '../../lib/bulkActions'
 import { useDebugMode } from '../../hooks/useDebugMode'
@@ -15,6 +17,7 @@ import { cleanSearch } from '../stock/stockItems'
 import { bulkWrite, pageOf, useRows, useSelection, useStoredFilters } from '../stock/listState'
 import { StackSelectAll, StackRowCheck } from './EshopStackChecks'
 import { PAYMENT_LABELS, PaymentPill, STATUS_LABELS, StatusPill } from './ShopOrderParts'
+import { cancelOrders, restockText } from './shopOrderStatus'
 import NewShopOrderModal from './NewShopOrderModal'
 import ShopOrderDetail from './ShopOrderDetail'
 
@@ -48,18 +51,33 @@ export default function ShopOrdersTab() {
 
   const bulk = async (patch, audit, question) => { if (await bulkWrite('shop_orders', sel, patch, audit, question)) reload() }
   const n = count3(sel.ids.length)
+  const cancelPicked = async () => {
+    if (!(await ask(`Zrušit ${n}?\nZboží z neodeslaných objednávek se vrátí na sklad. Peníze za zaplacené se samy nevrátí.`, { title: 'Zrušit objednávky', danger: true, confirmLabel: 'Ano, zrušit', cancelLabel: 'Zpět' }))) return
+    try {
+      const r = await cancelOrders(sel.ids)
+      sel.clear(); reload()
+      await tell(`Zrušených objednávek: ${r.cancelled}. ${restockText(r)}${r.skipped ? ` Přeskočeno ${r.skipped} (zrušené nebo doručené).` : ''}`)
+    } catch (e) { await tell(staffErr(e, 'Objednávky se nepodařilo zrušit.'), { danger: true }) }
+  }
+  // smazání živé objednávky by zboží na skladu nechalo odečtené → nejdřív zrušit (kusy se vrátí), pak smazat
+  const removePicked = async (question) => {
+    if (!(await ask(question.text, question))) return
+    const live = sel.picked.filter(o => ['new', 'confirmed', 'processing'].includes(o.status)).map(o => o.id)
+    try { if (live.length) await cancelOrders(live) } catch (e) { await tell(staffErr(e, 'Objednávky se nepodařilo smazat.'), { danger: true }); return }
+    if (await bulkWrite('shop_orders', sel, null, 'shop_orders_bulk_deleted')) reload()
+  }
   const bulkActions = [
     { label: 'Potvrdit', icon: '✓', onClick: () => bulk({ status: 'confirmed', confirmed_at: new Date().toISOString() }, 'shop_orders_bulk_confirmed') },
     { label: 'Odesláno', icon: '📦', onClick: () => bulk({ status: 'shipped' }, 'shop_orders_bulk_shipped') },
     { label: 'Doručeno', icon: '✅', onClick: () => bulk({ status: 'delivered' }, 'shop_orders_bulk_delivered') },
-    { label: 'Zrušit objednávky', icon: '✗', onClick: () => bulk({ status: 'cancelled' }, 'shop_orders_bulk_cancelled', { text: `Zrušit ${n}?`, title: 'Zrušit objednávky', danger: true, confirmLabel: 'Ano, zrušit' }) },
+    { label: 'Zrušit objednávky', icon: '✗', onClick: cancelPicked },
     { label: 'Označit zaplaceno', icon: '💰', onClick: () => bulk({ payment_status: 'paid' }, 'shop_orders_bulk_paid', { text: `Potvrdit, že ${plural(sel.ids.length, 'objednávka je zaplacená', 'objednávky jsou zaplacené', 'objednávek je zaplacených')}?`, title: 'Označit zaplaceno', confirmLabel: 'Ano, je zaplaceno' }) },
     { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('objednavky-eshop', [
       { key: 'order_number', label: 'Číslo' }, { key: 'customer_name', label: 'Zákazník' }, { key: 'customer_email', label: 'E-mail' },
       { key: 'created_at', label: 'Datum', format: v => v ? dateTimeText(v) : '' }, { key: 'total', label: 'Celkem' },
       { key: 'payment_status', label: 'Platba', format: v => PAYMENT_LABELS[v] || v || '' }, { key: 'status', label: 'Stav', format: v => STATUS_LABELS[v] || v || '' },
     ], sel.picked) },
-    { label: 'Smazat', icon: '🗑', danger: true, onClick: () => bulk(null, 'shop_orders_bulk_deleted', { text: `Trvale smazat ${n}?\nTato akce je nevratná.`, title: 'Smazat objednávky', danger: true, confirmLabel: 'Smazat' }) },
+    { label: 'Smazat', icon: '🗑', danger: true, onClick: () => removePicked({ text: `Trvale smazat ${n}?\nTato akce je nevratná.`, title: 'Smazat objednávky', danger: true, confirmLabel: 'Smazat' }) },
   ]
 
   return (

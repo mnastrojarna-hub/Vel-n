@@ -630,12 +630,12 @@ Deno.serve(async (req: Request) => {
       } else if (paymentType === 'shop' && metadata.order_id) {
         try {
           const { data: ord } = await supabase.from('shop_orders')
-            .select('order_number, total_amount, profiles:customer_id(full_name, email)')
+            .select('order_number, customer_name, customer_email')
             .eq('id', metadata.order_id).single()
           if (ord) {
             feMetadata.invoice_number = ord.order_number || `OBJ-${metadata.order_id.slice(-8).toUpperCase()}`
             feMetadata.variable_symbol = ord.order_number || ''
-            feMetadata.customer_name = (ord as any).profiles?.full_name || ''
+            feMetadata.customer_name = ord.customer_name || ''
             feMetadata.due_date = new Date(paymentIntent.created * 1000).toISOString().slice(0, 10)
           }
         } catch (e) { /* ignore */ }

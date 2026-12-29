@@ -62,7 +62,7 @@ export default function ShopOrderDocs({ order, invoices, onChanged }) {
           const cancelled = inv.status === 'cancelled'
           return (
             <div key={inv.id} className="flex items-center gap-2 py-1 text-sm max-sm:flex-wrap" style={{ borderTop: '1px solid #dbeafe', opacity: cancelled ? 0.5 : 1 }}>
-              <span className="font-bold" style={{ color: '#1e3a8a', minWidth: 140 }}>{DOCS.find(d => d.type === inv.type)?.name || inv.type}</span>
+              <span className="font-bold" style={{ color: '#1e3a8a', minWidth: 140 }}>{inv.type === 'credit_note' ? 'Dobropis (vrácení peněz)' : DOCS.find(d => d.type === inv.type)?.name || inv.type}</span>
               <span className="font-mono" style={{ color: '#1e40af' }}>{inv.number}</span>
               {cancelled && <span className="text-xs" style={{ color: '#dc2626' }}>(zrušeno)</span>}
               <span className="ml-auto" style={{ color: '#475569' }}>{czk(inv.total)}</span>

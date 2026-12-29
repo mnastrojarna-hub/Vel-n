@@ -37,7 +37,7 @@ export default function CampaignsMobileDetail({ detail, channelLabel, statusMap,
       <div style={{ minWidth: 0 }}>
         <div className="font-extrabold" style={{ fontSize: 17, lineHeight: 1.3, color: '#0f1a14', overflowWrap: 'anywhere' }}>{detail.name}</div>
         <div className="flex flex-wrap items-center" style={{ gap: 6, marginTop: 6, marginBottom: 14 }}>
-          <CampaignStatusPill status={detail.status} statusMap={statusMap} />
+          <CampaignStatusPill status={detail.shown || detail.status} statusMap={statusMap} />
           <span className="rounded-btn font-extrabold uppercase tracking-wide" style={{ fontSize: 11, padding: '2px 8px', lineHeight: '16px', color: '#2563eb', background: '#dbeafe' }}>{channelLabel}</span>
         </div>
 

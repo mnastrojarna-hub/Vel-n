@@ -30,7 +30,9 @@ export async function execReadFinance(name: string, input: R, sb: SB): Promise<u
       const invoiceTotal = (invoicesR.data || []).reduce((s: number, i: R) => s + (i.total || 0), 0)
       const shopTotal = (shopR.data || []).filter((o: R) => o.payment_status === 'paid').reduce((s: number, o: R) => s + (o.total || 0), 0)
       const voucherValue = (vouchersR.data || []).reduce((s: number, v: R) => s + (v.amount || 0), 0)
-      const expenses = (expR.data || []).reduce((s: number, e: R) => s + (e.amount || 0), 0)
+      // jako Velín (revenueUtils expenseEntries): dobropis už snížil tržbu, odpisy vede účetní → do výdajů nepatří
+      const expenses = (expR.data || []).filter((e: R) => e.category !== 'refund' && String(e.category || '').toLowerCase() !== 'odpisy')
+        .reduce((s: number, e: R) => s + Math.abs(Number(e.amount) || 0), 0)
       return { period, revenue_total: revenue, revenue_bookings: revBookings, revenue_other: Math.round((revenue - revBookings) * 100) / 100, revenue_note: REVENUE_NOTE + ' revenue_other = e-shop, poukazy a předplatné.', invoice_count: (invoicesR.data || []).length, invoice_total: invoiceTotal, shop_orders_paid_total: shopTotal, shop_orders_count: (shopR.data || []).length, active_voucher_value: voucherValue, expenses_accounting: expenses }
     }
 

@@ -163,7 +163,7 @@ function SummaryRow({ label, first, children }) {
   )
 }
 
-export function CampaignsMobileStep4({ name, selectedTemplate, recipientCount, channel, scheduleMode, setScheduleMode, scheduledAt, setScheduledAt, confirmed, setConfirmed, estimatePrice }) {
+export function CampaignsMobileStep4({ scheduleOn, name, selectedTemplate, recipientCount, channel, scheduleMode, setScheduleMode, scheduledAt, setScheduledAt, confirmed, setConfirmed, estimatePrice }) {
   const cols = useCols()
   const datePart = scheduledAt ? scheduledAt.split('T')[0] : ''
   const timePart = scheduledAt ? scheduledAt.split('T')[1] || '09:00' : '09:00'
@@ -210,7 +210,7 @@ export function CampaignsMobileStep4({ name, selectedTemplate, recipientCount, c
         </div>
       )}
 
-      {scheduleMode === 'scheduled' && <ScheduleNote />}
+      {scheduleMode === 'scheduled' && <ScheduleNote on={scheduleOn} />}
 
       <label className="flex items-start cursor-pointer rounded-card" style={{ gap: 12, padding: 12, background: confirmed ? '#f0fdf0' : '#f8fcfa', border: confirmed ? '2px solid #74FB71' : '2px solid #d4e8e0' }}>
         <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} className="accent-[#1a8a18] shrink-0" style={{ width: 22, height: 22, marginTop: 1 }} />
