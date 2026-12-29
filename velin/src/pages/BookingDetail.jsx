@@ -101,7 +101,7 @@ export default function BookingDetail() {
   // potvrzení platby ze Stripe webhooku, storno z appky i auto-přechody z cronu se
   // nikdy nepropsaly — Velín ukazoval „zamrzlý" stav z okamžiku vytvoření.
   // Přihlásíme se na UPDATE/DELETE právě této rezervace a při změně stavu/platby
-  // znovu načteme (loadBooking navíc spustí self-heal pending+paid → reserved).
+  // znovu načteme. Zaplacenou rezervaci zaseklou v „čeká na platbu“ opravuje server (velin_upkeep, do 10 minut).
   useEffect(() => {
     if (!id) return
     const channel = supabase.channel(`booking-detail-${id}`)
@@ -138,16 +138,6 @@ export default function BookingDetail() {
         if (d.end_date) d.end_date = normDate(d.end_date)
         if (d.original_start_date) d.original_start_date = normDate(d.original_start_date)
         if (d.original_end_date) d.original_end_date = normDate(d.original_end_date)
-      }
-      if (d && d.status === 'pending' && d.payment_status === 'paid') {
-        // Zaplacená, ale zaseklá v „čeká na platbu“ → rezervovaná. Nikdy ne „aktivní“ — to až předání (protokol / kiosk).
-        const confirmedAt = new Date().toISOString()
-        const { error: fixErr } = await supabase.from('bookings').update({ status: 'reserved', confirmed_at: confirmedAt })
-          .eq('id', d.id).eq('status', 'pending')
-        if (!fixErr) {
-          d.status = 'reserved'   // smlouvu a VOP doplní následující krok, pokud chybí (dřív se vytvářely dvakrát)
-          d.confirmed_at = confirmedAt
-        }
       }
       if (d && (d.status === 'active' || d.status === 'reserved') && d.payment_status === 'paid') {
         const { data: genDocs } = await supabase.from('generated_documents').select('id').eq('booking_id', d.id).limit(1)

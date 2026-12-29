@@ -31,9 +31,8 @@ nahrazuje ho naplánovaný servisní záznam na konkrétní den.
   opravdu přičte kusy na sklad.
 - **Naplánovat servis → Jednorázový**: konec příkazu byl omylem v komentáři, takže servisní objednávka
   vznikla bez vazby na servisní záznam a chyba uložení se neukázala.
-- Neopravené v databázi (čeká na SQL): `auto_check_service_parts` (součást návrhu Servis),
-  `_create_gear_po` a `auto_order_gear_shortages` („Chybí kus“ → objednávka) používají stejný neexistující
-  sloupec.
+- V databázi opraveno SQL `20270104b` a `20270104d` (`auto_check_service_parts`, `_create_gear_po`,
+  `auto_order_gear_shortages` používaly stejný neexistující sloupec).
 
 ## 3. AI Ředitel → AI Copilot
 
@@ -70,10 +69,11 @@ Opraveno:
 - **SOS**: automatické potvrzení lehkého hlášení nepřepíše, co mezitím udělal kolega. Návod k motorce se
   zapisuje jen po nahrání.
 
-Čeká na SQL (návrh c–e, zkoušený na místní databázi): návrat motorky po „nedostupná do“, zaseklé zaplacené
-rezervace, chybějící konečné faktury, prošlé slevové kódy, závazky po splatnosti a jejich srovnání s dokladem,
-objednávka z „Chybí kus“, **časová osa SOS** (sloupec `sos_timeline.performed_by` čeká číslo účtu, Velín posílá
-e-mail → neuložil se žádný krok obsluhy ani poznámka). Po nasazení SQL se zbylé zápisy z prohlížeče odstraní.
+Druhá polovina (SQL `20270104c–e`, majitel „ano“ 2026-12-29): návrat motorky po „nedostupná do“, zaseklé
+zaplacené rezervace, chybějící konečné faktury, prošlé slevové kódy a závazky po splatnosti dělá každých 10 minut
+server (`velin_upkeep`), závazky srovnává s dokladem databáze. Z prohlížeče je to pryč (při
+otevření se ukládá už jen přepočtené skóre zákazníka a chybějící adresa návodu). Opravená objednávka z „Chybí kus“ a **časová osa SOS** (dřív se neuložil žádný krok obsluhy ani poznámka;
+poznámky obsluhy zákazník nevidí).
 
 Ověřeno: 25 obrazovek otevřeno naslepo nad podvrženým systémem s výpisem každého zápisu, Závazky a Skóre i při výpadku;
 zdrojový kód všech obrazovek prohledán strojově na zápisy spouštěné otevřením.

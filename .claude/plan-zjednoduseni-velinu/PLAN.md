@@ -32,8 +32,8 @@ Soubory: `ROZBOR_SERVIS.md`, `ROZBOR_ANALYZA.md`, `ROZBOR_POBOCKY.md`, `ROZBOR_M
 |---|---|---|---|
 | ✔ | Rozbor | hotovo — tato složka | — |
 | ✔ | Jednoznačné chyby | hotovo — `OPRAVENO.md` | — |
-| 1 | **Servis jen podle km** — Velín hotový, SQL čeká na „ano“ | databáze + Velín + automatické objednávky dílů + AI nástroje (`ROZBOR_SERVIS.md` §6–7) | 9–11 h |
-| 2 | **Zápisy při otevření stránky → server** — první polovina hotová, SQL čeká na „ano“ | serverová údržba každých 10 minut; po nasazení SQL odstranit zbylé zápisy z prohlížeče (`OPRAVENO_2.md` §5) | 1 h |
+| ✔ | **Servis jen podle km** — hotovo (SQL `20270104a–b`) | databáze + Velín + automatické objednávky dílů + AI nástroje (`ROZBOR_SERVIS.md` §6–7) | 9–11 h |
+| ✔ | **Zápisy při otevření stránky → server** — hotovo (SQL `20270104c–e`) | serverová údržba každých 10 minut, obrazovky při otevření jen čtou (`OPRAVENO_2.md` §5) | — |
 | 3 | **Jedno číslo = jeden zdroj** | tržby, „zaplaceno“, vytížení, částka rezervace, doklady zákazníka, stav rezervace × filtr (`ROZPORY*.md`) | 8–10 h |
 | 4 | **Analýza přesně** | pryč odhady a pevné konstanty, 16 záložek → 6–7, zdroje a návštěvnost do Marketingu (`ROZBOR_ANALYZA.md` §5) | 8–10 h |
 | 5 | **Duplicity v menu** | sklad 3× → 1×, dodavatelé a nákupní objednávky 2× → 1×, faktury 2× → 1×, návštěvnost z AI 2× → 1× (`ROZBOR_CELEK.md` §2) | 4–5 h |

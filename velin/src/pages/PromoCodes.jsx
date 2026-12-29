@@ -64,18 +64,9 @@ export default function PromoCodes() {
   const isPhone = useMediaQuery('(max-width: 767px)') // telefon: hledací pole přes celou šířku
 
   useEffect(() => { loadCodes() }, [page, filters])
-  useEffect(() => { autoExpirePromos(); loadSummary() }, [])
+  useEffect(() => { loadSummary() }, [])
 
-  async function autoExpirePromos() {
-    try {
-      await supabase.from('promo_codes')
-        .update({ active: false })
-        .eq('active', true)
-        .lt('valid_to', new Date().toISOString().slice(0, 10))
-    } catch (e) { console.warn('Auto-expire promos error:', e) }
-  }
-
-  // Vyčerpaný kód (used_count ≥ max_uses) vypíná databáze sama (trg_deactivate_exhausted_promo).
+  // Vyčerpaný kód (used_count ≥ max_uses) vypíná databáze sama (trg_deactivate_exhausted_promo), prošlý vypíná velin_upkeep.
 
   async function loadCodes() {
     setLoading(true)

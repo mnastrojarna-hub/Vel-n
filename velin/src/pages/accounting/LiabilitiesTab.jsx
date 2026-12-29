@@ -30,26 +30,8 @@ const STATUS_OPTIONS = [
   { value: 'overdue', label: 'Po splatnosti' },
 ]
 
-// Závazek založený z dokladu drží údaje dokladu (dodavatel, částka, splatnost…). Zapisuje se jen skutečný rozdíl
-// a chybějící údaj v dokladu nic nemaže. Závazek smazaného dokladu maže databáze sama (cizí klíč s kaskádou) —
-// dřív tu závazky mazal prohlížeč a při výpadku spojení by smazal i platné.
-async function syncLiabilitiesFromEvents() {
-  const { data } = await supabase.from('acc_liabilities')
-    .select('id, counterparty, amount, due_date, variable_symbol, invoice_number, financial_events!inner(amount_czk, metadata)')
-  for (const l of (data || [])) {
-    const meta = l.financial_events?.metadata || {}
-    const want = {
-      counterparty: meta.supplier_name || l.counterparty,
-      amount: Number(l.financial_events?.amount_czk) || l.amount,
-      due_date: meta.due_date || l.due_date,
-      variable_symbol: meta.variable_symbol || l.variable_symbol,
-      invoice_number: meta.invoice_number || l.invoice_number,
-    }
-    const diff = Object.keys(want).filter(k => String(want[k] ?? '') !== String(l[k] ?? ''))
-    if (diff.length) await supabase.from('acc_liabilities').update(Object.fromEntries(diff.map(k => [k, want[k]]))).eq('id', l.id)
-  }
-}
-
+// Stránka při otevření jen čte: údaje podle dokladu srovnává databáze při změně dokladu (trg_sync_liability_from_event),
+// závazek smazaného dokladu maže cizí klíč a „po splatnosti“ nastavuje velin_upkeep (každých 10 minut).
 export default function LiabilitiesTab() {
   const debugMode = useDebugMode()
   const [liabilities, setLiabilities] = useState([])
@@ -69,8 +51,6 @@ export default function LiabilitiesTab() {
     setLoading(true)
     setError(null)
     try {
-      await syncLiabilitiesFromEvents()
-
       let query = supabase.from('acc_liabilities').select('*', { count: 'exact' })
         .order('due_date', { ascending: true })
         .range((page - 1) * PER_PAGE, page * PER_PAGE - 1)
@@ -82,14 +62,6 @@ export default function LiabilitiesTab() {
       if (err) throw err
       setLiabilities(data || [])
       setTotal(count || 0)
-
-      // Auto-detect overdue
-      const today = new Date().toISOString().slice(0, 10)
-      for (const l of (data || [])) {
-        if (l.status === 'pending' && l.due_date && l.due_date < today) {
-          await supabase.from('acc_liabilities').update({ status: 'overdue' }).eq('id', l.id)
-        }
-      }
 
       // Summary
       const { data: all } = await supabase.from('acc_liabilities').select('type, amount, paid_amount, status')

@@ -165,7 +165,7 @@ export default function Fleet() {
     setLoading(true)
     setError(null)
     try {
-      // Stav motorek dle termínu servisu drží server (sync_moto_service_status: trigger na servisu + každých 10 minut).
+      // Stav motorek drží server: servis (sync_moto_service_status) i návrat po „nedostupná do“ (velin_upkeep), každých 10 minut.
       const result = await debugAction('fleet.load', 'Fleet', () => {
         let query = supabase.from('motorcycles').select('*, branches(name), image_url, images', { count: 'exact' })
         if (filters.statuses?.length > 0) query = query.in('status', filters.statuses)
@@ -182,23 +182,6 @@ export default function Fleet() {
       }, { page, filters })
       if (result?.error) throw result.error
       let data = result?.data || []
-      // Auto-reactivate motorcycles past unavailable_until → active; skutečný
-      // stav (active ⇄ maintenance) pak srovná DB RPC sync_moto_service_status
-      // (motorka je „V servisu" JEN po dobu otevřeného servisu se service_date
-      // <= dnes; budoucí servis ji nevyřazuje).
-      const now = new Date().toISOString()
-      const toReactivate = data.filter(m =>
-        m.status === 'unavailable' && m.unavailable_until && m.unavailable_until <= now
-      )
-      for (const m of toReactivate) {
-        await supabase.from('motorcycles').update({ status: 'active', unavailable_until: null, unavailable_reason: null }).eq('id', m.id)
-        m.status = 'active'; m.unavailable_until = null; m.unavailable_reason = null
-        try {
-          await supabase.rpc('sync_moto_service_status', { p_moto_id: m.id })
-          const { data: fresh } = await supabase.from('motorcycles').select('status').eq('id', m.id).maybeSingle()
-          if (fresh?.status) m.status = fresh.status
-        } catch {}
-      }
       if (filters.occupiedToday) data = data.filter(m => todayOccupied.has(m.id))
       if (filters.occupiedFrom && filters.occupiedTo) data = data.filter(m => dateOccupied.has(m.id))
       if (filters.sort === 'utilization') data.sort((a, b) => (bookingCounts[b.id] || 0) - (bookingCounts[a.id] || 0))

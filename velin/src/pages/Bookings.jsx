@@ -23,7 +23,6 @@ import { CheckboxFilterGroup, FilterSelect } from './booking/BookingsFilters'
 import { CANCEL_REASONS, PAYMENT_STATUS_FILTER_OPTIONS } from './booking/bookingConstants'
 import { cancelBookingFromVelin, paidForRefund } from './booking/bookingMessageHelpers'
 import BookingsToolbarPhone from './booking/BookingsToolbarPhone'
-import { autoFixPendingPaid, autoGenerateKF } from './booking/bookingsAutoFix'
 import { branchOrFilter } from '../lib/bookingBranch'
 import { applyKindFilter } from '../lib/bookingKind'
 // Výpůjčky z předplatného: štítek + filtr „Jen předplatné“ (bez SQL nic)
@@ -103,11 +102,6 @@ export default function Bookings() {
   useEffect(() => {
     supabase.from('branches').select('id, name').order('name').then(({ data }) => setBranches(data || []))
     supabase.from('motorcycles').select('id, model').eq('status', 'active').order('model').then(({ data }) => setMotos(data || []))
-  }, [])
-
-  useEffect(() => {
-    autoFixPendingPaid()
-    autoGenerateKF()
   }, [])
 
   // Realtime: seznam rezervací se dosud načítal jen při změně stránky/filtru/pohledu.
