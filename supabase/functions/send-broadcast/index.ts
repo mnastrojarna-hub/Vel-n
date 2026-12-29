@@ -57,6 +57,18 @@ async function sendEmail(to: string, subject: string, html: string): Promise<boo
   return false
 }
 
+/** Celý výsledek dotazu po stránkách; chyba čtení se vyhodí (raději neodeslat nic než jen části lidí). */
+// deno-lint-ignore no-explicit-any
+async function fetchAll(page: (from: number, to: number) => any): Promise<any[]> {
+  const out = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await page(from, from + 999)
+    if (error) throw error
+    out.push(...(data || []))
+    if (!data || data.length < 1000) return out
+  }
+}
+
 /** Send SMS/WA via send-message edge function (internal call) */
 async function sendSmsOrWa(
   channel: string,
@@ -82,6 +94,7 @@ async function sendSmsOrWa(
         customer_id: customerId,
         template_slug: templateSlug || undefined,
         template_vars: templateVars || undefined,
+        campaign_id: campaignId,
       }),
     })
     if (res.ok) {
@@ -155,50 +168,32 @@ serve(async (req) => {
       channel === 'email' ? 'consent_email'
       : channel === 'whatsapp' ? 'consent_whatsapp'
       : 'consent_sms'
-    let query = supabase
-      .from('profiles')
-      .select('id, full_name, email, phone')
-      .eq('marketing_consent', true)
-      .eq(channelConsentCol, true)
-      .not(contactField, 'is', null)
-
-    if (segment === 'vip') {
+    // Stejná pravidla jako počet příjemců ve Velínu (velin/src/pages/messages/recipients.js): země a jazyk
+    // z kampaně, čtení po stránkách (databáze vrací nejvýš 1000 řádků na dotaz).
+    const filter = (campaign.segment_filter || {}) as Record<string, string>
+    const recipients = await fetchAll((from, to) => {
+      let q = supabase
+        .from('profiles')
+        .select('id, full_name, email, phone')
+        .eq('marketing_consent', true)
+        .eq(channelConsentCol, true)
+        .not(contactField, 'is', null)
+      if (filter.country) q = q.eq('country', filter.country)
+      if (filter.language) q = q.eq('language', filter.language)
       // skóre zákazníka (0–100) je v klíči `total`; jedna šipka = číselné porovnání jsonb (`->>` by porovnávalo text)
-      query = query.gt('reliability_score->total', 80)
-    } else if (segment === 'past_customers') {
-      const { data: bookingUsers } = await supabase
-        .from('bookings')
-        .select('user_id')
-        .eq('status', 'completed')
-      const ids = [...new Set((bookingUsers || []).map((b: { user_id: string }) => b.user_id))].filter(Boolean)
-      if (ids.length === 0) {
-        await supabase.from('broadcast_campaigns').update({
-          status: 'completed',
-          completed_at: new Date().toISOString(),
-          total_recipients: 0,
-          sent_count: 0,
-          failed_count: 0,
-        }).eq('id', campaign_id)
-        return new Response(JSON.stringify({ success: true, sent: 0, failed: 0 }), {
-          headers: { ...CORS, 'Content-Type': 'application/json' },
-        })
-      }
-      query = query.in('id', ids)
-    } else if (segment === 'new_no_booking') {
-      const { data: allBookingUsers } = await supabase
-        .from('bookings')
-        .select('user_id')
-      const ids = [...new Set((allBookingUsers || []).map((b: { user_id: string }) => b.user_id))].filter(Boolean)
-      if (ids.length > 0) {
-        query = query.not('id', 'in', `(${ids.join(',')})`)
-      }
+      if (segment === 'vip') q = q.gt('reliability_score->total', 80)
+      return q.order('id').range(from, to)
+    })
+    let allRecipients = recipients
+    if (segment === 'past_customers' || segment === 'new_no_booking') {
+      const past = segment === 'past_customers'
+      const rows = await fetchAll((from, to) => {
+        const q = supabase.from('bookings').select('user_id')
+        return (past ? q.eq('status', 'completed') : q).order('id').range(from, to)
+      })
+      const ids = new Set(rows.map((b) => b.user_id).filter(Boolean))
+      allRecipients = recipients.filter((r) => ids.has(r.id) === past)
     }
-    // segment === 'all' → no extra filter
-
-    const { data: recipients, error: recipErr } = await query
-    if (recipErr) throw recipErr
-
-    const allRecipients = recipients || []
     const totalCount = allRecipients.length
 
     // Update total_recipients

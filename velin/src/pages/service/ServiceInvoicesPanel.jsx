@@ -32,7 +32,10 @@ export default function ServiceInvoicesPanel({ log, moto, onChanged, compact = f
   useEffect(() => { load() }, [log?.id])
   useEffect(() => { if (me?.id) supabase.from('service_provider_profiles').select('*').eq('admin_id', me.id).maybeSingle().then(({ data }) => setProfile(data || null)) }, [me?.id])
 
-  async function load() { if (log?.id) setRows(await fetchServiceInvoices([log.id])) }
+  async function load() {
+    if (!log?.id) return
+    try { setRows(await fetchServiceInvoices([log.id])) } catch (e) { setErr('Doklady se nepodařilo načíst: ' + staffErr(e)) }
+  }
 
   async function pick(f) {
     if (!f) return

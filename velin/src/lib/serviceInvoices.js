@@ -87,7 +87,8 @@ export async function registerServiceInvoice({ log, moto, file, storagePath, met
 
 export async function fetchServiceInvoices(logIds) {
   if (!logIds?.length) return []
-  const { data } = await supabase.from('maintenance_invoices').select('*').in('maintenance_log_id', logIds).order('created_at', { ascending: false })
+  const { data, error } = await supabase.from('maintenance_invoices').select('*').in('maintenance_log_id', logIds).order('created_at', { ascending: false })
+  if (error) throw error
   return data || []
 }
 

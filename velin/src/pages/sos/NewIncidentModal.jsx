@@ -288,7 +288,9 @@ export default function NewIncidentModal({ onClose, onCreated }) {
   async function payManual() {
     setLoading(true); setErr('')
     try {
-      await supabase.rpc('confirm_payment', { p_booking_id: result.replBookingId, p_method: manualMethod })
+      const cp = await supabase.rpc('confirm_payment', { p_booking_id: result.replBookingId, p_method: manualMethod })
+      if (cp.error) throw cp.error
+      if (cp.data?.success === false) throw new Error(staffErr(cp.data, 'Platbu se nepodařilo potvrdit.'))
       await supabase.from('bookings').update({
         payment_method: manualMethod,
         payment_reference: reference || null,
@@ -311,7 +313,9 @@ export default function NewIncidentModal({ onClose, onCreated }) {
   }
 
   async function refreshReplacementData() {
-    const { data } = await supabase.from('sos_incidents').select('replacement_data').eq('id', result.incidentId).single()
+    // Chyba čtení se vyhodí — zápis nad prázdnem by smazal údaje o náhradní motorce
+    const { data, error } = await supabase.from('sos_incidents').select('replacement_data').eq('id', result.incidentId).single()
+    if (error) throw error
     return data?.replacement_data || {}
   }
 

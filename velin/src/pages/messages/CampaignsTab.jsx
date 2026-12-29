@@ -101,8 +101,8 @@ export default function CampaignsTab({ channel }) {
     } finally { setLoading(false) }
   }, [channel, page, filters])
 
-  // SMS a WhatsApp server k číslu kampaně zatím nezapisuje → u nich odkazujeme na historii
-  const noLogsText = channel === 'email' ? 'Žádné záznamy' : 'Jednotlivé zprávy najdete v záložce Historie zpráv.'
+  // SMS a WhatsApp se ke kampani zapisují až od 12/2026 → starší kampaně je mají jen v historii
+  const noLogsText = channel === 'email' ? 'Žádné záznamy' : 'Žádné záznamy. Zprávy starších kampaní najdete v záložce Historie zpráv.'
 
   async function loadDetailLogs(campaignId, all = false) {
     setDetailLogsLoading(true); setDetailLogsErr(null)
