@@ -5,6 +5,7 @@ import { debugAction } from '../lib/debugLog'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { branchOrFilter } from '../lib/bookingBranch'
 import { Spinner, EmptyState } from './BranchHelpers'
+import { localIso } from '../lib/localDate'
 
 // Zavírací období pobočky (od–do, inkluzivně). V termínu nelze rezervovat
 // žádnou motorku pobočky — hlídá DB (branch_is_closed → kalendář, kontroly
@@ -22,7 +23,7 @@ export function fmtDate(d) {
 }
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10)
+  return localIso()
 }
 
 export function TabClosures({ branch }) {

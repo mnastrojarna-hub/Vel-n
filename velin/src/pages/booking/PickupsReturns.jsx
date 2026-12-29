@@ -13,15 +13,12 @@ import { useIsMobile } from '../../hooks/useIsMobile'
 import { revealBelowOnMobile } from './bookingsMobileScroll'
 import { isGearBooking, bookingNeedsLicense, gearSizeSummary } from '../../lib/bookingKind'
 import { isDeliverySide } from './protocolPrefill'   // 🚚 i u webového přistavení (metoda 'store' + adresa) — P11b 6.6
+import { localIso } from '../../lib/localDate'
 
 // Odjezdy (vyzvednutí) a návraty (vrácení) — události seřazené podle data a času,
 // kdy se zákazník má dostavit na pobočku. Plus kalendář (heatmapa) zvýrazňující
 // světlostí barvy pracovně náročné dny + odkazy na konkrétní rezervace.
 
-function localIso(d) {
-  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
 const dateOnly = (s) => (s ? String(s).split('T')[0] : '')
 const fmtTime = (t) => (t ? String(t).slice(0, 5) : null)
 // Default čas, když u rezervace chybí: vyzvednutí 9:00, vrácení 20:00.

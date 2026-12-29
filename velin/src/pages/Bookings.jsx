@@ -31,11 +31,8 @@ import { attachSubscriptionLabels, applySubFilter, useKindOptions } from './subs
 import { probeSubscriptions } from './subscriptions/subscriptionProbe'
 // Nevyřízené vratky všech způsobů platby (RPC admin_open_refunds; bez SQL přehled beze změny) — K4 §3
 import { useOpenRefunds, withRefundInfo, refreshOpenRefunds } from './booking/refundBadgeStore'
+import { localIso } from '../lib/localDate'
 
-function localIso(d) {
-  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
 
 const PER_PAGE = 25
 const VIEWS = ['Seznam', 'Kalendář', 'Odjezdy a návraty']

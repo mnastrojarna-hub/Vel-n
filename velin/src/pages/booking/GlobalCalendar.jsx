@@ -9,11 +9,8 @@ import { fetchAllRows, loadMotoMoves, buildFleetTimeline, dayNum } from '../../l
 import { revealBelowOnMobile } from './bookingsMobileScroll'
 import { isGearBooking } from '../../lib/bookingKind'
 import { GearItemCell } from './GearBookingParts'
+import { localIso } from '../../lib/localDate'
 
-function localIso(d) {
-  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
 
 const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
 const MONTHS_FULL = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec']

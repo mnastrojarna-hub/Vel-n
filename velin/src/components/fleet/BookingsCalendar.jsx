@@ -8,6 +8,7 @@ import StatusBadge, { getDisplayStatus } from '../ui/StatusBadge'
 import NewBookingFromCalendar from './NewBookingFromCalendar'
 import AddServiceFromCalendar from './AddServiceFromCalendar'
 import { useIsMobile } from '../../hooks/useIsMobile'
+import { localIso } from '../../lib/localDate'
 
 const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
 const MONTHS = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec']
@@ -44,8 +45,8 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
     setLoading(true)
     const start = new Date(month.getFullYear(), month.getMonth(), 1)
     const end = new Date(month.getFullYear(), month.getMonth() + 1, 0)
-    const startStr = start.toISOString().split('T')[0]
-    const endStr = end.toISOString().split('T')[0]
+    const startStr = localIso(start)
+    const endStr = localIso(end)
 
     const [bRes, mRes] = await Promise.all([
       // Kus blokují i rezervace, kde je přiřazený jako příslušenství „Vozík"

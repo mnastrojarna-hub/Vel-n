@@ -1,10 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { generateFinalInvoice } from '../../lib/invoiceUtils'
+import { localIso } from '../../lib/localDate'
 
-function localIso(d) {
-  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
 
 // Prevent concurrent runs (React StrictMode double-mounts useEffect in dev,
 // and we don't want two parallel passes racing on invoice numbers / status updates).

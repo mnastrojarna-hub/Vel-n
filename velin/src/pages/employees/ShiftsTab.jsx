@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button'
 import Modal from '../../components/ui/Modal'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import EmpShiftsDayMobile from './EmpShiftsDayMobile'
+import { localIso } from '../../lib/localDate'
 
 const SHIFT_MAP = {
   morning: { label: 'Rano', color: '#b45309', bg: '#fef3c7' },
@@ -24,7 +25,7 @@ function getWeekDates(offset = 0) {
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(monday)
     d.setDate(monday.getDate() + i)
-    return d.toISOString().slice(0, 10)
+    return localIso(d)
   })
 }
 

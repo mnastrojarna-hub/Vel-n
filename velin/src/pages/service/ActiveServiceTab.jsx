@@ -8,6 +8,7 @@ import MotoActionModal from '../../components/fleet/MotoActionModal'
 import ScheduleServiceModal from './ScheduleServiceModal'
 import ServiceLogCard from './ServiceLogCard'
 import { Section, MotoCard, UnavailableMotoCard, NoLogCard } from './ActiveServiceCards'
+import { localIso } from '../../lib/localDate'
 
 const TIME_FILTERS = [
   { key: 'today', label: 'Dnes' },
@@ -16,7 +17,7 @@ const TIME_FILTERS = [
   { key: 'all', label: 'Vše' },
 ]
 
-function toDateStr(d) { return d.toISOString().slice(0, 10) }
+function toDateStr(d) { return localIso(d) }
 
 export default function ActiveServiceTab({ onRefresh }) {
   const [motos, setMotos] = useState([])

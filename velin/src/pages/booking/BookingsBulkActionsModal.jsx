@@ -75,8 +75,10 @@ export default function BookingsBulkActionsModal({ open, onClose, selectedBookin
       // Need to fetch current dates and update each row
       for (const b of selectedBookings) {
         if (!b.start_date || !b.end_date) continue
-        const newStart = new Date(b.start_date); newStart.setDate(newStart.getDate() + n)
-        const newEnd = new Date(b.end_date); newEnd.setDate(newEnd.getDate() + n)
+        // Posun počítat v UTC (stejně jako následné toISOString) — místní setDate přes změnu
+        // zimního / letního času posune okamžik o hodinu a datum pak vyjde o den jinak.
+        const newStart = new Date(b.start_date); newStart.setUTCDate(newStart.getUTCDate() + n)
+        const newEnd = new Date(b.end_date); newEnd.setUTCDate(newEnd.getUTCDate() + n)
         const upd = {
           start_date: newStart.toISOString().slice(0, 10),
           end_date: newEnd.toISOString().slice(0, 10),

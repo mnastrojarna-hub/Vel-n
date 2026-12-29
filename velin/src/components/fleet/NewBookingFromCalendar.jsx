@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import Button from '../ui/Button'
 import Modal from '../ui/Modal'
+import { monthStartIso, monthEndIso } from '../../lib/localDate'
 
 const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
 const MONTHS = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec']
@@ -57,8 +58,8 @@ function NewBookingFromCalendar({ motoId, defaultDate, onClose, onSaved }) {
   // Load existing bookings for calendar highlighting
   useEffect(() => {
     const { m, y } = calMonth
-    const start = new Date(y, m, 1).toISOString().split('T')[0]
-    const end = new Date(y, m + 1, 0).toISOString().split('T')[0]
+    const start = monthStartIso(y, m)
+    const end = monthEndIso(y, m)
     supabase.from('bookings').select('id, start_date, end_date, status')
       .eq('moto_id', motoId).in('status', ['pending', 'active', 'reserved', 'completed'])
       .gte('end_date', start).lte('start_date', end)

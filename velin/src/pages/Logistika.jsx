@@ -10,6 +10,7 @@ import { StockReceiveLineMobile, StockCalendarPickInfo } from './stock/StockLogi
 import GearSettingToggle from '../components/gear/GearSettingToggle'
 import { STOCK_TOGGLE } from '../components/gear/gearToggleConfigs'
 import { staffErr } from '../lib/staffError'
+import { localIso } from '../lib/localDate'
 
 // Bezpečné volání RPC: supabase builder NEMÁ .catch() (jen .then) → přímé `.rpc(...).catch()` hází
 // TypeError. Tady chytneme síťovou výjimku a vrátíme null (volající si ošetří).
@@ -49,8 +50,8 @@ const STATUS_COLORS = {
 }
 const tlabel = (t) => TYPE_LABELS[t] || t
 const fmtDay = (d) => new Date(d + 'T00:00:00').toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })
-const todayIso = () => new Date().toISOString().slice(0, 10)
-const addDaysIso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
+const todayIso = () => localIso()
+const addDaysIso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return localIso(d) }
 
 const TABS = [
   ['calendar', 'Dostupnost'], ['worklist', 'Chybí kus'], ['transfers', 'Přesuny'],
@@ -149,7 +150,7 @@ function CalendarTab({ branchId, from, to, setFrom, setTo }) {
   const preset = (n) => { setFrom(todayIso()); setTo(addDaysIso(n)) }
 
   const days = []
-  for (let d = new Date(from + 'T00:00:00'); d <= new Date(to + 'T00:00:00'); d.setDate(d.getDate() + 1)) days.push(d.toISOString().slice(0, 10))
+  for (let d = new Date(from + 'T00:00:00'); d <= new Date(to + 'T00:00:00'); d.setDate(d.getDate() + 1)) days.push(localIso(d))
 
   const group = (consumable) => {
     const map = {}

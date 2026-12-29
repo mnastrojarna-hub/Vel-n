@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { fetchAllRows } from '../../lib/branchFleet'
 
 import Card from '../../components/ui/Card'
+import { localIso, monthEndIso } from '../../lib/localDate'
 
 const STATUS_COLORS = {
   active: '#74FB71',
@@ -82,8 +83,8 @@ export function CustomerRetention() {
     for (let i = 11; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
       months.push({
-        start: d.toISOString().slice(0, 10),
-        end: new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10),
+        start: localIso(d),
+        end: monthEndIso(d.getFullYear(), d.getMonth()),
         label: d.toLocaleDateString('cs-CZ', { month: 'short' }),
       })
     }
@@ -100,7 +101,8 @@ export function CustomerRetention() {
       bookings.forEach(b => { userBookingCounts[b.user_id] = (userBookingCounts[b.user_id] || 0) + 1 })
 
       const chart = months.map(m => {
-        const mBookings = bookings.filter(b => b.start_date >= m.start && b.start_date <= m.end)
+        // den z časového údaje — jinak by rezervace z posledního dne měsíce ('…-31T10:00' > '…-31') vypadla
+        const mBookings = bookings.filter(b => { const day = (b.start_date || '').slice(0, 10); return day >= m.start && day <= m.end })
         const mUsers = [...new Set(mBookings.map(b => b.user_id))]
         const returning = mUsers.filter(u => userBookingCounts[u] > 1).length
         return {

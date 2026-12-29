@@ -5,6 +5,7 @@ import { isRevenueEntry } from '../../lib/revenueUtils'
 import { fetchAllRows } from '../../lib/branchFleet'
 
 import Card from '../../components/ui/Card'
+import { localIso, monthEndIso } from '../../lib/localDate'
 
 export default function RevenueChart() {
   const [data, setData] = useState([])
@@ -18,8 +19,8 @@ export default function RevenueChart() {
     for (let i = 11; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
       months.push({
-        start: d.toISOString().slice(0, 10),
-        end: new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10),
+        start: localIso(d),
+        end: monthEndIso(d.getFullYear(), d.getMonth()),
         label: d.toLocaleDateString('cs-CZ', { month: 'short', year: '2-digit' }),
       })
     }

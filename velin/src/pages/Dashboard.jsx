@@ -20,6 +20,7 @@ import {
   ShopOrdersCard, ServiceCard, StkCard, EmailsCard, DocsCard, VisitorsCard, AiConvCard,
   MessagesCard, SosCard,
 } from './dashboard/DashboardWidgets'
+import { localIso, monthStartIso } from '../lib/localDate'
 
 const MONTHS = ['Led', 'Úno', 'Bře', 'Dub', 'Kvě', 'Čvn', 'Čvc', 'Srp', 'Zář', 'Říj', 'Lis', 'Pro']
 const MONTHS_FULL = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec']
@@ -55,8 +56,8 @@ export default function Dashboard() {
   async function fetchDashboardData() {
     try {
       const now = new Date()
-      const today = now.toISOString().split('T')[0]
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10)
+      const today = localIso(now)
+      const monthStart = monthStartIso(now.getFullYear(), now.getMonth())
       const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString()
 
       const [motosR, bookCntR, unreadR, invStockR, eventsR, sosR, invoicesR, expenseR,
