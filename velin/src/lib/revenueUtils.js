@@ -126,15 +126,17 @@ export function isVoidInvoice(i) {
  * bez něj se chová jako prostý součet (bezpečný fallback).
  */
 export function sumInvoiceRevenue(invoices) {
+  return revenueRows(invoices).reduce((s, i) => s + (Number(i.total) || 0), 0)
+}
+
+/** Řádky dokladů, ze kterých se skládá tržba (stejná pravidla jako `sumInvoiceRevenue`) — pro rozpad po dnech / rezervacích. */
+export function revenueRows(invoices) {
   const rows = (invoices || [])
     .filter(i => !isVoidInvoice(i) && !isTestInvoice(i) && INVOICE_PAID_TYPES.includes(i.type))
   const ordersWithReceipt = new Set(
     rows.filter(i => i.type === 'payment_receipt' && i.order_id).map(i => i.order_id)
   )
-  return rows.reduce((s, i) => {
-    if (i.type === 'shop_final' && i.order_id && ordersWithReceipt.has(i.order_id)) return s
-    return s + (i.total || 0)
-  }, 0)
+  return rows.filter(i => !(i.type === 'shop_final' && i.order_id && ordersWithReceipt.has(i.order_id)))
 }
 
 /**

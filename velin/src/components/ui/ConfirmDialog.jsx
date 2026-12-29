@@ -1,6 +1,6 @@
 import Button from './Button'
 
-export default function ConfirmDialog({ open, title, message, onConfirm, onCancel, danger = false }) {
+export default function ConfirmDialog({ open, title, message, onConfirm, onCancel, danger = false, confirmLabel = 'Potvrdit', hideCancel = false }) {
   if (!open) return null
 
   return (
@@ -10,8 +10,9 @@ export default function ConfirmDialog({ open, title, message, onConfirm, onCance
       onClick={onCancel}
     >
       <div
+        role="dialog" aria-modal="true"
         className="bg-white rounded-card shadow-card"
-        style={{ padding: 28, width: 420, maxWidth: '95vw' }}
+        style={{ padding: 28, width: 420, maxWidth: '95vw', maxHeight: '90vh', overflow: 'auto' }}
         onClick={e => e.stopPropagation()}
       >
         <h3
@@ -24,7 +25,7 @@ export default function ConfirmDialog({ open, title, message, onConfirm, onCance
           {message}
         </p>
         <div className="flex gap-3 justify-end">
-          <Button onClick={onCancel}>Zrušit</Button>
+          {!hideCancel && <Button onClick={onCancel}>Zrušit</Button>}
           <Button
             onClick={onConfirm}
             style={danger ? {
@@ -34,7 +35,7 @@ export default function ConfirmDialog({ open, title, message, onConfirm, onCance
             } : undefined}
             green={!danger}
           >
-            Potvrdit
+            {confirmLabel}
           </Button>
         </div>
       </div>
