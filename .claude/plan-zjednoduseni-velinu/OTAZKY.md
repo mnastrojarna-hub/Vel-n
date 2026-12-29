@@ -3,6 +3,14 @@
 U každé otázky je doporučení a co se stane bez odpovědi. Bez odpovědi se nikdy neudělá nic, co by změnilo
 chování — jen bezpečnější z možností. **Tučně** = potřebuji před další etapou.
 
+## Rozhodnuto majitelem 2026-12-29
+
+- **1 — úkony jen podle času**: stanou se body kontroly při velkém servisu podle km; samostatně nevyskakují.
+- **4 — průchod běžícím Velínem**: nebude. Místo něj seznam k ověření majitelem — `KONTROLA_NAZIVO.md`.
+- **5 — tržby**: závazný zdroj jsou doklady (faktury − dobropisy), v celém Velínu.
+- **13 — schovat**: Zaměstnanci, Státní správa, AI Ředitel a zvonek AI, žluté bloky. Provedeno jen to, co
+  hlubší kontrola dovolila — viz `OPRAVENO.md` §5; zbývá rozhodnout 13a a 13b níže.
+
 ## Servis (etapa 1)
 
 **1. Úkony předepsané jen časem** (brzdová kapalina po 2 letech, chladicí kapalina, baterie, prohlídka před
@@ -59,10 +67,21 @@ seznam sekcí v menu; v databázi smí každý účet Velínu totéž co majitel
 „Prohlížeč“ opravdu jen pro čtení a mazání, vratky, ceník, přepínače funkcí a uživatelé jen majitel.
 Doporučení: (b) — větší práce, změna v databázi. Bez odpovědi: zůstává (a).
 
-**13. Které části se nepoužívají a mohu je schovat?** Zaměstnanci (docházka, směny, mzdy) · Státní správa
-(přiznání k DPH u neplátce, datová schránka, výkazy z účetního programu) · AI Ředitel (nastavení žije jen
-v prohlížeči) · zvonek AI (trvale prázdný) · hromadný e-mail zákazníkům (nefunguje) · „Daňové podklady“
-(nejde se na ně dostat) · žluté bloky „DIAGNOSTIKA“. Bez odpovědi: nic neschovávám.
+**13a. AI Ředitel — co z něj nechat?** Celý schovat nejde: jsou v něm nastavení tří živých agentů (SOS
+Agent, Web Agent, Správce zpráv) a tři funkční tlačítka (Briefing, Priority, Zdraví agentů — každé zavolá
+AI). Zbytek (Nálezy agentů, Nastavení, Autonomie, Učení) žije jen v prohlížeči. Návrh: (a) nastavení tří
+agentů přestěhovat do AI Copilota jako záložku „Agenti“ a AI Ředitele z menu vyřadit; (b) nechat AI Ředitele
+s těmi šesti funkčními záložkami a čtyři prohlížečové schovat. Doporučení: (a). Bez odpovědi: beze změny.
+
+**13b. Firemní údaje** zůstaly pod „Státní správa“ (posílá tam i upozornění banky). Chcete je přesunout pod
+Finance nebo do budoucího „Nastavení“? Znamená to i úpravu textu toho upozornění v databázi. Doporučení:
+přesunout až s novým menu (etapa 9). Bez odpovědi: zůstává.
+
+13c. **Zbývá rozhodnout, zda odstranit**: hromadný e-mail zákazníkům (funkce na serveru neexistuje) a
+„Daňové podklady“ (nejde se na ně dostat). Bez odpovědi: nechávám.
+
+13d. **Cena pojištění motorky** se dosazuje do dokumentů, ale ve Velínu ji nejde zadat (jen vidět v nyní
+skryté záložce Pojistky). Doporučení: přidat pole do detailu motorky. Bez odpovědi: beze změny.
 
 14. **Datová schránka**: opravit překlep = poprvé zapnout skutečné odesílání. Bez odpovědi: neměním.
 

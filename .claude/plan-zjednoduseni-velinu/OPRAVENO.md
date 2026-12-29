@@ -3,7 +3,7 @@
 Zadání majitele z průběhu práce: „Jednoznačné chyby a zbytečné duplicity oprav rovnou, sporné budeme
 konzultovat“ a „zkoumej hluboce — spousta věcí je vypnutá nebo funguje jen ve zvláštních případech, ať nic
 nesmažeš“. Opravy jsou jen v kódu Velínu (`velin/src`), bez zásahu do databáze a serverových funkcí.
-Čtyři commity ve větvi `claude/clever-ride-9g4wsp`.
+Commity ve větvi `claude/clever-ride-9g4wsp`.
 
 ## 1. Opravené chyby
 
@@ -61,3 +61,24 @@ do `main` doporučuji projít: Finance → Přehled (graf výdajů), Dashboard (
 - Kalendář všech rezervací bez motorek v servisu; štítek „Otevřená“ u pobočky v zavíracím období; štítek
   „Dokončeno“ u nepřevzaté rezervace; částka v seznamu × v detailu — viz otázky.
 - Vše, co potřebuje změnu databáze (servis jen podle km, oprávnění, tržby z jednoho zdroje).
+
+## 5. Schováno po rozhodnutí majitele (2026-12-29) — a co hlubší kontrola nedovolila
+
+Majitel vybral ke schování: Zaměstnanci, Státní správa, AI Ředitel a zvonek AI, žluté bloky. Před zásahem
+jsem prověřil, co na každé části visí. Výsledek:
+
+| Část | Co jsem našel | Co je provedeno |
+|---|---|---|
+| **Zaměstnanci** | seznam zaměstnanců čte Servis (výběr technika a jeho hodinová sazba) | pryč z menu; stránka i data zůstávají, adresa `/zamestnanci` funguje; vrácení = jedno slovo v `lib/velinSections.js` |
+| **Státní správa** | záložka „IČO / DIČ“ je **jediné místo, kde se upravují firemní údaje** (provozovatel a účet pro doklady, web, e-maily); upozornění banky posílá obsluhu na „Velín → Státní správa → Firemní údaje“ | položka v menu zůstala a otevře rovnou **Firemní údaje**; ostatních pět záložek ukáže odkaz pod stránkou („Zobrazit i nepoužívané záložky“) — nic nezmizelo |
+| **AI Ředitel** | obsahuje nastavení tří živých agentů (SOS, web, zprávy) a tři funkční tlačítka | **neschováno** — `OTAZKY.md` 13a |
+| **Zvonek AI** | nic do něj nikdy nezapisovalo | odstraněn (zůstal jeden zvonek) |
+| **Žluté bloky** | přepínač v databázi naostro neexistuje; bloky zapíná adresa s `?debug=1`, uloží se v prohlížeči napořád a **vypnout nešlo** | vypínač: vpravo dole „LOG“ → „Žluté bloky: vypnout“ (nebo adresa s `?debug=0`). Nový zaměstnanec je neuvidí vůbec |
+
+„Pojistky“ jsem k Flotile nepřesouval: záložka jen vypisuje cenu pojištění, kterou ve Velínu nejde zadat
+(`OTAZKY.md` 13d).
+
+Ověření: sestavení, strojová kontrola (0 nálezů), zkouška v prohlížeči naslepo — menu, `/zamestnanci` přes
+adresu, Státní správa (Firemní údaje → zobrazit vše → záložky → skrýt), žluté bloky (zapnout, vypnout
+tlačítkem, vydrží po načtení, `?debug=0`), AI Ředitel beze změny, účet s přístupem jen do skryté sekce
+(skončí v ní, ne na „bez přístupu“). 0 chyb.

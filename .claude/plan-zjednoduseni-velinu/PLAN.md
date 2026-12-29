@@ -41,7 +41,7 @@ Soubory: `ROZBOR_SERVIS.md`, `ROZBOR_ANALYZA.md`, `ROZBOR_POBOCKY.md`, `ROZBOR_M
 | 7 | **Pobočky** | detail jako stránka; tři oblasti Provoz / Nastavení / Technik; potvrzení u nebezpečných akcí; výsledek příkazu (`ROZBOR_POBOCKY.md`) | 10–12 h |
 | 8 | **Marketing** | 8 záložek → 5; akce za peníze a zveřejnění odlišené; chyby vidět; formulář místo nahrání souboru (`ROZBOR_MARKETING.md`) | 10–12 h |
 | 9 | **Menu a role pro zaměstnance** | skupiny místo 23 položek, slovník, co vidí zaměstnanec; role, které opravdu omezují (`ROZBOR_CELEK.md` §3, §7) | 6–8 h |
-| P | **Průchod běžícím Velínem** tlačítko po tlačítku (jen čtení) | jakmile bude přístup; ideálně před etapou 3 — potvrdí rozpory na skutečných datech | 4–6 h |
+| — | ~~Průchod běžícím Velínem~~ | majitel 2026-12-29: nebude; rozpory na skutečných datech ověří sám podle `KONTROLA_NAZIVO.md` | — |
 
 Celkem asi **70–90 h práce modelu**, tedy 14–18 sezení. Odhad je hrubý — etapy 6–8 se dají dělit po
 obrazovkách.
@@ -63,7 +63,15 @@ a „Do 1 000 km“. U motorek vedených v motohodinách práh 10 MH. Dny, data 
    servis“ čtou totéž co Servis; smazat mrtvou sezónní logiku.
 4. Zkouška: tabulka „před × po“ pro všech 27 motorek (co se ukázalo dřív, co teď a proč).
 
-Rozhodnutí potřebná předem: `OTAZKY.md` 1–3.
+Rozhodnuto (2026-12-29): úkony jen podle času = body kontroly při velkém servisu podle km. Zbývá `OTAZKY.md`
+2–3 (obě mají bezpečné „bez odpovědi“), takže etapa může začít návrhem SQL.
+
+## 2a. Rozhodnutí majitele 2026-12-29, která mění další etapy
+
+- **Tržby = doklady** (faktury − dobropisy) v celém Velínu → etapy 3 a 4: Analýza a Statistiky přejdou z
+  ceny rezervací a z účetních záznamů na doklady; rozpad na motorku a pobočku přes rezervaci dokladu.
+- **Schováno**: Zaměstnanci z menu, Státní správa zúžená na Firemní údaje, zvonek AI pryč, žluté bloky
+  jdou vypnout (`OPRAVENO.md` §5). AI Ředitel čeká na `OTAZKY.md` 13a.
 
 ## 3. Co se nemění
 

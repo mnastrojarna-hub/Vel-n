@@ -58,7 +58,7 @@ dotazem, s vlastním filtrem). Oprava je proto vždy stejného druhu: jedno mís
 | B4 | B | **Kdy vzniká kód**: text „při změně rezervace na aktivní“ × logika téhož souboru „od potvrzení“ | `P/BranchDoorCodes.jsx:196, 260` × `:75–78` |
 | B5 | B | **„Aktivní kódy (N)“** nezahrnují krátkodobé kódy ani servisní hesla → „Žádné aktivní kódy“, a platný kód přesto otevře | `P/BranchDoorCodes.jsx` × `P/booking/TempCodesList.jsx` |
 | B6 | B | **Stav jednotky**: „Nespárováno“ × „Offline“ na téže záložce; karta aktualizací počítá připojení jen při načtení, Samoobsluha po 15 s | `P/BranchRpiZones.jsx:169`, `P/BranchSelfService.jsx:483`, `P/FleetUpdates.jsx:48` |
-| B7 | B | **Stav motorky**: v detailu pobočky Dostupná / Pronajatá / Nedostupná / Vyřazena; ve Flotile a rezervaci Aktivní / Dočasně vyřazena / Trvale vyřazena | `P/BranchDetailModal.jsx:126–132` × `C/ui/StatusBadge.jsx:5–8` |
+| B7 | B | **OPRAVENO** — **Stav motorky**: v detailu pobočky Dostupná / Pronajatá / Nedostupná / Vyřazena; ve Flotile a rezervaci Aktivní / Dočasně vyřazena / Trvale vyřazena | `P/BranchDetailModal.jsx:126–132` × `C/ui/StatusBadge.jsx:5–8` |
 | B8 | B | **Počet rezervací pobočky**: seznam počítá active + reserved + pending podle pobočky rezervace; „bez kódů“ jen active + reserved podle pobočky motorky | `P/Branches.jsx:126–131` × `P/BranchDetailModal.jsx:97–124` |
 | B9 | C | Počet zón v textech: „7 kójí + šatna“ × „8 zón + venek“ × „kóje 1–7 + šatna“ | `P/BranchModal.jsx:60`, `P/BranchRpiHardware.jsx:102`, `P/BranchSelfService.jsx:533` |
 

@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { VELIN_SECTIONS, sectionForPath } from '../lib/velinSections'
-import AiNotificationBell from './ai/AiNotificationBell'
 import { subscribeRatingAlerts } from '../lib/ratingAlerts'
 import { subscribeOpenRefunds, urgentBookingCount, anyOverdue, urgentSubscriptionRefundCount, anySubscriptionRefundOverdue } from '../pages/booking/refundBadgeStore'
 
@@ -123,9 +122,6 @@ export default function Topbar() {
         >
           {time.toLocaleTimeString('cs-CZ')}
         </div>
-
-        {/* AI Agent notifications */}
-        <AiNotificationBell />
 
         {/* System notification bell */}
         <div className="relative" ref={dropdownRef}>

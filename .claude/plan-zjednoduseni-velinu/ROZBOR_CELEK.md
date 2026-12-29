@@ -35,13 +35,13 @@ hlavně výbava. „Státní správa“ obsahuje pojistky motorek; STK je v Serv
 | Dashboard — pět tlačítek exportu (PDF, XLSX, CSV, XML, JSON) | nedělala nic — **odstraněno 2026-12-29** |
 | Státní správa → Datová schránka → odeslání | volá funkci s diakritikou v názvu, na serveru se jmenuje jinak → nemůže projít; číslo schránky čte z jiného místa než server |
 | Zákazníci → hromadný e-mail | volá funkci `send-bulk-email`, která neexistuje |
-| Zvonek AI v horní liště | oznámení do něj nikdo nezapisuje → trvale prázdný |
-| AI Ředitel — nastavení agentů, „paměť“, „učení“, „autonomie“, „nálezy“ | žijí jen v paměti prohlížeče: na jiném počítači jiné, plány nikdo nespouští. (Skutečné jsou: chat Copilota, SOS agent, Web agent, Správce zpráv) |
+| Zvonek AI | nic do něj nezapisovalo — **odstraněn 2026-12-29** |
+| AI Ředitel (10 záložek) | **Skutečné**: SOS Agent, Web Agent, Správce zpráv (nastavení živých agentů), Briefing / Priority / Zdraví agentů (zavolají AI na serveru). **Jen v prohlížeči**: Nastavení (ale řídí, které nástroje smí Copilot v tomto prohlížeči — totéž jde nastavit i v AI Copilotu), Nálezy agentů, Autonomie, Učení (pravidla a plány nikdo neprovádí). Proto NEschováno celé — `OTAZKY.md` 13 |
 | Analýza → „Naplánovat“ přesun | zapíše se jen do prohlížeče |
 | Servis → „Pravidelný servis“ | nic neplánuje (`ROZBOR_SERVIS.md` §4) |
 | Státní správa → Přiznání k DPH | firma je neplátce; výkazy čtou tabulky napojení na účetní program, které zřejmě nikdy neběželo (**?**) |
 | **Role účtů** (Operátor / Manažer / Prohlížeč) | nic neomezují. Co kdo vidí, řídí jen zaškrtnuté sekce menu. V databázi smí každý aktivní účet Velínu zapisovat stejně jako majitel (167 pravidel přístupu se ptá jen „je to účet Velínu?“, 6 „je to majitel?“). „Prohlížeč“ tedy **není** jen pro čtení |
-| Žluté bloky „DIAGNOSTIKA“ | 60 míst v ostrých stránkách (zapíná jeden přepínač) |
+| Žluté bloky „DIAGNOSTIKA“ | 35 bloků v 36 souborech. Přepínač v databázi naostro neexistuje — bloky vidí jen prohlížeč, kde se kdysi otevřela adresa s `?debug=1` (uložilo se napořád, vypnout nešlo). **Od 2026-12-29 jde vypnout** (LOG → „Žluté bloky“). Nový zaměstnanec je neuvidí |
 
 ## 4. Mrtvý kód — SMAZÁNO 2026-12-29 (ověřeno grafem importů a hledáním v celém repu; cca 3 600 řádků)
 
