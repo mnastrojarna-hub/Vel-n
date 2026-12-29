@@ -378,7 +378,7 @@ export default function Fleet() {
                       ? `${min.toLocaleString('cs-CZ')} Kč`
                       : `${min.toLocaleString('cs-CZ')}–${max.toLocaleString('cs-CZ')} Kč`
                   })()}</TD>
-                  <TD mono>{m.mileage ? `${m.mileage.toLocaleString('cs-CZ')}${m.tracking_unit === 'mh' ? ' MH' : ''}` : '—'}</TD>
+                  <TD mono>{m.mileage != null ? `${m.mileage.toLocaleString('cs-CZ')}${m.tracking_unit === 'mh' ? ' MH' : ''}` : '—'}</TD>
                   <TD>{m.acquired_at ? new Date(m.acquired_at).toLocaleDateString('cs-CZ') : '—'}</TD>
                   <TD>{m.next_service_date || '—'}</TD>
                   <TD>
