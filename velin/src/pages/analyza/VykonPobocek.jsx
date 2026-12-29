@@ -1,256 +1,107 @@
-import { useState, useEffect, useMemo } from 'react'
-import { supabase } from '../../lib/supabase'
+import { useMemo } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import TimePeriodSelector, { filterByPeriod, hasMinimumData, diffDays } from './TimePeriodSelector'
-import { isRealizedBooking } from '../../lib/revenueUtils'
-import { subBookingCols, subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
-import { effBranchId } from '../../lib/bookingBranch'
-import { fetchAllRows, loadMotoMoves, periodWindow, buildFleetTimeline, summarizeByBranch, profitPerMotoYear, MIN_EXPOSURE_DAYS } from '../../lib/branchFleet'
-import { useTableSort, sortRows, SortableHeaderRow, STACK_WRAP, TabScroll, TAB_STICKY } from '../../components/sortableTable'
+import { Loading, LoadError, Empty } from '../../components/ui/States'
+import { REVENUE_HINT, UTIL_HINT, revenueIn, splitRevenue } from '../../lib/metrics'
+import { czk, num, pct } from '../../lib/format'
+import { localIso, monthStartIso, monthEndIso } from '../../lib/localDate'
+import { rentalDays } from '../../lib/rentalDays'
+import { subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
+import { useMediaQuery } from '../../hooks/useIsMobile'
+import { PHONE_QUERY, WrapTick } from './AnalyzaWrapTick'
+import { useAnalyza, failedWhat } from './analyzaData'
+import { periodStats, profitOf, avgMotos, trend, BOOKINGS_HINT, PROFIT_HINT } from './analyzaCalc'
+import { Tiles, Section, DataTable, Bar100, GREEN } from './analyzaUi'
 
-const BRANCH_COLUMNS = [
-  { label: 'Název', key: 'name', str: true },
-  { label: 'Typ', key: 'location', str: true },
-  { label: 'Obrat', key: 'revenue' },
-  { label: 'Obrat/motorku', key: 'revenuePerMoto', title: `Obrat pobočky / průměrný počet motorek, které na pobočce v období reálně stály (moto-dny ÷ dny období). Motorka přesunutá na jinou pobočku se počítá jen za dny strávené na té pobočce (dny pronájmu = pobočka rezervace). Méně než ${MIN_EXPOSURE_DAYS} moto-dní = „—“.` },
-  { label: 'Odhad ročního zisku/motorku', key: 'avgProfitPerBike', title: `Roční projekce zisku na motorku ze skutečných rezervací pobočky: (tržby pronájmů v období × (1 − marketing) − fixní roční náklady motorek poměrně dle dnů na pobočce) × 365 / moto-dny. Motorka přesunutá dnes nese náklady pobočky až ode dneška. NE zisk za zvolené období — proto není srovnatelný s Obratem/motorku za období. Méně než ${MIN_EXPOSURE_DAYS} moto-dní = „—“. Přesuny před 30. 9. 2026 nejsou zalogované — do té doby se bere poslední známá pobočka (rezervace).` },
-  { label: 'Rezervace', key: 'reservationCount' },
-  { label: 'Obsazenost %', key: 'utilizationPct', title: 'Dny pronájmu na pobočce / moto-dny pobočky v období (kolik dní tam motorky reálně stály; do dneška).' },
-  { label: 'Klasifikace', key: 'classification', str: true },
+const TONES = { up: { background: '#dcfce7', color: '#166534' }, same: { background: '#fef9c3', color: '#854d0e' }, down: { background: '#fecaca', color: '#991b1b' }, none: { background: '#f3f4f6', color: '#6b7280' } }
+const kc = v => czk(v, { round: true })
+
+// Vývoj: vybraný měsíc proti předchozímu, jinak tento měsíc proti stejnému měsíci loni. U běžícího měsíce jen stejný počet dní.
+function trendWindows(period, now = new Date()) {
+  const month = period.type === 'month', y = month ? period.year : now.getFullYear(), m = month ? period.month : now.getMonth()
+  const running = y === now.getFullYear() && m === now.getMonth()
+  const win = (yy, mm) => ({ from: monthStartIso(yy, mm), to: running ? localIso(new Date(yy, mm, Math.min(now.getDate(), new Date(yy, mm + 1, 0).getDate()))) : monthEndIso(yy, mm) })
+  return { cur: win(y, m), prev: month ? win(m ? y : y - 1, m ? m - 1 : 11) : win(y - 1, m), text: month ? 'proti předchozímu měsíci' : 'tento měsíc proti stejnému měsíci loni' }
+}
+
+const COLUMNS = (trendText) => [
+  { label: 'Pobočka', key: 'name', str: true },
+  { label: 'Umístění', key: 'location', str: true, cell: b => b.location || '—' },
+  { label: 'Provoz', key: 'type', str: true, cell: b => b.type || '—' },
+  { label: 'Tržba', key: 'revenue', cell: b => <b>{kc(b.revenue)}</b>, title: REVENUE_HINT },
+  { label: 'Z toho jen výbava', key: 'gear', cell: b => kc(b.gear), title: 'Výpůjčky samotné výbavy bez motorky' },
+  { label: 'Servis', key: 'service', cell: b => (b.svcMissing ? `${kc(b.service)} + ${b.svcMissing}× bez ceny` : kc(b.service)), title: 'Dokončené servisy podle servisní knihy' },
+  { label: 'Zisk po servisu', key: 'profit', cell: b => kc(b.profit), title: PROFIT_HINT },
+  { label: 'Tržba na motorku', key: 'perMoto', cell: b => kc(b.perMoto), title: 'Tržba ÷ průměrný počet motorek, které na pobočce v období stály' },
+  { label: 'Rezervací', key: 'count', title: BOOKINGS_HINT },
+  { label: 'Vytížení', key: 'ratio', cell: b => <Bar100 ratio={b.ratio} text={pct(b.ratio)} />, title: UTIL_HINT },
+  { label: 'Vývoj', key: 'trendPct', title: `Vývoj tržby: ${trendText}`, cell: b => <span title={trendText} style={{ ...TONES[b.trend.tone], borderRadius: 8, padding: '2px 10px', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{b.trend.label}{b.trend.pct != null ? ` ${b.trend.pct > 0 ? '+' : ''}${pct(b.trend.pct)}` : ''}</span> },
 ]
-
 const TYPE_COLUMNS = [
-  { label: 'Typ', key: 'type', str: true },
-  { label: 'Počet poboček', key: 'count' },
-  { label: 'Průměrný obrat', key: 'avgRevenue' },
-  { label: 'Průměrná obsazenost', key: 'avgUtilization' },
+  { label: 'Umístění', key: 'type', str: true },
+  { label: 'Poboček', key: 'count' },
+  { label: 'Průměrná tržba', key: 'avgRevenue', cell: t => kc(t.avgRevenue) },
+  { label: 'Vytížení', key: 'ratio', cell: t => pct(t.ratio) },
 ]
 
-function classifyGrowth(cur, prev) {
-  if (!prev || !cur) return 'Nedostatek dat'
-  const ch = ((cur - prev) / prev) * 100
-  if (ch > 10) return 'Rostoucí'
-  if (ch < -5) return 'Klesající'
-  if (ch >= -5 && ch <= 5) return 'Stagnující'
-  return 'Nedostatek dat'
-}
+export default function VykonPobocek({ period }) {
+  const { loading, d, err, reload } = useAnalyza(['invoices', 'fleet', 'branches', 'services'])
+  const isPhone = useMediaQuery(PHONE_QUERY)
+  const ok = !!(d.fleet && d.branches && d.invoices)
+  const s = useMemo(() => (ok ? periodStats(d, period) : null), [ok, d, period])
+  const tw = useMemo(() => trendWindows(period), [period])
+  const tr = useMemo(() => {
+    if (!ok) return null
+    const by = w => splitRevenue(revenueIn(d.invoices, w.from, w.to), d.fleet.bookings, d.fleet.motorcycles).byBranch
+    return { cur: by(tw.cur), prev: by(tw.prev) }
+  }, [ok, d, tw])
 
-const classColors = {
-  'Rostoucí': { bg: '#dcfce7', color: '#166534' },
-  'Stagnující': { bg: '#fef9c3', color: '#854d0e' },
-  'Klesající': { bg: '#fecaca', color: '#991b1b' },
-  'Nedostatek dat': { bg: '#f3f4f6', color: '#6b7280' },
-}
+  if (loading) return <Loading />
+  const fail = Object.keys(err).length > 0 && <LoadError error={Object.values(err)[0]} what={failedWhat(err)} onRetry={reload} />
+  if (!s) return fail
+  if (d.branches.length === 0) return <Empty>Žádné pobočky</Empty>
 
-const NoData = () => (
-  <div className="p-6 text-center" style={{ background: '#fffbeb', borderRadius: 14, border: '1px solid #fde68a', color: '#854d0e', fontSize: 13 }}>
-    <div style={{ fontSize: 32 }}>⏳</div>
-    <div className="font-bold mt-2">Zatím žádná data pro analýzu</div>
-    <div className="mt-1">Jakmile přibude první rezervace, zobrazí se tu závěry (i orientačně za kratší období).</div>
-  </div>
-)
-
-export default function VykonPobocek() {
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [raw, setRaw] = useState(null)
-  const [period, setPeriod] = useState({ type: 'all' })
-  const branchSort = useTableSort(BRANCH_COLUMNS)
-  const typeSort = useTableSort(TYPE_COLUMNS)
-
-  useEffect(() => { loadData() }, [])
-
-  async function loadData() {
-    setLoading(true); setError(null)
-    try {
-      // Rezervace stránkovaně (PostgREST vrací max. 1000 řádků) + přesuny motorek pro moto-dny poboček
-      const subX = await subBookingCols()   // sloupce předplatného jen když je SQL nasazené
-      const [bookings, mRes, lRes, moves] = await Promise.all([
-        fetchAllRows(() => supabase.from('bookings').select('id, moto_id, trailer_moto_id, branch_id, start_date, end_date, total_price, status, created_at, payment_status, is_test' + subX).not('is_test', 'is', true).order('id')),
-        supabase.from('motorcycles').select('id, branch_id, model, category, brand, status, acquired_at, created_at, is_trailer'),
-        supabase.from('branches').select('id, name, city, location, type'),
-        loadMotoMoves(),
-      ])
-      if (mRes.error) throw mRes.error
-      if (lRes.error) throw lRes.error
-      setRaw({ bookings, motorcycles: mRes.data || [], locations: lRes.data || [], moves })
-    } catch (e) { setError(e.message) } finally { setLoading(false) }
-  }
-
-  // Flotila pobočky v čase (lib/branchFleet.js): kde motorky v období reálně stály — ne aktuální flotila.
-  const fleet = useMemo(() => {
-    if (!raw) return null
-    const win = periodWindow(period, raw.bookings)
-    const tl = buildFleetTimeline({ motorcycles: raw.motorcycles, bookings: raw.bookings, moves: raw.moves, fromDay: win.fromDay, toDay: win.toDay })
-    return { win, byBranch: summarizeByBranch(tl) }
-  }, [raw, period])
-
-  if (loading) return <div className="flex items-center justify-center py-20"><div className="animate-spin rounded-full h-8 w-8 border-t-2" style={{ borderColor: '#74FB71' }} /></div>
-  if (error) return <div className="p-4 text-center" style={{ color: '#dc2626' }}>{error}</div>
-  if (!raw || raw.locations.length === 0) return <div className="p-8 text-center" style={{ color: '#888' }}>Žádné pobočky</div>
-
-  const { bookings, motorcycles, locations } = raw
-  // Obrat = zaplacené rezervace (reserved/active/completed), ne jen completed.
-  const completed = filterByPeriod(bookings.filter(isRealizedBooking), period, 'created_at')
-  const has3mo = hasMinimumData(bookings)
-
-  const motoBranchMap = {}
-  for (const m of motorcycles) motoBranchMap[m.id] = m.branch_id
-  const motosById = Object.fromEntries(motorcycles.map(m => [m.id, m]))
-  const { win, byBranch } = fleet
-
-  const now = new Date()
-  const branchStats = locations.map(loc => {
-    // JEDNO přiřazení pro vše: rezervace/obrat/dny pronájmu = pobočka rezervace (bookings.branch_id, u NULL
-    // pobočka motorky); flotila = moto-dny motorek, které na pobočce v období reálně stály (lib/branchFleet.js).
-    const atLoc = b => effBranchId(b, motoBranchMap) === loc.id
-    const locCompleted = completed.filter(atLoc)
-    const revenue = locCompleted.reduce((s, b) => s + (Number(b.total_price) || 0), 0)
-    const reservationCount = locCompleted.length
-    const st = byBranch[loc.id]
-    const motoDays = st?.motoDays || 0
-    const motorcycleCount = win.days > 0 ? motoDays / win.days : 0 // průměrná flotila v období
-    const revenuePerMoto = motoDays >= MIN_EXPOSURE_DAYS && motorcycleCount > 0 ? revenue / motorcycleCount : null
-
-    const days = locCompleted.map(b => diffDays(b.start_date, b.end_date))
-    const avgDays = days.length > 0 ? days.reduce((a, b) => a + b, 0) / days.length : 0
-    const rentedDays = st?.rentedDays || 0
-    const utilizationPct = motoDays > 0 ? (rentedDays / motoDays) * 100 : 0
-
-    // Odhad ročního zisku/motorku — JEN ze skutečných rezervací pobočky (ne benchmark). Fixní náklady
-    // nese pobočka jen za dny, kdy u ní motorka stála → přesun dnes ji nepropadne do mínusu zpětně.
-    const avgProfitPerBike = profitPerMotoYear(st, motosById)
-
-    // Classification: compare current period to previous period (only if enough data)
-    let classification = 'Nedostatek dat'
-    if (has3mo && period.type === 'month') {
-      const thisM = locCompleted.reduce((s, b) => s + (Number(b.total_price) || 0), 0)
-      const prevCompleted = filterByPeriod(
-        bookings.filter(isRealizedBooking),
-        { type: 'month', year: period.month === 0 ? period.year - 1 : period.year, month: period.month === 0 ? 11 : period.month - 1 },
-        'created_at'
-      ).filter(atLoc)
-      const prevM = prevCompleted.reduce((s, b) => s + (Number(b.total_price) || 0), 0)
-      classification = classifyGrowth(thisM, prevM)
-    } else if (has3mo) {
-      const thisYear = now.getFullYear()
-      const thisMonth = now.getMonth()
-      const thisMonthRev = bookings.filter(b => isRealizedBooking(b) && atLoc(b))
-        .filter(b => { const d = new Date(b.created_at); return d.getMonth() === thisMonth && d.getFullYear() === thisYear })
-        .reduce((s, b) => s + (Number(b.total_price) || 0), 0)
-      const lastYearRev = bookings.filter(b => isRealizedBooking(b) && atLoc(b))
-        .filter(b => { const d = new Date(b.created_at); return d.getMonth() === thisMonth && d.getFullYear() === thisYear - 1 })
-        .reduce((s, b) => s + (Number(b.total_price) || 0), 0)
-      classification = classifyGrowth(thisMonthRev, lastYearRev)
-    }
-
-    return { ...loc, revenue, reservationCount, motorcycleCount, motoDays, rentedDays, revenuePerMoto, avgDays, utilizationPct, classification, avgProfitPerBike }
+  const rows = d.branches.map(b => {
+    const u = s.util.byBranch[b.id], svc = s.svc.byBranch[b.id], motos = avgMotos(u, s.win), revenue = s.split.byBranch[b.id] || 0
+    const t = trend(tr.cur[b.id], tr.prev[b.id])
+    return { ...b, revenue, gear: s.gearByBranch[b.id] || 0, service: s.hasServices ? svc?.cost || 0 : null, svcMissing: svc?.missing || 0, profit: profitOf(revenue, svc, s.hasServices),
+      perMoto: motos ? revenue / motos : null, count: (s.byBranch[b.id] || []).length, ratio: u?.ratio ?? null, util: u, trend: t, trendPct: t.pct }
   })
-
-  const totalRevenue = branchStats.reduce((s, b) => s + b.revenue, 0)
-  const totalReservations = branchStats.reduce((s, b) => s + b.reservationCount, 0)
-  const allDays = completed.map(b => diffDays(b.start_date, b.end_date))
-  const avgDaysTotal = allDays.length > 0 ? allDays.reduce((a, b) => a + b, 0) / allDays.length : 0
-  const totalMotoDays = branchStats.reduce((s, b) => s + b.motoDays, 0)
-  const totalRented = branchStats.reduce((s, b) => s + b.rentedDays, 0)
-  const avgUtilization = totalMotoDays > 0 ? (totalRented / totalMotoDays) * 100 : 0
-
-  const typeMap = {}
-  for (const b of branchStats) {
-    const t = b.location || 'Neznámý'
-    if (!typeMap[t]) typeMap[t] = { type: t, count: 0, totalRevenue: 0, totalUtilization: 0 }
-    typeMap[t].count++
-    typeMap[t].totalRevenue += b.revenue
-    typeMap[t].totalUtilization += b.utilizationPct
-  }
-  const byType = Object.values(typeMap).map(t => ({ ...t, avgRevenue: t.count > 0 ? t.totalRevenue / t.count : 0, avgUtilization: t.count > 0 ? t.totalUtilization / t.count : 0 }))
-  const chartData = [...branchStats].sort((a, b) => b.revenue - a.revenue).map(b => ({ name: b.name, revenue: b.revenue }))
-
-  const kpis = [
-    { label: 'Celkový obrat', value: `${Math.round(totalRevenue).toLocaleString('cs-CZ')} Kč` },
-    { label: 'Počet rezervací', value: totalReservations },
-    { label: 'Prům. délka pronájmu', value: `${avgDaysTotal.toFixed(1)} dní` },
-    { label: 'Prům. obsazenost', value: `${avgUtilization.toFixed(1)} %` },
+  const footer = [
+    Math.abs(s.noBranch) > 0.5 && { id: 'none', label: 'Rezervace bez pobočky', revenue: s.noBranch, gear: s.gearByBranch.none || 0 },
+    { id: 'other', label: 'Mimo pobočky (e-shop, poukazy, předplatné)', revenue: s.split.other },
+    { id: 'sum', label: 'Celkem', total: true, revenue: s.split.total, gear: s.split.gear, service: s.hasServices ? s.svc.cost : null, svcMissing: s.svc.missing, profit: profitOf(s.split.total, s.svc, s.hasServices), count: s.list.length, ratio: s.util.total.ratio },
   ]
+  const byType = Object.values(rows.reduce((m, b) => {
+    const k = b.location || 'neuvedeno', t = (m[k] ||= { id: k, type: k, count: 0, revenue: 0, rented: 0, avail: 0 })
+    t.count++; t.revenue += b.revenue; t.rented += b.util?.rentedDays || 0; t.avail += b.util?.availableDays || 0
+    return m
+  }, {})).map(t => ({ ...t, avgRevenue: t.revenue / t.count, ratio: t.avail ? t.rented / t.avail : null }))
+  const days = s.moto.map(b => rentalDays(b.start_date, b.end_date))
+  const chart = [...rows].sort((a, b) => b.revenue - a.revenue).map(b => ({ name: b.name, tržba: Math.round(b.revenue), rezervace: b.count }))
 
   return (
     <div>
-      <TimePeriodSelector value={period} onChange={setPeriod} />
-      <SubBookingsNote summary={subBookingSummary(completed)}>Obsazují motorku (počítají se do pronajatých dní a obsazenosti), ale obrat za ně nese předplatné (stránka Předplatné) — obrat na motorku / slot je o ně nižší, než odpovídá vytížení.</SubBookingsNote>
-      {completed.length === 0 && <div className="p-4 text-center mb-4" style={{ background: '#f3f4f6', borderRadius: 14, color: '#6b7280' }}>Žádné dokončené rezervace pro vybrané období</div>}
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {kpis.map(k => (
-          <div key={k.label} style={{ background: '#fff', borderRadius: 14, padding: '20px 16px', boxShadow: '0 1px 4px rgba(0,0,0,.06)' }}>
-            <div className="text-xl font-extrabold" style={{ color: '#166534' }}>{k.value}</div>
-            <div className="text-xs mt-1" style={{ color: '#888' }}>{k.label}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Telefon: řádky jako karty (mg-stack), obal bez bílé karty a paddingu */}
-      <div className={STACK_WRAP} style={{ background: '#fff', borderRadius: 14, marginBottom: 24, overflowX: 'auto', boxShadow: '0 1px 4px rgba(0,0,0,.06)' }}>
-        <TabScroll>
-          <table className="w-full text-sm mg-stack" style={{ borderCollapse: 'collapse' }}>
-            <thead>
-              <SortableHeaderRow columns={has3mo ? BRANCH_COLUMNS : BRANCH_COLUMNS.filter(c => c.key !== 'classification')} sort={branchSort.sort} toggle={branchSort.toggle} stickyFirst />
-            </thead>
-            <tbody>
-              {sortRows(branchStats, BRANCH_COLUMNS, branchSort.sort).map(b => (
-                <tr key={b.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                  <td className={`py-2 px-3 font-semibold mg-stack-full ${TAB_STICKY}`}>{b.name}</td>
-                  <td className="py-2 px-3">
-                    <span style={{ background: '#f3f4f6', color: '#6b7280', borderRadius: 8, padding: '2px 8px', fontSize: 11, fontWeight: 700 }}>{b.location || '—'}</span>
-                  </td>
-                  <td className="py-2 px-3">{Math.round(b.revenue).toLocaleString('cs-CZ')} Kč</td>
-                  <td className="py-2 px-3">{b.revenuePerMoto != null ? `${Math.round(b.revenuePerMoto).toLocaleString('cs-CZ')} Kč` : '—'}</td>
-                  <td className="py-2 px-3">{b.avgProfitPerBike != null ? `${Math.round(b.avgProfitPerBike).toLocaleString('cs-CZ')} Kč` : '—'}</td>
-                  <td className="py-2 px-3">{b.reservationCount}</td>
-                  <td className="py-2 px-3">{b.utilizationPct.toFixed(1)} %</td>
-                  {has3mo && (
-                    <td className="py-2 px-3">
-                      <span style={{ background: classColors[b.classification]?.bg, color: classColors[b.classification]?.color, borderRadius: 8, padding: '2px 10px', fontSize: 11, fontWeight: 700 }}>{b.classification}</span>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TabScroll>
-      </div>
-
-      {!has3mo && <NoData />}
-
-      <div style={{ background: '#fff', borderRadius: 14, padding: 16, marginBottom: 24, boxShadow: '0 1px 4px rgba(0,0,0,.06)' }}>
-        <div className="font-bold mb-3" style={{ color: '#1a2e22' }}>Obrat poboček</div>
-        <ResponsiveContainer width="100%" height={220}>
-          <BarChart data={chartData}>
-            <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-            <YAxis tickFormatter={v => `${(v / 1000).toFixed(0)}tis`} tick={{ fontSize: 11 }} />
-            <Tooltip formatter={v => [`${Number(v).toLocaleString('cs-CZ')} Kč`, 'Obrat']} />
-            <Bar dataKey="revenue" fill="#74FB71" radius={[6, 6, 0, 0]} />
+      {fail}
+      <Tiles items={[
+        { label: 'Tržba celkem', value: kc(s.split.total), sub: 'podle dokladů, jako Finance' },
+        { label: 'Rezervací', value: s.list.length, sub: s.gear.length ? `z toho ${s.gear.length}× jen výbava` : 'probíhaly v období' },
+        { label: 'Průměrná délka pronájmu', value: days.length ? `${num(days.reduce((a, x) => a + x, 0) / days.length)} dne` : '—' },
+        { label: 'Vytížení', value: pct(s.util.total.ratio), sub: `${num(s.util.total.rentedDays)} půjčených dní` },
+      ]} />
+      <SubBookingsNote summary={subBookingSummary(s.moto)}>Obsazují motorku (počítají se do půjčených dní a vytížení), tržbu za ně ale nese předplatné — je v řádku „Mimo pobočky“.</SubBookingsNote>
+      <DataTable title="Výkon poboček" columns={COLUMNS(tw.text)} rows={rows} sort={{ key: 'revenue', dir: 'desc' }} footer={footer}
+        hint={<>{REVENUE_HINT} {BOOKINGS_HINT} {UTIL_HINT} {PROFIT_HINT} Vývoj porovnává tržbu {tw.text}.</>} />
+      <Section title="Tržba poboček">
+        <ResponsiveContainer width="100%" height={isPhone ? 250 : 220}>
+          <BarChart data={chart}>
+            <XAxis dataKey="name" tick={isPhone ? <WrapTick /> : { fontSize: 11 }} interval={0} height={isPhone ? 44 : 30} />
+            <YAxis tickFormatter={v => `${num(v / 1000, 0)} tis.`} tick={{ fontSize: 11 }} width={58} />
+            <Tooltip formatter={(v, n) => [n === 'tržba' ? czk(v) : v, n]} />
+            <Bar dataKey="tržba" fill={GREEN} radius={[6, 6, 0, 0]} maxBarSize={90} />
           </BarChart>
         </ResponsiveContainer>
-      </div>
-
-      <div className={STACK_WRAP} style={{ background: '#fff', borderRadius: 14, boxShadow: '0 1px 4px rgba(0,0,0,.06)' }}>
-        <div className="font-bold mb-3" style={{ color: '#1a2e22' }}>Srovnání podle typu pobočky</div>
-        <table className="w-full text-sm mg-stack" style={{ borderCollapse: 'collapse' }}>
-          <thead>
-            <SortableHeaderRow columns={TYPE_COLUMNS} sort={typeSort.sort} toggle={typeSort.toggle} />
-          </thead>
-          <tbody>
-            {sortRows(byType, TYPE_COLUMNS, typeSort.sort).map(t => (
-              <tr key={t.type} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                <td className="py-2 px-3 font-semibold mg-stack-full">{t.type}</td>
-                <td className="py-2 px-3">{t.count}</td>
-                <td className="py-2 px-3">{Math.round(t.avgRevenue).toLocaleString('cs-CZ')} Kč</td>
-                <td className="py-2 px-3">{t.avgUtilization.toFixed(1)} %</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      </Section>
+      <DataTable title="Srovnání podle umístění pobočky" columns={TYPE_COLUMNS} rows={byType} sort={{ key: 'avgRevenue', dir: 'desc' }} />
     </div>
   )
 }

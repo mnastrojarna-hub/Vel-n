@@ -1,193 +1,125 @@
-/**
- * Kalkulace ceny motorky — přepis excelu „Moto ceny.xlsx“ (horní tabulka)
- * do Velína (Analýza → Kalkulace cen). ANALYTICKÝ nástroj: NEMĚNÍ reálný ceník.
- *
- * Excel:  Náklady/rok Q = servis×četnost + pojištění+čistírna
- *         Náklady na návratnost S = cena_moto×R + Q×R   ← CHYBA excelu: R se
- *         v T = S/(P×R) pokrátí a délka návratnosti nemá na cenu vliv.
- *         Zde OPRAVENO: S = cena_moto + Q×R (pořízení se rozpočte na R let,
- *         roční náklady se přičtou za každý rok) → delší návratnost = levnější den.
- *         Základ bez marže T = S / (půjčené_dny×R),  Zákl. cena U = T×1,25
- *         Po = U, Út = St = U×0,8, Čt = U×0,9, Pá = U, So = U×1,2, Ne = U×1,1
- *
- * Změny proti excelu (zadání 2026-09-11):
- *  - servis = ROČNÍ NÁJEZD × Kč/km (2 Kč) místo „cena servisu × četnost“,
- *  - půjčené dny/rok z realizovaných rezervací za dobu vlastnění: jen sezónní
- *    dny (7 měsíců = duben–říjen) minus dny v servisu, přepočet na sezónu;
- *    dopočet mimo <40, 80> → průměr 60 (původní v závorce),
- *  - roční nájezd = km na půjčený den × půjčené dny/rok; km/den z předávacích
- *    protokolů (najeté km rezervace / její dny), mimo <100, 400> → průměr 250,
- *  - cena moto = reálná pořizovací cena (`purchase_price`),
- *  - pojištění+čistírna 13 000, návratnost 2 roky, marže 25 % beze změny,
- *  - úterý = středa (×0,8).
- */
+// Kalkulace ceny motorky (Analýza → Plánování → Kalkulace cen). JEN ODHAD — skutečný ceník se nemění.
+//
+//   roční nájezd     = km na půjčený den × půjčené dny za rok
+//   náklady za rok   = nájezd × Kč/km (servis) + pojištění a čistírna
+//   náklady na návratnost = pořizovací cena + náklady za rok × roky návratnosti
+//   základ bez marže = náklady na návratnost ÷ (půjčené dny × roky);  základní cena = základ + marže
+//   dny v týdnu: Po = Pá = základní, Út = St ×0,8, Čt ×0,9, So ×1,2, Ne ×1,1
+//
+// Půjčené dny i km na den jsou SKUTEČNÉ (rezervace, stavy tachometru) — nikdy se nenahrazují průměrem jen proto, že
+// vyšly mimo „obvyklý“ rozsah. Málo dat se označí a hodnotu jde zadat ručně; předpoklad z parametrů se použije jen tam,
+// kde žádná data nejsou. Motorky na motohodiny: Kč/km u nich nedává smysl, servis za rok je samostatný parametr.
+import { buildFleetTimeline, dayNum, dayMonth } from './branchFleet'
+import { FLEET_CALC } from './fleetCalc'
 
+const KIDS = FLEET_CALC.categoryParams.detske
 export const DEFAULT_PARAMS = {
-  kcPerKm: 2,            // servis: Kč za 1 km ročního nájezdu
-  insuranceYear: 13000,  // pojištění + čistírna / rok
-  paybackYears: 2,       // doba cílené návratnosti
-  margin: 0.25,          // marže nad základ bez marže
-  seasonFrom: 4,         // sezóna od měsíce (1–12)
-  seasonTo: 10,          // sezóna do měsíce (včetně)
-  fallbackRentedDays: 60,// průměr půjčených dní: bez dat NEBO když dopočet vyjde mimo <rentedMin, rentedMax>
-  rentedMin: 40,         // dopočtené půjčené dny pod tímto → použije se průměr (původní v závorce)
-  rentedMax: 80,         // dopočtené půjčené dny nad tímto → použije se průměr (původní v závorce)
-  minObsDays: 14,        // min. efektivních dní pozorování, aby odhad platil
-  kmPerDay: 250,         // průměrný nájezd na půjčený den (motorky najedou cca 200–300 km/den)
-  kmPerDayMin: 100,      // km/den z dat pod tímto → použije se průměr (původní v závorce)
-  kmPerDayMax: 400,      // km/den z dat nad tímto → použije se průměr (původní v závorce)
+  kcPerKm: 2,             // servis: Kč za 1 km ročního nájezdu
+  mhServiceYear: KIDS.avgServicePerEvent * KIDS.servicesPerYear,   // servis za rok u motorek na motohodiny
+  insuranceYear: 13000,   // pojištění + čistírna za rok
+  paybackYears: 2,        // za kolik let se má motorka vrátit
+  marginPct: 25,          // marže nad základ
+  seasonFrom: 4,          // sezóna od měsíce (1–12)
+  seasonTo: 10,           // sezóna do měsíce (včetně)
+  fallbackRentedDays: 60, // předpoklad půjčených dní za rok, dokud motorka není ani jednou půjčená
+  kmPerDay: 250,          // předpoklad km na půjčený den, dokud není ani jedno půjčení se stavy tachometru
+  minObsDays: 30,         // pod tolika sledovanými dny „málo dat“
 }
 
-// Denní koeficienty z excelu (Út = St dle zadání).
 export const DAY_COEF = { mon: 1, tue: 0.8, wed: 0.8, thu: 0.9, fri: 1, sat: 1.2, sun: 1.1 }
 export const DAY_LABELS = { mon: 'Po', tue: 'Út', wed: 'St', thu: 'Čt', fri: 'Pá', sat: 'So', sun: 'Ne' }
-
-const DAY_MS = 86400000
-const midnight = d => { if (!d) return null; const x = new Date(typeof d === 'string' && d.length <= 10 ? d + 'T00:00:00' : d); if (isNaN(x)) return null; x.setHours(0, 0, 0, 0); return x }
 
 /** Je měsíc (1–12) v sezóně? Zvládá i sezónu přes Nový rok (např. 11–3). */
 export function inSeason(month, p) {
   return p.seasonFrom <= p.seasonTo ? (month >= p.seasonFrom && month <= p.seasonTo) : (month >= p.seasonFrom || month <= p.seasonTo)
 }
 
-/** Počet sezónních dní v jednom (nepřestupném) roce — základ ročního přepočtu. */
+/** Počet dní sezóny v jednom (nepřestupném) roce — základ ročního přepočtu. */
 export function seasonDaysPerYear(p) {
   let n = 0
   for (let m = 1; m <= 12; m++) if (inSeason(m, p)) n += new Date(2025, m, 0).getDate()
   return n
 }
 
-/** Počet sezónních dní v intervalu <from, to> (inkluzivně, po dnech). */
-export function seasonDaysBetween(from, to, p) {
-  const a = midnight(from), b = midnight(to)
-  if (!a || !b || b < a) return 0
-  let n = 0
-  for (let t = a.getTime(); t <= b.getTime(); t += DAY_MS) if (inSeason(new Date(t).getMonth() + 1, p)) n++
-  return n
-}
-
-/** Dny v servisu (sezónní) uvnitř okna <from, to> — servisní intervaly se ořežou na okno a sloučí (bez dvojího počítání). */
-export function serviceDaysInWindow(intervals, from, to, p) {
-  const a = midnight(from), b = midnight(to)
-  if (!a || !b) return 0
-  const cut = intervals
-    .map(i => ({ s: midnight(i.start), e: midnight(i.end || i.start) }))
-    .filter(i => i.s && i.e)
-    .map(i => ({ s: Math.max(i.s.getTime(), a.getTime()), e: Math.min(i.e.getTime(), b.getTime()) }))
-    .filter(i => i.e >= i.s)
-    .sort((x, y) => x.s - y.s)
-  let days = 0, curS = null, curE = null
-  const flush = () => { if (curS != null) days += seasonDaysBetween(new Date(curS), new Date(curE), p) }
-  for (const i of cut) {
-    if (curS == null || i.s > curE + DAY_MS) { flush(); curS = i.s; curE = i.e }
-    else if (i.e > curE) curE = i.e
+/** Parametry z formuláře (texty) → čísla; prázdné nebo nesmyslné = výchozí. */
+export function cleanParams(form) {
+  const p = {}
+  for (const [k, def] of Object.entries(DEFAULT_PARAMS)) {
+    const v = Number(String(form?.[k] ?? '').replace(',', '.'))
+    p[k] = String(form?.[k] ?? '') !== '' && Number.isFinite(v) && v >= 0 ? v : def
   }
-  flush()
-  return days
+  if (!(p.paybackYears > 0)) p.paybackYears = DEFAULT_PARAMS.paybackYears
+  for (const k of ['seasonFrom', 'seasonTo']) p[k] = Math.min(12, Math.max(1, Math.round(p[k])))
+  return p
 }
 
 /**
- * Servisní intervaly motorky z `maintenance_log` (service_date → completed_date,
- * nedokončený = dodnes) a `service_orders` (created_at → completed_at). Testovací se vynechají.
+ * Půjčené dny v sezóně za celou dobu, co je motorka ve flotile: { [motoId]: { rented, available, allRented } }.
+ * available = dny sezóny, kdy půjčená být mohla (bez servisu a zavřené pobočky) — stejné pravidlo jako vytížení.
  */
-export function serviceIntervals(logs, orders, today) {
-  const out = []
-  for (const l of logs || []) {
-    if (l.is_test || !l.service_date) continue
-    const end = l.completed_date || (l.status === 'completed' ? l.service_date : today)
-    out.push({ start: l.service_date, end })
+export function seasonUse(fleet, p, today = dayNum(new Date())) {
+  let from = today
+  for (const m of fleet.motorcycles) { const a = dayNum(m.acquired_at) ?? dayNum(m.created_at); if (a != null && a < from) from = a }
+  for (const b of fleet.bookings) { const s = dayNum(b.start_date); if (s != null && s < from) from = s }
+  const spans = (rows, key, a, z) => {
+    const m = {}
+    for (const r of rows || []) { const s = dayNum(r[a]), e = dayNum(r[z]) ?? today; if (r[key] && s != null) (m[r[key]] ||= []).push([s, Math.max(s, e)]) }
+    return m
   }
-  for (const o of orders || []) {
-    if (o.is_test || o.status === 'cancelled' || !o.created_at) continue
-    out.push({ start: o.created_at, end: o.completed_at || (o.status === 'completed' ? o.created_at : today) })
+  const closed = spans(fleet.closures, 'branch_id', 'closed_from', 'closed_to'), service = spans(fleet.services, 'moto_id', 'service_date', 'completed_date')
+  const hit = (list, d) => !!list && list.some(([s, e]) => d >= s && d <= e)
+  const out = {}
+  for (const t of buildFleetTimeline({ ...fleet, fromDay: from, toDay: today, today }).motos) {
+    const u = (out[t.moto.id] = { rented: 0, available: 0, allRented: 0 })
+    for (let i = 0; i < t.loc.length; i++) {
+      const d = t.start + i
+      if (t.rented[i]) u.allRented++
+      if (!inSeason(dayMonth(d), p)) continue
+      if (t.rented[i]) { u.rented++; u.available++ }
+      else if (!hit(service[t.moto.id], d) && !hit(closed[t.loc[i]], d)) u.available++
+    }
   }
   return out
 }
 
-/** Roční přepočet: hodnota za efektivní (sezónní − servis) dny → jedna sezóna. */
-function annualize(value, effDays, p) {
-  if (effDays < p.minObsDays || effDays <= 0) return null
-  return value / effDays * seasonDaysPerYear(p)
-}
+const manualNum = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return String(v ?? '').trim() !== '' && Number.isFinite(n) && n > 0 ? n : null }
 
 /**
- * Kompletní kalkulace jedné motorky.
- * @param moto      řádek motorcycles (purchase_price, acquired_at, price_*)
- * @param segments  segmenty z RPC analytics_moto_rental_km (booking_id, reading, next_reading)
- * @param kmRow     řádek RPC analytics_moto_km (purchase_km, total_driven)
- * @param bookings  realizované rezervace motorky (id, start_date, end_date)
- * @param svc       servisní intervaly (serviceIntervals)
- * @param p         parametry (DEFAULT_PARAMS)
- * @param today     Date
+ * Kalkulace jedné motorky. `use` = řádek seasonUse, `rentals` = půjčení motorky (najezdCalc.rentalReadings),
+ * `manual` = { days, km } zadané ručně, `p` = cleanParams. Zdroj hodnoty: rucne | data | malo (málo dat) | odhad.
  */
-export function calcMotoPrice(moto, segments, kmRow, bookings, svc, p, today = new Date()) {
-  const purchase = Number(moto.purchase_price) || 0
-  const purchaseKm = Number(kmRow?.purchase_km) || 0
-  const bookById = Object.fromEntries((bookings || []).filter(b => b.id).map(b => [b.id, b]))
-  // Doba vlastnění: od data pořízení, bez něj od první rezervace motorky.
-  const firstBooking = (bookings || []).reduce((min, b) => (b.start_date && (!min || b.start_date < min) ? b.start_date : min), null)
-  const own = midnight(moto.acquired_at) || midnight(firstBooking) || null
+export function calcMotoPrice(moto, use, rentals, manual, p) {
+  const purchase = Number(moto.purchase_price) || 0, mh = moto.tracking_unit === 'mh'
+  const season = seasonDaysPerYear(p)
 
-  // ── Půjčené dny / rok ────────────────────────────────────────────────────
-  // Rezervace jsou evidované od pořízení → okno = doba vlastnění (do dneška).
-  let rentedObserved = 0
-  const winEnd = today
-  for (const b of bookings || []) {
-    const s = midnight(b.start_date), e = midnight(b.end_date)
-    if (!s || !e) continue
-    const end = e > winEnd ? winEnd : e
-    if (end < s) continue
-    rentedObserved += seasonDaysBetween(s, end, p)   // jen sezónní dny (konzistentně se jmenovatelem)
-  }
-  const ownSeasonDays = own ? seasonDaysBetween(own, today, p) : 0
-  const ownServiceDays = own ? serviceDaysInWindow(svc, own, today, p) : 0
-  const ownEffDays = Math.max(0, ownSeasonDays - ownServiceDays)
-  const rentedRaw = own ? annualize(rentedObserved, ownEffDays, p) : null   // dopočet z dat (může být null)
-  // Bez dostatečných dat = výchozí průměr; dopočet mimo <rentedMin, rentedMax>
-  // (zadání: >80 nebo <40) = také průměr, původní dopočet zůstává v `rentedRaw` (UI v závorce).
-  let rentedSource = 'data', rentedDays = rentedRaw
-  if (rentedRaw == null) { rentedSource = 'odhad'; rentedDays = p.fallbackRentedDays }
-  else if (rentedRaw < p.rentedMin || rentedRaw > p.rentedMax) { rentedSource = 'mimo'; rentedDays = p.fallbackRentedDays }
-  rentedDays = Math.min(rentedDays, seasonDaysPerYear(p))
+  // půjčené dny za rok
+  const daysReal = use && use.available > 0 && use.rented > 0 ? use.rented / use.available * season : null
+  const daysManual = manualNum(manual?.days)
+  const daysSource = daysManual != null ? 'rucne' : daysReal == null ? 'odhad' : use.available < p.minObsDays ? 'malo' : 'data'
+  const rentedDays = Math.min(daysManual ?? daysReal ?? p.fallbackRentedDays, 365)
 
-  // ── Roční nájezd = km na půjčený den × půjčené dny/rok ───────────────────
-  // km/den z předávacích protokolů: najeté km segmentu (rozdíl čtení; čtení pod
-  // „koupeno s km“ podlaženo — nákupní km se nepočítají) / dny dané rezervace.
-  // Odtržený odhad „km za okno protokolů“ dával nesmysly (31 000 km při 16 dnech).
-  const closed = (segments || []).filter(s => s.next_reading != null)
-  let kmObserved = 0, kmObservedDays = 0
-  for (const s of closed) {
-    const a = Number(s.reading) || 0, b = Number(s.next_reading) || 0
-    const km = b >= purchaseKm ? Math.max(0, b - Math.max(a, purchaseKm)) : Math.max(0, b - a)
-    const bk = bookById[s.booking_id]
-    const d = bk ? Math.max(1, Math.round((midnight(bk.end_date) - midnight(bk.start_date)) / DAY_MS) + 1) : 1
-    kmObserved += km; kmObservedDays += d
-  }
-  let kmSource = 'protokoly'
-  if (!closed.length && Number(kmRow?.total_driven) > 0 && rentedObserved > 0) {
-    // Fallback bez protokolů: celkový nájezd z tachometru (aktuální − koupeno s km) / všechny půjčené dny
-    kmObserved = Number(kmRow.total_driven); kmObservedDays = rentedObserved; kmSource = 'tachometr'
-  }
-  const kmPerDayRaw = kmObservedDays > 0 ? kmObserved / kmObservedDays : null
-  let kmPerDay = kmPerDayRaw, kmSourceFinal = kmSource
-  if (kmPerDayRaw == null) { kmPerDay = p.kmPerDay; kmSourceFinal = 'odhad' }
-  else if (kmPerDayRaw < p.kmPerDayMin || kmPerDayRaw > p.kmPerDayMax) { kmPerDay = p.kmPerDay; kmSourceFinal = 'mimo' }
-  const annualKm = kmPerDay * rentedDays
+  // km na půjčený den: rezervace s oběma stavy tachometru, jinak celý nájezd od koupě ÷ všechny půjčené dny
+  const known = (rentals || []).filter(r => r.km != null)
+  let kmSum = known.reduce((s, r) => s + r.km, 0), kmDays = known.reduce((s, r) => s + r.days, 0), kmFrom = 'pujceni'
+  const driven = (Number(moto.mileage) || 0) - (Number(moto.purchase_mileage) || 0)
+  if (!kmDays && driven > 0 && use?.allRented > 0) { kmSum = driven; kmDays = use.allRented; kmFrom = 'tachometr' }
+  const kmReal = kmDays > 0 ? kmSum / kmDays : null
+  const kmManual = manualNum(manual?.km)
+  const kmSource = kmManual != null ? 'rucne' : kmReal == null ? 'odhad' : kmDays < p.minObsDays ? 'malo' : 'data'
+  const kmPerDay = kmManual ?? kmReal ?? (mh ? null : p.kmPerDay)
+  const annualKm = kmPerDay == null ? null : kmPerDay * rentedDays
 
-  // ── Cena (excel) ─────────────────────────────────────────────────────────
-  const serviceYear = (annualKm || 0) * p.kcPerKm
+  const serviceYear = mh ? p.mhServiceYear : annualKm * p.kcPerKm
   const costsYear = serviceYear + p.insuranceYear
-  const costsPayback = purchase + costsYear * p.paybackYears   // pořízení jednou, provoz × roky
-  const baseNoMargin = rentedDays > 0 ? costsPayback / (rentedDays * p.paybackYears) : 0
-  const base = baseNoMargin * (1 + p.margin)
-  const days = Object.fromEntries(Object.keys(DAY_COEF).map(k => [k, Math.round(base * DAY_COEF[k])]))
+  const costsPayback = purchase + costsYear * p.paybackYears
+  const ok = purchase > 0 && rentedDays > 0
+  const baseNoMargin = ok ? costsPayback / (rentedDays * p.paybackYears) : null
+  const base = ok ? baseNoMargin * (1 + p.marginPct / 100) : null
   const currentMon = Number(moto.price_mon ?? moto.price_weekday) || 0
-
   return {
-    purchase, own, purchaseKm, kmSource: kmSourceFinal, kmObserved, kmObservedDays, kmPerDayRaw, kmPerDay, annualKm,
-    rentedObserved, ownEffDays, ownServiceDays, rentedRaw, rentedDays, rentedSource,
-    serviceYear, costsYear, costsPayback, baseNoMargin, base, days, currentMon,
-    diffPct: currentMon > 0 ? (base - currentMon) / currentMon * 100 : null,
-    ok: purchase > 0,
+    ok, purchase, mh, use, daysReal, daysSource, rentedDays, kmReal, kmDays, kmFrom, kmSource, kmPerDay, annualKm,
+    serviceYear, costsYear, costsPayback, baseNoMargin, base,
+    days: Object.fromEntries(Object.entries(DAY_COEF).map(([k, c]) => [k, ok ? Math.round(base * c) : null])),
+    currentMon, diff: ok && currentMon > 0 ? base / currentMon - 1 : null,
   }
 }

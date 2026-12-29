@@ -1,71 +1,52 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { debugLog } from '../lib/debugLog'
+import Tabs, { useTabParam } from '../components/ui/Tabs'
+import TimePeriodSelector from './analyza/TimePeriodSelector'
+import Statistics from './Statistics'
 import VykonPobocek from './analyza/VykonPobocek'
 import VykonMotorek from './analyza/VykonMotorek'
-import VykonNajezd from './analyza/VykonNajezd'
 import PoptavkaKategorii from './analyza/PoptavkaKategorii'
+import VykonNajezd from './analyza/VykonNajezd'
+import AnalyzaZakazniku from './analyza/AnalyzaZakazniku'
+import AplikaceStats from './analyza/AplikaceStats'
+import AiConversations from './analyza/AiConversations'
+import KalkulaceCen from './analyza/KalkulaceCen'
 import OptimalniFlotila from './analyza/OptimalniFlotila'
 import DoporuceniPresunu from './analyza/DoporuceniPresunu'
 import DoporuceniLokaci from './analyza/DoporuceniLokaci'
-import AnalyzaZakazniku from './analyza/AnalyzaZakazniku'
-import WebRezervacniFunnel from './analyza/WebRezervacniFunnel'
-import AppRezervacniFunnel from './analyza/AppRezervacniFunnel'
-import Navstevnost from './analyza/Navstevnost'
-import AplikaceStats from './analyza/AplikaceStats'
-import AiTraffic from './analyza/AiTraffic'
-import AiConversations from './analyza/AiConversations'
-import KalkulaceCen from './analyza/KalkulaceCen'
-import Statistics from './Statistics'
 
-const TABS = ['Výkon poboček', 'Výkon motorek', 'Nájezd km', 'Kalkulace cen', 'Poptávka kategorií', 'Optimální flotila', 'Doporučení přesunů', 'Doporučení lokací', 'Zákazníci', 'Web funnel', 'App funnel', 'Návštěvnost', 'Aplikace', 'AI traffic', 'AI konverzace', 'Statistiky']
+// Analýza: 6 záložek (?tab=…), uvnitř pohledy (?pohled=…). Období je pro všechny záložky společné.
+// Návštěvnost webu, cesta k rezervaci a odkud lidé chodí jsou v Marketingu → Výsledky.
+const TABS = [
+  { key: 'prehled', label: 'Přehled', period: true, views: [{ key: 'prehled', C: Statistics }] },
+  { key: 'pobocky', label: 'Pobočky', period: true, views: [{ key: 'vykon', C: VykonPobocek }] },
+  { key: 'motorky', label: 'Motorky', period: true, views: [{ key: 'vykon', label: 'Výkon', C: VykonMotorek }, { key: 'kategorie', label: 'Kategorie', C: PoptavkaKategorii }, { key: 'najezd', label: 'Nájezd km', C: VykonNajezd }] },
+  { key: 'zakaznici', label: 'Zákazníci', period: true, views: [{ key: 'vykon', C: AnalyzaZakazniku }] },
+  { key: 'appka', label: 'Appka a AI', views: [{ key: 'aplikace', label: 'Aplikace', C: AplikaceStats }, { key: 'konverzace', label: 'AI konverzace', C: AiConversations }] },
+  { key: 'planovani', label: 'Plánování (odhad)', views: [{ key: 'ceny', label: 'Kalkulace cen', C: KalkulaceCen }, { key: 'flotila', label: 'Optimální flotila', C: OptimalniFlotila }, { key: 'presuny', label: 'Doporučení přesunů', C: DoporuceniPresunu }, { key: 'lokace', label: 'Doporučení lokací', C: DoporuceniLokaci }] },
+]
 
 export default function Analyza() {
-  const [tab, setTab] = useState(TABS[0])
+  const [, setParams] = useSearchParams()
+  const [tab] = useTabParam(TABS.map(t => t.key), { page: 'Analyza' })
+  const cur = TABS.find(t => t.key === tab)
+  const [view, setView] = useTabParam(cur.views.map(v => v.key), { param: 'pohled', page: 'Analyza' })
+  const [period, setPeriod] = useState({ type: 'all' })
+  const Screen = (cur.views.find(v => v.key === view) || cur.views[0]).C
+  const plan = tab === 'planovani'
 
   useEffect(() => { debugLog('page.mount', 'Analyza') }, [])
+  // jiná záložka = jiné pohledy, zbytek adresy (pohled, zdroj) se zahodí
+  const openTab = k => { debugLog('tab.switch', 'Analyza', { tab: k }); setParams(k === TABS[0].key ? {} : { tab: k }, { replace: true }) }
 
   return (
     <div>
-      <h1 className="text-2xl font-extrabold mb-1" style={{ color: '#1a2e22' }}>Analýza</h1>
-      <p className="text-sm mb-5" style={{ color: '#888' }}>Fleet & Customer Intelligence</p>
-
-      {/* 16 záložek se zalamuje (všechny vidět); na dotyku min. výška 40 px.
-          Telefon: kompaktnější čipy (menší odsazení a písmo), ať lišta nezabere celou obrazovku. */}
-      <div className="flex gap-2 max-md:gap-1.5 mb-5 flex-wrap">
-        {TABS.map(t => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer max-lg:min-h-[40px] max-md:!px-3 max-md:!py-1 max-md:text-xs max-md:tracking-normal"
-            style={{
-              padding: '8px 18px',
-              background: tab === t ? '#74FB71' : '#f1faf7',
-              color: '#1a2e22',
-              border: 'none',
-              boxShadow: tab === t ? '0 4px 16px rgba(116,251,113,.35)' : 'none',
-            }}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'Výkon poboček' && <VykonPobocek />}
-      {tab === 'Výkon motorek' && <VykonMotorek />}
-      {tab === 'Nájezd km' && <VykonNajezd />}
-      {tab === 'Kalkulace cen' && <KalkulaceCen />}
-      {tab === 'Poptávka kategorií' && <PoptavkaKategorii />}
-      {tab === 'Optimální flotila' && <OptimalniFlotila />}
-      {tab === 'Doporučení přesunů' && <DoporuceniPresunu />}
-      {tab === 'Doporučení lokací' && <DoporuceniLokaci />}
-      {tab === 'Zákazníci' && <AnalyzaZakazniku />}
-      {tab === 'Web funnel' && <WebRezervacniFunnel />}
-      {tab === 'App funnel' && <AppRezervacniFunnel />}
-      {tab === 'Návštěvnost' && <Navstevnost />}
-      {tab === 'Aplikace' && <AplikaceStats />}
-      {tab === 'AI traffic' && <AiTraffic />}
-      {tab === 'AI konverzace' && <AiConversations />}
-      {tab === 'Statistiky' && <Statistics />}
+      <h1 className="text-2xl font-extrabold mb-4" style={{ color: '#1a2e22' }}>Analýza</h1>
+      <Tabs tabs={TABS} active={tab} onChange={openTab} />
+      {cur.views.length > 1 && <Tabs small tabs={cur.views} active={view} onChange={setView} />}
+      {(cur.period || (plan && view !== 'ceny')) && <TimePeriodSelector value={period} onChange={setPeriod} />}
+      <Screen key={`${tab}-${view}`} period={period} />
     </div>
   )
 }

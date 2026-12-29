@@ -1,240 +1,84 @@
-import { useState, useEffect } from 'react'
-import { supabase } from '../../lib/supabase'
-import { fetchAllResult } from '../../lib/branchFleet'
-import TimePeriodSelector, { filterByPeriod, hasMinimumData, diffDays } from './TimePeriodSelector'
-import { isRealizedBooking } from '../../lib/revenueUtils'
-import { withSubCols, notSubBooking, subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
-import { useTableSort, sortRows, SortableHeaderRow, STACK_WRAP, TabScroll, TAB_STICKY, stickyStripe } from '../../components/sortableTable'
+import { useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Loading, LoadError, Empty } from '../../components/ui/States'
+import { REVENUE_HINT, UTIL_HINT } from '../../lib/metrics'
+import { czk, num, pct, kmText } from '../../lib/format'
+import { rentalDays } from '../../lib/rentalDays'
+import { subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
+import { useAnalyza, failedWhat } from './analyzaData'
+import { periodStats, profitOf, avgMotos, paidByBooking, pricePerDay, BOOKINGS_HINT, PROFIT_HINT } from './analyzaCalc'
+import { DataTable, Bar100, MUTED } from './analyzaUi'
 import NavratnostKapitalu from './NavratnostKapitalu'
-import RezervaceDnyTydne from './RezervaceDnyTydne'
 
-const NoData = () => (
-  <div className="p-6 text-center" style={{ background: '#fffbeb', borderRadius: 14, border: '1px solid #fde68a', color: '#854d0e', fontSize: 13 }}>
-    <div style={{ fontSize: 32 }}>⏳</div>
-    <div className="font-bold mt-2">Zatím žádná data</div>
-    <div className="mt-1">Jakmile přibude první rezervace, zobrazí se tu závěry (i orientačně za kratší období).</div>
-  </div>
-)
+const kc = v => czk(v, { round: true })
+const Sub = ({ children }) => <div className="text-xs font-medium" style={{ color: MUTED }}>{children}</div>
 
-// Sloupce ranking tabulky — key odpovídá poli v motoStats (textové řadíme abecedně).
-const RANK_COLUMNS = [
-  { label: 'Model', key: 'model', str: true },
-  { label: 'Značka', key: 'brand', str: true },
-  { label: 'Kategorie', key: 'category', str: true },
+const COLUMNS = [
+  { label: 'Motorka', key: 'model', str: true, cell: m => <>{m.model}<Sub>{[m.brand, m.spz].filter(Boolean).join(' · ') || '—'}</Sub></> },
+  { label: 'Kategorie', key: 'category', str: true, cell: m => m.category || '—' },
   { label: 'Pobočka', key: 'branchName', str: true },
-  { label: 'Počet rezervací', key: 'reservationCount' },
-  { label: 'Pronajato dní', key: 'rentedDays' },
-  { label: 'Dní/rezervace', key: 'avgDaysPerReservation' },
-  { label: 'Revenue', key: 'revenue' },
-  { label: 'Najeto celkem', key: 'kmDriven' },
-  { label: 'Kč/km', key: 'revenuePerKm' },
-  { label: 'Revenue/100 km', key: 'revenuePer100km', value: m => m.revenuePerKm },
-  { label: 'Obsazenost %', key: 'utilizationIndex' },
-  { label: 'Avg Kč/den', key: 'avgDailyRate' },
+  { label: 'Tržba', key: 'revenue', cell: m => <b>{kc(m.revenue)}</b>, title: REVENUE_HINT },
+  { label: 'Servis', key: 'service', cell: m => (m.svcMissing ? <>{kc(m.service)}<Sub>{m.svcMissing}× bez ceny</Sub></> : kc(m.service)), title: 'Dokončené servisy podle servisní knihy' },
+  { label: 'Zisk po servisu', key: 'profit', cell: m => <b>{kc(m.profit)}</b>, title: PROFIT_HINT },
+  { label: 'Rezervací', key: 'count', cell: m => <>{m.count}{m.avgDays ? <Sub>Ø {num(m.avgDays)} dne</Sub> : null}</>, title: BOOKINGS_HINT },
+  { label: 'Půjčeno dní', key: 'rentedDays', title: BOOKINGS_HINT },
+  { label: 'Vytížení', key: 'ratio', cell: m => <Bar100 ratio={m.ratio} text={pct(m.ratio)} />, title: UTIL_HINT },
+  { label: 'Cena za den', key: 'perDay', cell: m => kc(m.perDay), title: 'Kolik zákazníci opravdu zaplatili za rezervace z období ÷ všechny jejich dny (bez výpůjček z předplatného)' },
+  { label: 'Najeto celkem', key: 'driven', cell: m => kmText(m.driven, m.tracking_unit), title: 'Dnešní stav tachometru − stav při nákupu' },
+  { label: 'Tržba na 1 km', key: 'perKm', title: 'Za celou dobu: tržba motorky ÷ najeto celkem. U motohodin v Kč/MH (neřadí se s km).',
+    cell: m => (m.perUnit == null ? '—' : m.tracking_unit === 'mh' ? `${num(m.perUnit)} Kč/MH` : <>{num(m.perUnit)} Kč<Sub>{kc(m.perUnit * 100)} / 100 km</Sub></>) },
 ]
-
 const BRAND_COLUMNS = [
   { label: 'Značka', key: 'brand', str: true },
-  { label: 'Počet motorek', key: 'count' },
-  { label: 'Prům. obsazenost %', key: 'avgUtilization' },
-  { label: 'Revenue/motorku', key: 'revenuePerMoto' },
-  { label: 'Performance Score', key: 'performanceScore' },
+  { label: 'Motorek', key: 'count' },
+  { label: 'Tržba', key: 'revenue', cell: b => kc(b.revenue) },
+  { label: 'Tržba na motorku', key: 'perMoto', cell: b => kc(b.perMoto), title: 'Tržba ÷ průměrný počet motorek značky ve flotile v období' },
+  { label: 'Vytížení', key: 'ratio', cell: b => <Bar100 ratio={b.ratio} text={pct(b.ratio)} />, title: UTIL_HINT },
 ]
 
-export default function VykonMotorek() {
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [raw, setRaw] = useState(null)
-  const [period, setPeriod] = useState({ type: 'all' })
-  const rankSort = useTableSort(RANK_COLUMNS, { key: 'revenuePerKm', dir: 'desc' })
-  const brandSort = useTableSort(BRAND_COLUMNS, { key: 'performanceScore', dir: 'desc' })
+export default function VykonMotorek({ period }) {
+  const navigate = useNavigate()
+  const { loading, d, err, reload } = useAnalyza(['invoices', 'fleet', 'branches', 'services'])
+  const ok = !!(d.fleet && d.invoices)
+  const s = useMemo(() => (ok ? periodStats(d, period) : null), [ok, d, period])
+  const all = useMemo(() => (ok ? { rev: periodStats({ ...d, services: null }, { type: 'all' }).split.byMoto, paid: paidByBooking(d.invoices) } : null), [ok, d])
 
-  useEffect(() => { loadData() }, [])
+  if (loading) return <Loading />
+  const fail = Object.keys(err).length > 0 && <LoadError error={Object.values(err)[0]} what={failedWhat(err)} onRetry={reload} />
+  if (!s) return fail
+  if (d.fleet.motorcycles.length === 0) return <Empty>Žádné motorky</Empty>
 
-  async function loadData() {
-    setLoading(true); setError(null)
-    try {
-      const [mRes, bRes, brRes, kmRes] = await Promise.all([
-        supabase.from('motorcycles').select('id, model, brand, category, purchase_price, branch_id, status, acquired_at, tracking_unit'),
-        withSubCols(x => fetchAllResult(() => supabase.from('bookings').select('id, moto_id, start_date, end_date, total_price, status, created_at, payment_status, is_test' + x).order('id'))),
-        supabase.from('branches').select('id, name'),
-        supabase.rpc('analytics_moto_km'),
-      ])
-      if (mRes.error) throw mRes.error
-      if (bRes.error) throw bRes.error
-      if (brRes.error) throw brRes.error
-      if (kmRes.error) throw kmRes.error
-      setRaw({ motorcycles: mRes.data || [], bookings: bRes.data || [], branches: brRes.data || [], motoKm: kmRes.data || [] })
-    } catch (e) { setError(e.message) } finally { setLoading(false) }
-  }
-
-  if (loading) return <div className="flex items-center justify-center py-20"><div className="animate-spin rounded-full h-8 w-8 border-t-2" style={{ borderColor: '#74FB71' }} /></div>
-  if (error) return <div className="p-4 text-center" style={{ color: '#dc2626' }}>{error}</div>
-  if (!raw || raw.motorcycles.length === 0) return <div className="p-8 text-center" style={{ color: '#888' }}>Žádné motorky</div>
-
-  const { motorcycles, bookings, branches, motoKm } = raw
-  const branchMap = Object.fromEntries((branches || []).map(b => [b.id, b.name]))
-  // Výkon motorek počítá VÝHRADNĚ ukončené (completed) zaplacené rezervace —
-  // bez nadcházejících/probíhajících a bez přičítání hodnoty dárkových poukazů.
-  const allCompleted = bookings.filter(b => isRealizedBooking(b) && b.status === 'completed')
-  const completed = filterByPeriod(allCompleted, period, 'created_at')
-  const has3mo = hasMinimumData(bookings)
-
-  // Zisk na 1 km — vždy CELKOVĚ (nezávisle na zvoleném období): celkové tržby
-  // motorky / celkový skutečný nájezd. Nájezd z RPC analytics_moto_km:
-  // total_driven = aktuální km (nejvyšší čtení z předávacích protokolů) − km při nákupu.
-  const kmByMoto = Object.fromEntries((motoKm || []).map(r => [r.moto_id, r]))
-  const totalRevenueByMoto = {}
-  for (const b of allCompleted) {
-    totalRevenueByMoto[b.moto_id] = (totalRevenueByMoto[b.moto_id] || 0) + (Number(b.total_price) || 0)
-  }
-
-  let periodDays = 365
-  if (period.type === 'month') periodDays = new Date(period.year, period.month + 1, 0).getDate()
-  else if (period.type === 'custom' && period.from && period.to) periodDays = Math.max(1, diffDays(period.from, period.to))
-
-  // Reálné okno pozorování pro tempo tržeb (návratnost kapitálu) — konec okna
-  // nejpozději dnes (budoucí část období ještě nic nevydělala).
-  const now = new Date()
-  let winFrom = null
-  let winTo = now
-  if (period.type === 'month') { winFrom = new Date(period.year, period.month, 1); winTo = new Date(period.year, period.month + 1, 0) }
-  else if (period.type === 'calendar_year') { winFrom = new Date(period.year, 0, 1); winTo = new Date(period.year, 11, 31) }
-  else if (period.type === 'fiscal_year') { winFrom = new Date(period.year - 1, 3, 1); winTo = new Date(period.year, 2, 31) }
-  else if (period.type === 'custom' && period.from && period.to) { winFrom = new Date(period.from); winTo = new Date(period.to) }
-  if (winTo > now) winTo = now
-
-  const motoStats = motorcycles.map(m => {
-    const mCompleted = completed.filter(b => b.moto_id === m.id)
-    const rentedDays = mCompleted.reduce((s, b) => s + diffDays(b.start_date, b.end_date), 0)
-    const revenue = mCompleted.reduce((s, b) => s + (Number(b.total_price) || 0), 0)
-    const reservationCount = mCompleted.length
-    // Doba, po kterou motorka v okně reálně vydělávala — od data pořízení
-    // (bez něj od první rezervace motorky). Základ ročního tempa splácení.
-    const firstBookingAt = bookings.reduce((min, b) => (b.moto_id === m.id && b.is_test !== true && (!min || b.created_at < min) ? b.created_at : min), null)
-    let opStart = m.acquired_at ? new Date(m.acquired_at) : (firstBookingAt ? new Date(firstBookingAt) : null)
-    if (winFrom && (!opStart || winFrom > opStart)) opStart = winFrom
-    const opDays = opStart ? (opStart > winTo ? 0 : diffDays(opStart, winTo)) : periodDays
-    const avgDaysPerReservation = reservationCount > 0 ? rentedDays / reservationCount : 0
-    const utilizationIndex = periodDays > 0 ? (rentedDays / periodDays) * 100 : 0
-    // Avg Kč/den jen z rezervací za cenu — výpůjčky z předplatného (0 Kč) by průměr stáhly dolů (zobrazují se zvlášť)
-    const mPriced = mCompleted.filter(notSubBooking)
-    const pricedDays = mPriced.reduce((s, b) => s + diffDays(b.start_date, b.end_date), 0)
-    const avgDailyRate = pricedDays > 0 ? mPriced.reduce((s, b) => s + (Number(b.total_price) || 0), 0) / pricedDays : 0
-    const branchName = branchMap[m.branch_id] || '—'
-    const kmDriven = Number(kmByMoto[m.id]?.total_driven) || 0
-    const totalRevenue = totalRevenueByMoto[m.id] || 0
-    const revenuePerKm = kmDriven > 0 ? totalRevenue / kmDriven : null
-    const kmUnit = m.tracking_unit === 'mh' ? 'mh' : 'km'
-    return { ...m, rentedDays, revenue, reservationCount, avgDaysPerReservation, utilizationIndex, avgDailyRate, branchName, opDays, kmDriven, totalRevenue, revenuePerKm, kmUnit }
-  }).sort((a, b) => b.totalRevenue - a.totalRevenue) // výchozí pořadí prázdných hodnot při řazení
-  const sortedMotoStats = sortRows(motoStats, RANK_COLUMNS, rankSort.sort)
-  const subSummary = subBookingSummary(completed, b => diffDays(b.start_date, b.end_date))
-
-  // Brand aggregation
-  const brandMap = {}
-  for (const m of motoStats) {
-    const br = m.brand || 'Neznámá'
-    if (!brandMap[br]) brandMap[br] = { brand: br, count: 0, totalRevenue: 0, totalUtilization: 0 }
-    brandMap[br].count++
-    brandMap[br].totalRevenue += m.revenue
-    brandMap[br].totalUtilization += m.utilizationIndex
-  }
-  const brandStats = Object.values(brandMap).map(b => ({
-    ...b,
-    revenuePerMoto: b.count > 0 ? b.totalRevenue / b.count : 0,
-    avgUtilization: b.count > 0 ? b.totalUtilization / b.count : 0,
-  }))
-  const maxRevPerMoto = Math.max(...brandStats.map(b => b.revenuePerMoto), 1)
-  for (const b of brandStats) b.performanceScore = ((b.revenuePerMoto / maxRevPerMoto) + (b.avgUtilization / 100)) / 2
+  const branchName = Object.fromEntries((d.branches || []).map(b => [b.id, b.name]))
+  const rows = d.fleet.motorcycles.filter(m => !m.is_trailer || s.split.byMoto[m.id]).map(m => {
+    const u = s.util.byMoto[m.id], svc = s.svc.byMoto[m.id], list = s.byMoto[m.id] || [], revenue = s.split.byMoto[m.id] || 0
+    const driven = m.mileage > 0 ? Math.max(0, Number(m.mileage) - (Number(m.purchase_mileage) || 0)) : null
+    const perUnit = driven > 0 && all.rev[m.id] ? all.rev[m.id] / driven : null
+    return { ...m, u, revenue, branchName: branchName[m.branch_id] || '—', service: s.hasServices ? svc?.cost || 0 : null, svcMissing: svc?.missing || 0, profit: profitOf(revenue, svc, s.hasServices),
+      count: list.length, avgDays: list.length ? list.reduce((a, b) => a + rentalDays(b.start_date, b.end_date), 0) / list.length : null, rentedDays: u?.rentedDays || 0, ratio: u?.ratio ?? null, perDay: pricePerDay(list, all.paid),
+      driven, perUnit, perKm: m.tracking_unit === 'mh' ? null : perUnit }
+  })
+  // vyřazené motorky, které v období ve flotile nebyly a nic nevydělaly, jen zdržují
+  const shown = rows.filter(m => m.status !== 'retired' || m.revenue || m.count || m.u?.motoDays)
+  const footer = [
+    Math.abs(s.noMoto) > 0.5 && { id: 'none', label: 'Rezervace bez motorky (smazaná motorka)', revenue: s.noMoto },
+    { id: 'gear', label: 'Výpůjčky jen výbavy', revenue: s.split.gear, count: s.gear.length },
+    { id: 'other', label: 'Mimo motorky (e-shop, poukazy, předplatné)', revenue: s.split.other },
+    { id: 'sum', label: 'Celkem', total: true, revenue: s.split.total, service: s.hasServices ? s.svc.cost : null, svcMissing: s.svc.missing, profit: profitOf(s.split.total, s.svc, s.hasServices), count: s.list.length, rentedDays: s.util.total.rentedDays, ratio: s.util.total.ratio },
+  ]
+  const brands = Object.values(shown.filter(m => !m.is_trailer).reduce((acc, m) => {
+    const k = m.brand || 'neuvedeno', b = (acc[k] ||= { id: k, brand: k, count: 0, revenue: 0, motoDays: 0, rented: 0, avail: 0 })
+    b.count++; b.revenue += m.revenue; b.motoDays += m.u?.motoDays || 0; b.rented += m.u?.rentedDays || 0; b.avail += m.u?.availableDays || 0
+    return acc
+  }, {})).map(b => { const n = avgMotos(b, s.win); return { ...b, perMoto: n ? b.revenue / n : null, ratio: b.avail ? b.rented / b.avail : null } })
 
   return (
     <div>
-      <TimePeriodSelector value={period} onChange={setPeriod} />
-      {completed.length === 0 && <div className="p-4 text-center mb-4" style={{ background: '#f3f4f6', borderRadius: 14, color: '#6b7280' }}>Žádné dokončené rezervace pro vybrané období</div>}
-
-      <SubBookingsNote summary={subSummary}>
-        Počítají se do počtu rezervací, pronajatých dní, obsazenosti a nájezdu; do „Avg Kč/den“ ne (příjem nese předplatné — stránka Předplatné).
-        „Kč/km“ a „Revenue“ motorek půjčovaných předplatitelům jsou proto nižší, než odpovídá jejich vytížení.
-      </SubBookingsNote>
-
-      {/* Ranking table */}
-      {/* Telefon: řádky jako karty (mg-stack), obal bez bílé karty a paddingu */}
-      <div className={STACK_WRAP} style={{ background: '#fff', borderRadius: 14, marginBottom: 24, overflowX: 'auto', boxShadow: '0 1px 4px rgba(0,0,0,.06)' }}>
-        <div className="font-bold" style={{ color: '#1a2e22' }}>Ranking motorek podle zisku na 1 km</div>
-        <div className="mb-3" style={{ fontSize: 11, color: '#888' }}>Revenue = pouze UKONČENÉ zaplacené rezervace (dle zvoleného období), bez přičítání dárkových poukazů. Zisk na 1 km se počítá vždy CELKOVĚ: celkové tržby motorky z ukončených rezervací / celkový nájezd (aktuální km dle posledního předávacího protokolu − km při nákupu). Kliknutím na záhlaví sloupce seřadíš sestupně, dalším klikem vzestupně; motorky bez hodnoty jsou vždy na konci.</div>
-        <TabScroll>
-          <table className="w-full text-sm mg-stack" style={{ borderCollapse: 'collapse' }}>
-            <thead>
-              <SortableHeaderRow columns={RANK_COLUMNS} sort={rankSort.sort} toggle={rankSort.toggle} stickyFirst />
-            </thead>
-            <tbody>
-              {sortedMotoStats.map((m, i) => (
-                <tr key={m.id} style={{ borderBottom: '1px solid #f3f4f6', background: i % 2 === 1 ? '#f9fdfb' : undefined }}>
-                  <td className={`py-2 px-3 font-semibold mg-stack-full ${TAB_STICKY}`} style={stickyStripe(i)}>{m.model}</td>
-                  <td className="py-2 px-3">{m.brand || '—'}</td>
-                  <td className="py-2 px-3">{m.category || '—'}</td>
-                  <td className="py-2 px-3">{m.branchName}</td>
-                  <td className="py-2 px-3">{m.reservationCount}</td>
-                  <td className="py-2 px-3">{m.rentedDays}</td>
-                  <td className="py-2 px-3">{m.avgDaysPerReservation.toFixed(1)}</td>
-                  <td className="py-2 px-3">{Math.round(m.revenue).toLocaleString('cs-CZ')} Kč</td>
-                  <td className="py-2 px-3">{m.kmDriven > 0 ? `${Math.round(m.kmDriven).toLocaleString('cs-CZ')} ${m.kmUnit}` : '—'}</td>
-                  <td className="py-2 px-3 font-semibold" style={{ color: '#166534' }}>{m.revenuePerKm != null ? `${m.revenuePerKm.toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} Kč` : '—'}</td>
-                  <td className="py-2 px-3">{m.revenuePerKm != null ? `${Math.round(m.revenuePerKm * 100).toLocaleString('cs-CZ')} Kč` : '—'}</td>
-                  <td className="py-2 px-3" style={{ minWidth: 120 }}>
-                    <div className="flex items-center gap-2">
-                      <div style={{ flex: 1, height: 8, borderRadius: 4, background: '#e5e7eb' }}>
-                        <div style={{ width: `${Math.min(m.utilizationIndex, 100)}%`, height: '100%', borderRadius: 4, background: '#74FB71' }} />
-                      </div>
-                      <span style={{ fontSize: 11, minWidth: 40 }}>{m.utilizationIndex.toFixed(1)}%</span>
-                    </div>
-                  </td>
-                  <td className="py-2 px-3">{Math.round(m.avgDailyRate).toLocaleString('cs-CZ')} Kč</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TabScroll>
-      </div>
-
-      {/* Výjezdy dle dne v týdnu — vždy za celou dobu fungování */}
-      <RezervaceDnyTydne bookings={bookings} motorcycles={motorcycles} />
-
-      {/* KPI: návratnost kapitálu (tržby vs. pořizovací cena) */}
-      <NavratnostKapitalu motoStats={motoStats} />
-
-      {/* Brand table - only show conclusions if enough data */}
-      {has3mo ? (
-        <div className={STACK_WRAP} style={{ background: '#fff', borderRadius: 14, boxShadow: '0 1px 4px rgba(0,0,0,.06)' }}>
-          <div className="font-bold mb-3" style={{ color: '#1a2e22' }}>Výkon značek</div>
-          <table className="w-full text-sm mg-stack" style={{ borderCollapse: 'collapse' }}>
-            <thead>
-              <SortableHeaderRow columns={BRAND_COLUMNS} sort={brandSort.sort} toggle={brandSort.toggle} />
-            </thead>
-            <tbody>
-              {sortRows(brandStats, BRAND_COLUMNS, brandSort.sort).map(b => {
-                const sc = b.performanceScore
-                const dotColor = sc > 0.6 ? '#22c55e' : sc >= 0.3 ? '#eab308' : '#dc2626'
-                return (
-                  <tr key={b.brand} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                    <td className="py-2 px-3 font-semibold mg-stack-full">{b.brand}</td>
-                    <td className="py-2 px-3">{b.count}</td>
-                    <td className="py-2 px-3">{b.avgUtilization.toFixed(1)} %</td>
-                    <td className="py-2 px-3">{Math.round(b.revenuePerMoto).toLocaleString('cs-CZ')} Kč</td>
-                    <td className="py-2 px-3">
-                      <span className="flex items-center gap-2 max-md:justify-end">
-                        <span style={{ width: 10, height: 10, borderRadius: '50%', background: dotColor, display: 'inline-block' }} />
-                        {sc.toFixed(2)}
-                      </span>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : <NoData />}
+      {fail}
+      <SubBookingsNote summary={subBookingSummary(s.moto)}>Počítají se do rezervací, půjčených dní a vytížení; do „Ceny za den“ ne. Tržbu za ně nese předplatné — je v řádku „Mimo motorky“.</SubBookingsNote>
+      <DataTable title="Pořadí motorek" columns={COLUMNS} rows={shown} sort={{ key: 'revenue', dir: 'desc' }} footer={footer} onRow={m => navigate(`/flotila/${m.id}`)}
+        hint={<>{REVENUE_HINT} {BOOKINGS_HINT} {UTIL_HINT} {PROFIT_HINT} Klepnutím na sloupec se řadí, klepnutím na motorku se otevře její detail.</>} />
+      <NavratnostKapitalu rows={shown.filter(m => !m.is_trailer)} />
+      <DataTable title="Výkon podle značek" columns={BRAND_COLUMNS} rows={brands} sort={{ key: 'perMoto', dir: 'desc' }} />
     </div>
   )
 }
