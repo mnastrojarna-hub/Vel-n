@@ -1,36 +1,20 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { VELIN_SECTIONS, sectionForPath } from '../lib/velinSections'
 import AiNotificationBell from './ai/AiNotificationBell'
 import { subscribeRatingAlerts } from '../lib/ratingAlerts'
 import { subscribeOpenRefunds, urgentBookingCount, anyOverdue, urgentSubscriptionRefundCount, anySubscriptionRefundOverdue } from '../pages/booking/refundBadgeStore'
 
 
-const ROUTE_LABELS = {
-  '/': 'Velín',
-  '/flotila': 'Flotila',
-  '/flotila/obleceni': 'Půjčení oblečení',
-  '/rezervace': 'Rezervace',
-  '/zakaznici': 'Zákazníci',
-  '/finance': 'Finance',
-  '/dokumenty': 'Dokumenty',
-  '/sklady': 'Sklady',
-  '/logistika': 'Logistika zboží',
-  '/servis': 'Servis',
-  '/zpravy': 'Zprávy',
-  '/cms': 'Texty webu',
-  '/analyza': 'Analýza',
-  '/e-shop': 'E-shop',
-  '/marketing': 'Marketing',
-  '/statni-sprava': 'Státní správa',
-  '/ai-copilot': 'AI Copilot',
-  '/orchestrator': 'AI Ředitel',
-  '/sos': 'SOS Panel',
-  '/pobocky': 'Pobočky',
-  '/trasy': 'Trasy',
-  '/slevove-kody': 'Slevové kódy',
-  '/zamestnanci': 'Zaměstnanci',
-  '/uzivatele': 'Uživatelé Velína',
+// Nadpis stránky = název sekce z menu (lib/velinSections) — dřív tu byl vlastní seznam, ve kterém chybělo
+// Předplatné a všechny detaily (rezervace, zákazník, motorka…), takže v nadpisu stálo „Velín“.
+const EXTRA_LABELS = { '/flotila/obleceni': 'Půjčení oblečení', '/sklady': 'Sklady' }
+function routeLabel(pathname) {
+  if (EXTRA_LABELS[pathname]) return EXTRA_LABELS[pathname]
+  if (pathname.startsWith('/servis/motorka/')) return 'Servisní knížka'
+  const id = sectionForPath(pathname)
+  return VELIN_SECTIONS.find(sec => sec.id === id)?.label || 'Velín'
 }
 
 export default function Topbar() {
@@ -95,7 +79,7 @@ export default function Topbar() {
   }
 
   const totalNotifs = notifs.messages + notifs.sos + notifs.lowStock + notifs.stkSoon + notifs.kiosk + notifs.service + lowRatings + refunds.count + refunds.sub
-  const label = ROUTE_LABELS[location.pathname] || (location.pathname.startsWith('/servis/motorka/') ? 'Servisní knížka' : 'Velín')
+  const label = routeLabel(location.pathname)
 
   const notifItems = [
     notifs.kiosk > 0 && { icon: '🚨', text: `${notifs.kiosk}× dveře otevřeny bez kódu (samoobsluha)`, path: '/', color: '#dc2626' },

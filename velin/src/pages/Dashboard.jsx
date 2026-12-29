@@ -8,7 +8,6 @@ import AiDashboardWidget from '../components/ai/AiDashboardWidget'
 import PickupsReturns from './booking/PickupsReturns'
 import QuickCheckInModal from './booking/QuickCheckInModal'
 import Stat from '../components/ui/Stat'
-import ExportBar from '../components/ui/ExportBar'
 import BannerEditor from './DashboardBannerEditor'
 import KioskAlertsBanner from '../components/KioskAlertsBanner'
 import RefundsDueBanner from '../components/RefundsDueBanner'
@@ -316,7 +315,6 @@ export default function Dashboard() {
           onDone={() => { setQuickCheckIn(false); setPickupsKey(k => k + 1); fetchDashboardData() }}
         />
       )}
-      <ExportBar />
     </div>
   )
 }

@@ -35,7 +35,6 @@ export default function AnalyzaZakazniku() {
   const [error, setError] = useState(null)
   const [raw, setRaw] = useState(null)
   const [period, setPeriod] = useState({ type: 'all' })
-  const [appStats, setAppStats] = useState(null)
   const custSort = useTableSort(CUSTOMER_COLUMNS, { key: 'revenue', dir: 'desc' })
   const isPhone = useMediaQuery(PHONE_QUERY)
 
@@ -44,24 +43,19 @@ export default function AnalyzaZakazniku() {
   async function loadData() {
     setLoading(true); setError(null)
     try {
-      const [pRes, bRes, mRes, iRes, aRes] = await Promise.all([
+      const [pRes, bRes, mRes] = await Promise.all([
         fetchAllResult(() => supabase.from('profiles').select('id, full_name, email, phone, city, date_of_birth, license_group, riding_experience, preferred_branch, created_at').order('id')),
         withSubCols(x => fetchAllResult(() => supabase.from('bookings').select('id, user_id, moto_id, start_date, end_date, total_price, status, created_at, rating, booking_source, payment_status, is_test' + x).order('id'))),
         supabase.from('motorcycles').select('id, model, category, branch_id'),
-        fetchAllResult(() => supabase.from('invoices').select('id, customer_id, total, status, issue_date, type').eq('type', 'issued').order('id')),
-        supabase.rpc('get_app_installation_stats'),
       ])
       if (pRes.error) throw pRes.error
       if (bRes.error) throw bRes.error
       if (mRes.error) throw mRes.error
-      // invoices may fail if table is empty, that's ok
       setRaw({
         profiles: pRes.data || [],
         bookings: bRes.data || [],
         motorcycles: mRes.data || [],
-        invoices: iRes.data || [],
       })
-      setAppStats(aRes.error ? null : (aRes.data || null))
     } catch (e) { setError(e.message) } finally { setLoading(false) }
   }
 
@@ -69,7 +63,7 @@ export default function AnalyzaZakazniku() {
   if (error) return <div className="p-4 text-center" style={{ color: '#dc2626' }}>{error}</div>
   if (!raw || raw.profiles.length === 0) return <div className="p-8 text-center" style={{ color: '#888' }}>Žádní zákazníci</div>
 
-  const { profiles, bookings, motorcycles, invoices } = raw
+  const { profiles, bookings, motorcycles } = raw
   const filtered = filterByPeriod(bookings, period, 'created_at')
   // Obrat = zaplacené rezervace (reserved/active/completed), ne jen completed —
   // jinak se během sezóny počítají jen dokončené a čísla podhodnocují realitu.
@@ -197,38 +191,6 @@ export default function AnalyzaZakazniku() {
           </div>
         ))}
       </div>
-
-      {/* App installations */}
-      {appStats && (
-        <div style={{ ...cardStyle, marginBottom: 24 }}>
-          <div className="font-bold mb-3 flex items-center gap-2" style={{ color: '#1a2e22' }}>
-            <span>📱 Mobilní aplikace MotoGo</span>
-            <span className="text-xs font-normal" style={{ color: '#888' }}>(zdroj: aktivní push tokeny)</span>
-          </div>
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-            <div>
-              <div className="text-2xl font-extrabold" style={{ color: '#166534' }}>{Number(appStats.unique_users_with_app || 0).toLocaleString('cs-CZ')}</div>
-              <div className="text-xs mt-1" style={{ color: '#888' }}>Zákazníků s aplikací</div>
-            </div>
-            <div>
-              <div className="text-2xl font-extrabold" style={{ color: '#166534' }}>{Number(appStats.install_rate_pct || 0).toLocaleString('cs-CZ')}%</div>
-              <div className="text-xs mt-1" style={{ color: '#888' }}>Podíl ze všech zákazníků</div>
-            </div>
-            <div>
-              <div className="text-2xl font-extrabold" style={{ color: '#166534' }}>{Number(appStats.total_active_devices || 0).toLocaleString('cs-CZ')}</div>
-              <div className="text-xs mt-1" style={{ color: '#888' }}>Aktivních zařízení</div>
-            </div>
-            <div>
-              <div className="text-2xl font-extrabold" style={{ color: '#166534' }}>{Number(appStats.ios_devices || 0).toLocaleString('cs-CZ')}</div>
-              <div className="text-xs mt-1" style={{ color: '#888' }}>iOS</div>
-            </div>
-            <div>
-              <div className="text-2xl font-extrabold" style={{ color: '#166534' }}>{Number(appStats.android_devices || 0).toLocaleString('cs-CZ')}</div>
-              <div className="text-xs mt-1" style={{ color: '#888' }}>Android</div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Segments + Category preference */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">

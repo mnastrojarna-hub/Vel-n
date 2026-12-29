@@ -7,7 +7,6 @@ import { useDebugMode } from '../hooks/useDebugMode'
 import { useIsMobile } from '../hooks/useIsMobile'
 import ErrorBoundary from '../components/ErrorBoundary'
 import { classifyEntry, isTestInvoice, isVoidInvoice, summarizeInvoices, sumInvoiceRevenue } from '../lib/revenueUtils'
-import FinanceOverview from './FinanceOverview'
 import FinancePrehledTab from './FinancePrehledTab'
 import BankBadge from './accounting/bank/BankBadge'
 import CryptoBadge from './accounting/crypto/CryptoBadge'
@@ -25,7 +24,6 @@ const ShortTermAssetsTab = lazy(() => import('./accounting/ShortTermAssetsTab'))
 const LongTermAssetsTab = lazy(() => import('./accounting/LongTermAssetsTab'))
 const LiabilitiesTab = lazy(() => import('./accounting/LiabilitiesTab'))
 const SuppliersTab = lazy(() => import('./accounting/SuppliersTab'))
-const AutoOrdersTab = lazy(() => import('./accounting/AutoOrdersTab'))
 const InventoryTab = lazy(() => import('./Inventory'))
 const PaymentsTab = lazy(() => import('./accounting/PaymentsTab'))
 const DeliveryNotesTab = lazy(() => import('./accounting/DeliveryNotesTab'))
