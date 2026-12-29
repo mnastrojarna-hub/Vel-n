@@ -2,6 +2,8 @@ import { isRealizedBooking } from '../../lib/revenueUtils'
 import { isGearBooking } from '../../lib/bookingKind'
 import { useTableSort, sortRows, TabScroll } from '../../components/sortableTable'
 import { Section } from './analyzaUi'
+import { isRetired } from '../../lib/branchFleet'
+import { catLabel } from './analyzaCalc'
 
 const DAYS_CS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
 const DAYS_FULL = ['pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota', 'neděle']
@@ -35,12 +37,12 @@ function HeatCell({ count, rowMax, total, bold }) {
 /** Výjezdy podle dne v týdnu za CELOU dobu (schválně nezávisle na období — krátký výsek by vzorec zkreslil). Výbava zvlášť. */
 export default function RezervaceDnyTydne({ bookings, motorcycles }) {
   const daySort = useTableSort(DAY_COLUMNS, { key: 'total', dir: 'desc' })
-  const category = Object.fromEntries((motorcycles || []).map(m => [m.id, m.category || 'bez kategorie']))
+  const category = Object.fromEntries((motorcycles || []).map(m => [m.id, isRetired(m) ? 'Trvale vyřazené motorky' : m.category ? catLabel(m.category) : 'Bez kategorie']))
   const rows = {}, all = { label: 'Všechny výjezdy', days: Array(7).fill(0), total: 0 }
   for (const b of (bookings || []).filter(isRealizedBooking)) {
     const i = weekdayIndex(b.start_date)
     if (i === null) continue
-    const label = isGearBooking(b) ? 'jen výbava' : category[b.moto_id] || 'bez kategorie'
+    const label = isGearBooking(b) ? 'Jen výbava' : category[b.moto_id] || 'Bez kategorie'
     for (const r of [(rows[label] ||= { label, days: Array(7).fill(0), total: 0 }), all]) { r.days[i]++; r.total++ }
   }
   if (all.total === 0) return null

@@ -19,7 +19,9 @@ export async function execReadAnalyticsPlus(name: string, input: R, sb: SB, sbUs
       const from = new Date(now.getTime() - days * 86400000).toISOString()
       const { data, error } = await rpc.rpc('get_visitor_stats', { p_from: from, p_to: now.toISOString(), p_host: (input.host as string) || null, p_granularity: (input.granularity as string) || 'day' })
       if (error) return { error: `get_visitor_stats: ${error.message}` }
-      return { period_days: days, stats: data }
+      // roboti zvlášť (SQL 20270108a); bez téhle funkce v databázi jsou v číslech i roboti
+      const { data: bots } = await rpc.rpc('get_robot_stats', { p_from: from, p_to: now.toISOString(), p_host: (input.host as string) || null, p_granularity: 'day' })
+      return { period_days: days, stats: data, stats_are: bots ? 'jen skuteční lidé (aspoň 5 s na stránce a pohyb)' : 'včetně robotů', robots: bots ? { devices: bots.unique_visitors, views: bots.total_views, by_bot: bots.by_bot } : null }
     }
 
     // Web rezervační funnel (bookings source=web, is_test=false) — kde zákazníci odpadávají
@@ -127,10 +129,11 @@ export async function execReadAnalyticsPlus(name: string, input: R, sb: SB, sbUs
 
     // Km analytika (RPC z předávacích protokolů)
     case 'get_km_analytics': {
-      const [motoR, custR] = await Promise.all([rpc.rpc('analytics_moto_km'), rpc.rpc('analytics_customer_km')])
+      const [motoR, custR, goneR] = await Promise.all([rpc.rpc('analytics_moto_km'), rpc.rpc('analytics_customer_km'), sb.from('motorcycles').select('id').eq('status', 'retired')])
+      const gone = new Set((goneR.data || []).map((m: R) => m.id))   // trvale vyřazené do přehledů motorek nepatří
       if (motoR.error) return { error: `analytics_moto_km: ${motoR.error.message}` }
       const topCust = (custR.data || []).sort((a: R, b: R) => (b.total_km || 0) - (a.total_km || 0)).slice(0, 15)
-      return { per_motorcycle: motoR.data || [], top_customers_by_km: topCust, note: 'km z předávacích protokolů (mileage_start segmenty), jen uzavřené segmenty' }
+      return { per_motorcycle: (motoR.data || []).filter((m: R) => !gone.has(m.moto_id)), top_customers_by_km: topCust, note: 'km z předávacích protokolů (mileage_start segmenty), jen uzavřené segmenty' }
     }
 
     // Servisní plán per motorka × úkon, jen podle km

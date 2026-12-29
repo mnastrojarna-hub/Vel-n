@@ -3,7 +3,7 @@
 // REZERVACE V OBDOBÍ = zaplacené a nezrušené rezervace (bez testovacích), které v období probíhaly aspoň jedním dnem,
 //   nejvýš do dneška. Nikdy podle data vytvoření. PŮJČENÉ DNY = dny z období, kdy byla motorka půjčená (jako vytížení).
 import { revenueIn, splitRevenue, fleetUtilization } from '../../lib/metrics'
-import { periodWindow, buildFleetTimeline, dayNum, MIN_EXPOSURE_DAYS } from '../../lib/branchFleet'
+import { periodWindow, buildFleetTimeline, dayNum, isRetired, MIN_EXPOSURE_DAYS } from '../../lib/branchFleet'
 import { isRealizedBooking } from '../../lib/revenueUtils'
 import { effBranchId } from '../../lib/bookingBranch'
 import { isGearBooking } from '../../lib/bookingKind'
@@ -21,7 +21,8 @@ export const catLabel = c => CATS[String(c || '').toLowerCase()] || c || '—'
 export const placeLabel = p => (p ? String(p).replace(/_/g, ' ') : '')
 
 export const BOOKINGS_HINT = 'Rezervace = zaplacené a nezrušené rezervace, které ve zvoleném období probíhaly aspoň jedním dnem (nejvýš do dneška). Půjčené dny = kolik dní z období byla motorka opravdu půjčená.'
-export const PROFIT_HINT = 'Zisk po servisu = tržba minus servis podle servisní knihy za stejné období. Reklama, pojištění ani nájem se na jednotlivé motorky rozdělit nedají, proto v něm nejsou. Je-li u některého dokončeného servisu cena prázdná, zisk se neukáže.'
+export const LEFT_HINT = 'Zbývá po servisu = tržba minus cena dokončených servisů ze servisní knihy za stejné období. Není to čistý zisk — pořizovací cena, pojištění, reklama ani nájem v tom nejsou. „Nejvýš“ = u některého servisu chybí cena, skutečné číslo je nižší; cena se doplní v servisní knize motorky.'
+export const RETIRED_HINT = 'Trvale vyřazené motorky se neukazují a nepočítají do vytížení ani do průměrů na motorku. Tržby, které vydělaly, v celkové tržbě zůstávají.'
 
 /** Období z výběru jako data dokladů { from, to } ('YYYY-MM-DD' včetně; null = bez omezení). */
 export function periodRange(period) {
@@ -56,8 +57,8 @@ export function serviceCosts(services, range, placeOf = () => null) {
   return out
 }
 
-/** Zisk jen když jsou všechna čísla (tržby i ceny servisů); jinak null = „—“. */
-export const profitOf = (revenue, svc, known = true) => (known && !(svc?.missing > 0) ? (revenue || 0) - (svc?.cost || 0) : null)
+/** Zbývá po servisu. Servis bez ceny číslo neschová (řazení by pak lhalo), jen se u něj napíše „nejvýš“. null = servisy nejsou načtené. */
+export const leftOf = (revenue, svc, known = true) => (known ? (revenue || 0) - (svc?.cost || 0) : null)
 
 /** Kolik zákazníci za rezervace opravdu zaplatili (všechny doklady rezervace) → { id: částka }. */
 export function paidByBooking(invoices) {
@@ -95,14 +96,18 @@ export function periodStats({ fleet, invoices, services }, period, today = dayNu
   for (const r of rows) { const b = byId[r.booking_id]; if (b && isGearBooking(b)) { const k = branchOf(b) || 'none'; gearByBranch[k] = (gearByBranch[k] || 0) + r.amount } }
 
   const sumOf = o => Object.values(o).reduce((s, v) => s + v, 0)
+  const goneIds = new Set(fleet.motorcycles.filter(isRetired).map(m => m.id)), svc = serviceCosts(services, range, placeOf)
+  const goneSvc = [...goneIds].map(id => svc.byMoto[id]).filter(Boolean)
   return {
     period, range, win, rows, split, util, list, branchOf, gearByBranch,
     moto: list.filter(b => !isGearBooking(b)), gear: list.filter(isGearBooking),
     byMoto: group(list, b => (isGearBooking(b) ? null : b.moto_id)), byBranch: group(list, branchOf),
-    svc: serviceCosts(services, range, placeOf), hasRevenue: !!invoices, hasServices: !!services,
+    svc, hasRevenue: !!invoices, hasServices: !!services,
+    // trvale vyřazené motorky jedním řádkem — aby součet seděl na celkovou tržbu
+    retired: { revenue: split.retired, count: list.filter(b => !isGearBooking(b) && goneIds.has(b.moto_id)).length, cost: goneSvc.reduce((a, x) => a + x.cost, 0), missing: goneSvc.reduce((a, x) => a + x.missing, 0) },
     // tržba rezervací bez pobočky / bez motorky (smazaná motorka) — aby součet řádků vždy seděl na celek
     noBranch: split.total - sumOf(split.byBranch) - split.other,
-    noMoto: split.total - sumOf(split.byMoto) - split.gear - split.other,
+    noMoto: split.total - sumOf(split.byMoto) - split.gear - split.other - split.retired,
   }
 }
 

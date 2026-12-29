@@ -64,15 +64,14 @@ export function buildFleetTimeline(o: { motorcycles: R[]; bookings: R[]; moves: 
 
   const out: Array<{ moto: R; start: number; loc: (string | null | undefined)[]; rented: Uint8Array; revByBranch: Record<string, number> }> = []
   for (const moto of o.motorcycles) {
-    if (moto.is_trailer) continue
+    if (moto.is_trailer || moto.status === 'retired') continue   // trvale vyřazené se do flotily nepočítají ani zpětně
     const E = byMoto[moto.id] || { a: [], m: [] }
     const A = E.a.slice().sort((x, y) => x.s - y.s), M = E.m.filter((x) => x.d != null).sort((x, y) => x.d - y.d)
-    const firsts = [...A.map((x) => x.s), ...M.map((x) => x.d)], lasts = [...A.map((x) => x.e), ...M.map((x) => x.d)]
+    const firsts = [...A.map((x) => x.s), ...M.map((x) => x.d)]
     const acq = dayNum(moto.acquired_at) ?? dayNum(moto.created_at)
     let pStart = Math.min(acq ?? Infinity, ...firsts)
     if (!isFinite(pStart)) pStart = o.fromDay
-    const pEnd = moto.status === 'retired' ? (lasts.length ? Math.max(...lasts) : -Infinity) : Infinity
-    const a = Math.max(o.fromDay, pStart), z = Math.min(o.toDay, pEnd)
+    const a = Math.max(o.fromDay, pStart), z = o.toDay
     if (!(a <= z)) continue
     const n = z - a + 1, loc: (string | null | undefined)[] = new Array(n).fill(undefined), rented = new Uint8Array(n), revByBranch: Record<string, number> = {}
     for (const x of A) {

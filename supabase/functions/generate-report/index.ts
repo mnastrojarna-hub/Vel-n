@@ -163,7 +163,8 @@ async function generateMotoROI(admin: Admin, from: string, to: string, branchId?
   const rev: R = {}, cnt: R = {}, mc: R = {};
   for (const b of bookings) { rev[b.moto_id] = (rev[b.moto_id] ?? 0) + (Number(b.total_price) || 0); cnt[b.moto_id] = (cnt[b.moto_id] ?? 0) + 1; }
   for (const l of logs) if (l.moto_id) mc[l.moto_id] = (mc[l.moto_id] ?? 0) + l.cost;
-  const motos = ctx.motos.filter((m) => !branchId || m.branch_id === branchId || rev[m.id] || mc[m.id]);
+  // trvale vyřazené motorky ve výkonu motorek nejsou (jejich tržba zůstává v celkové tržbě)
+  const motos = ctx.motos.filter((m) => m.status !== 'retired' && (!branchId || m.branch_id === branchId || rev[m.id] || mc[m.id]));
   return motos.map((moto) => {
     const revenue = round(rev[moto.id] ?? 0), maintenanceCost = round(mc[moto.id] ?? 0);
     const purchasePrice = Number(moto.purchase_price ?? 0);

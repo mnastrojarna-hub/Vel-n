@@ -21,7 +21,7 @@ export async function execOrchestrator(name: string, input: R, sb: SB): Promise<
         sb.from('motorcycles').select('id, model, status, stk_valid_until').eq('status', 'active'),
         sb.from('message_threads').select('id, status').eq('status', 'open'),
         sb.from('daily_stats').select('*').gte('date', new Date(now.getTime() - 7 * 86400000).toISOString().slice(0, 10)).order('date', { ascending: false }),
-        sb.from('motorcycles').select('id, status'),
+        sb.from('motorcycles').select('id, status').neq('status', 'retired'),
         serviceDueKm(sb),
       ])
       const todayBookings = bookingsR.data || []
@@ -79,7 +79,7 @@ export async function execOrchestrator(name: string, input: R, sb: SB): Promise<
       // Check each domain
       const [bk, mt, pr, inv, sos, msg] = await Promise.all([
         sb.from('bookings').select('id', { count: 'exact', head: true }).in('status', ['active', 'reserved']),
-        sb.from('motorcycles').select('id', { count: 'exact', head: true }),
+        sb.from('motorcycles').select('id', { count: 'exact', head: true }).neq('status', 'retired'),
         sb.from('profiles').select('id', { count: 'exact', head: true }),
         sb.from('invoices').select('id', { count: 'exact', head: true }),
         sb.from('sos_incidents').select('id', { count: 'exact', head: true }).in('status', ['reported', 'acknowledged', 'in_progress']),
@@ -184,7 +184,7 @@ export async function execOrchestrator(name: string, input: R, sb: SB): Promise<
       const { count: orphanInvoices } = await sb.from('invoices').select('id', { count: 'exact', head: true }).is('customer_id', null)
       results.push({ area: 'integrity', test: 'orphan_invoices', status: (orphanInvoices || 0) > 0 ? 'warn' : 'pass', count: orphanInvoices || 0 })
       // Motorcycles without branch
-      const { count: noBranch } = await sb.from('motorcycles').select('id', { count: 'exact', head: true }).is('branch_id', null)
+      const { count: noBranch } = await sb.from('motorcycles').select('id', { count: 'exact', head: true }).is('branch_id', null).neq('status', 'retired')
       results.push({ area: 'fleet', test: 'no_branch', status: (noBranch || 0) > 0 ? 'warn' : 'pass', count: noBranch || 0 })
       // Pricing check
       const { count: noPrice } = await sb.from('motorcycles').select('id', { count: 'exact', head: true }).is('price_weekday', null).eq('status', 'active')

@@ -64,7 +64,8 @@ export function useBranchData(branchId) {
     const { data, error } = await supabase.from('motorcycles')
       .select('id, model, spz, status, mileage, tracking_unit, image_url, box_number')
       .eq('branch_id', branchId).order('box_number', { ascending: true, nullsFirst: false })
-    put(error ? {} : { motos: data || [] }, { motos: error || null })
+    // trvale vyřazené na pobočce nestojí; jejich id se vrací jen kvůli dohledání rezervací
+    put(error ? {} : { motos: (data || []).filter(m => m.status !== 'retired') }, { motos: error || null })
     return data || []
   }, [branchId, put])
 

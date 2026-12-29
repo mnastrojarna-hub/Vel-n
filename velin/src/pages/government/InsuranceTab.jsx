@@ -24,6 +24,7 @@ export default function InsuranceTab() {
         supabase
           .from('motorcycles')
           .select('id, model, spz, insurance_price, status')
+          .neq('status', 'retired')
           .order('model')
       )
       if (err) throw err

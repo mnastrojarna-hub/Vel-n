@@ -227,7 +227,8 @@ export default function Fleet() {
 
       {loading ? <Loading /> : error ? <LoadError error={error} onRetry={loadMotos} what="motorky" /> : (
         <>
-          <div className="mb-2 text-sm" style={{ color: '#6b7280' }}>Nalezeno: <b style={{ color: '#1a2e22' }}>{plural(total, 'motorka', 'motorky', 'motorek')}</b></div>
+          <div className="mb-2 text-sm" style={{ color: '#6b7280' }}>Nalezeno: <b style={{ color: '#1a2e22' }}>{plural(total, 'motorka', 'motorky', 'motorek')}</b>
+            {total === 0 && filters.search && !filters.statuses?.length && ' — trvale vyřazené motorky se ukážou po zaškrtnutí Stav → Trvale vyřazené'}</div>
           {isMobile ? (
             <FleetMobileCards motos={motos} util={util} nextService={nextService} selected={selected} setSelected={setSelected} missingAssetDocs={missingAssetDocs}
               catLabels={CAT_LABELS} onOpen={m => navigate(`/flotila/${m.id}`)} onAction={setActionMoto} />

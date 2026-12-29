@@ -15,6 +15,7 @@ const MONTHS_FULL = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen',
 const rows = async (q) => { const { data, error } = await q; if (error) throw error; return data ?? [] }
 const live = () => supabase.from('bookings').select('*').not('is_test', 'is', true)   // „*“ jen u dotazů na 5 řádků (sloupce navíc bez závislosti na SQL)
 const weekAgo = () => new Date(Date.now() - 7 * 86400000).toISOString()
+const dayStart = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d.toISOString() }
 
 // klíč: [jak se část jmenuje v hlášce, načtení]
 const PARTS = {
@@ -40,8 +41,15 @@ const PARTS = {
   shop: ['objednávky e-shopu', () => rows(supabase.from('shop_orders').select('id, order_number, customer_name, total, status, payment_status, created_at').order('created_at', { ascending: false }).limit(5))],
   messages: ['zprávy', () => rows(supabase.from('messages').select('id, content, created_at, read_at').eq('direction', 'customer').order('created_at', { ascending: false }).limit(4))],
   service: ['servis', () => rows(supabase.from('maintenance_log').select('id, moto_id, service_type, status, service_date, scheduled_date, description, is_urgent').is('completed_date', null).order('service_date', { ascending: true }).limit(5))],
-  visitors: ['návštěvnost webu', () => rows(supabase.rpc('get_visitor_stats', { p_from: weekAgo(), p_to: new Date().toISOString(), p_host: null, p_granularity: 'day' }))],
+  visitors: ['návštěvnost webu', () => rows(supabase.rpc('get_visitor_stats', { p_from: dayStart(-6), p_to: new Date().toISOString(), p_host: null, p_granularity: 'day' }))],
   ai: ['AI konverzace', () => fetchAllRows(() => supabase.from('ai_public_conversations').select('id, outcome').gte('started_at', weekAgo()).order('id'))],
+}
+
+/** Návštěvnost po dnech (posledních 7): { today, yesterday, days: [návštěvníci za den] } — den bez návštěv = 0. */
+function visitDays(timeline) {
+  const got = Object.fromEntries((timeline || []).map(t => [localIso(new Date(t.bucket)), { visitors: Number(t.visitors || 0), views: Number(t.views || 0) }]))
+  const days = [-6, -5, -4, -3, -2, -1, 0].map(n => got[localIso(new Date(dayStart(n)))] || { visitors: 0, views: 0 })
+  return { today: days[6], yesterday: days[5], days: days.map(d => d.visitors) }
 }
 
 /** Všechno kromě vytížení → { raw: { část: data | null }, names, failed: [názvy], error }. */
@@ -79,13 +87,14 @@ export function dashboardView({ raw, names }, now = new Date()) {
   const expense = entries && expenseEntries(entries).reduce((s, e) => s + Math.abs(Number(e.amount) || 0), 0)
   // počty podle stavu, který obsluha vidí na štítku rezervace
   const shown = bookings && bookings.reduce((m, b) => { const s = getDisplayStatus(b), k = s === 'reserved' ? 'upcoming' : s; m[k] = (m[k] || 0) + 1; return m }, {})
+  const fleet = motos && motos.filter(m => m.status !== 'retired')   // trvale vyřazené jen kvůli názvům u starších rezervací
   const model = Object.fromEntries((motos || []).map(m => [m.id, m.model])), stkUntil = localIso(new Date(now.getTime() + 30 * 86400000))
   const enrich = b => ({ ...b, customer_name: names[b.user_id] || null, motorcycle_name: isGearBooking(b) ? 'Jen výbava' : (model[b.moto_id] || null) })
   const withName = i => ({ ...i, customer_name: i.profiles?.full_name })
   return {
-    activeMotos: motos && motos.filter(m => m.status === 'active').length, totalMotos: motos && motos.length,
-    inServiceCount: motos && motos.filter(m => m.status === 'maintenance').length,
-    stkExpiring: motos && motos.filter(m => m.license_required !== 'N' && m.stk_valid_until && m.stk_valid_until <= stkUntil),
+    activeMotos: fleet && fleet.filter(m => m.status === 'active').length, totalMotos: fleet && fleet.length,
+    inServiceCount: fleet && fleet.filter(m => m.status === 'maintenance').length,
+    stkExpiring: fleet && fleet.filter(m => m.license_required !== 'N' && m.stk_valid_until && m.stk_valid_until <= stkUntil),
     statuses: shown,
     // „pod minimem“ jen u položek s nastaveným minimem (> 0) — stejně jako zvonek a stránka Sklad
     lowStock: stock ? stock.filter(i => (i.min_stock || 0) > 0 && i.stock <= i.min_stock).length : 0,
@@ -100,7 +109,7 @@ export function dashboardView({ raw, names }, now = new Date()) {
     serviceLogs: map(raw.service, l => ({ ...l, motorcycle_name: model[l.moto_id] || null })),
     unreadMessages: raw.unread, messages: raw.messages, emails: raw.emails, shopOrders: raw.shop,
     sosList: sos, sosCritical: sos ? sos.filter(s => s.severity === 'critical' || s.severity === 'high').length : 0,
-    visitors: visitors && { views: Number(visitors.total_views || 0), visitors: Number(visitors.unique_visitors || 0), timeline: (visitors.timeline || []).map(t => Number(t.views || 0)) },
+    visitors: visitors && visitDays(visitors.timeline),
     ai: ai && { total: ai.length, bookings: ai.filter(c => c.outcome === 'booking_created').length },
   }
 }

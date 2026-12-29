@@ -1,13 +1,13 @@
 // Výpočty Plánování (odhad): doporučené složení flotily, přesuny, sezónnost a kandidáti na dokoupení / vyřazení.
 // Vstup jsou skutečná čísla z periodStats (tržba z dokladů, vytížení = fleetUtilization); pravidla doporučení jsou odhad.
-import { buildFleetTimeline, dayNum, dayMonth, MIN_EXPOSURE_DAYS } from '../../lib/branchFleet'
+import { buildFleetTimeline, dayNum, dayMonth, isRetired, MIN_EXPOSURE_DAYS } from '../../lib/branchFleet'
 
 export const SLOTS = 8   // na kolik motorek se doporučené složení pobočky počítá
 const cat = m => (m?.category || '').toLowerCase()
 
 /** Pobočka × kategorie za období: { [pobočka]: { [kategorie]: { motoDays, rentedDays, availableDays, revenue, ratio, now } } }. */
 export function branchCategories(s, fleet) {
-  const out = {}, motos = Object.fromEntries(fleet.motorcycles.map(m => [m.id, m]))
+  const out = {}, motos = Object.fromEntries(fleet.motorcycles.filter(m => !isRetired(m)).map(m => [m.id, m]))
   const get = (b, c) => ((out[b] ||= {})[c] ||= { cat: c, motoDays: 0, rentedDays: 0, availableDays: 0, revenue: 0, ratio: null, now: 0 })
   for (const [d, t] of eachDay(s, fleet)) {
     const c = cat(t.moto), b = t.loc[d - t.start]
@@ -22,7 +22,7 @@ export function branchCategories(s, fleet) {
     const b = bookings[r.booking_id], m = b && b.booking_kind !== 'gear' ? motos[b.moto_id] : null, br = b && s.branchOf(b)
     if (m && br && cat(m)) get(br, cat(m)).revenue += r.amount
   }
-  for (const m of fleet.motorcycles) if (m.branch_id && !m.is_trailer && m.status !== 'retired' && cat(m)) get(m.branch_id, cat(m)).now++
+  for (const m of fleet.motorcycles) if (m.branch_id && !m.is_trailer && !isRetired(m) && cat(m)) get(m.branch_id, cat(m)).now++
   for (const cs of Object.values(out)) for (const g of Object.values(cs)) g.ratio = g.availableDays > 0 ? g.rentedDays / g.availableDays : null
   return out
 }
@@ -83,7 +83,7 @@ export function moveTips(s, fleet, branches, byCat) {
   const single = []
   for (const m of fleet.motorcycles) {
     const c = cat(m), u = s.util.byMoto[m.id]
-    if (m.is_trailer || m.status === 'retired' || !c || !u || u.ratio == null || u.ratio >= 0.6) continue
+    if (m.is_trailer || isRetired(m) || !c || !u || u.ratio == null || u.ratio >= 0.6) continue
     const best = branches.filter(b => b.id !== m.branch_id && b.active !== false).map(b => ({ b, r: enough(b.id, c)?.ratio || 0 })).filter(x => x.r > 0.75).sort((x, y) => y.r - x.r)[0]
     if (best) single.push({ id: `${m.id}_${best.b.id}`, moto: m, cat: c, from: name(m.branch_id), fromRatio: u.ratio, to: best.b.name, toRatio: best.r })
   }
@@ -98,9 +98,9 @@ export function moveTips(s, fleet, branches, byCat) {
   return { single, bulk }
 }
 
-/** Modely k dokoupení a motorky ke zvážení vyřazení. Vráceno = zisk po servisu za období ÷ pořizovací cena. */
+/** Modely k dokoupení a motorky ke zvážení vyřazení. Vráceno = tržba po odečtení servisu za období ÷ pořizovací cena. */
 export function buyAndRetire(s, fleet) {
-  const motos = fleet.motorcycles.filter(m => !m.is_trailer && m.status !== 'retired' && s.util.byMoto[m.id]).map(m => {
+  const motos = fleet.motorcycles.filter(m => !m.is_trailer && !isRetired(m) && s.util.byMoto[m.id]).map(m => {
     const revenue = s.split.byMoto[m.id] || 0, svc = s.svc.byMoto[m.id], price = Number(m.purchase_price) || 0
     const profit = s.hasServices && !svc?.missing ? revenue - (svc?.cost || 0) : null
     return { m, revenue, util: s.util.byMoto[m.id], ratio: s.util.byMoto[m.id].ratio, back: price > 0 && profit != null ? profit / price : null, count: (s.byMoto[m.id] || []).length }

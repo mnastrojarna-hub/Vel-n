@@ -127,7 +127,7 @@ export async function execReadFinance(name: string, input: R, sb: SB): Promise<u
         if (!branchId) return { error: 'branch_id je povinný parametr' }
         const [branchR, motosR, accR, codesR, bookR] = await Promise.all([
           sb.from('branches').select('*').eq('id', branchId).single(),
-          sb.from('motorcycles').select('id, model, brand, spz, status, mileage, image_url, category, year').eq('branch_id', branchId),
+          sb.from('motorcycles').select('id, model, brand, spz, status, mileage, image_url, category, year').eq('branch_id', branchId).neq('status', 'retired'),
           sb.from('branch_accessories').select('*').eq('branch_id', branchId),
           sb.from('branch_door_codes').select('*').eq('branch_id', branchId).eq('is_active', true),
           sb.from('bookings').select('id, user_id, moto_id, branch_id, start_date, end_date, status, total_price, payment_status').in('status', ['active', 'reserved']),

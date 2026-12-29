@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Card from '../../components/ui/Card'
 import Pagination from '../../components/ui/Pagination'
 import { Empty } from '../../components/ui/States'
+import { czk } from '../../lib/format'
 import { useTableSort, sortRows, SortableHeaderRow, STACK_WRAP, TabScroll, TAB_STICKY, stickyStripe } from '../../components/sortableTable'
 
 // Společné kameny obrazovek Analýzy: dlaždice s číslem, karta s nadpisem a řaditelná tabulka (na telefonu karty).
@@ -42,6 +43,9 @@ export const Help = ({ children }) => (
     <div className="mt-1">{children}</div>
   </details>
 )
+
+/** Zbývá po servisu; servis bez ceny → „nejvýš“ (skutečné číslo je nižší). */
+export const LeftAmount = ({ value, missing }) => (value == null ? '—' : <b>{missing > 0 && value > 0 ? 'nejvýš ' : ''}{czk(value, { round: true })}</b>)
 
 /** Proužek podílu s číslem (vytížení, návratnost). */
 export function Bar100({ ratio, text }) {

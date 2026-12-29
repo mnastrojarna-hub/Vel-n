@@ -249,17 +249,18 @@ export function DocsCard({ docs, nav }) {
 }
 
 export function VisitorsCard({ visitors, nav }) {
+  const day = (label, d, color) => (
+    <div><div className="text-sm font-medium" style={{ color: '#1a2e22' }}>{label}</div>
+      <span className="text-xl font-black" style={{ color }}>{d.visitors.toLocaleString('cs-CZ')}</span>
+      <span className="text-sm font-medium ml-1.5" style={{ color: '#1a2e22' }}>návštěvníků, {d.views.toLocaleString('cs-CZ')} stránek</span></div>
+  )
   return (
-    <WidgetCard icon="🌍" title="Návštěvnost webu (7 dní)" onOpen={() => nav('/marketing?tab=vysledky&pohled=navstevnost')}>
+    <WidgetCard icon="🌍" title="Návštěvnost webu" onOpen={() => nav('/analyza?tab=navstevnost')}>
       {!visitors ? <NotLoaded /> : (
         <>
-          <div className="flex gap-5 mb-2 max-lg:flex-wrap max-lg:gap-y-1">
-            <div><span className="text-xl font-black" style={{ color: '#1a8a18' }}>{visitors.visitors.toLocaleString('cs-CZ')}</span>
-              <span className="text-sm font-medium ml-1.5" style={{ color: '#1a2e22' }}>návštěvníků</span></div>
-            <div><span className="text-xl font-black" style={{ color: '#3b82f6' }}>{visitors.views.toLocaleString('cs-CZ')}</span>
-              <span className="text-sm font-medium ml-1.5" style={{ color: '#1a2e22' }}>zobrazení</span></div>
-          </div>
-          {visitors.timeline.length > 1 && <MiniChart data={visitors.timeline} color="#3b82f6" height={42} />}
+          <div className="flex gap-5 mb-2 max-lg:flex-wrap max-lg:gap-y-1">{day('Dnes', visitors.today, '#1a8a18')}{day('Včera', visitors.yesterday, '#3b82f6')}</div>
+          <MiniChart data={visitors.days} color="#3b82f6" height={42} />
+          <div className="text-xs mt-1" style={{ color: '#6b7280' }}>Skuteční lidé po dnech, posledních 7 dní.</div>
         </>
       )}
     </WidgetCard>

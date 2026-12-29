@@ -1,40 +1,32 @@
-import { ResponsiveContainer, LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts'
+import { ResponsiveContainer, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts'
 import Card from '../../components/ui/Card'
 import { Empty } from '../../components/ui/States'
 import { H, Muted, num } from './mktUi'
 
-// Grafy návštěvnosti webu (RPC get_visitor_stats): v čase, den × hodina, po hodinách a po dnech v týdnu.
-const MONTHS = ['led', 'úno', 'bře', 'dub', 'kvě', 'čvn', 'čvc', 'srp', 'zář', 'říj', 'lis', 'pro']
+// Grafy návštěvnosti webu (RPC get_visitor_stats): po hodinách / dnech / měsících, den × hodina a průměr podle hodiny a dne v týdnu.
+// `per` = kolik kterých dnů období mělo ({ days, dow: { 1: 4, … } }) — ukazuje se průměr na jeden den, ne součet.
 const DOW = { 1: ['Po', 'pondělí'], 2: ['Út', 'úterý'], 3: ['St', 'středa'], 4: ['Čt', 'čtvrtek'], 5: ['Pá', 'pátek'], 6: ['So', 'sobota'], 7: ['Ne', 'neděle'] }
 const DAYS = [1, 2, 3, 4, 5, 6, 7], HOURS = Array.from({ length: 24 }, (_, h) => h)
 const axis = { fontSize: 11, fill: '#6b7280' }, hh = (h) => `${String(h).padStart(2, '0')}:00`
+const avg = (v, n) => { const x = Number(v || 0) / Math.max(1, n || 1); return x >= 10 ? Math.round(x) : Math.round(x * 10) / 10 }
 const None = () => <Empty compact>V tomto období žádná data.</Empty>
-const nice = (v, n) => [num(v), n]
 
-function bucket(iso, gran) {
-  const d = new Date(iso)
-  if (isNaN(d)) return iso
-  if (gran === 'year') return String(d.getFullYear())
-  if (gran === 'month') return `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`
-  return `${d.getDate()}. ${d.getMonth() + 1}.`
-}
-
-export function VisitTimeline({ rows, gran, right }) {
-  const data = (rows || []).map(r => ({ label: bucket(r.bucket, gran), views: Number(r.views || 0), visitors: Number(r.visitors || 0) }))
+/** Návštěvníci po hodinách / dnech / měsících — každý sloupec je jen ten jeden den. rows = [{ label, name, views, visitors, at? }]; onPick = klepnutí na sloupec. */
+export function VisitBars({ title, rows, onPick, unit = 'návštěvníků' }) {
   return (
     <Card>
-      <H right={right}>Návštěvnost v čase</H>
-      {!data.length ? <None /> : (
-        <ResponsiveContainer width="100%" height={260}>
-          <LineChart data={data} margin={{ top: 5, right: 8, bottom: 0, left: -12 }}>
+      <H>{title}</H>
+      {!rows.some(r => r.visitors || r.views) ? <None /> : (
+        <ResponsiveContainer width="100%" height={280}>
+          <BarChart data={rows} margin={{ top: 18, right: 8, bottom: 0, left: -12 }}>
             <CartesianGrid vertical={false} stroke="#eef5f1" />
-            <XAxis dataKey="label" tick={axis} tickLine={false} minTickGap={24} />
+            <XAxis dataKey="label" tick={axis} tickLine={false} minTickGap={6} />
             <YAxis tick={axis} tickLine={false} axisLine={false} allowDecimals={false} />
-            <Tooltip formatter={nice} />
-            <Legend />
-            <Line type="linear" dataKey="views" name="Zobrazené stránky" stroke="#1a8a18" strokeWidth={2} dot={data.length < 3} isAnimationActive={false} />
-            <Line type="linear" dataKey="visitors" name="Návštěvníci" stroke="#1d4ed8" strokeWidth={2} dot={data.length < 3} isAnimationActive={false} />
-          </LineChart>
+            <Tooltip cursor={{ fill: '#f1faf7' }} labelFormatter={(l, p) => p?.[0]?.payload?.name || l} formatter={(v, n, p) => [`${num(v)} ${unit}, ${num(p?.payload?.views)} stránek`, '']} separator="" />
+            <Bar dataKey="visitors" fill="#1a8a18" radius={[4, 4, 0, 0]} maxBarSize={44} isAnimationActive={false} cursor={onPick ? 'pointer' : undefined}
+              onClick={onPick ? b => { const at = b?.at || b?.payload?.at; if (at) onPick(at) } : undefined}
+              label={rows.length <= 31 ? { position: 'top', fontSize: 11, fill: '#1a2e22', formatter: v => (v > 0 ? num(v) : '') } : undefined} />
+          </BarChart>
         </ResponsiveContainer>
       )}
     </Card>
@@ -48,13 +40,13 @@ function heat(t) {
   return `rgb(${from.map((f, i) => Math.round(f + (to[i] - f) * Math.min(1, t))).join(',')})`
 }
 
-export function VisitHeatmap({ rows }) {
+export function VisitHeatmap({ rows, per }) {
   const grid = {}; let best = { dow: 1, hour: 0, views: 0 }
-  for (const r of rows || []) { const c = { dow: Number(r.dow), hour: Number(r.hour), views: Number(r.views || 0) }; grid[`${c.dow}_${c.hour}`] = c.views; if (c.views > best.views) best = c }
+  for (const r of rows || []) { const c = { dow: Number(r.dow), hour: Number(r.hour), views: avg(r.views, per?.dow?.[r.dow]) }; grid[`${c.dow}_${c.hour}`] = c.views; if (c.views > best.views) best = c }
   return (
     <Card>
       <H right={best.views > 0 && <span className="text-xs font-bold" style={{ color: '#1a8a18' }}>Špička: {DOW[best.dow][1]} {hh(best.hour)} ({num(best.views)} zobrazení)</span>}>Kdy chodí na web nejvíc lidí</H>
-      <Muted>Sečteno přes všechny dny období, v českém čase.</Muted>
+      <Muted>Kolik stránek si lidé v průměru zobrazí — každé políčko je průměr na jeden takový den. V českém čase.</Muted>
       {best.views === 0 ? <None /> : (
         <div className="mt-3" style={{ overflowX: 'auto' }}>
           <table style={{ borderCollapse: 'separate', borderSpacing: 2, margin: '0 auto' }}>
@@ -88,26 +80,26 @@ function Bars({ title, data, best, name }) {
             <CartesianGrid vertical={false} stroke="#eef5f1" />
             <XAxis dataKey="label" tick={axis} tickLine={false} interval="preserveStartEnd" />
             <YAxis tick={axis} tickLine={false} axisLine={false} allowDecimals={false} />
-            <Tooltip cursor={{ fill: '#f1faf7' }} labelFormatter={l => name(data.find(x => x.label === l) || {})} formatter={(v, n, p) => [`${num(v)} zobrazení, ${num(p?.payload?.visitors)} návštěvníků`, '']} separator="" />
-            <Bar dataKey="views" radius={[4, 4, 0, 0]} isAnimationActive={false}>{data.map(d => <Cell key={d.label} fill={d.key === best.key ? '#1a8a18' : '#74FB71'} />)}</Bar>
+            <Tooltip cursor={{ fill: '#f1faf7' }} labelFormatter={l => name(data.find(x => x.label === l) || {})} formatter={(v, n, p) => [`průměrně ${num(v)} návštěvníků, ${num(p?.payload?.views)} zobrazených stránek`, '']} separator="" />
+            <Bar dataKey="visitors" radius={[4, 4, 0, 0]} isAnimationActive={false}>{data.map(d => <Cell key={d.label} fill={d.key === best.key ? '#1a8a18' : '#74FB71'} />)}</Bar>
           </BarChart>
         </ResponsiveContainer>
       )}
     </Card>
   )
 }
-const fill = (keys, rows, field, label) => {
+const fill = (keys, rows, field, label, count) => {
   const m = new Map((rows || []).map(r => [Number(r[field]), r]))
-  const data = keys.map(k => ({ key: k, label: label(k), views: Number(m.get(k)?.views || 0), visitors: Number(m.get(k)?.visitors || 0) }))
-  const top = data.reduce((a, b) => (b.views > a.views ? b : a), data[0])
-  return { data, best: top.views > 0 ? top : null }
+  const data = keys.map(k => ({ key: k, label: label(k), views: avg(m.get(k)?.views, count(k)), visitors: avg(m.get(k)?.visitors, count(k)) }))
+  const top = data.reduce((a, b) => (b.visitors > a.visitors ? b : a), data[0])
+  return { data, best: top.visitors > 0 ? top : null }
 }
-export function VisitHoursDays({ hours, days }) {
-  const h = fill(HOURS, hours, 'hour', k => String(k).padStart(2, '0')), d = fill(DAYS, days, 'dow', k => DOW[k][0])
+export function VisitHoursDays({ hours, days, per }) {
+  const h = fill(HOURS, hours, 'hour', k => String(k).padStart(2, '0'), () => per?.days), d = fill(DAYS, days, 'dow', k => DOW[k][0], k => per?.dow?.[k])
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <Bars title="Po hodinách" {...h} name={x => (x.key == null ? '' : hh(x.key))} />
-      <Bars title="Po dnech v týdnu" {...d} name={x => DOW[x.key]?.[1] || ''} />
+      <Bars title="Průměrný den po hodinách" {...h} name={x => (x.key == null ? '' : hh(x.key))} />
+      <Bars title="Průměr podle dne v týdnu" {...d} name={x => DOW[x.key]?.[1] || ''} />
     </div>
   )
 }

@@ -32,6 +32,7 @@ export async function loadFleetPage({ filters: f, page, perPage, todayIso, getUt
     let q = supabase.from('motorcycles').select('*, branches(name), image_url, images', options)
     if (f.statuses?.length > 0) q = q.in('status', f.statuses)
     else if (f.status) q = q.eq('status', f.status)
+    else q = q.neq('status', 'retired')   // trvale vyřazené jen na vyžádání (filtr Stav)
     if (f.branch) q = q.eq('branch_id', f.branch)
     if (f.category) q = q.eq('category', f.category)
     if (f.search?.trim()) q = q.or(orLike(['model', 'spz'], f.search))

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Loading, LoadError } from '../../components/ui/States'
 import { kmText, num } from '../../lib/format'
-import { dayNum, periodWindow } from '../../lib/branchFleet'
+import { dayNum, periodWindow, isRetired } from '../../lib/branchFleet'
 import { useAnalyza, failedWhat } from './analyzaData'
 import { rentalReadings, betweenRentals, rentalSum, gapSum } from './najezdCalc'
 import { Tiles, DataTable, MUTED } from './analyzaUi'
@@ -39,18 +39,20 @@ export default function VykonNajezd({ period }) {
   if (!list) return <LoadError error={Object.values(err)[0]} what={failedWhat(err)} onRetry={reload} />
 
   const win = periodWindow(period, d.fleet.bookings), inWin = x => x.day >= win.fromDay && x.day <= win.toDay
-  const rentals = list.filter(inWin), gaps = betweenRentals(list).filter(inWin), today = dayNum(new Date())
+  // trvale vyřazené motorky v nájezdu motorek nejsou; zákazníkovi jeho km zůstávají
+  const gone = new Set(d.fleet.motorcycles.filter(isRetired).map(m => m.id)), all = list.filter(inWin)
+  const rentals = all.filter(r => !gone.has(r.moto_id)), gaps = betweenRentals(list).filter(g => inWin(g) && !gone.has(g.moto_id)), today = dayNum(new Date())
   const of = (rows, id) => rows.filter(r => r.moto_id === id)
-  const motos = d.fleet.motorcycles.map(m => {
+  const motos = d.fleet.motorcycles.filter(m => !isRetired(m)).map(m => {
     const r = rentalSum(of(rentals, m.id)), g = gapSum(of(gaps, m.id)), acq = m.acquired_at ? today - dayNum(m.acquired_at) : 0
     const now = Number(m.mileage) || null, bought = m.purchase_mileage == null ? null : Number(m.purchase_mileage), driven = now == null ? null : Math.max(0, now - (bought || 0))
     return { ...m, ...r, perRental: r.known ? r.km / r.known : null, perDay: r.days ? r.km / r.days : null, gap: g.km, between: g.total, now, bought, driven, perCalDay: driven != null && acq > 0 ? driven / acq : null }
-  }).filter(m => m.rentals || m.between != null || (m.driven > 0 && m.status !== 'retired' && !m.is_trailer))
+  }).filter(m => m.rentals || m.between != null || (m.driven > 0 && !m.is_trailer))
   const isMh = Object.fromEntries(d.fleet.motorcycles.map(m => [m.id, m.tracking_unit === 'mh']))
   const kmRentals = rentals.filter(r => !isMh[r.moto_id]), total = rentalSum(kmRentals), mh = rentalSum(rentals.filter(r => isMh[r.moto_id])), gapTotal = gapSum(gaps.filter(g => !isMh[g.moto_id]))
   const names = Object.fromEntries((d.customers || []).map(p => [p.id, p.full_name || p.email]))
   const byUser = {}
-  for (const r of kmRentals) if (r.user_id && r.back) (byUser[r.user_id] ||= []).push(r)
+  for (const r of all) if (!isMh[r.moto_id] && r.user_id && r.back) (byUser[r.user_id] ||= []).push(r)
   const customers = Object.entries(byUser).map(([id, rows]) => { const r = rentalSum(rows); return { id, name: names[id] || 'Neznámý zákazník', ...r, perRental: r.known ? r.km / r.known : null } })
 
   return (

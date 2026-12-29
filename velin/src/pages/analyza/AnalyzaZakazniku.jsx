@@ -6,7 +6,7 @@ import { REVENUE_HINT } from '../../lib/metrics'
 import { czk, num, dateText } from '../../lib/format'
 import { rentalDays } from '../../lib/rentalDays'
 import { isRealizedBooking } from '../../lib/revenueUtils'
-import { dayNum } from '../../lib/branchFleet'
+import { dayNum, isRetired } from '../../lib/branchFleet'
 import { subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import { PHONE_QUERY, WrapTick, sideLegend } from './AnalyzaWrapTick'
@@ -59,7 +59,7 @@ export default function AnalyzaZakazniku({ period }) {
   if (!s) return <LoadError error={Object.values(err)[0]} what={failedWhat(err)} onRetry={reload} />
   if (d.customers.length === 0) return <Empty>Žádní zákazníci</Empty>
 
-  const cat = Object.fromEntries(d.fleet.motorcycles.map(m => [m.id, m.category && catLabel(m.category)])), byUser = {}
+  const cat = Object.fromEntries(d.fleet.motorcycles.filter(m => !isRetired(m)).map(m => [m.id, m.category && catLabel(m.category)])), byUser = {}
   for (const b of s.list) if (b.user_id) (byUser[b.user_id] ||= []).push(b)
   const rows = d.customers.filter(p => byUser[p.id] || s.split.byCustomer[p.id]).map(p => {
     const list = byUser[p.id] || [], rated = list.filter(b => b.rating > 0)

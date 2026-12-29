@@ -104,7 +104,7 @@ export default function ActiveServiceTab({ onRefresh }) {
 
   async function openPicker() {
     setShowPicker(true); setPickerSearch('')
-    const { data, error } = await supabase.from('motorcycles').select('id, model, spz, status, branch_id, mileage, branches(name, type)').order('model')
+    const { data, error } = await supabase.from('motorcycles').select('id, model, spz, status, branch_id, mileage, branches(name, type)').neq('status', 'retired').order('model')
     setPickerErr(error); setAllMotos(data || [])
   }
 

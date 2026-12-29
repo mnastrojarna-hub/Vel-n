@@ -37,13 +37,13 @@ export async function loadPaid(range) {
   return { ok: true, data: out }
 }
 
-/** Návštěvnost webu — všude jen z téhle funkce (get_visitor_stats). → { ok, data } | { ok:false, missing, error } */
-export async function loadVisits(range, { host = null, gran = 'day' } = {}) {
+/** Návštěvnost webu — všude jen z téhle funkce (lidé = get_visitor_stats, `robots` = roboti zvlášť, get_robot_stats). → { ok, data } | { ok:false, missing, error } */
+export async function loadVisits(range, { host = null, gran = 'day', robots = false } = {}) {
   const b = dayBounds(range)
   // Pojistka: kdyby dotaz visel, neukazovat kolečko donekonečna.
   const late = new Promise(res => setTimeout(() => res({ error: { message: 'Načítání trvalo příliš dlouho.' } }), 25000))
   try {
-    const r = await Promise.race([supabase.rpc('get_visitor_stats', { p_from: b.from, p_to: b.to, p_host: host, p_granularity: gran }), late])
+    const r = await Promise.race([supabase.rpc(robots ? 'get_robot_stats' : 'get_visitor_stats', { p_from: b.from, p_to: b.to, p_host: host, p_granularity: gran }), late])
     return r.error ? { ok: false, missing: notDeployed(r.error), error: r.error } : { ok: true, data: r.data || null }
   } catch (e) { return { ok: false, error: e } }
 }
