@@ -56,3 +56,40 @@ ne číslem). Chyba načtení se nikde nesmí tvářit jako „nic tu není“ n
 - Díly, změny kampaní a nové kampaně schvaluje **jen majitel** (tlačítka ostatním zešednou s vysvětlením).
 - Technik (zapojení, diagnostika, restart hned) vidí majitel nebo zapnutý Servisní režim.
 - Zaměstnanec s právem jen „E-shop“ potřebuje i „Sklad a výbava“ (objednávky dodavatelům a dodavatelé jsou tam).
+
+## 6. Opravy při spojování
+
+- SOS → ruční potvrzení platby: když server platbu nepotvrdí, Velín to řekne (dřív incident označil jako zaplacený).
+- Hromadné zprávy: země a jazyk platí i při odeslání (dřív zprávu dostali všichni ze skupiny); víc než 1 000 příjemců.
+- Detail motorky: nájezd na půjčený den stejným výpočtem jako Analýza (dřív se počítaly i přesuny).
+- Zákazník bez historie už není „F · Rizikový“.
+- „Vše v pořádku k dnešku“ v Servisu vypadalo jako stav → „Převzít stav z papíru“.
+- Technické tlačítko LOG vidí jen majitel (ostatní s adresou `?debug=1`).
+
+## 7. Ověření (podvržený backend, ne živá databáze)
+
+- 57 obrazovek na počítači i telefonu: bez pádu, bez přetečení, při otevření se nic nemění (výjimky: vystavení
+  chybějící smlouvy a VOP u rezervace a uložení skóre, dokud ho nepočítá server — obojí jako dřív).
+- Zaměstnanec s omezenými právy: 33 průchodů, vidí jen povolené sekce.
+- Zápisy proti původnímu Velínu: SOS 49, Trasy 17, Servis 14, Předplatné 11, Zaměstnanci a AI 17, sklad a slevy asi
+  30 úkonů na spojené verzi (další, vč. Rezervací, Marketingu, Financí a Poboček, na jednotlivých částech) — liší se
+  jen tam, kde se opravovala chyba.
+- **Nezkoušeno:** živá databáze, čtení dokladu z fotky, „Objednat vše automaticky“, ruční objednávka e-shopu,
+  vrácení krypto platby, nahrání skutečných souborů, dokončení odbavení odjezdu, výměna motorky, skutečná jednotka
+  na pobočce, skutečné odeslání hromadné zprávy.
+
+## 8. Co zůstává otevřené
+
+1. E-shop: ruční „Zrušit“ nevrací kusy na sklad (automatické zrušení ano); u dřív doručených objednávek může být
+   ve skladu méně kusů než ve skutečnosti → jednou přepočítat.
+2. Výdaje obsahují nákup majetku i jeho odpisy → rozhodnout s účetní, co se má počítat.
+3. Daňové přiznání ve Financích počítá daň fyzické osoby, firma je s. r. o. → jen upozornění.
+4. Hodnocení zákazníka: kdo má jednu bezproblémovou půjčku, vychází kolem 16 bodů = „F Rizikový“ (vzorec).
+5. Hromadné zprávy: naplánované kampaně a automatická pravidla server nespouští; ruční hromadné odeslání nehlídá
+   souhlas s marketingem (jen upozorní).
+6. Rezervace založená ve Velínu bez platby: appka ji po 30 minutách ukáže jako zrušenou (počítá si to sama) —
+   oprava patří do appky.
+7. Chybí nákupní km u KTM 1290 Super Adventure, CF MOTO 800 MT a KTM SX 50.
+8. Nastavení agentů AI Copilota a nouzové zastavení platí jen v prohlížeči toho, kdo je změnil.
+9. „Deaktivovat pobočku“ neskryje její motorky na webu.
+10. Prodloužení běžícího servisu neupozorní na blížící se rezervace.

@@ -2,7 +2,7 @@ import { Component, useState } from 'react'
 import { useTouchHint, HintRow } from './BranchRpiTouchHint'
 
 // ─── Sdílené UI prvky pro bloky Raspberry řídicí jednotky (Samoobsluha) ─────
-// Stejný vizuální jazyk jako BranchSelfService.jsx (inline styly + Tailwind utility).
+// Stejný vizuální jazyk jako pobocky/PartTechnik.jsx (inline styly + Tailwind utility).
 
 // ── Typ zařízení (kiosk_devices.platform) ───────────────────────────────────
 // Řídicí jednotka hlásí 'rpi' až prvním heartbeatem; hned po založení ve Velíně je platform NULL.

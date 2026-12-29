@@ -144,7 +144,7 @@ export async function loadFleetData() {
   }
 }
 
-// Jeden příkaz jedné jednotce (stejně jako BranchSelfService.sendCommand — branch_id + created_by). Vrací true/false.
+// Jeden příkaz jedné jednotce (stejně jako pobocky/useUnitCommands.sendCommand — branch_id + created_by). Vrací true/false.
 export async function sendDeviceCommand(dev, command, params = {}) {
   const { data: { user } } = await supabase.auth.getUser()
   const { error } = await supabase.from('kiosk_commands').insert({
