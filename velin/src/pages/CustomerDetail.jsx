@@ -71,16 +71,21 @@ export default function CustomerDetail() {
     setLoading(false)
   }
 
+  const savingRef = useRef(false)   // dvojí kliknutí neuloží dvakrát
   async function handleSave() {
-    if (saving) return
-    setSaving(true)
+    if (savingRef.current) return
+    savingRef.current = true; setSaving(true)
+    try { await saveChanges() } catch (e) { setError(staffErr(e)) } finally { savingRef.current = false; setSaving(false) }
+  }
+
+  async function saveChanges() {
     setError(null)
     const updateData = profileChanges(customer, original)
-    if (Object.keys(updateData).length === 0) { setSaving(false); return }
+    if (Object.keys(updateData).length === 0) return
     if (updateData.reliability_score) {
       // skóre a hodnocení mohla mezitím uložit záložka Skóre — z profilu se mění jen poznámka
       const { data: fresh, error: fErr } = await supabase.from('profiles').select('reliability_score').eq('id', id).single()
-      if (fErr) { setError(staffErr(fErr)); setSaving(false); return }
+      if (fErr) { setError(staffErr(fErr)); return }
       updateData.reliability_score = { ...(fresh?.reliability_score || {}), notes: updateData.reliability_score.notes }
     }
     const result = await debugAction('customer.save', 'CustomerDetail', () =>
@@ -91,7 +96,6 @@ export default function CustomerDetail() {
       applySaved(updateData)
       await logAudit('customer_updated', { customer_id: id, fields: Object.keys(updateData) })
     }
-    setSaving(false)
   }
 
   // Změna profilu uložená mimo „Uložit změny“ (blokace, odebrání dokladu) — do stavu i do originálu
