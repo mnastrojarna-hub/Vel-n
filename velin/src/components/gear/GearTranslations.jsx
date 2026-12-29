@@ -35,7 +35,7 @@ export default function GearTranslations({ value, onChange, showDesc }) {
       {open && (
         <div style={{ padding: '0 12px 12px' }}>
           <p className="text-xs mb-2" style={{ color: '#6b7a72' }}>
-            Co necháš prázdné, web v daném jazyce ukáže česky. Po změně českého názvu zkontroluj i překlady.
+            Co necháte prázdné, web v daném jazyce ukáže česky. Po změně českého názvu zkontrolujte i překlady.
           </p>
           <div className="space-y-2">
             {LANGS.map(lang => (

@@ -2,7 +2,9 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import { purgeWebCache } from '../../lib/webCache'
+import { staffErr } from '../../lib/staffError'
 import Button from '../ui/Button'
+import { LoadError } from '../ui/States'
 import { SETTINGS_KEY, DEFAULT_SETTINGS, INPUT, audit } from './gearShared'
 import GearSettingToggle from './GearSettingToggle'
 import { STOCK_TOGGLE, SELF_SERVICE_TOGGLE, APP_VISIBLE_TOGGLE } from './gearToggleConfigs'
@@ -11,7 +13,7 @@ import { STOCK_TOGGLE, SELF_SERVICE_TOGGLE, APP_VISIBLE_TOGGLE } from './gearTog
 // s aktuální hodnotou v DB (jiné klíče zůstanou). Server meze stejně ořízne
 // (max_days 1–366, max_ahead_days 1–800 — create_web_gear_booking).
 // Pod formulářem přepínače „Kontrolovat sklad“ (gear_stock_check.gear_rental, stejný jako
-// v Logistice) a „Zobrazit v aplikaci“ (gear_rental.app_visible) — ukládají se samostatně.
+// ve Skladu a výbavě) a „Zobrazit v aplikaci“ (gear_rental.app_visible) — ukládají se samostatně.
 
 async function readSettings() {
   const { data, error } = await supabase.from('app_settings').select('value').eq('key', SETTINGS_KEY).maybeSingle()
@@ -24,24 +26,22 @@ export default function GearSettingsCard() {
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState(null)
   const [err, setErr] = useState(null)
+  const [loadErr, setLoadErr] = useState(null)
 
   useEffect(() => { load() }, [])
 
   async function load() {
-    setErr(null)
+    setLoadErr(null)
     try {
       const v = { ...DEFAULT_SETTINGS, ...(await readSettings() || {}) }
       setForm({ enabled: v.enabled !== false, max_days: String(v.max_days), max_ahead_days: String(v.max_ahead_days) })
-    } catch (e) {
-      setErr(`Načtení nastavení selhalo: ${e.message}`)
-      setForm({ enabled: true, max_days: String(DEFAULT_SETTINGS.max_days), max_ahead_days: String(DEFAULT_SETTINGS.max_ahead_days) })
-    }
+    } catch (e) { setLoadErr(e) } // bez načteného nastavení se formulář neukáže — výchozí hodnoty by šlo omylem uložit
   }
 
   async function save(next = form) {
     const maxDays = parseInt(next.max_days, 10)
     const ahead = parseInt(next.max_ahead_days, 10)
-    if (!(maxDays >= 1 && maxDays <= 366)) { setErr('Max. délka výpůjčky musí být 1–366 dní.'); return }
+    if (!(maxDays >= 1 && maxDays <= 366)) { setErr('Nejdelší výpůjčka musí být 1–366 dní.'); return }
     if (!(ahead >= 1 && ahead <= 800)) { setErr('Rezervace dopředu musí být 1–800 dní.'); return }
     setErr(null); setMsg(null); setSaving(true)
     try {
@@ -56,12 +56,13 @@ export default function GearSettingsCard() {
       setMsg('Uloženo')
       setTimeout(() => setMsg(null), 2500)
     } catch (e) {
-      setErr(`Uložení selhalo: ${e.message}`)
+      setErr(staffErr(e, 'Nastavení se nepodařilo uložit.'))
     } finally {
       setSaving(false)
     }
   }
 
+  if (loadErr) return <LoadError error={loadErr} what="nastavení výpůjček výbavy" onRetry={load} />
   if (!form) return null
   const on = form.enabled
 
@@ -78,7 +79,7 @@ export default function GearSettingsCard() {
           </button>
         </div>
         <label className="block">
-          <div className="text-sm font-bold mb-1" style={{ color: '#1a2e22' }}>Max. délka (dní)</div>
+          <div className="text-sm font-bold mb-1" style={{ color: '#1a2e22' }}>Nejdelší výpůjčka (dní)</div>
           <input type="number" min="1" max="366" value={form.max_days} onChange={e => setForm(f => ({ ...f, max_days: e.target.value }))}
             style={{ ...INPUT, width: 110 }} className="max-lg:min-h-[40px]" />
         </label>

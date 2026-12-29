@@ -1,4 +1,4 @@
-// Logistika zboží — části jen pro mobil + tablet (≤ 1023 px). Desktop je nepoužívá.
+// Sklad a výbava — části jen pro mobil + tablet (≤ 1023 px). Desktop je nepoužívá.
 
 const FIELD = { width: '100%', minWidth: 0, minHeight: 40, padding: '6px 10px', background: '#fff', border: '1px solid #d4e8e0', color: '#0f1a14' }
 const LABEL = { fontSize: 11, color: '#4a6357', marginBottom: 3 }
@@ -31,9 +31,9 @@ export function StockReceiveLineMobile({ line, cats, def, types, sizes, sku, onC
         </F>
         {def.sized ? (
           <>
-            <F label="Typ">
+            <F label="Druh">
               <select value={line.type} onChange={e => onChange({ type: e.target.value, size: '' })} className="rounded-btn text-sm outline-none" style={FIELD}>
-                <option value="">typ</option>{types.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+                <option value="">druh</option>{types.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
               </select>
             </F>
             <F label="Velikost">
@@ -50,7 +50,7 @@ export function StockReceiveLineMobile({ line, cats, def, types, sizes, sku, onC
         <F label="Počet">
           <input type="number" min={1} value={line.qty} onChange={e => onChange({ qty: e.target.value })} className="rounded-btn text-sm outline-none" style={FIELD} />
         </F>
-        <F label="Cena/ks (CZK)">
+        <F label="Cena/ks (Kč)">
           <input type="number" min={0} value={line.unit_price} onChange={e => onChange({ unit_price: e.target.value })} className="rounded-btn text-sm outline-none" style={FIELD} />
         </F>
         <F label="Barva">
@@ -66,18 +66,18 @@ export function StockReceiveLineMobile({ line, cats, def, types, sizes, sku, onC
   )
 }
 
-// Dostupnost: na dotyku nejde zobrazit tooltip buňky (skladem / vybookováno) → klepnutí
+// Dostupnost: na dotyku nejde zobrazit tooltip buňky (na pobočce / rezervováno) → klepnutí
 // na buňku vypíše její detail pod tabulkou.
 export function StockCalendarPickInfo({ pick, onClose }) {
   if (!pick) {
-    return <div className="text-xs mb-4" style={{ color: '#1a2e22', opacity: 0.6, marginTop: -12 }}>Klepni na buňku pro detail (skladem · vybookováno).</div>
+    return <div className="text-xs mb-4" style={{ color: '#1a2e22', opacity: 0.6, marginTop: -12 }}>Klepněte na buňku pro detail (na pobočce · rezervováno).</div>
   }
   const { title, stock, booked, free, deficit } = pick
   return (
     <div className="flex items-start rounded-btn mb-4" style={{ marginTop: -12, gap: 8, padding: '8px 8px 8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0', borderRadius: 12 }}>
       <div className="text-sm" style={{ flex: 1, minWidth: 0, color: '#1a2e22' }}>
         <b>{title}</b><br />
-        Skladem <b>{stock}</b> · Vybookováno <b>{booked}</b> · volné <b>{free}</b>
+        Na pobočce <b>{stock}</b> · rezervováno <b>{booked}</b> · volné <b>{free}</b>
         {deficit > 0 && <> · chybí <b style={{ color: '#dc2626' }}>{deficit}</b></>}
       </div>
       <button type="button" onClick={onClose} aria-label="Zavřít" className="cursor-pointer shrink-0 font-bold"
