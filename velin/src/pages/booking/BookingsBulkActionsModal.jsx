@@ -3,6 +3,11 @@ import { supabase } from '../../lib/supabase'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { isGearBooking, bookingItemLabel } from '../../lib/bookingKind'
+import { ask } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
+import { localIso } from '../../lib/localDate'
+import { displayBookingStatus } from './bookingDisplayStatus'
+import { STATUS_LABELS, paymentStatusInfo } from './bookingConstants'
 
 export default function BookingsBulkActionsModal({ open, onClose, selectedBookings, onUpdated }) {
   const [busy, setBusy] = useState(false)
@@ -33,12 +38,13 @@ export default function BookingsBulkActionsModal({ open, onClose, selectedBookin
   }
 
   async function run(label, fn) {
+    if (busy) return
     setBusy(true); setError(null); setSuccess(null)
     try {
       await fn()
       setSuccess(`${label} (${count} rezervací)`)
       onUpdated?.()
-    } catch (e) { setError(e.message) } finally { setBusy(false) }
+    } catch (e) { setError(staffErr(e)) } finally { setBusy(false) }
   }
 
   async function handleStatusChange(newStatus) {
@@ -70,9 +76,9 @@ export default function BookingsBulkActionsModal({ open, onClose, selectedBookin
 
   async function handleShiftDates() {
     const n = parseInt(shiftDays)
-    if (isNaN(n) || n === 0) { setError('Zadej počet dní (kladný = posun vpřed, záporný = vzad)'); return }
+    if (isNaN(n) || n === 0) { setError('Zadejte počet dní (kladný = posun vpřed, záporný = vzad)'); return }
     await run(`Termíny posunuty o ${n} dní`, async () => {
-      // Need to fetch current dates and update each row
+      const failed = []   // selhání jednoho řádku se dřív tiše přešlo a hlásilo se „posunuto“
       for (const b of selectedBookings) {
         if (!b.start_date || !b.end_date) continue
         // Posun počítat v UTC (stejně jako následné toISOString) — místní setDate přes změnu
@@ -101,14 +107,16 @@ export default function BookingsBulkActionsModal({ open, onClose, selectedBookin
             }
           } catch { /* posun proběhne i bez přepočtu */ }
         }
-        await supabase.from('bookings').update(upd).eq('id', b.id)
+        const { error: err } = await supabase.from('bookings').update(upd).eq('id', b.id)
+        if (err) failed.push(`#${String(b.id).slice(-8).toUpperCase()}: ${staffErr(err)}`)
       }
       await logAudit('booking_bulk_dates_shifted', { count, days: n, ids })
+      if (failed.length) { onUpdated?.(); throw new Error(`NEPOSUNUTO ${failed.length} z ${count}: ${failed.join(', ')}`) }
     })
   }
 
   async function handleDelete() {
-    if (!window.confirm(`TRVALE smazat ${count} rezervací? Tato akce je nevratná.`)) return
+    if (busy || !(await ask(`TRVALE smazat ${count} rezervací? Tato akce je nevratná.`, { danger: true, title: 'Smazat rezervace', confirmLabel: 'Trvale smazat' }))) return
     // Živou rezervaci DB nesmaže (trg_guard_booking_delete, 2026-10-05 — zákazník má kódy; nejdřív Storno) a jeden
     // DELETE by spadl celý → živé vyřadit předem a vypsat, zbytek smazat. Testovací rezervace (is_test) / testovací
     // účet guard pouští → zůstávají smazatelné i ve stavu reserved/active.
@@ -135,18 +143,18 @@ export default function BookingsBulkActionsModal({ open, onClose, selectedBookin
       b.profiles?.phone || '',
       isGearBooking(b) ? bookingItemLabel(b) : (b.motorcycles?.model || ''),
       b.motorcycles?.spz || '',
-      b.start_date?.slice(0, 10) || '',
-      b.end_date?.slice(0, 10) || '',
+      b.start_date ? localIso(new Date(b.start_date)) : '',
+      b.end_date ? localIso(new Date(b.end_date)) : '',
       b.total_price || 0,
-      b.status || '',
-      b.payment_status || '',
+      STATUS_LABELS[displayBookingStatus(b)] || b.status || '',   // stejná slova jako štítky v seznamu
+      paymentStatusInfo(b).label,
       b.created_at?.slice(0, 19).replace('T', ' ') || '',
     ])
     const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-    a.href = url; a.download = `rezervace-${new Date().toISOString().slice(0, 10)}.csv`
+    a.href = url; a.download = `rezervace-${localIso()}.csv`
     a.click(); URL.revokeObjectURL(url)
     setSuccess(`Exportováno ${count} rezervací do CSV`)
     logAudit('booking_bulk_exported', { count, format: 'csv' })
@@ -181,8 +189,8 @@ export default function BookingsBulkActionsModal({ open, onClose, selectedBookin
       {mode === 'status' && (
         <Section title="Změnit stav" onBack={() => setMode(null)} back>
           <div className="grid grid-cols-2 gap-2 mb-3">
-            <StatusBtn label="✓ Potvrdit (reserved)" color="#2563eb" onClick={() => handleStatusChange('reserved')} disabled={busy} />
-            <StatusBtn label="▶ Aktivovat (running)" color="#16a34a" onClick={() => handleStatusChange('active')} disabled={busy} />
+            <StatusBtn label="✓ Potvrdit" color="#2563eb" onClick={() => handleStatusChange('reserved')} disabled={busy} />
+            <StatusBtn label="▶ Aktivovat" color="#16a34a" onClick={() => handleStatusChange('active')} disabled={busy} />
             <StatusBtn label="✓ Dokončit" color="#1a8a18" onClick={() => handleStatusChange('completed')} disabled={busy} />
             <StatusBtn label="✗ Zrušit" color="#dc2626" onClick={() => handleStatusChange('cancelled')} disabled={busy} />
           </div>
@@ -209,7 +217,7 @@ export default function BookingsBulkActionsModal({ open, onClose, selectedBookin
             placeholder="Např. 7 (vpřed) nebo -3 (vzad)"
             className="w-full rounded-btn text-sm outline-none"
             style={{ padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }} />
-          <div className="text-xs mt-2" style={{ color: '#6b7280' }}>Posune start_date i end_date o zadaný počet dní u všech vybraných rezervací.</div>
+          <div className="text-xs mt-2" style={{ color: '#6b7280' }}>Posune začátek i konec o zadaný počet dní u všech vybraných rezervací.</div>
           <div className="flex justify-end gap-2 mt-4">
             <Button onClick={() => setMode(null)}>Zpět</Button>
             <Button green onClick={handleShiftDates} disabled={busy || !shiftDays}>{busy ? 'Pracuji…' : `Posunout (${count})`}</Button>
@@ -230,7 +238,7 @@ export default function BookingsBulkActionsModal({ open, onClose, selectedBookin
       {mode === 'delete' && (
         <Section title="Trvale smazat rezervace" onBack={() => setMode(null)}>
           <div className="p-3 rounded-card mb-3" style={{ background: '#fee2e2', color: '#dc2626' }}>
-            <strong>Pozor!</strong> Tato akce je <strong>nevratná</strong>. {count} rezervací bude trvale odstraněno ze Supabase.
+            <strong>Pozor!</strong> Tato akce je <strong>nevratná</strong>. {count} rezervací bude trvale odstraněno.
           </div>
           <div className="flex justify-end gap-2 mt-4">
             <Button onClick={() => setMode(null)}>Zpět</Button>

@@ -6,16 +6,16 @@ import Button from '../../components/ui/Button'
 import SearchInput from '../../components/ui/SearchInput'
 
 export default function BookingsToolbarPhone({ views, view, setView, search, onSearch, showFilters, setShowFilters, filterCount, onNew }) {
-  const list = view === 'Seznam'
+  const list = view === 'seznam'
   return (
     <div className="mb-4 space-y-2.5">
       {/* inline mřížka — třídu .grid-cols-3 globální CSS na telefonu láme na 2 sloupce */}
       <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
         {views.map(v => (
-          <button key={v} onClick={() => setView(v)}
+          <button key={v.key} type="button" role="tab" aria-selected={view === v.key} onClick={() => setView(v.key)}
             className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer leading-tight"
-            style={{ padding: '6px 8px', minHeight: 44, background: view === v ? '#74FB71' : '#f1faf7', color: '#1a2e22', border: 'none', boxShadow: view === v ? '0 4px 16px rgba(116,251,113,.35)' : 'none' }}>
-            {v}
+            style={{ padding: '6px 8px', minHeight: 44, background: view === v.key ? '#74FB71' : '#f1faf7', color: '#1a2e22', border: 'none', boxShadow: view === v.key ? '0 4px 16px rgba(116,251,113,.35)' : 'none' }}>
+            {v.label}
           </button>
         ))}
       </div>

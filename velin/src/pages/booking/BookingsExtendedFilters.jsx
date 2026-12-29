@@ -37,7 +37,7 @@ export default function BookingsExtendedFilters({ filters, setF, branches, reset
         </div>
         <div><FLabel>Řadit dle</FLabel>
           <FSelWrap value={filters.sortBy} onChange={v => setF('sortBy', v)}
-            options={[{ value: 'start_date', label: 'Datum začátku' }, { value: 'end_date', label: 'Datum konce' }, { value: 'total_price', label: 'Částka' }, { value: 'created_at', label: 'Vytvořeno' }]} />
+            options={[{ value: 'start_date', label: 'Datum začátku' }, { value: 'end_date', label: 'Datum konce' }, { value: 'total_price', label: 'Cena' }, { value: 'created_at', label: 'Vytvořeno' }]} />
         </div>
       </div>
     </div>

@@ -4,7 +4,10 @@ import { debugAction } from '../../lib/debugLog'
 import Card from '../ui/Card'
 import Button from '../ui/Button'
 import Modal from '../ui/Modal'
-import StatusBadge, { getDisplayStatus } from '../ui/StatusBadge'
+import StatusBadge, { displayBookingStatus } from '../ui/StatusBadge'
+import { Loading, LoadError } from '../ui/States'
+import { STATUS_LABELS, paymentStatusInfo } from '../../pages/booking/bookingConstants'
+import { czk } from '../../lib/format'
 import NewBookingFromCalendar from './NewBookingFromCalendar'
 import AddServiceFromCalendar from './AddServiceFromCalendar'
 import { useIsMobile } from '../../hooks/useIsMobile'
@@ -32,6 +35,7 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
   const [maintenance, setMaintenance] = useState([])
   const [month, setMonth] = useState(new Date())
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [showAddBooking, setShowAddBooking] = useState(false)
   const [showAddService, setShowAddService] = useState(false)
   const [selectedDay, setSelectedDay] = useState(null)
@@ -43,7 +47,7 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
   useEffect(() => { loadData(); setTapInfo(null) }, [motoId, month])
 
   async function loadData() {
-    setLoading(true)
+    setLoading(true); setError(null)
     const start = new Date(month.getFullYear(), month.getMonth(), 1)
     const end = new Date(month.getFullYear(), month.getMonth() + 1, 0)
     const startStr = localIso(start)
@@ -54,7 +58,7 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
       // Kus blokují i rezervace, kde je přiřazený jako příslušenství „Vozík"
       // (bookings.trailer_moto_id) — stejná logika jako RPC get_moto_booked_dates.
       supabase.from('bookings')
-        .select('id, start_date, end_date, status, payment_status, user_id, moto_id, trailer_moto_id, profiles(full_name), total_price')
+        .select('id, start_date, end_date, status, payment_status, user_id, moto_id, trailer_moto_id, returned_at, picked_up_at, ended_by_sos, profiles(full_name), total_price')
         .or(`moto_id.eq.${motoId},trailer_moto_id.eq.${motoId}`)
         .in('status', ['pending', 'active', 'reserved', 'completed'])
         .gte('end_date', startStr).lte('start_date', endStr),
@@ -67,6 +71,7 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
         .lte('service_date', endStr)
         .or(`scheduled_date.gte.${startStr},and(scheduled_date.is.null,service_date.gte.${startStr}),status.eq.in_service`),
     ])
+    if (bRes.error || mRes.error) { setError(bRes.error || mRes.error); setLoading(false); return }
     setBookings(bRes.data || [])
     setMaintenance(mRes.data || [])
     setLoading(false)
@@ -76,7 +81,7 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
   const mon = month.getMonth()
   const daysInMonth = new Date(year, mon + 1, 0).getDate()
   const firstDayOfWeek = (new Date(year, mon, 1).getDay() + 6) % 7
-  const todayStr = new Date().toISOString().split('T')[0]
+  const todayStr = localIso()
 
   function getDayInfo(day) {
     const dateStr = `${year}-${String(mon + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
@@ -103,15 +108,15 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
     if (booking) {
       // Gear přiřazení: tento kus (vozík) je příslušenstvím cizí rezervace.
       const gear = booking.moto_id !== motoId ? ' · Vozík k rezervaci' : ''
-      // Zaplacená rezervace (vč. částečného refundu) = potvrzená → Obsazeno.
+      // „Zaplaceno“ i stav stejně jako štítky v seznamu rezervací (paymentStatusInfo, displayBookingStatus).
       // „Nepotvrzeno" je jen neuhrazený draft (pending / reserved bez platby).
-      const paid = ['paid', 'partial_refund', 'refund_pending'].includes(booking.payment_status)
+      const paid = ['paid', 'partial_refund', 'refund_pending'].includes(paymentStatusInfo(booking).key)
+      const shown = STATUS_LABELS[displayBookingStatus(booking)] || booking.status
       if ((booking.status === 'pending' || booking.status === 'reserved') && !paid)
         return { type: 'unconfirmed', bg: '#ffffff', color: '#1a2e22', border: '2px dashed #d4e8e0', label: `${booking.profiles?.full_name || '?'} · Nepotvrzeno / nezaplaceno${gear}`, booking }
       if (booking.status === 'completed' || isPast)
-        return { type: 'history', bg: '#64748b', color: '#fff', label: `${booking.profiles?.full_name || '?'} · Dokončeno${gear}`, booking }
-      const stLabel = booking.status === 'active' ? 'Aktivní' : 'Rezervováno · zaplaceno'
-      return { type: 'occupied', bg: '#15803d', color: '#fff', label: `${booking.profiles?.full_name || '?'} · ${stLabel}${gear}`, booking }
+        return { type: 'history', bg: '#64748b', color: '#fff', label: `${booking.profiles?.full_name || '?'} · ${shown}${gear}`, booking }
+      return { type: 'occupied', bg: '#15803d', color: '#fff', label: `${booking.profiles?.full_name || '?'} · ${shown}${booking.status === 'active' ? '' : ' · zaplaceno'}${gear}`, booking }
     }
 
     // Motorka je v dílně déle, než se plánovalo (nebo bez zadaného návratu) → obsazený dnešek a zítřek, stejně jako na webu
@@ -147,7 +152,8 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
     }
   }
 
-  if (loading) return <div className="py-8 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading compact />
+  if (error) return <LoadError error={error} onRetry={loadData} what="kalendář motorky" />
 
   return (
     <>
@@ -213,11 +219,11 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
               <div key={b.id} className="max-lg:flex-wrap max-lg:gap-x-2 max-lg:gap-y-1.5" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', background: '#f1faf7', borderRadius: 10, marginBottom: 4, fontSize: 12 }}>
                 <div className="max-lg:min-w-0">
                   <span style={{ fontWeight: 700 }} className="max-sm:block">{b.profiles?.full_name || 'Zákazník'}</span>
-                  <span style={{ color: '#1a2e22', marginLeft: 8 }} className="max-sm:!ml-0">{b.start_date.split('T')[0]} → {b.end_date.split('T')[0]}</span>
+                  <span style={{ color: '#1a2e22', marginLeft: 8 }} className="max-sm:!ml-0">{fmtDate(new Date(b.start_date))} → {fmtDate(new Date(b.end_date))}</span>
                 </div>
                 <div className="flex items-center gap-2 max-lg:ml-auto">
-                  <StatusBadge status={getDisplayStatus(b)} />
-                  <span style={{ fontWeight: 800, color: '#3dba3a' }}>{Number(b.total_price).toLocaleString('cs-CZ')} Kč</span>
+                  <StatusBadge status={displayBookingStatus(b)} />
+                  <span style={{ fontWeight: 800, color: '#3dba3a' }}>{czk(b.total_price)}</span>
                 </div>
               </div>
             ))}

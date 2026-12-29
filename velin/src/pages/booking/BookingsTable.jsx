@@ -2,13 +2,13 @@ import { TRow, TH, TD, Table } from '../../components/ui/Table'
 import DocsStatusPills from '../../components/DocsStatusPills'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { shortBranchName, bookingBranchId } from './BranchChips'
-import { bookingDaysInfo, DaysDelta, SourceTags, PaymentPill, StatusTags } from './bookingsListParts'
+import { bookingDaysInfo, DaysDelta, SourceTags, PaymentPill, StatusTags, PriceCell } from './bookingsListParts'
 import BookingsListMobile from './BookingsListMobile'
 import RefundDueTag from './RefundDueTag'
 import { GearItemCell } from './GearBookingParts'
-import { isGearBooking, bookingNeedsLicense } from '../../lib/bookingKind'
+import { isGearBooking } from '../../lib/bookingKind'
 
-export default function BookingsTable({ bookings, navigate, fmtDateRange, dpTotals, scanStatus = {}, appInstalls = {}, setDeleteConfirm, setCancelTarget, selected, setSelected, branches = [], onBulk = null }) {
+export default function BookingsTable({ bookings, navigate, fmtDateRange, paidTotals = {}, scanStatus = {}, appInstalls = {}, setDeleteConfirm, setCancelTarget, selected, setSelected, branches = [], onBulk = null }) {
   const isMobile = useIsMobile() // < 1024 px → karty (BookingsListMobile), desktop tabulka beze změny
   const branchName = Object.fromEntries((branches || []).map(br => [br.id, shortBranchName(br.name)]))
   // `selected` je Map<id, row> — drží celé řádky napříč stránkami, aby hromadná akce zahrnula i výběr z jiných stránek
@@ -27,7 +27,7 @@ export default function BookingsTable({ bookings, navigate, fmtDateRange, dpTota
     setSelected(next)
   }
   if (isMobile) {
-    return <BookingsListMobile bookings={bookings} navigate={navigate} fmtDateRange={fmtDateRange} dpTotals={dpTotals} scanStatus={scanStatus} appInstalls={appInstalls}
+    return <BookingsListMobile bookings={bookings} navigate={navigate} fmtDateRange={fmtDateRange} paidTotals={paidTotals} scanStatus={scanStatus} appInstalls={appInstalls}
       setDeleteConfirm={setDeleteConfirm} setCancelTarget={setCancelTarget} selected={selected} allSelected={allSelected} toggleAll={toggleAll} toggleOne={toggleOne} branchName={branchName} onBulk={onBulk} />
   }
   return (
@@ -41,7 +41,7 @@ export default function BookingsTable({ bookings, navigate, fmtDateRange, dpTota
             </TH>
           )}
           <TH>ID</TH><TH>Zákazník</TH><TH>Motorka / výbava</TH><TH>Pobočka</TH>
-          <TH>Od</TH><TH>Do</TH><TH>Dní</TH><TH>Částka</TH><TH>Platba</TH><TH>Stav</TH><TH>Doklady</TH><TH>Vytvořeno</TH><TH>Akce</TH>
+          <TH>Od</TH><TH>Do</TH><TH>Dní</TH><TH>Cena</TH><TH>Platba</TH><TH>Stav</TH><TH>Doklady</TH><TH>Vytvořeno</TH><TH>Akce</TH>
         </TRow>
       </thead>
       <tbody>
@@ -71,14 +71,12 @@ export default function BookingsTable({ bookings, navigate, fmtDateRange, dpTota
               <TD>{fmtDateRange(b.start_date)}</TD>
               <TD>{fmtDateRange(b.end_date)}</TD>
               <TD>{info.days}<DaysDelta info={info} /></TD>
-              <TD bold>{(dpTotals[b.id] || b.total_price) ? `${Number(dpTotals[b.id] || b.total_price).toLocaleString('cs-CZ')} Kč` : '—'}</TD>
+              <TD bold><PriceCell b={b} paid={paidTotals[b.id]} /></TD>
               <TD><PaymentPill b={b} /><RefundDueTag info={b._refund} /></TD>
               <TD><StatusTags b={b} /></TD>
               <TD>
-                {/* KROK 4 = čísla dokladů z profilu; SKEN = fotka/OCR. Bez ŘP u dětské
-                    motorky (N) a u výpůjčky jen výbavy. Sdílené UI s Customers.jsx (DocsStatusPills). */}
-                <DocsStatusPills profile={b.profiles} scan={scanStatus[b.user_id]}
-                  requireLicense={bookingNeedsLicense(b)} />
+                {/* výsledek podle pravidla serveru pro tuhle rezervaci (motorka + termín) — components/DocsStatusPills */}
+                {b.user_id ? <DocsStatusPills profile={b.profiles} scan={scanStatus[b.user_id]} booking={b} /> : '—'}
               </TD>
               <TD><span className="text-sm" style={{ color: '#1a2e22' }}>{b.created_at ? new Date(b.created_at).toLocaleString('cs-CZ') : '—'}</span></TD>
               <TD>
