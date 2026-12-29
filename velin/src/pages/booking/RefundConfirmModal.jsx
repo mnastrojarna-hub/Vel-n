@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import Button from '../../components/ui/Button'
+import { czk } from '../../lib/format'
 import Modal from '../../components/ui/Modal'
 import RefundAmountPicker, { refundAmountValid } from './RefundAmountPicker'
 import { useCancelTerms, CancelTermsNote } from '../subscriptions/CancelTerms'
@@ -11,7 +12,7 @@ const boxStyle = { padding: '8px 12px', background: '#f1faf7', border: '1px soli
 // vráceno) — tlačítko vedle „Obnovit". Admin zvolí výši vratky (100/50/0 % nebo
 // ručně % / Kč), potvrzením se: u Stripe platby vratka reálně provede, u
 // QR/převodu/hotovosti vystaví dobropis (peníze posílá admin převodem) a
-// zákazníkovi odejde storno email ze šablony s přiloženým dobropisem.
+// zákazníkovi odejde storno e-mail ze šablony s přiloženým dobropisem.
 // P2 (majitel 2026-11-08): částka = CELKOVÁ vratka storna (max. zaplaceno),
 // odejde jen rozdíl proti už vrácenému (BookingDetail.confirmCancelledRefund).
 // onConfirm dostane { amount }.
@@ -35,19 +36,19 @@ export default function RefundConfirmModal({ open, onClose, totalPrice, defaultA
   return (
     <Modal open title="Potvrdit vrácení platby" onClose={onClose}>
       <p className="text-sm mb-4" style={{ color: '#1a2e22' }}>
-        Zvolte výši vratky ke zrušené rezervaci. U platby kartou (Stripe) se částka vrátí na kartu automaticky; u QR / převodu / hotovosti se vystaví dobropis a částku pošlete převodem na účet zákazníka. Zákazníkovi odejde storno email s přiloženým dobropisem. Zadejte CELKOVOU částku, kterou má zákazník k tomuto stornu dostat zpět — co už se k němu vrátilo, se odečte a odejde jen rozdíl. Nikdy se nevrátí víc, než zákazník zaplatil.
+        Zvolte výši vratky ke zrušené rezervaci. U platby kartou (Stripe) se částka vrátí na kartu automaticky; u QR / převodu / hotovosti se vystaví dobropis a částku pošlete převodem na účet zákazníka. Zákazníkovi odejde storno e-mail s přiloženým dobropisem. Zadejte CELKOVOU částku, kterou má zákazník k tomuto stornu dostat zpět — co už se k němu vrátilo, se odečte a odejde jen rozdíl. Nikdy se nevrátí víc, než zákazník zaplatil.
       </p>
-      <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Výše vratky (zaplaceno {total.toLocaleString('cs-CZ')} Kč)</label>
+      <label className="block text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Výše vratky (zaplaceno {czk(total)})</label>
       <div className="rounded-btn mb-3" style={boxStyle}>
         <CancelTermsNote terms={terms} className="mb-2" onUse={(pct) => setRefund({ pct: String(pct), amount: String(Math.min(max, Math.round(total * pct / 100))) })} />
         <ChainCapNote cap={chainCap} max={max} total={total} className="mb-2" />
         <RefundAmountPicker total={total} max={max} pct={refund.pct} amount={refund.amount} onChange={setRefund} />
         {!amountValid && (
-          <p className="text-sm mt-2" style={{ color: '#dc2626' }}>Částka musí být mezi 0 a {max.toLocaleString('cs-CZ')} Kč.</p>
+          <p className="text-sm mt-2" style={{ color: '#dc2626' }}>Částka musí být mezi 0 a {czk(max)}.</p>
         )}
         {amountValid && amountNum === 0 && (
           <p className="text-sm mt-2" style={{ color: '#b45309' }}>
-            Potvrzení BEZ vratky — peníze zůstávají u nás, rezervace se označí „Zaplaceno · bez vratky" a zákazníkovi odejde storno email bez dobropisu.
+            Potvrzení BEZ vratky — peníze zůstávají u nás, rezervace se označí „Zaplaceno · bez vratky" a zákazníkovi odejde storno e-mail bez dobropisu.
           </p>
         )}
       </div>
@@ -56,7 +57,7 @@ export default function RefundConfirmModal({ open, onClose, totalPrice, defaultA
         <Button onClick={onClose}>Zpět</Button>
         <Button onClick={() => onConfirm({ amount: clamped })} disabled={saving || !amountValid}
           style={{ background: '#1a8a18', color: '#fff', boxShadow: '0 4px 16px rgba(26,138,24,.25)' }}>
-          {saving ? 'Potvrzuji…' : amountNum > 0 ? `Potvrdit vrácení ${clamped.toLocaleString('cs-CZ')} Kč (${refund.pct} %)` : 'Potvrdit storno bez vratky'}
+          {saving ? 'Potvrzuji…' : amountNum > 0 ? `Potvrdit vrácení ${czk(clamped)} (${refund.pct} %)` : 'Potvrdit storno bez vratky'}
         </Button>
       </div>
     </Modal>

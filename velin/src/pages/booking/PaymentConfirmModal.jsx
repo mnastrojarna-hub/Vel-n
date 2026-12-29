@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { generateInvoiceNumber } from '../../lib/invoiceUtils'
 import Button from '../../components/ui/Button'
+import { LoadError } from '../../components/ui/States'
+import { czk, dateText } from '../../lib/format'
 import Modal from '../../components/ui/Modal'
 import { MANUAL_PAYMENT_METHODS } from './bookingConstants'
 
@@ -28,6 +30,9 @@ export default function PaymentConfirmModal({ open, onClose, onConfirm, saving, 
   const [txRef, setTxRef] = useState('')
   const [advances, setAdvances] = useState([])
   const [advanceId, setAdvanceId] = useState('')
+  // Zálohové faktury: dokud nejsou načtené (nebo dotaz selhal), nepotvrzovat — „žádná ZF“ by vystavila druhou
+  const [adv, setAdv] = useState({ ready: false, error: null })
+  const [attempt, setAttempt] = useState(0)
   // Skutečný VS, kterým zákazník platil QR / převodem (bookings.payment_vs). Je to
   // ZDROJ PRAVDY — QR kód i ZF nesou právě tento číselný VS. Když existuje, VŽDY
   // přebije fakturní VS/číslo (i při ruční změně ZF v selectu), ať se platba spáruje.
@@ -41,7 +46,7 @@ export default function PaymentConfirmModal({ open, onClose, onConfirm, saving, 
   useEffect(() => {
     if (!open || !bookingId) return
     let active = true
-    setQrVs('')
+    setQrVs(''); setAdv({ ready: surcharge, error: null })
     // Doplatek za úpravu: žádné ZF párování, VS = VS doplatku z QR výzvy.
     if (surcharge) {
       setAdvances([]); setAdvanceId('')
@@ -70,11 +75,13 @@ export default function PaymentConfirmModal({ open, onClose, onConfirm, saving, 
       if (!active) return
       setQrVs(vsNum)
 
-      const { data } = await supabase.from('invoices')
+      const { data, error: advErr } = await supabase.from('invoices')
         .select('id, number, total, issue_date, variable_symbol')
         .eq('booking_id', bookingId).in('type', ['advance', 'proforma']).neq('status', 'cancelled')
         .order('issue_date', { ascending: false })
       if (!active) return
+      setAdv({ ready: !advErr, error: advErr || null })
+      if (advErr) return
       const list = data || []
       setAdvances(list)
       if (list.length > 0) {
@@ -94,13 +101,12 @@ export default function PaymentConfirmModal({ open, onClose, onConfirm, saving, 
       }
     })()
     return () => { active = false }
-  }, [open, bookingId, payChannel, paymentVs, surcharge, surchargeVs])
+  }, [open, bookingId, payChannel, paymentVs, surcharge, surchargeVs, attempt])
 
   if (!open) return null
 
   const inputStyle = { padding: '8px 12px', background: '#f1faf7', border: '1px solid #d4e8e0' }
   const labelCls = 'block text-sm font-extrabold uppercase tracking-wide mb-1'
-  const fmtCs = d => d ? new Date(d).toLocaleDateString('cs-CZ') : ''
   const selectedAdvance = advances.find(a => a.id === advanceId) || null
 
   function pickAdvance(id) {
@@ -126,26 +132,29 @@ export default function PaymentConfirmModal({ open, onClose, onConfirm, saving, 
       {surcharge ? (
         <p className="text-sm mb-4" style={{ color: '#1a2e22' }}>
           Potvrzuje se <strong>pouze doplatek za úpravu</strong> — původní rezervace je už zaplacená.
-          Po potvrzení zákazníkovi odejde e-mail o úpravě rezervace (booking modified) s dokladem
+          Po potvrzení zákazníkovi odejde e-mail o úpravě rezervace s dokladem
           o platbě a aktualizovanou smlouvou.
-          {total != null && <> Částka doplatku: <strong>{Number(total).toLocaleString('cs-CZ')} Kč</strong>.</>}
+          {total != null && <> Částka doplatku: <strong>{czk(total)}</strong>.</>}
         </p>
       ) : (
       <p className="text-sm mb-4" style={{ color: '#1a2e22' }}>
         Rezervace se označí jako <strong>zaplacená</strong> a přejde do stavu <strong>Nadcházející / Aktivní</strong> (dle data) —
-        proběhne stejné flow jako u platby kartou (doklady, e-mail, přístupové kódy).
-        {total != null && <> Částka: <strong>{Number(total).toLocaleString('cs-CZ')} Kč</strong>.</>}
+        proběhne totéž co u platby kartou (doklady, e-mail, přístupové kódy).
+        {total != null && <> Částka: <strong>{czk(total)}</strong>.</>}
       </p>
       )}
 
-      {surcharge ? null : advances.length > 0 ? (
+      {!surcharge && <LoadError error={adv.error} onRetry={() => setAttempt(a => a + 1)} what="zálohové faktury" />}
+      {surcharge || adv.error ? null : !adv.ready ? (
+        <p className="text-[13px] mb-3" style={{ color: '#4a5a52' }}>Načítám zálohové faktury…</p>
+      ) : advances.length > 0 ? (
         <>
           <label className={labelCls} style={{ color: '#1a2e22' }}>Spárovat se zálohovou fakturou (ZF)</label>
           <select value={advanceId} onChange={e => pickAdvance(e.target.value)}
             className="w-full rounded-btn text-sm outline-none mb-3" style={inputStyle}>
             {advances.map(a => (
               <option key={a.id} value={a.id}>
-                {a.number} · {Number(a.total || 0).toLocaleString('cs-CZ')} Kč · {fmtCs(a.issue_date)}
+                {a.number} · {czk(a.total || 0)} · {dateText(a.issue_date)}
               </option>
             ))}
           </select>
@@ -185,7 +194,7 @@ export default function PaymentConfirmModal({ open, onClose, onConfirm, saving, 
 
       <div className="flex justify-end gap-3 mt-2">
         <Button onClick={onClose} disabled={saving}>Zpět</Button>
-        <Button onClick={submit} green disabled={saving || !paidDate}>
+        <Button onClick={submit} green disabled={saving || !paidDate || !adv.ready}>
           {saving ? 'Potvrzuji…' : surcharge ? 'Potvrdit doplatek' : 'Potvrdit platbu'}
         </Button>
       </div>

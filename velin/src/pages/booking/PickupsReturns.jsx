@@ -14,6 +14,7 @@ import { isGearBooking, gearSizeSummary } from '../../lib/bookingKind'
 import { isDeliverySide } from './protocolPrefill'   // 🚚 i u webového přistavení (metoda 'store' + adresa) — P11b 6.6
 import { localIso } from '../../lib/localDate'
 import { fetchAllRows } from '../../lib/branchFleet'
+import { useTabParam } from '../../components/ui/Tabs'
 import { Loading, LoadError } from '../../components/ui/States'
 
 // Odjezdy (vyzvednutí) a návraty (vrácení) — události seřazené podle data a času,
@@ -306,7 +307,7 @@ export default function PickupsReturns({ compact = false, onExpand, branchId }) 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [selectedDay, setSelectedDay] = useState(localIso(new Date()))
-  const [subView, setSubView] = useState('list') // 'list' | 'calendar'
+  const [subView, setSubView] = useTabParam(['list', 'calendar'], { param: 'zobrazeni' })   // v adrese
   const [splitList, setSplitList] = useState(false) // seznam: společně vs. dvě tabulky
   const [checkInEvent, setCheckInEvent] = useState(null) // událost odbavovaná v CheckInModal
   const [swapEvent, setSwapEvent] = useState(null) // odjezd odbavovaný jako výměna motorky

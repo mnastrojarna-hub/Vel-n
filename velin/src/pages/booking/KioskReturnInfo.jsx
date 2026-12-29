@@ -6,6 +6,7 @@ import { boxLabel } from '../BranchRpiUi'
 import { SELF_SERVICE_BRANCH_TYPE } from '../../lib/latePickup'
 import { isMissingRelation, fmtPragueWhen, kioskReturnView, kioskClockNote } from './kioskReturnHelpers'
 import { effBranch } from '../../lib/bookingBranch'
+import { staffErr } from '../../lib/staffError'
 
 // Blok „Vrácení na kiosku“ v detailu rezervace (2026-10-06): aktuální stav vrácení na samoobslužné pobočce
 // z `booking_kiosk_returns` (1 řádek na rezervaci, zapisuje jen server). Časy kóje a šatny jsou podle hodin
@@ -29,7 +30,7 @@ export default function KioskReturnInfo({ booking, hasLockerCode = false }) {
     const load = () => supabase.from('booking_kiosk_returns').select('*').eq('booking_id', id).maybeSingle()
       .then(({ data, error }) => {
         if (!alive) return
-        if (error) { if (!isMissingRelation(error)) setErr(error.message); return }
+        if (error) { if (!isMissingRelation(error)) setErr(staffErr(error)); return }
         setErr(null); setRow(data || null)
       }, e => { if (alive) setErr(e?.message || String(e)) })
     load()

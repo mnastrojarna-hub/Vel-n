@@ -41,13 +41,13 @@ export default function SwapModal({ open, prev, next, onClose, onDone }) {
       // takže NEPOTŘEBUJEME křehký samostatný frontendový UPDATE před ní (ten mohl
       // při RLS tiše selhat / rozbít pořadí). Vše v jedné transakci RPC.
       const { data, error: e2 } = await supabase.rpc('swap_handoff_bookings', { p_prev: prev.id, p_next: next.id })
-      if (e2) throw new Error(e2.message)
+      if (e2) throw e2
       if (data && data.success === false) throw new Error(staffErr(data.error ? data : 'swap_failed'))
       // RPC vrací výsledné stavy — ověř, že se switch reálně provedl (stará→completed,
       // nová→active). Když ne, nahlas přesný stav místo tichého „hotovo".
       if (data && (data.prev_completed === false || data.next_active === false)) {
         throw new Error(
-          `switch neproběhl (stará: ${data.prev_status || '?'}, nová: ${data.next_status || '?'})`
+          `výměna neproběhla (stará: ${data.prev_status || '?'}, nová: ${data.next_status || '?'})`
         )
       }
 
@@ -56,7 +56,7 @@ export default function SwapModal({ open, prev, next, onClose, onDone }) {
       setBusy(false)
       onDone?.()
     } catch (e) {
-      setBusy(false); setPhase('intro'); setError('Výměna selhala: ' + (e.message || e))
+      setBusy(false); setPhase('intro'); setError('Výměna selhala: ' + staffErr(e))
     }
   }
 
@@ -79,7 +79,7 @@ export default function SwapModal({ open, prev, next, onClose, onDone }) {
 
         <div style={noteBox('#2563eb', '#eff6ff', '#1e3a8a')}>
           <strong>Obslužná pobočka — výměna motorky.</strong> Zákazník vrací jednu motorku a bez přerušení
-          přebírá druhou. Po podpisu předávacího protokolu nové motorky proběhne switch automaticky
+          přebírá druhou. Po podpisu předávacího protokolu nové motorky proběhne výměna automaticky
           (stará se uvolní, nová se aktivuje).
         </div>
 

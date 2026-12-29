@@ -50,10 +50,10 @@ export default function TempCodeModal({ open, onClose, booking, doors, defaultDo
       const { data, error } = await supabase.rpc('admin_issue_temp_door_code', {
         p_door_id: doorId, p_minutes: minutes, p_booking_id: booking?.id || null, p_note: note.trim() || null,
       })
-      if (error) setErr(isMissingRelation(error) ? 'Funkce ještě není v databázi nasazená (čeká na migraci).' : error.message)
+      if (error) setErr(isMissingRelation(error) ? 'Funkce ještě není v databázi nasazená (čeká na migraci).' : staffErr(error))
       else if (!data?.ok) setErr(staffErr(data, 'Kód se nepodařilo vydat — zkuste to znovu.', ISSUE_ERRORS))
       else { setIssued(data); onIssued?.() }
-    } catch (e) { setErr(e?.message || String(e)) }
+    } catch (e) { setErr(staffErr(e)) }
     setBusy(false)
   }
 
