@@ -1,5 +1,6 @@
 import { useState, useEffect, Fragment } from 'react'
 import BulkActionsBar from '../../components/ui/BulkActionsBar'
+import { fetchAllRows } from '../../lib/branchFleet'
 import { exportToCsv, bulkDelete } from '../../lib/bulkActions'
 import { supabase } from '../../lib/supabase'
 import { debugAction, debugLog, debugError } from '../../lib/debugLog'
@@ -16,6 +17,8 @@ import AddReceivedModal from './AddReceivedModal'
 import { STATUS_MAP, STATUS_OPTIONS, FLEXI_STATUS_MAP, CATEGORY_LABELS, PER_PAGE, LS_KEY, AIDetail, CheckboxFilterGroup } from './receivedInvoicesConstants'
 import { TAB_ROW } from './FinanceAStack'
 import { staffErr } from '../../lib/staffError'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Note, noteKind, runBulk, must } from '../finance/financeUi'
 
 const defaultFilters = { search: '', statuses: [], sort: 'date_desc' }
 
@@ -67,7 +70,7 @@ export default function ReceivedInvoicesTab() {
   useEffect(() => { if (scopeInfo !== undefined) load() }, [page, filters, scope, scopeInfo])
 
   async function load() {
-    setLoading(true); setError(null); setResultMsg(null)
+    setLoading(true); setError(null)
     try {
       debugLog('ReceivedInvoicesTab', 'load', { page, filters })
       let query = supabase
@@ -85,18 +88,18 @@ export default function ReceivedInvoicesTab() {
 
       // Fetch financial_events for expense/ocr/manual to match with invoices
       await loadFinancialEvents(data || [])
-    } catch (e) { debugError('ReceivedInvoicesTab', 'load', e); setError(e.message) }
+    } catch (e) { debugError('ReceivedInvoicesTab', 'load', e); setError(e) }
     setLoading(false)
   }
 
   async function loadFinancialEvents(invs) {
     if (!invs.length) { setFeMap({}); return }
     try {
-      const { data: events } = await supabase
+      const events = await fetchAllRows(() => supabase
         .from('financial_events')
         .select('id, status, flexi_id, metadata, confidence_score, linked_entity_id')
         .in('source', ['ocr', 'manual'])
-        .eq('event_type', 'expense')
+        .eq('event_type', 'expense').order('id'))
 
       const map = {}
       for (const fe of (events || [])) {
@@ -116,7 +119,9 @@ export default function ReceivedInvoicesTab() {
       }
       setFeMap(map)
     } catch (e) {
-      console.error('Failed to load financial_events:', e)
+      debugError('ReceivedInvoicesTab', 'loadFinancialEvents', e)
+      setFeMap({})
+      setResultMsg(`Nepodařilo se načíst údaje ke schválení (sloupce Kategorie a Flexi). ${staffErr(e, 'Obnovte stránku.')}`)
     }
   }
 
@@ -127,7 +132,7 @@ export default function ReceivedInvoicesTab() {
         .eq('id', inv.id)
       if (err) throw err
       load()
-    } catch (e) { setError(e.message) }
+    } catch (e) { setResultMsg(`Nepodařilo se to uložit. ${staffErr(e, 'Zkuste to znovu.')}`) }
   }
 
   // ── Push single invoice to Flexi ──
@@ -143,11 +148,11 @@ export default function ReceivedInvoicesTab() {
       if (data?.ok) {
         setResultMsg(`Faktura odeslána do Flexi (ID: ${data.flexi_id})`)
       } else {
-        setResultMsg(`Chyba Flexi: ${staffErr(data, 'neznámá chyba')}`)
+        setResultMsg(`Nepodařilo se odeslat do Flexi. ${staffErr(data, 'Zkuste to znovu.')}`)
       }
       await load()
     } catch (e) {
-      setResultMsg(`Chyba: ${e.message}`)
+      setResultMsg(`Nepodařilo se to. ${staffErr(e, 'Zkuste to znovu.')}`)
     } finally { setPushingId(null) }
   }
 
@@ -168,7 +173,7 @@ export default function ReceivedInvoicesTab() {
       } catch { fail++ }
     }
     setBulkResult({ ok, fail, total: ids.length })
-    setResultMsg(`Hromadný export: ${ok} úspěšně, ${fail} chyb z ${ids.length}`)
+    setResultMsg(fail ? `Nepodařilo se odeslat ${fail} z ${ids.length} faktur do Flexi (odesláno ${ok}).` : `Do Flexi odesláno: ${ok}.`)
     setSelected(new Set())
     setBulkPushing(false)
     await load()
@@ -179,12 +184,12 @@ export default function ReceivedInvoicesTab() {
     const fe = feMap[invoiceId]
     if (!fe) return
     try {
-      await supabase.from('financial_events').update({
+      await must(supabase.from('financial_events').update({
         status: fe.status === 'enriched' ? 'validated' : fe.status,
-      }).eq('id', fe.id)
+      }).eq('id', fe.id))
       setResultMsg('AI klasifikace přijata')
       await load()
-    } catch (e) { setError(e.message) }
+    } catch (e) { setResultMsg(`Nepodařilo se to uložit. ${staffErr(e, 'Zkuste to znovu.')}`) }
   }
 
   // ── Reject AI classification ──
@@ -193,13 +198,13 @@ export default function ReceivedInvoicesTab() {
     if (!fe) return
     try {
       const currentMeta = fe.metadata || {}
-      await supabase.from('financial_events').update({
+      await must(supabase.from('financial_events').update({
         metadata: { ...currentMeta, ai_classification: null, ai_rejected: true },
         status: 'pending',
-      }).eq('id', fe.id)
+      }).eq('id', fe.id))
       setResultMsg('AI klasifikace odmítnuta — vyžaduje ruční klasifikaci')
       await load()
-    } catch (e) { setError(e.message) }
+    } catch (e) { setResultMsg(`Nepodařilo se to uložit. ${staffErr(e, 'Zkuste to znovu.')}`) }
   }
 
   // ── Select/deselect ──
@@ -247,7 +252,7 @@ export default function ReceivedInvoicesTab() {
           <button onClick={handleReset}
             className="text-sm font-bold cursor-pointer rounded-btn"
             style={{ padding: '8px 14px', background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}>
-            Resetovat filtry
+            Zrušit filtry
           </button>
         )}
         {/* Bulk action button */}
@@ -269,13 +274,13 @@ export default function ReceivedInvoicesTab() {
       />
 
       <BulkActionsBar count={selected.size} onClear={() => setSelected(new Set())} actions={[
-        { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('received-invoices', [
-          { key: 'invoice_number', label: 'Číslo' }, { key: 'supplier_name', label: 'Dodavatel' },
-          { key: 'supplier_ico', label: 'IČO dodavatele' }, { key: 'total_amount', label: 'Celkem' },
+        { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('prijate-faktury', [
+          { key: 'number', label: 'Číslo' }, { key: 'notes', label: 'Dodavatel', format: (_, r) => feMap[r.id]?.metadata?.supplier_name || r.notes?.split('\n')[0] || '' },
+          { key: 'id', label: 'IČO dodavatele', format: (_, r) => feMap[r.id]?.metadata?.supplier_ico || '' }, { key: 'total', label: 'Celkem' },
           { key: 'tax_amount', label: 'DPH' }, { key: 'issue_date', label: 'Vystavení' },
-          { key: 'due_date', label: 'Splatnost' }, { key: 'status', label: 'Stav' },
+          { key: 'due_date', label: 'Splatnost' }, { key: 'status', label: 'Stav', format: v => (STATUS_MAP[v] || STATUS_MAP.draft).label },
         ], invoices.filter(i => selected.has(i.id))) },
-        { label: 'Smazat', icon: '🗑', danger: true, confirm: 'Trvale smazat {count} přijatých faktur?', onClick: async () => { await bulkDelete('received_invoices', [...selected], 'received_invoices_bulk_deleted'); setSelected(new Set()); load() } },
+        { label: 'Smazat', icon: '🗑', danger: true, onClick: () => runBulk({ question: `Trvale smazat ${selected.size} přijatých faktur?`, danger: true, confirmLabel: 'Smazat', run: () => bulkDelete('invoices', [...selected], 'received_invoices_bulk_deleted'), done: () => { setSelected(new Set()); load() } }) },
       ]} />
 
       {/* DIAGNOSTIKA */}
@@ -292,8 +297,8 @@ export default function ReceivedInvoicesTab() {
       </details>
       )}
 
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
-      {resultMsg && <div className="mb-4 p-3 rounded-card" style={{ background: '#dcfce7', color: '#1a8a18', fontSize: 13 }}>{resultMsg}</div>}
+      {error && <LoadError error={error} what="přijaté faktury" onRetry={load} />}
+      {resultMsg && <Note kind={noteKind(resultMsg)} onClose={() => setResultMsg(null)}>{resultMsg}</Note>}
 
       {/* Bulk progress */}
       {bulkPushing && (
@@ -303,9 +308,7 @@ export default function ReceivedInvoicesTab() {
         </div>
       )}
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {loading ? <Loading /> : error ? null : (
         <>
           <Table stack="tablet">
             <thead>

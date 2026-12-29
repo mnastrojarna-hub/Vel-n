@@ -12,6 +12,8 @@ import Modal from '../../components/ui/Modal'
 import { sanitizeHtml } from '../../lib/sanitize'
 import { ROWS_WHITE, TOUCH_BTNS, CARD_PHONE } from './FinanceBStack'
 import { staffErr } from '../../lib/staffError'
+import { Loading, LoadError } from '../../components/ui/States'
+import { tell } from '../../lib/ask'
 
 const REPORT_LABELS = {
   vat_return: 'Přiznání k DPH',
@@ -42,20 +44,20 @@ export default function ReportsTab() {
   useEffect(() => { load() }, [year])
 
   async function load() {
-    setLoading(true); setError(null)
+    setLoading(true)
     const { data, error: err } = await supabase
       .from('flexi_reports')
       .select('*')
       .eq('year', year)
       .order('report_type')
       .order('quarter', { ascending: true, nullsFirst: false })
-    if (err) setError(err.message)
+    setError(err || null)
     setReports(data || [])
     setLoading(false)
   }
 
   async function handlePullAll() {
-    setPulling(true); setError(null)
+    setPulling(true)
     try {
       const { data, error: fnErr } = await supabase.functions.invoke('flexi-sync', {
         body: { action: 'pullAll', year },
@@ -64,7 +66,7 @@ export default function ReportsTab() {
       if (data?.error) throw new Error(staffErr(data))
       await load()
     } catch (e) {
-      setError('Pull selhal: ' + e.message)
+      tell(`Z Abra Flexi se nepodařilo stáhnout. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true })
     }
     setPulling(false)
   }
@@ -75,7 +77,7 @@ export default function ReportsTab() {
       approved_by: 'admin',
       approved_at: new Date().toISOString(),
     }).eq('id', id)
-    if (err) { setError(err.message); return }
+    if (err) { tell(`Nepodařilo se to uložit. ${staffErr(err, 'Zkuste to znovu.')}`, { danger: true }); return }
     await load()
   }
 
@@ -93,7 +95,7 @@ export default function ReportsTab() {
       a.click()
       URL.revokeObjectURL(url)
     } catch (e) {
-      setError('Export selhal: ' + e.message)
+      tell(`Soubor XML se nepodařilo stáhnout. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true })
     }
   }
 
@@ -113,25 +115,21 @@ export default function ReportsTab() {
             </select>
           </div>
           <Button green onClick={handlePullAll} disabled={pulling}>
-            {pulling ? 'Stahuji...' : 'Stáhnout vše z Flexi'}
+            {pulling ? 'Stahuji…' : 'Stáhnout vše z Flexi'}
           </Button>
         </div>
       </Card>
 
-      {error && <div className="mb-3 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <LoadError error={error} what="výkazy" onRetry={load} />}
 
       {/* Reports table — telefon: řádky jako karty, obalová Card průhledná */}
       <Card className={reports.length > 0 && !loading ? CARD_PHONE : ''}>
         <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>
           Výkazy a přiznání — {year}
         </h3>
-        {loading ? (
-          <div className="flex justify-center py-8">
-            <div className="animate-spin rounded-full h-6 w-6 border-t-2" style={{ borderColor: '#74FB71' }} />
-          </div>
-        ) : reports.length === 0 ? (
+        {loading ? <Loading compact /> : error ? null : reports.length === 0 ? (
           <p className="text-sm py-4" style={{ color: '#6b7280' }}>
-            Žádné výkazy. Klikněte "Stáhnout vše z Flexi" pro import.
+            Žádné výkazy. Stáhnete je tlačítkem „Stáhnout vše z Flexi“.
           </p>
         ) : (
           <Table stack className={`${ROWS_WHITE} ${TOUCH_BTNS}`}>

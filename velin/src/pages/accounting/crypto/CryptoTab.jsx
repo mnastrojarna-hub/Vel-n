@@ -12,6 +12,7 @@ import CryptoReview from './CryptoReview'
 import CryptoRefunds from './CryptoRefunds'
 import CryptoWallets from './CryptoWallets'
 import CryptoSettings from './CryptoSettings'
+import { Loading, LoadError } from '../../../components/ui/States'
 
 const TOAST = { ok: ['#dcfce7', '#166534', '#86efac'], warn: ['#fef3c7', '#92400e', '#fcd34d'], bad: ['#fee2e2', '#b91c1c', '#fca5a5'] }
 
@@ -38,7 +39,7 @@ function useCryptoTick(enabled) {
 export default function CryptoTab() {
   const me = useAdminIdentity()
   const isSuper = me?.role === 'superadmin'
-  const [gate, setGate] = useState('loading') // loading | ready | missing | forbidden
+  const [gate, setGate] = useState('loading') // loading | ready | missing | forbidden | error
   const [overview, setOverview] = useState(null)
   // pohled jde otevřít odkazem /finance?tab=Krypto&view=refunds (lib/financeLinks.js)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -59,7 +60,7 @@ export default function CryptoTab() {
     const r = await loadOverview()
     if (!alive.current) return
     if (r.ok) { setOverview(r.overview); setGate('ready'); reportCryptoOverview(r.overview) }
-    else if (first) setGate(r.code === 'forbidden' ? 'forbidden' : 'missing')
+    else if (first) setGate(r.code === 'forbidden' ? 'forbidden' : r.missing ? 'missing' : 'error')
   }, [])
 
   useEffect(() => {
@@ -75,7 +76,8 @@ export default function CryptoTab() {
     toastTimer.current = setTimeout(() => setToast(null), 7000)
   }, [])
 
-  if (gate === 'loading') return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+  if (gate === 'loading') return <Loading />
+  if (gate === 'error') return <LoadError error="Server neodpověděl — zkuste to za chvíli znovu." what="přehled krypto plateb" onRetry={() => { setGate('loading'); refresh(true) }} />
   if (gate !== 'ready') {
     return (
       <div className="p-5 rounded-card" style={{ background: '#fff', border: '1px solid #d4e8e0', color: '#1a2e22', fontSize: 14 }} data-crypto="unavailable">

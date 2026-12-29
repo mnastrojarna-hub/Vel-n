@@ -13,6 +13,9 @@ import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import Modal from '../../components/ui/Modal'
 import { ROWS_WHITE, CARD_PHONE } from './FinanceBStack'
+import { LoadError } from '../../components/ui/States'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 export default function FlexiReportsTab() {
   const [flexiOk, setFlexiOk] = useState(null)
@@ -27,7 +30,7 @@ export default function FlexiReportsTab() {
   useEffect(() => { load() }, [])
 
   async function load() {
-    setLoading(true)
+    setLoading(true); setError(null)
     try {
       const [configured, cfg] = await Promise.all([
         isFlexiConfigured(),
@@ -46,7 +49,7 @@ export default function FlexiReportsTab() {
       const { data: logs } = await supabase.from('flexi_sync_log')
         .select('*').order('created_at', { ascending: false }).limit(20)
       setSyncLog(logs || [])
-    } catch (e) { setError(e.message) }
+    } catch (e) { setError(e) }
     finally { setLoading(false) }
   }
 
@@ -54,7 +57,7 @@ export default function FlexiReportsTab() {
     setError(null)
     const result = await testFlexiConnection()
     setFlexiInfo(result)
-    if (!result.ok) setError('Pripojeni selhalo: ' + result.error)
+    if (!result.ok) tell(`Připojení k Abra Flexi se nepodařilo. ${staffErr(result.error, '')}`, { danger: true })
   }
 
   const now = new Date()
@@ -70,16 +73,16 @@ export default function FlexiReportsTab() {
               <div className="flex items-center gap-2 mt-1">
                 <span className="inline-block w-2 h-2 rounded-full" style={{ background: flexiInfo?.ok ? '#1a8a18' : '#dc2626' }} />
                 <span className="text-sm font-bold" style={{ color: flexiInfo?.ok ? '#1a8a18' : '#dc2626' }}>
-                  {flexiInfo?.ok ? `Pripojeno (${flexiInfo.company || config?.company})` : 'Odpojeno'}
+                  {flexiInfo?.ok ? `Připojeno (${flexiInfo.company || config?.company})` : 'Odpojeno'}
                 </span>
                 {flexiInfo?.version && <span className="text-sm" style={{ color: '#6b7280' }}>v{flexiInfo.version}</span>}
               </div>
             ) : (
-              <p className="text-sm mt-1" style={{ color: '#b45309' }}>Abra Flexi není nakonfigurovano</p>
+              <p className="text-sm mt-1" style={{ color: '#b45309' }}>Abra Flexi není nastavené</p>
             )}
           </div>
           <div className="flex gap-2">
-            <Button onClick={handleTestConnection}>Test pripojeni</Button>
+            <Button onClick={handleTestConnection}>Vyzkoušet připojení</Button>
             <Button green onClick={() => setShowConfig(true)}>Nastavení</Button>
           </div>
         </div>
@@ -93,7 +96,7 @@ export default function FlexiReportsTab() {
             <p className="text-sm mt-1" style={{ color: '#6b7280' }}>
               {vatStatus === 'inactive'
                 ? 'Firma není plátce DPH — struktura připravena pro budoucí registraci'
-                : 'Firma je plátce DPH — data se tahaji z Abra Flexi'}
+                : 'Firma je plátce DPH — data se berou z Abra Flexi'}
             </p>
           </div>
           <span className="inline-block rounded-btn text-sm font-extrabold tracking-wide uppercase"
@@ -103,7 +106,7 @@ export default function FlexiReportsTab() {
         </div>
       </Card>
 
-      {error && <div className="mb-3 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <LoadError error={error} what="napojení na Abra Flexi" onRetry={load} />}
 
       {/* Sync log — telefon: řádky jako karty, obalová Card průhledná */}
       <Card className={`mb-4 ${syncLog.length > 0 ? CARD_PHONE : ''}`}>
@@ -114,7 +117,7 @@ export default function FlexiReportsTab() {
           <Table stack className={ROWS_WHITE}>
             <thead>
               <TRow header>
-                <TH>Čas</TH><TH>Směr</TH><TH>Endpoint</TH><TH>Metoda</TH><TH>Status</TH><TH>Trvání</TH>
+                <TH>Čas</TH><TH>Směr</TH><TH>Endpoint</TH><TH>Metoda</TH><TH>Stav</TH><TH>Trvání</TH>
               </TRow>
             </thead>
             <tbody>
@@ -172,7 +175,7 @@ function FlexiConfigModal({ config, onClose, onSaved }) {
       }, { onConflict: 'key' })
       if (error) throw error
       onSaved()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e, 'Uložení se nepodařilo. Zkuste to znovu.')) } finally { setSaving(false) }
   }
 
   return (
@@ -184,7 +187,7 @@ function FlexiConfigModal({ config, onClose, onSaved }) {
         <div><Label>Název firmy (company)</Label>
           <input type="text" value={form.company} onChange={e => set('company', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} />
         </div>
-        <div><Label>Uzivatelske jmeno</Label>
+        <div><Label>Uživatelské jméno</Label>
           <input type="text" value={form.username} onChange={e => set('username', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} />
         </div>
         <div><Label>API Token</Label>
@@ -194,23 +197,23 @@ function FlexiConfigModal({ config, onClose, onSaved }) {
           <input type="checkbox" checked={form.auto_sync} onChange={e => set('auto_sync', e.target.checked)} />
           <span className="text-sm font-bold" style={{ color: '#1a2e22' }}>Automaticky synchronizovat do Flexi</span>
         </div>
-        <div><Label>Prah duvery AI ({(form.confidence_threshold * 100).toFixed(0)}%)</Label>
+        <div><Label>Práh jistoty rozpoznání ({(form.confidence_threshold * 100).toFixed(0)}%)</Label>
           <input type="range" min="0.5" max="1" step="0.05" value={form.confidence_threshold} onChange={e => set('confidence_threshold', Number(e.target.value))} className="w-full" />
         </div>
         <div className="p-3 rounded-lg" style={{ background: '#fef3c7', border: '1px solid #fbbf24' }}>
           <div className="flex items-center gap-2">
             <input type="checkbox" checked={form.vat_payer} onChange={e => { set('vat_payer', e.target.checked); if (e.target.checked) set('default_vat_rate', 21) }} />
-            <span className="text-sm font-bold" style={{ color: '#78350f' }}>Platce DPH</span>
+            <span className="text-sm font-bold" style={{ color: '#78350f' }}>Plátce DPH</span>
           </div>
           <p className="text-sm mt-1" style={{ color: '#92400e' }}>
-            {form.vat_payer ? 'DPH bude aktivne pocitano' : 'DPH je neaktivni — připraveno pro budoucí registraci'}
+            {form.vat_payer ? 'DPH se bude počítat' : 'DPH je vypnuté — připraveno pro budoucí registraci'}
           </p>
         </div>
       </div>
       {err && <p className="mt-3 text-sm" style={{ color: '#dc2626' }}>{err}</p>}
       <div className="flex justify-end gap-3 mt-5">
         <Button onClick={onClose}>Zrušit</Button>
-        <Button green onClick={handleSave} disabled={saving}>{saving ? 'Ukladam...' : 'Uložit'}</Button>
+        <Button green onClick={handleSave} disabled={saving}>{saving ? 'Ukládám…' : 'Uložit'}</Button>
       </div>
     </Modal>
   )

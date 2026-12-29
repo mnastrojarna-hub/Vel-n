@@ -6,6 +6,7 @@ import Button from '../../../components/ui/Button'
 import { TAB_ROW } from '../FinanceAStack'
 import { loadWaiting } from './bankApi'
 import { fmtMoney, fmtDateTime, fmtUntil } from './bankFormat'
+import { Loading } from '../../../components/ui/States'
 
 const KIND = {
   booking: 'Rezervace (QR)', gear: 'Výpůjčka výbavy (QR)', surcharge: 'Doplatek rezervace',
@@ -35,7 +36,7 @@ export default function BankWaiting({ tick, now }) {
   useEffect(() => { load() }, [load])
   useEffect(() => { if (tick) load() }, [tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (state === 'loading') return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+  if (state === 'loading') return <Loading />
   if (state === 'missing') return <Notice>Seznam čekajících plateb bude dostupný po nasazení serverové části.</Notice>
   if (state === 'error') return <Notice>Čekající platby se nepodařilo načíst. <button onClick={() => { setState('loading'); load() }} className="font-bold underline cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice>
 

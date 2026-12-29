@@ -12,10 +12,13 @@ import QuickOrderModal from './QuickOrderModal'
 import RuleModal from './RuleModal'
 import OrderDetailModal from './OrderDetailModal'
 import { TAB2, TAB2_GRID, TOUCH_BTNS, CB_ROW } from './FinanceBStack'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Note, noteKind, runBulk, must } from '../finance/financeUi'
+import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 const STATUS_LABELS = { draft: 'Koncept', pending_approval: 'Ke schválení', approved: 'Schváleno', ordered: 'Odesláno', received: 'Přijato', cancelled: 'Zrušeno' }
-const TRIGGER_LABELS = { stock_low: 'Nizky sklad', interval: 'Pravidelny interval', manual: 'Jednorazova' }
+const TRIGGER_LABELS = { stock_low: 'Nízký stav skladu', interval: 'Pravidelný interval', manual: 'Jednorázová' }
 const TRIGGER_COLORS = { stock_low: '#dc2626', interval: '#2563eb', manual: '#b45309' }
 const TRIGGER_BGS = { stock_low: '#fee2e2', interval: '#dbeafe', manual: '#fef3c7' }
 
@@ -48,44 +51,44 @@ export default function AutoOrdersTab() {
         const { data, error: err } = await supabase.from('auto_order_rules').select('*, suppliers(name, contact_email), inventory(name, sku, stock, min_stock)').order('created_at', { ascending: false })
         if (err) throw err; setRules(data || [])
       }
-    } catch (e) { setError(e.message) } finally { setLoading(false) }
+    } catch (e) { setError(e) } finally { setLoading(false) }
   }
 
   async function sendOrderEmail(order) {
     setResultMsg(null)
     try {
-      const { data: items } = await supabase.from('purchase_order_items').select('*, inventory(name, sku)').eq('order_id', order.id)
-      const emailItems = (items || []).map(it => ({ name: it.inventory?.name || 'Neznama položka', sku: it.inventory?.sku || '', quantity: it.quantity, unit_price: it.unit_price }))
+      const items = await must(supabase.from('purchase_order_items').select('*, inventory(name, sku)').eq('order_id', order.id))
+      const emailItems = (items || []).map(it => ({ name: it.inventory?.name || 'Neznámá položka', sku: it.inventory?.sku || '', quantity: it.quantity, unit_price: it.unit_price }))
       const supplierEmail = order.suppliers?.contact_email
-      if (!supplierEmail) { setError('Dodavatel nema vyplneny email.'); return }
+      if (!supplierEmail) { setResultMsg('Nepodařilo se odeslat: dodavatel nemá vyplněný e-mail. Doplňte ho v seznamu dodavatelů.'); return }
       const result = await debugAction('order.sendEmail', 'AutoOrdersTab', () =>
         supabase.functions.invoke('send-order-email', { body: { supplier_email: supplierEmail, supplier_name: order.suppliers?.name, items: emailItems, notes: order.notes, order_id: order.id, order_number: order.order_number || `#${order.id?.slice(0, 8)}` } })
       , { order_id: order.id })
       if (result?.error) throw result.error
-      setResultMsg(`Email odeslan na ${supplierEmail}`); load()
-    } catch (e) { setError('Chyba pri odesilani: ' + e.message) }
+      setResultMsg(`E-mail odeslán na ${supplierEmail}`); load()
+    } catch (e) { setResultMsg(`Nepodařilo se odeslat objednávku. ${staffErr(e, 'Zkuste to znovu.')}`) }
   }
 
-  async function deleteRule(id) { if (!confirm('Opravdu smazat toto pravidlo?')) return; await supabase.from('auto_order_rules').delete().eq('id', id); load() }
-  async function toggleRule(rule) { await supabase.from('auto_order_rules').update({ is_active: !rule.is_active }).eq('id', rule.id); load() }
+  async function deleteRule(id) { return runBulk({ question: 'Opravdu smazat toto pravidlo?', danger: true, confirmLabel: 'Smazat', run: () => supabase.from('auto_order_rules').delete().eq('id', id), done: load }) }
+  async function toggleRule(rule) { return runBulk({ run: () => supabase.from('auto_order_rules').update({ is_active: !rule.is_active }).eq('id', rule.id), done: load }) }
 
   async function runRuleNow(rule) {
-    setResultMsg(null); setError(null)
+    setResultMsg(null)
     try {
-      const { data: inv } = await supabase.from('inventory').select('*').eq('id', rule.inventory_item_id).single()
+      const { data: inv } = await supabase.from('inventory').select('*').eq('id', rule.inventory_item_id).maybeSingle()
       const { data: sup } = await supabase.from('suppliers').select('*').eq('id', rule.supplier_id).single()
-      if (!sup?.contact_email) { setError('Dodavatel nema vyplneny email.'); return }
+      if (!sup?.contact_email) { setResultMsg('Nepodařilo se odeslat: dodavatel nemá vyplněný e-mail. Doplňte ho v seznamu dodavatelů.'); return }
       const qty = rule.order_quantity || (inv ? inv.min_stock * 2 - inv.stock : 10)
-      const orderPayload = { supplier_id: rule.supplier_id, notes: rule.notes || `Auto-objednavka: ${inv?.name || 'položka'}`, status: 'draft', total_amount: qty * (inv?.unit_price || 0) }
+      const orderPayload = { supplier_id: rule.supplier_id, notes: rule.notes || `Automatická objednávka: ${inv?.name || 'položka'}`, status: 'draft', total_amount: qty * (inv?.unit_price || 0) }
       const { data: order, error: oErr } = await supabase.from('purchase_orders').insert(orderPayload).select().single()
       if (oErr) throw oErr
       const { error: iErr } = await supabase.from('purchase_order_items').insert({ order_id: order.id, inventory_id: rule.inventory_item_id, quantity: qty, unit_price: inv?.unit_price || 0 })
       if (iErr) throw iErr
       const result = await supabase.functions.invoke('send-order-email', { body: { supplier_email: sup.contact_email, supplier_name: sup.name, items: [{ name: inv?.name || '', sku: inv?.sku || '', quantity: qty, unit_price: inv?.unit_price || 0 }], notes: orderPayload.notes, order_id: order.id } })
       if (result?.error) throw result.error
-      await supabase.from('auto_order_rules').update({ last_triggered_at: new Date().toISOString() }).eq('id', rule.id)
-      setResultMsg(`Objednavka vytvorena a email odeslan na ${sup.contact_email}`); load()
-    } catch (e) { setError('Chyba: ' + e.message) }
+      await must(supabase.from('auto_order_rules').update({ last_triggered_at: new Date().toISOString() }).eq('id', rule.id))
+      setResultMsg(`Objednávka vytvořená a e-mail odeslán na ${sup.contact_email}`); load()
+    } catch (e) { setResultMsg(`Nepodařilo se objednat. ${staffErr(e, 'Zkuste to znovu.')}`) }
   }
 
   const totalPages = Math.ceil(total / PER_PAGE)
@@ -101,35 +104,35 @@ export default function AutoOrdersTab() {
   return (
     <div>
       <div className="flex gap-2 mb-4">
-        <button onClick={() => { setTab('orders'); setPage(1) }} className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer max-lg:min-h-[40px]" style={{ padding: '6px 14px', background: tab === 'orders' ? '#1a2e22' : '#f1faf7', color: tab === 'orders' ? '#74FB71' : '#1a2e22', border: 'none', boxShadow: tab === 'orders' ? '0 2px 8px rgba(26,46,34,.25)' : 'none' }}>Objednavky</button>
-        <button onClick={() => { setTab('rules'); setPage(1) }} className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer max-lg:min-h-[40px]" style={{ padding: '6px 14px', background: tab === 'rules' ? '#1a2e22' : '#f1faf7', color: tab === 'rules' ? '#74FB71' : '#1a2e22', border: 'none', boxShadow: tab === 'rules' ? '0 2px 8px rgba(26,46,34,.25)' : 'none' }}>Automaticka pravidla</button>
+        <button onClick={() => { setTab('orders'); setPage(1) }} className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer max-lg:min-h-[40px]" style={{ padding: '6px 14px', background: tab === 'orders' ? '#1a2e22' : '#f1faf7', color: tab === 'orders' ? '#74FB71' : '#1a2e22', border: 'none', boxShadow: tab === 'orders' ? '0 2px 8px rgba(26,46,34,.25)' : 'none' }}>Objednávky</button>
+        <button onClick={() => { setTab('rules'); setPage(1) }} className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer max-lg:min-h-[40px]" style={{ padding: '6px 14px', background: tab === 'rules' ? '#1a2e22' : '#f1faf7', color: tab === 'rules' ? '#74FB71' : '#1a2e22', border: 'none', boxShadow: tab === 'rules' ? '0 2px 8px rgba(26,46,34,.25)' : 'none' }}>Automatická pravidla</button>
       </div>
 
-      {resultMsg && <div className="mb-3 p-3 rounded-card" style={{ background: '#dcfce7', color: '#1a8a18', fontSize: 13 }}>{resultMsg}</div>}
-      {error && <div className="mb-3 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {resultMsg && <Note kind={noteKind(resultMsg)} onClose={() => setResultMsg(null)}>{resultMsg}</Note>}
+      {error && <LoadError error={error} what="objednávky" onRetry={load} />}
 
       {debugMode && <div className="mb-3 p-3 rounded-card" style={{ background: '#fffbeb', border: '1px solid #fbbf24', fontSize: 13, fontFamily: 'monospace', color: '#78350f' }}><strong>DIAGNOSTIKA AutoOrders</strong><br/><div>tab: {tab} | orders: {orders.length} | rules: {rules.length}</div></div>}
 
       {tab === 'orders' && (
         <>
-          <div className="flex items-center gap-3 mb-4"><div className="ml-auto"><Button green onClick={() => setShowNewOrder(true)}>+ Nova objednavka</Button></div></div>
-          {loading ? <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div> : (
+          <div className="flex items-center gap-3 mb-4"><div className="ml-auto"><Button green onClick={() => setShowNewOrder(true)}>+ Nová objednávka</Button></div></div>
+          {loading ? <Loading /> : error ? null : (
             <>
               <BulkActionsBar count={selOrderIds.size} onClear={() => setSelOrderIds(new Set())} actions={[
-                { label: 'Označit odeslané', icon: '📤', onClick: async () => { await bulkUpdate('purchase_orders', [...selOrderIds], { status: 'ordered', sent_at: new Date().toISOString() }, 'auto_orders_bulk_sent'); setSelOrderIds(new Set()); load() } },
-                { label: 'Označit přijaté', icon: '✓', onClick: async () => { await bulkUpdate('purchase_orders', [...selOrderIds], { status: 'received' }, 'auto_orders_bulk_received'); setSelOrderIds(new Set()); load() } },
-                { label: 'Zrušit', icon: '✗', onClick: async () => { await bulkUpdate('purchase_orders', [...selOrderIds], { status: 'cancelled' }, 'auto_orders_bulk_cancelled'); setSelOrderIds(new Set()); load() }, confirm: 'Zrušit {count} objednávek?' },
-                { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('auto-orders', [
+                { label: 'Označit odeslané', icon: '📤', onClick: () => runBulk({ run: () => bulkUpdate('purchase_orders', [...selOrderIds], { status: 'ordered', sent_at: new Date().toISOString() }, 'auto_orders_bulk_sent'), done: () => { setSelOrderIds(new Set()); load() } }) },
+                { label: 'Označit přijaté', icon: '✓', onClick: () => runBulk({ run: () => bulkUpdate('purchase_orders', [...selOrderIds], { status: 'received' }, 'auto_orders_bulk_received'), done: () => { setSelOrderIds(new Set()); load() } }) },
+                { label: 'Zrušit', icon: '✗', onClick: () => runBulk({ question: `Zrušit ${selOrderIds.size} objednávek?`, run: () => bulkUpdate('purchase_orders', [...selOrderIds], { status: 'cancelled' }, 'auto_orders_bulk_cancelled'), done: () => { setSelOrderIds(new Set()); load() } }) },
+                { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('objednavky', [
                   { key: 'order_number', label: 'Číslo' },
                   { key: 'suppliers', label: 'Dodavatel', format: (_, r) => r.suppliers?.name || '' },
-                  { key: 'created_at', label: 'Datum' }, { key: 'total_amount', label: 'Celkem' }, { key: 'status', label: 'Stav' },
+                  { key: 'created_at', label: 'Datum' }, { key: 'total_amount', label: 'Celkem' }, { key: 'status', label: 'Stav', format: v => STATUS_LABELS[v] || v },
                 ], orders.filter(o => selOrderIds.has(o.id))) },
-                { label: 'Smazat', icon: '🗑', danger: true, confirm: 'Trvale smazat {count} objednávek?', onClick: async () => { await bulkDelete('purchase_orders', [...selOrderIds], 'auto_orders_bulk_deleted'); setSelOrderIds(new Set()); load() } },
+                { label: 'Smazat', icon: '🗑', danger: true, onClick: () => runBulk({ question: `Trvale smazat ${selOrderIds.size} objednávek?`, danger: true, confirmLabel: 'Smazat', run: () => bulkDelete('purchase_orders', [...selOrderIds], 'auto_orders_bulk_deleted'), done: () => { setSelOrderIds(new Set()); load() } }) },
               ]} />
               <Table stack="tablet" className={`${TAB2_GRID} ${CB_ROW} ${TOUCH_BTNS}`}>
                 <thead><TRow header>
                   <TH><SelectAllCheckbox items={orders} selectedIds={selOrderIds} setSelectedIds={setSelOrderIds} /></TH>
-                  <TH>Číslo</TH><TH>Dodavatel</TH><TH>Email</TH><TH>Datum</TH><TH>Celkem</TH><TH>Stav</TH><TH>Akce</TH>
+                  <TH>Číslo</TH><TH>Dodavatel</TH><TH>E-mail</TH><TH>Datum</TH><TH>Celkem</TH><TH>Stav</TH><TH>Akce</TH>
                 </TRow></thead>
                 <tbody>
                   {orders.map(o => (
@@ -147,7 +150,7 @@ export default function AutoOrdersTab() {
                       <TD label="" className="mg-stack-full">{(o.status === 'draft' || o.status === 'ordered') && <button onClick={() => sendOrderEmail(o)} className="rounded-btn text-sm font-bold cursor-pointer" style={{ padding: '4px 10px', background: '#dbeafe', color: '#2563eb', border: 'none' }}>{o.status === 'draft' ? 'Odeslat email' : 'Preposlat'}</button>}</TD>
                     </tr>
                   ))}
-                  {orders.length === 0 && <TRow><TD colSpan={8} label="" className="mg-stack-full">Žádné objednavky</TD></TRow>}
+                  {orders.length === 0 && <TRow><TD colSpan={8} label="" className="mg-stack-full">Žádné objednávky</TD></TRow>}
                 </tbody>
               </Table>
               <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
@@ -159,15 +162,15 @@ export default function AutoOrdersTab() {
       {tab === 'rules' && (
         <>
           <div className="flex items-center gap-3 mb-4 max-lg:flex-wrap">
-            <p className="text-sm" style={{ color: '#6b7280' }}>Pravidla automaticky vytvareji objednavky a posilaji emaily dodavatelum.</p>
-            <div className="ml-auto"><Button green onClick={() => setShowNewRule(true)}>+ Nove pravidlo</Button></div>
+            <p className="text-sm" style={{ color: '#6b7280' }}>Pravidla automaticky vytvářejí objednávky a posílají e-maily dodavatelům.</p>
+            <div className="ml-auto"><Button green onClick={() => setShowNewRule(true)}>+ Nové pravidlo</Button></div>
           </div>
-          {loading ? <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div> : (
+          {loading ? <Loading /> : error ? null : (
             <>
             <BulkActionsBar count={selRuleIds.size} onClear={() => setSelRuleIds(new Set())} actions={[
-              { label: 'Aktivovat', icon: '✓', onClick: async () => { await bulkUpdate('auto_order_rules', [...selRuleIds], { is_active: true }, 'auto_rules_bulk_activated'); setSelRuleIds(new Set()); load() } },
-              { label: 'Deaktivovat', icon: '⏸', onClick: async () => { await bulkUpdate('auto_order_rules', [...selRuleIds], { is_active: false }, 'auto_rules_bulk_deactivated'); setSelRuleIds(new Set()); load() } },
-              { label: 'Smazat', icon: '🗑', danger: true, confirm: 'Trvale smazat {count} pravidel?', onClick: async () => { await bulkDelete('auto_order_rules', [...selRuleIds], 'auto_rules_bulk_deleted'); setSelRuleIds(new Set()); load() } },
+              { label: 'Aktivovat', icon: '✓', onClick: () => runBulk({ run: () => bulkUpdate('auto_order_rules', [...selRuleIds], { is_active: true }, 'auto_rules_bulk_activated'), done: () => { setSelRuleIds(new Set()); load() } }) },
+              { label: 'Deaktivovat', icon: '⏸', onClick: () => runBulk({ run: () => bulkUpdate('auto_order_rules', [...selRuleIds], { is_active: false }, 'auto_rules_bulk_deactivated'), done: () => { setSelRuleIds(new Set()); load() } }) },
+              { label: 'Smazat', icon: '🗑', danger: true, onClick: () => runBulk({ question: `Trvale smazat ${selRuleIds.size} pravidel?`, danger: true, confirmLabel: 'Smazat', run: () => bulkDelete('auto_order_rules', [...selRuleIds], 'auto_rules_bulk_deleted'), done: () => { setSelRuleIds(new Set()); load() } }) },
             ]} />
             <Table stack="tablet" className={`${TAB2} ${CB_ROW} ${TOUCH_BTNS}`}>
               <thead><TRow header>
@@ -191,7 +194,7 @@ export default function AutoOrdersTab() {
                     </div></TD>
                   </TRow>
                 ))}
-                {rules.length === 0 && <TRow><TD colSpan={8} label="" className="mg-stack-full">Žádná pravidla — pridejte prvni automatickou objednavku</TD></TRow>}
+                {rules.length === 0 && <TRow><TD colSpan={8} label="" className="mg-stack-full">Žádná pravidla — přidejte první automatickou objednávku</TD></TRow>}
               </tbody>
             </Table>
             </>

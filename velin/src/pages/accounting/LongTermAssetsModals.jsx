@@ -4,6 +4,9 @@ import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import Button from '../../components/ui/Button'
 import Modal from '../../components/ui/Modal'
 import { ROWS_WHITE } from './FinanceBStack'
+import { must } from '../finance/financeUi'
+import { staffErr } from '../../lib/staffError'
+import { LoadError } from '../../components/ui/States'
 
 const CATEGORIES = [
   { value: 'vehicles', label: 'Dopravni prostredky' }, { value: 'machinery', label: 'Stroje a pristroje' },
@@ -40,15 +43,15 @@ export function AddAssetModal({ onClose, onSaved }) {
       const price = Number(form.purchase_price) || 0
       const { error } = await supabase.from('acc_long_term_assets').insert({ name: form.name, category: form.category, purchase_price: price, current_value: price, total_depreciated: 0, acquired_date: form.acquired_date, depreciation_group: Number(form.depreciation_group), depreciation_method: form.depreciation_method, description: form.description || null, invoice_number: form.invoice_number || null, supplier: form.supplier || null, status: 'active' })
       if (error) throw error
-      await supabase.from('accounting_entries').insert({ type: 'expense', amount: price, description: `Pořízení DM: ${form.name}`, category: 'dlouhodoby_majetek', date: form.acquired_date })
+      await must(supabase.from('accounting_entries').insert({ type: 'expense', amount: price, description: `Pořízení DM: ${form.name}`, category: 'dlouhodoby_majetek', date: form.acquired_date }))
       onSaved()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e, 'Uložení se nepodařilo. Zkuste to znovu.')) } finally { setSaving(false) }
   }
 
   const selectedGroup = DEPRECIATION_GROUPS.find(g => g.value === Number(form.depreciation_group))
 
   return (
-    <Modal open title="Novy dlouhodobý majetek" onClose={onClose}>
+    <Modal open title="Nový dlouhodobý majetek" onClose={onClose}>
       <div className="space-y-3">
         <div><Label>Název</Label><input type="text" value={form.name} onChange={e => set('name', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle} /></div>
         <div><Label>Kategorie</Label><select value={form.category} onChange={e => set('category', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={inputStyle}>{CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
@@ -62,17 +65,18 @@ export function AddAssetModal({ onClose, onSaved }) {
         <div><Label>Popis</Label><textarea value={form.description} onChange={e => set('description', e.target.value)} className="w-full rounded-btn text-sm outline-none" style={{ ...inputStyle, minHeight: 60 }} /></div>
       </div>
       {err && <p className="mt-3 text-sm" style={{ color: '#dc2626' }}>{err}</p>}
-      <div className="flex justify-end gap-3 mt-5"><Button onClick={onClose}>Zrušit</Button><Button green onClick={handleSave} disabled={saving || !form.name || !form.purchase_price}>{saving ? 'Ukladam...' : 'Uložit'}</Button></div>
+      <div className="flex justify-end gap-3 mt-5"><Button onClick={onClose}>Zrušit</Button><Button green onClick={handleSave} disabled={saving || !form.name || !form.purchase_price}>{saving ? 'Ukládám…' : 'Uložit'}</Button></div>
     </Modal>
   )
 }
 
 export function AssetDetailModal({ asset, onClose }) {
+  const [err, setErr] = useState(null)
   const [depEntries, setDepEntries] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    supabase.from('acc_depreciation_entries').select('*').eq('asset_id', asset.id).order('year', { ascending: true }).then(({ data }) => { setDepEntries(data || []); setLoading(false) })
+    supabase.from('acc_depreciation_entries').select('*').eq('asset_id', asset.id).order('year', { ascending: true }).then(({ data, error }) => { if (error) setErr(error); setDepEntries(data || []); setLoading(false) })
   }, [asset.id])
 
   const group = DEPRECIATION_GROUPS.find(g => g.value === asset.depreciation_group)
@@ -96,12 +100,12 @@ export function AssetDetailModal({ asset, onClose }) {
         <div className="text-sm mt-1" style={{ color: '#6b7280' }}>{pct}% odepsáno</div>
       </div>
       <div className="text-sm font-extrabold uppercase tracking-wide mb-2" style={{ color: '#1a2e22' }}>Historie odpisů</div>
-      {loading ? <div className="py-4 text-center text-sm" style={{ color: '#6b7280' }}>Nacitam...</div> : depEntries.length === 0 ? <div className="py-2 text-sm" style={{ color: '#6b7280' }}>Žádné odpisy</div> : (
-        <Table stack className={ROWS_WHITE}><thead><TRow header><TH>Rok</TH><TH>Číslo</TH><TH>Roční odpis</TH><TH>Kumulativne</TH><TH>Zbyva</TH></TRow></thead>
+      {loading ? <div className="py-4 text-center text-sm" style={{ color: '#6b7280' }}>Načítám…</div> : err ? <LoadError error={err} what="odpisy" /> : depEntries.length === 0 ? <div className="py-2 text-sm" style={{ color: '#6b7280' }}>Žádné odpisy</div> : (
+        <Table stack className={ROWS_WHITE}><thead><TRow header><TH>Rok</TH><TH>Číslo</TH><TH>Roční odpis</TH><TH>Kumulativně</TH><TH>Zbývá</TH></TRow></thead>
           <tbody>{depEntries.map(d => <TRow key={d.id}><TD>{d.year}</TD><TD>{d.year_number}.</TD><TD bold color="#dc2626">{fmt(d.annual_amount)}</TD><TD>{fmt(d.cumulative_amount)}</TD><TD color="#1a8a18">{fmt(d.remaining_value)}</TD></TRow>)}</tbody>
         </Table>
       )}
-      <div className="flex justify-end mt-5"><Button onClick={onClose}>Zavrit</Button></div>
+      <div className="flex justify-end mt-5"><Button onClick={onClose}>Zavřít</Button></div>
     </Modal>
   )
 }

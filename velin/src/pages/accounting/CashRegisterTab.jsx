@@ -9,6 +9,9 @@ import Modal from '../../components/ui/Modal'
 import Pagination from '../../components/ui/Pagination'
 import { useDebugMode } from '../../hooks/useDebugMode'
 import { ROWS_WHITE } from './FinanceAStack'
+import { Loading, LoadError } from '../../components/ui/States'
+import { runBulk } from '../finance/financeUi'
+import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 const defaultFilters = { search: '', types: [], sort: 'date_desc' }
@@ -41,10 +44,12 @@ export default function CashRegisterTab() {
     setError(null)
     try {
       debugLog('CashRegisterTab', 'load', { page, filters })
+      // filtr patří do dotazu — nad jednou načtenou stránkou by starší záznamy zmizely
+      let query = supabase.from('cash_register').select('*', { count: 'exact' })
+      if (filters.types?.length) query = query.in('type', filters.types)
+      if (filters.search?.trim()) query = query.ilike('description', `%${filters.search.trim()}%`)
       const { data, count, error: err } = await debugAction('cash_register.list', 'CashRegisterTab', () =>
-        supabase
-          .from('cash_register')
-          .select('*', { count: 'exact' })
+        query
           .order(filters.sort.startsWith('amount') ? 'amount' : 'date', { ascending: filters.sort.endsWith('_asc') })
           .range((page - 1) * PER_PAGE, page * PER_PAGE - 1)
       )
@@ -54,7 +59,7 @@ export default function CashRegisterTab() {
       setTotal(count || 0)
     } catch (e) {
       debugError('CashRegisterTab', 'load', e)
-      setError(e.message)
+      setError(e)
     } finally {
       setLoading(false)
     }
@@ -94,22 +99,20 @@ export default function CashRegisterTab() {
         <strong>DIAGNOSTIKA CashRegisterTab</strong><br/>
         <div>entries: {entries.length} zobrazeno / {total} celkem (strana {page}/{totalPages || 1})</div>
         <div>filtry: types={filters.types?.length > 0 ? filters.types.join(',') : 'vše'}, sort={filters.sort}, search="{filters.search}"</div>
-        {error && <div style={{ color: '#dc2626' }}>ERROR: {error}</div>}
+        {error && <div style={{ color: '#dc2626' }}>ERROR: {error.message || String(error)}</div>}
       </div>
       )}
 
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <LoadError error={error} what="pokladnu" onRetry={load} />}
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {loading ? <Loading /> : error ? null : (
         <>
           <BulkActionsBar count={selectedIds.size} onClear={() => setSelectedIds(new Set())} actions={[
-            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('cash-register', [
+            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('pokladna', [
               { key: 'date', label: 'Datum' }, { key: 'type', label: 'Typ' },
               { key: 'description', label: 'Popis' }, { key: 'amount', label: 'Částka' }, { key: 'balance', label: 'Zůstatek' },
             ], entries.filter(e => selectedIds.has(e.id))) },
-            { label: 'Smazat', icon: '🗑', danger: true, confirm: 'Trvale smazat {count} pokladních záznamů?', onClick: async () => { await bulkDelete('cash_register', [...selectedIds], 'cash_register_bulk_deleted'); setSelectedIds(new Set()); load() } },
+            { label: 'Smazat', icon: '🗑', danger: true, onClick: () => runBulk({ question: `Trvale smazat ${selectedIds.size} pokladních záznamů?`, danger: true, confirmLabel: 'Smazat', run: () => bulkDelete('cash_register', [...selectedIds], 'cash_register_bulk_deleted'), done: () => { setSelectedIds(new Set()); load() } }) },
           ]} />
           <Table stack className={ROWS_WHITE}>
             <thead>
@@ -179,7 +182,7 @@ function AddCashModal({ onClose, onSaved }) {
         admin_id: user?.id, action: 'cash_register_entry', new_data: { type: form.type },
       })
       onSaved()
-    } catch (e) { debugError('CashRegisterTab', 'handleSave', e); setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { debugError('CashRegisterTab', 'handleSave', e); setErr(staffErr(e, 'Uložení se nepodařilo. Zkuste to znovu.')) } finally { setSaving(false) }
   }
 
   return (

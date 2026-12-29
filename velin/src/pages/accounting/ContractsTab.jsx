@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
+import { fetchAllRows } from '../../lib/branchFleet'
 import { exportToCsv, bulkUpdate, bulkDelete } from '../../lib/bulkActions'
 import { supabase } from '../../lib/supabase'
 import DocScopeSelect from '../../components/ui/DocScopeSelect'
@@ -10,6 +11,10 @@ import Button from '../../components/ui/Button'
 import Modal from '../../components/ui/Modal'
 import Pagination from '../../components/ui/Pagination'
 import { TAB_ROW } from './FinanceAStack'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Note, noteKind, runBulk, must } from '../finance/financeUi'
+import { ask } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 
@@ -65,7 +70,7 @@ export default function ContractsTab() {
     try {
       // Stats
       const cScope = dateScopeOr(scope, scopeInfo, 'valid_from')
-      const { data: all } = await applyScope(supabase.from('contracts').select('id, status, contract_type, valid_until'), cScope)
+      const all = await fetchAllRows(() => applyScope(supabase.from('contracts').select('id, status, contract_type, valid_until'), cScope).order('id'))
       const now = new Date()
       const in30 = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
       const active = (all || []).filter(c => c.status === 'active').length
@@ -93,37 +98,39 @@ export default function ContractsTab() {
       if (err) throw err
       setContracts(data || [])
       setTotal(count || 0)
-    } catch (e) { setError(e.message) }
+    } catch (e) { setError(e) }
     setLoading(false)
   }
 
   async function approveContract(contract) {
     try {
-      await supabase.from('contracts')
+      await must(supabase.from('contracts')
         .update({ status: 'active', approved_at: new Date().toISOString() })
-        .eq('id', contract.id)
+        .eq('id', contract.id))
       setResultMsg('Smlouva schválena')
       await load()
-    } catch (e) { setResultMsg(`Chyba: ${e.message}`) }
+    } catch (e) { setResultMsg(`Nepodařilo se to. ${staffErr(e, 'Zkuste to znovu.')}`) }
   }
 
   async function terminateContract(contract) {
+    if (!(await ask(`Ukončit smlouvu ${contract.title || contract.contract_number || ''}?`, { danger: true, confirmLabel: 'Ukončit' }))) return
     try {
-      await supabase.from('contracts')
+      await must(supabase.from('contracts')
         .update({ status: 'terminated', terminated_at: new Date().toISOString() })
-        .eq('id', contract.id)
+        .eq('id', contract.id))
       setResultMsg('Smlouva ukončena')
       await load()
-    } catch (e) { setResultMsg(`Chyba: ${e.message}`) }
+    } catch (e) { setResultMsg(`Nepodařilo se to. ${staffErr(e, 'Zkuste to znovu.')}`) }
   }
 
   async function deleteContract(contract) {
+    if (!(await ask(`Trvale smazat smlouvu ${contract.title || contract.contract_number || ''}?`, { danger: true, confirmLabel: 'Smazat' }))) return
     try {
-      await supabase.from('contracts').delete().eq('id', contract.id)
+      await must(supabase.from('contracts').delete().eq('id', contract.id))
       setResultMsg('Smlouva smazána')
       setDetail(null)
       await load()
-    } catch (e) { setResultMsg(`Chyba: ${e.message}`) }
+    } catch (e) { setResultMsg(`Nepodařilo se to. ${staffErr(e, 'Zkuste to znovu.')}`) }
   }
 
   const totalPages = Math.ceil(total / PER_PAGE)
@@ -161,30 +168,28 @@ export default function ContractsTab() {
           style={{ padding: '8px 14px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22', minWidth: 180 }} />
       </div>
 
-      {error && <div className="mb-3 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
-      {resultMsg && <div className="mb-3 p-3 rounded-card" style={{ background: '#dcfce7', color: '#1a8a18', fontSize: 13 }}>{resultMsg}</div>}
+      {error && <LoadError error={error} what="smlouvy" onRetry={load} />}
+      {resultMsg && <Note kind={noteKind(resultMsg)} onClose={() => setResultMsg(null)}>{resultMsg}</Note>}
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {loading ? <Loading /> : error ? null : (
         <>
           <BulkActionsBar count={selectedIds.size} onClear={() => setSelectedIds(new Set())} actions={[
-            { label: 'Aktivovat', icon: '✓', onClick: async () => { await bulkUpdate('contracts', [...selectedIds], { status: 'active' }, 'contracts_bulk_activated'); setSelectedIds(new Set()); load() } },
-            { label: 'Ukončit', icon: '⏹', onClick: async () => { await bulkUpdate('contracts', [...selectedIds], { status: 'terminated' }, 'contracts_bulk_terminated'); setSelectedIds(new Set()); load() }, confirm: 'Ukončit {count} smluv?' },
-            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('contracts', [
-              { key: 'contract_number', label: 'Číslo' }, { key: 'contract_type', label: 'Typ' },
+            { label: 'Aktivovat', icon: '✓', onClick: () => runBulk({ run: () => bulkUpdate('contracts', [...selectedIds], { status: 'active' }, 'contracts_bulk_activated'), done: () => { setSelectedIds(new Set()); load() } }) },
+            { label: 'Ukončit', icon: '⏹', onClick: () => runBulk({ question: `Ukončit ${selectedIds.size} smluv?`, run: () => bulkUpdate('contracts', [...selectedIds], { status: 'terminated' }, 'contracts_bulk_terminated'), done: () => { setSelectedIds(new Set()); load() } }) },
+            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('smlouvy', [
+              { key: 'contract_number', label: 'Číslo' }, { key: 'contract_type', label: 'Druh', format: v => (CONTRACT_TYPES[v] || CONTRACT_TYPES.other).label },
               { key: 'title', label: 'Název' }, { key: 'counterparty', label: 'Protistrana' },
               { key: 'amount', label: 'Částka' }, { key: 'valid_from', label: 'Od' },
-              { key: 'valid_until', label: 'Do' }, { key: 'status', label: 'Stav' },
+              { key: 'valid_until', label: 'Do' }, { key: 'status', label: 'Stav', format: v => (STATUS_MAP[v] || STATUS_MAP.draft).label },
             ], contracts.filter(c => selectedIds.has(c.id))) },
-            { label: 'Smazat', icon: '🗑', danger: true, confirm: 'Trvale smazat {count} smluv?', onClick: async () => { await bulkDelete('contracts', [...selectedIds], 'contracts_bulk_deleted'); setSelectedIds(new Set()); load() } },
+            { label: 'Smazat', icon: '🗑', danger: true, onClick: () => runBulk({ question: `Trvale smazat ${selectedIds.size} smluv?`, danger: true, confirmLabel: 'Smazat', run: () => bulkDelete('contracts', [...selectedIds], 'contracts_bulk_deleted'), done: () => { setSelectedIds(new Set()); load() } }) },
           ]} />
           <Table stack="tablet">
             <thead>
               <TRow header>
                 <TH><SelectAllCheckbox items={contracts} selectedIds={selectedIds} setSelectedIds={setSelectedIds} /></TH>
                 <TH>Číslo</TH><TH>Typ</TH><TH>Název</TH><TH>Protistrana</TH>
-                <TH>Částka</TH><TH>Platnost</TH><TH>Status</TH><TH>Akce</TH>
+                <TH>Částka</TH><TH>Platnost</TH><TH>Stav</TH><TH>Akce</TH>
               </TRow>
             </thead>
             <tbody>

@@ -107,7 +107,8 @@ export default function InvoicesTab() {
       {saved && (
         <Note kind="ok" onClose={() => setSaved(null)}>
           Doklad <b>{saved.inv.number}</b> vytvořen — vystavení {dateText(saved.inv.issue_date)}, {czk(saved.inv.total)}. Seznam je řazený podle data vystavení, doklad se zpětným datem je proto níž.
-          {saved.mailFailed && <b> E-mail zákazníkovi se nepodařilo odeslat — pošlete ho znovu tlačítkem „E-mail“.</b>}{' '}
+          {saved.mailFailed && <b> E-mail zákazníkovi se nepodařilo odeslat — pošlete ho znovu tlačítkem „E-mail“.</b>}
+          {saved.stockFailed && <b> Kusy se nepodařilo odečíst ze skladu — upravte stav ručně ve Skladu.</b>}{' '}
           <button type="button" className="font-extrabold underline cursor-pointer bg-transparent border-none" style={{ color: 'inherit' }} onClick={() => setDetail(saved.inv)}>Otevřít</button>
         </Note>
       )}
@@ -120,7 +121,7 @@ export default function InvoicesTab() {
         <Pagination page={list.page} totalPages={list.pages} onPageChange={list.setPage} />
       </>}
 
-      {create && <InvoiceCreateModal onClose={() => setCreate(false)} onSaved={(inv, info) => { setCreate(false); if (inv) setSaved({ inv, mailFailed: !!info?.mailFailed }); list.reload() }} />}
+      {create && <InvoiceCreateModal onClose={() => setCreate(false)} onSaved={(inv, info) => { setCreate(false); if (inv) setSaved({ inv, ...info }); list.reload() }} />}
       {detail && <InvoicePreviewModal invoice={detail} onClose={() => setDetail(null)} onUpdated={list.reload} />}
     </div>
   )

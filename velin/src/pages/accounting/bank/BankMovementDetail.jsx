@@ -10,6 +10,7 @@ import BankDetailActions from './BankDetailActions'
 import BankPairDialog from './BankPairDialog'
 import BankOtherDialog from './BankOtherDialog'
 import { displayStatus } from './bankOther'
+import { Loading, LoadError } from '../../../components/ui/States'
 
 // Detail bankovního pohybu: všechna pole + surová data, k čemu je přiřazený, historie a akce obsluhy.
 // Nevyřešená příchozí platba: návrhy ke spárování (jedno tlačítko + potvrzení), ruční hledání, ignorovat.
@@ -51,8 +52,8 @@ export default function BankMovementDetail({ fioId, tick, orderNumbers, notify, 
   return (
     <>
     <Modal open wide stickyHeader onClose={onClose} title={tx ? `Pohyb na účtu · ${fmtDate(tx.tx_date)}` : 'Pohyb na účtu'}>
-      {state === 'loading' && <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>}
-      {state === 'error' && <p style={{ fontSize: 13, color: '#b45309' }}>Pohyb se nepodařilo načíst — zavřete okno a zkuste to znovu.</p>}
+      {state === 'loading' && <Loading />}
+      {state === 'error' && <LoadError error="Zkuste to znovu." what="pohyb" onRetry={() => { setState('loading'); load() }} />}
       {state === 'gone' && <p style={{ fontSize: 13, color: '#1a2e22' }}>Pohyb už v seznamu není.</p>}
 
       {state === 'ready' && tx && (

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
+import { fetchAllRows } from '../../lib/branchFleet'
 import { exportToCsv, bulkDelete } from '../../lib/bulkActions'
 import { supabase } from '../../lib/supabase'
 import DocScopeSelect from '../../components/ui/DocScopeSelect'
@@ -11,6 +12,9 @@ import Modal from '../../components/ui/Modal'
 import Pagination from '../../components/ui/Pagination'
 import { findBestMatch, StatCard, MiniField, DeliveryNoteDetailModal, MatchModal } from './DeliveryNotesHelpers'
 import { TAB_ROW } from './FinanceAStack'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Note, noteKind, runBulk, must } from '../finance/financeUi'
+import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 
@@ -45,15 +49,15 @@ export default function DeliveryNotesTab() {
     try {
       // Load stats
       const dlScope = dateScopeOr(scope, scopeInfo, 'delivery_date')
-      const { data: allDl } = await applyScope(supabase.from('delivery_notes').select('id, matched_invoice_id'), dlScope)
+      const allDl = await fetchAllRows(() => applyScope(supabase.from('delivery_notes').select('id, matched_invoice_id'), dlScope).order('id'))
       const matched = (allDl || []).filter(d => d.matched_invoice_id).length
       const unmatched = (allDl || []).filter(d => !d.matched_invoice_id).length
 
       // Count received invoices without DL
-      const { data: invoicesNoDl } = await applyScope(supabase.from('invoices')
+      const invoicesNoDl = await fetchAllRows(() => applyScope(supabase.from('invoices')
         .select('id')
         .eq('type', 'received')
-        .is('matched_delivery_note_id', null), invoiceScopeOr(scope, scopeInfo))
+        .is('matched_delivery_note_id', null), invoiceScopeOr(scope, scopeInfo)).order('id'))
       const missingDl = (invoicesNoDl || []).length
 
       setStats({ total: (allDl || []).length, matched, unmatched, missingDl })
@@ -99,7 +103,7 @@ export default function DeliveryNotesTab() {
         setNotes(data || [])
         setTotal(count || 0)
       }
-    } catch (e) { setError(e.message) }
+    } catch (e) { setError(e) }
     setLoading(false)
   }
 
@@ -107,12 +111,13 @@ export default function DeliveryNotesTab() {
     setMatchModal(dl)
     setMatchSearch('')
     // Load unmatched received invoices
-    const { data } = await supabase.from('invoices')
+    const { data, error: invErr } = await supabase.from('invoices')
       .select('*')
       .eq('type', 'received')
       .is('matched_delivery_note_id', null)
       .order('issue_date', { ascending: false })
       .limit(50)
+    if (invErr) { setMatchModal(null); setResultMsg(`Nepodařilo se načíst přijaté faktury. ${staffErr(invErr, 'Zkuste to znovu.')}`); return }
     setInvoices(data || [])
   }
 
@@ -120,58 +125,58 @@ export default function DeliveryNotesTab() {
     setResultMsg(null)
     try {
       // Update DL
-      await supabase.from('delivery_notes')
+      await must(supabase.from('delivery_notes')
         .update({ matched_invoice_id: invoiceId, match_method: 'manual', matched_at: new Date().toISOString() })
-        .eq('id', dl.id)
+        .eq('id', dl.id))
       // Update Invoice
-      await supabase.from('invoices')
+      await must(supabase.from('invoices')
         .update({ matched_delivery_note_id: dl.id })
-        .eq('id', invoiceId)
+        .eq('id', invoiceId))
       setResultMsg('Dodací list napárován k faktuře')
       setMatchModal(null)
       await load()
-    } catch (e) { setResultMsg(`Chyba: ${e.message}`) }
+    } catch (e) { setResultMsg(`Nepodařilo se to. ${staffErr(e, 'Zkuste to znovu.')}`) }
   }
 
   async function unmatchDl(dl) {
     try {
       if (dl.matched_invoice_id) {
-        await supabase.from('invoices')
+        await must(supabase.from('invoices')
           .update({ matched_delivery_note_id: null })
-          .eq('id', dl.matched_invoice_id)
+          .eq('id', dl.matched_invoice_id))
       }
-      await supabase.from('delivery_notes')
+      await must(supabase.from('delivery_notes')
         .update({ matched_invoice_id: null, match_method: null, matched_at: null })
-        .eq('id', dl.id)
+        .eq('id', dl.id))
       setResultMsg('Párování zrušeno')
       await load()
-    } catch (e) { setResultMsg(`Chyba: ${e.message}`) }
+    } catch (e) { setResultMsg(`Nepodařilo se to. ${staffErr(e, 'Zkuste to znovu.')}`) }
   }
 
   async function runAiMatching() {
     setResultMsg(null); setLoading(true)
     try {
       // Get all unmatched DLs
-      const { data: unmatchedDls } = await supabase.from('delivery_notes')
+      const unmatchedDls = await fetchAllRows(() => supabase.from('delivery_notes')
         .select('*')
-        .is('matched_invoice_id', null)
+        .is('matched_invoice_id', null).order('id'))
 
       // Get all unmatched received invoices
-      const { data: unmatchedInvs } = await supabase.from('invoices')
+      const unmatchedInvs = await fetchAllRows(() => supabase.from('invoices')
         .select('*')
         .eq('type', 'received')
-        .is('matched_delivery_note_id', null)
+        .is('matched_delivery_note_id', null).order('id'))
 
       let matchCount = 0
       for (const dl of (unmatchedDls || [])) {
         const match = findBestMatch(dl, unmatchedInvs || [])
         if (match) {
-          await supabase.from('delivery_notes')
+          await must(supabase.from('delivery_notes')
             .update({ matched_invoice_id: match.id, match_method: 'ai', match_confidence: match.confidence, matched_at: new Date().toISOString() })
-            .eq('id', dl.id)
-          await supabase.from('invoices')
+            .eq('id', dl.id))
+          await must(supabase.from('invoices')
             .update({ matched_delivery_note_id: dl.id })
-            .eq('id', match.id)
+            .eq('id', match.id))
           // Remove matched invoice from pool
           const idx = unmatchedInvs.indexOf(match)
           if (idx >= 0) unmatchedInvs.splice(idx, 1)
@@ -180,7 +185,7 @@ export default function DeliveryNotesTab() {
       }
       setResultMsg(`AI párování: ${matchCount} dodacích listů napárováno`)
       await load()
-    } catch (e) { setResultMsg(`Chyba: ${e.message}`) }
+    } catch (e) { setResultMsg(`Nepodařilo se to. ${staffErr(e, 'Zkuste to znovu.')}`) }
     setLoading(false)
   }
 
@@ -233,20 +238,18 @@ export default function DeliveryNotesTab() {
           style={{ padding: '8px 14px', background: '#f1faf7', border: '1px solid #d4e8e0', color: '#1a2e22', minWidth: 180 }} />
       </div>
 
-      {error && <div className="mb-3 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
-      {resultMsg && <div className="mb-3 p-3 rounded-card" style={{ background: '#dcfce7', color: '#1a8a18', fontSize: 13 }}>{resultMsg}</div>}
+      {error && <LoadError error={error} what="dodací listy" onRetry={load} />}
+      {resultMsg && <Note kind={noteKind(resultMsg)} onClose={() => setResultMsg(null)}>{resultMsg}</Note>}
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {loading ? <Loading /> : error ? null : (
         <>
           <BulkActionsBar count={selectedIds.size} onClear={() => setSelectedIds(new Set())} actions={[
-            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('delivery-notes', [
+            { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('dodaci-listy', [
               { key: 'dl_number', label: 'Číslo' }, { key: 'supplier_name', label: 'Dodavatel' },
               { key: 'total_amount', label: 'Částka' }, { key: 'delivery_date', label: 'Datum' },
               { key: 'matched_invoice_id', label: 'Spárováno', format: v => v ? 'ANO' : 'NE' },
             ], notes.filter(n => selectedIds.has(n.id) && !n._isInvoice)) },
-            { label: 'Smazat', icon: '🗑', danger: true, confirm: 'Trvale smazat {count} dodacích listů?', onClick: async () => { await bulkDelete('delivery_notes', [...selectedIds], 'delivery_notes_bulk_deleted'); setSelectedIds(new Set()); load() } },
+            { label: 'Smazat', icon: '🗑', danger: true, onClick: () => runBulk({ question: `Trvale smazat ${selectedIds.size} dodacích listů?`, danger: true, confirmLabel: 'Smazat', run: () => bulkDelete('delivery_notes', [...selectedIds], 'delivery_notes_bulk_deleted'), done: () => { setSelectedIds(new Set()); load() } }) },
           ]} />
           <Table stack="tablet">
             <thead>
@@ -257,7 +260,7 @@ export default function DeliveryNotesTab() {
                 <TH>Částka</TH>
                 <TH>Datum</TH>
                 <TH>Položky</TH>
-                <TH>Status</TH>
+                <TH>Stav</TH>
                 <TH>Akce</TH>
               </TRow>
             </thead>

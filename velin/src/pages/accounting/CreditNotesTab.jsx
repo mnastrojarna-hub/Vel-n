@@ -14,8 +14,14 @@ import DocScopeSelect from '../../components/ui/DocScopeSelect'
 import { useDocScope, invoiceScopeOr, applyScope } from '../../lib/docScope'
 import Pagination from '../../components/ui/Pagination'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
+import { fetchAllRows } from '../../lib/branchFleet'
+import { invoiceStatus } from '../finance/invoiceLabels'
 import { exportToCsv, bulkDelete } from '../../lib/bulkActions'
 import { TAB_ROW, ROWS_WHITE, STACK_CARD, STACK_CARD_TAB } from './FinanceAStack'
+import { Loading, LoadError } from '../../components/ui/States'
+import { runBulk } from '../finance/financeUi'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 const PER_PAGE = 25
 
@@ -58,20 +64,20 @@ export default function CreditNotesTab() {
       setTotal(count || 0)
 
       // Load refund accounting entries
-      const { data: entries } = await supabase
+      const { data: entries, error: entErr } = await supabase
         .from('accounting_entries')
         .select('*')
         .eq('category', 'refund')
         .order('date', { ascending: false })
         .limit(50)
+      if (entErr) throw entErr
       setRefundEntries(entries || [])
 
       // Stats
-      const { data: allCN } = await applyScope(supabase
+      const all = await fetchAllRows(() => applyScope(supabase
         .from('invoices')
         .select('total, issue_date')
-        .eq('type', 'credit_note'), invoiceScopeOr(scope, scopeInfo))
-      const all = allCN || []
+        .eq('type', 'credit_note'), invoiceScopeOr(scope, scopeInfo)).order('id'))
       const totalRefunded = all.reduce((s, cn) => s + Math.abs(cn.total || 0), 0)
       const now = new Date()
       const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
@@ -84,7 +90,7 @@ export default function CreditNotesTab() {
       })
     } catch (e) {
       debugError('CreditNotesTab', 'load', e)
-      setError(e.message)
+      setError(e)
     } finally {
       setLoading(false)
     }
@@ -101,7 +107,7 @@ export default function CreditNotesTab() {
       setViewHtml(html)
       setViewInvoice(inv)
     } catch (e) {
-      setError(`Náhled dobropisu selhal: ${e.message}`)
+      tell(`Dobropis se nepodařilo zobrazit. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true })
     }
   }
 
@@ -111,7 +117,7 @@ export default function CreditNotesTab() {
       const html = generateInvoiceHtml({ ...fullInv, customer: invoiceCustomer(fullInv), items: fullInv.items || [] })
       printInvoiceHtml(html)
     } catch (e) {
-      setError(`Tisk dobropisu selhal: ${e.message}`)
+      tell(`Dobropis se nepodařilo vytisknout. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true })
     }
   }
 
@@ -123,13 +129,13 @@ export default function CreditNotesTab() {
     { label: 'Hromadný tisk', icon: '🖨', onClick: async () => {
       for (const cn of creditNotes.filter(c => selectedIds.has(c.id))) await handlePrint(cn)
     } },
-    { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('credit-notes', [
+    { label: 'Export CSV', icon: '⬇', onClick: () => exportToCsv('dobropisy', [
       { key: 'number', label: 'Číslo' },
       { key: 'profiles', label: 'Zákazník', format: (_, r) => r.profiles?.full_name || '' },
       { key: 'total', label: 'Částka', format: v => Math.abs(v || 0) },
-      { key: 'issue_date', label: 'Datum' }, { key: 'status', label: 'Stav' },
+      { key: 'issue_date', label: 'Datum' }, { key: 'status', label: 'Stav', format: v => invoiceStatus(v).label },
     ], creditNotes.filter(c => selectedIds.has(c.id))) },
-    { label: 'Smazat', icon: '🗑', danger: true, confirm: 'Trvale smazat {count} dobropisů?', onClick: async () => { await bulkDelete('invoices', ids, 'credit_notes_bulk_deleted'); setSelectedIds(new Set()); load() } },
+    { label: 'Smazat', icon: '🗑', danger: true, onClick: () => runBulk({ question: `Trvale smazat ${ids.length} dobropisů?`, danger: true, confirmLabel: 'Smazat', run: () => bulkDelete('invoices', ids, 'credit_notes_bulk_deleted'), done: () => { setSelectedIds(new Set()); load() } }) },
   ]
 
   return (
@@ -156,11 +162,9 @@ export default function CreditNotesTab() {
         </select>
       </div>
 
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <LoadError error={error} what="dobropisy" onRetry={load} />}
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {loading ? <Loading /> : error ? null : (
         <>
           {/* Credit Notes Table */}
           <Card className={`mb-5 ${STACK_CARD_TAB}`}>

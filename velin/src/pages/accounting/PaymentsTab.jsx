@@ -1,8 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
+import { fetchAllRows } from '../../lib/branchFleet'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import Badge from '../../components/ui/Badge'
 import { TAB_ROW } from './FinanceAStack'
+import { Loading, LoadError } from '../../components/ui/States'
+import { must } from '../finance/financeUi'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 // Platby DODAVATELŮM — historie odeslaných i neodeslaných plateb (přijaté faktury).
 // Odesláno = invoice.status='paid' (paid_date), Neodesláno = ostatní.
@@ -12,13 +17,13 @@ const supplierOf = (inv) => inv.notes?.split('\n')[0] || '—'
 export default function PaymentsTab() {
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [busy, setBusy] = useState(null)
   const [f, setF] = useState({ status: 'all', search: '', from: '', to: '', min: '', max: '', sort: 'date_desc' })
 
   const load = useCallback(async () => {
     setLoading(true)
-    const { data } = await supabase.from('invoices').select('*').eq('type', 'received').limit(2000)
-    setRows(data || [])
+    try { setRows(await fetchAllRows(() => supabase.from('invoices').select('*').eq('type', 'received').order('id'))); setError(null) } catch (e) { setError(e) }
     setLoading(false)
   }, [])
   useEffect(() => { load() }, [load])
@@ -49,31 +54,28 @@ export default function PaymentsTab() {
   const sentCount = rows.filter(isSent).length
   const unsentCount = rows.length - sentCount
 
-  async function markSent(inv) {
+  async function save(inv, fn) {
     setBusy(inv.id)
-    await supabase.from('invoices').update({ status: 'paid', paid_date: new Date().toISOString().slice(0, 10) }).eq('id', inv.id)
+    try { await fn() } catch (e) { await tell(`Nepodařilo se to uložit. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true }) }
+    setBusy(null); load()
+  }
+  const markSent = (inv) => save(inv, async () => {
+    await must(supabase.from('invoices').update({ status: 'paid', paid_date: new Date().toISOString().slice(0, 10) }).eq('id', inv.id))
     // snížit závazek
-    try {
-      const { data: liab } = await supabase.from('acc_liabilities').select('id').eq('invoice_number', inv.number).limit(1)
-      if (liab && liab[0]) await supabase.from('acc_liabilities').update({ paid_amount: inv.total || 0, status: 'paid' }).eq('id', liab[0].id)
-    } catch { /* noop */ }
-    setBusy(null); load()
-  }
-  async function markUnsent(inv) {
-    setBusy(inv.id)
-    await supabase.from('invoices').update({ status: 'issued', paid_date: null }).eq('id', inv.id)
-    setBusy(null); load()
-  }
+    const liab = await must(supabase.from('acc_liabilities').select('id').eq('invoice_number', inv.number).limit(1))
+    if (liab?.[0]) await must(supabase.from('acc_liabilities').update({ paid_amount: inv.total || 0, status: 'paid' }).eq('id', liab[0].id))
+  })
+  const markUnsent = (inv) => save(inv, () => must(supabase.from('invoices').update({ status: 'issued', paid_date: null }).eq('id', inv.id)))
 
   const inp = { padding: '7px 10px', background: '#f1faf7', border: '1px solid #d4e8e0', borderRadius: 10, outline: 'none', fontSize: 14, color: '#1a2e22' }
 
   return (
     <div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-        <Stat label="Odesláno (plateb)" value={sentCount} color="#1a8a18" />
-        <Stat label="Odesláno (Kč)" value={fmt(sentSum)} color="#1a8a18" />
-        <Stat label="Neodesláno (plateb)" value={unsentCount} color="#b45309" />
-        <Stat label="Neodesláno (Kč)" value={fmt(unsentSum)} color="#b45309" />
+        <Stat label="Odesláno (plateb)" value={error ? '—' : sentCount} color="#1a8a18" />
+        <Stat label="Odesláno (Kč)" value={error ? '—' : fmt(sentSum)} color="#1a8a18" />
+        <Stat label="Neodesláno (plateb)" value={error ? '—' : unsentCount} color="#b45309" />
+        <Stat label="Neodesláno (Kč)" value={error ? '—' : fmt(unsentSum)} color="#b45309" />
       </div>
 
       <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -99,7 +101,7 @@ export default function PaymentsTab() {
         </select>
       </div>
 
-      {loading ? <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+      {loading ? <Loading /> : error ? <LoadError error={error} what="platby" onRetry={load} />
         : (
           <Table stack="tablet">
             <thead><TRow header><TH>Dodavatel</TH><TH>Č. dokladu</TH><TH>VS</TH><TH>Částka</TH><TH>Splatnost</TH><TH>Odesláno</TH><TH>Stav</TH><TH>Akce</TH></TRow></thead>

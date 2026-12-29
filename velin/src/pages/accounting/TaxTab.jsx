@@ -6,6 +6,9 @@ import { ROWS_WHITE } from './FinanceBStack'
 import Button from '../../components/ui/Button'
 import Card from '../../components/ui/Card'
 import { useDebugMode } from '../../hooks/useDebugMode'
+import { Loading, LoadError } from '../../components/ui/States'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 const STATUS_OPTIONS = [
   { value: 'submitted', label: 'Odesláno' },
@@ -39,7 +42,7 @@ export default function TaxTab() {
         .select('*')
         .order(filters.sort.startsWith('amount') ? 'total' : 'period_to', { ascending: filters.sort.endsWith('_asc') })
     )
-    if (err) { debugError('TaxTab', 'load', err); setError(err.message) }
+    if (err) { debugError('TaxTab', 'load', err); setError(err) }
     else setRecords(data || [])
     setLoading(false)
   }
@@ -63,7 +66,7 @@ export default function TaxTab() {
       })
     } catch (e) {
       debugError('TaxTab', 'generateTax', e)
-      setError('Generování selhalo: ' + e.message)
+      tell(`Generování se nepodařilo. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true })
     } finally {
       setGenerating(false)
     }
@@ -81,7 +84,7 @@ export default function TaxTab() {
       if (data?.url) window.open(data.url, '_blank')
     } catch (e) {
       debugError('TaxTab', 'handleExport', e)
-      setError('Export selhal: ' + e.message)
+      tell(`Export se nepodařil. ${staffErr(e, 'Zkuste to znovu.')}`, { danger: true })
     }
   }
 
@@ -136,14 +139,14 @@ export default function TaxTab() {
         <strong>DIAGNOSTIKA TaxTab</strong><br/>
         <div>records: {filtered.length} zobrazeno / {records.length} celkem</div>
         <div>filtry: statuses={filters.statuses?.length > 0 ? filters.statuses.join(',') : 'vše'}, sort={filters.sort}, search="{filters.search}"</div>
-        {error && <div style={{ color: '#dc2626' }}>ERROR: {error}</div>}
+        {error && <div style={{ color: '#dc2626' }}>ERROR: {error.message || String(error)}</div>}
       </div>
       )}
 
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
+      {error && <LoadError error={error} what="daňové záznamy" onRetry={load} />}
 
       {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+        <Loading />
       ) : filtered.length === 0 ? (
         <Card><p style={{ color: '#1a2e22', fontSize: 13 }}>Žádné daňové záznamy</p></Card>
       ) : (
