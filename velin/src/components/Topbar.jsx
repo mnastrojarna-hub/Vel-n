@@ -74,10 +74,11 @@ export default function Topbar() {
   async function loadNotifications() {
     try {
       const [msgRes, sosRes, invRes, stkRes, kioskRes, svcRes] = await Promise.all([
-        supabase.from('messages').select('id', { count: 'exact', head: true }).is('read_at', null),
-        supabase.from('sos_incidents').select('id', { count: 'exact', head: true }).in('status', ['reported', 'acknowledged']),
+        // Stejná pravidla jako odznaky v menu (Sidebar) a Dashboard: zprávy jen od zákazníků, SOS včetně řešených.
+        supabase.from('messages').select('id', { count: 'exact', head: true }).eq('direction', 'customer').is('read_at', null),
+        supabase.from('sos_incidents').select('id', { count: 'exact', head: true }).in('status', ['reported', 'acknowledged', 'in_progress']),
         supabase.from('inventory').select('id, stock, min_stock'),
-        supabase.from('motorcycles').select('id, stk_valid_until'),
+        supabase.from('motorcycles').select('id, stk_valid_until, license_required'),
         supabase.from('kiosk_alerts').select('id', { count: 'exact', head: true }).is('acknowledged_at', null),
         supabase.rpc('get_service_due_count'),
       ])
@@ -85,7 +86,8 @@ export default function Topbar() {
       // s minimem 0 (např. nevedená velikost) se nikdy nehlásí jako nízká.
       const lowStock = (invRes.data || []).filter(i => (i.min_stock || 0) > 0 && i.stock <= i.min_stock).length
       const in30days = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-      const stkSoon = (stkRes.data || []).filter(m => m.stk_valid_until && m.stk_valid_until <= in30days).length
+      // bez motorek, které STK nemají (dětské / bez ŘP) — stejně jako záložka Servis → STK
+      const stkSoon = (stkRes.data || []).filter(m => m.license_required !== 'N' && m.stk_valid_until && m.stk_valid_until <= in30days).length
       setNotifs({ messages: msgRes.count || 0, sos: sosRes.count || 0, lowStock, stkSoon, kiosk: kioskRes.count || 0, service: svcRes.data?.motos_overdue || 0 })
     } catch {
       setNotifs({ messages: 0, sos: 0, lowStock: 0, stkSoon: 0, kiosk: 0, service: 0 })

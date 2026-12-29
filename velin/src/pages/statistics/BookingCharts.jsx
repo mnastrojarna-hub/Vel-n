@@ -16,7 +16,7 @@ const STATUS_COLORS = {
 
 const STATUS_LABELS = {
   active: 'Aktivní',
-  pending: 'Čekající',
+  pending: 'Čeká na platbu',
   completed: 'Dokončené',
   cancelled: 'Zrušené',
   reserved: 'Nadcházející',

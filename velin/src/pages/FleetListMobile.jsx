@@ -184,7 +184,7 @@ export function FleetMobileCards({ motos, selected, setSelected, missingAssetDoc
               <div className="grid grid-cols-2" style={{ gap: '8px 12px', marginTop: 10 }}>
                 <Info label="Pobočka">{m.branches?.name || '—'}</Info>
                 <Info label="Cena/den">{priceLabel(m)}</Info>
-                <Info label="Km">{m.mileage?.toLocaleString('cs-CZ') || '—'}</Info>
+                <Info label="Km">{m.mileage ? `${m.mileage.toLocaleString('cs-CZ')}${m.tracking_unit === 'mh' ? ' MH' : ''}` : '—'}</Info>
                 <Info label="Pořízeno">{m.acquired_at ? new Date(m.acquired_at).toLocaleDateString('cs-CZ') : '—'}</Info>
                 <Info label="Další servis">{m.next_service_date || '—'}</Info>
                 <button type="button" onClick={e => { e.stopPropagation(); onAction(m) }}

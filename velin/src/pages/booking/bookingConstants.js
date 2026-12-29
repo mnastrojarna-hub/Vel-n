@@ -1,4 +1,5 @@
 import { isGearHistoryEntry, describeGearHistory } from './gearHistory'
+import { STATUS_MAP } from '../../components/ui/StatusBadge'
 
 export const TABS = ['Detail', 'Mapa a poloha', 'Kalendář motorky', 'Dokumenty', 'Platby', 'Reklamace']
 
@@ -42,10 +43,10 @@ export const CANCEL_REASONS = [
 
 export const CANCEL_SOURCE_LABELS = Object.fromEntries(CANCEL_REASONS.map(r => [r.value, r.label]))
 
-export const STATUS_LABELS = {
-  pending: 'Čeká na platbu', reserved: 'Nadcházející', active: 'Aktivní',
-  completed: 'Dokončená', cancelled: 'Zrušená', upcoming: 'Nadcházející', completed_sos: 'Dokončeno SOS'
-}
+// Texty stavů rezervace — stejná slova jako štítek v seznamu rezervací (StatusBadge).
+export const STATUS_LABELS = Object.fromEntries(
+  ['pending', 'reserved', 'active', 'completed', 'cancelled', 'upcoming', 'completed_sos'].map(k => [k, STATUS_MAP[k].label])
+)
 
 export function describeModification(fromStart, fromEnd, toStart, toEnd) {
   const fs = new Date(fromStart); fs.setHours(0,0,0,0)

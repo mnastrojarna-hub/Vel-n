@@ -5,7 +5,7 @@ import Button from '../../components/ui/Button'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import { ROWS_WHITE } from './FinanceBStack'
 
-const STATUS_LABELS = { draft: 'Koncept', sent: 'Odesláno', received: 'Prijato', cancelled: 'Zrušeno' }
+const STATUS_LABELS = { draft: 'Koncept', sent: 'Odesláno', received: 'Přijato', cancelled: 'Zrušeno' }
 
 export default function OrderDetailModal({ order, onClose, onUpdated, onSendEmail }) {
   const [items, setItems] = useState([])

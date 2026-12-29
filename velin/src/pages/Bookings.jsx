@@ -297,7 +297,7 @@ export default function Bookings() {
     <>
       <CheckboxFilterGroup label="Stav" values={filters.statuses}
         onChange={v => { setPage(1); setFilters(f => ({ ...f, statuses: v })) }}
-        options={[{ value: 'pending', label: 'Čekající' }, { value: 'upcoming', label: 'Nadcházející' }, { value: 'active', label: 'Aktivní' }, { value: 'completed', label: 'Dokončeno' }, { value: 'cancelled', label: 'Zrušeno' }]} />
+        options={[{ value: 'pending', label: 'Čeká na platbu' }, { value: 'upcoming', label: 'Nadcházející' }, { value: 'active', label: 'Aktivní' }, { value: 'completed', label: 'Dokončeno' }, { value: 'cancelled', label: 'Zrušeno' }]} />
       <CheckboxFilterGroup label="Platba" values={filters.paymentStatuses}
         onChange={v => { setPage(1); setFilters(f => ({ ...f, paymentStatuses: v })) }}
         options={PAYMENT_STATUS_FILTER_OPTIONS} />

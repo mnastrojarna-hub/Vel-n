@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { debugAction, debugLog, debugError } from '../lib/debugLog'
 import { useDebugMode } from '../hooks/useDebugMode'
-import { isRevenueEntry, isTestInvoice, summarizeInvoices, sumInvoiceRevenue, receivedInvoiceRows } from '../lib/revenueUtils'
+import { classifyEntry, isTestInvoice, summarizeInvoices, sumInvoiceRevenue, receivedInvoiceRows } from '../lib/revenueUtils'
 import AiDashboardWidget from '../components/ai/AiDashboardWidget'
 import PickupsReturns from './booking/PickupsReturns'
 import QuickCheckInModal from './booking/QuickCheckInModal'
@@ -63,7 +63,7 @@ export default function Dashboard() {
       const [motosR, bookCntR, unreadR, invStockR, eventsR, sosR, invoicesR, expenseR,
         newBookR, emailsR, shopR, msgsR, serviceR, visitorsR, aiR, modsR] =
         await debugAction('dashboard.fetchAll', 'Dashboard', () => Promise.allSettled([
-          supabase.from('motorcycles').select('id, model, spz, status, stk_valid_until'),
+          supabase.from('motorcycles').select('id, model, spz, status, stk_valid_until, license_required'),
           supabase.from('bookings').select('id, status, moto_id').in('status', ['active', 'pending', 'reserved']).not('is_test', 'is', true),
           supabase.from('messages').select('id', { count: 'exact', head: true }).eq('direction', 'customer').is('read_at', null),
           supabase.from('inventory').select('id, stock, min_stock'),
@@ -110,13 +110,14 @@ export default function Dashboard() {
       const bookings = val(bookCntR)
       const activeBookings = bookings.filter(b => b.status === 'active' || b.status === 'reserved').length
       const pendingBookings = bookings.filter(b => b.status === 'pending').length
-      const lowStock = val(invStockR).filter(i => i.stock <= (i.min_stock || 0)).length
+      // „Pod minimem“ jen u položek s nastaveným minimem (> 0) — stejně jako zvonek a stránka Sklad
+      const lowStock = val(invStockR).filter(i => (i.min_stock || 0) > 0 && i.stock <= i.min_stock).length
       // Využití flotily = jen rezervace MOTOREK — výpůjčka jen výbavy (moto_id NULL; u živé rezervace NULL
       // motorka = výbava, smazání motorky s živou rezervací Velín blokuje) motorku neobsazuje.
       const activeMotoBookings = bookings.filter(b => (b.status === 'active' || b.status === 'reserved') && b.moto_id).length
       const utilization = activeMotos > 0 ? Math.min(Math.round((activeMotoBookings / activeMotos) * 100), 100) : 0
       const in30days = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
-      const stkExpiring = allMotos.filter(m => m.stk_valid_until && m.stk_valid_until <= in30days)
+      const stkExpiring = allMotos.filter(m => m.license_required !== 'N' && m.stk_valid_until && m.stk_valid_until <= in30days)
 
       // ── Tržby z faktur (DP + KF + shop_final − dobropisy) — kanonický zdroj.
       // accounting_entries příjmy neplníme spolehlivě (trigger bug), proto faktury.
@@ -136,7 +137,8 @@ export default function Dashboard() {
       const lastMonthRevenue = revenueByMonth[10]
 
       // ── Finance: výdaje z účetních záznamů, neuhrazené zálohy z faktur ──
-      const expense = val(expenseR).filter(e => !isRevenueEntry(e)).reduce((s, e) => s + Math.abs(e.amount || 0), 0)
+      // výdaj = jen záznam typu výdaj (stejně jako Finance → Přehled); dřív se sem počítal i příjmový záznam bez slova „pronájem“
+      const expense = val(expenseR).filter(e => classifyEntry(e) === 'expense').reduce((s, e) => s + Math.abs(e.amount || 0), 0)
       const { unpaid } = summarizeInvoices(invoices)
 
       // ── Poslední přijaté platby (rezervace = DP/KF, e-shop = shop_final) ──
@@ -283,7 +285,7 @@ export default function Dashboard() {
 
       {data.lowStock > 0 && (
         <div className="flex gap-2.5 mt-4 flex-wrap">
-          <div onClick={() => nav('/sklady')} className="text-sm font-bold cursor-pointer"
+          <div onClick={() => nav('/logistika?tab=stock')} className="text-sm font-bold cursor-pointer"
             style={{ background: '#fef3c7', borderRadius: 50, padding: '8px 18px', color: '#92400e' }}>
             ⚠️ {data.lowStock} položek pod minimem
           </div>

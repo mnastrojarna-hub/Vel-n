@@ -114,7 +114,7 @@ export default function FlexiReportsTab() {
           <Table stack className={ROWS_WHITE}>
             <thead>
               <TRow header>
-                <TH>Cas</TH><TH>Smer</TH><TH>Endpoint</TH><TH>Metoda</TH><TH>Status</TH><TH>Trvani</TH>
+                <TH>Čas</TH><TH>Směr</TH><TH>Endpoint</TH><TH>Metoda</TH><TH>Status</TH><TH>Trvání</TH>
               </TRow>
             </thead>
             <tbody>

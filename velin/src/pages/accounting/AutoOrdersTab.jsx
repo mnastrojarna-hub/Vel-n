@@ -14,7 +14,7 @@ import OrderDetailModal from './OrderDetailModal'
 import { TAB2, TAB2_GRID, TOUCH_BTNS, CB_ROW } from './FinanceBStack'
 
 const PER_PAGE = 25
-const STATUS_LABELS = { draft: 'Koncept', sent: 'Odesláno', received: 'Prijato', cancelled: 'Zrušeno' }
+const STATUS_LABELS = { draft: 'Koncept', sent: 'Odesláno', received: 'Přijato', cancelled: 'Zrušeno' }
 const TRIGGER_LABELS = { stock_low: 'Nizky sklad', interval: 'Pravidelny interval', manual: 'Jednorazova' }
 const TRIGGER_COLORS = { stock_low: '#dc2626', interval: '#2563eb', manual: '#b45309' }
 const TRIGGER_BGS = { stock_low: '#fee2e2', interval: '#dbeafe', manual: '#fef3c7' }

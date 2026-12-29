@@ -1,6 +1,7 @@
 import Badge from './Badge'
 
-const STATUS_MAP = {
+// Jediný zdroj textů a barev stavů (motorka, rezervace, servis) — ostatní obrazovky čtou odtud.
+export const STATUS_MAP = {
   // Moto statuses
   active: { label: 'Aktivní', color: '#1a8a18', bg: '#dcfce7' },
   maintenance: { label: 'V servisu', color: '#b45309', bg: '#fef3c7' },

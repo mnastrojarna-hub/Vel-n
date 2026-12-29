@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { supabase } from '../../lib/supabase'
-import { isRevenueEntry } from '../../lib/revenueUtils'
+import { isRevenueEntry, classifyEntry } from '../../lib/revenueUtils'
 import { fetchAllRows } from '../../lib/branchFleet'
 
 import Card from '../../components/ui/Card'
@@ -37,7 +37,7 @@ export default function RevenueChart() {
       return {
         name: m.label,
         tržby: mEntries.filter(e => isRevenueEntry(e)).reduce((s, e) => s + Math.abs(e.amount || 0), 0),
-        náklady: mEntries.filter(e => !isRevenueEntry(e)).reduce((s, e) => s + Math.abs(e.amount || 0), 0),
+        náklady: mEntries.filter(e => classifyEntry(e) === 'expense').reduce((s, e) => s + Math.abs(e.amount || 0), 0),
       }
     })
     setData(chart)
