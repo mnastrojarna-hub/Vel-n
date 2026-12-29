@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button'
 import ServiceChecklistView from '../../components/fleet/ServiceChecklistView'
 import { labelsToItems } from '../../components/fleet/CustomServiceItems'
 import { SCHEDULE_TYPES, INSPECTION_ITEMS } from './scheduleConstants'
+import { termSupported } from '../../lib/serviceTerm'
 import { RecurringForm, InspectionChecklist, MotoPicker } from './ScheduleServiceForms'
 
 export default function ScheduleServiceModal({ open, onClose, onDone }) {
@@ -65,7 +66,8 @@ function SingleServiceForm({ motos, onBack, onDone }) {
       const { data: active } = await supabase.from('bookings').select('id, status, profiles(full_name)').eq('moto_id', motoId).eq('status', 'active').gte('end_date', today)
       if (active?.length > 0) { const names = active.map(b => b.profiles?.full_name || '?').join(', '); if (!window.confirm(`Motorka má ${active.length} aktivní pronájem (${names}). Pokračovat?`)) { setBusy(false); return } }
       const { data: future } = await supabase.from('bookings').select('id, start_date, end_date, profiles(full_name)').eq('moto_id', motoId).in('status', ['pending', 'reserved']).gte('start_date', today).order('start_date').limit(5)
-      if (future?.length > 0) { const lines = future.map(b => `  ${b.profiles?.full_name || '?'}: ${new Date(b.start_date).toLocaleDateString('cs-CZ')} – ${new Date(b.end_date).toLocaleDateString('cs-CZ')}`).join('\n'); window.alert(`Upozornění — nadcházející rezervace (${future.length}):\n${lines}`) }
+      const planLater = (serviceDateFrom || today) > today && await termSupported()   // plán nic neblokuje, rezervace se kontrolují při potvrzení termínu
+      if (!planLater && future?.length > 0) { const lines = future.map(b => `  ${b.profiles?.full_name || '?'}: ${new Date(b.start_date).toLocaleDateString('cs-CZ')} – ${new Date(b.end_date).toLocaleDateString('cs-CZ')}`).join('\n'); window.alert(`Upozornění — nadcházející rezervace (${future.length}):\n${lines}`) }
       const serviceStart = serviceDateFrom || today
       const isFuture = serviceStart > today
       if (!isFuture) await supabase.from('motorcycles').update({ status: 'maintenance' }).eq('id', motoId)

@@ -161,8 +161,9 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
   async function handleBulkBook() {
     if (!bookingFrom || !bookingTo) { setError('Vyplň datum od a do'); return }
     if (bookingFrom > bookingTo) { setError('Začátek musí být před koncem'); return }
+    // Vyřazení motorky platí od okamžiku uložení — blokace od pozdějšího dne se dřív jen tvářila jako uložená a nic neblokovala
+    if (bookingFrom > new Date().toLocaleDateString('sv-SE')) { setError('Hromadná blokace platí hned od dneška. Blokaci od pozdějšího dne zadejte u motorky: Flotila → motorka → kalendář → „+ Servisní událost“ a termín potvrďte v Servisu.'); return }
     await run('Motorky zablokovány na zvolené období', async () => {
-      const today = new Date().toISOString().slice(0, 10)
       // Blokace termínu NESMÍ rušit rezervace. Pokud se s obdobím překrývá zákaznická
       // rezervace (pending/reserved/active), akci zablokuj — admin ji vyřeší individuálně.
       const overlapping = await fetchOverlappingBookings(ids, bookingFrom, bookingTo)
@@ -175,18 +176,8 @@ export default function FleetBulkActionsModal({ open, onClose, selectedMotos, on
         unavailable_until: `${bookingTo}T23:59:59`,
         unavailable_reason: bookingNote || `Blokace ${bookingFrom} – ${bookingTo}`,
       }
-      // If blokace starts in future, only set unavailable_until + reason; status change happens auto on date
-      if (bookingFrom > today) {
-        // Just record reason + until — leave status as-is unless already unavailable
-        const { error: err } = await supabase.from('motorcycles').update({
-          unavailable_until: upd.unavailable_until,
-          unavailable_reason: upd.unavailable_reason,
-        }).in('id', ids)
-        if (err) throw err
-      } else {
-        const { error: err } = await supabase.from('motorcycles').update(upd).in('id', ids)
-        if (err) throw err
-      }
+      const { error: err } = await supabase.from('motorcycles').update(upd).in('id', ids)
+      if (err) throw err
       await logAudit('motorcycle_bulk_blocked', { count: ids.length, from: bookingFrom, to: bookingTo, note: bookingNote, ids })
     })
   }

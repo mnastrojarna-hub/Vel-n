@@ -14,17 +14,14 @@ import { fetchDocsGate } from '../../lib/docsGate'
 import { isGearBooking, bookingGateBranchId, gearDocsGate } from '../../lib/bookingKind'
 import { GearDetailCard } from './GearBookingParts'
 
-// Stav motorky pro zobrazení: syrový `motorcycles.status` říká „V servisu" i motorce,
-// která má jen NAPLÁNOVANÝ servis v budoucnu (pending log). Otevřené záznamy
-// z maintenance_log proto rozliší skutečný probíhající servis od plánu.
+// Stav motorky pro zobrazení + naplánovaný servis z otevřených záznamů maintenance_log.
+// „V servisu“ = motorka tam opravdu je (plán sám stav nemění).
 function motoStatusDisplay(status, openLogs) {
   const base = { active: 'Aktivní', maintenance: 'V servisu', unavailable: 'Dočasně vyřazena', retired: 'Trvale vyřazena' }[status] || status
   if (!Array.isArray(openLogs)) return base
   const today = new Date().toLocaleDateString('sv-SE')
-  const inServiceNow = openLogs.some(l => l.status === 'in_service' || (l.status === 'pending' && l.service_date && l.service_date.slice(0, 10) <= today))
   const futurePlan = openLogs.find(l => l.status === 'pending' && l.service_date && l.service_date.slice(0, 10) > today)
   const planLbl = futurePlan ? `servis naplánován od ${new Date(futurePlan.service_date).toLocaleDateString('cs-CZ')}` : null
-  if (status === 'maintenance' && !inServiceNow && planLbl) return `Aktivní · ${planLbl}`
   if (status === 'active' && planLbl) return `Aktivní · ${planLbl}`
   return base
 }

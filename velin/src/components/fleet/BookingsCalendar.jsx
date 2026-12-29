@@ -9,6 +9,7 @@ import NewBookingFromCalendar from './NewBookingFromCalendar'
 import AddServiceFromCalendar from './AddServiceFromCalendar'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { localIso } from '../../lib/localDate'
+import { isPlanOnly, termSupported } from '../../lib/serviceTerm'
 
 const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne']
 const MONTHS = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec']
@@ -48,6 +49,7 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
     const startStr = localIso(start)
     const endStr = localIso(end)
 
+    const withTerm = await termSupported()
     const [bRes, mRes] = await Promise.all([
       // Kus blokují i rezervace, kde je přiřazený jako příslušenství „Vozík"
       // (bookings.trailer_moto_id) — stejná logika jako RPC get_moto_booked_dates.
@@ -60,10 +62,10 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
       // přes created_at (datum založení záznamu), jinak by se servis naplánovaný
       // na budoucí den označil červeně už ode dneška.
       supabase.from('maintenance_log')
-        .select('id, created_at, type, service_type, description, service_date, scheduled_date, completed_date, km_at_service, performed_by, cost, status, items')
+        .select('id, created_at, type, service_type, description, service_date, scheduled_date, completed_date, km_at_service, performed_by, cost, status, items, is_urgent' + (withTerm ? ', term_confirmed_at' : ''))
         .eq('moto_id', motoId)
         .lte('service_date', endStr)
-        .or(`scheduled_date.gte.${startStr},and(scheduled_date.is.null,service_date.gte.${startStr})`),
+        .or(`scheduled_date.gte.${startStr},and(scheduled_date.is.null,service_date.gte.${startStr}),status.eq.in_service`),
     ])
     setBookings(bRes.data || [])
     setMaintenance(mRes.data || [])
@@ -83,12 +85,13 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
     // Service / maintenance check (red) — POUZE rozsah service_date → scheduled_date.
     // Žádný fallback na created_at: servis na konkrétní den/rozpětí se značí jen tam,
     // ne ode dne založení záznamu.
-    const mLog = maintenance.find(m => {
+    const onDay = (m) => {
       const sd = m.service_date?.slice(0, 10)
       if (!sd) return false
       const ed = m.scheduled_date?.slice(0, 10) || sd
       return dateStr >= sd && dateStr <= ed
-    })
+    }
+    const mLog = maintenance.find(m => onDay(m) && !isPlanOnly(m))
     if (mLog) {
       const sType = { regular: 'Pravidelný', extraordinary: 'Mimořádný', repair: 'Oprava' }
       const serviceLabel = sType[mLog.service_type] || mLog.service_type || 'Servis'
@@ -110,6 +113,15 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
       const stLabel = booking.status === 'active' ? 'Aktivní' : 'Rezervováno · zaplaceno'
       return { type: 'occupied', bg: '#15803d', color: '#fff', label: `${booking.profiles?.full_name || '?'} · ${stLabel}${gear}`, booking }
     }
+
+    // Motorka je v dílně déle, než se plánovalo (nebo bez zadaného návratu) → obsazený dnešek a zítřek, stejně jako na webu
+    const late = maintenance.find(m => m.status === 'in_service' && !m.completed_date && 'term_confirmed_at' in m && (m.scheduled_date || '').slice(0, 10) < todayStr)
+    const tomorrow = localIso(new Date(Date.now() + 86400000))
+    if (late && (dateStr === todayStr || dateStr === tomorrow)) return { type: 'service', bg: '#dc2626', color: '#fff', label: 'V servisu — návrat není zadaný nebo už uplynul', log: late }
+
+    // Jen plánovaný servis (nepotvrzený termín) — den zůstává volný, půjčování neblokuje
+    const plan = maintenance.find(m => onDay(m) && isPlanOnly(m))
+    if (plan) return { type: 'free', bg: '#fef3c7', color: '#92400e', border: '2px dashed #f59e0b', label: 'Volno · servis v plánu (nepotvrzený termín)' }
 
     // Free day (light green)
     const isToday = dateStr === todayStr
@@ -190,6 +202,7 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
           <Legend bg="#15803d" label="Obsazeno (zaplaceno)" white />
           <Legend bg="#64748b" label="Historie" white />
           <Legend bg="#dc2626" label="Servis" white />
+          {maintenance.some(isPlanOnly) && <Legend bg="#fef3c7" label="Servis v plánu (neblokuje)" border />}
           <Legend bg="#fff" label="Nepotvrzeno / nezaplaceno" border dot />
         </div>
 
@@ -235,7 +248,7 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
                     <div className="flex items-center gap-2">
                       {m.completed_date
                         ? <span style={{ background: '#dcfce7', color: '#16a34a', padding: '2px 8px', borderRadius: 6, fontWeight: 700 }}>Dokončeno</span>
-                        : <span style={{ background: '#fef3c7', color: '#b45309', padding: '2px 8px', borderRadius: 6, fontWeight: 700 }}>{m.status === 'in_service' ? 'V servisu' : 'Naplánováno'}</span>
+                        : <span style={{ background: '#fef3c7', color: '#b45309', padding: '2px 8px', borderRadius: 6, fontWeight: 700 }}>{m.status === 'in_service' ? 'V servisu' : isPlanOnly(m) ? 'Plán — nepotvrzený termín' : 'Naplánováno'}</span>
                       }
                     </div>
                   </div>
@@ -243,7 +256,7 @@ export default function BookingsCalendar({ motoId, onSwitchTab }) {
                     <div style={{ padding: '12px', background: '#fff', border: '1px solid #fecaca', borderTop: 'none', borderRadius: '0 0 10px 10px' }}>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 mb-3" style={{ fontSize: 13 }}>
                         <div><span style={{ fontWeight: 700, color: '#1a2e22' }}>Typ:</span> {sType}</div>
-                        <div><span style={{ fontWeight: 700, color: '#1a2e22' }}>Stav:</span> {m.completed_date ? 'Dokončeno' : m.status === 'in_service' ? 'V servisu' : 'Naplánováno'}</div>
+                        <div><span style={{ fontWeight: 700, color: '#1a2e22' }}>Stav:</span> {m.completed_date ? 'Dokončeno' : m.status === 'in_service' ? 'V servisu' : isPlanOnly(m) ? 'Plán — nepotvrzený termín' : 'Naplánováno'}</div>
                         <div><span style={{ fontWeight: 700, color: '#1a2e22' }}>Servis od:</span> {dateFrom}</div>
                         <div><span style={{ fontWeight: 700, color: '#1a2e22' }}>Plánované dokončení:</span> {dateTo || '—'}</div>
                         <div><span style={{ fontWeight: 700, color: '#1a2e22' }}>Dokončeno:</span> {m.completed_date ? new Date(m.completed_date).toLocaleDateString('cs-CZ') : '—'}</div>

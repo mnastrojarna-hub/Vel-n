@@ -8,7 +8,10 @@ import ServiceChecklistPicker from '../../components/fleet/ServiceChecklistPicke
 import { SERVICE_TASKS } from '../../components/fleet/serviceCatalog'
 import ServiceInvoicesPanel from './ServiceInvoicesPanel'
 import ServiceLogModal from './ServiceLogModal'
+import ServiceTermBar from './ServiceTermBar'
 import { technicianLocked } from './ServiceFormFields'
+
+const termManaged = (log) => 'term_confirmed_at' in log && log.status === 'pending'
 
 /**
  * Karta OTEVŘENÉHO servisu (Aktivní v servisu / servisní knížka): technik odškrtává úkony s poznámkou,
@@ -93,11 +96,13 @@ export default function ServiceLogCard({ log, moto, onReload }) {
 
   return (
     <div className="p-3 rounded-lg" style={{ background: isUrgent ? '#fef2f2' : '#f1faf7', border: `1px solid ${isUrgent ? '#fca5a5' : '#d4e8e0'}` }}>
+      <ServiceTermBar log={log} onChanged={onReload} />
       <div className="flex items-start gap-4 mb-2 flex-wrap">
         <Chip title="Typ">{SERVICE_TYPE_LABELS[log.service_type] || '—'}{isUrgent && <span className="ml-1 text-xs font-bold px-1.5 py-0.5 rounded" style={{ background: '#dc2626', color: '#fff' }}>URGENT</span>}</Chip>
         <Chip title="Servis od">{fmtDate(log.service_date || log.created_at)}</Chip>
-        <div><div className="text-xs font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Plán. dokončení</div>
-          <input type="date" value={returnDate} onChange={e => setReturnDateDirty(e.target.value)} className="rounded text-sm outline-none" style={{ padding: '2px 6px', background: '#fff', border: '1px solid #d4e8e0', width: 140 }} /></div>
+        {/* u naplánovaného servisu se termín mění v pruhu výše (potvrzení kontroluje rezervace) */}
+        {!termManaged(log) && <div><div className="text-xs font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Plán. dokončení</div>
+          <input type="date" value={returnDate} onChange={e => setReturnDateDirty(e.target.value)} className="rounded text-sm outline-none" style={{ padding: '2px 6px', background: '#fff', border: '1px solid #d4e8e0', width: 140 }} /></div>}
         <Chip title={unit}>{fmtKm(log.km_at_service, '')}{log.km_auto && <span className="text-xs ml-1" style={{ color: '#6b7280' }} title="Doplněno automaticky ze stavu tachometru">auto</span>}</Chip>
         <Chip title="Technik">{log.performed_by || <span style={{ color: '#6b7280' }}>zapíše se podle loginu</span>}</Chip>
         <div className="ml-auto"><button onClick={() => setEdit(true)} className="text-xs font-bold cursor-pointer rounded-btn px-2.5 py-1 max-lg:py-2 max-lg:px-3.5" style={{ background: '#dbeafe', color: '#2563eb', border: 'none' }}>Upravit záznam</button></div>

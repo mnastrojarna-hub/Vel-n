@@ -90,7 +90,7 @@ export default function ServiceOverview({ onRefresh, onStk }) {
             </div>
             <div className="p-3">
               {openId === g.moto_id
-                ? <ServiceBundleBox moto={{ id: g.moto_id }} due={g.rows} unitLabel={unit} onPlanned={() => { setOpenId(null); setMsg(`Naplánováno: ${g.model}. Záznam je v záložce „V servisu“.`); reload() }} />
+                ? <ServiceBundleBox moto={{ id: g.moto_id }} due={g.rows} unitLabel={unit} onPlanned={() => { setOpenId(null); setMsg(`Naplánováno: ${g.model}. Termín potvrďte v záložce „V servisu“ — do té doby se motorka dál půjčuje.`); reload() }} />
                 : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-1">
                     {g.rows.filter(r => !r.open_log_id && (r.state === 'overdue' || r.state === 'due_soon')).map(r => (

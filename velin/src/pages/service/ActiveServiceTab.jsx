@@ -9,6 +9,7 @@ import ScheduleServiceModal from './ScheduleServiceModal'
 import ServiceLogCard from './ServiceLogCard'
 import { Section, MotoCard, UnavailableMotoCard, NoLogCard } from './ActiveServiceCards'
 import { localIso } from '../../lib/localDate'
+import { isPlanOnly } from '../../lib/serviceTerm'
 
 const TIME_FILTERS = [
   { key: 'today', label: 'Dnes' },
@@ -79,7 +80,8 @@ export default function ActiveServiceTab({ onRefresh }) {
       for (const l of openLogs) {
         if (l.moto_id && !maintenanceIds.has(l.moto_id) && !unavailableIds.has(l.moto_id) && l.motorcycles) {
           if (!activeWithLogsMap[l.moto_id]) activeWithLogsMap[l.moto_id] = { moto: l.motorcycles, dates: [] }
-          activeWithLogsMap[l.moto_id].dates.push(l.service_date || l.created_at?.slice(0, 10))
+          // plán bez potvrzeného termínu se sám nepřepíná → po termínu není „zaseknutý“, čeká na potvrzení
+          if (!isPlanOnly(l)) activeWithLogsMap[l.moto_id].dates.push(l.service_date || l.created_at?.slice(0, 10))
         }
       }
       const activeWithLogs = Object.values(activeWithLogsMap).map(({ moto, dates }) => {
@@ -120,6 +122,7 @@ export default function ActiveServiceTab({ onRefresh }) {
   const inProgressMotos = []
   const unavailableMotos = []
   const upcomingMotos = []
+  const waitingMotos = []   // plán, jehož den už nastal nebo uplynul → potvrdit nový termín
 
   for (const m of motos) {
     const mLogs = logsByMoto[m.id] || []
@@ -128,6 +131,11 @@ export default function ActiveServiceTab({ onRefresh }) {
 
     if (isUnavailable && mLogs.length > 0) {
       unavailableMotos.push(m)
+      continue
+    }
+
+    if (m.status !== 'maintenance' && mLogs.length > 0 && mLogs.every(isPlanOnly)) {
+      (mLogs.some(l => (l.service_date || '').slice(0, 10) <= today) ? waitingMotos : upcomingMotos).push(m)
       continue
     }
 
@@ -287,6 +295,17 @@ export default function ActiveServiceTab({ onRefresh }) {
           {unavailableMotos.map(m => (
             <UnavailableMotoCard key={m.id} m={m} logs={logsByMoto[m.id] || []} expanded={expanded} setExpanded={setExpanded}
               onAction={setActionMoto} onReload={() => { load(); onRefresh?.() }} />
+          ))}
+        </Section>
+      )}
+
+      {/* ═══ ČEKÁ NA POTVRZENÍ TERMÍNU ═══ */}
+      {waitingMotos.length > 0 && (
+        <Section title="Čeká na potvrzení termínu" color="#b91c1c" bg="#fef2f2" border="#fca5a5" count={waitingMotos.length}
+          subtitle="Plánovaný den nastal nebo uplynul — motorka se dál půjčuje">
+          {waitingMotos.map(m => (
+            <MotoCard key={m.id} m={m} logs={logsByMoto[m.id] || []} expanded={expanded} setExpanded={setExpanded}
+              onAction={setActionMoto} onReload={() => { load(); onRefresh?.() }} upcoming />
           ))}
         </Section>
       )}

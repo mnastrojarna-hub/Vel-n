@@ -4,6 +4,7 @@ import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import StatusBadge from '../../components/ui/StatusBadge'
 import ServiceLogCard from './ServiceLogCard'
+import { termBadge } from '../../lib/serviceTerm'
 
 export function Section({ title, color, bg, border, count, subtitle, children }) {
   return (
@@ -24,6 +25,7 @@ export function MotoCard({ m, logs: mLogs, expanded, setExpanded, onAction, onRe
   const isExp = expanded[m.id]
   const hasUrgent = mLogs.some(l => l.is_urgent)
   const isStuck = m._stuck
+  const term = upcoming ? termBadge(mLogs[0]) : null
 
   return (
     <Card style={isStuck ? { border: '2px solid #dc2626' } : hasUrgent ? { border: '2px solid #f87171' } : undefined}>
@@ -35,13 +37,15 @@ export function MotoCard({ m, logs: mLogs, expanded, setExpanded, onAction, onRe
           {m.branches?.name && <span className="text-sm" style={{ color: '#1a2e22' }}>{m.branches.name}</span>}
           {hasUrgent && <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: '#dc2626', color: '#fff' }}>URGENT</span>}
           {isStuck && <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: '#fef3c7', color: '#b45309' }}>Otevřený log — stav: {m.status}</span>}
-          {upcoming && mLogs[0]?.service_date && (
+          {upcoming && !term && mLogs[0]?.service_date && (
             <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: '#ecfdf5', color: '#059669' }}>
               {new Date(mLogs[0].service_date).toLocaleDateString('cs-CZ')}
             </span>
           )}
         </div>
-        {upcoming
+        {term
+          ? <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: term.bg, color: term.color }}>{term.label}</span>
+          : upcoming
           ? <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0' }}>Naplánováno</span>
           : <StatusBadge status={isStuck ? m.status : 'maintenance'} />}
         {mLogs.length > 0 && <span className="text-sm font-bold" style={{ color: '#b45309' }}>{mLogs.length} záznam{mLogs.length > 1 ? 'y' : ''}</span>}

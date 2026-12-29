@@ -26,6 +26,23 @@ export const tomorrowIso = () => { const d = new Date(); d.setDate(d.getDate() +
 /** Cena servisu: nahraná faktura má přednost před odhadem (cost). */
 export const effectiveCost = (l) => Number(l?.invoiced_amount) > 0 ? Number(l.invoiced_amount) : (Number(l?.cost) || 0)
 
+// Naplánovaný servis × půjčování: viz lib/serviceTerm.js
+let supportedPromise = null
+/** Umí databáze potvrzování termínu? (zjistí se jednou za načtení stránky) */
+export function termSupported() {
+  if (!supportedPromise) {
+    supportedPromise = supabase.from('maintenance_log').select('term_confirmed_at').limit(1)
+      // 42703 = sloupec v databázi není (platí do obnovení stránky); jiná chyba (výpadek) se zkusí příště znovu
+      .then(({ error }) => { if (error && error.code !== '42703') supportedPromise = null; return !error }, () => { supportedPromise = null; return false })
+  }
+  return supportedPromise
+}
+
+/** Jen plán bez potvrzeného termínu? Záznam bez sloupce term_confirmed_at (starší databáze) = není plán. */
+export function isPlanOnly(log) {
+  return !!log && 'term_confirmed_at' in log && !log.completed_date && log.status === 'pending' && !log.term_confirmed_at && !log.is_urgent
+}
+
 export const isLogCompleted = (l) => l?.status === 'completed' || !!l?.completed_date
 export const logStartDate = (l) => (l?.service_date || l?.created_at || '').slice(0, 10)
 /** Stav záznamu pro UI: completed / in_service / planned */
@@ -66,12 +83,14 @@ export async function acceptServiceState(motoId = null, note = null) {
 }
 
 /**
- * Kontrola rezervací před naplánováním servisu (od `date` je motorka v servisu → nepůjde půjčit).
+ * Kontrola rezervací před zahájením servisu (motorka v servisu nejde půjčit). Plán na jindy se neptá — viz lib/serviceTerm.js.
  * Probíhající pronájem = potvrdit, kolidující nadcházející rezervace = upozornit. Vrací false = zrušeno.
  */
 export async function confirmServiceStart(motoId, date, label = 'servis') {
   const today = todayIso()
   const start = date || today
+  // plán na jindy nic neblokuje — rezervace se kontrolují až při potvrzení termínu (service_confirm_term)
+  if (start > today && await termSupported()) return true
   if (start <= today) {
     const { data: active } = await supabase.from('bookings').select('id, end_date, profiles(full_name)').eq('moto_id', motoId).eq('status', 'active').gte('end_date', today)
     if (active?.length > 0 && !window.confirm(`Motorka má ${active.length} probíhající pronájem (${active.map(b => b.profiles?.full_name || '?').join(', ')}). ${label} ji vyřadí z půjčování. Pokračovat?`)) return false

@@ -71,7 +71,7 @@ export default function ServiceLogModal({ entry, motoId: presetMotoId, defaultSt
       debugLog('ServiceLog', 'handleSave', { isEdit: !!entry, moto_id: form.moto_id, status: form.status })
       const today = todayIso()
       const serviceFrom = form.service_from || today
-      // nový otevřený záznam (v servisu / naplánovaný) = motorka od termínu nepůjde půjčit → kontrola rezervací
+      // servis od dneška = motorka nepůjde půjčit → kontrola rezervací; plán na jindy se ptá až při potvrzení termínu
       if (isNew && form.status !== 'completed' && !(await confirmServiceStart(form.moto_id, serviceFrom, form.status === 'in_service' ? 'Servis' : 'Plánovaný servis'))) { setSaving(false); return }
       if (completingNow && items.some(i => !i.done) && !window.confirm(`${items.filter(i => !i.done).length} úkon(ů) není odškrtnuto — do servisní knížky se nezapíší jako provedené. Uložit přesto?`)) { setSaving(false); return }
       const hourly = 500

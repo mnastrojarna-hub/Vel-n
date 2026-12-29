@@ -8,6 +8,8 @@ chování — jen bezpečnější z možností. **Tučně** = potřebuji před d
 - **1 — úkony jen podle času**: stanou se body kontroly při velkém servisu podle km; samostatně nevyskakují.
 - **4 — průchod běžícím Velínem**: nebude. Místo něj seznam k ověření majitelem — `KONTROLA_NAZIVO.md`.
 - **5 — tržby**: závazný zdroj jsou doklady (faktury − dobropisy), v celém Velínu.
+- **Servis × výpůjčky** (2026-12-29): plánovaný servis neblokuje, dokud obsluha nepotvrdí termín (s kontrolou
+  rezervací); ruční přesun do servisu a urgentní servis blokují hned — `OPRAVENO_2.md` §7.
 - **13 — schovat**: Zaměstnanci, Státní správa, AI Ředitel a zvonek AI, žluté bloky. Provedeno jen to, co
   hlubší kontrola dovolila — viz `OPRAVENO.md` §5; zbývá rozhodnout 13b níže.
 - **9 — zápisy při otevření stránky**: ano, přesunout na server („Jo, tak dej zápis přes server.“).
