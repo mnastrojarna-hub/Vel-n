@@ -3,8 +3,10 @@ import Button from '../../components/ui/Button'
 import SOSTimeline from './SOSTimeline'
 import MapyAddressAutocomplete from '../../components/shared/MapyAddressAutocomplete'
 import { MAPY_CZ_API_KEY, mapyLinkUrl, mapyNavigateUrl } from '../../lib/mapyCz'
-import { DAMAGE_LABELS, InfoRow, TYPE_LABELS, TYPE_ICONS } from './SOSDetailConstants'
+import { DAMAGE_LABELS, InfoRow, TYPE_LABELS, TYPE_ICONS, STATUS_COLORS } from './SOSDetailConstants'
 import { safeHttpUrl } from '../../lib/htmlEscape'
+import { czk, dateText, dateTimeText } from '../../lib/format'
+import { STATUS_MAP, getDisplayStatus } from '../../components/ui/StatusBadge'
 
 export function DamageCard({ incident, isAccident }) {
   if (!isAccident || !incident.damage_severity) return null
@@ -55,7 +57,7 @@ export function CustomerCard({ customer, incident }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
           <InfoRow label="Jméno" value={customer?.full_name || incident.profiles?.full_name} />
           <InfoRow label="Telefon" value={customer?.phone || incident.profiles?.phone} />
-          <InfoRow label="Email" value={customer?.email || incident.profiles?.email} />
+          <InfoRow label="E-mail" value={customer?.email || incident.profiles?.email} />
           <InfoRow label="Město" value={customer?.city} />
         </div>
       </Card>
@@ -85,10 +87,10 @@ export function BookingCard({ booking }) {
           <h4 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Rezervace</h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
             <InfoRow label="ID" value={booking.id?.slice(-8).toUpperCase()} mono />
-            <InfoRow label="Stav" value={booking.status} />
-            <InfoRow label="Od" value={booking.start_date} />
-            <InfoRow label="Do" value={booking.end_date} />
-            <InfoRow label="Částka" value={booking.total_price ? `${Number(booking.total_price).toLocaleString('cs-CZ')} Kč` : '—'} />
+            <InfoRow label="Stav" value={STATUS_MAP[getDisplayStatus(booking)]?.label || booking.status} />
+            <InfoRow label="Od" value={dateText(booking.start_date)} />
+            <InfoRow label="Do" value={dateText(booking.end_date)} />
+            <InfoRow label="Částka" value={czk(booking.total_price)} />
           </div>
         </Card>
   )
@@ -142,7 +144,7 @@ L.marker([${lat}, ${lng}]).addTo(map);
 export function AdminNotesCard({ adminNotes, setAdminNotes, saveField }) {
   return (
       <Card>
-        <h4 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Poznámky admina</h4>
+        <h4 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Interní poznámky</h4>
         <textarea value={adminNotes} onChange={e => setAdminNotes(e.target.value)}
           rows={3} placeholder="Interní poznámky (zákazník je nevidí)…"
           className="w-full rounded-btn text-sm outline-none"
@@ -166,7 +168,7 @@ export function ResolutionCard({ incident, resolution, setResolution, saveField 
           />
           {incident.resolved_at && (
             <div className="text-sm mt-1" style={{ color: '#1a2e22' }}>
-              Vyřešeno: {new Date(incident.resolved_at).toLocaleString('cs-CZ')}
+              Vyřešeno: {dateTimeText(incident.resolved_at)}
             </div>
           )}
         </Card>
@@ -243,7 +245,7 @@ export function PhotosCard({ incident, isPhotoOnly, relatedIncidents, showLinkPh
                             {TYPE_ICONS[ri.type] || '⚠️'} {ri.title || TYPE_LABELS[ri.type] || ri.type}
                           </div>
                           <div className="text-sm" style={{ color: '#1a2e22' }}>
-                            #{ri.id?.slice(0, 8)} · {ri.status} · {ri.created_at ? new Date(ri.created_at).toLocaleString('cs-CZ') : ''}
+                            #{ri.id?.slice(0, 8)} · {STATUS_COLORS[ri.status]?.label || ri.status} · {ri.created_at ? dateTimeText(ri.created_at) : ''}
                             {ri.photos?.length ? ` · ${ri.photos.length} fotek` : ''}
                           </div>
                         </div>
@@ -269,8 +271,8 @@ export function PhotosCard({ incident, isPhotoOnly, relatedIncidents, showLinkPh
 export function TimelineCard({ incident }) {
   return (
     <Card>
-      <h4 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Timeline</h4>
-      <SOSTimeline incidentId={incident.id} />
+      <h4 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>Průběh</h4>
+      <SOSTimeline incidentId={incident.id} heading={false} />
     </Card>
   )
 }

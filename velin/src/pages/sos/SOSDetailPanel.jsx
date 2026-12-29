@@ -8,6 +8,10 @@ import { ActionsCard } from './SOSDetailActionsCard'
 import { DecisionCard, MotoSelectorCard, ReplacementOrderCard } from './SOSDetailReplacementCard'
 import { DamageCard, NearestServiceCard, CustomerCard, MotoCard, BookingCard, MapCard, AdminNotesCard, ResolutionCard, MessageCard, PhotosCard, TimelineCard } from './SOSDetailInfoCards'
 import SOSServiceCard from './SOSServiceCard'
+import { LoadError } from '../../components/ui/States'
+import { ask, tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
+import { once } from './once'
 
 export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
   const [booking, setBooking] = useState(null)
@@ -37,7 +41,20 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
   const [sosServiceLogId, setSosServiceLogId] = useState(null)
   const [sosServiceLog, setSosServiceLog] = useState(null)
   const [serviceLogBusy, setServiceLogBusy] = useState(false)
+  const [loadErr, setLoadErr] = useState(null)
+  // „nenalezeno“ (PGRST116) chyba není; výpadek ano — prázdná karta pak neznamená, že údaj neexistuje
+  const seen = ({ data, error }) => { if (error && error.code !== 'PGRST116') setLoadErr(error); return data }
 
+  function loadAll() {
+    setLoadErr(null)
+    loadDetails()
+    loadAdmins()
+    loadReplacementMoto()
+    loadIncidentNotes()
+    loadTimelineActions()
+    loadRelatedIncidents()
+    loadSosServiceLog()
+  }
 
   useEffect(() => {
     // Reset all state when incident changes to prevent stale view
@@ -48,13 +65,7 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
     setMsgSent(false)
     setReplacementMoto(null)
     if (!incident) return
-    loadDetails()
-    loadAdmins()
-    loadReplacementMoto()
-    loadIncidentNotes()
-    loadTimelineActions()
-    loadRelatedIncidents()
-    loadSosServiceLog()
+    loadAll()
     setAdminNotes(incident.admin_notes || '')
     setResolution(incident.resolution || '')
     setPoliceNumber(incident.police_report_number || '')
@@ -64,47 +75,50 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
   }, [incident?.id])
 
   async function loadTimelineActions() {
-    const { data } = await supabase
+    const data = seen(await supabase
       .from('sos_timeline')
       .select('action')
-      .eq('incident_id', incident.id)
+      .eq('incident_id', incident.id))
     setTimelineActions((data || []).map(d => d.action || ''))
   }
 
   async function loadRelatedIncidents() {
     setRelatedIncidents([])
     if (!incident?.booking_id) return
-    const { data } = await supabase.from('sos_incidents')
+    const data = seen(await supabase.from('sos_incidents')
       .select('id, type, title, description, status, photos, created_at')
       .eq('booking_id', incident.booking_id)
       .neq('id', incident.id)
-      .order('created_at', { ascending: false })
+      .order('created_at', { ascending: false }))
     setRelatedIncidents(data || [])
   }
 
   async function loadSosServiceLog() {
     setSosServiceLog(null)
     setSosServiceLogId(null)
-    const { data } = await supabase.from('maintenance_log')
+    const data = seen(await supabase.from('maintenance_log')
       .select('id, description, service_date, scheduled_date, status, items, is_urgent, service_type')
       .eq('sos_incident_id', incident.id)
       .is('completed_date', null)
       .order('created_at', { ascending: false })
       .limit(1)
-      .single()
+      .single())
     if (data) {
       setSosServiceLog(data)
       setSosServiceLogId(data.id)
     }
   }
 
-  async function linkPhotosToIncident(targetIncidentId) {
+  const linkPhotosToIncident = (targetIncidentId) => once('sos-fotky', () => linkPhotos(targetIncidentId))
+
+  async function linkPhotos(targetIncidentId) {
     if (!incident?.photos?.length || linkingPhotos) return
-    if (!window.confirm('Přiřadit fotky z této fotodokumentace k vybranému incidentu?\n\nFotky budou zkopírovány (zůstanou i zde).')) return
+    if (!(await ask('Přiřadit fotky z této fotodokumentace k vybranému incidentu?\n\nFotky budou zkopírovány (zůstanou i zde).', { confirmLabel: 'Přiřadit fotky' }))) return
     setLinkingPhotos(true)
     try {
-      const { data: target } = await supabase.from('sos_incidents')
+      const { data: target, error: targetErr } = await supabase.from('sos_incidents')
         .select('photos').eq('id', targetIncidentId).single()
+      if (targetErr) throw targetErr   // jinak by zápis níže přepsal fotky, které se jen nepodařilo načíst
       const existingPhotos = target?.photos || []
       const mergedPhotos = [...existingPhotos, ...incident.photos]
       await supabase.from('sos_incidents')
@@ -121,23 +135,23 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
         performed_by: user?.email || 'Admin', admin_id: user?.id,
       })
       setShowLinkPhotos(false)
-      alert('✅ Fotky úspěšně přiřazeny!')
+      await tell('Fotky přiřazeny.')
       onRefresh?.()
     } catch (e) {
       console.error('[SOS] linkPhotos error:', e)
-      alert('❌ Chyba: ' + e.message)
+      await tell('Fotky se nepodařilo přiřadit: ' + staffErr(e), { danger: true })
     }
     setLinkingPhotos(false)
   }
 
   async function loadIncidentNotes() {
     setIncidentNotes([])
-    const { data } = await supabase
+    const data = seen(await supabase
       .from('sos_timeline')
       .select('*')
       .eq('incident_id', incident.id)
       .eq('action', 'admin_note')
-      .order('created_at', { ascending: false })
+      .order('created_at', { ascending: false }))
     setIncidentNotes(data || [])
   }
 
@@ -146,17 +160,19 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
     setSavingNote(true)
     try {
       const { data: { user } } = await supabase.auth.getUser()
-      await supabase.from('sos_timeline').insert({
+      const { error } = await supabase.from('sos_timeline').insert({
         incident_id: incident.id,
         action: 'admin_note',
         description: noteText.trim(),
         performed_by: user?.email || 'Admin',
         admin_id: user?.id,
       })
+      if (error) throw error   // text zůstane v poli
       setNoteText('')
       loadIncidentNotes()
     } catch (e) {
       console.error('[SOSDetail] addNote failed:', e)
+      await tell('Poznámka se neuložila: ' + staffErr(e), { danger: true })
     }
     setSavingNote(false)
   }
@@ -177,9 +193,9 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
     let foundMoto = false
     if (incident.booking_id || incident.bookings?.id) {
       const bookingId = incident.booking_id || incident.bookings?.id
-      const { data: b } = await supabase.from('bookings')
+      const b = seen(await supabase.from('bookings')
         .select('*, motorcycles!moto_id(*, branches(name)), profiles(*)')
-        .eq('id', bookingId).single()
+        .eq('id', bookingId).single())
       if (b) {
         setBooking(b)
         if (b.profiles) setCustomer(b.profiles)
@@ -201,7 +217,7 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
       }
     }
     if (!customer && incident.user_id) {
-      const { data: p } = await supabase.from('profiles').select('*').eq('id', incident.user_id).single()
+      const p = seen(await supabase.from('profiles').select('*').eq('id', incident.user_id).single())
       if (p) setCustomer(p)
     }
   }
@@ -225,19 +241,21 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
     onRefresh?.()
   }
 
-  async function updateIncidentStatus(newStatus) {
-    await handleUpdateIncidentStatus(incident, newStatus, onRefresh)
-  }
+  const updateIncidentStatus = (newStatus) =>
+    once('sos-stav-' + incident.id, () => handleUpdateIncidentStatus(incident, newStatus, onRefresh))
 
-  async function setMotoToService() {
+  const setMotoToService = () => once('sos-servis', async () => {
     await handleSetMotoToService(incident, moto, booking, onRefresh, setMotoInService, loadTimelineActions, setSosServiceLogId)
     await loadSosServiceLog()
-  }
+  })
 
-  async function updateDecision(decision) {
+  const updateDecision = (decision) => once('sos-rozhodnuti', () => saveDecision(decision))
+  const updateFault = (isFault) => once('sos-zavineni', () => saveFault(isFault))
+
+  async function saveDecision(decision) {
     // SAFETY: Confirm decision change — affects customer billing
     const label = DECISION_LABELS[decision] || decision
-    if (!window.confirm(`Nastavit rozhodnutí zákazníka na:\n\n${label}\n\nTato informace se zaznamená do timeline.`)) return
+    if (!(await ask(`Nastavit rozhodnutí zákazníka na:\n\n${label}\n\nTato informace se zaznamená do průběhu.`, { confirmLabel: 'Nastavit' }))) return
     await debugAction('sos.updateDecision', 'SOSDetailPanel', () =>
       supabase.from('sos_incidents').update({ customer_decision: decision }).eq('id', incident.id)
     , { incident_id: incident.id, decision })
@@ -250,12 +268,12 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
     onRefresh?.()
   }
 
-  async function updateFault(isFault) {
+  async function saveFault(isFault) {
     // SAFETY: Fault assignment has financial impact — confirm
     const msg = isFault
       ? 'Nastavit zavinění na ZÁKAZNÍKA?\n\n⚠️ Zákazník bude platit náklady za náhradní moto a odtah.'
       : 'Nastavit jako CIZÍ ZAVINĚNÍ?\n\n💚 Zákazník nebude nic platit — náhradní moto a odtah zdarma.'
-    if (!window.confirm(msg)) return
+    if (!(await ask(msg, { danger: isFault, confirmLabel: isFault ? 'Zavinil zákazník' : 'Cizí zavinění' }))) return
     await debugAction('sos.updateFault', 'SOSDetailPanel', () =>
       supabase.from('sos_incidents').update({ customer_fault: isFault }).eq('id', incident.id)
     , { incident_id: incident.id, customer_fault: isFault })
@@ -269,9 +287,10 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
   }
 
   async function saveField(field, value) {
-    await debugAction('sos.saveField', 'SOSDetailPanel', () =>
+    const res = await debugAction('sos.saveField', 'SOSDetailPanel', () =>
       supabase.from('sos_incidents').update({ [field]: value }).eq('id', incident.id)
     , { incident_id: incident.id, field, value })
+    if (res?.error) await tell('Údaj se neuložil: ' + staffErr(res.error), { danger: true })
   }
 
   async function ensureBookingSwap() {
@@ -282,25 +301,17 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
     await handleLoadAvailableMotos(moto, incident, setAvailableMotos, setShowMotoSelector)
   }
 
-  async function adminInitiateReplacement(selectedMoto) {
-    await handleAdminInitiateReplacement(selectedMoto, incident, setSwapping, setShowMotoSelector, onRefresh)
-  }
+  const adminInitiateReplacement = (selectedMoto) =>
+    once('sos-vymena', () => handleAdminInitiateReplacement(selectedMoto, incident, setSwapping, setShowMotoSelector, onRefresh))
 
-  async function updateReplacementStatus(newStatus) {
-    await handleUpdateReplacementStatus(incident, newStatus, ensureBookingSwap, loadTimelineActions, onRefresh)
-  }
+  const updateReplacementStatus = (newStatus) =>
+    once('sos-vymena', () => handleUpdateReplacementStatus(incident, newStatus, ensureBookingSwap, loadTimelineActions, onRefresh))
 
-  async function retriggerSosFab() {
-    await handleRetriggerSosFab(incident, onRefresh)
-  }
+  const retriggerSosFab = () => once('sos-vymena', () => handleRetriggerSosFab(incident, onRefresh))
 
-  async function approveReplacement() {
-    await handleApproveReplacement(incident, ensureBookingSwap, onRefresh)
-  }
+  const approveReplacement = () => once('sos-vymena', () => handleApproveReplacement(incident, ensureBookingSwap, onRefresh))
 
-  async function rejectReplacement(reason) {
-    await handleRejectReplacement(incident, reason, onRefresh)
-  }
+  const rejectReplacement = (reason) => once('sos-vymena', () => handleRejectReplacement(incident, reason, onRefresh))
 
   async function sendMessage() {
     if (!message.trim() || !customer?.id) return
@@ -320,15 +331,17 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
         }).select().single()
         thread = newThread
       }
+      if (!thread) throw new Error('Nepodařilo se založit konverzaci se zákazníkem.')
 
       if (thread) {
         const msgData = {
           thread_id: thread.id, direction: 'admin', sender_name: 'Admin (SOS)',
           content: message.trim(), read_at: new Date().toISOString(),
         }
-        await debugAction('sos.sendMessage', 'SOSDetailPanel', () =>
+        const sent = await debugAction('sos.sendMessage', 'SOSDetailPanel', () =>
           supabase.from('messages').insert(msgData)
         , { incident_id: incident.id, customer_id: customer.id, content: message.trim() })
+        if (sent?.error) throw sent.error   // neodeslaná zpráva se nesmí tvářit jako odeslaná
         await supabase.from('message_threads').update({ last_message_at: new Date().toISOString() }).eq('id', thread.id)
       }
 
@@ -344,7 +357,10 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
       setMsgSent(true)
       await loadTimelineActions()
       setTimeout(() => setMsgSent(false), 3000)
-    } catch (e) { console.error('[SOS] sendMessage error:', e) }
+    } catch (e) {
+      console.error('[SOS] sendMessage error:', e)
+      await tell('Zpráva se neodeslala: ' + staffErr(e), { danger: true })
+    }
     setSending(false)
   }
 
@@ -361,6 +377,7 @@ export default function SOSDetailPanel({ incident, onClose, onRefresh }) {
 
   return (
     <div className="space-y-4">
+      <LoadError error={loadErr} what="všechny údaje incidentu" onRetry={loadAll} />
       <HeaderCard incident={incident} sev={sev} sc={sc} displayTitle={displayTitle} isActive={isActive} admins={admins} assignAdmin={assignAdmin} updateIncidentStatus={updateIncidentStatus} timelineActions={timelineActions} motoInService={motoInService} moto={moto} onClose={onClose} customer={customer} setMotoToService={setMotoToService} />
       <NotesCard incidentNotes={incidentNotes} noteText={noteText} setNoteText={setNoteText} addNote={addNote} savingNote={savingNote} />
       <WorkflowStepperCard incident={incident} timelineActions={timelineActions} motoInService={motoInService} moto={moto} />

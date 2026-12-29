@@ -1,4 +1,7 @@
 import Card from '../../components/ui/Card'
+import { ask, tell } from '../../lib/ask'
+import { czk, dateText, dateTimeText } from '../../lib/format'
+import { once } from './once'
 import { DECISION_LABELS, REPLACEMENT_STATUS_LABELS, REPLACEMENT_STATUS_COLORS, InfoRow } from './SOSDetailConstants'
 
 export function DecisionCard({ incident, isActive, isMajor, isAccident, updateDecision, updateFault }) {
@@ -133,15 +136,15 @@ export function ReplacementOrderCard({ incident, replacementMoto, showRejectForm
               <InfoRow label="Adresa" value={`${incident.replacement_data.delivery_address || '?'}, ${incident.replacement_data.delivery_city || '?'}`} />
               {incident.replacement_data.delivery_zip && <InfoRow label="PSČ" value={incident.replacement_data.delivery_zip} />}
               {incident.replacement_data.delivery_note && <InfoRow label="Poznámka" value={incident.replacement_data.delivery_note} />}
-              <InfoRow label="Pronájem/den" value={incident.replacement_data.daily_price ? `${Number(incident.replacement_data.daily_price).toLocaleString('cs-CZ')} Kč` : '—'} />
-              <InfoRow label="Přistavení" value={incident.replacement_data.delivery_fee ? `${Number(incident.replacement_data.delivery_fee).toLocaleString('cs-CZ')} Kč + km` : '—'} />
+              <InfoRow label="Pronájem/den" value={incident.replacement_data.daily_price ? czk(incident.replacement_data.daily_price) : '—'} />
+              <InfoRow label="Přistavení" value={incident.replacement_data.delivery_fee ? `${czk(incident.replacement_data.delivery_fee)} + km` : '—'} />
             </div>
             <div className="mt-2 pt-2" style={{ borderTop: '1px solid #fecaca' }}>
               <div className="flex justify-between items-center">
                 <span className="font-extrabold text-sm" style={{ color: '#b91c1c' }}>Celkem k úhradě:</span>
                 <span className="font-extrabold text-sm" style={{ color: '#b91c1c' }}>
                   {incident.replacement_data.payment_status === 'free' ? '0 Kč (zdarma)' :
-                    incident.replacement_data.payment_amount ? `${Number(incident.replacement_data.payment_amount).toLocaleString('cs-CZ')} Kč` : '—'}
+                    incident.replacement_data.payment_amount ? czk(incident.replacement_data.payment_amount) : '—'}
                 </span>
               </div>
               {/* Výrazný platební status */}
@@ -159,7 +162,7 @@ export function ReplacementOrderCard({ incident, replacementMoto, showRejectForm
                 {incident.replacement_data.payment_status === 'pending' && '❌ NEZAPLACENO — zákazník ještě neuhradil poplatek'}
                 {incident.replacement_data.payment_status === 'processing' && '⏳ Platba se zpracovává...'}
                 {!incident.replacement_data.payment_status && '❓ Stav platby neznámý'}
-                {incident.replacement_data.paid_at && ` · ${new Date(incident.replacement_data.paid_at).toLocaleString('cs-CZ')}`}
+                {incident.replacement_data.paid_at && ` · ${dateTimeText(incident.replacement_data.paid_at)}`}
               </div>
               {incident.replacement_data.customer_fault && (
                 <div className="text-sm font-bold mt-1" style={{ color: '#dc2626' }}>
@@ -168,7 +171,7 @@ export function ReplacementOrderCard({ incident, replacementMoto, showRejectForm
               )}
               {incident.replacement_data.customer_confirmed_at && (
                 <div className="text-sm mt-1" style={{ color: '#1a2e22' }}>
-                  Objednáno: {new Date(incident.replacement_data.customer_confirmed_at).toLocaleString('cs-CZ')}
+                  Objednáno: {dateTimeText(incident.replacement_data.customer_confirmed_at)}
                 </div>
               )}
             </div>
@@ -186,7 +189,7 @@ export function ReplacementOrderCard({ incident, replacementMoto, showRejectForm
                 <InfoRow label="Původní rez." value={`#${(incident.replacement_data.original_booking_id || incident.original_booking_id || '').slice(-8).toUpperCase()}`} mono />
                 <InfoRow label="Nová rez." value={`#${(incident.replacement_data.replacement_booking_id || incident.replacement_booking_id || '').slice(-8).toUpperCase()}`} mono />
                 {incident.replacement_data.original_end_date && (
-                  <InfoRow label="Pův. konec" value={new Date(incident.replacement_data.original_end_date).toLocaleDateString('cs-CZ')} />
+                  <InfoRow label="Pův. konec" value={dateText(incident.replacement_data.original_end_date)} />
                 )}
                 {(incident.replacement_data.original_end_date || incident.replacement_data.remaining_days) && (() => {
                   const endDate = incident.replacement_data.original_end_date ? new Date(incident.replacement_data.original_end_date + (incident.replacement_data.original_end_date.includes('T') ? '' : 'T23:59:59')) : null
@@ -209,7 +212,7 @@ export function ReplacementOrderCard({ incident, replacementMoto, showRejectForm
             </div>
           )}
 
-          {/* WARNING: Swap neproběhl — manuální tlačítko */}
+          {/* Rezervace se nepřepnuly — ruční tlačítko */}
           {incident.replacement_data?.replacement_moto_id &&
             !(incident.replacement_data.original_booking_id || incident.original_booking_id) &&
             !(incident.replacement_data.replacement_booking_id || incident.replacement_booking_id) && (
@@ -220,32 +223,32 @@ export function ReplacementOrderCard({ incident, replacementMoto, showRejectForm
                 ⚠️ Rezervace NEBYLA přepnuta!
               </div>
               <div style={{ color: '#b91c1c' }}>
-                Zákazník objednal náhradní motorku, ale automatický swap selhal. Původní rezervace je stále aktivní a nová nebyla vytvořena.
+                Zákazník objednal náhradní motorku, ale rezervace se samy nepřepnuly. Původní rezervace je stále aktivní a nová nebyla vytvořena.
               </div>
-              <button onClick={async () => {
-                if (!window.confirm('Provést swap rezervací nyní?\n\nPůvodní rezervace bude ukončena a vytvoří se nová s náhradní motorkou.')) return
+              <button onClick={() => once('sos-vymena', async () => {
+                if (!(await ask('Přepnout rezervace nyní?\n\nPůvodní rezervace bude ukončena a vytvoří se nová s náhradní motorkou.', { confirmLabel: 'Přepnout rezervace' }))) return
                 const result = await ensureBookingSwap()
                 if (result?.replacement_booking_id) {
-                  alert('✅ Swap proveden úspěšně! Nová rezervace: #' + result.replacement_booking_id.slice(-8).toUpperCase())
+                  await tell('Rezervace přepnuty. Nová rezervace: #' + result.replacement_booking_id.slice(-8).toUpperCase())
                 } else {
-                  alert('❌ Swap se nepodařil. Zkontrolujte konzoli pro detaily.')
+                  await tell('Přepnutí rezervací se nepodařilo. Zkuste to znovu, nebo náhradní motorku přiřaďte ručně.', { danger: true })
                 }
                 onRefresh?.()
-              }}
+              })}
                 className="mt-2 rounded-btn text-sm font-extrabold tracking-wide cursor-pointer border-none max-lg:min-h-[40px]"
                 style={{ padding: '8px 16px', background: '#dc2626', color: '#fff' }}>
-                🔄 Provést swap rezervací nyní
+                🔄 Přepnout rezervace nyní
               </button>
             </div>
           )}
 
-          {/* Akce: Znovu vyvolat FAB v appce zákazníka */}
+          {/* Akce: znovu ukázat výzvu v aplikaci zákazníka */}
           {(incident.replacement_status === 'selecting' || incident.replacement_status === 'pending_payment') && (
             <div className="mt-3 flex gap-2">
               <button onClick={retriggerSosFab}
                 className="flex-1 rounded-btn text-sm font-extrabold tracking-wide cursor-pointer border-none max-lg:min-h-[40px]"
                 style={{ padding: '8px 12px', background: '#d97706', color: '#fff' }}>
-                🔔 Znovu vyvolat FAB v appce
+                🔔 Znovu ukázat výzvu v aplikaci zákazníka
               </button>
             </div>
           )}
@@ -274,7 +277,7 @@ export function ReplacementOrderCard({ incident, replacementMoto, showRejectForm
                     style={{ padding: '8px 10px', background: '#fff', border: '1px solid #fca5a5', resize: 'vertical' }}
                   />
                   <div className="flex gap-2">
-                    <button onClick={() => { rejectReplacement(rejectReason); setShowRejectForm(false) }}
+                    <button onClick={async () => { if ((await rejectReplacement(rejectReason)) !== false) setShowRejectForm(false) }}
                       className="flex-1 rounded-btn text-sm font-extrabold cursor-pointer border-none max-lg:min-h-[40px]"
                       style={{ padding: '8px 12px', background: '#dc2626', color: '#fff' }}>
                       Potvrdit zamítnutí
@@ -290,7 +293,7 @@ export function ReplacementOrderCard({ incident, replacementMoto, showRejectForm
             </div>
           )}
 
-          {/* Akce: Změnit status přistavení */}
+          {/* Akce: změnit stav přistavení */}
           {incident.replacement_status === 'approved' && (
             <div className="mt-3 flex gap-2">
               <button onClick={() => updateReplacementStatus('dispatched')}

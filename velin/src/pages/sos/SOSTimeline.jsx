@@ -2,11 +2,13 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugAction, debugLog, debugError } from '../../lib/debugLog'
 import { mapyLinkUrl } from '../../lib/mapyCz'
+import { dateTimeText } from '../../lib/format'
+import { LoadError } from '../../components/ui/States'
 
-
-export default function SOSTimeline({ incidentId }) {
+export default function SOSTimeline({ incidentId, heading = true }) {
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(true)
+  const [err, setErr] = useState(null)
 
   useEffect(() => {
     // Reset state when incident changes to prevent stale data
@@ -29,25 +31,29 @@ export default function SOSTimeline({ incidentId }) {
       )
       if (error) throw error
       setEvents(data || [])
+      setErr(null)
     } catch (e) {
       debugError('SOSTimeline', 'load', e)
+      setErr(e)
     }
     setLoading(false)
   }
 
-  if (loading) return <div className="text-sm py-2" style={{ color: '#1a2e22' }}>Načítám timeline…</div>
+  if (loading) return <div className="text-sm py-2" style={{ color: '#1a2e22' }}>Načítám průběh…</div>
 
-  if (events.length === 0) return <div className="text-sm py-2" style={{ color: '#1a2e22' }}>Žádné záznamy v timeline</div>
+  if (err) return <LoadError error={err} what="průběh incidentu" onRetry={load} />
+
+  if (events.length === 0) return <div className="text-sm py-2" style={{ color: '#1a2e22' }}>Zatím žádné záznamy</div>
 
   return (
     <div className="space-y-2 mt-3">
-      <div className="text-sm font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Timeline</div>
+      {heading && <div className="text-sm font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Průběh</div>}
       {events.map(e => (
         <div key={e.id} className="flex items-start gap-2">
           <div className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ background: '#74FB71' }} />
           {/* Telefon/tablet: dlouhé texty (URL, e-mail) zalomit, nevytlačovat do strany */}
           <div className="max-lg:min-w-0 max-lg:[overflow-wrap:anywhere]">
-            <div className="text-sm font-bold" style={{ color: '#0f1a14' }}>{e.action || e.description || '—'}</div>
+            <div className="text-sm font-bold" style={{ color: '#0f1a14' }}>{e.action === 'admin_note' ? `Poznámka: ${e.description || ''}` : e.action || e.description || '—'}</div>
             {e.data?.note && <div className="text-sm" style={{ color: '#1a2e22' }}>{e.data.note}</div>}
             {e.data?.latitude && e.data?.longitude && (
               <a href={mapyLinkUrl(e.data.latitude, e.data.longitude)}
@@ -58,7 +64,7 @@ export default function SOSTimeline({ incidentId }) {
               </a>
             )}
             <div className="text-sm" style={{ color: '#1a2e22' }}>
-              {e.created_at ? new Date(e.created_at).toLocaleString('cs-CZ') : ''}
+              {e.created_at ? dateTimeText(e.created_at) : ''}
               {e.performed_by && ` · ${e.performed_by}`}
             </div>
           </div>
