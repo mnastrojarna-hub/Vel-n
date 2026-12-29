@@ -67,7 +67,7 @@ jobs:
           # 1) zivy seznam z projektu, 2) adresare v repu, 3) historicky pevny seznam - sjednoceno
           LIVE="$(supabase functions list --project-ref "$PROJECT_REF" -o json 2>/dev/null | jq -r '.[] | (.slug // .name) // empty' 2>/dev/null)"
           LOCAL="$(ls -d supabase/functions/*/ 2>/dev/null | xargs -n1 basename | grep -v -E '^(_shared|migrations)$')"
-          FIXED="admin-auth admin-reset-password ai-copilot ai-moto-agent ai-public-agent auto-check-service-parts cms-save datova-schranka flexi-sync generate-document generate-invoice generate-report generate-tax manage-payment-methods mcp-server process-payment process-refund public-api receive-invoice save-verification-document scan-document send-booking-email send-broadcast send-cancellation-email send-email send-invoice-email send-message send-order-email send-push send-recovery-otp seo-check translate-content translate-document translate-pages-master webhook-receiver"
+          FIXED="admin-auth admin-reset-password ai-copilot ai-moto-agent ai-public-agent auto-check-service-parts cms-save datova-schranka flexi-sync generate-document generate-invoice generate-report manage-payment-methods mcp-server process-payment process-refund public-api receive-invoice save-verification-document scan-document send-booking-email send-broadcast send-cancellation-email send-email send-invoice-email send-message send-order-email send-push send-recovery-otp seo-check translate-content translate-document translate-pages-master webhook-receiver"
           FNS="$(printf '%s\n' $LIVE $LOCAL $FIXED | sort -u | tr '\n' ' ')"
           echo "Zive funkce z projektu: $(echo $LIVE | wc -w), celkem ke stazeni: $(echo $FNS | wc -w)"
           mkdir -p supabase/functions

@@ -51,7 +51,6 @@ const READ_TOOLS = [
   { name: 'get_liabilities', description: 'Závazky — dodavatelé, daně, SP, ZP, mzdy', input_schema: { type: T, properties: { unpaid_only: { type: 'boolean' } }, required: [] } },
   { name: 'get_vat_returns', description: 'DPH přiznání — čtvrtletní přehledy', input_schema: { type: T, properties: {}, required: [] } },
   { name: 'get_tax_returns', description: 'Daňová přiznání', input_schema: { type: T, properties: {}, required: [] } },
-  { name: 'get_tax_records', description: 'Daňové záznamy', input_schema: { type: T, properties: { limit: { type: 'number' } }, required: [] } },
   { name: 'get_flexi_reports', description: 'Výkazy z Abra Flexi — DPH, daně, rozvaha, výsledovka', input_schema: { type: T, properties: {}, required: [] } },
   // Extra tools
   { name: 'get_contracts', description: 'Smlouvy — nájemní, servisní, zaměstnanecké', input_schema: { type: T, properties: { status: { type: 'string' }, contract_type: { type: 'string' }, limit: { type: 'number' } }, required: [] } },

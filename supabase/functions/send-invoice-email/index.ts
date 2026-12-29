@@ -3,6 +3,7 @@ import { isTrustedCaller } from '../_shared/auth.ts'
 import { googleReviewBlock, loadGoogleReviewUrl } from '../_shared/review-links.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { normalizeLang, helpCardLabels, invoiceEmailSnippets, type Lang } from './i18n.ts'
+import { creditNoteMail } from './credit-note.ts'
 import { BRAND_TAGLINE, FOLLOW_US_LABELS, pickLang, resolveTemplateForLang as resolveTemplateShared } from '../_shared/email-translate.ts'
 // Patička e-mailu: provozovatel z app_settings.company_info (_shared/company.ts), nic natvrdo.
 import { emailFooterCompanyHtml, issuerOf, loadCompany } from '../_shared/company.ts'
@@ -61,6 +62,7 @@ async function resolveCustomerLang(supabase: any, explicit: unknown, inv: { cust
 }
 
 const fmtDate = (d: string) => d ? new Date(d).toLocaleDateString('cs-CZ') : '—'
+const fmtMoney = (n: number) => n.toLocaleString('cs-CZ', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })
 const fmtPrice = (n: number) => (n || 0).toLocaleString('cs-CZ', { minimumFractionDigits: 0 })
 
 /** Replace {{var}} placeholders */
@@ -150,6 +152,7 @@ const TYPE_TO_SLUG: Record<string, string> = {
   issued: 'invoice_final',
   shop_final: 'invoice_shop_final',
   shop_proforma: 'invoice_advance',
+  credit_note: 'invoice_credit_note',
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -160,6 +163,7 @@ const TYPE_LABELS: Record<string, string> = {
   payment_receipt: 'Doklad o platb\u011b',
   shop_final: 'Faktura \u2014 e-shop',
   shop_proforma: 'Proforma \u2014 e-shop',
+  credit_note: 'Dobropis',
 }
 
 serve(async (req) => {
@@ -210,15 +214,20 @@ serve(async (req) => {
     // Load invoice from DB
     const { data: invoice, error: invErr } = await supabase
       .from('invoices')
-      .select('id, number, type, total, issue_date, due_date, status, variable_symbol, customer_id, booking_id, order_id, pdf_path, profiles(full_name, email)')
+      .select('id, number, type, total, issue_date, due_date, status, variable_symbol, customer_id, booking_id, order_id, pdf_path, stripe_refund_id, profiles(full_name, email)')
       .eq('id', invoice_id).maybeSingle()
 
     if (invErr || !invoice) return jsonResponse({ success: false, error: 'Invoice not found' }, 404)
     const custLang = await resolveCustomerLang(supabase, language, invoice)
 
     const profile = invoice.profiles as { full_name?: string; email?: string } | null
-    const recipientEmail = customer_email || profile?.email
-    const recipientName = customer_name || profile?.full_name
+    // Objednávka z webu bez účtu nemá profil → e-mail a jméno z objednávky
+    let order: { order_number?: string; customer_email?: string; customer_name?: string } | null = null
+    if (invoice.order_id) {
+      try { order = (await supabase.from('shop_orders').select('order_number, customer_email, customer_name').eq('id', invoice.order_id).maybeSingle()).data } catch { /* → profil */ }
+    }
+    const recipientEmail = customer_email || profile?.email || order?.customer_email
+    const recipientName = customer_name || profile?.full_name || order?.customer_name
     if (!recipientEmail) return jsonResponse({ success: false, error: 'No customer email available' }, 400)
 
     // DEDUP: faktura jen JEDNOU. Brání dvojímu odeslání téhož dokladu (StrictMode
@@ -270,6 +279,12 @@ serve(async (req) => {
       subject = renderTemplate(resolved.subject, vars)
     }
 
+    // Dobropis: vlastní dopis o vrácených penězích (doklad jde v příloze). Šablona ve Velínu má přednost, pokud existuje.
+    const cnMail = invoice.type !== 'credit_note' ? null : (l: Lang) => creditNoteMail(l, {
+      number: invoice.number || '', amount: fmtMoney(Math.abs(Number(invoice.total) || 0)), order: order?.order_number, card: !!invoice.stripe_refund_id,
+    })
+    if (cnMail && !templateHtml) ({ subject, body: templateHtml } = cnMail(custLang))
+
     // i18n snippets pro subject + intro/closing/labels
     const snip = invoiceEmailSnippets(invoice.type || 'issued', custLang, { invoice_number: invoice.number || '' })
 
@@ -319,7 +334,7 @@ serve(async (req) => {
           const isPdf = /\.pdf$/i.test(invoice.pdf_path)
           if (!isPdf) {
             const text = new TextDecoder('utf-8').decode(bytes)
-            if (text && /<html[\s>]/i.test(text)) html = text
+            if (!cnMail && text && /<html[\s>]/i.test(text)) html = text // dobropis: tělo = dopis, doklad jen v příloze
           }
           const b64 = btoa(Array.from(bytes, (b: number) => String.fromCharCode(b)).join(''))
           const ext = isPdf ? 'pdf' : 'html'
@@ -365,8 +380,8 @@ serve(async (req) => {
 <p>${csSnip.outro}</p>
 <p>${csSnip.closing}</p>`
       const csBodyWithReview = invoice.type === 'shop_final' ? csBody + googleReviewBlock('cs', reviewUrl) : csBody
-      adminHtml = wrapInBrandedLayout(csBodyWithReview, 'cs')
-      adminSubject = csSnip.subject
+      adminHtml = wrapInBrandedLayout(cnMail ? cnMail('cs').body : csBodyWithReview, 'cs')
+      adminSubject = cnMail ? cnMail('cs').subject : csSnip.subject
     }
 
     const emailPayload: Record<string, unknown> = { from: FROM_EMAIL, reply_to: REPLY_TO, to: recipientEmail, subject, html }

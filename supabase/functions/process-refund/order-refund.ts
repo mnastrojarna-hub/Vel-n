@@ -7,7 +7,7 @@
 //    zůstává „Zaplaceno“ a kolik se vrátilo, říkají dobropisy.
 //  • Ke každé vratce dobropis k dokladu objednávky (tržby = doklady). Jedna vratka = jeden dobropis (stripe_refund_id).
 //  • Vrátil-li už někdo peníze ve Stripe, chybějící dobropisy se doplní a nic dalšího se neposílá.
-//  • Zákazníkovi se nic neposílá; zboží a poukazy se vratkou nemění (řeší obsluha ve Velínu).
+//  • E-mail s dobropisem posílá Velín zvlášť přes send-invoice-email (obsluha ho může vypnout); zboží a poukazy se vratkou nemění (řeší obsluha ve Velínu).
 // deno-lint-ignore-file no-explicit-any
 import { paymentCurrencyOk } from '../_shared/currency.ts'
 import { failedRefund, failedRefundIds, isReplayOfFailed, REPLAYED_FAILED, replayedFailedRefund, retrySuffix } from './retry-key.ts'

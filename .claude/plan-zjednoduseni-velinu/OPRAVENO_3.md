@@ -98,7 +98,5 @@ ne číslem). Chyba načtení se nikde nesmí tvářit jako „nic tu není“ n
     - `auto-check-service-parts`: čte `purchase_orders.order_number` → objednávky dílů se dodavatelům e-mailem
       neposílají (oprava by je začala posílat sama).
     - `receive-invoice` (doklad z mobilu): doklad se zapíše do účetních událostí, ale ne mezi přijaté faktury.
-    - `generate-tax`: XML pro DPH a daň z příjmů nikdy nešlo vytvořit (sloupce neexistují), nikde ve Velínu není
-      vidět a firma není plátce DPH → neřešit, daně dělá účetní.
     - `send-cancellation-email`: záložní pojistka proti druhému e-mailu o stornu neplatí (hlavní ano).
     - `send-broadcast`: hlášení obsluze o dokončené / zastavené kampani se neuloží (jiné sloupce) — stav je v seznamu.

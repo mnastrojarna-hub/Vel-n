@@ -49,3 +49,13 @@ jobs:
             supabase functions deploy "$fn" --project-ref "$PROJECT_REF" --yes || { echo "::warning::deploy $fn selhal"; rc=1; }
           done
           exit $rc
+
+      - name: Zrušené funkce smazat i na serveru
+        # Smazání složky z repa funkci na serveru nechá běžet → zrušené funkce vyjmenovat tady.
+        # Už smazaná / neexistující = jen hláška, nasazení ostatních to neshodí.
+        if: always()
+        run: |
+          for fn in generate-tax; do
+            [ -d "supabase/functions/$fn" ] && { echo "::warning::$fn je zase v repu, nemažu"; continue; }
+            supabase functions delete "$fn" --project-ref "$PROJECT_REF" --yes || echo "$fn: nesmazáno (nejspíš už neexistuje)"
+          done

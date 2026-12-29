@@ -9,7 +9,7 @@ import FinancePrehledTab from './FinancePrehledTab'
 import { useFinanceBadges } from './finance/useFinanceBadges'
 
 // Záložky se načítají až při otevření (a pád jedné neshodí ostatní). Názvy NEMĚNIT — odkazují na ně e-maily obsluze.
-// Účetnictví má druhou úroveň (&cast=…). TaxTab.jsx (daňový přehled) záměrně zůstává v kódu bez záložky.
+// Účetnictví má druhou úroveň (&cast=…).
 const TABS = {
   'Přehled': FinancePrehledTab,
   'Faktury': lazy(() => import('./finance/InvoicesTab')),

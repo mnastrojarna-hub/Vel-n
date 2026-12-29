@@ -3,6 +3,8 @@ import { supabase } from '../../lib/supabase'
 import { staffErr } from '../../lib/staffError'
 import { czk } from '../../lib/format'
 import { localIso } from '../../lib/localDate'
+import { ask } from '../../lib/ask'
+import { sendCreditNote } from './creditNoteMail'
 import Button from '../../components/ui/Button'
 import { Heading } from './ShopOrderParts'
 
@@ -45,6 +47,18 @@ export default function ShopOrderDocs({ order, invoices, onChanged }) {
     } catch (e) { setMsg({ ok: false, text: `Doklad nejde otevřít. ${staffErr(e)}` }) }
   }
 
+  const email = (order.customer_email || '').trim()
+  async function send(inv) {
+    if (!(await ask(`Poslat dobropis ${inv.number} zákazníkovi na ${email}?`, { title: 'Dobropis zákazníkovi', confirmLabel: 'Poslat' }))) return
+    setBusy(inv.id); setMsg(null)
+    try {
+      const dup = await sendCreditNote(inv.id, email)
+      setMsg({ ok: true, text: dup ? `Dobropis ${inv.number} už před chvílí na ${email} odešel, znovu se neposlal.` : `Dobropis ${inv.number} odešel na ${email}.` })
+      await onChanged()
+    } catch (e) { setMsg({ ok: false, text: `Dobropis se nepodařilo poslat. ${staffErr(e)}` }) }
+    setBusy(null)
+  }
+
   return (
     <div className="mb-4 p-3 rounded-[14px]" style={{ background: '#eff6ff', border: '1px solid #bfdbfe' }}>
       <Heading color="#1e40af">Doklady</Heading>
@@ -66,6 +80,8 @@ export default function ShopOrderDocs({ order, invoices, onChanged }) {
               <span className="font-mono" style={{ color: '#1e40af' }}>{inv.number}</span>
               {cancelled && <span className="text-xs" style={{ color: '#dc2626' }}>(zrušeno)</span>}
               <span className="ml-auto" style={{ color: '#475569' }}>{czk(inv.total)}</span>
+              {inv.type === 'credit_note' && !cancelled && email && <button type="button" disabled={busy !== null} onClick={() => send(inv)} className="text-sm font-bold cursor-pointer bg-transparent border-none max-lg:min-h-[36px] max-lg:px-2" style={{ color: '#1e40af' }}>
+                {busy === inv.id ? 'Posílám…' : inv.status === 'sent' ? 'Poslat znovu' : 'Poslat zákazníkovi'}</button>}
               <button type="button" onClick={() => open(inv)} className="text-sm font-bold cursor-pointer bg-transparent border-none max-lg:min-h-[36px] max-lg:px-2" style={{ color: '#1a8a18' }}>Otevřít</button>
             </div>
           )

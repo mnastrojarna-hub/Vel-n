@@ -73,7 +73,7 @@
 | `notification_rules` | Pravidla notifikací |
 | `push_tokens` | Push tokeny zařízení (id uuid PK, user_id, token NOT NULL, platform, active default true, created_at). **FIX 2026-07-03:** doplněn chybějící `UNIQUE (token)` (`push_tokens_token_key`) — bez něj appčí upsert `onConflict:'token'` padal u VŠECH uživatelů (tabulka byla trvale prázdná → žádné FCM pushe). Viz changelog. |
 | `message_log` | Centrální log všech odeslaných zpráv (SMS, WhatsApp, email) — channel, recipient, template_slug, status, provider_response, metadata |
-| `broadcast_campaigns` | **NEW v docs 2026-06-04 (ze snapshotu)** — Hromadné kampaně (name, channel, template_id, segment, segment_filter jsonb, template_vars jsonb, scheduled_at, status, total_recipients, sent_count, failed_count, created_by, completed_at) — edge fn `send-broadcast` |
+| `broadcast_campaigns` | **NEW v docs 2026-06-04 (ze snapshotu)** — Hromadné kampaně (name, channel, template_id, segment, segment_filter jsonb, template_vars jsonb, scheduled_at, status, total_recipients, sent_count, failed_count, created_by, completed_at) — edge fn `send-broadcast` **2026-12-29 (`20270107c`):** `last_run_at` = kdy kampaň naposledy spustil server; naplánované odcházejí jen při zapnutém `app_settings.broadcast_schedule`. |
 | `message_templates_sms` | SMS/WhatsApp šablony (slug unikátní, body_template s {{placeholdery}}) |
 
 ### Dokumenty a faktury
@@ -152,7 +152,7 @@
 | `financial_events` | **NEW 2026-06-24 (ze snapshotu)** — Centrální finanční/účetní událost (jednotný vstup pro účetní pipeline). Sloupce: `id`, `event_type` (CHECK revenue/expense/asset/payroll), `source` (CHECK stripe/ocr/system/manual), `amount_czk` numeric(12,2), `vat_rate` numeric(5,2) DEFAULT 0, `duzp` date NOT NULL, `linked_entity_type` text, `linked_entity_id` uuid, `confidence_score` numeric(3,2) DEFAULT 1.0 (CHECK 0–1), `status` (pending/enriched/validated/exported/approved/submitted/error) DEFAULT pending, `flexi_id` text, `metadata` jsonb DEFAULT `{}`, `document_type` text, `created_at`, `updated_at`. Trigger `trg_fe_updated` (update_updated_at). Indexy na duzp, linked_entity_id, status. Navazují FK z `acc_liabilities`, `delivery_notes`, `contracts`, `accounting_exceptions`, `approval_queue`, `flexi_sync_log`. |
 | `document_number_counters` | **NEW 2026-06-23 (`20260623_atomic_document_numbering.sql`)** — Atomický čítač číselných řad dokladů. Sloupce: `prefix` text, `year` int, `last_seq` int DEFAULT 0, PK(`prefix`,`year`). Plní fce `next_document_number(prefix)` (viz STATE_3) — řeší duplicity (bug report: dvojité `DB-2026-0001`), které vznikaly neatomickým `MAX(seq)+1`. Pojistka: UNIQUE index `invoices_number_unique` na `invoices.number`. |
 | `cash_register` | Pokladna |
-| `tax_records` | Daňové záznamy |
+| `tax_records` | Daňové záznamy — nepoužívá se (edge `generate-tax` zrušena 2026-12-29) |
 | `daily_stats` | Denní statistiky |
 | `moto_performance` | Výkonnost motorek |
 | `branch_performance` | Výkonnost poboček |
