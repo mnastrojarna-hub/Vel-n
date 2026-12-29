@@ -2,7 +2,6 @@ import Card from '../../components/ui/Card'
 import { MiniStat } from '../financeHelpers'
 import { czk } from '../../lib/format'
 import { INVOICE_TYPES } from './invoiceLabels'
-import { REFUND_CATEGORY } from './financeData'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts'
 
 const H = ({ children, note }) => (
@@ -63,7 +62,7 @@ export function DocTypes({ docTypes, discounts, range }) {
 }
 
 const CATEGORY = {
-  [REFUND_CATEGORY]: 'Vrácené platby (dobropisy)', odpisy: 'Odpisy majetku', dlouhodoby_majetek: 'Nákup dlouhodobého majetku', kratkodoby_majetek: 'Nákup krátkodobého majetku',
+  refund: 'Vrácené platby (dobropisy)', odpisy: 'Odpisy majetku', dlouhodoby_majetek: 'Nákup dlouhodobého majetku', kratkodoby_majetek: 'Nákup krátkodobého majetku',
   phm: 'PHM', servis_opravy: 'Servis a opravy', servis: 'Servis', energie: 'Energie', telekomunikace: 'Telekomunikace', marketing: 'Marketing', kancelar: 'Kancelář', mzdy: 'Mzdy',
   dane_odvody: 'Daně a odvody', ostatni_naklady: 'Ostatní náklady', material: 'Materiál', zbozi: 'Zboží', zbozi_eshop: 'Zboží (e-shop)', drobna_rezie: 'Drobná režie', sluzba: 'Služby', provoz: 'Provoz',
 }
@@ -81,8 +80,7 @@ export function ExpenseParts({ expenses, range }) {
           <span className="font-bold" style={{ color: '#1a2e22' }}>{categoryLabel(c)}</span><span className="font-extrabold whitespace-nowrap">{kc(v)}</span>
         </div>
       ))}
-      <Hint>Výdaje = účetní záznamy typu „výdaj“: schválené přijaté doklady, zaplacené závazky, nákup a odpisy majetku, vrácené platby a ručně zapsané výdaje. Doklad, který ještě není zapsaný v účetnictví, tu chybí. Zisk = tržby − výdaje; není to účetní ani daňový výsledek.</Hint>
-      {expenses.refunds > 0 && <Hint>Pozor: vrácené platby ({kc(expenses.refunds)}) snižují tržby (dobropisem) a zároveň jsou i ve výdajích, takže zisk vychází o tuto částku nižší, než doopravdy je.</Hint>}
+      <Hint>Výdaje = účetní záznamy typu „výdaj“: schválené přijaté doklady, zaplacené závazky, nákup a odpisy majetku a ručně zapsané výdaje. Vrácené platby tu nejsou — ty už snížily tržby dobropisem. Doklad, který ještě není zapsaný v účetnictví, tu chybí. Zisk = tržby − výdaje; není to účetní ani daňový výsledek.</Hint>
     </Card>
   )
 }

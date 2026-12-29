@@ -3,7 +3,7 @@
 import { supabase } from '../../lib/supabase'
 import { fetchAllRows } from '../../lib/branchFleet'
 import { loadInvoices, loadFleetData, fleetUtilization, utilizationToday, revenueByMonth } from '../../lib/metrics'
-import { classifyEntry, isTestInvoice, receivedInvoiceRows, summarizeInvoices } from '../../lib/revenueUtils'
+import { expenseEntries, isTestInvoice, receivedInvoiceRows, summarizeInvoices } from '../../lib/revenueUtils'
 import { getDisplayStatus } from '../../components/ui/StatusBadge'
 import { isGearBooking } from '../../lib/bookingKind'
 import { dayNum } from '../../lib/branchFleet'
@@ -76,7 +76,7 @@ export function dashboardView({ raw, names }, now = new Date()) {
   const months = Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 11 + i, 1))
   const revenue = invoices && revenueByMonth(invoices, months.map(d => localIso(d).slice(0, 7)))
   // výdaj = jen záznam typu výdaj (stejně jako Finance → Přehled)
-  const expense = entries && entries.filter(e => classifyEntry(e) === 'expense').reduce((s, e) => s + Math.abs(Number(e.amount) || 0), 0)
+  const expense = entries && expenseEntries(entries).reduce((s, e) => s + Math.abs(Number(e.amount) || 0), 0)
   // počty podle stavu, který obsluha vidí na štítku rezervace
   const shown = bookings && bookings.reduce((m, b) => { const s = getDisplayStatus(b), k = s === 'reserved' ? 'upcoming' : s; m[k] = (m[k] || 0) + 1; return m }, {})
   const model = Object.fromEntries((motos || []).map(m => [m.id, m.model])), stkUntil = localIso(new Date(now.getTime() + 30 * 86400000))

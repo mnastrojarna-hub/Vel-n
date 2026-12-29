@@ -7,7 +7,7 @@ import { debugAction, debugError } from '../lib/debugLog'
 import { staffErr } from '../lib/staffError'
 import { tell } from '../lib/ask'
 import { REVENUE_HINT, UTIL_HINT, fleetUtilization, revenueByMonth, revenueIn, sumAmount } from '../lib/metrics'
-import { classifyEntry } from '../lib/revenueUtils'
+import { expenseEntries } from '../lib/revenueUtils'
 import { dayNum } from '../lib/branchFleet'
 import { czk, num, pct } from '../lib/format'
 import { monthStartIso, monthEndIso } from '../lib/localDate'
@@ -29,7 +29,7 @@ const absSum = rows => rows.reduce((s, e) => s + Math.abs(Number(e.amount) || 0)
 function monthly(d, now = new Date()) {
   const list = Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 11 + i, 1))
   const keys = list.map(x => monthStartIso(x.getFullYear(), x.getMonth()).slice(0, 7)), revenue = d.invoices ? revenueByMonth(d.invoices, keys) : null
-  const expense = d.entries ? d.entries.filter(e => classifyEntry(e) === 'expense') : null, today = dayNum(now)
+  const expense = d.entries ? expenseEntries(d.entries) : null, today = dayNum(now)
   return list.map((x, i) => {
     const u = d.fleet ? fleetUtilization(d.fleet, { fromDay: dayNum(x), toDay: dayNum(monthEndIso(x.getFullYear(), x.getMonth())), today }).total : null
     return { name: x.toLocaleDateString('cs-CZ', { month: 'short', year: '2-digit' }), tržby: revenue ? revenue[i] : null, výdaje: expense ? absSum(expense.filter(e => String(e.date || '').startsWith(keys[i]))) : null,
@@ -73,8 +73,7 @@ export default function Statistics({ period }) {
     setBusy(false)
   }
   const range = periodRange(period), known = !!d.invoices, total = known ? sumAmount(revenueIn(d.invoices, range.from, range.to)) : null
-  const expenses = d.entries ? d.entries.filter(e => classifyEntry(e) === 'expense' && within(String(e.date || '').slice(0, 10), range)) : null
-  const refunds = expenses ? absSum(expenses.filter(e => e.category === 'refund')) : 0
+  const expenses = d.entries ? expenseEntries(d.entries).filter(e => within(String(e.date || '').slice(0, 10), range)) : null
   const adRows = (d.ads || []).filter(a => within(a.day, range)), ads = adRows.reduce((x, a) => x + Number(a.cost_czk || 0), 0)
   const inPeriod = d.fleet ? d.fleet.bookings.filter(b => { const a = String(b.start_date || '').slice(0, 10), z = String(b.end_date || '').slice(0, 10) || a; return (!range.to || a <= range.to) && (!range.from || z >= range.from) }) : []
   const model = Object.fromEntries((d.fleet?.motorcycles || []).map(m => [m.id, m.model]))
@@ -89,7 +88,7 @@ export default function Statistics({ period }) {
       </div>
       <Tiles items={[
         { label: 'Tržba', value: kc(total), sub: 'podle dokladů, jako Finance' },
-        { label: 'Výdaje', value: expenses ? kc(absSum(expenses)) : '—', color: '#b45309', sub: refunds > 0 ? `z toho ${kc(refunds)} vrácené platby` : 'účetní záznamy, jako Finance' },
+        { label: 'Výdaje', value: expenses ? kc(absSum(expenses)) : '—', color: '#b45309', sub: 'účetní záznamy, jako Finance' },
         { label: 'Vytížení', value: pct(s?.util.total.ratio), sub: s ? `${num(s.util.total.rentedDays)} půjčených dní` : null },
         { label: 'Rezervací', value: s ? num(s.list.length) : '—', sub: s?.gear.length ? `z toho ${s.gear.length}× jen výbava` : 'probíhaly v období' },
       ]} />

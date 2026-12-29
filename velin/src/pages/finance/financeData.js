@@ -3,7 +3,7 @@
 import { supabase } from '../../lib/supabase'
 import { fetchAllRows } from '../../lib/branchFleet'
 import { loadInvoices, invoiceDay, revenueIn, revenueByMonth, sumAmount } from '../../lib/metrics'
-import { classifyEntry, isTestInvoice, isVoidInvoice, summarizeInvoices } from '../../lib/revenueUtils'
+import { classifyEntry, expenseEntries, isTestInvoice, isVoidInvoice, summarizeInvoices } from '../../lib/revenueUtils'
 import { isGearBooking } from '../../lib/bookingKind'
 import { localIso, monthStartIso, monthEndIso } from '../../lib/localDate'
 
@@ -60,13 +60,12 @@ const entryDay = (e) => String(e.date || e.created_at || '').slice(0, 10)
 export const entriesIn = (entries, range) => (entries || []).filter(e => within(entryDay(e), range))
 const absSum = (rows) => rows.reduce((s, e) => s + Math.abs(Number(e.amount) || 0), 0)
 
-export const REFUND_CATEGORY = 'refund'
-/** Výdaje období: { total, refunds, categories: [[kategorie, částka], …] od největší }. */
+/** Výdaje období: { total, categories: [[kategorie, částka], …] od největší }. Dobropisy ne — ty už snížily tržbu. */
 export function expensesIn(entries, range) {
-  const rows = entriesIn(entries, range).filter(e => entryKind(e) === 'expense')
+  const rows = expenseEntries(entriesIn(entries, range))
   const by = {}
   for (const e of rows) { const k = e.category || ''; by[k] = (by[k] || 0) + Math.abs(Number(e.amount) || 0) }
-  return { total: absSum(rows), refunds: by[REFUND_CATEGORY] || 0, categories: Object.entries(by).sort((a, b) => b[1] - a[1]) }
+  return { total: absSum(rows), categories: Object.entries(by).sort((a, b) => b[1] - a[1]) }
 }
 
 const VOUCHER_SKU = /^voucher/i
@@ -144,7 +143,7 @@ export function financeChart({ invoices, entries }, now = new Date()) {
   return months.map((d, i) => ({
     label: d.toLocaleDateString('cs-CZ', { month: 'short' }),
     revenue: revenue[i],
-    expense: absSum(entries.filter(e => entryDay(e).startsWith(keys[i]) && entryKind(e) === 'expense')),
+    expense: absSum(expenseEntries(entries).filter(e => entryDay(e).startsWith(keys[i]))),
   }))
 }
 

@@ -121,7 +121,11 @@ export default function LiabilitiesTab() {
       paid_date: status === 'paid' ? new Date().toISOString().slice(0, 10) : null,
     }).eq('id', id))
 
-    // Auto accounting entry
+    // Závazek z přijatého dokladu má výdaj zapsaný už od schválení dokladu — úhrada ho nesmí zapsat podruhé
+    if (liability.financial_event_id) {
+      const ev = await must(supabase.from('financial_events').select('metadata').eq('id', liability.financial_event_id).maybeSingle())
+      if (ev?.metadata?.expense_entry_created) return
+    }
     await must(supabase.from('accounting_entries').insert({
       type: 'expense',
       amount,

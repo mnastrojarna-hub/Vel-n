@@ -19,6 +19,13 @@ export function classifyEntry(entry) {
 }
 
 /**
+ * Skutečné výdaje z účetních záznamů. Záznam kategorie `refund` = dobropis: ten už snížil TRŽBU (doklady),
+ * proto mezi výdaje nepatří — jinak by zisk vrácené peníze odečetl dvakrát.
+ */
+export const isCreditNoteEntry = (entry) => classifyEntry(entry) === 'expense' && entry.category === 'refund'
+export const expenseEntries = (entries) => (entries || []).filter(e => classifyEntry(e) === 'expense' && e.category !== 'refund')
+
+/**
  * Vrací true pokud je záznam příjmový.
  */
 export function isRevenueEntry(entry) {

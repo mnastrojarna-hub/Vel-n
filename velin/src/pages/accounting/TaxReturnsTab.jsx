@@ -125,7 +125,7 @@ export default function TaxReturnsTab() {
       if (insertErr) throw insertErr
 
       // Create tax_records entry
-      await must(supabase.from('tax_records').upsert({
+      await supabase.from('tax_records').upsert({
         type: 'income_tax',
         period_from: yearStart,
         period_to: yearEnd,
@@ -133,7 +133,7 @@ export default function TaxReturnsTab() {
         vat_amount: 0,
         total: taxAfterDiscount,
         status: 'prepared',
-      }, { onConflict: 'type,period_from' }).then(() => {}, () => {}))   // builder nemá metodu catch → then(ok, err), best-effort
+      }, { onConflict: 'type,period_from' }).then(() => {}, () => {})   // builder nemá metodu catch → then(ok, err), best-effort
 
       await load()
     } catch (e) {
@@ -167,6 +167,7 @@ export default function TaxReturnsTab() {
         </Button>
       </div>
 
+      <Card className="mb-4"><p className="text-sm m-0" style={{ color: '#b45309' }}><b>Jen orientační výpočet.</b> Počítá daň podle pravidel pro podnikatele (fyzickou osobu, 15 % / 23 % a sleva na poplatníka). Pro MotoGo24 s.r.o. tahle pravidla neplatí — k podání přiznání za firmu ho nepoužívejte.</p></Card>
       {error && <LoadError error={error} what="daňová přiznání" onRetry={load} />}
 
       {loading ? (
