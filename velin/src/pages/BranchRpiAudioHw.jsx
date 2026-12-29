@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
+import { ask } from '../lib/ask'
+import EditorFrame, { useDirtyReport } from './pobocky/EditorFrame'
 import { Btn, Chip, Input, Select, Checkbox, HintedCell, FIT_SELECT } from './BranchRpiUi'
 import { AUDIO_MODES, BRNO_AUDIO_OUTPUTS_EXAMPLE, audioMode, audioOutputNames, roleTypeError, toPhysical, fromPhysical, ZONE_REFS } from './BranchRpiHardwareDefaults'
 import { outdoorOf, outdoorOutOf, outdoorRelayError, doorCoils } from './BranchRpiOutdoorHelpers'
@@ -59,7 +61,7 @@ function outputUsage(doors, outdoor) {
   return use
 }
 
-function AudioOutputsEditor({ hardware, doors, disabled, onSave, onSaveDoor, status, onCommand }) {
+function AudioOutputsEditor({ hardware, doors, disabled, onSave, onSaveDoor, status, onCommand, onDirty }) {
   const rawAudio = hardware?.audio
   const audio = useMemo(() => (rawAudio && typeof rawAudio === 'object' ? rawAudio : {}), [rawAudio])   // stabilní ref pro efekt
   const [mode, setMode] = useState(() => audioMode(audio))
@@ -78,6 +80,7 @@ function AudioOutputsEditor({ hardware, doors, disabled, onSave, onSaveDoor, sta
     if (dirty) return
     setMode(audioMode(audio)); setRows(outputsToRows(audio)); setMusicOn(audio.music_enabled !== false)
   }, [audio, dirty])
+  useDirtyReport(dirty, onDirty)
   const multi = mode === 'multi'
 
   const nameCounts = useMemo(() => rows.reduce((m, r) => { m[r.name.trim()] = (m[r.name.trim()] || 0) + 1; return m }, {}), [rows])
@@ -85,8 +88,8 @@ function AudioOutputsEditor({ hardware, doors, disabled, onSave, onSaveDoor, sta
   // Kdo smazání/přejmenování výstupu blokuje: dveře vždy, venek jen v multi (viz hlavička). Při přepínání selector → multi
   // je blok Venek (řídí se ULOŽENÝM režimem) ještě ke čtení — nápověda, jak z toho ven.
   const blockers = who => (who || []).filter(w => multi || w !== 'venek')
-  const usedMsg = (name, who) => `Výstup „${name}“ používá ${who.join(', ')} — nejdřív změňte výstup v mapování dveří / bloku Venek`
-    + (who.includes('venek') && audioMode(audio) !== 'multi' ? ' (blok Venek je v selectoru jen ke čtení: uložte režim multi s tímto výstupem, pak výstup venku změňte, nebo venek vymažte)' : '') + '.'
+  const usedMsg = (name, who) => `Výstup „${name}“ používá ${who.join(', ')} — nejdřív změňte výstup ve skupině Zapojení dveří / Venek`
+    + (who.includes('venek') && audioMode(audio) !== 'multi' ? ' (při ozvučení přepínačem — selector — je zvuk venku jen ke čtení: uložte režim multi s tímto výstupem, pak výstup venku změňte, nebo venek vymažte)' : '') + '.'
 
   function edit(i, patch) { setRows(rs => rs.map((r, j) => j === i ? { ...r, ...patch } : r)); setDirty(true) }
   function add() {
@@ -99,8 +102,8 @@ function AudioOutputsEditor({ hardware, doors, disabled, onSave, onSaveDoor, sta
     setRows(rs => rs.filter((_, j) => j !== i)); setDirty(true)
   }
   // Dnešní zapojení (2026-09-28): 1 USB→jack adaptér → zesilovač → reproduktor v šatně. Kóje bez výstupu = bez reproduktoru.
-  function fillLockerOnly() {
-    if (!window.confirm('Nastavit „Jen šatna“: režim multi, jeden výstup out8 = USB zvuková karta (automaticky), mono; šatna hraje přes out8, kóje bez reproduktoru. Po uložení tlačítkem „Test výstupu“ ověřte pípnutí ze šatny.')) return
+  async function fillLockerOnly() {
+    if (!(await ask('Vyplnit zapojení „Jen šatna“?\nJeden zvukový výstup (out8 = USB zvuková karta, mono) pro šatnu, kóje bez reproduktoru. Uloží se až tlačítkem „Uložit zvuk“; potom tlačítkem „Test výstupu“ ověřte pípnutí ze šatny.', { title: 'Jen šatna (1 výstup)', confirmLabel: 'Vyplnit' }))) return
     setMode('multi')
     setRows([{ _k: `out8-${Date.now()}`, name: 'out8', device: 'auto', mono: true, custom: false }])
     setLockerPreset(true); setDirty(true); setErr(null)
@@ -108,10 +111,10 @@ function AudioOutputsEditor({ hardware, doors, disabled, onSave, onSaveDoor, sta
   async function testOutput(name) {
     if (!onCommand) return
     setMsg(null)
-    if (await onCommand('audio_test', { out: name, seconds: 3 })) setMsg(`Test výstupu ${name} odeslán — z reproduktoru má ~3 s pípat (i bez nahrané hudby). Výsledek: Hlášení a chyby.`)
+    if (await onCommand('audio_test', { out: name, seconds: 3 })) setMsg(`Test výstupu ${name} odeslán — z reproduktoru má asi 3 s pípat (i bez nahrané hudby).`)
   }
-  function fillExample() {
-    if (rows.length && !window.confirm('Nahradit seznam výstupů vzorem out1–out9 (7 kójí, šatna, venek)? Režim se NEpřepne — u každého výstupu zvolte USB port adaptéru a uložte. Výstup venku (out9) pak nastavte v bloku Venek.')) return
+  async function fillExample() {
+    if (rows.length && !(await ask('Nahradit seznam výstupů vzorem out1–out9 (7 kójí, šatna, venek)?\nZpůsob ozvučení se nepřepne. U každého výstupu zvolte USB port adaptéru a uložte; výstup venku (out9) pak nastavte ve skupině Venek.', { title: 'Vzor 9 výstupů', confirmLabel: 'Nahradit vzorem' }))) return
     setRows(outputsToRows({ outputs: BRNO_AUDIO_OUTPUTS_EXAMPLE }))
     setLockerPreset(false)
     setDirty(true)
@@ -123,12 +126,12 @@ function AudioOutputsEditor({ hardware, doors, disabled, onSave, onSaveDoor, sta
     for (const r of rows) {
       const name = r.name.trim()
       if (!NAME_RE.test(name)) { setErr(`Název výstupu „${r.name}“ musí být malá písmena, číslice, - nebo _.`); return }
-      if (outputs[name]) { setErr(`Duplicitní název výstupu „${name}“.`); return }
+      if (outputs[name]) { setErr(`Název výstupu se opakuje: „${name}“.`); return }
       const prev = audio.outputs?.[name]
       outputs[name] = { ...(prev && typeof prev === 'object' ? prev : {}), device: r.device.trim() || null }
       if (r.mono) outputs[name].mono = true; else delete outputs[name].mono
     }
-    if (mode === 'multi' && !Object.keys(outputs).length) { setErr('Režim multi vyžaduje aspoň jeden výstup (název + ALSA zařízení dle aplay -L).'); return }
+    if (mode === 'multi' && !Object.keys(outputs).length) { setErr('Režim multi potřebuje aspoň jeden výstup.'); return }
     // Přejmenování/smazání výstupu, na který se odkazují uložené dveře nebo venek (stejně jako remove()) — v multi
     // jednotka celou mapu odmítne (validate_audio: „Zóna N: audio výstup 'x' není v audio.outputs.“ / „Kanál outdoor: …“).
     // V selectoru blokujeme jen nově vzniklou díru (dříve stale `out` jednotka ignoruje a editor dveří ho v selectoru neukazuje).
@@ -143,7 +146,7 @@ function AudioOutputsEditor({ hardware, doors, disabled, onSave, onSaveDoor, sta
       // Přepnutí na multi: enable relé venku se v selectoru nehlídá (jednotka ho tam ignoruje), dveře mezitím mohly cívku
       // obsadit — validate_audio by v multi celou mapu odmítl („Kanál outdoor: relé … už používá zóna N“).
       const relayErr = outdoorRelayError(outdoorOf(hardware).audio, hardware?.devices, doorCoils(doors))
-      if (relayErr) { setErr(`${relayErr} Změňte cívku v mapování dveří, nebo venek vymažte a po uložení režimu multi nastavte znovu.`); return }
+      if (relayErr) { setErr(`${relayErr} Změňte relé ve skupině Zapojení dveří, nebo venek vymažte a po uložení režimu multi nastavte znovu.`); return }
     }
     const next = { ...audio, mode }   // `channels` (vč. legacy venku) se zde nemění — venek spravuje blok Venek
     if (musicOn) delete next.music_enabled; else next.music_enabled = false   // výchozí (zapnuto) se do mapy nepíše
@@ -160,30 +163,24 @@ function AudioOutputsEditor({ hardware, doors, disabled, onSave, onSaveDoor, sta
   }
 
   return (
-    <div className="p-3 rounded-card" style={{ background: '#f8fcfa', border: '1px solid #d4e8e0' }}>
-      <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-        <div>
-          <div className="text-[12px] font-extrabold uppercase" style={{ color: '#1a2e22' }}>Audio — režim, výstupy</div>
-          <div className="text-[11px]" style={{ color: '#6b8c7a' }}>
-            multi = každá místnost s reproduktorem má vlastní výstup (USB→jack adaptér + zesilovač) a hraje po kódu svých dveří. Dnes stačí „Jen šatna (1 výstup)“; další výstupy (kóje, venek) přidáte, až budou zapojené — dveře bez výstupu jsou „bez reproduktoru“ (po kódu nehrají, není to chyba). Zařízení: „Automaticky“ = jediná USB karta, u více adaptérů zvolte USB port (jednotka karty hlásí sama, bez terminálu). selector = 1 zesilovač + přepínací relé.
-          </div>
-        </div>
-        <div className="flex gap-2 max-lg:flex-wrap">
+    <EditorFrame hint="Každá místnost s reproduktorem má vlastní zvukový výstup (USB → jack adaptér + zesilovač) a hraje po kódu svých dveří. Dnes stačí „Jen šatna (1 výstup)“; další výstupy (kóje, venek) přidáte, až budou zapojené — dveře bez výstupu jsou v pořádku."
+      action={(
+        <>
           <Btn tone="blue" onClick={add} disabled={disabled}>Přidat výstup</Btn>
           <Btn tone="green" onClick={fillLockerOnly} disabled={disabled} title={LOCKER_ONLY_TITLE}>Jen šatna (1 výstup)</Btn>
           <Btn tone="gray" onClick={fillExample} disabled={disabled} title={EXAMPLE_TITLE}>Vzor 9 výstupů (7 kójí, šatna, venek)</Btn>
-          <Btn tone="dark" onClick={save} disabled={disabled || !dirty}>{dirty ? 'Uložit audio' : 'Uloženo'}</Btn>
+          <Btn tone="dark" onClick={save} disabled={disabled || !dirty}>{dirty ? 'Uložit zvuk' : 'Uloženo'}</Btn>
           {/* Dotyk: co vyplní tlačítka vzorů (na PC bublina) */}
           <HintList items={[['Jen šatna', LOCKER_ONLY_TITLE], ['Vzor 9 výstupů', EXAMPLE_TITLE]]} />
-        </div>
-      </div>
+        </>
+      )}>
       <div className="flex gap-2 flex-wrap items-end mb-2">
         <div className="p-2 rounded-lg self-center" style={{ background: musicOn ? '#f1faf7' : '#fef3c7', border: `1px solid ${musicOn ? '#d4e8e0' : '#fde68a'}` }}>
           <Checkbox label={musicOn ? 'Hudba na pobočce zapnutá' : 'Hudba na pobočce VYPNUTÁ'} checked={musicOn}
-            title="Hlavní vypínač hudby pro celou pobočku. Zapnuto = po zadání kódu se v dané kóji (šatně) spustí hudba. Vypnuto = nehraje nikde, ani venku — dveře se otevírají normálně. Jednotlivé kóje a šatna si to můžou přepsat v mapování dveří níže („Hudba“)."
+            title="Hlavní vypínač hudby pro celou pobočku. Zapnuto = po zadání kódu se v dané kóji (šatně) spustí hudba. Vypnuto = nehraje nikde, ani venku — dveře se otevírají normálně. Jednotlivé kóje a šatna si to můžou přepsat v zapojení dveří níže („Hudba“)."
             onChange={v => { setMusicOn(v); setDirty(true) }} />
         </div>
-        <Select label="Režim" width={460} value={mode} options={AUDIO_MODES}
+        <Select label="Způsob ozvučení (režim)" width={460} value={mode} options={AUDIO_MODES}
           title="Jak je pobočka ozvučená. „selector“ = jeden zesilovač a přepínací relé: hraje vždy jen JEDNA kóje a venku nehraje nic. „multi“ = každá kóje, šatna i venek má vlastní zvukovou kartu a vlastní přehrávač, takže hrají současně a každá své skladby. Pro vlastní hudbu v každé kóji (blok „Hudba pobočky“) je potřeba „multi“."
           onChange={v => { setMode(v); setDirty(true) }} />
       </div>
@@ -196,11 +193,11 @@ function AudioOutputsEditor({ hardware, doors, disabled, onSave, onSaveDoor, sta
             const badName = !NAME_RE.test(name) || nameCounts[name] > 1
             const who = usage[name]
             const pres = presenceOf(players[name])
-            const testTitle = dirty ? 'Nejdřív uložte audio.' : !players[name] ? 'Jednotka výstup zatím nemá (uložte a počkejte na synchronizaci).' : 'Pípne 3 s z reproduktoru tohoto výstupu (i bez hudby).'
+            const testTitle = dirty ? 'Nejdřív uložte zvuk.' : !players[name] ? 'Jednotka výstup zatím nemá — do 60 sekund si ho po uložení stáhne.' : 'Pípne 3 s z reproduktoru tohoto výstupu (i bez hudby).'
             return (
               <div key={r._k} className="flex items-end gap-2 flex-wrap p-2 rounded-lg" style={{ background: '#f1faf7', border: '1px solid #d4e8e0' }}>
                 <Input label="Název" width={100} value={r.name} placeholder="out1" invalid={badName}
-                  title={badName ? 'Název musí být unikátní, malá písmena/číslice/-/_' : 'Odkaz z mapování dveří (audio.out)'}
+                  title={badName ? 'Název musí být unikátní, malá písmena/číslice/-/_' : 'Pod tímto názvem se výstup vybírá u dveří'}
                   onChange={v => edit(i, { name: v })} />
                 <Select label="Zvuková karta" width={280} value={r.custom ? CUSTOM : r.device} options={deviceOptions(cards, r.device)}
                   warn={!r.device.trim()}
@@ -229,7 +226,7 @@ function AudioOutputsEditor({ hardware, doors, disabled, onSave, onSaveDoor, sta
         Jednotka vidí karty: {cards.map(c => `${c.index}: ${c.name || c.id}${c.usb_path ? ` (USB ${c.usb_path})` : ''}`).join(' · ')}</div>}
       {msg && <div className="text-[12px] font-bold mt-2" style={{ color: '#1a8a18' }}>{msg}</div>}
       {err && <div className="text-[12px] font-bold mt-2" style={{ color: '#dc2626' }}>{err}</div>}
-    </div>
+    </EditorFrame>
   )
 }
 
@@ -254,17 +251,17 @@ function DoorAudioCell({ zoneNo, audioRef, audio, devices, devOptions, dup, dupO
         onChange={v => onPatch(p => ({ ...p, audio: { ...p.audio, coil: fromPhysical(AUDIO_ROLE, v) } }))} />
     </div>
   )
-  if (!multi) return <HintedCell title={relayTitle} label="Audio">{relay}</HintedCell>
+  if (!multi) return <HintedCell title={relayTitle} label="Zvuk (relé)">{relay}</HintedCell>
   const unknownOut = !!(out && !names.includes(out))
   const outOptions = [{ value: '', label: '— bez reproduktoru —' }, ...names.map(n => ({ value: n, label: n }))]
   if (unknownOut) outOptions.push({ value: out, label: `${out} (?)` })
   const outTitle = dupOut ? `Výstup ${out} už používá jiná zóna nebo venek — každý zvukový výstup smí patřit jen jedné místnosti.`
-    : unknownOut ? `Výstup „${out}“ v seznamu výstupů nahoře neexistuje — jednotka by celou mapu odmítla. Vyberte existující, nebo ho doplňte v sekci Audio.`
+    : unknownOut ? `Výstup „${out}“ v seznamu výstupů neexistuje — jednotka by celé zapojení odmítla. Vyberte existující, nebo ho doplňte ve skupině Zvuk.`
       : !out ? 'Bez reproduktoru: po kódu tu hudba nehraje (není to chyba). Až bude reproduktor zapojený, vyberte jeho výstup.'
-        : `Hudba této místnosti hraje přes výstup „${out}“ (nastavuje se v sekci Audio výše).`
+        : `Hudba této místnosti hraje přes výstup „${out}“ (nastavuje se ve skupině „Zvuk“).`
   // Bubliny jsou na PC u výstupu a u relé zvlášť; na dotyku obě vysvětlivky pod jedním „i“ u popisku
   return (
-    <HintedCell label="Audio výstup / relé (volit.)" hint={`${outTitle} Relé: ${relayTitle}`}>
+    <HintedCell label="Zvukový výstup / relé (nepovinné)" hint={`${outTitle} Relé: ${relayTitle}`}>
       <div className="flex gap-1 max-sm:flex-wrap">
         <Select width={150} className={FIT_SELECT} value={out} options={outOptions} invalid={dupOut || unknownOut} title={outTitle}
           onChange={v => onPatch(p => ({ ...p, audio: { ...p.audio, out: v } }))} />

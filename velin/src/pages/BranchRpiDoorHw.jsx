@@ -1,4 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
+import { ask } from '../lib/ask'
+import { useDirtyReport } from './pobocky/EditorFrame'
+import { HW_SYNC_NOTE, SAVED_HW } from './pobocky/syncText'
 import { Btn, Chip, Input, Select, HintedCell, FIT_SELECT, doorKindLabel } from './BranchRpiUi'
 import { DoorAudioCell } from './BranchRpiAudioHw'
 import {
@@ -27,8 +30,9 @@ function doorTitle(d) {
   return doorKindLabel(d)
 }
 
-function DoorHwEditor({ doors, devices, audio, outdoor, busy, onSaveDoor }) {
+function DoorHwEditor({ doors, devices, audio, outdoor, busy, onSaveDoor, onDirty }) {
   const [drafts, setDrafts] = useState({})
+  useDirtyReport(Object.values(drafts).some(d => d?.dirty && !d.prefilled), onDirty)
   const [msg, setMsg] = useState({})
 
   // Při změně dveří z DB obnov drafty (jen řádky bez rozpracovaných změn)
@@ -62,18 +66,18 @@ function DoorHwEditor({ doors, devices, audio, outdoor, busy, onSaveDoor }) {
     const draft = drafts[d.id]
     const zoneNo = parseInt(draft?.zone, 10)
     if (dupZones.has(zoneNo)) {
-      const text = zoneNo === outdoorZone ? `Zónu ${zoneNo} má venek (blok Venek) — čísla zón musí být unikátní.` : `Duplicitní čísla zón — zónu ${zoneNo} mají i jiné dveře.`
+      const text = zoneNo === outdoorZone ? `Zónu ${zoneNo} má venek (skupina Venek) — čísla zón musí být unikátní.` : `Číslo zóny se opakuje — zónu ${zoneNo} mají i jiné dveře.`
       setMsg(m => ({ ...m, [d.id]: { text, tone: 'red' } })); return
     }
     const { hw, error } = draftToHw(draft, devices, audio)
     if (error) { setMsg(m => ({ ...m, [d.id]: { text: error, tone: 'red' } })); return }
-    if (hw.audio?.out && dupOuts.has(hw.audio.out)) { setMsg(m => ({ ...m, [d.id]: { text: `Audio výstup ${hw.audio.out} už používá jiná zóna nebo venek.`, tone: 'red' } })); return }
+    if (hw.audio?.out && dupOuts.has(hw.audio.out)) { setMsg(m => ({ ...m, [d.id]: { text: `Zvukový výstup ${hw.audio.out} už používá jiná zóna nebo venek.`, tone: 'red' } })); return }
     const usedChannel = ZONE_REFS.map(role => channelKey(draft[role.key], role)).find(k => k && dupes.has(k))
     if (usedChannel) { setMsg(m => ({ ...m, [d.id]: { text: `Kanál ${channelLabel(usedChannel)} už používá jiná zóna/role nebo venek.`, tone: 'red' } })); return }
     const ok = await onSaveDoor(d.id, { hw })
-    if (ok === false) { setMsg(m => ({ ...m, [d.id]: { text: 'Uložení selhalo (viz chyba nahoře).', tone: 'red' } })); return }
+    if (ok === false) { setMsg(m => ({ ...m, [d.id]: { text: 'Uložení se nepovedlo — zkuste to znovu.', tone: 'red' } })); return }
     setDrafts(prev => ({ ...prev, [d.id]: { ...prev[d.id], dirty: false, prefilled: false } }))
-    setMsg(m => ({ ...m, [d.id]: { text: 'Uloženo — jednotka si mapu stáhne při dalším syncu.', tone: 'green' } }))
+    setMsg(m => ({ ...m, [d.id]: { text: SAVED_HW, tone: 'green' } }))
   }
 
   const prefilledDoors = doors.filter(d => drafts[d.id]?.prefilled)
@@ -82,10 +86,10 @@ function DoorHwEditor({ doors, devices, audio, outdoor, busy, onSaveDoor }) {
   }
 
   async function clear(d) {
-    if (!window.confirm(`Vymazat hardwarovou mapu pro ${doorTitle(d)}? Řídicí jednotka zónu přestane obsluhovat.`)) return
+    if (!(await ask(`Vymazat zapojení: ${doorTitle(d)}?\nJednotka tyto dveře přestane ovládat a kód zákazníka je neotevře, dokud zapojení nenastavíte znovu.`, { title: 'Vymazat zapojení dveří', danger: true, confirmLabel: 'Vymazat zapojení' }))) return
     await onSaveDoor(d.id, { hw: {} })
     setDrafts(prev => ({ ...prev, [d.id]: { ...hwToDraft({}, d.box_number), dirty: false } }))
-    setMsg(m => ({ ...m, [d.id]: { text: 'Vymazáno', tone: 'amber' } }))
+    setMsg(m => ({ ...m, [d.id]: { text: `Vymazáno. ${HW_SYNC_NOTE}`, tone: 'amber' } }))
   }
 
   if (doors.length === 0) return null
@@ -95,7 +99,7 @@ function DoorHwEditor({ doors, devices, audio, outdoor, busy, onSaveDoor }) {
     <div className="space-y-1 lg:max-h-96 lg:overflow-y-auto">
       {prefilledDoors.length > 0 && (
         <div className="flex items-center gap-2 flex-wrap text-[12px] font-bold p-2 rounded-lg" style={{ background: '#fef3c7', color: '#b45309' }}>
-          <span>{prefilledDoors.length === 1 ? '1 dveře nemají mapu — předvyplněno' : `${prefilledDoors.length} dveří nemá mapu — předvyplněno`} podle čísla kóje (zámek R n + kontakt DI n na Relay (B), světlo R n na WAV645). Zkontrolujte zapojení a uložte.</span>
+          <span>{prefilledDoors.length === 1 ? '1 dveře nemají zapojení — předvyplněno' : `${prefilledDoors.length} dveří nemá zapojení — předvyplněno`} podle čísla kóje (zámek R n + kontakt DI n na Relay (B), světlo R n na WAV645). Zkontrolujte zapojení a uložte.</span>
           <Btn tone="dark" disabled={busy} onClick={saveAllPrefilled}>Uložit všechny předvyplněné</Btn>
         </div>
       )}
@@ -108,17 +112,17 @@ function DoorHwEditor({ doors, devices, audio, outdoor, busy, onSaveDoor }) {
       })}
       {dupes.size > 0 && (
         <div className="text-[12px] font-bold p-2 rounded-lg" style={{ background: '#fee2e2', color: '#dc2626' }}>
-          Duplicitní kanály: {[...dupes].map(channelLabel).join(', ')} — každý kanál smí používat jen jedna zóna/role (nebo venek).
+          Dvakrát použité zapojení: {[...dupes].map(channelLabel).join(', ')} — každý kanál smí používat jen jedna zóna/role (nebo venek).
         </div>
       )}
       {dupZones.size > 0 && (
         <div className="text-[12px] font-bold p-2 rounded-lg" style={{ background: '#fee2e2', color: '#dc2626' }}>
-          Duplicitní čísla zón: {[...dupZones].join(', ')} — každé dveře (i venek) musí mít vlastní číslo zóny (jednotka by celou mapu odmítla).
+          Opakující se čísla zón: {[...dupZones].join(', ')} — každé dveře (i venek) musí mít vlastní číslo zóny (jednotka by celé zapojení odmítla).
         </div>
       )}
       {dupOuts.size > 0 && (
         <div className="text-[12px] font-bold p-2 rounded-lg" style={{ background: '#fee2e2', color: '#dc2626' }}>
-          Sdílené audio výstupy: {[...dupOuts].join(', ')} — každý výstup smí používat jen jedna zóna nebo venek.
+          Dvakrát použité zvukové výstupy: {[...dupOuts].join(', ')} — každý výstup smí používat jen jedna zóna nebo venek.
         </div>
       )}
     </div>
@@ -140,7 +144,7 @@ function DoorHwRow(props) {
   return <DoorHwFull {...props} onCollapse={phone ? () => setOpen(false) : null} />
 }
 
-const OWN_TIMING_TITLE = 'Časování jen pro tuto zónu. Prázdné pole = platí společné nastavení ze sekce „Časování“ výše. Kóje 1–7 nechte prázdné, aby byly stejné; šatně můžete nastavit vlastní doby.'
+const OWN_TIMING_TITLE = 'Časování jen pro tuto zónu. Prázdné pole = platí společné nastavení ze skupiny „Časování“. U kójí nechte prázdné, aby byly stejné; šatně můžete nastavit vlastní doby.'
 
 function DoorHwFull({ door, draft, devices, audio, devOptions, dupes, dupZones, dupOuts, outdoorZone, busy, msg, onPatch, onSave, onClear, onCollapse }) {
   const ownHint = useTouchHint(OWN_TIMING_TITLE)   // dotyk: „i“ u „Vlastní čas“ (na PC bublina)
@@ -154,10 +158,10 @@ function DoorHwFull({ door, draft, devices, audio, devOptions, dupes, dupZones, 
       <div className="flex items-end gap-2 flex-wrap">
         <div className="flex flex-col gap-1 self-center" style={{ minWidth: 76 }}>
           <Chip tone={isAcc ? 'blue' : 'green'}>{doorTitle(door)}</Chip>
-          <Chip tone={configured ? 'gray' : isAcc ? 'red' : 'amber'}>{configured ? 'RPi mapa' : 'Bez mapy'}</Chip>
+          <Chip tone={configured ? 'gray' : isAcc ? 'red' : 'amber'}>{configured ? 'Zapojeno' : 'Bez zapojení'}</Chip>
         </div>
         <Input label="Zóna" type="number" min={1} width={64} value={draft.zone} invalid={zoneBad || zoneDup}
-          title={zoneDup ? (zoneNo === outdoorZone ? `Zónu ${zoneNo} má venek — čísla zón musí být unikátní` : `Zónu ${zoneNo} mají i jiné dveře — čísla zón musí být unikátní`) : 'Číslo zóny (kóje = číslo boxu, např. 1–7; šatna = volné číslo, v šabloně 8). Podle něj jednotka pozná, který zámek, světlo a reproduktor k těmto dveřím patří.'}
+          title={zoneDup ? (zoneNo === outdoorZone ? `Zónu ${zoneNo} má venek — čísla zón musí být unikátní` : `Zónu ${zoneNo} mají i jiné dveře — čísla zón musí být unikátní`) : 'Číslo zóny (kóje = její číslo; šatna = volné číslo, v šabloně 8). Podle něj jednotka pozná, který zámek, světlo a reproduktor k těmto dveřím patří.'}
           onChange={v => onPatch(p => ({ ...p, zone: v }))} />
         {ZONE_REFS.map(role => {
           const ref = draft[role.key] || { dev: '', [role.idx]: '' }
@@ -190,8 +194,8 @@ function DoorHwFull({ door, draft, devices, audio, devOptions, dupes, dupZones, 
           )
         })}
         {/* Dotyk: o 16 px širší, aby se „Zavřeno =“ i s tlačítkem „i“ vešlo na jeden řádek (tablet: Uložit zůstane vedle) */}
-        <Input label="Zavřeno =" width={70} value={draft.closed_level} placeholder="glob." className="max-lg:!w-[86px]"
-          title="Jakou hodnotu hlásí vstup modulu, když jsou TYTO dveře zavřené (0 nebo 1). Prázdné = společné nastavení ze sekce „Dveřní kontakty“. Měňte jen když má tato zóna jinak zapojené čidlo."
+        <Input label="Zavřeno =" width={70} value={draft.closed_level} placeholder="spol." className="max-lg:!w-[86px]"
+          title="Jakou hodnotu hlásí vstup modulu, když jsou TYTO dveře zavřené (0 nebo 1). Prázdné = společné nastavení ze skupiny „Časování, kontakty a zabezpečení“. Měňte jen když má tato zóna jinak zapojené čidlo."
           invalid={draft.closed_level !== '' && draft.closed_level !== '0' && draft.closed_level !== '1'}
           onChange={v => onPatch(p => ({ ...p, closed_level: v }))} />
         <div className="flex gap-1 self-center ml-auto">
@@ -211,7 +215,7 @@ function DoorHwFull({ door, draft, devices, audio, devOptions, dupes, dupZones, 
         {/* Dotyk: šířka podle nejdelší volby (16px písmo by „Hraje po zadání kódu“ / „Jako kóje — zhasne po zavření“ uřízlo) */}
         <Select label="Hudba" width={168} className="max-lg:!w-auto" value={draft.music_enabled ?? ''} options={ZONE_MUSIC_OPTIONS}
           warn={draft.music_enabled === '0'}
-          title="Hraje v této kóji / šatně hudba po zadání kódu? „Podle pobočky“ = řídí se hlavním vypínačem v sekci Audio (výchozí, nechte u kójí 1–7). „Nehraje“ umlčí jen tuhle zónu, ostatní hrají dál. Dveří se to nijak netýká, otevírají se vždy."
+          title="Hraje v této kóji / šatně hudba po zadání kódu? „Podle pobočky“ = řídí se hlavním vypínačem ve skupině „Zvuk“ (výchozí, nechte u kójí). „Nehraje“ umlčí jen tuhle zónu, ostatní hrají dál. Dveří se to nijak netýká, otevírají se vždy."
           onChange={v => onPatch(p => ({ ...p, music_enabled: v }))} />
         <Select label="Světlo" width={214} className="max-lg:!w-auto" value={draft.light_until_moto_code ?? ''} options={ZONE_LIGHT_OPTIONS}
           title="Kdy zhasne bílé světlo zóny. „Jako kóje“ = zhasne po zavření dveří (doběh „Světlo po zavření“, u kójí 0 s = hned). „Šatna“ = po zavření dveří svítí dál a zhasne ho až kód motorky, který zákazník zadá po podpisu protokolu (pojistka: max. doba relace zóny)."
@@ -220,7 +224,7 @@ function DoorHwFull({ door, draft, devices, audio, devOptions, dupes, dupZones, 
           const v = draft.timings?.[f.key] ?? ''
           const bad = v !== '' && !(parseInt(v, 10) >= 0)
           return (
-            <Input key={f.key} label={`${f.label} (${f.unit})`} width={132} type="number" min={0} value={v} placeholder="glob."
+            <Input key={f.key} label={`${f.label} (${f.unit})`} width={132} type="number" min={0} value={v} placeholder="spol."
               invalid={bad} title={f.hint} className="max-sm:!w-[calc(50%_-_4px)]"
               onChange={val => onPatch(p => ({ ...p, timings: { ...(p.timings || {}), [f.key]: val } }))} />
           )

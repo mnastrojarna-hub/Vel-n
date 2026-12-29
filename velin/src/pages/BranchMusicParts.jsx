@@ -1,10 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
+import { isOnline } from './pobocky/deviceOnline'
 import { Btn, Chip, HintChip, Select, formatAge, ageSeconds, txt, isRpiDevice } from './BranchRpiUi'
 import { ACCEPT, targetOptions, publicUrl, downloadUrl, formatBytes, libraryStatus, libraryChip, audioModeOf, targetLabel, formatEndTime, parseEndTime } from './branchMusicHelpers'
 
 // ─── Hudba pobočky — dílčí komponenty (drop zóna, řádek skladby, stav jednotky) ──
-
-const ONLINE_MS = 70 * 1000
 
 // Drop zóna + výběr cíle před nahráním + progres po souborech
 function MusicDropZone({ doors, target, onTarget, uploading, progress, onFiles }) {
@@ -36,7 +35,7 @@ function MusicDropZone({ doors, target, onTarget, uploading, progress, onFiles }
             : 'Přetáhněte hudbu z PC (mp3, wav, flac, ogg, m4a…) nebo klikněte pro výběr'}
         </div>
         <div className="text-xs mt-0.5" style={{ color: '#6b8f7b' }}>
-          Nahraje se do cíle „{targetLabel(target, doors)}“ — jakýkoli formát, který přehraje mpv/ffmpeg, bez překódování
+          Nahraje se do cíle „{targetLabel(target, doors)}“ — v jakémkoli běžném formátu
         </div>
         <input ref={inputRef} type="file" accept={ACCEPT} multiple style={{ display: 'none' }}
           onChange={e => { pick(e.target.files); e.target.value = '' }} />
@@ -63,7 +62,7 @@ function TrackEndInput({ track, busy, onEnd }) {
   return (
     <>
       <label className="flex items-center gap-1 text-[11px] font-bold" style={{ color: '#6b8c7a' }}
-        title="Konec přehrávání: jednotka hraje skladbu od začátku jen do tohoto času (m:ss, např. 4:02, nebo sekundy). Soubor se nemění. Prázdné = celá skladba. Jednotka si změnu vezme při dalším syncu (do minuty) nebo hned po „Znovu synchronizovat“; software jednotky starší než 1.2.7 konec nezná a hraje celou skladbu.">
+        title="Konec přehrávání: jednotka hraje skladbu od začátku jen do tohoto času (m:ss, např. 4:02, nebo sekundy). Soubor se nemění. Prázdné = celá skladba. Jednotka si změnu vezme do minuty, nebo hned tlačítkem „Načíst nastavení hned“; software jednotky starší než 1.2.7 konec nezná a hraje celou skladbu.">
         Konec
         <input value={draft} placeholder="celá" disabled={busy} onChange={e => { setDraft(e.target.value); setErr(null) }} onBlur={commit}
           onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setDraft(stored); setErr(null) } }}
@@ -124,19 +123,14 @@ function TrackRow({ track, doors, index, count, busy, role, onMove, onRename, on
   )
 }
 
-// Stav knihovny na řídicích jednotkách (kiosk_devices.status.audio.library) + „Znovu synchronizovat“
+// Stav knihovny na řídicích jednotkách (kiosk_devices.status.audio.library) + „Načíst nastavení hned“
 function UnitSyncStatus({ devices, now, onCommand }) {
-  const [sent, setSent] = useState(null)
   const rpis = (Array.isArray(devices) ? devices : []).filter(isRpiDevice)
   if (rpis.length === 0) return null
-  async function resync(dev) {
-    const ok = await onCommand(dev, 'sync_config', {})
-    if (ok) setSent({ id: dev.id, ts: Date.now() })
-  }
   return (
     <div className="space-y-1">
       {rpis.map(dev => {
-        const online = !!(dev.last_seen_at && (now - new Date(dev.last_seen_at).getTime()) < ONLINE_MS)
+        const online = isOnline(dev, now)
         const lib = libraryStatus(dev)
         const chip = libraryChip(lib)
         const mode = audioModeOf(dev)
@@ -146,12 +140,11 @@ function UnitSyncStatus({ devices, now, onCommand }) {
             <span style={{ width: 8, height: 8, borderRadius: 999, background: online ? '#1a8a18' : '#dc2626', display: 'inline-block' }} />
             <span className="font-bold">{txt(dev.name || 'Raspberry')}</span>
             <HintChip tone={chip.tone} title={targets || 'Jednotka zatím nehlásí stav knihovny (starší software nebo bez heartbeatu)'}>Jednotka: {chip.text}</HintChip>
-            {mode && <Chip tone={mode === 'multi' ? 'blue' : 'gray'} title={mode === 'multi' ? 'Každý kanál má vlastní zvukový výstup' : 'Jeden zesilovač + reléový přepínač — hraje vždy jen jedna kóje, venek nefunguje'}>režim {mode}</Chip>}
-            {lib?.last_sync_at && <span style={{ color: '#6b8c7a' }}>sync {formatAge(ageSeconds(lib.last_sync_at, now))}</span>}
+            {mode && <Chip tone={mode === 'multi' ? 'blue' : 'gray'} title={mode === 'multi' ? 'Každý kanál má vlastní zvukový výstup' : 'Jeden zesilovač + reléový přepínač — hraje vždy jen jedna kóje, venek nefunguje'}>{mode === 'multi' ? 'vlastní výstupy (multi)' : 'jeden zesilovač (selector)'}</Chip>}
+            {lib?.last_sync_at && <span style={{ color: '#6b8c7a' }}>staženo {formatAge(ageSeconds(lib.last_sync_at, now))}</span>}
             <span className="ml-auto flex items-center gap-2">
-              {sent?.id === dev.id && (now - sent.ts) < 60000 && <span style={{ color: '#1a8a18' }}>Odesláno</span>}
-              <Btn small tone="blue" disabled={!online} title={online ? 'Jednotka si stáhne nové skladby a smaže odebrané' : 'Jednotka není online — synchronizuje se sama po připojení'}
-                onClick={() => resync(dev)}>Znovu synchronizovat</Btn>
+              <Btn small tone="blue" disabled={!online} title={online ? 'Jednotka si hned stáhne nové skladby a smaže odebrané (jinak to udělá sama do minuty).' : 'Jednotka teď není připojená — hudbu si stáhne sama po připojení.'}
+                onClick={() => onCommand(dev, 'sync_config', {})}>Načíst nastavení hned</Btn>
             </span>
           </div>
         )

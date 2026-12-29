@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { FALLBACK_ACCESSORY_TYPES, loadAccessoryTypes, accSku, deductFromWarehouse, returnToWarehouse, Spinner } from './BranchHelpers'
+import { ask, tell } from '../lib/ask'
+import { staffErr } from '../lib/staffError'
+import Modal from '../components/ui/Modal'
+import { Loading } from '../components/ui/States'
+import { FALLBACK_ACCESSORY_TYPES, loadAccessoryTypes, accSku, deductFromWarehouse, returnToWarehouse } from './BranchHelpers'
 import { FillAllModal, ManageTypesModal } from './BranchAccessoryModals'
 
 function TabAccessories({ accessories, loading, branchId, branchName, onRefresh }) {
@@ -13,7 +17,7 @@ function TabAccessories({ accessories, loading, branchId, branchName, onRefresh 
 
   useEffect(() => { loadAccessoryTypes().then(setAccTypes) }, [])
 
-  if (loading) return <Spinner />
+  if (loading) return <Loading compact />
 
   const grouped = {}
   accTypes.forEach(at => { grouped[at.key] = [] })
@@ -30,7 +34,7 @@ function TabAccessories({ accessories, loading, branchId, branchName, onRefresh 
       const delta = item.quantity - oldQty
       if (delta > 0) {
         const ok = await deductFromWarehouse(sku, delta, branchName)
-        if (!ok) { alert(`Nedostatek na skladě pro ${item.type} ${item.size}.`); return }
+        if (!ok) { tell(`Na skladě není dost kusů: ${accTypes.find(t => t.key === item.type)?.label || item.type} ${item.size}. Nejdřív je naskladněte (Sklad).`, { danger: true }); return }
       } else if (delta < 0) {
         const typeInfo = accTypes.find(t => t.key === item.type)
         if (!typeInfo?.is_consumable) await returnToWarehouse(sku, Math.abs(delta), branchName)
@@ -47,7 +51,7 @@ function TabAccessories({ accessories, loading, branchId, branchName, onRefresh 
         if (error) throw error
       }
       setEditItem(null); setShowAdd(false); onRefresh()
-    } catch (e) { alert('Chyba: ' + e.message) } finally { setSaving(false) }
+    } catch (e) { tell(staffErr(e, 'Počet se nepodařilo uložit.'), { danger: true }) } finally { setSaving(false) }
   }
 
   async function handleDeleteAccessory(id) {
@@ -57,14 +61,14 @@ function TabAccessories({ accessories, loading, branchId, branchName, onRefresh 
     const msg = typeInfo?.is_consumable
       ? 'Smazat tuto spotřební položku?'
       : 'Smazat tuto položku? Množství se vrátí na sklad.'
-    if (!window.confirm(msg)) return
+    if (!(await ask(msg, { danger: true, confirmLabel: 'Smazat' }))) return
     try {
       if (acc.quantity > 0 && !typeInfo?.is_consumable) {
         await returnToWarehouse(accSku(acc.type, acc.size), acc.quantity, branchName)
       }
       await supabase.from('branch_accessories').delete().eq('id', id)
       onRefresh()
-    } catch (e) { alert('Chyba: ' + e.message) }
+    } catch (e) { tell(staffErr(e, 'Položku se nepodařilo smazat.'), { danger: true }) }
   }
 
   const totalItems = accessories.reduce((s, a) => s + (a.quantity || 0), 0)
@@ -109,23 +113,23 @@ function TabAccessories({ accessories, loading, branchId, branchName, onRefresh 
     <div>
       <div className="flex items-center justify-between mb-3 max-lg:flex-wrap max-lg:gap-2">
         <div className="text-sm" style={{ color: '#1a2e22' }}>
-          <strong>{accessories.length}</strong> typů, <strong>{totalItems}</strong> kusů celkem
+          <strong>{accessories.length}</strong> velikostí, <strong>{totalItems}</strong> kusů celkem
         </div>
         <div className="flex gap-2 max-lg:flex-wrap">
           <button onClick={() => setShowManageTypes(true)}
             className="rounded-btn text-sm font-bold cursor-pointer border-none max-lg:min-h-[40px] max-lg:whitespace-nowrap"
             style={{ padding: '5px 12px', background: '#f1faf7', color: '#1a2e22', border: '1px solid #d4e8e0' }}>
-            Správa typů
+            Číselník výbavy (všechny pobočky)
           </button>
           <button onClick={() => setShowFillAll(true)} disabled={saving}
             className="rounded-btn text-sm font-bold cursor-pointer border-none max-lg:min-h-[40px] max-lg:whitespace-nowrap"
             style={{ padding: '5px 12px', background: '#dbeafe', color: '#2563eb' }}>
-            Naplnit vše
+            Naplnit ze skladu
           </button>
           <button onClick={() => setShowAdd(true)}
             className="rounded-btn text-sm font-bold cursor-pointer border-none max-lg:min-h-[40px] max-lg:whitespace-nowrap"
             style={{ padding: '5px 12px', background: '#1a2e22', color: '#74FB71' }}>
-            + Přidat
+            + Přidat výbavu
           </button>
         </div>
       </div>
@@ -202,11 +206,7 @@ function AccessoryEditModal({ existing, branchId, branchName, accTypes, onSave, 
   const canSave = form.size && (delta <= 0 || (warehouseStock !== null && warehouseStock >= delta))
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center max-lg:p-2" style={{ background: 'rgba(0,0,0,0.3)' }}>
-      <div className="rounded-card max-lg:max-h-[92dvh] max-lg:overflow-y-auto" style={{ background: '#fff', padding: 24, minWidth: 'min(320px, 100%)', maxWidth: 400 }}>
-        <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>
-          {existing ? 'Upravit příslušenství' : 'Přidat příslušenství'}
-        </h3>
+    <Modal open title={existing ? 'Upravit výbavu' : 'Přidat výbavu'} onClose={onClose}>
         {isConsumable && (
           <div className="text-xs font-bold rounded-btn mb-2" style={{ padding: '3px 8px', background: '#fef3c7', color: '#92400e', display: 'inline-block' }}>
             Spotřební — při snížení se nevrací na sklad
@@ -258,7 +258,7 @@ function AccessoryEditModal({ existing, branchId, branchName, accTypes, onSave, 
           )}
           {existing && oldQty > 0 && !isConsumable && (
             <div className="text-xs rounded-btn" style={{ padding: '6px 10px', background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}>
-              💡 <strong>Vrátit do skladu:</strong> nastav počet kusů na 0 (nebo méně) a ulož — odečtený rozdíl se vrátí do <code>inventory.stock</code> automaticky.
+              💡 <strong>Vrátit do skladu:</strong> snižte počet kusů a uložte — rozdíl se vrátí do skladu sám.
             </div>
           )}
         </div>
@@ -296,8 +296,7 @@ function AccessoryEditModal({ existing, branchId, branchName, accTypes, onSave, 
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

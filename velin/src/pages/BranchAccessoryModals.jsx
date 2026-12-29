@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
-import { FALLBACK_ACCESSORY_TYPES, accSku, fetchInventoryMap, deductFromWarehouse, Spinner } from './BranchHelpers'
+import { ask, tell } from '../lib/ask'
+import { staffErr } from '../lib/staffError'
+import Modal from '../components/ui/Modal'
+import { LoadError, Loading } from '../components/ui/States'
+import { accSku, fetchInventoryMap, deductFromWarehouse } from './BranchHelpers'
 
 // ─── Fill All Modal ──────────────────────────────────────────────
 function FillAllModal({ branchId, branchName, accessories, accTypes, onClose, onDone }) {
@@ -14,11 +18,7 @@ function FillAllModal({ branchId, branchName, accessories, accTypes, onClose, on
 
   if (loading || !invMap) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center max-lg:p-2" style={{ background: 'rgba(0,0,0,0.3)' }}>
-        <div className="rounded-card" style={{ background: '#fff', padding: 24, minWidth: 'min(360px, 100%)' }}>
-          <Spinner />
-        </div>
-      </div>
+      <Modal open title="Naplnit pobočku ze skladu" onClose={onClose}><Loading compact /></Modal>
     )
   }
 
@@ -58,18 +58,14 @@ function FillAllModal({ branchId, branchName, accessories, accTypes, onClose, on
         if (error) throw error
       }
       onDone()
-    } catch (e) { alert('Chyba: ' + e.message) } finally { setSaving(false) }
+    } catch (e) { tell(staffErr(e, 'Naplnění ze skladu se nepovedlo.'), { danger: true }) } finally { setSaving(false) }
   }
 
   const fillLines = lines.filter(l => l.toAdd > 0)
   const missingLines = lines.filter(l => l.stock === 0 && l.current === 0)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center max-lg:p-2" style={{ background: 'rgba(0,0,0,0.3)' }}>
-      <div className="rounded-card max-lg:!p-4 max-lg:!max-h-[92dvh]" style={{ background: '#fff', padding: 24, minWidth: 'min(380px, 100%)', maxWidth: 500, maxHeight: '80vh', overflow: 'auto' }}>
-        <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>
-          Naplnit pobočku ze skladu
-        </h3>
+    <Modal open title="Naplnit pobočku ze skladu" onClose={onClose}>
 
         {fillLines.length > 0 && (
           <div className="mb-3">
@@ -126,8 +122,7 @@ function FillAllModal({ branchId, branchName, accessories, accTypes, onClose, on
             </button>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -138,6 +133,7 @@ function ManageTypesModal({ onClose, onSaved }) {
   const [saving, setSaving] = useState(false)
   const [editForm, setEditForm] = useState(null)
   const [err, setErr] = useState(null)
+  const [loadErr, setLoadErr] = useState(null)   // bez načteného číselníku se nesmí nic upravovat
 
   useEffect(() => { loadTypes() }, [])
 
@@ -145,8 +141,8 @@ function ManageTypesModal({ onClose, onSaved }) {
     setLoading(true)
     const { data, error } = await supabase
       .from('accessory_types').select('*').order('sort_order')
-    if (!error && data) setTypes(data)
-    else setTypes(FALLBACK_ACCESSORY_TYPES)
+    setLoadErr(error || null)
+    if (!error) setTypes(data || [])
     setLoading(false)
   }
 
@@ -155,7 +151,7 @@ function ManageTypesModal({ onClose, onSaved }) {
     try {
       const f = editForm
       const sizesArr = f.sizesText.split(',').map(s => s.trim()).filter(Boolean)
-      if (!f.key || !f.label || sizesArr.length === 0) { setErr('Vyplňte klíč, název a velikosti'); return }
+      if (!f.key || !f.label || sizesArr.length === 0) { setErr('Vyplňte zkratku, název a velikosti.'); return }
       const priceVal = Math.max(0, parseInt(f.price_czk, 10) || 0)
       const unitVal = f.pricing_unit || 'per_booking'
       const row = {
@@ -178,22 +174,25 @@ function ManageTypesModal({ onClose, onSaved }) {
         await supabase.from('inventory').upsert(invRows, { onConflict: 'sku', ignoreDuplicates: true })
       }
       setEditForm(null); loadTypes()
-    } catch (e) { setErr(e.message) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e, 'Druh výbavy se nepodařilo uložit.')) } finally { setSaving(false) }
   }
 
   async function handleToggleActive(t) {
-    await supabase.from('accessory_types').update({ is_active: !t.is_active }).eq('id', t.id)
+    if (t.is_active !== false && !(await ask(`Vyřadit „${t.label}“ z nabídky na všech pobočkách?\nZákazníci tuto výbavu přestanou vidět na webu i v aplikaci. Rezervací, které ji už mají, se to netýká.`,
+      { title: 'Vyřadit druh výbavy', danger: true, confirmLabel: 'Vyřadit' }))) return
+    const { error } = await supabase.from('accessory_types').update({ is_active: !t.is_active }).eq('id', t.id)
+    if (error) tell(staffErr(error, 'Změna se neuložila.'), { danger: true })
     loadTypes()
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center max-lg:p-2" style={{ background: 'rgba(0,0,0,0.3)' }}>
-      <div className="rounded-card max-lg:!p-4 max-lg:!max-h-[92dvh]" style={{ background: '#fff', padding: 24, minWidth: 'min(420px, 100%)', maxWidth: 540, maxHeight: '80vh', overflow: 'auto' }}>
-        <h3 className="text-sm font-extrabold uppercase tracking-wide mb-3" style={{ color: '#1a2e22' }}>
-          Správa typů příslušenství
-        </h3>
+    <Modal open title="Číselník výbavy" onClose={onSaved}>
+        <p className="rounded-lg text-sm mb-3" style={{ padding: '8px 10px', background: '#fef3c7', color: '#92400e' }}>
+          <b>Společný pro všechny pobočky.</b> Změna názvu, ceny i velikostí se projeví všude — na webu, v aplikaci i na ostatních pobočkách.
+        </p>
 
-        {loading ? <Spinner /> : (
+        <LoadError error={loadErr} what="číselník výbavy" onRetry={loadTypes} />
+        {loading ? <Loading compact /> : (
           <div className="space-y-2 mb-4">
             {types.map(t => (
               <div key={t.id || t.key} className="flex items-center justify-between rounded-lg max-lg:flex-wrap max-lg:gap-2"
@@ -239,7 +238,7 @@ function ManageTypesModal({ onClose, onSaved }) {
                     <button onClick={() => handleToggleActive(t)}
                       className="rounded-btn text-xs font-bold cursor-pointer border-none max-lg:min-h-[36px] max-lg:!px-3"
                       style={{ padding: '3px 8px', background: t.is_active !== false ? '#fee2e2' : '#dcfce7', color: t.is_active !== false ? '#dc2626' : '#1a8a18' }}>
-                      {t.is_active !== false ? 'Deaktivovat' : 'Aktivovat'}
+                      {t.is_active !== false ? 'Vyřadit' : 'Vrátit do nabídky'}
                     </button>
                   )}
                 </div>
@@ -248,14 +247,14 @@ function ManageTypesModal({ onClose, onSaved }) {
           </div>
         )}
 
-        {editForm ? (
+        {loadErr ? null : editForm ? (
           <div className="space-y-2 p-3 rounded-lg mb-3" style={{ background: '#f1faf7', border: '1px solid #d4e8e0' }}>
             <div className="text-sm font-extrabold" style={{ color: '#1a2e22' }}>
-              {editForm.id ? 'Upravit typ' : 'Nový typ'}
+              {editForm.id ? 'Upravit druh výbavy' : 'Nový druh výbavy'}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-bold mb-1" style={{ color: '#1a2e22' }}>Klíč (slug)</label>
+                <label className="block text-xs font-bold mb-1" style={{ color: '#1a2e22' }}>Zkratka (malá písmena, jde do kódu skladu)</label>
                 <input value={editForm.key} disabled={!!editForm.id}
                   onChange={e => setEditForm(f => ({ ...f, key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') }))}
                   className="w-full rounded-btn text-sm outline-none"
@@ -297,11 +296,11 @@ function ManageTypesModal({ onClose, onSaved }) {
               </div>
             </div>
             <div className="text-xs" style={{ color: '#92400e', background: '#fef3c7', padding: '6px 10px', borderRadius: 6 }}>
-              Změna ceny ovlivní jen <strong>nové rezervace</strong>. Stávající rezervace mají cenu uloženou v <code>bookings.total_price</code> a faktury/refundy z ní vychází.
+              Změna ceny ovlivní jen <strong>nové rezervace</strong>. Už vytvořené rezervace, jejich faktury i vratky zůstávají beze změny.
             </div>
             <div>
               <label className="block text-xs font-bold mb-1" style={{ color: '#1a2e22' }}>
-                Pro koho (web filtruje podle license_required motorky — N = dětská)
+                Pro koho (dětské velikosti se nabízejí jen u dětských motorek)
               </label>
               <select value={editForm.audience}
                 onChange={e => setEditForm(f => ({ ...f, audience: e.target.value }))}
@@ -340,7 +339,7 @@ function ManageTypesModal({ onClose, onSaved }) {
           <button onClick={() => setEditForm({ key: '', label: '', sizesText: 'UNI', is_consumable: true, sort_order: types.length + 1, price_czk: 0, pricing_unit: 'per_booking', audience: 'adult' })}
             className="rounded-btn text-sm font-bold cursor-pointer border-none mb-3 max-lg:min-h-[40px]"
             style={{ padding: '6px 14px', background: '#1a2e22', color: '#74FB71' }}>
-            + Nový typ
+            + Nový druh výbavy
           </button>
         )}
 
@@ -351,8 +350,7 @@ function ManageTypesModal({ onClose, onSaved }) {
             Zavřít
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }
 

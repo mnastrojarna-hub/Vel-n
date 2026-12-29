@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase'
+import { plural } from '../lib/format'
 
 // ─── Hudba pobočky — čistá logika (bez JSX) ──────────────────────────────────
 // Tabulka branch_music_tracks + bucket branch-music (public read, cesta <branch_id>/<track_id>.<ext>).
@@ -142,8 +143,8 @@ export function groupTracks(tracks, doors) {
 export function summaryFor(target, groups) {
   const own = (groups.find(g => g.target === target)?.items || []).filter(t => t.is_active).length
   const shared = (groups.find(g => g.target === 'all')?.items || []).filter(t => t.is_active).length
-  if (target === 'all') return { text: own ? `${own} skladeb — hraje všude, kde není vlastní hudba` : '0 skladeb', warn: false }
-  if (own > 0) return { text: `${own} skladeb (vlastní)`, warn: false }
+  if (target === 'all') return { text: own ? `${plural(own, 'skladba', 'skladby', 'skladeb')} — hraje všude, kde není vlastní hudba` : '0 skladeb', warn: false }
+  if (own > 0) return { text: `${plural(own, 'skladba', 'skladby', 'skladeb')} (vlastní)`, warn: false }
   if (shared > 0) return { text: `společná hudba (${shared})`, warn: false }
   return { text: '0 — nehraje nic', warn: true }
 }
@@ -190,12 +191,12 @@ export async function uploadTrack({ branchId, file, target, sortOrder, userId })
   const path = `${branchId}/${id}.${ext}`
   const mime = mimeFor(file)
   const up = await supabase.storage.from(BUCKET).upload(path, file, { cacheControl: '31536000', upsert: false, contentType: mime })
-  if (up.error) throw new Error(`Upload „${file.name}“ selhal: ${up.error.message}`)
+  if (up.error) throw new Error(`Nahrání „${file.name}“ se nepovedlo: ${up.error.message}`)
   const row = { id, branch_id: branchId, target, title: titleOf(file.name), file_path: path, ext, mime, size_bytes: file.size, sort_order: sortOrder, created_by: userId || null }
   const ins = await supabase.from('branch_music_tracks').insert(row).select('*').single()
   if (ins.error) {
     await supabase.storage.from(BUCKET).remove([path]).catch(() => {})
-    throw new Error(`Uložení „${file.name}“ selhalo: ${ins.error.message}`)
+    throw new Error(`Uložení „${file.name}“ se nepovedlo: ${ins.error.message}`)
   }
   return ins.data
 }
