@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { WEB_PAGES } from './webTextsPages'
+import { fetchAllRows } from '../../lib/branchFleet'
+import { Loading, LoadError } from '../../components/ui/States'
+import { ask } from '../../lib/ask'
 
 const ALL_FIELDS = WEB_PAGES.flatMap(p => (p.sections || []).flatMap(s => s.fields || []))
 
@@ -61,7 +64,7 @@ function findCmsTarget(path, type) {
 function buildIssues(path, m) {
   const issues = []
   if (m.error) {
-    issues.push({ severity: 'critical', title: `Stránka nedostupná (${m.error})`, message: 'Crawler nemohl stránku načíst. Zkontroluj že URL funguje v prohlížeči.', target: null })
+    issues.push({ severity: 'critical', title: `Stránka nedostupná (${m.error})`, message: 'Stránku se nepodařilo načíst. Zkontrolujte, že se v prohlížeči otevře.', target: null })
     return issues
   }
   // Obrana proti neúplné/starší metrice z edge fn (chybějící h1/h1Count by jinak
@@ -146,7 +149,7 @@ export default function SeoHealthTab({ onJumpToText }) {
   const [search, setSearch] = useState('')
   const [expanded, setExpanded] = useState({})
   // promote defaults
-  const [variables, setVariables] = useState({})
+  const [variables, setVariables] = useState(null) // null = nenačteno
   const [seeding, setSeeding] = useState(false)
   const [seedResult, setSeedResult] = useState(null)
 
@@ -159,26 +162,26 @@ export default function SeoHealthTab({ onJumpToText }) {
         setScanResults(data.results)
         setCheckedAt(data.checkedAt || new Date().toISOString())
       } else {
-        setScanError('Edge funkce nevrátila výsledky. Zkontroluj že je nasazená: supabase functions deploy seo-check')
+        setScanError('Server nevrátil žádné výsledky.')
       }
     } catch (e) {
-      setScanError('Chyba při scanu: ' + (e?.message || e) + '. Pravděpodobně edge funkce "seo-check" ještě není nasazená — spusť: supabase functions deploy seo-check')
+      setScanError(e)
     } finally { setScanning(false) }
   }
 
   async function loadVariables() {
-    const { data } = await supabase.from('cms_variables').select('key, value')
-    const map = {}
-    ;(data || []).forEach(r => { if (r.key && typeof r.value === 'string') map[r.key] = r.value })
-    setVariables(map)
+    try {
+      const rows = await fetchAllRows(() => supabase.from('cms_variables').select('key, value').order('key'))
+      setVariables(Object.fromEntries(rows.filter(r => r.key && typeof r.value === 'string').map(r => [r.key, r.value])))
+    } catch { setVariables(null) }   // počet chybějících textů pak neukazujeme (nevíme ho)
   }
 
   useEffect(() => { runScan(); loadVariables() }, [])
 
   async function promoteAllDefaults() {
-    if (!confirm('Uloží všechny výchozí texty z Velínu do databáze. Existující ručně upravené texty zůstanou beze změny. Pokračovat?')) return
+    if (!(await ask('Uloží všechny výchozí texty z Velínu do databáze. Ručně upravené texty zůstanou beze změny.', { title: 'Uložit výchozí texty?', confirmLabel: 'Uložit texty' }))) return
     setSeeding(true); setSeedResult(null)
-    const missing = ALL_FIELDS.filter(f => !variables[f.key] && f.default != null && f.default !== '')
+    const missing = ALL_FIELDS.filter(f => !variables?.[f.key] && f.default != null && f.default !== '')
     let inserted = 0, failed = 0
     for (let i = 0; i < missing.length; i += 50) {
       const batch = missing.slice(i, i + 50).map(f => ({ key: f.key, value: String(f.default), category: 'web' }))
@@ -235,7 +238,7 @@ export default function SeoHealthTab({ onJumpToText }) {
   const scoreColor = (s) => s >= 90 ? '#16a34a' : (s >= 70 ? '#f59e0b' : '#dc2626')
   const sevColor = (s) => s === 'critical' ? '#dc2626' : (s === 'important' ? '#f59e0b' : '#16a34a')
   const sevIcon = (s) => s === 'critical' ? '⛔' : (s === 'important' ? '⚠️' : '💡')
-  const missingDefaults = ALL_FIELDS.filter(f => !variables[f.key] && f.default != null && f.default !== '').length
+  const missingDefaults = variables ? ALL_FIELDS.filter(f => !variables[f.key] && f.default != null && f.default !== '').length : 0
 
   return (
     <div>
@@ -243,26 +246,24 @@ export default function SeoHealthTab({ onJumpToText }) {
       {/* Mobil/tablet: tlačítko scanu se při nedostatku místa zalomí pod nadpis (desktop beze změny) */}
       <div className="max-lg:flex-wrap" style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
         <div className="max-lg:min-w-[220px]" style={{ flex: 1 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>SEO Health — analýza živého webu</h2>
+          <h2 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>Kontrola webu (SEO)</h2>
           <div style={{ fontSize: 12, color: '#6b7a72', marginTop: 2 }}>
-            Kontroluje SKUTEČNÉ stránky na motogo24.cz (ne jen CMS texty).
-            {checkedAt && <> Poslední scan: {new Date(checkedAt).toLocaleString('cs-CZ')}</>}
+            Projde skutečné stránky na motogo24.cz a najde, co v nich vadí vyhledávačům.
+            {checkedAt && <> Poslední kontrola: {new Date(checkedAt).toLocaleString('cs-CZ')}</>}
           </div>
         </div>
         <button onClick={runScan} disabled={scanning} className="rounded-btn cursor-pointer max-md:w-full max-lg:min-h-[40px]"
           style={{ padding: '8px 18px', background: '#74FB71', color: '#1a2e22', border: 'none', fontWeight: 800, fontSize: 13, textTransform: 'uppercase' }}>
-          {scanning ? 'Skenuji…' : '↻ Znovu naskenovat'}
+          {scanning ? 'Kontroluji…' : '↻ Zkontrolovat znovu'}
         </button>
       </div>
 
       {scanError && (
-        <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: 14, marginBottom: 16, color: '#991b1b', fontSize: 13 }}>
-          <strong>⚠️ {scanError}</strong>
-        </div>
+        <LoadError error={scanError} what="výsledky kontroly webu" onRetry={runScan} />
       )}
 
       {scanning && !scanResults && (
-        <div style={{ padding: 40, textAlign: 'center', color: '#6b7a72' }}>Skenuji {SCAN_PATHS.length} stránek na motogo24.cz…</div>
+        <Loading label={`Kontroluji ${SCAN_PATHS.length} stránek na motogo24.cz…`} />
       )}
 
       {scanResults && (
@@ -279,7 +280,7 @@ export default function SeoHealthTab({ onJumpToText }) {
           {(missingDefaults > 0 || seedResult) && (
             <div className="max-lg:flex-wrap" style={{ background: '#fffbeb', padding: 12, borderRadius: 8, marginBottom: 16, borderLeft: '4px solid #f59e0b', display: 'flex', alignItems: 'center', gap: 12 }}>
               <div className="max-lg:min-w-[220px]" style={{ flex: 1, fontSize: 13 }}>
-                {seedResult ? <span><strong style={{ color: '#16a34a' }}>✓ Uloženo!</strong> {seedResult.inserted} výchozích textů do DB.{seedResult.failed > 0 && <span style={{ color: '#dc2626' }}> {seedResult.failed} chyb.</span>}</span>
+                {seedResult ? <span><strong style={{ color: '#16a34a' }}>✓ Uloženo!</strong> {seedResult.inserted} výchozích textů do databáze.{seedResult.failed > 0 && <span style={{ color: '#dc2626' }}> {seedResult.failed} se nepodařilo uložit — zkuste to znovu.</span>}</span>
                   : <span><strong>📌 {missingDefaults} textů z Velínu není v databázi.</strong> Uloží je hromadně, existující ručně upravené se nepřepíšou.</span>}
               </div>
               {!seedResult && <button onClick={promoteAllDefaults} disabled={seeding} className="rounded-btn cursor-pointer max-md:w-full max-lg:min-h-[40px]" style={{ padding: '8px 14px', background: '#1a2e22', color: '#74FB71', border: 'none', fontWeight: 700, fontSize: 12, textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{seeding ? 'Ukládám…' : `Uložit ${missingDefaults} textů`}</button>}
@@ -306,9 +307,9 @@ export default function SeoHealthTab({ onJumpToText }) {
 
           {/* Help */}
           <div style={{ background: '#f1faf7', padding: 12, borderRadius: 8, fontSize: 13, marginBottom: 16, borderLeft: '4px solid #74FB71' }}>
-            <strong>Jak to funguje:</strong> Tlačítko <strong>↻ Znovu naskenovat</strong> stáhne všech {SCAN_PATHS.length} stránek z motogo24.cz a změří je.
-            Klik na stránku → seznam problémů s vysvětlením + příkladem. Klik <strong>Opravit →</strong> otevře přesné CMS pole (pokud existuje).
-            U problémů co se řídí z kódu (ne CMS) je poznámka kde to upravit.
+            <strong>Jak to funguje:</strong> Tlačítko <strong>↻ Zkontrolovat znovu</strong> stáhne všech {SCAN_PATHS.length} stránek z motogo24.cz a změří je.
+            Klik na stránku → seznam problémů s vysvětlením + příkladem. Klik <strong>Opravit →</strong> otevře přesné pole v Textech webu (pokud existuje).
+            U problémů, které se v Textech webu upravit nedají, je poznámka, kde to jde.
           </div>
 
           {/* Pages */}

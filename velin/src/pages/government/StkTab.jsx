@@ -2,10 +2,14 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugAction, debugLog, debugError } from '../../lib/debugLog'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
+import { Loading, LoadError } from '../../components/ui/States'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 export default function StkTab() {
   const [motos, setMotos] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [editing, setEditing] = useState(null) // moto id being edited
   const [editVal, setEditVal] = useState('')
   const [saving, setSaving] = useState(null)
@@ -13,20 +17,20 @@ export default function StkTab() {
   useEffect(() => { load() }, [])
 
   async function load() {
-    setLoading(true)
+    setLoading(true); setError(null)
     try {
       debugLog('StkTab', 'load')
-      const { data, error } = await debugAction('motorcycles.stk', 'StkTab', () =>
+      const { data, error: err } = await debugAction('motorcycles.stk', 'StkTab', () =>
         supabase
           .from('motorcycles')
           .select('id, model, spz, stk_valid_until, license_required')
           .neq('license_required', 'N')
           .order('stk_valid_until')
       )
-      if (error) throw error
+      if (err) throw err
       setMotos(data || [])
     } catch (e) {
-      debugError('StkTab', 'load', e)
+      debugError('StkTab', 'load', e); setError(e)
     }
     setLoading(false)
   }
@@ -69,11 +73,13 @@ export default function StkTab() {
       } catch {}
     } catch (e) {
       debugError('StkTab', 'saveStk', e)
+      tell(staffErr(e, 'Termín STK se neuložil. Zkuste to znovu.'), { danger: true })
     }
     setSaving(null)
   }
 
-  if (loading) return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading />
+  if (error) return <LoadError error={error} what="termíny STK" onRetry={load} />
 
   return (
     <Table stack>

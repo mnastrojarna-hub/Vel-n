@@ -2,31 +2,37 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import Button from '../../components/ui/Button'
 import BlogWizard from './BlogWizard'
+import { Loading, LoadError } from '../../components/ui/States'
+import { must } from '../finance/financeUi'
+import { ask, tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 export default function BlogSection() {
   const [articles, setArticles] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [showWizard, setShowWizard] = useState(false)
   const [editing, setEditing] = useState(null)
 
   useEffect(() => { load() }, [])
 
   async function load() {
-    setLoading(true)
-    const { data } = await supabase.from('cms_pages').select('*').order('created_at', { ascending: false })
-    setArticles(data || [])
+    setLoading(true); setError(null)
+    const { data, error: err } = await supabase.from('cms_pages').select('*').order('created_at', { ascending: false })
+    if (err) setError(err); else setArticles(data || [])
     setLoading(false)
   }
 
-  async function togglePublish(article) {
-    await supabase.from('cms_pages').update({ published: !article.published, updated_at: new Date().toISOString() }).eq('id', article.id)
-    load()
+  async function change(promise, fallback) {
+    try { await must(promise); load() } catch (e) { tell(staffErr(e, fallback), { danger: true }) }
   }
+  const togglePublish = (article) => change(
+    supabase.from('cms_pages').update({ published: !article.published, updated_at: new Date().toISOString() }).eq('id', article.id),
+    article.published ? 'Článek se nepodařilo skrýt. Zkuste to znovu.' : 'Článek se nepodařilo zveřejnit. Zkuste to znovu.')
 
   async function deleteArticle(article) {
-    if (!confirm(`Smazat článek "${article.title}"?`)) return
-    await supabase.from('cms_pages').delete().eq('id', article.id)
-    load()
+    if (!(await ask(`Smazat článek „${article.title}“? Zmizí i z webu a vrátit to nejde.`, { danger: true, confirmLabel: 'Smazat článek' }))) return
+    change(supabase.from('cms_pages').delete().eq('id', article.id), 'Článek se nepodařilo smazat. Zkuste to znovu.')
   }
 
   return (
@@ -56,11 +62,7 @@ export default function BlogSection() {
       </div>
 
       {/* Seznam článků */}
-      {loading ? (
-        <div className="flex justify-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" />
-        </div>
-      ) : articles.length === 0 ? (
+      {loading ? <Loading /> : error ? <LoadError error={error} what="články" onRetry={load} /> : articles.length === 0 ? (
         <div className="text-center py-8 text-sm" style={{ color: '#9ab3a5' }}>
           Zatím nemáte žádné články. Klikněte na „+ Nový článek" a vytvořte první.
         </div>

@@ -7,6 +7,7 @@ import TranslateEverythingButton from '../../components/cms/TranslateEverythingB
 import { WEB_PAGES } from './webTextsPages'
 import CmsPagePickerMobile from './CmsPagePickerMobile'
 import { useIsMobile } from '../../hooks/useIsMobile'
+import { Loading, LoadError } from '../../components/ui/States'
 
 // Celkový počet textů
 const ALL_FIELDS = WEB_PAGES.flatMap(p => p.sections.flatMap(s => s.fields))
@@ -42,7 +43,7 @@ export default function WebTextsTab({ initialPageId, initialFieldKey, initialSec
   // Highlight key pro pulsujici zlute zvyrazneni cilove field
   const [highlightKey, setHighlightKey] = useState(initialFieldKey || null)
 
-  // Reaguj na jump z SEO Health (zmena jumpTimestamp = re-trigger i kdyz user
+  // Reaguj na skok z Kontroly webu (zmena jumpTimestamp = re-trigger i kdyz user
   // klikne 2x stejne pole). Auto-scroll + 4s pulsing highlight.
   useEffect(() => {
     if (initialPageId && WEB_PAGES.some(p => p.id === initialPageId)) {
@@ -64,6 +65,7 @@ export default function WebTextsTab({ initialPageId, initialFieldKey, initialSec
   }, [initialPageId, initialFieldKey, jumpTimestamp])
   const [values, setValues] = useState({})
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [seeding, setSeeding] = useState(false)
   const [seedError, setSeedError] = useState(null)
   const [adminToken, setAdminToken] = useState('')
@@ -84,7 +86,7 @@ export default function WebTextsTab({ initialPageId, initialFieldKey, initialSec
   useEffect(() => { loadValues(); loadAdminToken() }, [])
 
   async function loadValues() {
-    setLoading(true)
+    setLoading(true); setLoadError(null)
     // Texty webu načítáme podle PREFIXU klíče `web.` — stejně jako web
     // (motogo-web-php/supabase.php → fetchWebTexts čte `key=like.web.<page>.*`),
     // NE podle `category`. Legacy řádky vzniklé před zavedením kategorie 'web'
@@ -102,7 +104,9 @@ export default function WebTextsTab({ initialPageId, initialFieldKey, initialSec
         .like('key', 'web.%')
         .order('key')
         .range(from, from + PAGE - 1)
-      if (error || !data) break
+      // bez kompletních textů by editor ukázal výchozí znění a uložením by šlo přepsat skutečný text
+      if (error) { setLoadError(error); setLoading(false); return }
+      if (!data) break
       data.forEach(r => { map[r.key] = r.value })
       if (data.length < PAGE) break
     }
@@ -141,7 +145,7 @@ export default function WebTextsTab({ initialPageId, initialFieldKey, initialSec
       if (error) failed += batch.length
     }
     await loadValues()
-    if (failed > 0) setSeedError(`Část výchozích textů se nepodařilo uložit (${failed}). Zkus to prosím znovu.`)
+    if (failed > 0) setSeedError(`Část výchozích textů se nepodařilo uložit (${failed}). Zkuste to prosím znovu.`)
     setSeeding(false)
   }
 
@@ -303,18 +307,18 @@ export default function WebTextsTab({ initialPageId, initialFieldKey, initialSec
           </div>
           <div style={{ fontSize: 11, color: '#6b7a72', marginTop: 4 }}>
             <span style={{ color: '#16a34a' }}>● Uloženo</span> = ručně přepsané z Velínu
-            <span style={{ marginLeft: 12, color: '#dc2626' }}>● K doplnění</span> = má výchozí text, ale ještě není v DB (klikni "Naplnit")
-            <span style={{ marginLeft: 12, color: '#6b7a72' }}>● Volitelné</span> = PHP fallback obsluhuje (není potřeba vyplňovat)
+            <span style={{ marginLeft: 12, color: '#dc2626' }}>● K doplnění</span> = má výchozí text, ale ještě není v databázi (klikněte na „Naplnit“)
+            <span style={{ marginLeft: 12, color: '#6b7a72' }}>● Volitelné</span> = web použije vlastní text (není potřeba vyplňovat)
           </div>
         </div>
         {totalMissing > 0 && (
           <button
             onClick={seedDefaults}
-            disabled={seeding || loading}
+            disabled={seeding || loading || !!loadError}
             className="rounded-btn text-xs font-extrabold uppercase cursor-pointer shrink-0 max-md:w-full max-lg:min-h-[40px]"
             style={{ padding: '8px 16px', background: '#1a2e22', color: '#74FB71', border: 'none' }}
           >
-            {seeding ? 'Ukládám...' : `Naplnit ${totalMissing} výchozích`}
+            {seeding ? 'Ukládám…' : `Naplnit ${totalMissing} výchozích`}
           </button>
         )}
         {seedError && <span className="text-xs font-bold" style={{ color: '#dc2626' }}>{seedError}</span>}
@@ -327,10 +331,9 @@ export default function WebTextsTab({ initialPageId, initialFieldKey, initialSec
       <div className="mb-4 p-4 rounded-card" style={{ background: '#fff7ed', border: '2px solid #fed7aa' }}>
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div className="text-xs flex-1" style={{ color: '#9a3412', minWidth: 'min(320px, 100%)' }}>
-            <strong>🌍 Multilingvní překlad — vše naráz</strong><br />
-            Postupně přeloží do EN/DE/ES/FR/NL/PL: (1) pages master z CS šablon,
-            (2) cms_variables (web.*), (3) FAQ položky, (4) blog články.
-            Vše se uloží do DB, weby na všech doménách čtou živě — <strong>bez FTP uploadu</strong>.
+            <strong>🌍 Překlad celého webu — vše naráz</strong><br />
+            Postupně přeloží do EN/DE/ES/FR/NL/PL: (1) výchozí texty stránek, (2) texty upravené tady,
+            (3) časté dotazy, (4) články blogu. Weby na všech doménách si překlady berou samy — <strong>nic se nenahrává</strong>.
           </div>
           <TranslateEverythingButton />
         </div>
@@ -394,7 +397,7 @@ export default function WebTextsTab({ initialPageId, initialFieldKey, initialSec
                         key={v.id}
                         href={buildWebUrl(WEB_BASE_URL, page.url, adminToken, '', { preview: v.id })}
                         target="_blank" rel="noopener noreferrer"
-                        title={adminToken ? `Otevřít náhled: ${v.label}` : 'Chybí cms_admin_token v app_settings'}
+                        title={adminToken ? `Otevřít náhled: ${v.label}` : 'Náhled nejde otevřít — chybí přístupový klíč webu'}
                         className="rounded-btn text-xs font-extrabold cursor-pointer max-lg:min-h-[36px] max-lg:inline-flex max-lg:items-center"
                         style={{
                           padding: '4px 10px',
@@ -412,11 +415,7 @@ export default function WebTextsTab({ initialPageId, initialFieldKey, initialSec
                 )}
               </div>
 
-              {loading ? (
-                <div className="flex justify-center py-12">
-                  <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" />
-                </div>
-              ) : (
+              {loading ? <Loading /> : loadError ? <LoadError error={loadError} what="texty webu" onRetry={loadValues} /> : (
                 page.sections.map(section => (
                   <WebTextSection
                     key={section.id}
