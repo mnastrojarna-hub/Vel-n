@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import Card from '../../components/ui/Card'
 import Badge from '../../components/ui/Badge'
+import { Loading, LoadError } from '../../components/ui/States'
 import { docSide, isMarkerPath, isRealDocFile } from '../../lib/docVerification'
 import { bookingDocsVerdict } from '../../lib/docsGate'
 import { isGearBooking, gearDocsVerdict } from '../../lib/bookingKind'
@@ -45,6 +46,7 @@ function SideStatus({ docs, label }) {
 
 export default function BookingCustomerDocsStatus({ userId, bookingId }) {
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null)
   const [profile, setProfile] = useState(null)
   const [verificationDocs, setVerificationDocs] = useState([])
   // Verdikt = backend get_docs_gate_checklist pro rezervaci (záloha klient) — lib/docsGate
@@ -53,7 +55,7 @@ export default function BookingCustomerDocsStatus({ userId, bookingId }) {
   useEffect(() => { if (userId) loadStatus() }, [userId, bookingId])
 
   async function loadStatus() {
-    setLoading(true)
+    setLoading(true); setLoadError(null)
     try {
       const promises = [
         supabase.from('documents').select('id, user_id, type, file_path, metadata, created_at').eq('user_id', userId).in('type', VERIFICATION_TYPES).order('created_at', { ascending: false }),
@@ -64,22 +66,20 @@ export default function BookingCustomerDocsStatus({ userId, bookingId }) {
         promises.push(supabase.from('bookings').select('*, motorcycles!moto_id(license_required, license_groups)').eq('id', bookingId).single())
       }
       const [docsRes, profRes, bkRes] = await Promise.all(promises)
+      const failed = docsRes.error || profRes.error || bkRes?.error
+      if (failed) throw failed
       setVerificationDocs(docsRes.data || [])
       setProfile(profRes.data || null)
       const verdict = await bookingDocsVerdict(docsRes.data || [], profRes.data || { id: userId }, bkRes?.data || (bookingId ? { id: bookingId } : null))
       // výpůjčka jen výbavy: jen doklad totožnosti + 18+, ŘP se nevyžaduje
       setVs(isGearBooking(bkRes?.data) ? gearDocsVerdict(verdict) : verdict)
-    } catch {}
+    } catch (e) { setVs(null); setLoadError(e) }
     setLoading(false)
   }
 
   if (!userId) return null
   if (loading || !vs) {
-    return (
-      <Card>
-        <div className="text-sm" style={{ color: '#5a6b63' }}>{loading ? 'Načítám stav dokladů…' : 'Stav dokladů se nepodařilo načíst.'}</div>
-      </Card>
-    )
+    return <Card>{loading ? <Loading compact label="Načítám stav dokladů…" /> : <LoadError error={loadError || 'neznámá chyba'} onRetry={loadStatus} what="stav dokladů" />}</Card>
   }
 
   // Dětská motorka — doklady nepotřeba
@@ -95,11 +95,11 @@ export default function BookingCustomerDocsStatus({ userId, bookingId }) {
           <div className="flex items-center gap-2 flex-wrap">
             <span style={{ fontSize: 16 }}>🧒</span>
             <span className="text-sm font-bold" style={{ color: '#1a8a18' }}>
-              Dětská motorka — doklady nepotřeba, kódy k boxu uvolněny automaticky
+              Dětská motorka — doklady nepotřeba, kódy ke kóji uvolněny automaticky
             </span>
           </div>
           <div className="text-xs mt-2" style={{ color: '#1a2e22' }}>
-            Tato motorka má <code>license_required = 'N'</code>, takže pro její zapůjčení nejsou potřeba OP/pas ani ŘP.
+            Na tuto motorku není potřeba řidičský průkaz, takže se k jejímu zapůjčení nevyžaduje OP/pas ani ŘP.
             Pokud si stejný zákazník později rezervuje motorku vyžadující ŘP, systém ho standardně vyzve k nahrání dokladů.
           </div>
         </div>
@@ -140,13 +140,13 @@ export default function BookingCustomerDocsStatus({ userId, bookingId }) {
         <div className="flex items-center gap-2 flex-wrap">
           <span style={{ fontSize: 16 }}>{allOk ? '✅' : '⚠️'}</span>
           <span className="text-sm font-bold" style={{ color: allOk ? '#1a8a18' : '#b45309' }}>
-            {allOk ? 'Doklady ověřeny — kódy k boxu mohou být uvolněny' : 'Doklady neúplné — kódy k boxu NELZE uvolnit'}
+            {allOk ? 'Doklady v pořádku — kódy ke kóji mohou být uvolněny' : 'Doklady neúplné — kódy ke kóji NELZE uvolnit'}
           </span>
           {!vs.gearOnly && <Badge
-            label={hasLicense ? 'ŘP líc + rub nahrán' : licPart ? `ŘP: líc ${licFront ? '✓' : '✗'} · rub ${licBack ? '✓' : '✗'}` : licenseOcrVerified ? 'ŘP jen OCR — chybí fotky' : licenseTypedOnly ? 'ŘP zadán ručně — neověřen' : 'ŘP chybí'}
+            label={hasLicense ? 'ŘP líc + rub nahrán' : licPart ? `ŘP: líc ${licFront ? '✓' : '✗'} · rub ${licBack ? '✓' : '✗'}` : licenseOcrVerified ? 'ŘP ověřen čtečkou — chybí fotky' : licenseTypedOnly ? 'ŘP zadán ručně — neověřen' : 'ŘP chybí'}
             color={hasLicense ? '#1a8a18' : (licPart || licenseTypedOnly) ? '#b45309' : '#dc2626'} bg={hasLicense ? '#dcfce7' : (licPart || licenseTypedOnly) ? '#fef3c7' : '#fee2e2'} />}
           <Badge
-            label={hasIdentity ? (passportOk ? 'Pas nahrán' : 'OP líc + rub nahrán') : idPart ? `OP: líc ${idFront ? '✓' : '✗'} · rub ${idBack ? '✓' : '✗'}` : idOcrVerified ? 'Doklad totožnosti jen OCR — chybí fotky' : identityTypedOnly ? 'Doklad zadán ručně — neověřen' : 'OP/Pas chybí'}
+            label={hasIdentity ? (passportOk ? 'Pas nahrán' : 'OP líc + rub nahrán') : idPart ? `OP: líc ${idFront ? '✓' : '✗'} · rub ${idBack ? '✓' : '✗'}` : idOcrVerified ? 'Doklad totožnosti ověřen čtečkou — chybí fotky' : identityTypedOnly ? 'Doklad zadán ručně — neověřen' : 'OP/Pas chybí'}
             color={hasIdentity ? '#1a8a18' : (idPart || identityTypedOnly) ? '#b45309' : '#dc2626'} bg={hasIdentity ? '#dcfce7' : (idPart || identityTypedOnly) ? '#fef3c7' : '#fee2e2'} />
         </div>
         {vs.gearOnly && (
@@ -159,7 +159,7 @@ export default function BookingCustomerDocsStatus({ userId, bookingId }) {
         )}
         {(licenseOcrVerified || idOcrVerified) && (!hasLicense || !hasIdentity) && (
           <div className="text-xs mt-2" style={{ color: '#1a2e22' }}>
-            Čísla dokladů přečtená přes OCR fotky NENAHRAZUJÍ — pro kódy k boxu je potřeba OP (líc + rub) nebo pas a ŘP (líc + rub).
+            Čísla dokladů přečtená čtečkou fotky NENAHRAZUJÍ — pro kódy ke kóji je potřeba OP (líc + rub) nebo pas a ŘP (líc + rub).
           </div>
         )}
         {(licenseTypedOnly || identityTypedOnly) && (
@@ -168,13 +168,13 @@ export default function BookingCustomerDocsStatus({ userId, bookingId }) {
           </div>
         )}
         {vs.source === 'client' && (
-          <div className="text-xs mt-2" style={{ color: '#5a6b63' }}>Kontrola na serveru nedostupná — stav spočítán ve Velíně.</div>
+          <div className="text-xs mt-2" style={{ color: '#5a6b63' }}>Kontrola na serveru nedostupná — stav spočítán ve Velínu.</div>
         )}
       </div>
 
       {anyManual && (
         <div className="p-2 mb-3 rounded-lg text-sm" style={{ background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e' }}>
-          ⚠️ Některé fotky byly nahrány ručně (Mindee OCR selhal) — zkontrolujte je v detailu zákazníka.
+          ⚠️ Některé fotky byly nahrány ručně (čtečka dokladů selhala) — zkontrolujte je v detailu zákazníka.
         </div>
       )}
 
@@ -182,26 +182,26 @@ export default function BookingCustomerDocsStatus({ userId, bookingId }) {
         {licenseDocs.length > 0
           ? <SideStatus docs={licenseDocs} label="Řidičský průkaz" />
           : licenseOcrVerified
-            ? <div className="text-xs" style={{ color: '#b45309' }}><strong>Řidičský průkaz:</strong> fotky nenahrány · číslo {profile?.license_number ? `(${profile.license_number}) ` : ''}jen přečtené přes OCR (nestačí)</div>
+            ? <div className="text-xs" style={{ color: '#b45309' }}><strong>Řidičský průkaz:</strong> fotky nenahrány · číslo {profile?.license_number ? `(${profile.license_number}) ` : ''}jen přečtené čtečkou (nestačí)</div>
             : licenseTypedOnly
-              ? <div className="text-xs" style={{ color: '#b45309' }}><strong>Řidičský průkaz:</strong> číslo {profile?.license_number ? `(${profile.license_number}) ` : ''}zadáno jen ručně — neověřeno (chybí OCR i fotka)</div>
+              ? <div className="text-xs" style={{ color: '#b45309' }}><strong>Řidičský průkaz:</strong> číslo {profile?.license_number ? `(${profile.license_number}) ` : ''}zadáno jen ručně — neověřeno (chybí čtečka i fotka)</div>
               : <div className="text-xs" style={{ color: '#dc2626' }}><strong>Řidičský průkaz:</strong> nenahráno ani číslo v profilu</div>}
         {idCardDocs.length > 0 && <SideStatus docs={idCardDocs} label="Občanský průkaz" />}
         {passportDocs.length > 0 && <SideStatus docs={passportDocs} label="Pas" />}
         {idCardDocs.length === 0 && passportDocs.length === 0 && (
           idOcrVerified
-            ? <div className="text-xs" style={{ color: '#b45309' }}><strong>OP / Pas:</strong> fotka nenahrána · číslo {profile?.id_number ? `(${profile.id_number}) ` : ''}jen přečtené přes OCR (nestačí)</div>
+            ? <div className="text-xs" style={{ color: '#b45309' }}><strong>OP / Pas:</strong> fotka nenahrána · číslo {profile?.id_number ? `(${profile.id_number}) ` : ''}jen přečtené čtečkou (nestačí)</div>
             : identityTypedOnly
-              ? <div className="text-xs" style={{ color: '#b45309' }}><strong>OP / Pas:</strong> číslo {profile?.id_number ? `(${profile.id_number}) ` : ''}zadáno jen ručně — neověřeno (chybí OCR i fotka)</div>
+              ? <div className="text-xs" style={{ color: '#b45309' }}><strong>OP / Pas:</strong> číslo {profile?.id_number ? `(${profile.id_number}) ` : ''}zadáno jen ručně — neověřeno (chybí čtečka i fotka)</div>
               : <div className="text-xs" style={{ color: '#dc2626' }}><strong>OP / Pas:</strong> nenahráno ani číslo v profilu</div>
         )}
       </div>
 
       {total > 0 && (
         <div className="text-xs mt-2" style={{ color: '#5a6b63' }}>
-          Celkem skenů: <strong>{total}</strong>
-          {' '}• Mindee OK: <strong style={{ color: okCount > 0 ? '#1a8a18' : '#5a6b63' }}>{okCount}</strong>
-          {' '}• Manuálně: <strong style={{ color: failCount > 0 ? '#b45309' : '#5a6b63' }}>{failCount}</strong>
+          Celkem fotek: <strong>{total}</strong>
+          {' '}• přečteno čtečkou: <strong style={{ color: okCount > 0 ? '#1a8a18' : '#5a6b63' }}>{okCount}</strong>
+          {' '}• ručně: <strong style={{ color: failCount > 0 ? '#b45309' : '#5a6b63' }}>{failCount}</strong>
         </div>
       )}
     </Card>

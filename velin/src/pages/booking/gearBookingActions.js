@@ -45,6 +45,6 @@ export function bookingDocsStatus(booking) {
 }
 
 /** Záložky detailu: výpůjčka výbavy nemá polohu ani kalendář motorky. */
-export const bookingTabs = (tabs, booking) => (isGearBooking(booking) ? tabs.filter(t => t !== 'Mapa a poloha' && t !== 'Kalendář motorky') : tabs)
+export const bookingTabs = (tabs, booking) => (isGearBooking(booking) ? tabs.filter(t => t.key !== 'poloha' && t.key !== 'kalendar') : tabs)
 
-export const GEAR_RESTORE_CONFIRM = 'Výpůjčka výbavy se obnoví do stavu Čeká na platbu / Nezaplaceno (bez automatického zrušení — platbu potvrď tlačítkem Potvrdit, nebo ji zruš ručně). Před obnovením se ověří, že pobočka je v termínu otevřená a (při zapnuté kontrole skladu) výbava volná.'
+export const GEAR_RESTORE_CONFIRM = 'Výpůjčka výbavy se obnoví do stavu Čeká na platbu / Nezaplaceno (bez automatického zrušení — platbu potvrďte tlačítkem Potvrdit, nebo ji zrušte ručně). Před obnovením se ověří, že pobočka je v termínu otevřená a (při zapnuté kontrole skladu) výbava volná.'

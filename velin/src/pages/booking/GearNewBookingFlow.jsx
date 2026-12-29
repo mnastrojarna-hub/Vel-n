@@ -2,10 +2,14 @@
 // cena (quote_gear_booking), krok 3 = zákazník, časy, poznámka → admin_create_gear_booking (SECURITY DEFINER:
 // otevření pobočky, ceník, velikosti, sklad = jen varování pro admina, booking_source 'velin'). Klient nic
 // nevkládá do bookings přímo (RLS + guard gear řádku) a cenu nepočítá.
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import Button from '../../components/ui/Button'
+import { LoadError } from '../../components/ui/States'
+import { tell } from '../../lib/ask'
+import { plural } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
 import GearItemsPicker, { useGearPrices, useGearAvailability, useGearQuote } from './GearItemsPicker'
 import { gearItemsPayload, gearErrorText, gearWarningText, GEAR_ADMIN_SOFT_ERRORS, GEAR_LABELS } from '../../lib/bookingKind'
 
@@ -18,6 +22,7 @@ const UNPAID_NOTE = 'Zákazník NEdostane výzvu k platbě ani zprávu v aplikac
 
 export default function GearNewBookingFlow({ step, setStep, startDate, endDate, isoDate, customers, onSaved }) {
   const [branches, setBranches] = useState([])
+  const [branchesError, setBranchesError] = useState(null)
   const [branchId, setBranchId] = useState('')
   const [selection, setSelection] = useState({})
   const [search, setSearch] = useState('')
@@ -29,10 +34,11 @@ export default function GearNewBookingFlow({ step, setStep, startDate, endDate, 
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState(null)
 
-  useEffect(() => {
-    // jen aktivní pobočky (neaktivní by RPC odmítlo až po vyplnění — bad_branch)
-    supabase.from('branches').select('id, name, type').eq('active', true).order('name').then(({ data }) => setBranches(data || []), () => setBranches([]))
-  }, [])
+  // jen aktivní pobočky (neaktivní by RPC odmítlo až po vyplnění — bad_branch)
+  const loadBranches = () => supabase.from('branches').select('id, name, type').eq('active', true).order('name')
+    .then(({ data, error }) => { setBranches(data || []); setBranchesError(error || null) }, setBranchesError)
+  useEffect(() => { loadBranches() }, [])
+  const busyRef = useRef(false)   // druhý klik nesmí založit druhou výpůjčku
 
   const start = isoDate(startDate), end = isoDate(endDate)
   const branch = branches.find(b => b.id === branchId)
@@ -52,8 +58,9 @@ export default function GearNewBookingFlow({ step, setStep, startDate, endDate, 
 
   async function create() {
     setErr(null)
+    if (busyRef.current) return
     if (!customer || !branchId || !items.length) { setErr('Vyplňte pobočku, výbavu a zákazníka'); return }
-    setSaving(true)
+    busyRef.current = true; setSaving(true)
     try {
       const params = {
         p_user_id: customer.id, p_branch_id: branchId, p_start: start, p_end: end, p_items: items,
@@ -72,14 +79,15 @@ export default function GearNewBookingFlow({ step, setStep, startDate, endDate, 
       // Nezaplacená výpůjčka z Velína: zákazník výzvu k platbě nedostane (qr-payment je jen pro web, appka gear
       // řádky zatím nevidí — app_visible) → obsluha musí platbu vybrat sama
       if (!markPaid) msgs.unshift(UNPAID_NOTE + ` (č. ${d.booking_number || ''}, ${czk(d.total)})`)
-      if (msgs.length) window.alert('Výpůjčka vytvořena.\n\n' + msgs.join('\n'))
+      if (msgs.length) await tell('Výpůjčka vytvořena.\n\n' + msgs.join('\n'), { title: 'Výpůjčka vytvořena' })
       onSaved()
-    } catch (e) { setErr(e.message || String(e)) } finally { setSaving(false) }
+    } catch (e) { setErr(staffErr(e)) } finally { busyRef.current = false; setSaving(false) }
   }
 
   if (step === 2) {
     return (
       <div>
+        <LoadError error={branchesError} onRetry={loadBranches} what="pobočky" />
         <div className="mb-3">
           <label className={lbl} style={{ color: '#1a2e22' }}>Pobočka vyzvednutí</label>
           <select value={branchId} onChange={e => setBranchId(e.target.value)} className="w-full rounded-btn text-sm font-bold cursor-pointer" style={inp}>
@@ -93,8 +101,8 @@ export default function GearNewBookingFlow({ step, setStep, startDate, endDate, 
         {items.length > 0 && branchId && (
           <div className="mt-3 p-3 rounded-lg text-sm" style={{ background: '#f8faf9', border: '1px solid #e5e7eb' }}>
             {quote.loading ? 'Počítám cenu…' : q?.error
-              ? <span style={{ color: qBlocking ? '#dc2626' : '#b45309', fontWeight: 700 }}>{gearErrorText(q)}{qBlocking ? '' : ' — admin může vytvořit i tak (zobrazí se upozornění).'}</span>
-              : q ? <span><b>{czk(total)}</b>{q.per_day != null ? ` · ${czk(q.per_day)}/den` : ''}{q.days ? ` · ${q.days} dní` : ''}</span> : null}
+              ? <span style={{ color: qBlocking ? '#dc2626' : '#b45309', fontWeight: 700 }}>{gearErrorText(q)}{qBlocking ? '' : ' — obsluha může vytvořit i tak (zobrazí se upozornění).'}</span>
+              : q ? <span><b>{czk(total)}</b>{q.per_day != null ? ` · ${czk(q.per_day)}/den` : ''}{q.days ? ` · ${plural(q.days, 'den', 'dny', 'dní')}` : ''}</span> : null}
           </div>
         )}
         <div className="flex justify-between mt-4">
@@ -118,7 +126,7 @@ export default function GearNewBookingFlow({ step, setStep, startDate, endDate, 
             </div>
           ) : (
             <div>
-              <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Hledat jméno, email, telefon…" className="w-full rounded-btn text-sm outline-none" style={inp} />
+              <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Hledat jméno, e-mail, telefon…" className="w-full rounded-btn text-sm outline-none" style={inp} />
               {matches.length > 0 && (
                 <div className="mt-1 rounded-lg" style={{ border: '1px solid #d4e8e0', maxHeight: 180, overflowY: 'auto' }}>
                   {matches.map(c => (

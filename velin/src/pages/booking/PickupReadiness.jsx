@@ -5,6 +5,9 @@ import { MOTO_LICENSE_GROUPS, identityMissing, licenseMissing, fmtYmd, parseLice
 import { bookingDocsVerdict } from '../../lib/docsGate'
 import AdminDocUploadModal from '../customer/AdminDocUploadModal'
 import ElectronicProtocolModal from './ElectronicProtocolModal'
+import { Loading } from '../../components/ui/States'
+import { ask } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 import GearPickupReadiness from './GearPickupReadiness'
 import { isGearBooking } from '../../lib/bookingKind'
 
@@ -51,6 +54,7 @@ function MotoPickupReadiness({ booking, onClose, onProtocolDone, verifiedCode = 
   const [idNo, setIdNo] = useState('')
   const [dob, setDob] = useState('')
   const [savingData, setSavingData] = useState(false)
+  const [confirming, setConfirming] = useState(false)
 
   useEffect(() => { load(true) }, [booking?.id])
 
@@ -67,6 +71,7 @@ function MotoPickupReadiness({ booking, onClose, onProtocolDone, verifiedCode = 
         supabase.from('profiles').select('id, license_expiry, license_verified_until, license_group, date_of_birth, license_number, id_number, id_verified_at, license_verified_at, passport_verified_at').eq('id', booking.user_id).single(),
         supabase.from('bookings').select('id, start_date, end_date, motorcycles!moto_id(license_required, license_groups)').eq('id', booking.id).single(),
       ])
+      if (docsRes.error || profRes.error || bkRes.error) throw docsRes.error || profRes.error || bkRes.error
       const p = profRes.data || null
       setVs(await bookingDocsVerdict(docsRes.data || [], p || { id: booking.user_id }, bkRes?.data || { id: booking.id }))
       setProfile(p)
@@ -75,7 +80,7 @@ function MotoPickupReadiness({ booking, onClose, onProtocolDone, verifiedCode = 
       setLicExp(parseLicenseExpiry({ license_expiry: p?.license_expiry }) || '')   // i DD.MM.YYYY → date input
       setGroups(Array.isArray(p?.license_group) ? p.license_group : [])
       setIdNo(p?.id_number || '')
-    } catch (e) { setError(e.message) }
+    } catch (e) { setError(`Doklady zákazníka se nepodařilo načíst: ${staffErr(e)}`) }
     setLoading(false)
   }
 
@@ -87,12 +92,12 @@ function MotoPickupReadiness({ booking, onClose, onProtocolDone, verifiedCode = 
       </div>
     )
   }
-  if (loading) return <div className="py-6 text-center"><div className="animate-spin inline-block rounded-full h-6 w-6 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading />
   if (!vs) {
     return (
       <div className="space-y-3">
         <div style={note('#dc2626', '#fee2e2', '#dc2626')}>{error || 'Stav dokladů se nepodařilo načíst.'}</div>
-        <div className="flex justify-end"><Button onClick={onClose}>Zavřít</Button></div>
+        <div className="flex justify-end gap-2"><Button onClick={() => load(true)}>Zkusit znovu</Button><Button onClick={onClose}>Zavřít</Button></div>
       </div>
     )
   }
@@ -121,7 +126,7 @@ function MotoPickupReadiness({ booking, onClose, onProtocolDone, verifiedCode = 
       const { error: e } = await supabase.from('profiles').update(upd).eq('id', booking.user_id)
       if (e) throw e
       await load()
-    } catch (e) { setError('Uložení údajů selhalo: ' + e.message) }
+    } catch (e) { setError('Uložení údajů selhalo: ' + staffErr(e)) }
     setSavingData(false)
   }
 
@@ -145,7 +150,7 @@ function MotoPickupReadiness({ booking, onClose, onProtocolDone, verifiedCode = 
       <div style={note('#2563eb', '#eff6ff', '#1e3a8a')}>
         <strong>Obslužná pobočka.</strong> {isChild
           ? 'Dětská motorka — doklady nejsou potřeba, stačí podepsat předávací protokol.'
-          : 'Než zákazník podepíše předávací protokol: nejdřív vyfoťte chybějící doklady (OCR doplní čísla), pak zkontrolujte a doplňte údaje.'}
+          : 'Než zákazník podepíše předávací protokol: nejdřív vyfoťte chybějící doklady (čtečka doplní čísla), pak zkontrolujte a doplňte údaje.'}
       </div>
 
       {!isChild && (
@@ -225,8 +230,11 @@ function MotoPickupReadiness({ booking, onClose, onProtocolDone, verifiedCode = 
           <div className="space-y-2">
             <Button green onClick={() => setShowProtocol(true)}>✍️ Otevřít předávací protokol (elektronicky)</Button>
             <div>
-              <Button onClick={() => {
-                if (window.confirm('Potvrdit, že byl s klientem vyplněn a podepsán TIŠTĚNÝ předávací protokol? Rezervace se aktivuje (předání) a zaznamená se čas.')) onProtocolDone?.()
+              <Button disabled={confirming} onClick={async () => {
+                setConfirming(true)   // jedno potvrzení, i když se klikne dvakrát
+                const ok = await ask('Potvrdit, že byl s klientem vyplněn a podepsán TIŠTĚNÝ předávací protokol? Rezervace se aktivuje (předání) a zaznamená se čas.', { title: 'Tištěný protokol' })
+                if (ok) await onProtocolDone?.()
+                setConfirming(false)
               }}>🖨️ Potvrdit tištěný protokol</Button>
               <p className="text-xs mt-1" style={{ color: '#64748b' }}>Použijte, když protokol vyplňujete na papír — bez elektronického podpisu.</p>
             </div>

@@ -4,7 +4,7 @@
 // total_price + modification_history na serveru. Rozdíl ceny u ZAPLACENÉ výpůjčky řeší Velín stejně jako u motorky:
 // doplatek → mod_surcharge_due + výzva k platbě (qr-payment), vratka → process-refund; „Zdarma“ = cena beze změny.
 // Pořadí zápisů (kvůli mailu triggeru úprav) a větev „Zdarma“ jsou v gearModifyApply.js.
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
@@ -12,6 +12,8 @@ import GearItemsPicker, { useGearPrices, useGearAvailability } from './GearItems
 import { gearItemsPayload, gearSelectionFromBooking, gearErrorText, gearWarningText, gearLineSizes } from '../../lib/bookingKind'
 import { planGearCharge, applyGearModify, freeWithOwnItems } from './gearModifyApply'
 import { pragueDay } from './protocolGearOnly'
+import { tell } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 
 const czk = n => `${(Number(n) || 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`
 const ld = d => pragueDay(d)   // den v Praze (web ukládá UTC půlnoc, RPC porovnává pražské dny)
@@ -67,11 +69,13 @@ export default function GearModifyModal({ booking, onClose, onSaved }) {
   const origPaid = ['paid', 'partial_refund', 'refund_pending'].includes(booking.payment_status)
   const pending = Number(booking.mod_surcharge_due) || 0
 
+  const busyRef = useRef(false)   // druhý klik nesmí poslat druhou vratku / výzvu k doplatku
   async function save() {
+    if (busyRef.current) return
     setError(null)
     if (!items.length) { setError('Výpůjčka musí mít aspoň jeden kus výbavy (jinak ji zrušte — Storno).'); return }
     if (!start || !end || end < start) { setError('Neplatný termín'); return }
-    setSaving(true)
+    busyRef.current = true; setSaving(true)
     try {
       // čerstvý dry-run těsně před uložením — podle něj se volí doplatek / vratka / „Zdarma“
       const { data: dry, error: dErr } = await supabase.rpc('admin_update_gear_booking', params(true))
@@ -94,7 +98,7 @@ export default function GearModifyModal({ booking, onClose, onSaved }) {
           const { data: rfd, error: rfe } = await supabase.functions.invoke('process-refund', { body: { booking_id: booking.id, amount: out.refund, reason } })
           if (rfe || rfd?.success !== true) alerts.push('Úprava je uložená, ale vratka ' + czk(out.refund) + ' se nepodařila (' + (rfe?.message || rfd?.error || 'chyba') + '). Vyřiďte vrácení ručně z detailu rezervace.')
           else if (rfd?.fio_sent === true) alerts.push('Vratka ' + czk(out.refund) + ' byla odeslána AUTOMATICKY převodem přes Fio API (dávka ' + (rfd?.fio_instruction_id || '—') + '). Dobropis je vystaven — není potřeba nic posílat ručně.')
-          else if (rfd?.manual === true) alerts.push('Výpůjčka nemá Stripe platbu — dobropis je vystaven, vratku ' + czk(out.refund) + ' pošlete PŘEVODEM na účet zákazníka a potvrďte „Vratka odeslána“.')
+          else if (rfd?.manual === true) alerts.push('Výpůjčka nemá platbu kartou — dobropis je vystaven, vratku ' + czk(out.refund) + ' pošlete PŘEVODEM na účet zákazníka a potvrďte „Vratka odeslána“.')
         } catch (e) { alerts.push('Úprava je uložená, ale vratka ' + czk(out.refund) + ' se nepodařila (' + (e.message || 'chyba') + '). Vyřiďte vrácení ručně z detailu rezervace.') }
       }
       try {
@@ -104,9 +108,9 @@ export default function GearModifyModal({ booking, onClose, onSaved }) {
       const res = out.result || {}
       const warns = (Array.isArray(res.warnings) ? res.warnings : []).filter(w => w !== 'paid_total_changed')   // ten řeší doplatek/vratka výše
       if (warns.length) alerts.unshift('Uloženo s upozorněním:\n• ' + warns.map(w => gearWarningText(w, res.stock_short)).join('\n• '))
-      if (alerts.length) window.alert(alerts.join('\n\n'))
+      if (alerts.length) await tell(alerts.join('\n\n'), { title: 'Úprava uložena' })
       onSaved()
-    } catch (e) { setError(e.message || String(e)) } finally { setSaving(false) }
+    } catch (e) { setError(staffErr(e)) } finally { busyRef.current = false; setSaving(false) }
   }
 
   return (
@@ -153,7 +157,7 @@ export default function GearModifyModal({ booking, onClose, onSaved }) {
             <input type="checkbox" checked={charge} onChange={e => setCharge(e.target.checked)} style={{ width: 16, height: 16, accentColor: '#1a8a18', marginTop: 2 }} />
             <span className="text-sm" style={{ color: '#1a2e22' }}>
               <b>Účtovat změnu ceny</b> — {origPaid
-                ? (diff > 0 ? 'zákazník dostane výzvu k doplatku; potvrzení úpravy pak „Potvrdit doplatek“.' : 'rozdíl se zákazníkovi vrátí (Stripe / dobropis na účet).')
+                ? (diff > 0 ? 'zákazník dostane výzvu k doplatku; potvrzení úpravy pak „Potvrdit doplatek“.' : 'rozdíl se zákazníkovi vrátí (na kartu / dobropis na účet).')
                 : 'nezaplacená výpůjčka — zákazník zaplatí novou cenu.'}
               {!charge && ' Bez zaškrtnutí zůstává původní cena (zdarma).'}
             </span>

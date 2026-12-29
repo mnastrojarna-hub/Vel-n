@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
@@ -17,6 +17,9 @@ import { edgeErrorDetail } from './bookingMessageHelpers'
 import { humanizeSubError } from '../subscriptions/subscriptionErrors'
 import { staffErr } from '../../lib/staffError'
 import { isChainReserved, CHAIN_RESERVED_TEXT } from './swapRefundCap'
+import { tell } from '../../lib/ask'
+import { LoadError } from '../../components/ui/States'
+import { czk, plural } from '../../lib/format'
 
 export default function BookingModifyModal({ booking, onClose, onSaved }) {
   const origStart = toDate(booking.start_date)
@@ -74,7 +77,10 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
   const [error, setError] = useState(null)
   // < lg: chyba uložení nad tlačítky + posun k nim (obsah ~1 900 px, nahoře by ji nikdo neviděl) — desktop beze změny
   const errReveal = useSaveErrorReveal()
-  const [loadingMotos, setLoadingMotos] = useState(false)
+  const [loadingMotos, setLoadingMotos] = useState(true)
+  const [loadError, setLoadError] = useState(null)       // ceník / motorky / položky chybí → cena by vyšla špatně, neukládat
+  const [overlapError, setOverlapError] = useState(null) // obsazenost neověřená (kolizi hlídá i databáze)
+  const busyRef = useRef(false)                          // druhý klik nesmí poslat druhou úpravu, vratku ani výzvu k doplatku
   // Věrnostní rank zákazníka (jen app rezervace) — doplatek za pronájem se
   // automaticky snižuje o % dle aktuálního ranku (RPC get_booking_loyalty_rate;
   // když RPC/SQL ještě není nasazená, zůstává 0 = původní chování).
@@ -87,15 +93,15 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
       .catch(() => {})
   }, [booking.id])
 
-  useEffect(() => {
-    async function load() {
-      setLoadingMotos(true)
+  async function load() {
+      setLoadingMotos(true); setLoadError(null)
       const [motosRes, pricesRes, branchesRes, extrasRes] = await Promise.all([
         supabase.from('motorcycles').select('id, model, spz, category, image_url, status, branch_id, license_required, price_mon, price_tue, price_wed, price_thu, price_fri, price_sat, price_sun').order('model'),
         supabase.from('moto_day_prices').select('*'),
         supabase.from('branches').select('id, name, type').order('name'),
         supabase.from('booking_extras').select('*, extras_catalog(name, price_per_day)').eq('booking_id', booking.id),
       ])
+      setLoadError(motosRes.error || pricesRes.error || (rawDeliveryFee === 0 ? extrasRes.error : null) || null)
       setAllMotos(motosRes.data || [])
       const pm = {}; (pricesRes.data || []).forEach(p => { pm[p.moto_id] = p })
       setMotoPrices(pm)
@@ -117,9 +123,8 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
           setOrigDelivery({ pickup: pd ? 'delivery' : 'on_branch', ret: rd ? 'delivery' : 'on_branch', fee: pFee + rFee })
         }
       }
-    }
-    load()
-  }, [])
+  }
+  useEffect(() => { load() }, [])
 
   useEffect(() => {
     if (!startDate || !endDate) return
@@ -129,7 +134,7 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
       .neq('id', booking.id)
       .lte('start_date', isoDate(endDate))
       .gte('end_date', isoDate(startDate))
-      .then(({ data }) => setOverlappingBookings(data || []))
+      .then(({ data, error: e }) => { setOverlappingBookings(data || []); setOverlapError(e || null) }, setOverlapError)
   }, [startDate, endDate])
 
   const occupiedMotoIds = useMemo(() => new Set(overlappingBookings.map(b => b.moto_id)), [overlappingBookings])
@@ -191,7 +196,7 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
     return br?.type === SELF_SERVICE_TYPE
   })()
   // P13 A1/B2: procento vratky při zkrácení podle serveru (předplatitel — storno 100 %); bez RPC null = beze změny
-  const cancelTerms = useCancelTerms(booking?.id, !!open)
+  const cancelTerms = useCancelTerms(booking?.id, true)
   const datesChanged = isoDate(startDate) !== isoDate(origStart) || isoDate(endDate) !== isoDate(origEnd)
   const deliveryChanged = pickupMethod !== origDelivery.pickup || returnMethod !== origDelivery.ret || pickupAddress !== (booking.pickup_address || '') || returnAddress !== (booking.return_address || '') || newDeliveryFee !== origDelivery.fee
   const pickupTimeChanged = effPickupTime !== origPickupTime
@@ -242,29 +247,30 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
   }
 
   async function handleSave() {
-    if (!startDate || !endDate) { setError('Vyberte termin'); errReveal.reveal(); return }
-    if (selectedMotoId && occupiedMotoIds.has(selectedMotoId)) { setError('Vybrana motorka je v terminu obsazena'); errReveal.reveal(); return }
+    if (busyRef.current || loadingMotos || loadError) return
+    if (!startDate || !endDate) { setError('Vyberte termín'); errReveal.reveal(); return }
+    if (selectedMotoId && occupiedMotoIds.has(selectedMotoId)) { setError('Vybraná motorka je v termínu obsazená'); errReveal.reveal(); return }
     // Incident 2026-10-01 („vratka místo doplatku"): u běžící rezervace už
     // vyzvednutí proběhlo a pole poplatku je SOUČET obou stran — přidání
     // přistavení/odvozu proto nesmí poplatek snížit ani nechat stejný.
     if (booking.status === 'active' && pickupMethod !== origDelivery.pickup) {
-      setError('Vyzvednuti uz probehlo — zpusob vyzvednuti u bezici rezervace nelze zmenit.'); errReveal.reveal(); return
+      setError('Vyzvednutí už proběhlo — způsob vyzvednutí u běžící rezervace nelze změnit.'); errReveal.reveal(); return
     }
     const addedSides = (pickupMethod === 'delivery' && origDelivery.pickup !== 'delivery' ? 1 : 0)
       + (returnMethod === 'delivery' && origDelivery.ret !== 'delivery' ? 1 : 0)
     const removedSide = (pickupMethod !== 'delivery' && origDelivery.pickup === 'delivery')
       || (returnMethod !== 'delivery' && origDelivery.ret === 'delivery')
     if (addedSides > 0 && !removedSide && newDeliveryFee < origDelivery.fee + 1000 * addedSides) {
-      setError(`Poplatek za doruceni je SOUCET obou stran — po pridani pristaveni/odvozu musi byt aspon ${(origDelivery.fee + 1000 * addedSides).toLocaleString('cs-CZ')} Kc (puvodni ${origDelivery.fee.toLocaleString('cs-CZ')} Kc + nova strana).`); errReveal.reveal(); return
+      setError(`Poplatek za doručení je SOUČET obou stran — po přidání přistavení/odvozu musí být aspoň ${czk(origDelivery.fee + 1000 * addedSides)} (původní ${czk(origDelivery.fee)} + nová strana).`); errReveal.reveal(); return
     }
     // Přidání jedné strany + odebrání druhé v jednom uložení: kontrola výše se
     // neuplatní (poplatek smí klesnout), ale každá strana s přistavením stojí
     // aspoň 1 000 Kč — jinak by se nová strana „zaplatila" vratkou za odebranou.
     const sidesAfter = (pickupMethod === 'delivery' ? 1 : 0) + (returnMethod === 'delivery' ? 1 : 0)
     if (addedSides > 0 && removedSide && newDeliveryFee < 1000 * sidesAfter) {
-      setError(`Poplatek za doruceni musi byt aspon ${(1000 * sidesAfter).toLocaleString('cs-CZ')} Kc (1 000 Kc za kazdou stranu s pristavenim/odvozem).`); errReveal.reveal(); return
+      setError(`Poplatek za doručení musí být aspoň ${czk(1000 * sidesAfter)} (1 000 Kč za každou stranu s přistavením/odvozem).`); errReveal.reveal(); return
     }
-    setSaving(true); setError(null)
+    busyRef.current = true; setSaving(true); setError(null)
     try {
       const saveData = {
         start_date: isoDate(startDate), end_date: isoDate(endDate),
@@ -392,16 +398,16 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
             console.warn('[BookingModify] refund failed:', rfe?.message || rfd?.error)
             // text chyby ze serveru (např. výměna motorky: platby kryjí navazující část) místo obecného „non-2xx“
             const why = rfe ? await edgeErrorDetail(rfe) : staffErr(rfd, 'chyba')
-            window.alert(isChainReserved(why) || rfd?.code === 'chain_reserved' ? 'Úprava je uložená, vratka se neprovedla: ' + CHAIN_RESERVED_TEXT
-              : 'Úprava je uložená, ale vratka se nepodařila (' + why + '). Vyřiďte vrácení ručně z detailu rezervace.')
+            await tell(isChainReserved(why) || rfd?.code === 'chain_reserved' ? 'Úprava je uložená, vratka se neprovedla: ' + CHAIN_RESERVED_TEXT
+              : 'Úprava je uložená, ale vratka se nepodařila (' + why + '). Vyřiďte vrácení ručně z detailu rezervace.', { title: 'Vratka se neprovedla', danger: true })
           } else if (rfd?.fio_sent === true) {
-            window.alert('Vratka ' + refundAmount.toLocaleString('cs-CZ') + ' Kč byla odeslána AUTOMATICKY převodem přes Fio API (dávka ' + (rfd?.fio_instruction_id || '—') + '). Dobropis je vystaven — není potřeba nic posílat ručně.')
+            await tell('Vratka ' + czk(refundAmount) + ' byla odeslána AUTOMATICKY převodem přes Fio API (dávka ' + (rfd?.fio_instruction_id || '—') + '). Dobropis je vystaven — není potřeba nic posílat ručně.', { title: 'Úprava uložena' })
           } else if (rfd?.manual === true) {
-            window.alert('Rezervace nemá Stripe platbu — dobropis je vystaven a vratku ' + refundAmount.toLocaleString('cs-CZ') + ' Kč pošlete PŘEVODEM na účet zákazníka (do 14 dnů). Detail rezervace ukazuje „VRÁTIT NA ÚČET"; po odeslání potvrďte „Vratka odeslána".')
+            await tell('Rezervace nemá platbu kartou — dobropis je vystaven a vratku ' + czk(refundAmount) + ' pošlete PŘEVODEM na účet zákazníka (do 14 dnů). Detail rezervace ukazuje „VRÁTIT NA ÚČET"; po odeslání potvrďte „Vratka odeslána".', { title: 'Úprava uložena' })
           }
         } catch (refundErr) {
           console.warn('[BookingModify] refund failed:', refundErr?.message)
-          window.alert('Úprava je uložená, ale vratka se nepodařila (' + (refundErr?.message || 'chyba') + '). Vyřiďte vrácení ručně z detailu rezervace.')
+          await tell('Úprava je uložená, ale vratka se nepodařila (' + (refundErr?.message || 'chyba') + '). Vyřiďte vrácení ručně z detailu rezervace.', { title: 'Vratka se neprovedla', danger: true })
         }
       }
 
@@ -416,7 +422,7 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
           if (qrErr || qr?.success === false) throw new Error(qr?.error || qrErr?.message || 'qr-payment failed')
         } catch (qrE) {
           console.warn('[BookingModify] surcharge payment mail failed:', qrE?.message)
-          window.alert('Úprava je uložená, ale odeslání platebních údajů k doplatku selhalo (' + (qrE?.message || 'chyba') + '). Zkontrolujte doručení / pošlete údaje zákazníkovi ručně.')
+          await tell('Úprava je uložená, ale odeslání platebních údajů k doplatku selhalo (' + (qrE?.message || 'chyba') + '). Zkontrolujte doručení / pošlete údaje zákazníkovi ručně.', { title: 'Výzva k doplatku neodešla', danger: true })
         }
       }
 
@@ -428,7 +434,7 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
       // odejde až po „Potvrdit doplatek" v detailu rezervace (confirm_booking_surcharge).
       onSaved()
     } catch (e) { setError(humanizeSubError(e.message)); errReveal.reveal() }
-    finally { setSaving(false) }
+    finally { busyRef.current = false; setSaving(false) }
   }
 
   const filteredMotos = useMemo(() => {
@@ -451,21 +457,24 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
       <div className="max-lg:!max-h-[calc(92dvh-112px)]" style={{ maxHeight: 'calc(100vh - 160px)', overflowY: 'auto' }}>
         {error && !errReveal.nearActions && <div className="p-3 rounded-lg mb-4" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13, fontWeight: 600 }}>{error}</div>}
 
+        <LoadError error={loadError} onRetry={load} what="ceník a motorky — bez nich nejde spočítat cena, úpravu teď nelze uložit" />
+        <LoadError error={overlapError} what="obsazenost motorek v termínu" />
+
         {/* DATES */}
         <div className="mb-5">
           <div className="flex items-center justify-between mb-3 max-lg:flex-wrap max-lg:gap-2">
-            <h3 className="text-sm font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Termin</h3>
+            <h3 className="text-sm font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Termín</h3>
             {calStep === 0 ? (
-              <button onClick={() => setCalStep(startInPast ? 2 : 1)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px]" style={{ color: '#2563eb', background: 'none', border: 'none', padding: 0 }}>Zmenit termin</button>
+              <button onClick={() => setCalStep(startInPast ? 2 : 1)} className="text-sm font-bold cursor-pointer max-lg:min-h-[36px]" style={{ color: '#2563eb', background: 'none', border: 'none', padding: 0 }}>Změnit termín</button>
             ) : (
               <div className="flex items-center gap-2 max-lg:flex-wrap">
                 {startInPast ? (
-                  <span className="text-sm font-bold" style={{ color: '#f59e0b' }}>Rezervace bezi — kliknete na nove datum vraceni</span>
+                  <span className="text-sm font-bold" style={{ color: '#f59e0b' }}>Rezervace běží — klikněte na nové datum vrácení</span>
                 ) : (<>
-                  <span className="text-sm font-bold" style={{ color: '#f59e0b' }}>{calStep === 1 ? 'Kliknete na datum vyzvednuti' : 'Kliknete na datum vraceni'}</span>
-                  <button onClick={() => setCalStep(1)} className="text-xs font-bold cursor-pointer max-lg:min-h-[36px] max-lg:min-w-[44px]" title="Zmenit datum vyzvednuti"
+                  <span className="text-sm font-bold" style={{ color: '#f59e0b' }}>{calStep === 1 ? 'Klikněte na datum vyzvednutí' : 'Klikněte na datum vrácení'}</span>
+                  <button onClick={() => setCalStep(1)} className="text-xs font-bold cursor-pointer max-lg:min-h-[36px] max-lg:min-w-[44px]" title="Změnit datum vyzvednutí"
                     style={{ padding: '3px 10px', borderRadius: 999, background: calStep === 1 ? '#74FB71' : '#f1faf7', border: calStep === 1 ? '2px solid #3dba3a' : '1px solid #d4e8e0', color: '#0f1a14' }}>OD</button>
-                  <button onClick={() => setCalStep(2)} className="text-xs font-bold cursor-pointer max-lg:min-h-[36px] max-lg:min-w-[44px]" title="Zmenit datum vraceni"
+                  <button onClick={() => setCalStep(2)} className="text-xs font-bold cursor-pointer max-lg:min-h-[36px] max-lg:min-w-[44px]" title="Změnit datum vrácení"
                     style={{ padding: '3px 10px', borderRadius: 999, background: calStep === 2 ? '#74FB71' : '#f1faf7', border: calStep === 2 ? '2px solid #3dba3a' : '1px solid #d4e8e0', color: '#0f1a14' }}>DO</button>
                 </>)}
               </div>
@@ -479,29 +488,29 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
                 <div className="text-sm font-extrabold" style={{ color: datesChanged ? '#2563eb' : '#0f1a14' }}>{fmtDate(startDate)}</div>
                 {datesChanged && <div className="text-xs" style={{ color: '#9ca3af' }}>bylo: {fmtDate(origStart)}</div>}
                 <input type="time" value={effPickupTime} onChange={e => { if (!pickupTimeLocked) setPickupTime(e.target.value) }} disabled={pickupTimeLocked}
-                  title={pickupTimeLocked ? 'Motorka uz byla vyzvednuta — cas vyzvednuti nelze zmenit' : 'Cas vyzvednuti'}
+                  title={pickupTimeLocked ? 'Motorka už byla vyzvednuta — čas vyzvednutí nelze změnit' : 'Čas vyzvednutí'}
                   className={`mt-1 text-xs font-bold rounded outline-none max-lg:min-h-[36px] ${pickupTimeLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`} style={{ padding: '2px 6px', background: pickupTimeLocked ? '#f3f4f6' : '#fff', border: `1px solid ${pickupTimeChanged ? '#2563eb' : '#d4e8e0'}`, color: pickupTimeChanged ? '#2563eb' : '#1a2e22' }} />
-                {pickupTimeChanged && <div className="text-xs" style={{ color: '#9ca3af' }}>bylo: {isLegacyNoPickupTime(origPickupTime) ? 'bez casu' : (origPickupTime || '\u2014')}</div>}
-                {!pickupTimeChanged && isLegacyNoPickupTime(origPickupTime) && <div className="text-xs" style={{ color: '#9ca3af' }}>00:01 = bez casu (kdykoliv 1. den)</div>}
-                {pickupTimeLocked && <div className="text-xs" style={{ color: '#9ca3af' }}>po vyzvednuti zamceno</div>}
+                {pickupTimeChanged && <div className="text-xs" style={{ color: '#9ca3af' }}>bylo: {isLegacyNoPickupTime(origPickupTime) ? 'bez času' : (origPickupTime || '\u2014')}</div>}
+                {!pickupTimeChanged && isLegacyNoPickupTime(origPickupTime) && <div className="text-xs" style={{ color: '#9ca3af' }}>00:01 = bez času (kdykoliv 1. den)</div>}
+                {pickupTimeLocked && <div className="text-xs" style={{ color: '#9ca3af' }}>po vyzvednutí zamčeno</div>}
               </div>
               <div>
                 <div className="text-xs font-bold uppercase" style={{ color: '#1a2e22' }}>Do</div>
                 <div className="text-sm font-extrabold" style={{ color: datesChanged ? '#2563eb' : '#0f1a14' }}>{endDate ? fmtDate(endDate) : '\u2014'}</div>
                 {datesChanged && <div className="text-xs" style={{ color: '#9ca3af' }}>bylo: {fmtDate(origEnd)}</div>}
-                <input type="time" value={returnTime} onChange={e => setReturnTime(e.target.value)} title="Cas vraceni"
+                <input type="time" value={returnTime} onChange={e => setReturnTime(e.target.value)} title="Čas vrácení"
                   className="mt-1 text-xs font-bold rounded outline-none cursor-pointer max-lg:min-h-[36px]" style={{ padding: '2px 6px', background: '#fff', border: `1px solid ${returnTime !== origReturnTime ? '#2563eb' : '#d4e8e0'}`, color: returnTime !== origReturnTime ? '#2563eb' : '#1a2e22' }} />
                 {returnTime !== origReturnTime && <div className="text-xs" style={{ color: '#9ca3af' }}>bylo: {origReturnTime || '\u2014'}</div>}
               </div>
               <div>
-                <div className="text-xs font-bold uppercase" style={{ color: '#1a2e22' }}>Dni</div>
-                <div className="text-sm font-extrabold" style={{ color: days !== origDays ? '#2563eb' : '#0f1a14' }}>{days} {days === 1 ? 'den' : days < 5 ? 'dny' : 'dni'}</div>
+                <div className="text-xs font-bold uppercase" style={{ color: '#1a2e22' }}>Dny</div>
+                <div className="text-sm font-extrabold" style={{ color: days !== origDays ? '#2563eb' : '#0f1a14' }}>{plural(days, 'den', 'dny', 'dní')}</div>
                 {days !== origDays && <div className="text-xs" style={{ color: days > origDays ? '#1a8a18' : '#dc2626' }}>{days > origDays ? '+' : ''}{days - origDays} d</div>}
               </div>
               {calStep > 0 && (
                 <div className="flex items-end">
                   <button onClick={() => { setStartDate(origStart); setEndDate(origEnd); setCalStep(0) }}
-                    className="text-sm font-bold cursor-pointer max-lg:min-h-[36px]" style={{ color: '#dc2626', background: 'none', border: 'none', padding: 0 }}>Zrusit zmenu</button>
+                    className="text-sm font-bold cursor-pointer max-lg:min-h-[36px]" style={{ color: '#dc2626', background: 'none', border: 'none', padding: 0 }}>Zrušit změnu</button>
                 </div>
               )}
             </div>
@@ -527,9 +536,9 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
             </div>
             <div className="text-sm mt-1" style={{ color: '#92400E' }}>
               Samoobslužná pobočka vozík nevydává (7 kójí + šatna, výdej 24/7 kódem bez obsluhy).
-              Web ani appka by tuhle kombinaci zákazníkovi vůbec nenabídly. Pokud uložíš, vozík
-              u rezervace zůstane a bude ho potřeba vyřešit ručně — jinak vyber motorku
-              z obslužné pobočky, nebo vozík z rezervace odeber.
+              Web ani appka by tuhle kombinaci zákazníkovi vůbec nenabídly. Když uložíte, vozík
+              u rezervace zůstane a bude ho potřeba vyřešit ručně — jinak vyberte motorku
+              z obslužné pobočky, nebo vozík z rezervace odeberte.
             </div>
           </div>
         )}
@@ -559,8 +568,8 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
 
         {/* NOTES */}
         <div className="mb-5">
-          <label className="block text-xs font-bold uppercase mb-1" style={{ color: '#1a2e22' }}>Poznamky</label>
-          <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="w-full text-sm rounded-btn outline-none" style={{ padding: '7px 10px', background: '#f1faf7', border: '1px solid #d4e8e0', resize: 'vertical' }} placeholder="Interni poznamky k uprave..." />
+          <label className="block text-xs font-bold uppercase mb-1" style={{ color: '#1a2e22' }}>Poznámky</label>
+          <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="w-full text-sm rounded-btn outline-none" style={{ padding: '7px 10px', background: '#f1faf7', border: '1px solid #d4e8e0', resize: 'vertical' }} placeholder="Interní poznámky k úpravě…" />
         </div>
 
         {/* < lg: chyba uložení nad tlačítky (useSaveErrorReveal) */}
@@ -570,12 +579,12 @@ export default function BookingModifyModal({ booking, onClose, onSaved }) {
         <div ref={errReveal.actionsRef} className="flex items-center justify-between pt-3 max-lg:flex-wrap max-lg:gap-3" style={{ borderTop: '1px solid #e5e7eb' }}>
           <div className="text-xs" style={{ color: '#9ca3af' }}>
             {hasChanges ? (
-              <span style={{ color: '#2563eb', fontWeight: 700 }}>Zmeny: {[datesChanged && 'termin', timesChanged && 'cas', motoChanged && 'motorka', deliveryChanged && 'doruceni', ownGearChanged && 'vlastni vybava', notes !== (booking.notes || '') && 'poznamky'].filter(Boolean).join(', ')}</span>
-            ) : 'Zadne zmeny'}
+              <span style={{ color: '#2563eb', fontWeight: 700 }}>Změny: {[datesChanged && 'termín', timesChanged && 'čas', motoChanged && 'motorka', deliveryChanged && 'doručení', ownGearChanged && 'vlastní výbava', notes !== (booking.notes || '') && 'poznámky'].filter(Boolean).join(', ')}</span>
+            ) : 'Žádné změny'}
           </div>
           <div className="flex gap-3 max-lg:ml-auto">
-            <Button onClick={onClose}>Zrusit</Button>
-            <Button green onClick={handleSave} disabled={saving || !hasChanges || !startDate || !endDate}>{saving ? 'Ukladam...' : 'Ulozit zmeny'}</Button>
+            <Button onClick={onClose}>Zrušit</Button>
+            <Button green onClick={handleSave} disabled={saving || loadingMotos || !!loadError || !hasChanges || !startDate || !endDate}>{saving ? 'Ukládám…' : 'Uložit změny'}</Button>
           </div>
         </div>
       </div>

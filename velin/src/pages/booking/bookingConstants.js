@@ -1,7 +1,10 @@
 import { isGearHistoryEntry, describeGearHistory } from './gearHistory'
 import { STATUS_MAP } from '../../components/ui/StatusBadge'
 
-export const TABS = ['Detail', 'Mapa a poloha', 'Kalendář motorky', 'Dokumenty', 'Platby', 'Reklamace']
+export const TABS = [
+  { key: 'detail', label: 'Detail' }, { key: 'poloha', label: 'Mapa a poloha' }, { key: 'kalendar', label: 'Kalendář motorky' },
+  { key: 'dokumenty', label: 'Dokumenty' }, { key: 'platby', label: 'Platby' }, { key: 'reklamace', label: 'Reklamace' },
+]
 
 export const ACTIONS = {
   pending: [
