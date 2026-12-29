@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { useMediaQuery } from '../hooks/useIsMobile'
 
-// Slevové kódy (Promo kódy / Dárkové poukazy) — filtry na telefonu (< 768 px) schované
-// pod tlačítkem „Filtry (n)“, jinak by zabraly celou obrazovku nad seznamem.
-// Tablet a PC: děti se vykreslí přímo (stejné DOM jako dřív), tlačítko neexistuje.
+// Slevy a poukazy — filtry na telefonu (< 768 px) schované pod tlačítkem „Filtry (n)“,
+// jinak by zabraly celou obrazovku nad seznamem. Tablet a počítač: vykreslí se přímo.
 export default function DiscountCodesMobileFilters({ active = 0, children }) {
   const isPhone = useMediaQuery('(max-width: 767px)')
   const [open, setOpen] = useState(false)

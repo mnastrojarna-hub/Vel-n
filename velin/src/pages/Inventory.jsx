@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import BulkActionsBar from '../components/ui/BulkActionsBar'
-import { exportToCsv, bulkDelete } from '../lib/bulkActions'
+import { exportToCsv } from '../lib/bulkActions'
 import { useDebugMode } from '../hooks/useDebugMode'
 import { useIsMobile, useMediaQuery } from '../hooks/useIsMobile'
 import Button from '../components/ui/Button'
@@ -9,18 +9,15 @@ import SearchInput from '../components/ui/SearchInput'
 import Pagination from '../components/ui/Pagination'
 import { Loading, Empty, LoadError } from '../components/ui/States'
 import { SkuConventionInfo } from '../components/ui/SkuTag'
-import { ask, tell } from '../lib/ask'
-import { staffErr } from '../lib/staffError'
 import { plural } from '../lib/format'
-import { CATEGORIES, PER_PAGE, categoryLabel, countLow, isLow, loadStock } from './stock/stockItems'
+import { CATEGORIES, categoryLabel, countLow, isLow, loadStock } from './stock/stockItems'
 import { CheckboxFilterGroup, ResetFilters } from './stock/FilterParts'
-import { useSelection } from './stock/useSelection'
+import { bulkWrite, useRows, useSelection, useStoredFilters } from './stock/listState'
 import StockInventoryCards from './stock/StockInventoryCards'
 import StockTable from './stock/StockTable'
 import AddItemModal from './stock/AddItemModal'
 import IssueToBranchModal from './stock/IssueToBranchModal'
 
-const LS_KEY = 'velin_inventory_filters'
 const NO_FILTERS = { search: '', category: '', stocks: [] }
 
 // Centrální sklad (Sklad a výbava → Sklad): co je na skladě, co je pod minimem, výdej na pobočku.
@@ -29,48 +26,24 @@ export default function Inventory() {
   const navigate = useNavigate()
   const isMobile = useIsMobile()
   const isPhone = useMediaQuery('(max-width: 639px)')
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [page, setPage] = useState(1)
-  const [total, setTotal] = useState(0)
-  const [low, setLow] = useState(null) // null = nezjištěno
-  const [filters, setFilters] = useState(() => {
-    try { return { ...NO_FILTERS, ...JSON.parse(localStorage.getItem(LS_KEY) || '{}') } } catch { return NO_FILTERS }
-  })
-  const [showAdd, setShowAdd] = useState(false)
+  const { filters, change, reset, page, setPage } = useStoredFilters('velin_inventory_filters', NO_FILTERS)
+  const { rows: items, total, totalPages, loading, error, reload } = useRows(() => loadStock(filters, page), [filters, page], setPage)
   const sel = useSelection(items)
+  const [low, setLow] = useState(null) // kolik je pod minimem; null = nezjištěno
+  const [showAdd, setShowAdd] = useState(false)
   const [issueItem, setIssueItem] = useState(null)
-  const turn = useRef(0)
 
-  useEffect(() => { try { localStorage.setItem(LS_KEY, JSON.stringify(filters)) } catch { /* plné nebo blokované úložiště */ } }, [filters])
-  useEffect(() => { load() }, [page, filters])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let live = true; countLow().then(n => { if (live) setLow(n) }, () => { if (live) setLow(null) }); return () => { live = false } }, [items])
 
-  async function load() {
-    const mine = ++turn.current
-    setLoading(true); setError(null)
-    countLow().then(n => { if (mine === turn.current) setLow(n) }, () => { if (mine === turn.current) setLow(null) })
-    try {
-      const r = await loadStock(filters, page)
-      if (mine !== turn.current) return   // mezitím se filtr změnil — stará odpověď se zahodí
-      setItems(r.items); setTotal(r.total)
-    } catch (e) { if (mine === turn.current) setError(e) }
-    if (mine === turn.current) setLoading(false)
-  }
-
-  const change = (patch) => { setPage(1); setFilters(f => ({ ...f, ...patch })) }
-  const totalPages = Math.ceil(total / PER_PAGE)
   const filtered = !!(filters.search || filters.category || filters.stocks?.length)
   const list = { items, selectedIds: sel.selectedIds, setSelectedIds: sel.setSelectedIds, onOpen: item => navigate(`/sklady/${item.id}`), onIssue: setIssueItem }
 
   async function removeSelected() {
-    const { ids } = sel
     const names = sel.picked.slice(0, 5).map(i => `${i.name || '?'} (${i.stock ?? 0} ks)`).join(', ')
-    if (!(await ask(`Trvale smazat ${plural(ids.length, 'položku', 'položky', 'položek')} skladu?\n${names}${ids.length > 5 ? ' …' : ''}\nTato akce je nevratná.`, { title: 'Smazat položky', danger: true, confirmLabel: 'Smazat' }))) return
-    const r = await bulkDelete('inventory', ids, 'inventory_bulk_deleted')
-    if (r.error) await tell(staffErr(r.error, 'Položky se nepodařilo smazat.'), { danger: true })
-    else sel.clear()
-    load()
+    if (await bulkWrite('inventory', sel, null, 'inventory_bulk_deleted', {
+      text: `Trvale smazat ${plural(sel.ids.length, 'položku', 'položky', 'položek')} skladu?\n${names}${sel.ids.length > 5 ? ' …' : ''}\nTato akce je nevratná.`,
+      title: 'Smazat položky', danger: true, confirmLabel: 'Smazat',
+    })) reload()
   }
 
   const exportSelected = () => exportToCsv('sklad', [
@@ -92,7 +65,7 @@ export default function Inventory() {
         </select>
         <CheckboxFilterGroup label="Zásoby" values={filters.stocks || []} onChange={v => change({ stocks: v })}
           options={[{ value: 'low', label: low ? `Pod minimem (${low})` : 'Pod minimem' }, { value: 'ok', label: 'Dostatečné' }]} />
-        {filtered && <ResetFilters onClick={() => change(NO_FILTERS)} />}
+        {filtered && <ResetFilters onClick={reset} />}
         {/* telefon a tablet: vlastní řádek zarovnaný vlevo, nápověda ke SKU se pak vejde na displej */}
         <div className="ml-auto flex items-center gap-2 max-lg:ml-0 max-lg:w-full max-lg:justify-between">
           <SkuConventionInfo />
@@ -108,7 +81,7 @@ export default function Inventory() {
         </div>
       )}
 
-      {error ? <LoadError error={error} what="sklad" onRetry={load} /> : loading ? <Loading /> : (
+      {error ? <LoadError error={error} what="sklad" onRetry={() => reload()} /> : loading ? <Loading /> : (
         <>
           <BulkActionsBar count={sel.ids.length} onClear={sel.clear} actions={[
             { label: 'Export CSV', icon: '⬇', onClick: exportSelected },
@@ -121,8 +94,8 @@ export default function Inventory() {
         </>
       )}
 
-      {showAdd && <AddItemModal onClose={() => setShowAdd(false)} onSaved={() => { setShowAdd(false); load() }} />}
-      {issueItem && <IssueToBranchModal item={issueItem} onClose={() => setIssueItem(null)} onSaved={() => { setIssueItem(null); load() }} />}
+      {showAdd && <AddItemModal onClose={() => setShowAdd(false)} onSaved={() => { setShowAdd(false); reload() }} />}
+      {issueItem && <IssueToBranchModal item={issueItem} onClose={() => setIssueItem(null)} onSaved={() => { setIssueItem(null); reload() }} />}
     </div>
   )
 }

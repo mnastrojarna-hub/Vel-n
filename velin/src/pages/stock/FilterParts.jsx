@@ -28,3 +28,22 @@ export function ResetFilters({ onClick }) {
     </button>
   )
 }
+
+/** Řazení: podle čeho a kterým směrem. */
+export function SortControl({ options, sortBy, sortDir, onChange }) {
+  const by = options.some(o => o.value === sortBy) ? sortBy : options[0].value
+  const dir = sortDir === 'asc' ? 'asc' : 'desc'
+  return (
+    <div className="flex items-center gap-1 rounded-btn max-lg:flex-wrap" style={{ padding: '4px 10px', background: '#f1faf7', border: '1px solid #d4e8e0' }}>
+      <span className="text-sm font-extrabold uppercase tracking-wide mr-1" style={{ color: '#1a2e22' }}>Řadit:</span>
+      <select value={by} onChange={e => onChange(e.target.value, dir)} aria-label="Řadit podle"
+        className="rounded-btn text-sm font-bold cursor-pointer outline-none max-lg:min-h-[36px]" style={{ padding: '4px 8px', background: '#fff', border: '1px solid #d4e8e0', color: '#1a2e22' }}>
+        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      <button type="button" onClick={() => onChange(by, dir === 'asc' ? 'desc' : 'asc')} title="Otočit pořadí"
+        className="rounded-btn text-sm font-extrabold cursor-pointer max-lg:min-h-[36px]" style={{ padding: '4px 10px', background: '#74FB71', border: 'none', color: '#1a2e22' }}>
+        {dir === 'asc' ? '↑ Vzestupně' : '↓ Sestupně'}
+      </button>
+    </div>
+  )
+}

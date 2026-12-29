@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
+import { staffErr } from '../../lib/staffError'
+import { czk, plural } from '../../lib/format'
 import { useIsMobile } from '../../hooks/useIsMobile'
 import { Table, TRow, TH } from '../ui/Table'
 import Button from '../ui/Button'
+import { Loading, Empty, LoadError } from '../ui/States'
 import { RentalRow, RentalCard } from './GearRentalParts'
-import { RENTAL_STATUS, INPUT, czk, pragueToday, audit } from './gearShared'
+import { RENTAL_STATUS, INPUT, pragueToday, audit } from './gearShared'
 
 // Záložka „Výpůjčky“: gear_rentals + shop_orders (platba, zákazník) + branches (název).
 // Dva/tři dotazy a spojení v klientu (bez embedu → nezávislé na schema cache FK).
@@ -43,13 +46,14 @@ export default function GearRentals({ prices }) {
   const [branches, setBranches] = useState([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState(null)
+  const [loadErr, setLoadErr] = useState(null)
   const [busy, setBusy] = useState(null)
   const today = pragueToday()
 
   useEffect(() => { load() }, [period])
 
   async function load() {
-    setLoading(true); setErr(null)
+    setLoading(true); setErr(null); setLoadErr(null)
     try {
       let q = supabase.from('gear_rentals').select('*')
       if (period === 'upcoming') q = q.gte('end_date', today).order('start_date', { ascending: true })
@@ -64,8 +68,7 @@ export default function GearRentals({ prices }) {
       setBranches(brRes.data || [])
       setRows(rentals.map(r => ({ ...r, order: orders[r.order_id] || null, branch: brMap[r.branch_id] || null })))
     } catch (e) {
-      setErr(`Načtení výpůjček selhalo: ${e.message}`)
-      setRows([])
+      setLoadErr(e); setRows([])
     }
     setLoading(false)
   }
@@ -81,7 +84,7 @@ export default function GearRentals({ prices }) {
       await audit(action, 'gear_rentals', r.order_id, old, { order_number: r.order?.order_number || null, ...patch })
       setRows(rs => rs.map(x => (x.order_id === r.order_id ? { ...x, ...result.data } : x)))
     } catch (e) {
-      setErr(`Uložení selhalo: ${e.message}`)
+      setErr(staffErr(e, 'Změnu se nepodařilo uložit.'))
     }
     setBusy(null)
   }
@@ -101,16 +104,16 @@ export default function GearRentals({ prices }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Chip on={paidOnly} onClick={() => setPaidOnly(true)}>Jen zaplacené</Chip>
-        <Chip on={!paidOnly} onClick={() => setPaidOnly(false)}>Vč. nezaplacených</Chip>
+        <Chip on={!paidOnly} onClick={() => setPaidOnly(false)}>I nezaplacené</Chip>
         <select value={branchId} onChange={e => setBranchId(e.target.value)} className="cursor-pointer max-lg:min-h-[40px]" style={INPUT}>
           <option value="">Všechny pobočky</option>
           {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
-        <Button small onClick={load} disabled={loading} className="max-lg:min-h-[40px]">↻ Obnovit</Button>
+        <Button small onClick={load} disabled={loading} className="max-lg:min-h-[40px]">Obnovit</Button>
       </div>
 
       <div className="text-sm" style={{ color: '#1a2e22' }}>
-        {shown.length} výpůjček{paidSum > 0 ? ` · zaplaceno ${czk(paidSum)}` : ''}
+        {plural(shown.length, 'výpůjčka', 'výpůjčky', 'výpůjček')}{paidSum > 0 ? ` · zaplaceno ${czk(paidSum)}` : ''}
         {hiddenUnpaid > 0 && <span style={{ color: '#6b7a72' }}> · skryto {hiddenUnpaid} bez platby (nedokončené nebo vrácené objednávky)</span>}
         {rows.length >= LIMIT && <span style={{ color: '#b45309' }}> · zobrazeno prvních {LIMIT}</span>}
       </div>
@@ -121,10 +124,8 @@ export default function GearRentals({ prices }) {
 
       {err && <p className="text-sm" style={{ color: '#dc2626' }}>{err}</p>}
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : shown.length === 0 ? (
-        <div className="bg-white rounded-card shadow-card text-sm text-center" style={{ padding: 24, color: '#1a2e22' }}>Žádné výpůjčky pro zvolený filtr.</div>
+      {loadErr ? <LoadError error={loadErr} what="starší výpůjčky" onRetry={load} /> : loading ? <Loading /> : shown.length === 0 ? (
+        <Empty>Filtru neodpovídá žádná výpůjčka.</Empty>
       ) : isMobile ? (
         <div className="space-y-2">{shown.map(r => <RentalCard key={r.order_id} {...props(r)} />)}</div>
       ) : (

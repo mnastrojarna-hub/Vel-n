@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import { ask, tell } from '../../lib/ask'
 import { staffErr } from '../../lib/staffError'
 import { czk, plural } from '../../lib/format'
-import { exportToCsv, bulkUpdate, bulkDelete } from '../../lib/bulkActions'
+import { exportToCsv } from '../../lib/bulkActions'
 import { useIsMobile, useMediaQuery } from '../../hooks/useIsMobile'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
 import Button from '../../components/ui/Button'
@@ -13,63 +13,46 @@ import SearchInput from '../../components/ui/SearchInput'
 import BulkActionsBar, { SelectAllCheckbox, RowCheckbox } from '../../components/ui/BulkActionsBar'
 import { Loading, Empty, LoadError } from '../../components/ui/States'
 import { cleanSearch } from '../stock/stockItems'
-import { useSelection } from '../stock/useSelection'
+import { bulkWrite, pageOf, useRows, useSelection } from '../stock/listState'
 import ProductCardsMobile from './EshopProductCardsMobile'
 import ProductFormModal from './ProductFormModal'
 import { ActiveButton, ProductPhoto, SizesBreakdown, stockColor, totalStock } from './products'
 
-const PER_PAGE = 25
+function loadProducts(search, page) {
+  let q = supabase.from('products').select('*', { count: 'exact' }).order('sort_order', { ascending: true })
+  const s = cleanSearch(search)
+  if (s) q = q.or(`name.ilike.%${s}%,sku.ilike.%${s}%,category.ilike.%${s}%`)
+  return pageOf(q, page)
+}
 
 export default function ProductsTab() {
-  const [products, setProducts] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
   const [page, setPage] = useState(1)
-  const [total, setTotal] = useState(0)
   const [search, setSearch] = useState('')
+  const { rows: products, totalPages, loading, error, reload } = useRows(() => loadProducts(search, page), [search, page], setPage)
   const [form, setForm] = useState(null)   // { product } = úprava, {} = nový
   const sel = useSelection(products)
   const isMobile = useIsMobile()
   const isPhone = useMediaQuery('(max-width: 767px)')
-  const turn = useRef(0)
-  const reload = useRef(null)
 
-  useEffect(() => { load() }, [page, search])   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { reload.current = () => load(true) })
   // změna produktu odjinud (objednávka z webu, úprava) → tichá obnova právě zobrazené strany
   useEffect(() => {
-    const channel = supabase.channel('products-changes').on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => reload.current?.()).subscribe()
+    const channel = supabase.channel('products-changes').on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => reload(true)).subscribe()
     return () => { supabase.removeChannel(channel) }
-  }, [])
-
-  async function load(quiet = false) {
-    const mine = ++turn.current
-    if (!quiet) setLoading(true)
-    setError(null)
-    let q = supabase.from('products').select('*', { count: 'exact' }).order('sort_order', { ascending: true })
-    const s = cleanSearch(search)
-    if (s) q = q.or(`name.ilike.%${s}%,sku.ilike.%${s}%,category.ilike.%${s}%`)
-    const { data, count, error: err } = await q.range((page - 1) * PER_PAGE, page * PER_PAGE - 1)
-    if (mine !== turn.current) return
-    if (err) setError(err); else { setProducts(data || []); setTotal(count || 0) }
-    setLoading(false)
-  }
+  }, [reload])
 
   async function write(action, fn, fallback) {
     const r = await debugAction(action, 'ProductsTab', fn)
     if (r?.error) await tell(staffErr(r.error, fallback), { danger: true })
-    load(true)
+    reload(true)
   }
   const toggleActive = (p) => write('product.toggleActive', () => supabase.from('products').update({ is_active: !p.is_active }).eq('id', p.id), 'Produkt se nepodařilo změnit.')
   async function remove(p) {
     if (await ask(`Trvale smazat produkt „${p.name}“?`, { title: 'Smazat produkt', danger: true, confirmLabel: 'Smazat' })) write('product.delete', () => supabase.from('products').delete().eq('id', p.id), 'Produkt se nepodařilo smazat.')
   }
 
-  async function bulk(patch, audit) {
-    if (!patch && !(await ask(`Trvale smazat ${plural(sel.ids.length, 'produkt', 'produkty', 'produktů')}?\nTato akce je nevratná.`, { title: 'Smazat produkty', danger: true, confirmLabel: 'Smazat' }))) return
-    const r = patch ? await bulkUpdate('products', sel.ids, patch, audit) : await bulkDelete('products', sel.ids, audit)
-    if (r.error) await tell(staffErr(r.error, 'Změna se nepodařila.'), { danger: true }); else sel.clear()
-    load(true)
+  const bulk = async (patch, audit) => {
+    const question = patch ? null : { text: `Trvale smazat ${plural(sel.ids.length, 'produkt', 'produkty', 'produktů')}?\nTato akce je nevratná.`, title: 'Smazat produkty', danger: true, confirmLabel: 'Smazat' }
+    if (await bulkWrite('products', sel, patch, audit, question)) reload(true)
   }
   const bulkActions = [
     { label: 'Zapnout v e-shopu', icon: '✓', onClick: () => bulk({ is_active: true }, 'products_bulk_activated') },
@@ -81,9 +64,8 @@ export default function ProductsTab() {
     ], sel.picked) },
     { label: 'Smazat', icon: '🗑', danger: true, onClick: () => bulk(null, 'products_bulk_deleted') },
   ]
-  const totalPages = Math.ceil(total / PER_PAGE)
   const edit = (product) => setForm({ product })
-  const saved = () => { setForm(null); load(true) }
+  const saved = () => { setForm(null); reload(true) }
 
   return (
     <div>
@@ -92,7 +74,7 @@ export default function ProductsTab() {
         <div className="ml-auto"><Button green onClick={() => setForm({})}>+ Přidat produkt</Button></div>
       </div>
 
-      {error ? <LoadError error={error} what="produkty" onRetry={() => load()} /> : loading ? <Loading /> : (
+      {error ? <LoadError error={error} what="produkty" onRetry={() => reload()} /> : loading ? <Loading /> : (
         <>
           <BulkActionsBar count={sel.ids.length} onClear={sel.clear} actions={bulkActions} />
           {products.length === 0 ? <Empty>{search ? 'Hledání neodpovídá žádný produkt.' : 'Zatím žádné produkty.'}</Empty> : isMobile ? (

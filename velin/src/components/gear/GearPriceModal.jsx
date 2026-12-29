@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import { purgeWebCache } from '../../lib/webCache'
+import { staffErr } from '../../lib/staffError'
+import { czk } from '../../lib/format'
 import Modal from '../ui/Modal'
 import Button from '../ui/Button'
 import GearTranslations, { cleanTranslations } from './GearTranslations'
-import { KEY_RE, INPUT, parseSizes, itemsSum, czk, audit } from './gearShared'
+import { KEY_RE, INPUT, parseSizes, itemsSum, audit } from './gearShared'
 
 // Přidání / úprava řádku ceníku `gear_rental_prices`. Klíč a typ jsou po založení
 // pevné (na klíč odkazují položky už vytvořených výpůjček).
@@ -90,7 +92,7 @@ export default function GearPriceModal({ row, kind, prices, onClose, onSaved }) 
       purgeWebCache()
       onSaved()
     } catch (e) {
-      setErr(`Uložení selhalo: ${e.message}`)
+      setErr(staffErr(e, 'Ceník se nepodařilo uložit.'))
     } finally {
       setSaving(false)
     }

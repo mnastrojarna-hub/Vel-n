@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
-import ConfirmDialog from '../ui/ConfirmDialog'
+import { ask } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 import { readAppSetting, saveAppSettingFields } from './gearSettingsApi'
 
 // Jeden boolean přepínač v app_settings.<settingKey>.<field> (merge-uložení, audit, purge webu).
-// Použití: GearSettingsCard („Kontrolovat sklad“, „Zobrazit v aplikaci“) a hlavička Logistiky.
+// Použití: GearSettingsCard („Kontrolovat sklad“, „Zobrazit v aplikaci“) a Sklad a výbava.
 // confirmOn = {title, message} → před ZAPNUTÍM potvrzovací dialog (vypnutí bez potvrzení).
 // compact = jedno tlačítko „<title>: ● Zapnuto“ (hlavička stránky) — celá nápověda `help` v title
 // (hover), pod tlačítkem viditelná jednořádková `hint` (dotyková zařízení title nezobrazí);
@@ -15,7 +16,6 @@ export default function GearSettingToggle({
   const [on, setOn] = useState(null)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState(null)
-  const [ask, setAsk] = useState(false)
 
   useEffect(() => { load() }, [settingKey, field])
 
@@ -25,39 +25,39 @@ export default function GearSettingToggle({
       const v = { ...defaults, ...(await readAppSetting(settingKey) || {}) }
       setOn(v[field] === true)
     } catch (e) {
-      setErr(`Načtení selhalo: ${e.message}`)
-      setOn(defaults[field] === true)
+      setErr(staffErr(e, 'Nastavení se nepodařilo načíst.')); setOn(null) // neznámý stav se neukazuje jako „Vypnuto“
     }
   }
 
   async function apply(next) {
-    setAsk(false); setErr(null); setSaving(true)
+    setErr(null); setSaving(true)
     try {
       const value = await saveAppSettingFields(settingKey, { [field]: next }, { defaults, component, auditAction })
       setOn(value[field] === true)
     } catch (e) {
-      setErr(`Uložení selhalo: ${e.message}`)
+      setErr(staffErr(e, 'Nastavení se nepodařilo uložit.'))
     } finally {
       setSaving(false)
     }
   }
 
-  function click() {
+  async function click() {
     if (saving || on === null) return
-    if (!on && confirmOn) { setAsk(true); return }
+    if (!on && confirmOn && !(await ask(confirmOn.message, { title: confirmOn.title, confirmLabel: 'Zapnout' }))) return
     apply(!on)
   }
 
-  if (on === null && !err) return null
+  if (on === null) return err && (
+    <div className="text-sm" style={{ color: '#b91c1c' }}>
+      <b>{title}:</b> {err}{' '}
+      <button type="button" onClick={load} className="font-bold underline cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit', padding: 0 }}>Zkusit znovu</button>
+    </div>
+  )
   const label = on ? '● Zapnuto' : '○ Vypnuto'
   const btnStyle = {
     padding: compact ? '8px 12px' : '8px 14px',
     background: on ? '#74FB71' : '#f3f4f6', color: on ? '#1a2e22' : '#6b7a72', opacity: saving ? 0.6 : 1,
   }
-  const dialog = confirmOn && (
-    <ConfirmDialog open={ask} title={confirmOn.title} message={confirmOn.message}
-      onConfirm={() => apply(true)} onCancel={() => setAsk(false)} />
-  )
 
   if (compact) {
     return (
@@ -68,7 +68,6 @@ export default function GearSettingToggle({
         </button>
         {hint && <span className="text-xs mt-1 lg:text-right" style={{ color: '#6b7a72', lineHeight: 1.4, maxWidth: 340 }}>{hint}</span>}
         {err && <span className="text-xs mt-1" style={{ color: '#dc2626' }}>{err}</span>}
-        {dialog}
       </div>
     )
   }
@@ -82,7 +81,6 @@ export default function GearSettingToggle({
       </button>
       {help && <p className="text-xs mt-1" style={{ color: '#6b7a72', lineHeight: 1.5 }}>{help}</p>}
       {err && <p className="text-sm mt-1" style={{ color: '#dc2626' }}>{err}</p>}
-      {dialog}
     </div>
   )
 }

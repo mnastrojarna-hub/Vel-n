@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { TRow, TD } from '../ui/Table'
-import { RENTAL_STATUS, PAYMENT, INPUT, czk, daysLabel, fmtDate, Pill } from './gearShared'
+import { czk, dateText } from '../../lib/format'
+import { RENTAL_STATUS, PAYMENT, INPUT, daysText, Pill } from './gearShared'
 
 // Řádek (desktop) a karta (telefon) jedné výpůjčky + editory stavu a interní poznámky.
 
@@ -73,9 +74,9 @@ function Term({ r, today }) {
   const t = timing(r, today)
   return (
     <div>
-      <div className="font-bold whitespace-nowrap">{fmtDate(r.start_date)} – {fmtDate(r.end_date)}</div>
+      <div className="font-bold whitespace-nowrap">{dateText(r.start_date)} – {dateText(r.end_date)}</div>
       <div className="text-xs" style={{ color: '#6b7a72' }}>
-        {r.days} {daysLabel(r.days)}{r.pickup_time ? ` · vyzvednutí ${String(r.pickup_time).slice(0, 5)}` : ''}
+        {daysText(r.days)}{r.pickup_time ? ` · vyzvednutí ${String(r.pickup_time).slice(0, 5)}` : ''}
       </div>
       {t && <div className="mt-1"><Pill {...t} /></div>}
     </div>

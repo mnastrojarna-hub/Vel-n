@@ -1,9 +1,10 @@
-// MotoGo24 — Velín → Flotila → Půjčení oblečení: sdílené konstanty a výpočty.
+// MotoGo24 — Velín → Flotila → Půjčení výbavy: sdílené konstanty a výpočty.
 // Ceník = `gear_rental_prices` (Kč/den), nastavení = `app_settings.gear_rental` (migrace
 // 20261022_gear_rental.sql) + `gear_stock_check` (20261023a, viz gearSettingsApi.js).
 // Výpůjčky jsou od 20261023a rezervace (bookings.booking_kind='gear'); `gear_rentals` +
 // `shop_orders` (RENTAL_STATUS/PAYMENT níže) už jen pro starší e-shopové objednávky.
 import { supabase } from '../../lib/supabase'
+import { plural } from '../../lib/format'
 
 export const KEY_RE = /^[a-z][a-z0-9_]{1,39}$/
 export const SETTINGS_KEY = 'gear_rental'
@@ -29,20 +30,7 @@ export const INPUT = {
   color: '#0f1a14', borderRadius: 8, fontSize: 14, outline: 'none',
 }
 
-export function czk(n) {
-  const v = Number(n) || 0
-  return `${v.toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`
-}
-
-export function daysLabel(n) {
-  return n === 1 ? 'den' : n >= 2 && n <= 4 ? 'dny' : 'dní'
-}
-
-export function fmtDate(d) {
-  if (!d) return '—'
-  const [y, m, day] = String(d).slice(0, 10).split('-')
-  return `${Number(day)}. ${Number(m)}. ${y}`
-}
+export const daysText = (n) => plural(n, 'den', 'dny', 'dní')
 
 // Dnešek v Praze (stejně jako server: now() AT TIME ZONE 'Europe/Prague').
 export function pragueToday() {
