@@ -32,7 +32,7 @@ hlavně výbava. „Státní správa“ obsahuje pojistky motorek; STK je v Serv
 
 | Co | Stav |
 |---|---|
-| Dashboard — pět tlačítek exportu (PDF, XLSX, CSV, XML, JSON) | nedělají nic (`components/ui/ExportBar.jsx`) |
+| Dashboard — pět tlačítek exportu (PDF, XLSX, CSV, XML, JSON) | nedělala nic — **odstraněno 2026-12-29** |
 | Státní správa → Datová schránka → odeslání | volá funkci s diakritikou v názvu, na serveru se jmenuje jinak → nemůže projít; číslo schránky čte z jiného místa než server |
 | Zákazníci → hromadný e-mail | volá funkci `send-bulk-email`, která neexistuje |
 | Zvonek AI v horní liště | oznámení do něj nikdo nezapisuje → trvale prázdný |
@@ -43,7 +43,7 @@ hlavně výbava. „Státní správa“ obsahuje pojistky motorek; STK je v Serv
 | **Role účtů** (Operátor / Manažer / Prohlížeč) | nic neomezují. Co kdo vidí, řídí jen zaškrtnuté sekce menu. V databázi smí každý aktivní účet Velínu zapisovat stejně jako majitel (167 pravidel přístupu se ptá jen „je to účet Velínu?“, 6 „je to majitel?“). „Prohlížeč“ tedy **není** jen pro čtení |
 | Žluté bloky „DIAGNOSTIKA“ | 60 míst v ostrých stránkách (zapíná jeden přepínač) |
 
-## 4. Mrtvý kód (ověřeno grafem importů; cca 3 800 řádků)
+## 4. Mrtvý kód — SMAZÁNO 2026-12-29 (ověřeno grafem importů a hledáním v celém repu; cca 3 600 řádků)
 
 `pages/Accounting.jsx`, `Placeholder.jsx`, `FinanceOverviewTab.jsx`, `FinanceOverview.jsx` (importovaný,
 nikde nevykreslený), `PromoCodesHelpers.jsx`, `accounting/EmployeesTab.jsx`,
@@ -52,7 +52,8 @@ nikde nevykreslený), `PromoCodesHelpers.jsx`, `accounting/EmployeesTab.jsx`,
 `sos/SOSDetailHelpers.jsx`, `components/ai/AiTestViews.jsx`, `components/ai/FloatingAiPanel.jsx`,
 `hooks/useAiContext.js`, `lib/aiMonitoring.js`, `lib/aiVelinAuditor.js`, `lib/financialEvents.js`,
 `lib/seoChecker.js`.
-K rozhodnutí: `accounting/TaxTab.jsx` („Daňové podklady“) — existuje, ale z menu se na něj nejde dostat.
+Ponecháno k rozhodnutí: `accounting/TaxTab.jsx` („Daňové podklady“) — existuje, ale z menu se na něj
+nejde dostat (`OTAZKY.md` 13).
 Živé, nemazat: `Statistics.jsx`, `AICopilotMobile.jsx`.
 
 ## 5. Vzhled — proč působí každá sekce jinak

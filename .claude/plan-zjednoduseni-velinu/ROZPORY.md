@@ -27,7 +27,7 @@ dotazem, s vlastním filtrem). Oprava je proto vždy stejného druhu: jedno mís
 | P1 | A ✔ | **Tržby — 6 definic.** Dashboard a Finance: doklady podle data vystavení. Statistiky: účetní záznamy. Výkon poboček: cena rezervací podle data vytvoření. Výkon motorek: jen dokončené. Návštěvnost: bez předplatného. Marketing → Měření: podle stavu platby, **včetně zrušených**, bez vrácených | `P/Dashboard.jsx:133`, `P/Finance.jsx:177`, `P/statistics/RevenueChart.jsx:38`, `P/analyza/VykonPobocek.jsx:94`, `VykonMotorek.jsx:79`, `Navstevnost.jsx:105–121`, SQL `20261228b:61–85` |
 | P2 | A ✔ | **Vytížení — 6 vzorců**: moto-dny v okně · dny / 365 · dnešní počet × 365 · posledních 365 dní · okamžitý poměr na Dashboardu · dny na aktuální pobočce | `VykonPobocek.jsx:118`, `VykonMotorek.jsx:119`, `PoptavkaKategorii.jsx:68`, `statistics/FleetCharts.jsx:81`, `Dashboard.jsx:115`, `DoporuceniPresunu.jsx:116` |
 | P3 | A | **Zisk — 4 výpočty**: tabulka konstant · 20 % pořizovací ceny · doklady − výdaje · report se skutečným servisem | `lib/branchFleet.js:185`, `DoporuceniPresunu.jsx:118`, `Dashboard.jsx:183`, edge `generate-report` |
-| P4 | A ✔ | **Finance → Přehled**: dlaždice měsíčních nákladů má hodnotu, graf pod ní výdaje vždy 0 | `P/Finance.jsx:164` × `:238–240` |
+| P4 | A ✔ | **OPRAVENO** — **Finance → Přehled**: dlaždice měsíčních nákladů má hodnotu, graf pod ní výdaje vždy 0 | `P/Finance.jsx:164` × `:238–240` |
 | P5 | A | **„Zaplacené rezervace“ v Marketingu**: dlaždice = vše kromě nezaplacených (i vrácené a zrušené); sloupec o blok níž = jen zaplaceno a částečně vráceno; Analýza = nezrušené včetně vrácených | SQL `20261226i:19`, `20261228b:77`, `lib/revenueUtils.js:41–48` |
 | P6 | B ✔ | **Období v Marketingu**: nahoře 30 dní / 3 měsíce / rok, bloky pod tím 30 / 30 / 90, Kampaně pevně 28 dní, Přehled kalendářní měsíc — součty nejdou porovnat | `P/marketing/MktMeasure.jsx:17`, `MktSources.jsx:19`, `MktSourcesAds.jsx:13`, `MktHeardFrom.jsx:17`, `MktAds.jsx:56` |
 | P7 | B | **Útrata za reklamu — 3 výpočty** (dlaždice z denních čísel × živě po stránkách × jeden dotaz s omezením řádků) | `marketing-worker/src/measure.js:38`, `P/marketing/mktApi.js:142–156` |
@@ -66,8 +66,8 @@ dotazem, s vlastním filtrem). Oprava je proto vždy stejného druhu: jedno mís
 
 | # | Záv. | Co | Kde |
 |---|---|---|---|
-| Z1 | B ✔ | **SOS**: zvonek počítá nahlášené + převzaté, menu navíc i řešené | `C/Topbar.jsx:78` × `C/Sidebar.jsx:85` |
-| Z2 | B ✔ | **Zprávy**: zvonek všechny nepřečtené, menu jen od zákazníků | `C/Topbar.jsx:77` × `C/Sidebar.jsx:84` |
+| Z1 | B ✔ | **OPRAVENO** — **SOS**: zvonek počítá nahlášené + převzaté, menu navíc i řešené | `C/Topbar.jsx:78` × `C/Sidebar.jsx:85` |
+| Z2 | B ✔ | **OPRAVENO** — **Zprávy**: zvonek všechny nepřečtené, menu jen od zákazníků | `C/Topbar.jsx:77` × `C/Sidebar.jsx:84` |
 | Z3 | B | **Poplach dveří**: zvonek vede na Dashboard, odznak je u Poboček; seznam poboček čte nejvýš 100 poplachů | `C/Topbar.jsx:99`, `hooks/useKioskAlerts.js:17` |
 
 ## 6. Repo a dokumentace × živá databáze
@@ -77,6 +77,8 @@ dotazem, s vlastním filtrem). Oprava je proto vždy stejného druhu: jedno mís
 | D1 | A ✔ | Migrace upravené **po** nasazení se už nikdy neprovedou (nasazení eviduje jen název souboru). Potvrzeno u servisu: `20261008c` (sloupec `auto_inactive` naostro není, funkce `service_plan_apply_presets` a `update_moto_after_service` jsou starší) a `20261009` (`service_plan_accept_state` — viz S3, S4). STATE_3 popisuje stav z repa, ne živý |
 | D2 | B | Dalších 6 funkcí (místa a trasy: `rate_poi`, `submit_poi_review`, `poi_rating_summary`, `admin_poi_duplicate_groups`, dvě funkce doplňování překladů) se liší a pozdější migrace to nevysvětluje — prověřit ručně |
 | D3 | C | 113 funkcí existuje jen v živé databázi (vznikly mimo migrace) — z repa samotného databázi postavit nejde; drží je snímek `supabase-live-snapshot` |
+| D4 | B ✔ | **8 serverových funkcí existuje jen naostro, v repu nejsou**: `bright-endpoint`, `cms-sync`, `cron-daily`, `cron-monthly`, `export-data`, `inventory-check`, `prediction-engine`, `upload-handler`. „Není v repu“ tedy neznamená „neexistuje“ — před mazáním čehokoli vždy porovnat se snímkem živého stavu |
+| D5 | B ✔ | Velín volá tři funkce, které neexistují ani naostro: `send-notification` (upozornění na chybějící doklady při otevření Rezervací), `send-bulk-email` (hromadný e-mail zákazníkům), `datová-schránka` (správně `datova-schranka`); a tabulku `invoice_items`, která neexistuje (mazání dokladu ji tiše přeskočí) |
 
 Strojové porovnání: z 700 funkcí definovaných v migracích je 671 naostro shodných; 15 dalších rozdílů
 vysvětlují pozdější úpravy (neprověřeno po řádcích).

@@ -40,7 +40,7 @@ AI traffic · AI konverzace · Statistiky.
 9. **„Najeto za půjčení“** = rozdíl dvou po sobě jdoucích předávacích čtení téže motorky → zákazníkovi se
    přičtou i km mezi výpůjčkami (přesun, servis); poslední výpůjčka km nemá. Číslo je měřené, ale
    přisouzené jinému. Správně: km při vrácení − km při převzetí téže rezervace.
-10. **Hranice měsíců posunuté o den** ✔ (prohlížeč v pražském čase): Statistiky „Tržby vs. náklady“
+10. **Hranice měsíců posunuté o den** ✔ — **OPRAVENO 2026-12-29** (`OPRAVENO.md`) (prohlížeč v pražském čase): Statistiky „Tržby vs. náklady“
     berou prosinec jako 30. 11.–30. 12. (`statistics/RevenueChart.jsx:21–22`); ve Financích → Přehled má
     graf **výdaje vždy 0**, protože okno měsíce vyjde prázdné (`pages/Finance.jsx:219, 238–240`).
 11. **Statistiky „Tržby vs. náklady“** čtou účetní záznamy, o kterých Dashboard i Finance samy píší, že
@@ -49,10 +49,11 @@ AI traffic · AI konverzace · Statistiky.
     jen část; přepínač období na čísla nemá vliv (`FinancePrehledTab.jsx:29`).
 
 ### Mrtvé nebo prázdné
-13. **Zákazníci → karta „Mobilní aplikace“** ✔ volá funkci `get_app_installation_stats`, která v živé
-    databázi neexistuje (existuje `get_app_install_stats`) → karta se tiše neukáže.
-14. **Zákazníci**: filtr `invoices.type = 'issued'` ✔ — „issued“ je stav, ne typ → vždy prázdné
-    (`AnalyzaZakazniku.jsx:51`). „Zákazníků celkem“ počítá i testovací profily; „noví / vracející se“
+13. **Zákazníci → karta „Mobilní aplikace“** ✔ volala funkci `get_app_installation_stats`, která je z
+    databáze odstraněná od 2026-06-24 (nahradila ji `get_app_install_stats` v záložce Aplikace) → karta se
+    půl roku neukázala. **Odstraněno 2026-12-29.**
+14. **Zákazníci**: načítaly se doklady typu „issued“ (starý typ), ale výsledek se nikde nepoužil ✔ —
+    zbytečný dotaz, **odstraněno 2026-12-29**. „Zákazníků celkem“ počítá i testovací profily; „noví / vracející se“
     počítá rezervace, ne lidi; rezervace bez zdroje = „app“.
 15. **Návštěvnost**: co není web, je „app“; konverze dělí rezervace všech domén návštěvníky jedné domény.
 16. **AI konverzace**: čísla nahoře z nejvýš 500 načtených řádků.
