@@ -96,7 +96,7 @@ Servis se přizpůsobuje výpůjčkám, ne naopak:
 | ruční přesun do servisu, urgentní servis | blokuje hned |
 | motorka v dílně déle, než se čekalo, nebo bez zadaného návratu | blokuje dnešek a zítřek, dokud ji dílna nevrátí (dosud ji web a appka znovu nabízely) |
 
-Velín je hotový a pozná, jestli databáze potvrzování umí — do nasazení SQL se chová jako dřív. **SQL čeká na „ano“**
-(sloupec `maintenance_log.term_confirmed_at`, RPC `service_confirm_term`, jedna podmínka navíc ve funkcích, které
-kontrolují servis). Hromadná blokace ve Flotile od pozdějšího dne se dřív jen tvářila jako uložená — teď to řekne
+Majitel schválil 2026-12-29 („Všechno nasaď“) → SQL `20270105a`. Dětské motorky (Yamaha PW 50, KTM SX 50, SX 50 Replica) mají
+servis po 100 motohodinách → SQL `20270105b`; KTM SX 50 měla omylem jednotku km.
+Hromadná blokace ve Flotile od pozdějšího dne se dřív jen tvářila jako uložená — teď to řekne
 a pošle obsluhu do kalendáře motorky.

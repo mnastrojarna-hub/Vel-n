@@ -338,6 +338,7 @@ Index `idx_fio_transactions_other (other_category, tx_date DESC) WHERE other_cat
 - **is_test** (boolean DEFAULT false) — testovací incident z AI tréninku
 
 ### maintenance_log (nové sloupce)
+- **term_confirmed_at** (timestamptz), **term_confirmed_by** (uuid) — **NEW 2026-12-29** `20270105a_servis_potvrzeni_terminu.sql`: potvrzený termín plánovaného servisu; zapisuje RPC `service_confirm_term`. Změna `service_date` / `scheduled_date` u `pending` potvrzení zruší. Při nasazení zůstaly potvrzené budoucí termíny zadané dřív, kromě inspekcí a termínů kolidujících s rezervací (ty jsou jen plán)
 - **technician_report** (TEXT, **NEW 2026-10-08** `20261008_service_book_schema.sql`) — zpráva technika: co udělal / zjistil / vyměnil (vedle `description` = zadání / popis závady)
 - **technician_admin_id** (UUID FK→admin_users ON DELETE SET NULL, NEW 2026-10-08) — technik = účet Velína; doplní trigger z `auth.uid()` při dokončení, lze zvolit ručně (Velín účet / zaměstnanec / externí jméno)
 - **completed_by**, **updated_by** (UUID), **updated_at** (timestamptz NOT NULL DEFAULT now()) — NEW 2026-10-08, plní `trg_maintenance_log_autofill`
