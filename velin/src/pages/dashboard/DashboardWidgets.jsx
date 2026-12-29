@@ -4,6 +4,9 @@ import MiniChart from '../../components/ui/MiniChart'
 import { getDisplayStatus, STATUS_MAP } from '../../components/ui/StatusBadge'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
 import { describeHistoryEntry } from '../booking/bookingConstants'
+import { SEVERITY_MAP } from '../SOSConstants'
+import { czk, dateText as fmtD, num } from '../../lib/format'
+import { REVENUE_HINT } from '../../lib/metrics'
 
 const INVOICE_TYPE_LABELS = {
   advance: 'ZF', proforma: 'ZF', payment_receipt: 'DP', final: 'KF',
@@ -11,17 +14,18 @@ const INVOICE_TYPE_LABELS = {
 }
 const SHOP_STATUS_LABELS = {
   new: 'Nová', confirmed: 'Potvrzena', processing: 'Zpracovává se', shipped: 'Odeslána',
-  delivered: 'Doručena', cancelled: 'Zrušena', returned: 'Vrácena', refunded: 'Refundována',
+  delivered: 'Doručena', cancelled: 'Zrušena', returned: 'Vrácena', refunded: 'Peníze vráceny',
 }
 const SERVICE_STATUS = {
   pending: { label: 'Naplánován', color: '#92400e', bg: '#fef3c7' },
   in_service: { label: 'Probíhá', color: '#1d4ed8', bg: '#dbeafe' },
   completed: { label: 'Dokončen', color: '#1a8a18', bg: '#dcfce7' },
 }
-const EMAIL_STATUS_COLORS = { sent: '#1a8a18', queued: '#b45309', failed: '#dc2626', bounced: '#dc2626' }
-
-export const fmtKc = (v) => `${Math.round(Number(v) || 0).toLocaleString('cs-CZ')} Kč`
-const fmtD = (d) => d ? new Date(d).toLocaleDateString('cs-CZ') : '—'
+const EMAIL_STATUS = {
+  sent: { label: 'Odesláno', color: '#1a8a18' }, queued: { label: 'Ve frontě', color: '#b45309' },
+  failed: { label: 'Chyba', color: '#dc2626' }, bounced: { label: 'Nedoručeno', color: '#dc2626' },
+}
+const fmtKc = v => czk(v, { round: true })
 const fmtDT = (d) => d ? new Date(d).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
 
 export function WidgetCard({ icon, title, onOpen, children }) {
@@ -65,33 +69,37 @@ export function Empty({ children }) {
   return <div className="text-sm font-medium py-3 text-center" style={{ color: '#1a2e22' }}>{children}</div>
 }
 
+// Část, která se nenačetla (null), se nesmí tvářit jako prázdná.
+const NotLoaded = () => <div className="text-sm font-bold py-3 text-center" style={{ color: '#991b1b' }}>Nepodařilo se načíst</div>
+const List = ({ rows, empty, render }) => (!rows ? <NotLoaded /> : rows.length === 0 ? <Empty>{empty}</Empty> : rows.map(render))
+
 export function BookingRowsCard({ icon, title, bookings, nav, dateField }) {
   return (
     <WidgetCard icon={icon} title={title} onOpen={() => nav('/rezervace')}>
-      {bookings.length === 0 ? <Empty>Žádné rezervace</Empty> : bookings.map(b => (
+      <List rows={bookings} empty="Žádné rezervace" render={b => (
         <Row key={b.id} onClick={() => nav(`/rezervace/${b.id}`)}
           title={<>{b.customer_name || 'Zákazník'}{b.created_via_ai ? ' 🤖' : ''}{b.extends_booking_id ? <span className="ml-1 text-[9px] max-lg:text-[11px] font-extrabold px-1 py-0.5 rounded-btn align-middle" title={`Navazuje na rezervaci #${b.extends_booking_id.slice(-8).toUpperCase()} — prodloužení, ne nová rezervace`} style={{ background: '#e0e7ff', color: '#4338ca' }}>PRODLOUŽENÍ</span> : null}</>}
           sub={`${b.motorcycle_name || 'Motorka'} · ${fmtD(b.start_date)} – ${fmtD(b.end_date)}${dateField === 'created_at' ? ` · vytvořeno ${fmtDT(b.created_at)}` : ''}`}
           right={b.total_price ? fmtKc(b.total_price) : null}
           badge={STATUS_MAP[getDisplayStatus(b)] && <Badge {...STATUS_MAP[getDisplayStatus(b)]} />}
         />
-      ))}
+      )} />
     </WidgetCard>
   )
 }
 
 export function RevenueChartCard({ data, nav }) {
-  const fmtAxis = (v) => v >= 1_000_000 ? `${(v / 1_000_000).toLocaleString('cs-CZ')}M` : v >= 1000 ? `${Math.round(v / 1000)}k` : v
+  const fmtAxis = (v) => v >= 1_000_000 ? `${num(v / 1_000_000)} mil.` : v >= 1000 ? `${num(v / 1000, 0)} tis.` : v
   return (
     <WidgetCard icon="📈" title="Tržby dle měsíců (z přijatých plateb)" onOpen={() => nav('/finance')}>
-      {data.some(d => d.value > 0) ? (
+      {!data ? <NotLoaded /> : data.some(d => d.value > 0) ? (
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e0ede7" vertical={false} />
             <XAxis dataKey="label" tick={{ fontSize: 10, fontWeight: 700, fill: '#1a2e22' }} axisLine={false} tickLine={false} interval={0} />
-            <YAxis tickFormatter={fmtAxis} tick={{ fontSize: 10, fontWeight: 700, fill: '#1a2e22' }} axisLine={false} tickLine={false} width={44} />
+            <YAxis tickFormatter={fmtAxis} tick={{ fontSize: 10, fontWeight: 700, fill: '#1a2e22' }} axisLine={false} tickLine={false} width={52} />
             <Tooltip cursor={{ fill: '#f1faf7' }}
-              formatter={(v) => [`${Number(v).toLocaleString('cs-CZ')} Kč`, 'Tržby']}
+              formatter={(v) => [czk(v), 'Tržby']}
               labelFormatter={(l, p) => p?.[0]?.payload?.full || l}
               contentStyle={{ borderRadius: 12, border: '1px solid #d4e8e0', fontSize: 12, fontWeight: 700 }} />
             <Bar dataKey="value" fill="#3dba3a" radius={[6, 6, 0, 0]} maxBarSize={30} />
@@ -105,7 +113,7 @@ export function RevenueChartCard({ data, nav }) {
 export function ModificationsCard({ mods, nav }) {
   return (
     <WidgetCard icon="✏️" title="Poslední úpravy rezervací" onOpen={() => nav('/rezervace')}>
-      {mods.length === 0 ? <Empty>Žádné úpravy rezervací</Empty> : mods.map(m => {
+      <List rows={mods} empty="Žádné úpravy rezervací" render={m => {
         const e = m.lastMod
         // describeHistoryEntry popíše i změnu času, výbavy, motorky a místa
         const de = describeHistoryEntry(e)
@@ -120,7 +128,7 @@ export function ModificationsCard({ mods, nav }) {
             badge={<Badge label={de.sourceLabel} color="#7c3aed" bg="#ede9fe" />}
           />
         )
-      })}
+      }} />
     </WidgetCard>
   )
 }
@@ -128,14 +136,14 @@ export function ModificationsCard({ mods, nav }) {
 export function PaymentsCard({ payments, nav }) {
   return (
     <WidgetCard icon="💳" title="Poslední přijaté platby" onOpen={() => nav('/finance')}>
-      {payments.length === 0 ? <Empty>Žádné přijaté platby</Empty> : payments.map(p => (
+      <List rows={payments} empty="Žádné přijaté platby" render={p => (
         <Row key={p.id} onClick={() => nav(p.booking_id ? `/rezervace/${p.booking_id}` : '/e-shop')}
           title={p.customer_name || (p.order_id ? 'E-shop objednávka' : 'Zákazník')}
           sub={`${p.number || '—'} · ${fmtD(p.issue_date || p.created_at)}`}
           right={fmtKc(p.total)}
           badge={<Badge label={p.order_id ? 'E-shop' : 'Rezervace'} color={p.order_id ? '#7c3aed' : '#0891b2'} bg={p.order_id ? '#ede9fe' : '#cffafe'} />}
         />
-      ))}
+      )} />
     </WidgetCard>
   )
 }
@@ -143,7 +151,7 @@ export function PaymentsCard({ payments, nav }) {
 export function ShopOrdersCard({ orders, nav }) {
   return (
     <WidgetCard icon="🛒" title="E-shop — poslední nákupy" onOpen={() => nav('/e-shop')}>
-      {orders.length === 0 ? <Empty>Žádné objednávky</Empty> : orders.map(o => (
+      <List rows={orders} empty="Žádné objednávky" render={o => (
         <Row key={o.id} onClick={() => nav('/e-shop')}
           title={o.customer_name || 'Zákazník'}
           sub={`${o.order_number || '—'} · ${fmtDT(o.created_at)}`}
@@ -151,15 +159,15 @@ export function ShopOrdersCard({ orders, nav }) {
           badge={<Badge label={`${SHOP_STATUS_LABELS[o.status] || o.status}${o.payment_status === 'paid' ? ' · zaplaceno' : ''}`}
             color={o.payment_status === 'paid' ? '#1a8a18' : '#92400e'} bg={o.payment_status === 'paid' ? '#dcfce7' : '#fef3c7'} />}
         />
-      ))}
+      )} />
     </WidgetCard>
   )
 }
 
 export function ServiceCard({ logs, inServiceCount, nav }) {
   return (
-    <WidgetCard icon="🔧" title={`Servis — stav a průběh (${inServiceCount} motorek v servisu)`} onOpen={() => nav('/servis')}>
-      {logs.length === 0 ? <Empty>Žádný otevřený servis</Empty> : logs.map(l => {
+    <WidgetCard icon="🔧" title={`Servis — stav a průběh (${inServiceCount ?? '—'} motorek v servisu)`} onOpen={() => nav('/servis')}>
+      <List rows={logs} empty="Žádný otevřený servis" render={l => {
         const st = SERVICE_STATUS[l.status] || { label: l.status || '—', color: '#6b7280', bg: '#f3f4f6' }
         return (
           <Row key={l.id} onClick={() => nav('/servis')}
@@ -168,7 +176,7 @@ export function ServiceCard({ logs, inServiceCount, nav }) {
             badge={<Badge label={st.label} color={st.color} bg={st.bg} />}
           />
         )
-      })}
+      }} />
     </WidgetCard>
   )
 }
@@ -176,7 +184,7 @@ export function ServiceCard({ logs, inServiceCount, nav }) {
 export function StkCard({ stkExpiring, nav }) {
   return (
     <WidgetCard icon="🏛️" title="Blížící se STK" onOpen={() => nav('/servis?tab=stk')}>
-      {stkExpiring.length > 0 ? stkExpiring.slice(0, 4).map(m => {
+      {!stkExpiring ? <NotLoaded /> : stkExpiring.length > 0 ? stkExpiring.slice(0, 4).map(m => {
         const days = Math.ceil((new Date(m.stk_valid_until) - new Date()) / 86400000)
         return (
           <div key={m.id} onClick={() => nav(`/flotila/${m.id}`)} className="flex items-center text-sm mb-1 cursor-pointer hover:brightness-95 max-lg:min-h-[40px]"
@@ -188,7 +196,7 @@ export function StkCard({ stkExpiring, nav }) {
             </span>
           </div>
         )
-      }) : <div className="text-sm font-medium" style={{ color: '#1a8a18' }}>✅ Žádné STK nevyprší v nejbližších 30 dnech</div>}
+      }) : <div className="text-sm font-medium" style={{ color: '#1a8a18' }}>✅ V nejbližších 30 dnech žádná STK nevyprší</div>}
     </WidgetCard>
   )
 }
@@ -196,13 +204,31 @@ export function StkCard({ stkExpiring, nav }) {
 export function EmailsCard({ emails, nav }) {
   return (
     <WidgetCard icon="📧" title="Odeslané e-maily" onOpen={() => nav('/dokumenty')}>
-      {emails.length === 0 ? <Empty>Žádné odeslané e-maily</Empty> : emails.map(e => (
+      <List rows={emails} empty="Žádné odeslané e-maily" render={e => (
         <Row key={e.id} onClick={() => nav('/dokumenty')}
           title={e.subject || e.template_slug || '—'}
           sub={`${e.recipient_email || '—'} · ${fmtDT(e.created_at)}`}
-          badge={<span className="text-sm font-extrabold" style={{ color: EMAIL_STATUS_COLORS[e.status] || '#6b7280' }}>{e.status}</span>}
+          badge={<span className="text-sm font-extrabold" style={{ color: EMAIL_STATUS[e.status]?.color || '#6b7280' }}>{EMAIL_STATUS[e.status]?.label || e.status}</span>}
         />
-      ))}
+      )} />
+    </WidgetCard>
+  )
+}
+
+export function FinanceCard({ finance, nav }) {
+  const ok = v => v == null || v >= 0
+  const cells = [['Příjmy', finance.revenue, '#1a8a18', '#dcfce7'], ['Výdaje', finance.expense, '#dc2626', '#fee2e2'],
+    ['Zisk', finance.profit, ok(finance.profit) ? '#1a8a18' : '#dc2626', ok(finance.profit) ? '#f0fdf4' : '#fef2f2'], ['Neuhrazené zálohy', finance.unpaid, '#b45309', '#fef3c7']]
+  return (
+    <WidgetCard icon="💰" title="Finance — měsíční přehled" onOpen={() => nav('/finance')}>
+      <div className="grid grid-cols-2 gap-3" title={REVENUE_HINT}>
+        {cells.map(([label, v, color, bg]) => (
+          <div key={label} className="rounded-lg" style={{ padding: '10px 14px', background: bg }}>
+            <div className="text-sm font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>{label}</div>
+            <div className="text-lg font-extrabold" style={{ color }}>{czk(v)}</div>
+          </div>
+        ))}
+      </div>
     </WidgetCard>
   )
 }
@@ -210,22 +236,22 @@ export function EmailsCard({ emails, nav }) {
 export function DocsCard({ docs, nav }) {
   return (
     <WidgetCard icon="📄" title="Vystavené dokumenty" onOpen={() => nav('/dokumenty')}>
-      {docs.length === 0 ? <Empty>Žádné dokumenty</Empty> : docs.map(d => (
+      <List rows={docs} empty="Žádné dokumenty" render={d => (
         <Row key={d.id} onClick={() => nav(d.booking_id ? `/rezervace/${d.booking_id}` : '/dokumenty')}
           title={`${d.number || '—'} · ${d.customer_name || 'Zákazník'}`}
           sub={fmtD(d.issue_date || d.created_at)}
           right={fmtKc(d.total)}
           badge={<Badge label={INVOICE_TYPE_LABELS[d.type] || d.type} color="#0891b2" bg="#cffafe" />}
         />
-      ))}
+      )} />
     </WidgetCard>
   )
 }
 
 export function VisitorsCard({ visitors, nav }) {
   return (
-    <WidgetCard icon="🌍" title="Návštěvnost webu (7 dní)" onOpen={() => nav('/analyza')}>
-      {!visitors ? <Empty>Návštěvnost zatím není aktivní</Empty> : (
+    <WidgetCard icon="🌍" title="Návštěvnost webu (7 dní)" onOpen={() => nav('/marketing?tab=vysledky&pohled=navstevnost')}>
+      {!visitors ? <NotLoaded /> : (
         <>
           <div className="flex gap-5 mb-2 max-lg:flex-wrap max-lg:gap-y-1">
             <div><span className="text-xl font-black" style={{ color: '#1a8a18' }}>{visitors.visitors.toLocaleString('cs-CZ')}</span>
@@ -242,8 +268,8 @@ export function VisitorsCard({ visitors, nav }) {
 
 export function AiConvCard({ ai, nav }) {
   return (
-    <WidgetCard icon="🤖" title="AI konverzace na webu (7 dní)" onOpen={() => nav('/analyza')}>
-      {!ai ? <Empty>Žádná data</Empty> : (
+    <WidgetCard icon="🤖" title="AI konverzace na webu (7 dní)" onOpen={() => nav('/analyza?tab=appka&pohled=konverzace')}>
+      {!ai ? <NotLoaded /> : (
         <div className="flex gap-5 max-lg:flex-wrap max-lg:gap-y-1">
           <div><span className="text-xl font-black" style={{ color: '#7c3aed' }}>{ai.total}</span>
             <span className="text-sm font-medium ml-1.5" style={{ color: '#1a2e22' }}>konverzací</span></div>
@@ -258,13 +284,13 @@ export function AiConvCard({ ai, nav }) {
 export function MessagesCard({ messages, unread, nav }) {
   return (
     <WidgetCard icon="💬" title={`Aktuální zprávy${unread > 0 ? ` (${unread} nepřečtených)` : ''}`} onOpen={() => nav('/zpravy')}>
-      {messages.length === 0 ? <Empty>Žádné zprávy od zákazníků</Empty> : messages.map(m => (
+      <List rows={messages} empty="Žádné zprávy od zákazníků" render={m => (
         <Row key={m.id} onClick={() => nav('/zpravy')}
           title={(m.content || '').slice(0, 70) || '—'}
           sub={fmtDT(m.created_at)}
           badge={!m.read_at && <Badge label="Nové" color="#7c3aed" bg="#ede9fe" />}
         />
-      ))}
+      )} />
     </WidgetCard>
   )
 }
@@ -272,7 +298,7 @@ export function MessagesCard({ messages, unread, nav }) {
 export function SosCard({ sosList, sosCritical, nav }) {
   return (
     <WidgetCard icon="🚨" title="SOS incidenty" onOpen={() => nav('/sos')}>
-      {sosList.length === 0 ? (
+      {!sosList ? <NotLoaded /> : sosList.length === 0 ? (
         <div className="text-sm font-medium" style={{ color: '#1a8a18' }}>Žádné aktivní incidenty</div>
       ) : (
         <>
@@ -285,7 +311,7 @@ export function SosCard({ sosList, sosCritical, nav }) {
             <Row key={s.id} onClick={() => nav('/sos')}
               title={s.title || s.type || 'Incident'}
               sub={fmtDT(s.created_at)}
-              badge={<Badge label={s.severity || '—'} color={['critical', 'high'].includes(s.severity) ? '#dc2626' : '#b45309'}
+              badge={<Badge label={SEVERITY_MAP[s.severity]?.label || s.severity || '—'} color={['critical', 'high'].includes(s.severity) ? '#dc2626' : '#b45309'}
                 bg={['critical', 'high'].includes(s.severity) ? '#fee2e2' : '#fef3c7'} />}
             />
           ))}

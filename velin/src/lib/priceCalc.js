@@ -98,11 +98,12 @@ export function calcMotoPrice(moto, use, rentals, manual, p) {
   const daysSource = daysManual != null ? 'rucne' : daysReal == null ? 'odhad' : use.available < p.minObsDays ? 'malo' : 'data'
   const rentedDays = Math.min(daysManual ?? daysReal ?? p.fallbackRentedDays, 365)
 
-  // km na půjčený den: rezervace s oběma stavy tachometru, jinak celý nájezd od koupě ÷ všechny půjčené dny
+  // km na půjčený den: rezervace s oběma stavy tachometru; bez nich celý nájezd od koupě ÷ půjčené dny, ale jen když je
+  // půjčených dní dost (jinak by přesuny a servis udělaly tisíce km na den)
   const known = (rentals || []).filter(r => r.km != null)
   let kmSum = known.reduce((s, r) => s + r.km, 0), kmDays = known.reduce((s, r) => s + r.days, 0), kmFrom = 'pujceni'
   const driven = (Number(moto.mileage) || 0) - (Number(moto.purchase_mileage) || 0)
-  if (!kmDays && driven > 0 && use?.allRented > 0) { kmSum = driven; kmDays = use.allRented; kmFrom = 'tachometr' }
+  if (!kmDays && driven > 0 && use?.allRented >= Math.max(1, p.minObsDays)) { kmSum = driven; kmDays = use.allRented; kmFrom = 'tachometr' }
   const kmReal = kmDays > 0 ? kmSum / kmDays : null
   const kmManual = manualNum(manual?.km)
   const kmSource = kmManual != null ? 'rucne' : kmReal == null ? 'odhad' : kmDays < p.minObsDays ? 'malo' : 'data'
