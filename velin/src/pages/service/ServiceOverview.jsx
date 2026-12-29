@@ -5,6 +5,10 @@ import Card from '../../components/ui/Card'
 import SearchInput from '../../components/ui/SearchInput'
 import ServiceBundleBox from '../../components/fleet/ServiceBundleBox'
 import { useAdminIdentity } from '../../hooks/useAdminIdentity'
+import { LoadError, Loading } from '../../components/ui/States'
+import { ask, tell } from '../../lib/ask'
+import { plural } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
 import { fetchServiceDue, groupDueByMoto, DUE_STATE, dueText, intervalText, fmtDate, fmtKm, acceptServiceState, todayIso } from '../../lib/serviceBook'
 import { technicianLocked } from './ServiceFormFields'
 
@@ -35,8 +39,9 @@ export default function ServiceOverview({ onRefresh, onStk }) {
         fetchServiceDue(null),
         supabase.from('motorcycles').select('id, license_required').neq('status', 'retired').lte('stk_valid_until', in30),
       ])
+      if (s.error) throw s.error
       setDue(d); setStk((s.data || []).filter(m => m.license_required !== 'N').length)
-    } catch (e) { setError(e.message) }
+    } catch (e) { setError(e) }
     setLoading(false)
   }
   const reload = () => { load(); onRefresh?.() }
@@ -52,25 +57,25 @@ export default function ServiceOverview({ onRefresh, onStk }) {
   async function acceptFleet() {
     const n = due.filter(r => !r.open_log_id && r.state !== 'ok' && !(r.state === 'due_soon' && r.baseline_source === 'log')).length
     if (!n) { setMsg('Žádný úkon není po termínu, do 1 000 km ani bez km — není co převzít.'); return }
-    if (!window.confirm(`Převzít stav z jiné evidence pro CELOU flotilu: ${n} úkonů (po termínu / do 1 000 km / chybí km) dostane „naposledy provedeno“ = dnes při aktuálním stavu tachometru každé motorky. Úkony v pořádku a úkony blížící se podle skutečného servisního záznamu se nemění. Pokračovat?`)) return
+    if (!(await ask(`Převzít stav z jiné evidence pro CELOU flotilu: ${n} úkonů (po termínu / do 1 000 km / chybí km) dostane „naposledy provedeno“ = dnes při aktuálním stavu tachometru každé motorky. Úkony v pořádku a úkony blížící se podle skutečného servisního záznamu se nemění. Pokračovat?`, { title: 'Vše v pořádku k dnešku' }))) return
     setBusy(true); setMsg(null)
     try { const r = await acceptServiceState(null, `stav převzat z evidence ${fmtDate(todayIso())}`); setMsg(`Převzato: ${r?.updated || 0} úkonů u ${r?.motos || 0} motorek se počítá od dnešního stavu tachometru.`); reload() }
-    catch (e) { setError(`Nepodařilo se: ${e.message}`) }
+    catch (e) { await tell('Stav se nepodařilo převzít: ' + staffErr(e), { danger: true }) }
     setBusy(false)
   }
 
-  if (loading) return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading />
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 flex-wrap">
         <SearchInput value={q} onChange={setQ} placeholder="Hledat motorku / SPZ / úkon…" />
         <span className="text-xs flex-1 max-md:basis-full" style={{ color: '#6b7280' }}>Jen to, co je po termínu nebo zbývá nejvýš 1 000 km. Počítá se od km posledního servisu, u nového stroje od nákupu.</span>
-        {isSuper && <button onClick={acceptFleet} disabled={busy} className="rounded-btn text-xs font-extrabold uppercase tracking-wide cursor-pointer px-3.5 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): úkony po termínu, do 1 000 km a bez km začnou v celé flotile počítat od dnešního stavu tachometru (jen superadmin)">Vše v pořádku k dnešku</button>}
+        {isSuper && <button onClick={acceptFleet} disabled={busy || !!error} className="rounded-btn text-xs font-extrabold uppercase tracking-wide cursor-pointer px-3.5 py-1.5 max-lg:py-2.5" style={{ background: '#e8fde8', color: '#1a8a18', border: 'none' }} title="Stav hlídaný jinde (papír): úkony po termínu, do 1 000 km a bez km začnou v celé flotile počítat od dnešního stavu tachometru (jen superadmin)">Vše v pořádku k dnešku</button>}
       </div>
       {msg && <div className="text-sm p-2 rounded" style={{ background: '#dcfce7', color: '#1a8a18' }}>{msg}</div>}
-      {error && <div className="text-sm p-2 rounded" style={{ background: '#fee2e2', color: '#dc2626' }}>{error}</div>}
-      {stk > 0 && <button onClick={onStk} className="w-full text-left text-sm font-bold p-2.5 rounded cursor-pointer" style={{ background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>STK: {stk} {stk === 1 ? 'motorka má' : stk < 5 ? 'motorky mají' : 'motorek má'} propadlou nebo končící STK do 30 dní →</button>}
+      <LoadError error={error} onRetry={load} what="servisní úkony" />
+      {stk > 0 && <button onClick={onStk} className="w-full text-left text-sm font-bold p-2.5 rounded cursor-pointer" style={{ background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>STK: {plural(stk, 'motorka má', 'motorky mají', 'motorek má')} propadlou nebo končící STK do 30 dní →</button>}
 
       {todo.length === 0 && !error && <Card><p className="text-sm font-bold" style={{ color: '#1a8a18' }}>{q ? 'Nic neodpovídá hledání.' : 'Vše v pořádku — do 1 000 km není potřeba žádný servis.'}</p></Card>}
       {todo.map(g => {

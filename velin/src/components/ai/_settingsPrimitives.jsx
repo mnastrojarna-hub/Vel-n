@@ -9,6 +9,8 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
+import { ask } from '../../lib/ask'
+import { staffErr } from '../../lib/staffError'
 import Button from '../ui/Button'
 import { useIsMobile, useMediaQuery } from '../../hooks/useIsMobile'
 
@@ -36,6 +38,8 @@ export function useAgentConfig(settingsKey, defaultConfig) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState(null)
+  const [loadErr, setLoadErr] = useState(null)   // nenačtené nastavení se nesmí přepsat výchozím
+  const [again, setAgain] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -48,19 +52,22 @@ export function useAgentConfig(settingsKey, defaultConfig) {
           .maybeSingle()
         if (err && err.code !== 'PGRST116') {
           console.error(`[${settingsKey}] load error:`, err)
+          if (!cancelled) setLoadErr(err)
+          return
         }
+        if (!cancelled) setLoadErr(null)
         if (!cancelled && data?.value) {
           setConfig({ ...defaultConfig, ...data.value })
         }
       } catch (e) {
-        if (!cancelled) console.error(`[${settingsKey}] load error:`, e)
+        if (!cancelled) { console.error(`[${settingsKey}] load error:`, e); setLoadErr(e) }
       } finally {
         if (!cancelled) setLoading(false)
       }
     }
     load()
     return () => { cancelled = true }
-  }, [settingsKey])
+  }, [settingsKey, again])
 
   const saveConfig = useCallback(async (next) => {
     const cfg = next || config
@@ -74,7 +81,7 @@ export function useAgentConfig(settingsKey, defaultConfig) {
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     } catch (e) {
-      setError(e.message)
+      setError(staffErr(e))
     } finally {
       setSaving(false)
     }
@@ -84,12 +91,13 @@ export function useAgentConfig(settingsKey, defaultConfig) {
     setConfig(prev => ({ ...prev, [field]: value }))
   }, [])
 
-  const resetToDefault = useCallback(() => {
+  const resetToDefault = useCallback(async () => {
+    if (!(await ask('Vrátit výchozí nastavení agenta? Vaše úpravy se hned přepíší a agent začne odpovídat podle výchozího zadání.', { danger: true, title: 'Výchozí nastavení', confirmLabel: 'Vrátit výchozí' }))) return
     setConfig(defaultConfig)
     saveConfig(defaultConfig)
   }, [defaultConfig, saveConfig])
 
-  return { config, setConfig, loading, saving, saved, error, saveConfig, updateField, resetToDefault }
+  return { config, setConfig, loading, loadErr, reload: () => { setLoading(true); setAgain(x => x + 1) }, saving, saved, error, saveConfig, updateField, resetToDefault }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -109,9 +117,9 @@ export function PanelHeader({ title, subtitle, saved, error, saving, onSave, onR
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         {saved && <span style={{ fontSize: 11, color: '#22c55e', fontWeight: 700 }}>Uloženo</span>}
         {error && <span style={{ fontSize: 11, color: '#dc2626' }}>{error}</span>}
-        {onReset && <Button small outline onClick={onReset} style={btnStyle}>Reset</Button>}
+        {onReset && <Button small outline onClick={onReset} style={btnStyle}>Výchozí nastavení</Button>}
         <Button small green onClick={onSave} disabled={saving} style={btnStyle}>
-          {saving ? 'Ukládám...' : 'Uložit'}
+          {saving ? 'Ukládám…' : 'Uložit'}
         </Button>
       </div>
     </div>
@@ -309,7 +317,7 @@ export function RulesGrid({ config, onChange, buildPreview }) {
 
       <div style={{ padding: '12px 16px', borderRadius: 10, border: '1px solid #d4e8e0', background: '#fff' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#0f1a14' }}>Náhled promptu</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#0f1a14' }}>Náhled zadání</span>
           <button onClick={() => setPreviewOpen(!previewOpen)} style={{ fontSize: 11, color: '#2563eb', background: 'none', border: 'none', cursor: 'pointer', ...(isMobile ? { fontSize: 13, minHeight: 36, padding: '0 4px 0 12px' } : null) }}>
             {previewOpen ? 'Skrýt' : 'Zobrazit'}
           </button>

@@ -7,6 +7,9 @@ import Button from '../../components/ui/Button'
 import StatusBadge from '../../components/ui/StatusBadge'
 import SearchInput from '../../components/ui/SearchInput'
 import Pagination from '../../components/ui/Pagination'
+import { Loading, LoadError } from '../../components/ui/States'
+import { czk, num, dateText } from '../../lib/format'
+import { likeTerm } from '../messages/messageHelpers'
 import { effectiveCost, LOG_TYPE_LABELS as TYPE_LABELS } from '../../lib/serviceBook'
 import ServiceLogModal from './ServiceLogModal'
 
@@ -40,23 +43,24 @@ export default function ServiceLog() {
     setError(null)
     try {
       debugLog('ServiceLog', 'load', { page, filters })
-      let query = supabase.from('maintenance_log').select('*, motorcycles!moto_id(model, spz)', { count: 'exact' })
+      const term = likeTerm(filters.search)
+      let query = supabase.from('maintenance_log').select(`*, motorcycles!moto_id${term ? '!inner' : ''}(model, spz)`, { count: 'exact' })
       if (filters.types?.length > 0) {
         const typeFilter = filters.types.map(t => `type.eq.${t},service_type.eq.${t}`).join(',')
         query = query.or(typeFilter)
       }
-      if (filters.search) query = query.or(`motorcycles!moto_id.model.ilike.%${filters.search}%,motorcycles!moto_id.spz.ilike.%${filters.search}%`)
+      if (term) query = query.or(`model.ilike.%${term}%,spz.ilike.%${term}%`, { referencedTable: 'motorcycles' })
       query = query.order('created_at', { ascending: false }).range((page - 1) * PER_PAGE, page * PER_PAGE - 1)
       const { data, count, error: err } = await debugAction('maintenance_log.list', 'ServiceLog', () => query)
       if (err) throw err
       setLogs(data || [])
       setTotal(count || 0)
-    } catch (e) { debugError('ServiceLog', 'load', e); setError(e.message) }
+    } catch (e) { debugError('ServiceLog', 'load', e); setError(e) }
     finally { setLoading(false) }
   }
 
   const totalPages = Math.ceil(total / PER_PAGE)
-  const fmt = (n) => n ? `${n.toLocaleString('cs-CZ')} Kč` : '—'
+  const fmt = (n) => n ? czk(n) : '—'
 
   return (
     <div>
@@ -67,7 +71,7 @@ export default function ServiceLog() {
           options={TYPES.map(t => ({ value: t, label: TYPE_LABELS[t] }))} />
         <button onClick={() => { setPage(1); setFilters({ ...defaultFilters }); localStorage.removeItem('velin_servicelog_filters') }}
           className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
-          style={{ padding: '8px 14px', background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}>Reset</button>
+          style={{ padding: '8px 14px', background: '#fee2e2', border: '1px solid #fca5a5', color: '#dc2626' }}>Zrušit filtry</button>
         <div className="ml-auto"><Button green onClick={() => setShowAdd(true)}>+ Naplánovat servis</Button></div>
       </div>
 
@@ -76,15 +80,12 @@ export default function ServiceLog() {
         <strong>DIAGNOSTIKA ServiceLog</strong><br/>
         <div>logs: {logs.length} zobrazeno / {total} celkem (strana {page}/{totalPages || 1})</div>
         <div>filtry: types={filters.types?.length > 0 ? filters.types.join(',') : 'vše'}, search="{filters.search}"</div>
-        {error && <div style={{ color: '#dc2626' }}>ERROR: {error}</div>}
+        {error && <div style={{ color: '#dc2626' }}>ERROR: {error.message}</div>}
       </div>
       )}
 
-      {error && <div className="mb-4 p-3 rounded-card" style={{ background: '#fee2e2', color: '#dc2626', fontSize: 13 }}>{error}</div>}
 
-      {loading ? (
-        <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
-      ) : (
+      {error ? <LoadError error={error} onRetry={load} what="servisní záznamy" /> : loading ? <Loading /> : (
         <>
           <Table stack="tablet">
             <thead>
@@ -103,7 +104,7 @@ export default function ServiceLog() {
                     onEdit={() => setEditing(l)} fmt={fmt} />
                 )
               })}
-              {logs.length === 0 && <tr style={{ borderBottom: '1px solid #d4e8e0' }}><TD label="">Žádné servisní záznamy</TD></tr>}
+              {logs.length === 0 && <tr style={{ borderBottom: '1px solid #d4e8e0' }}><TD label="" colSpan={9}>{filters.search || filters.types?.length ? 'Filtru neodpovídá žádný servisní záznam.' : 'Zatím žádné servisní záznamy.'}</TD></tr>}
             </tbody>
           </Table>
           <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
@@ -123,10 +124,10 @@ function LogRow({ log: l, km, startDate, isExpanded, onToggle, onEdit, fmt }) {
       <tr onClick={onToggle} className={`cursor-pointer hover:bg-[#f1faf7] transition-colors md:max-lg:!grid md:max-lg:grid-cols-2 md:max-lg:gap-x-4${isExpanded ? ' max-lg:!mb-0 max-lg:!rounded-b-none' : ''}`} style={{ borderBottom: isExpanded ? 'none' : '1px solid #d4e8e0' }}>
         <TD bold>{l.motorcycles?.model || '—'}</TD>
         <TD mono>{l.motorcycles?.spz || '—'}</TD>
-        <TD><span>{TYPE_LABELS[l.type] || { regular: 'Pravidelný', extraordinary: 'Mimořádný', repair: 'Oprava' }[l.service_type] || l.type || '—'}</span>{l.is_urgent && <span className="ml-1 text-xs font-bold px-1 py-0.5 rounded" style={{ background: '#dc2626', color: '#fff' }}>URGENT</span>}</TD>
-        <TD>{startDate ? new Date(startDate).toLocaleDateString('cs-CZ') : '—'}</TD>
-        <TD>{l.completed_date ? new Date(l.completed_date).toLocaleDateString('cs-CZ') : '—'}</TD>
-        <TD mono>{km ? km.toLocaleString('cs-CZ') : '—'}</TD>
+        <TD><span>{TYPE_LABELS[l.type] || { regular: 'Pravidelný', extraordinary: 'Mimořádný', repair: 'Oprava' }[l.service_type] || l.type || '—'}</span>{l.is_urgent && <span className="ml-1 text-xs font-bold px-1 py-0.5 rounded" style={{ background: '#dc2626', color: '#fff' }}>URGENTNÍ</span>}</TD>
+        <TD>{dateText(startDate)}</TD>
+        <TD>{dateText(l.completed_date)}</TD>
+        <TD mono>{km ? num(km) : '—'}</TD>
         <TD bold>{fmt(effectiveCost(l))}</TD>
         <TD><StatusBadge status={l.completed_date && l.status !== 'completed' ? 'completed' : (l.status === 'pending' ? 'pending_service' : (l.status || 'pending_service'))} /></TD>
         <TD>{l.performed_by || '—'}</TD>
@@ -155,10 +156,10 @@ function LogRow({ log: l, km, startDate, isExpanded, onToggle, onEdit, fmt }) {
                 <span className="font-extrabold">Zpráva technika: </span>{l.technician_report}
               </div>
             )}
-            {(l.invoiced_amount > 0) && <div className="text-xs mt-1" style={{ color: '#2563eb' }}>Faktury k servisu: {Number(l.invoiced_amount).toLocaleString('cs-CZ')} Kč</div>}
+            {(l.invoiced_amount > 0) && <div className="text-xs mt-1" style={{ color: '#2563eb' }}>Faktury k servisu: {czk(l.invoiced_amount)}</div>}
             {l.scheduled_date && (
               <div className="text-sm mt-1" style={{ color: '#1a2e22' }}>
-                <span className="font-extrabold">Plánované dokončení: </span>{new Date(l.scheduled_date).toLocaleDateString('cs-CZ')}
+                <span className="font-extrabold">Plánované dokončení: </span>{dateText(l.scheduled_date)}
               </div>
             )}
             <button onClick={e => { e.stopPropagation(); onEdit() }}

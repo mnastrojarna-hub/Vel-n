@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { AGENTS, loadAgentConfig, saveAgentConfig } from '../../lib/aiAgents'
 import { getMetrics, getAgentReadiness, calculateAutonomyScore, analyzeFailurePatterns, generatePromptSuggestions } from '../../lib/aiLearning'
 import { loadAutonomyRules, SCHEDULES, RISK_AUTO } from '../../lib/aiAutonomy'
+import { ask, tell } from '../../lib/ask'
 import Button from '../ui/Button'
 import { useIsMobile, useMediaQuery } from '../../hooks/useIsMobile'
 
@@ -26,13 +27,13 @@ export default function AiAutonomyPanel() {
     setAutonomy(calculateAutonomyScore())
   }
 
-  function emergencyStop() {
-    if (!confirm('NOUZOVÉ ZASTAVENÍ — všichni agenti budou vypnuti. Pokračovat?')) return
+  async function emergencyStop() {
+    if (!(await ask('Všichni agenti budou vypnuti. Pokračovat?', { danger: true, title: 'Nouzové zastavení', confirmLabel: 'Zastavit všechny' }))) return
     const next = { ...config }
     for (const a of AGENTS) next[a.id] = { ...next[a.id], enabled: false, autoConfirm: false }
     saveAgentConfig(next)
     setConfig(next)
-    alert('Všichni agenti zastaveni.')
+    await tell('Všichni agenti zastaveni.')
   }
 
   function enableAll() {
@@ -65,10 +66,10 @@ export default function AiAutonomyPanel() {
       }}>
         <div style={isMobile ? { flex: '1 1 220px', minWidth: 0 } : undefined}>
           <div className="text-sm font-extrabold" style={{ color: '#0f1a14' }}>
-            Autonomie: {autonomy.score}% — {autonomy.level}
+            Autonomie: {autonomy.score} % — {autonomy.level}
           </div>
           <div style={{ fontSize: 11, color: '#666' }}>
-            {enabledCount}/{AGENTS.length} agentů | Cíl: 95%+ pro plný autonomní provoz
+            {enabledCount}/{AGENTS.length} agentů · cíl: aspoň 95 % pro plně samostatný provoz
           </div>
         </div>
         <div className="flex gap-2">
@@ -87,7 +88,7 @@ export default function AiAutonomyPanel() {
           <div style={{ height: '100%', width: `${autonomy.score}%`, background: autonomy.score >= 80 ? '#22c55e' : autonomy.score >= 50 ? '#f59e0b' : '#ef4444', borderRadius: 4, transition: 'width 0.5s' }} />
         </div>
         <div className={isPhone ? 'flex flex-wrap justify-between gap-x-2 mt-1' : 'flex justify-between mt-1'} style={{ fontSize: isMobile ? 11 : 10, color: '#999' }}>
-          <span>0% Manuální</span><span>50% Asistovaný</span><span>80% Dohled</span><span>95%+ Autonomní</span>
+          <span>0 % ruční</span><span>50 % s pomocí</span><span>80 % pod dohledem</span><span>95 % samostatný</span>
         </div>
       </div>
 
@@ -121,7 +122,7 @@ export default function AiAutonomyPanel() {
                 <div style={{ height: '100%', width: `${m.confidence}%`, background: readiness.color, borderRadius: 2 }} />
               </div>
               <div className="flex justify-between" style={{ fontSize: isMobile ? 11 : 10, color: '#999' }}>
-                <span>{m.confidence}% conf.</span>
+                <span>jistota {m.confidence} %</span>
                 <span>{m.total} akcí</span>
                 <span>{SCHEDULES[rule.schedule]?.icon || '✋'} {RISK_AUTO[rule.autoConfirmRisk]?.label?.slice(0, 8) || 'Manuál'}</span>
               </div>

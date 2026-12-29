@@ -5,6 +5,8 @@ import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
 import StatusBadge from '../../components/ui/StatusBadge'
 import MotoActionModal from '../../components/fleet/MotoActionModal'
+import { plural } from '../../lib/format'
+import { Loading, Empty, LoadError } from '../../components/ui/States'
 import ScheduleServiceModal from './ScheduleServiceModal'
 import ServiceLogCard from './ServiceLogCard'
 import { Section, MotoCard, UnavailableMotoCard, NoLogCard } from './ActiveServiceCards'
@@ -24,6 +26,8 @@ export default function ActiveServiceTab({ onRefresh }) {
   const [motos, setMotos] = useState([])
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadErr, setLoadErr] = useState(null)
+  const [pickerErr, setPickerErr] = useState(null)
   const [expanded, setExpanded] = useState({})
   const [actionMoto, setActionMoto] = useState(null)
   const [showPicker, setShowPicker] = useState(false)
@@ -51,6 +55,9 @@ export default function ActiveServiceTab({ onRefresh }) {
         // All open maintenance logs
         supabase.from('maintenance_log').select('*, motorcycles!moto_id(id, model, spz, status, branch_id, mileage, tracking_unit, unavailable_reason, unavailable_until, branches(name, type))').is('completed_date', null).order('created_at', { ascending: false }),
       ]))
+      const bad = [motosRes, unavailableRes, logsRes].find(r => r.error)
+      if (bad) throw bad.error
+      setLoadErr(null)
       const maintenanceMotos = motosRes.data || []
       const unavailableMotos = unavailableRes.data || []
       const openLogs = logsRes.data || []
@@ -91,14 +98,14 @@ export default function ActiveServiceTab({ onRefresh }) {
 
       setMotos([...maintenanceMotos, ...unavailableWithLogs, ...activeWithLogs])
       setLogs(openLogs)
-    } catch (e) { debugError('activeService.load', 'ActiveServiceTab', e) }
+    } catch (e) { debugError('activeService.load', 'ActiveServiceTab', e); setLoadErr(e) }
     finally { setLoading(false) }
   }
 
   async function openPicker() {
     setShowPicker(true); setPickerSearch('')
-    const { data } = await supabase.from('motorcycles').select('id, model, spz, status, branch_id, mileage, branches(name, type)').order('model')
-    setAllMotos(data || [])
+    const { data, error } = await supabase.from('motorcycles').select('id, model, spz, status, branch_id, mileage, branches(name, type)').order('model')
+    setPickerErr(error); setAllMotos(data || [])
   }
 
   function selectMoto(m) { setShowPicker(false); setActionMoto(m) }
@@ -106,7 +113,8 @@ export default function ActiveServiceTab({ onRefresh }) {
   const statusLabel = { active: 'Aktivní', maintenance: 'V servisu', unavailable: 'Dočasně vyřazena', retired: 'Trvale vyřazena' }
   const statusColor = { active: '#1a8a18', maintenance: '#b45309', unavailable: '#7c3aed', retired: '#6b7280' }
 
-  if (loading) return <div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" /></div>
+  if (loading) return <Loading />
+  if (loadErr) return <LoadError error={loadErr} onRetry={load} what="motorky v servisu" />
 
   // Group logs by moto
   const logsByMoto = {}
@@ -199,7 +207,7 @@ export default function ActiveServiceTab({ onRefresh }) {
       {/* Top bar */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="text-sm font-bold" style={{ color: '#1a2e22' }}>
-          {totalActive} aktivní{totalActive !== 1 ? 'ch' : ''} servisů
+          {plural(totalActive, 'probíhající servis', 'probíhající servisy', 'probíhajících servisů')}
           {filteredUpcoming.length > 0 && <span style={{ color: '#6b7280' }}> + {filteredUpcoming.length} nadcházející{filteredUpcoming.length !== 1 ? 'ch' : ''}</span>}
         </div>
         <div className="flex gap-2">
@@ -246,7 +254,8 @@ export default function ActiveServiceTab({ onRefresh }) {
                 <span className="text-xs ml-auto" style={{ color: '#6b7280' }}>{m.branches?.name || 'Bez pobočky'}</span>
               </div>
             ))}
-            {filtered.length === 0 && <div className="text-sm py-4 text-center" style={{ color: '#6b7280' }}>Žádné motorky</div>}
+            <LoadError error={pickerErr} onRetry={openPicker} what="motorky" />
+            {filtered.length === 0 && !pickerErr && <Empty compact>Žádné motorky</Empty>}
           </div>
           <div className="flex justify-end mt-2"><Button onClick={() => setShowPicker(false)}>Zavřít</Button></div>
         </Card>

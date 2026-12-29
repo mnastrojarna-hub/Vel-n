@@ -1,14 +1,17 @@
 import { useState, useEffect } from 'react'
 import Card from '../../components/ui/Card'
+import { Link } from 'react-router-dom'
 import Button from '../../components/ui/Button'
-import { Notice, Spinner, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
+import { Loading, LoadError } from '../../components/ui/States'
+import { ask } from '../../lib/ask'
+import { Notice, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
 import { loadSettings, saveSettings } from './subscriptionApi'
 import { probeSubscriptions } from './subscriptionProbe'
-import { errText } from './subscriptionFormat'
+import { errText, loadErrText } from './subscriptionFormat'
 import { purgeWebAndAgentCache } from '../../lib/webCache'
 
 // Nastavení předplatného = app_settings.subscription (veřejně čitelné, NETAJNÉ hodnoty) přes admin_subscription_save_settings
-// (slučuje se). Prodej se zapíná v CMS → Feature flags (subscription_web / _app / _app_ios).
+// (slučuje se). Prodej se zapíná ve Web a přepínače → Přepínače funkcí (subscription_web / _app / _app_ios).
 const NUMS = [
   ['annual_discount_pct', 'Sleva za roční platbu (%)'], ['period_months', 'Délka období (měsíce)'],
   ['pending_days', 'Nezaplacená objednávka propadne po (dny)'], ['withdrawal_days', 'Lhůta pro odstoupení (dny)'],
@@ -36,7 +39,7 @@ export default function SubSettings() {
   useEffect(() => {
     loadSettings().then(r => {
       // nepodařené načtení NESMÍ skončit prázdným formulářem — uložení by přepsalo seznamy upomínek prázdnými
-      if (!r.ok) { setLoadErr(errText(r)); return }
+      if (!r.ok) { setLoadErr(loadErrText(r)); return }
       setLoadErr(null)
       const s = r.data
       const d = s.dunning || {}
@@ -49,8 +52,8 @@ export default function SubSettings() {
       })
     })
   }, [again])
-  if (loadErr && !f) return <Notice tone="bad">Nastavení se nepodařilo načíst — {loadErr} <button onClick={() => setAgain(x => x + 1)} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice>
-  if (!f) return <Spinner />
+  if (loadErr && !f) return <LoadError error={loadErr} onRetry={() => setAgain(x => x + 1)} what="nastavení předplatného" />
+  if (!f) return <Loading />
   const set = (k, val) => setF(x => ({ ...x, [k]: val }))
 
   async function save() {
@@ -65,7 +68,7 @@ export default function SubSettings() {
     if ([...Object.values(out), ...Object.values(dunning)].some(x => typeof x === 'number' && isNaN(x)) || [...out.renewal_notice_days, ...dunning.reminder_days].some(isNaN)) {
       setMsg({ bad: true, t: 'Neplatné číslo.' }); return
     }
-    if (out.self_service_delivery && !v.self_service_delivery && !window.confirm('Přistavení ze samoobslužných poboček zapínejte až po zkoušce na pobočce (P9b): předvyplnění protokolu z kiosku a podpis zákazníka ve Velínu. Zapnout?')) return
+    if (out.self_service_delivery && !v.self_service_delivery && !(await ask('Přistavení ze samoobslužných poboček zapínejte až po zkoušce na pobočce: předvyplnění protokolu z kiosku a podpis zákazníka ve Velínu. Zapnout?', { confirmLabel: 'Zapnout' }))) return
     setBusy(true); setMsg(null)
     const r = await saveSettings(out)
     setBusy(false)
@@ -79,7 +82,7 @@ export default function SubSettings() {
   return (
     <Card>
       <h3 className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Nastavení předplatného</h3>
-      <div className="text-xs mb-3" style={{ color: '#6b8c7a' }}>Prodej se zapíná v Texty webu → Feature flags. Hodnoty jsou veřejné (web / appka je čtou) — nic tajného sem nepatří.</div>
+      <div className="text-xs mb-3" style={{ color: '#6b8c7a' }}>Prodej se zapíná ve <Link to="/cms?tab=prepinace" className="font-bold" style={{ color: '#2563eb' }}>Web a přepínače → Přepínače funkcí</Link>. Hodnoty jsou veřejné (web / appka je čtou) — nic tajného sem nepatří.</div>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
         {NUMS.map(([k, l]) => num(k, l))}
         <div><L>Upozornění na obnovení (dny před koncem, čárkou)</L><input value={f.renewal_notice_days} onChange={e => set('renewal_notice_days', e.target.value)} className={inputCls} style={inputStyle} /></div>

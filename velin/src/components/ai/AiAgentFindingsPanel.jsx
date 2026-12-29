@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { AGENTS } from '../../lib/aiAgents'
 import { getAgentLearningLog, getMetrics } from '../../lib/aiLearning'
 import { SEV, classify, descCz, detailCz } from './AiAgentFindingsConstants'
+import { tell } from '../../lib/ask'
 import { useIsMobile } from '../../hooks/useIsMobile'
 
 export default function AiAgentFindingsPanel() {
@@ -42,6 +43,11 @@ export default function AiAgentFindingsPanel() {
   function checkAllProblems() { const next = { ...checked }; filtered.forEach((f, i) => { if (f.severity === 'fail' || f.severity === 'warn') next[i] = true }); setChecked(next) }
   function uncheckAll() { setChecked({}) }
 
+  async function copyExport() {
+    try { await navigator.clipboard.writeText(showExport); await tell('Zkopírováno do schránky.') }
+    catch { await tell('Zkopírovat se nepodařilo — označte text v okně a zkopírujte ho ručně.', { danger: true }) }
+  }
+
   function exportSelected() {
     const items = filtered.filter((_, i) => checked[i])
     if (!items.length) return
@@ -69,7 +75,7 @@ export default function AiAgentFindingsPanel() {
           <div style={{ fontWeight: 800, fontSize: 14, color: '#0f1a14' }}>{totP} {totP === 1 ? 'problém' : (totP >= 2 && totP <= 4) ? 'problémy' : 'problémů'} | {totW} {totW === 1 ? 'varování' : 'varování'} | {allFindings.length} kontrol celkem</div>
           <div style={{ fontSize: 11, color: '#666' }}>Nálezy z posledního tréninku všech {AGENTS.length} agentů</div>
         </div>
-        <label style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', ...mob({ fontSize: 13, gap: 6, minHeight: 36 }) }}><input type="checkbox" checked={showOk} onChange={e => setShowOk(e.target.checked)} /> Zobrazit i OK</label>
+        <label style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', ...mob({ fontSize: 13, gap: 6, minHeight: 36 }) }}><input type="checkbox" checked={showOk} onChange={e => setShowOk(e.target.checked)} /> Zobrazit i v pořádku</label>
       </div>
 
       {/* Filtr agentů */}
@@ -83,7 +89,7 @@ export default function AiAgentFindingsPanel() {
         <button onClick={checkAllProblems} style={{ fontSize: 10, padding: '3px 8px', borderRadius: 4, border: '1px solid #d4e8e0', background: '#f8fcfa', cursor: 'pointer', ...chip }}>Vybrat všechny problémy</button>
         {checkedCount > 0 && (<>
           <button onClick={uncheckAll} style={{ fontSize: 10, padding: '3px 8px', borderRadius: 4, border: '1px solid #e5e7eb', background: '#fff', cursor: 'pointer', ...chip }}>Zrušit výběr</button>
-          <button onClick={exportSelected} style={{ fontSize: 10, padding: '3px 8px', borderRadius: 4, border: 'none', background: '#0f1a14', color: '#74FB71', cursor: 'pointer', fontWeight: 700, ...chip }}>Reportovat vybrané ({checkedCount})</button>
+          <button onClick={exportSelected} style={{ fontSize: 10, padding: '3px 8px', borderRadius: 4, border: 'none', background: '#0f1a14', color: '#74FB71', cursor: 'pointer', fontWeight: 700, ...chip }}>Vypsat vybrané ({checkedCount})</button>
         </>)}
       </div>
 
@@ -95,7 +101,7 @@ export default function AiAgentFindingsPanel() {
             <div style={{ fontSize: isMobile ? 11 : 10, color: '#666' }}>{s.total} kontrol | {s.confidence}%</div>
             {s.problems > 0 && <div style={{ fontSize: isMobile ? 11 : 10, color: '#dc2626', fontWeight: 700 }}>{s.problems} {s.problems === 1 ? 'problém' : 'problémů'}</div>}
             {s.warnings > 0 && <div style={{ fontSize: isMobile ? 11 : 10, color: '#92400e', fontWeight: 700 }}>{s.warnings} varování</div>}
-            {!s.problems && !s.warnings && s.total > 0 && <div style={{ fontSize: isMobile ? 11 : 10, color: '#22c55e' }}>Vše OK</div>}
+            {!s.problems && !s.warnings && s.total > 0 && <div style={{ fontSize: isMobile ? 11 : 10, color: '#22c55e' }}>Vše v pořádku</div>}
             {!s.total && <div style={{ fontSize: isMobile ? 11 : 10, color: '#999' }}>Netrénován</div>}
           </div>) })}
         </div>
@@ -103,7 +109,7 @@ export default function AiAgentFindingsPanel() {
 
       {/* Seznam nálezů */}
       <div style={{ maxHeight: isMobile ? 'none' : 500, overflow: 'auto' }}>
-        {filtered.length === 0 && (<div style={{ textAlign: 'center', padding: 30, color: '#999', fontSize: 12 }}>{showOk ? 'Žádné záznamy. Spusťte trénink.' : 'Žádné problémy nalezeny. Zapněte "Zobrazit i OK" pro kompletní přehled.'}</div>)}
+        {filtered.length === 0 && (<div style={{ textAlign: 'center', padding: 30, color: '#999', fontSize: 12 }}>{showOk ? 'Žádné záznamy. Spusťte trénink.' : 'Žádné problémy nalezeny. Zapněte „Zobrazit i v pořádku“ pro úplný přehled.'}</div>)}
         {filtered.map((f, i) => {
           const agent = AGENTS.find(a => a.id === f.agentId)
           const sev = SEV[f.severity] || SEV.info
@@ -138,14 +144,14 @@ export default function AiAgentFindingsPanel() {
         <div style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.5)' }}>
           <div style={{ background: '#fff', borderRadius: 16, width: '90%', maxWidth: 700, maxHeight: '85vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', ...mob({ width: 'calc(100vw - 16px)', maxHeight: '92dvh' }) }}>
             <div style={{ padding: '14px 18px', borderBottom: '2px solid #d4e8e0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontWeight: 800, fontSize: 15 }}>Report nálezů — zkopírujte pro Claude Code</span>
+              <span style={{ fontWeight: 800, fontSize: 15 }}>Přehled nálezů ke zkopírování</span>
               <button onClick={() => setShowExport(false)} style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: '#999', ...mob({ minWidth: 40, minHeight: 40, flexShrink: 0 }) }}>X</button>
             </div>
             <div style={{ flex: 1, overflow: 'auto', padding: 16 }}>
               <textarea value={showExport} readOnly style={{ width: '100%', minHeight: 300, fontSize: 11, padding: 10, borderRadius: 8, border: '1px solid #d4e8e0', fontFamily: 'monospace', lineHeight: 1.5, resize: 'vertical' }} />
             </div>
             <div style={{ padding: '12px 18px', borderTop: '1px solid #d4e8e0', display: 'flex', gap: 8, justifyContent: 'flex-end', ...mob({ flexWrap: 'wrap', padding: '10px 12px' }) }}>
-              <button onClick={() => { navigator.clipboard.writeText(showExport); alert('Zkopírováno do schránky!') }} style={{ padding: '8px 18px', borderRadius: 8, border: 'none', background: '#0f1a14', color: '#74FB71', cursor: 'pointer', fontWeight: 700 }}>Kopírovat do schránky</button>
+              <button onClick={copyExport} style={{ padding: '8px 18px', borderRadius: 8, border: 'none', background: '#0f1a14', color: '#74FB71', cursor: 'pointer', fontWeight: 700 }}>Kopírovat do schránky</button>
               <button onClick={() => setShowExport(false)} style={{ padding: '8px 18px', borderRadius: 8, border: '1px solid #d4e8e0', background: '#fff', cursor: 'pointer' }}>Zavřít</button>
             </div>
           </div>

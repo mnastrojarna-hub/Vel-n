@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
-import { Notice, Spinner } from '../accounting/crypto/cryptoUi'
+import { Loading, LoadError } from '../../components/ui/States'
 import { listDebts } from './subscriptionApi'
-import { DEBT_KIND, DEBT_STATUS, lbl, errText, fmtDate, fmtKc } from './subscriptionFormat'
+import { DEBT_KIND, DEBT_STATUS, lbl, loadErrText, fmtDate, fmtKc } from './subscriptionFormat'
 import { DebtActions } from './SubRowActions'
 
 // Pohledávky: dlužné splátky a zesplatněné zbytky období (vymáhání ručně, P1 §7) — výzva k úhradě, odpis.
@@ -14,13 +14,13 @@ export default function SubDebts({ onOpen, tick }) {
   const [own, setOwn] = useState(0)
   const load = useCallback(async () => {
     const r = await listDebts()
-    if (r.ok) { setRows(r.data || []); setError(null) } else setError(errText(r))
+    if (r.ok) { setRows(r.data || []); setError(null) } else setError(loadErrText(r))
   }, [])
   useEffect(() => { load() }, [load, tick, own])
 
   // chyba obnovy (realtime) nesmí zahodit tabulku s otevřeným dialogem — jen upozornění nad ní
-  const errBox = error && <Notice tone="bad">Načtení pohledávek se nezdařilo — {error} <button onClick={load} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice>
-  if (!rows) return errBox || <Spinner />
+  const errBox = error && <LoadError error={error} onRetry={load} what="pohledávky" />
+  if (!rows) return errBox || <Loading />
   const list = all ? rows : rows.filter(d => d.status === 'open')
   const sum = rows.filter(d => d.status === 'open').reduce((a, d) => a + Number(d.amount || 0), 0)
   return (
@@ -48,7 +48,7 @@ export default function SubDebts({ onOpen, tick }) {
               </tr>
             )
           })}
-          {list.length === 0 && <TRow><TD colSpan={7}>Žádné pohledávky</TD></TRow>}
+          {list.length === 0 && <TRow><TD colSpan={7}>{all ? 'Žádné pohledávky' : 'Žádná otevřená pohledávka'}</TD></TRow>}
         </tbody>
       </Table>
     </div>

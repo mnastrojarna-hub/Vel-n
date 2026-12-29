@@ -4,12 +4,13 @@ import Modal from '../components/ui/Modal'
 import Button from '../components/ui/Button'
 import { ASSIGNABLE_SECTIONS, allowedSectionIds } from '../lib/velinSections'
 import { staffErr } from '../lib/staffError'
+import { ask } from '../lib/ask'
 
 export const ROLE_LABELS = {
   superadmin: 'Superadmin (vše + správa uživatelů)',
   manager: 'Manažer',
   operator: 'Operátor',
-  viewer: 'Prohlížeč',
+  viewer: 'Jen prohlížení',
 }
 const ROLES = ['operator', 'manager', 'viewer', 'superadmin']
 
@@ -75,7 +76,7 @@ export default function VelinUserModal({ admin, user, onClose, onSaved }) {
         } catch (e) {
           // E-mail patří existujícímu zákaznickému účtu → heslo se mu přepíše jen po potvrzení
           if (e.code !== 'exists_customer') throw e
-          if (!window.confirm(`${e.message}\n\nPokračovat?`)) { setSaving(false); return }
+          if (!(await ask(`${e.message}\n\nPokračovat?`, { title: 'E-mail už má zákaznický účet', confirmLabel: 'Pokračovat' }))) { setSaving(false); return }
           await callAdminUsers({ ...payload, confirm_existing: true })
         }
       } else {
@@ -138,7 +139,7 @@ export default function VelinUserModal({ admin, user, onClose, onSaved }) {
 
       <div className="flex justify-end gap-2 mt-5">
         <Button onClick={onClose}>Zrušit</Button>
-        <Button green onClick={save} disabled={saving}>{saving ? 'Ukládám...' : (editing ? 'Uložit' : 'Založit účet')}</Button>
+        <Button green onClick={save} disabled={saving}>{saving ? 'Ukládám…' : (editing ? 'Uložit' : 'Založit účet')}</Button>
       </div>
     </Modal>
   )

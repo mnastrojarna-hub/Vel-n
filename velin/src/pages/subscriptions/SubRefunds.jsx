@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { Table, TRow, TH, TD } from '../../components/ui/Table'
-import { Notice, Spinner, CopyBtn } from '../accounting/crypto/cryptoUi'
+import { Loading, LoadError } from '../../components/ui/States'
+import { CopyBtn } from '../accounting/crypto/cryptoUi'
 import { listRefunds } from './subscriptionApi'
-import { REFUND_REASON, REFUND_STATUS, METHOD, lbl, errText, fmtDT, fmtKc } from './subscriptionFormat'
+import { REFUND_REASON, REFUND_STATUS, METHOD, lbl, loadErrText, fmtDT, fmtKc } from './subscriptionFormat'
 import { RefundActions } from './SubRowActions'
 import { cryptoLink } from '../../lib/financeLinks'
 import SubCryptoRefund from './SubCryptoRefund'
@@ -17,13 +18,13 @@ export default function SubRefunds({ onOpen, tick }) {
   const [own, setOwn] = useState(0)
   const load = useCallback(async () => {
     const r = await listRefunds()
-    if (r.ok) { setRows(r.data || []); setError(null) } else setError(errText(r))
+    if (r.ok) { setRows(r.data || []); setError(null) } else setError(loadErrText(r))
   }, [])
   useEffect(() => { load() }, [load, tick, own])
 
   // chyba obnovy (realtime) nesmí zahodit tabulku s otevřeným dialogem — jen upozornění nad ní
-  const errBox = error && <Notice tone="bad">Načtení vratek se nezdařilo — {error} <button onClick={load} className="underline font-bold cursor-pointer" style={{ background: 'none', border: 'none', color: 'inherit' }}>Zkusit znovu</button></Notice>
-  if (!rows) return errBox || <Spinner />
+  const errBox = error && <LoadError error={error} onRetry={load} what="vratky" />
+  if (!rows) return errBox || <Loading />
   const list = all ? rows : rows.filter(r => r.status === 'pending' || r.status === 'failed')
   return (
     <div className="space-y-3">
@@ -53,7 +54,7 @@ export default function SubRefunds({ onOpen, tick }) {
               </tr>
             )
           })}
-          {list.length === 0 && <TRow><TD colSpan={8}>Žádné vratky k vyřízení</TD></TRow>}
+          {list.length === 0 && <TRow><TD colSpan={8}>{all ? 'Žádné vratky' : 'Žádné vratky k vyřízení'}</TD></TRow>}
         </tbody>
       </Table>
     </div>

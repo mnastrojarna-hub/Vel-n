@@ -1,5 +1,7 @@
-import { useState, lazy, Suspense } from 'react'
+import { lazy, Suspense } from 'react'
 import ErrorBoundary from '../components/ErrorBoundary'
+import Tabs, { useTabParam } from '../components/ui/Tabs'
+import { Loading } from '../components/ui/States'
 
 const EmployeeListTab = lazy(() => import('./employees/EmployeeListTab'))
 const AttendanceTab = lazy(() => import('./employees/AttendanceTab'))
@@ -9,40 +11,21 @@ const DocumentsTab = lazy(() => import('./employees/DocumentsTab'))
 const PayrollTab = lazy(() => import('./employees/PayrollTab'))
 
 const TABS = [
-  { id: 'list', label: 'Přehled' },
-  { id: 'attendance', label: 'Docházka' },
-  { id: 'vacation', label: 'Dovolená' },
-  { id: 'shifts', label: 'Směny' },
-  { id: 'documents', label: 'Dokumenty' },
-  { id: 'payroll', label: 'Mzdy' },
+  { key: 'list', label: 'Přehled' },
+  { key: 'attendance', label: 'Docházka' },
+  { key: 'vacation', label: 'Dovolená' },
+  { key: 'shifts', label: 'Směny' },
+  { key: 'documents', label: 'Dokumenty' },
+  { key: 'payroll', label: 'Mzdy' },
 ]
 
-const Loader = () => (
-  <div className="flex justify-center py-12">
-    <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-gd" />
-  </div>
-)
-
 export default function Employees() {
-  const [tab, setTab] = useState('list')
+  const [tab, setTab] = useTabParam(TABS.map(t => t.key), { page: 'Employees' })
 
   return (
     <div>
-      <div className="flex gap-2 mb-5 flex-wrap">
-        {TABS.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)}
-            className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer"
-            style={{
-              padding: '8px 18px', border: 'none',
-              background: tab === t.id ? '#74FB71' : '#f1faf7',
-              color: '#1a2e22',
-              boxShadow: tab === t.id ? '0 4px 16px rgba(116,251,113,.35)' : 'none',
-            }}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <Suspense fallback={<Loader />}>
+      <Tabs tabs={TABS} active={tab} onChange={setTab} />
+      <Suspense fallback={<Loading />}>
         <ErrorBoundary>
           {tab === 'list' && <EmployeeListTab />}
           {tab === 'attendance' && <AttendanceTab />}

@@ -16,6 +16,11 @@ import { recordOutcome } from '../lib/aiLearning'
 import { sanitizeHtml } from '../lib/sanitize'
 import { useIsMobile, useMediaQuery } from '../hooks/useIsMobile'
 import { renderMarkdownMobile, useCopilotKeyboard, CopilotComposerMobile } from './AICopilotMobile'
+import { useTabParam } from '../components/ui/Tabs'
+import { Empty, LoadError } from '../components/ui/States'
+import { ask, tell } from '../lib/ask'
+import { dateText, plural } from '../lib/format'
+import { staffErr } from '../lib/staffError'
 import AiCopilotPhoneHeader from '../components/ai/AiCopilotPhoneHeader'
 
 // Telefon na šířku (nízký displej). Karta chatu pak sahá od 12 px pod lištou až nad plovoucí
@@ -26,13 +31,13 @@ const LOW_PHONE_CARD = { height: 'calc(100dvh - 112px)', marginBottom: -20 }
 
 const QUICK_ACTIONS = [
   { cat: '📊 Přehledy', items: ['Kompletní denní přehled', 'Jak jsme na tom vs. minulý měsíc?', 'Týdenní statistiky'] },
-  { cat: '📋 Briefing & priority', items: ['Denní briefing celé firmy', 'Co má dnes prioritu?', 'Zkontroluj zdraví AI agentů'] },
-  { cat: '🏍️ Flotila & Servis', items: ['Stav celé flotily', 'Které motorky potřebují servis?', 'STK a pojistky - co expiruje?'] },
-  { cat: '🆘 SOS & Zákazníci', items: ['Aktivní SOS incidenty', 'Noví zákazníci tento měsíc', 'Segmentace zákazníků'] },
-  { cat: '💰 Finance & Sklady', items: ['Finanční přehled měsíce', 'Stav skladů - co dochází?', 'Nezaplacené faktury'] },
-  { cat: '📈 Analýza', items: ['Výkon poboček', 'Ranking motorek', 'Optimální složení flotily', 'Návštěvnost webu za 30 dní', 'Web rezervační funnel', 'Statistiky mobilní aplikace', 'Přehled AI konverzací'] },
-  { cat: '📚 Nápověda & návody', items: ['Jak funguje rezervační flow na webu?', 'Co všechno umí mobilní aplikace?', 'Jak potvrdím QR platbu rezervace?', 'Jak funguje věrnostní program?', 'Jak řešit SOS incident?'] },
-  { cat: '⚡ Akce (write)', items: ['Změň stav motorky XY na maintenance', 'Zablokuj zákazníka xyz', 'Vytvoř promo kód SLEVA20 na 20%'] },
+  { cat: '📋 Briefing a priority', items: ['Denní briefing celé firmy', 'Co má dnes prioritu?', 'Zkontroluj zdraví AI agentů'] },
+  { cat: '🏍️ Flotila a servis', items: ['Stav celé flotily', 'Které motorky potřebují servis?', 'STK a pojistky — co končí?'] },
+  { cat: '🆘 SOS a zákazníci', items: ['Aktivní SOS incidenty', 'Noví zákazníci tento měsíc', 'Segmentace zákazníků'] },
+  { cat: '💰 Finance a sklad', items: ['Finanční přehled měsíce', 'Stav skladu — co dochází?', 'Nezaplacené faktury'] },
+  { cat: '📈 Analýza', items: ['Výkon poboček', 'Žebříček motorek', 'Optimální složení flotily', 'Návštěvnost webu za 30 dní', 'Kolik návštěvníků webu dojde k rezervaci?', 'Statistiky mobilní aplikace', 'Přehled AI konverzací'] },
+  { cat: '📚 Nápověda a návody', items: ['Jak funguje rezervační flow na webu?', 'Co všechno umí mobilní aplikace?', 'Jak potvrdím QR platbu rezervace?', 'Jak funguje věrnostní program?', 'Jak řešit SOS incident?'] },
+  { cat: '⚡ Akce (zapisují)', items: ['Přepni motorku XY do stavu V servisu', 'Zablokuj zákazníka XY', 'Vytvoř slevový kód SLEVA20 na 20 %'] },
 ]
 
 // Briefing, priority a zdraví agentů (dřív tlačítka v AI Řediteli) fungují i s vypnutým Orchestrátorem.
@@ -66,12 +71,13 @@ export default function AICopilot({ admin }) {
   const [openCats, setOpenCats] = useState({})
   const [pendingActions, setPendingActions] = useState(null)
   const [agentConfig, setAgentConfig] = useState(() => loadAgentConfig())
-  const [sidebarTab, setSidebarTab] = useState('conversations') // conversations | agents | activity
+  const [sidebarTab, setSidebarTab] = useTabParam(['chat', 'agenti', 'aktivita'], { page: 'AICopilot' })
+  const [convErr, setConvErr] = useState(null)
   const [configAgentId, setConfigAgentId] = useState(null)
   const bottomRef = useRef(null)
   const msgsRef = useRef(null)
   // Mobil/tablet (< 1024 px): větší dotykové cíle. Telefon (< 768 px, i na šířku — nízký displej):
-  // jeden panel naráz — chat, nebo postranní panel (konverzace / agenti / log) s tlačítkem zpět.
+  // jeden panel naráz — chat, nebo postranní panel (konverzace / agenti / historie) s tlačítkem zpět.
   // Při psaní s otevřenou klávesnicí je chat v překryvu přes viditelnou plochu. Desktop beze změny.
   const isMobile = useIsMobile()
   const isPhone = useMediaQuery(`(max-width: 767px), ${LOW_PHONE}`)
@@ -96,18 +102,20 @@ export default function AICopilot({ admin }) {
 
   async function loadConversations() {
     try {
-      const { data } = await supabase.from('ai_conversations').select('*').order('updated_at', { ascending: false }).limit(20)
-      setConversations(data || [])
+      const { data, error: e } = await supabase.from('ai_conversations').select('*').order('updated_at', { ascending: false }).limit(20)
+      if (e) throw e
+      setConvErr(null); setConversations(data || [])
       if (data && data.length > 0 && !activeConv) selectConversation(data[0])
-    } catch { setConversations([]) }
+    } catch (e) { setConvErr(e); setConversations([]) }
   }
 
   function selectConversation(conv) { setActiveConv(conv); setMessages(conv.messages || []) }
 
   async function deleteConversation(e, convId) {
     e.stopPropagation()
-    if (!confirm('Smazat tuto konverzaci?')) return
-    await supabase.from('ai_conversations').delete().eq('id', convId)
+    if (!(await ask('Smazat tuto konverzaci?', { danger: true, confirmLabel: 'Smazat' }))) return
+    const { error: e2 } = await supabase.from('ai_conversations').delete().eq('id', convId)
+    if (e2) { await tell('Konverzaci se nepodařilo smazat: ' + staffErr(e2), { danger: true }); return }
     setConversations(c => c.filter(x => x.id !== convId))
     if (activeConv?.id === convId) { setActiveConv(null); setMessages([]) }
   }
@@ -116,8 +124,9 @@ export default function AICopilot({ admin }) {
     try {
       const { data, error } = await debugAction('startNew', 'AICopilot', () =>
         supabase.from('ai_conversations').insert({ title: 'Nová konverzace', messages: [] }).select().single(), { title: 'Nová konverzace' })
-      if (!error && data) { setActiveConv(data); setMessages([]); setConversations(c => [data, ...c]) }
-    } catch {}
+      if (error) throw error
+      if (data) { setActiveConv(data); setMessages([]); setConversations(c => [data, ...c]) }
+    } catch (e) { await tell('Novou konverzaci se nepodařilo založit: ' + staffErr(e), { danger: true }) }
   }
 
   function getLastUserMessage() {
@@ -192,9 +201,10 @@ export default function AICopilot({ admin }) {
     if (!pendingActions) return
     setSending(true)
     try {
-      const { data } = await supabase.functions.invoke('ai-copilot', {
+      const { data, error: fnError } = await supabase.functions.invoke('ai-copilot', {
         body: { mode: 'execute', actions: pendingActions },
       })
+      if (fnError) throw fnError   // dřív se i po chybě vypsalo „Akce provedeny.“
       // Record learning outcomes
       if (data?.executed_actions) {
         for (const ea of data.executed_actions) {
@@ -207,7 +217,7 @@ export default function AICopilot({ admin }) {
       setMessages(allMessages)
       if (activeConv?.id) await supabase.from('ai_conversations').update({ messages: allMessages, updated_at: new Date().toISOString() }).eq('id', activeConv.id)
     } catch (e) {
-      setMessages(m => [...m, { role: 'assistant', content: `Chyba při provádění: ${e.message}`, timestamp: new Date().toISOString(), isError: true }])
+      setMessages(m => [...m, { role: 'assistant', content: `Nepodařilo se ověřit, že se akce provedla: ${staffErr(e)} Než ji zkusíte znovu, zkontrolujte ve Velínu, jestli se něco nezměnilo.`, timestamp: new Date().toISOString(), isError: true }])
     } finally { setPendingActions(null); setSending(false) }
   }
 
@@ -247,11 +257,11 @@ export default function AICopilot({ admin }) {
           {/* Sidebar tabs */}
           <div style={{ display: 'flex', borderBottom: '1px solid #d4e8e0' }}>
             {[
-              { id: 'conversations', icon: '💬', label: 'Chat' },
-              { id: 'agents', icon: '🤖', label: `Agenti (${enabledCount})` },
-              { id: 'activity', icon: '📋', label: 'Log' },
+              { id: 'chat', icon: '💬', label: 'Konverzace' },
+              { id: 'agenti', icon: '🤖', label: `Agenti (${enabledCount})` },
+              { id: 'aktivita', icon: '📋', label: 'Historie' },
             ].map(t => (
-              <button key={t.id} onClick={() => { setSidebarTab(t.id); if (t.id !== 'agents') setLiveAgent(null) }} style={{
+              <button key={t.id} onClick={() => { setSidebarTab(t.id); if (t.id !== 'agenti') setLiveAgent(null) }} style={{
                 flex: 1, padding: isMobile ? '10px 2px' : '6px 4px', fontSize: isPhone ? 12 : isMobile ? 11 : 10, fontWeight: sidebarTab === t.id ? 700 : 400,
                 ...(isMobile ? { whiteSpace: 'nowrap', minHeight: 40 } : null),
                 border: 'none', cursor: 'pointer', background: sidebarTab === t.id ? '#f1faf7' : '#fff',
@@ -261,17 +271,19 @@ export default function AICopilot({ admin }) {
             ))}
           </div>
 
-          {sidebarTab === 'agents' ? (
+          {sidebarTab === 'agenti' ? (
             <div className="flex-1 overflow-auto">
               {canSetLive && <LiveAgentsList active={liveAgent} onOpen={id => { setLiveAgent(id); setMView('chat') }} />}
               <AiAgentPanel config={agentConfig} onChange={setAgentConfig} onConfigAgent={setConfigAgentId} />
             </div>
-          ) : sidebarTab === 'activity' ? (
+          ) : sidebarTab === 'aktivita' ? (
             <div className="flex-1 overflow-auto p-2">
               <AiActivityLog limit={30} />
             </div>
           ) : (
             <div className="flex-1 overflow-auto">
+              {convErr && <div className="p-2"><LoadError error={convErr} onRetry={loadConversations} what="konverzace" /></div>}
+              {!convErr && conversations.length === 0 && <Empty compact>Zatím žádná konverzace.</Empty>}
               {conversations.map(c => (
                 <div key={c.id} onClick={() => { selectConversation(c); setMView('chat') }} className="cursor-pointer transition-colors" style={{
                   padding: '10px 14px', background: activeConv?.id === c.id ? '#f1faf7' : 'transparent',
@@ -281,7 +293,7 @@ export default function AICopilot({ admin }) {
                     <div className="text-sm font-bold truncate" style={{ color: '#0f1a14', flex: 1 }}>{c.title || 'Konverzace'}</div>
                     <button onClick={(e) => deleteConversation(e, c.id)} className="ml-1 flex-shrink-0 rounded-full hover:bg-red-100 transition-colors" style={{ width: isMobile ? 36 : 22, height: isMobile ? 36 : 22, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9ca3af', fontSize: 14, lineHeight: 1 }} title="Smazat">✕</button>
                   </div>
-                  <div className="text-sm mt-0.5" style={{ color: '#1a2e22' }}>{c.updated_at ? new Date(c.updated_at).toLocaleDateString('cs-CZ') : ''}</div>
+                  <div className="text-sm mt-0.5" style={{ color: '#1a2e22' }}>{c.updated_at ? dateText(c.updated_at) : ''}</div>
                 </div>
               ))}
             </div>
@@ -298,7 +310,7 @@ export default function AICopilot({ admin }) {
           ) : (
           <div className="p-4 flex items-center" style={{ borderBottom: '1px solid #d4e8e0' }}>
             <span className="text-sm font-extrabold" style={{ color: '#0f1a14' }}>AI Copilot</span>
-            <span className="ml-2 text-sm" style={{ color: '#1a2e22' }}>— {enabledCount} agentů aktivních</span>
+            <span className="ml-2 text-sm" style={{ color: '#1a2e22' }}>— {plural(enabledCount, 'aktivní agent', 'aktivní agenti', 'aktivních agentů')}</span>
           </div>
           )}
 
@@ -312,9 +324,9 @@ export default function AICopilot({ admin }) {
             {messages.length === 0 && (
               <div className="text-center py-8">
                 <div className="text-3xl mb-3">🤖</div>
-                <div className="text-sm font-bold" style={{ color: '#0f1a14' }}>AI Copilot — Čtení i Zápis</div>
+                <div className="text-sm font-bold" style={{ color: '#0f1a14' }}>AI Copilot — čtení i zápis</div>
                 <div className="text-sm mt-1 mb-4" style={{ color: '#1a2e22' }}>
-                  {enabledCount} agentů | 100+ nástrojů | Plný přístup k celé databázi + encyklopedie a návod k obsluze systému
+                  {plural(enabledCount, 'agent', 'agenti', 'agentů')} · přes 100 nástrojů · plný přístup k celé databázi + encyklopedie a návod k obsluze systému
                 </div>
                 <div className={isPhone ? 'grid grid-cols-1 gap-2 text-left' : 'grid grid-cols-2 gap-2 text-left'} style={{ maxWidth: 600, margin: '0 auto' }}>
                   {QUICK_ACTIONS.map(qa => (
@@ -358,7 +370,7 @@ export default function AICopilot({ admin }) {
               <div className="flex justify-start gap-2">
                 <div className="flex-shrink-0 text-lg mt-1">🤖</div>
                 <div className="rounded-card" style={{ padding: '10px 14px', background: '#fff', boxShadow: '0 2px 8px rgba(15,26,20,.06)' }}>
-                  <div className="text-sm" style={{ color: '#1a2e22' }}>Analyzuji data...</div>
+                  <div className="text-sm" style={{ color: '#1a2e22' }}>Procházím data…</div>
                 </div>
               </div>
             )}

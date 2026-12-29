@@ -2,6 +2,10 @@ import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import Button from '../../components/ui/Button'
 import { useAdminIdentity } from '../../hooks/useAdminIdentity'
+import { ask, askText } from '../../lib/ask'
+import { plural } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
+import { once } from '../sos/once'
 import { SERVICE_TYPE_LABELS, fmtDate, fmtKm, unitLabel, todayIso, audit } from '../../lib/serviceBook'
 import { withItemKeys, labelsToItems } from '../../components/fleet/CustomServiceItems'
 import ServiceChecklistPicker from '../../components/fleet/ServiceChecklistPicker'
@@ -52,7 +56,7 @@ export default function ServiceLogCard({ log, moto, onReload }) {
     setSaving(true); setErr(null)
     const { error } = await supabase.from('maintenance_log').update({ items: nextItems, technician_report: report.trim() || null, scheduled_date: returnDate || null, ...(locked ? techPatch() : {}), ...extra }).eq('id', log.id)
     setSaving(false)
-    if (error) { setErr(error.message); return false }
+    if (error) { setErr('Změny se neuložily: ' + staffErr(error)); return false }
     dirty.current = false
     return true
   }
@@ -68,19 +72,19 @@ export default function ServiceLogCard({ log, moto, onReload }) {
 
   async function saveAll() { if (await persist(items)) onReload() }
 
-  async function markCompleted() {
+  const markCompleted = () => once(`servis-dokoncit-${log.id}`, async () => {
     const current = Number(moto?.mileage || 0)
-    const kmStr = window.prompt(`Dokončit servis — stav tachometru při dokončení (${unit}):`, current ? String(current) : '')
+    const kmStr = await askText(`Stav tachometru při dokončení (${unit}):`, { title: 'Dokončit servis', value: current ? String(current) : '', confirmLabel: 'Dokončit servis' })
     if (kmStr === null) return
     const km = Number(String(kmStr).replace(/\s/g, ''))
     if (kmStr !== '' && (!Number.isFinite(km) || km < 0)) { setErr('Neplatný stav tachometru.'); return }
     const open = items.filter(i => !i.done)
-    if (open.length > 0 && !window.confirm(`${open.length} úkon(ů) není odškrtnuto (${open.slice(0, 3).map(i => i.label).join(', ')}${open.length > 3 ? '…' : ''}). Neodškrtnuté se do servisní knížky nezapíší jako provedené. Dokončit přesto?`)) return
+    if (open.length > 0 && !(await ask(`${plural(open.length, 'úkon není odškrtnutý', 'úkony nejsou odškrtnuté', 'úkonů není odškrtnutých')} (${open.slice(0, 3).map(i => i.label).join(', ')}${open.length > 3 ? '…' : ''}). Neodškrtnuté se do servisní knížky nezapíší jako provedené. Dokončit přesto?`))) return
     setEnding(true); setErr(null)
     const payload = { completed_date: todayIso(), status: 'completed', items, technician_report: report.trim() || null, ...techPatch() }
     if (kmStr !== '' && km !== Number(log.km_at_service)) payload.km_at_service = km
     const { error } = await supabase.from('maintenance_log').update(payload).eq('id', log.id)
-    if (error) { setEnding(false); setErr(error.message); return }
+    if (error) { setEnding(false); setErr('Servis se nepodařilo dokončit: ' + staffErr(error)); return }
     dirty.current = false
     const { data: other } = await supabase.from('maintenance_log').select('id').eq('moto_id', log.moto_id).is('completed_date', null).neq('id', log.id).limit(1)
     if (!other?.length) await supabase.from('motorcycles').update({ status: 'active' }).eq('id', log.moto_id).eq('status', 'maintenance')
@@ -88,7 +92,7 @@ export default function ServiceLogCard({ log, moto, onReload }) {
     await audit('service_completed', { log_id: log.id, moto_id: log.moto_id, km })
     setEnding(false)
     onReload()
-  }
+  })
 
   const isUrgent = log.is_urgent
   const doneCount = items.filter(i => i.done).length
@@ -98,7 +102,7 @@ export default function ServiceLogCard({ log, moto, onReload }) {
     <div className="p-3 rounded-lg" style={{ background: isUrgent ? '#fef2f2' : '#f1faf7', border: `1px solid ${isUrgent ? '#fca5a5' : '#d4e8e0'}` }}>
       <ServiceTermBar log={log} onChanged={onReload} />
       <div className="flex items-start gap-4 mb-2 flex-wrap">
-        <Chip title="Typ">{SERVICE_TYPE_LABELS[log.service_type] || '—'}{isUrgent && <span className="ml-1 text-xs font-bold px-1.5 py-0.5 rounded" style={{ background: '#dc2626', color: '#fff' }}>URGENT</span>}</Chip>
+        <Chip title="Typ">{SERVICE_TYPE_LABELS[log.service_type] || '—'}{isUrgent && <span className="ml-1 text-xs font-bold px-1.5 py-0.5 rounded" style={{ background: '#dc2626', color: '#fff' }}>URGENTNÍ</span>}</Chip>
         <Chip title="Servis od">{fmtDate(log.service_date || log.created_at)}</Chip>
         {/* u naplánovaného servisu se termín mění v pruhu výše (potvrzení kontroluje rezervace) */}
         {!termManaged(log) && <div><div className="text-xs font-extrabold uppercase tracking-wide" style={{ color: '#1a2e22' }}>Plán. dokončení</div>

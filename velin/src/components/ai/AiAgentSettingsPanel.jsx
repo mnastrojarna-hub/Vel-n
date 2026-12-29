@@ -144,7 +144,7 @@ function AgentSettingsCard({ agent, config, rules, onConfigChange, onRulesChange
           {/* System prompt */}
           <div style={{ marginBottom: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#0f1a14' }}>Systemovy prompt (zadani)</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#0f1a14' }}>Zadání agenta</span>
               <button onClick={() => setEditingPrompt(!editingPrompt)} style={{ fontSize: 10, color: '#2563eb', background: 'none', border: 'none', cursor: 'pointer', ...mob({ fontSize: 13, minHeight: 36, padding: '0 4px 0 12px' }) }}>
                 {editingPrompt ? 'Hotovo' : 'Upravit'}
               </button>

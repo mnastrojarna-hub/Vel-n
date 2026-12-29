@@ -3,6 +3,8 @@ import { supabase } from '../../lib/supabase'
 import { AGENTS, loadAgentConfig, getEnabledTools, getAgentCorrections } from '../../lib/aiAgents'
 import { buildAgentPromptsText } from '../../lib/aiAgentPrompts'
 import { buildAllAgentMemory } from '../../lib/aiAgentMemory'
+import { plural } from '../../lib/format'
+import { staffErr } from '../../lib/staffError'
 import { useIsMobile } from '../../hooks/useIsMobile'
 
 export default function AiDashboardWidget() {
@@ -15,7 +17,7 @@ export default function AiDashboardWidget() {
     try {
       const config = loadAgentConfig()
       const enabledIds = AGENTS.filter(a => config[a.id]?.enabled).map(a => a.id)
-      const { data } = await supabase.functions.invoke('ai-copilot', {
+      const { data, error } = await supabase.functions.invoke('ai-copilot', {
         body: {
           message: 'Stručný přehled dne v 5 bodech: aktivní rezervace, tržby, SOS, servisy, priority. Max 200 slov.',
           enabled_tools: getEnabledTools(config),
@@ -24,9 +26,10 @@ export default function AiDashboardWidget() {
           agent_memory: buildAllAgentMemory(enabledIds),
         },
       })
-      setResult(data?.response || 'Nedostupné')
+      if (error) throw error
+      setResult(data?.response || 'Copilot teď neodpověděl — zkuste to za chvíli.')
     } catch (e) {
-      setResult(`Chyba: ${e.message}`)
+      setResult(`Nepodařilo se načíst: ${staffErr(e)}`)
     } finally { setLoading(false) }
   }
 
@@ -40,7 +43,7 @@ export default function AiDashboardWidget() {
           <span style={{ fontSize: 20 }}>🤖</span>
           <div>
             <div className="text-sm font-extrabold" style={{ color: '#0f1a14' }}>AI Copilot</div>
-            <div style={{ fontSize: 11, color: '#666' }}>{enabledCount} agentů | 97 nástrojů | Ctrl+K</div>
+            <div style={{ fontSize: 11, color: '#666' }}>{plural(enabledCount, 'agent', 'agenti', 'agentů')}</div>
           </div>
         </div>
         <button onClick={runBriefing} disabled={loading} style={{
@@ -49,7 +52,7 @@ export default function AiDashboardWidget() {
           fontSize: 12, fontWeight: 700,
           ...(isMobile ? { minHeight: 40, flexShrink: 0 } : null),
         }}>
-          {loading ? 'Generuji...' : 'Denní přehled'}
+          {loading ? 'Připravuji…' : 'Denní přehled'}
         </button>
       </div>
 
@@ -79,7 +82,7 @@ export default function AiDashboardWidget() {
 
       {!result && !loading && (
         <div style={{ fontSize: isMobile ? 12 : 11, color: '#999', textAlign: 'center', padding: 8 }}>
-          Klikněte "Denní přehled" nebo použijte Ctrl+K pro AI asistenta
+          Klikněte na „Denní přehled“ — asistent shrne dnešek v pěti bodech
         </div>
       )}
     </div>

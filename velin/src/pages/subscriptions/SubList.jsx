@@ -60,7 +60,7 @@ export default function SubList({ rows, onOpen, onChanged }) {
               <TD>{s.auto_renew ? 'zapnuto' : 'vypnuto'}{s.next_plan_code ? ` → ${String(s.next_plan_code).toUpperCase()}` : ''}</TD>
             </tr>
           ))}
-          {list.length === 0 && <TRow><TD colSpan={9}>Žádná předplatná</TD></TRow>}
+          {list.length === 0 && <TRow><TD colSpan={9}>{rows.length ? 'Filtru neodpovídá žádné předplatné.' : 'Zatím žádné předplatné.'}</TD></TRow>}
         </tbody>
       </Table>
       {create && <SubCreateModal onClose={() => setCreate(false)} onDone={(id) => { setCreate(false); onChanged(); if (id) onOpen(id) }} />}

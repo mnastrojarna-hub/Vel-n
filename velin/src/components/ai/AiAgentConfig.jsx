@@ -100,7 +100,7 @@ export default function AiAgentConfig({ agentId, onClose }) {
           {/* PROMPT */}
           {tab === 'prompt' && (
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#0f1a14', marginBottom: 6 }}>Systémový prompt (zadání agenta)</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#0f1a14', marginBottom: 6 }}>Zadání agenta</div>
               <textarea value={promptData.prompt || ''} onChange={e => setPromptData({ ...promptData, prompt: e.target.value })}
                 onBlur={() => save({ prompt: promptData.prompt })}
                 style={{ width: '100%', minHeight: 200, fontSize: 12, padding: 10, borderRadius: 8, border: '1px solid #d4e8e0', resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.6 }}

@@ -10,21 +10,25 @@ import ServiceLog from './service/ServiceLog'
 import ServiceBookIndex from './service/ServiceBookIndex'
 import ServiceProviderProfile from './service/ServiceProviderProfile'
 import StkTab from './government/StkTab'
+import Tabs, { useTabParam } from '../components/ui/Tabs'
+import { LoadError } from '../components/ui/States'
+import { czk, num, plural } from '../lib/format'
 import { fetchServiceDueCount, effectiveCost } from '../lib/serviceBook'
 
 const TABS = [
-  { key: 'prehled', label: 'K řešení' }, { key: 'aktivni', label: 'V servisu' }, { key: 'kniha', label: 'Servisní knížka' }, { key: 'stk', label: 'STK & Emise' },
+  { key: 'prehled', label: 'K řešení' }, { key: 'aktivni', label: 'V servisu' }, { key: 'kniha', label: 'Servisní knížka' }, { key: 'stk', label: 'STK a emise' },
 ]
 const OLD_TABS = { planovane: 'prehled', log: 'kniha' }   // dřívější odkazy a záložky v prohlížeči
 
 export default function Service() {
   const debugMode = useDebugMode()
   const [params, setParams] = useSearchParams()
-  const wanted = OLD_TABS[params.get('tab')] || params.get('tab')
-  const tab = TABS.some(t => t.key === wanted) ? wanted : 'prehled'
-  const setTab = (k) => { debugLog('tab.switch', 'Service', { tab: k }); setParams(k === 'prehled' ? {} : { tab: k }) }
+  const [tab] = useTabParam(TABS.map(t => t.key), { aliases: OLD_TABS })
+  // přepnutí záložky zároveň opustí „Všechny záznamy“
+  const setTab = (k) => { debugLog('tab.switch', 'Service', { tab: k }); setParams(k === 'prehled' ? {} : { tab: k }, { replace: true }) }
   const showLog = tab === 'kniha' && (params.get('tab') === 'log' || params.get('zaznamy') === '1')
-  const [stats, setStats] = useState({ inService: 0, openLogs: 0, overdue: 0, dueSoon: 0, motosOverdue: 0, avgCost: 0 })
+  const [stats, setStats] = useState({})
+  const [statsErr, setStatsErr] = useState(null)
 
   useEffect(() => { debugLog('page.mount', 'Service'); loadStats() }, [])
 
@@ -36,16 +40,19 @@ export default function Service() {
         supabase.from('maintenance_log').select('cost, invoiced_amount').eq('status', 'completed'),
         fetchServiceDueCount(),
       ]))
+      const bad = [inService, openLogs, costs].find(r => r.error)
+      if (bad) throw bad.error
+      setStatsErr(null)
       const costArr = (costs.data || []).map(effectiveCost).filter(Boolean)
       setStats({
         inService: inService.count || 0, openLogs: openLogs.count || 0,
         overdue: due?.overdue || 0, dueSoon: due?.due_soon || 0, motosOverdue: due?.motos_overdue || 0,
         avgCost: costArr.length ? Math.round(costArr.reduce((s, c) => s + c, 0) / costArr.length) : 0,
       })
-    } catch (err) { debugError('service.loadStats', 'Service', err) }
+    } catch (err) { debugError('service.loadStats', 'Service', err); setStats({}); setStatsErr(err) }
   }
 
-  const fmt = (n) => (n || 0).toLocaleString('cs-CZ')
+  const fmt = num   // nenačtené číslo = „—“, ne 0
   const Stat = ({ title, value, color = '#0f1a14', sub, onClick }) => (
     <Card style={onClick ? { cursor: 'pointer' } : undefined}>
       <div onClick={onClick}>
@@ -59,10 +66,10 @@ export default function Service() {
   return (
     <div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-        <Stat title="Po termínu" value={fmt(stats.overdue)} color={stats.overdue ? '#dc2626' : '#1a8a18'} sub={stats.motosOverdue ? `úkonů u ${fmt(stats.motosOverdue)} motorek` : 'servisních úkonů'} onClick={() => setTab('prehled')} />
-        <Stat title="Do 1 000 km" value={fmt(stats.dueSoon)} color={stats.dueSoon ? '#b45309' : '#1a8a18'} sub="servisních úkonů" onClick={() => setTab('prehled')} />
-        <Stat title="Motorky v servisu" value={fmt(stats.inService)} color="#b45309" sub={`${fmt(stats.openLogs)} otevřených záznamů`} onClick={() => setTab('aktivni')} />
-        <Stat title="Ø náklady / servis" value={`${fmt(stats.avgCost)} Kč`} sub="dokončené servisy" />
+        <Stat title="Po termínu" value={fmt(stats.overdue)} color={stats.overdue ? '#dc2626' : stats.overdue === 0 ? '#1a8a18' : '#6b7280'} sub={stats.motosOverdue ? `úkony u ${stats.motosOverdue === 1 ? '1 motorky' : `${fmt(stats.motosOverdue)} motorek`}` : 'servisních úkonů'} onClick={() => setTab('prehled')} />
+        <Stat title="Do 1 000 km" value={fmt(stats.dueSoon)} color={stats.dueSoon ? '#b45309' : stats.dueSoon === 0 ? '#1a8a18' : '#6b7280'} sub="servisních úkonů" onClick={() => setTab('prehled')} />
+        <Stat title="Motorky v servisu" value={fmt(stats.inService)} color="#b45309" sub={stats.openLogs == null ? 'otevřené záznamy' : plural(stats.openLogs, 'otevřený záznam', 'otevřené záznamy', 'otevřených záznamů')} onClick={() => setTab('aktivni')} />
+        <Stat title="Průměrná cena servisu" value={czk(stats.avgCost)} sub="dokončené servisy" />
       </div>
 
       {debugMode && (
@@ -72,26 +79,17 @@ export default function Service() {
         </div>
       )}
 
-      <div className="flex gap-2 mb-4 flex-wrap">
-        {TABS.map(t => (
-          <button key={t.key} onClick={() => setTab(t.key)} className="rounded-btn text-sm font-extrabold uppercase tracking-wide cursor-pointer px-[18px] py-2 max-lg:py-2.5"
-            style={{ background: tab === t.key ? '#74FB71' : '#f1faf7', color: '#1a2e22', border: 'none', boxShadow: tab === t.key ? '0 4px 16px rgba(116,251,113,.35)' : 'none' }}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      {statsErr && <div className="mb-4"><LoadError error={statsErr} onRetry={loadStats} what="počty nahoře" /></div>}
+
+      <Tabs tabs={TABS} active={tab} onChange={setTab} />
 
       <div className="mb-4"><ServiceProviderProfile /></div>
 
       {tab === 'prehled' && <ServiceOverview onRefresh={loadStats} onStk={() => setTab('stk')} />}
       {tab === 'aktivni' && <ActiveServiceTab onRefresh={loadStats} />}
       {tab === 'kniha' && (
-        <div className="flex gap-2 mb-4 flex-wrap">
-          {[[false, 'Podle motorek'], [true, 'Všechny záznamy']].map(([log, label]) => (
-            <button key={label} onClick={() => setParams(log ? { tab: 'kniha', zaznamy: '1' } : { tab: 'kniha' })} className="rounded-btn text-xs font-extrabold uppercase tracking-wide cursor-pointer px-3.5 py-1.5 max-lg:py-2.5"
-              style={{ background: showLog === log ? '#1a2e22' : '#f1faf7', color: showLog === log ? '#74FB71' : '#1a2e22', border: 'none' }}>{label}</button>
-          ))}
-        </div>
+        <Tabs small active={showLog ? 'zaznamy' : 'motorky'} tabs={[{ key: 'motorky', label: 'Podle motorek' }, { key: 'zaznamy', label: 'Všechny záznamy' }]}
+          onChange={k => setParams(k === 'zaznamy' ? { tab: 'kniha', zaznamy: '1' } : { tab: 'kniha' }, { replace: true })} />
       )}
       {tab === 'kniha' && (showLog ? <ServiceLog /> : <ServiceBookIndex />)}
       {tab === 'stk' && <StkTab />}

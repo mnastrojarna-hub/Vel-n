@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import Card from '../../components/ui/Card'
 import Button from '../../components/ui/Button'
-import { Notice, Spinner, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
+import { Loading, LoadError } from '../../components/ui/States'
+import { Notice, inputCls, inputStyle } from '../accounting/crypto/cryptoUi'
 import { listTesters, setTester, searchCustomers } from './subscriptionApi'
-import { errText, fmtDT } from './subscriptionFormat'
+import { errText, loadErrText, fmtDT } from './subscriptionFormat'
 
 // Tichý režim zkoušek (subscription_testers): tyto účty vidí prodej předplatného i při vypnutých přepínačích
 // (web, appka). Seznam je jen v databázi (ne v app_settings — ta je veřejná).
@@ -13,7 +14,8 @@ export default function SubTesters() {
   const [found, setFound] = useState([])
   const [err, setErr] = useState(null)
   const [busy, setBusy] = useState(null)
-  const load = useCallback(async () => { const r = await listTesters(); setRows(r.ok ? r.data || [] : []); if (!r.ok) setErr(errText(r)) }, [])
+  const [loadErr, setLoadErr] = useState(null)
+  const load = useCallback(async () => { const r = await listTesters(); if (r.ok) setRows(r.data || []); setLoadErr(r.ok ? null : loadErrText(r)) }, [])
   useEffect(() => { load() }, [load])
   useEffect(() => { const t = setTimeout(() => searchCustomers(q).then(r => setFound(r.ok ? r.data || [] : [])), 300); return () => clearTimeout(t) }, [q])
 
@@ -25,12 +27,13 @@ export default function SubTesters() {
     if (!r.ok) { setErr(errText(r)); return }
     setQ(''); load()
   }
-  if (!rows) return <Spinner />
+  if (!rows) return loadErr ? <LoadError error={loadErr} onRetry={load} what="testovací účty" /> : <Loading />
   const ids = new Set(rows.map(r => r.user_id))
   return (
     <Card>
       <h3 className="text-sm font-extrabold uppercase tracking-wide mb-1" style={{ color: '#1a2e22' }}>Testovací účty</h3>
       <div className="text-xs mb-3" style={{ color: '#6b8c7a' }}>Vidí nabídku a mohou koupit předplatné i při vypnutých přepínačích prodeje — pro zkoušku před spuštěním.</div>
+      <LoadError error={loadErr} onRetry={load} what="testovací účty" />
       {err && <div className="mb-2"><Notice tone="bad">{err}</Notice></div>}
       <div className="space-y-1.5 mb-4">
         {rows.map(t => (

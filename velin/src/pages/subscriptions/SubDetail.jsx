@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom'
 import Modal from '../../components/ui/Modal'
 import { Notice, Spinner, Pill, CopyBtn } from '../accounting/crypto/cryptoUi'
 import { getSubscription, loadSubscriptionDetail } from './subscriptionApi'
-import { statusOf, BILLING, CHANNEL, SOURCE, lbl, langLabel, endReasonLabel, needsCard, switchNeedsCard, NEEDS_CARD_TEXT, MANAGE_LINK, errText, fmtDate, fmtDT, fmtKc } from './subscriptionFormat'
+import { statusOf, BILLING, CHANNEL, SOURCE, lbl, langLabel, endReasonLabel, needsCard, switchNeedsCard, NEEDS_CARD_TEXT, MANAGE_LINK, errText, loadErrText, fmtDate, fmtDT, fmtKc } from './subscriptionFormat'
 import { PaymentsTable, BookingsTable, DebtsTable, RefundsTable, EventsList, Section } from './SubDetailParts'
+import { LoadError } from '../../components/ui/States'
+import { plural } from '../../lib/format'
 import SubActions from './SubActions'
 import SubDiscount from './SubDiscount'
 
@@ -77,7 +79,7 @@ export default function SubDetail({ id, onClose, onChanged, tick }) {
             <Row k="Automatické obnovení" v={s.auto_renew ? 'zapnuto' : 'vypnuto'} />
             <Row k="Další období" v={`${s.next_plan_code ? String(s.next_plan_code).toUpperCase() : 'stejný tarif'}${s.next_billing ? ` · ${lbl(BILLING, s.next_billing)}` : ''}${s.next_pay_channel ? ` · ${lbl(CHANNEL, s.next_pay_channel)}` : ''}${s.next_price_monthly ? ` · ${fmtKc(s.next_price_monthly)}/měs.` : ''}`} />
             <Row k="Obnovení" v={s.renewal_paid_at ? `zaplaceno ${fmtDT(s.renewal_paid_at)}` : s.renewal_failed_at ? `neprošlo ${fmtDT(s.renewal_failed_at)}` : '—'} />
-            <Row k="Čerpání v období" v={`${usedRides} výpůjček · běžná cena ${fmtKc(listValue)}`} />
+            <Row k="Čerpání v období" v={d && !d.failed.includes('výpůjčky') ? `${plural(usedRides, 'výpůjčka', 'výpůjčky', 'výpůjček')} · běžná cena ${fmtKc(listValue)}` : '—'} />
             <Row k="Zdroj / jazyk" v={`${lbl(SOURCE, s.source)} · ${langLabel(s.language)}`} />
             {s.stripe_subscription_id && <Row k="Stripe" v={<span className="font-mono text-xs">{s.stripe_subscription_id}</span>} />}
             {s.withdrawn_at && <Row k="Odstoupení" v={fmtDT(s.withdrawn_at)} />}
@@ -88,11 +90,12 @@ export default function SubDetail({ id, onClose, onChanged, tick }) {
           <SubActions s={s} debts={d?.debts || []} onChanged={changed} />
           {!d ? <Spinner /> : (
             <>
-              <Section title={`Výpůjčky (${d.bookings.length})`}><BookingsTable rows={d.bookings} /></Section>
-              <Section title={`Platby (${d.payments.length})`}><PaymentsTable rows={d.payments} /></Section>
+              <LoadError error={d.failure && loadErrText(d.failure)} onRetry={load} what={d.failed.join(', ')} />
+              {!d.failed.includes('výpůjčky') && <Section title={`Výpůjčky (${d.bookings.length})`}><BookingsTable rows={d.bookings} /></Section>}
+              {!d.failed.includes('platby') && <Section title={`Platby (${d.payments.length})`}><PaymentsTable rows={d.payments} /></Section>}
               {d.debts.length > 0 && <Section title="Pohledávky"><DebtsTable rows={d.debts} sub={s} onChanged={changed} /></Section>}
               {d.refunds.length > 0 && <Section title="Vratky"><RefundsTable rows={d.refunds} onChanged={changed} /></Section>}
-              <Section title="Časová osa"><EventsList rows={d.events} /></Section>
+              {!d.failed.includes('časovou osu') && <Section title="Časová osa"><EventsList rows={d.events} /></Section>}
             </>
           )}
         </div>
