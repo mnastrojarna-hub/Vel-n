@@ -69,12 +69,12 @@ export default function MktProposals({ ctx, rows, lastRun, canRun, onChanged }) 
           </div>
           {decide ? (
             <div className="flex gap-2">
-              <Yes small green={Yes === Button || undefined} disabled={!!busy || (!ctx.masterOn && writes && p.action !== 'note')} onClick={() => approve(p)}>{p.action === 'note' ? 'Vzít na vědomí' : 'Schválit'}</Yes>
-              <Button small disabled={!!busy} onClick={() => run(p, () => decideProposal(p.id, 'reject'), () => 'Zamítnuto.')}>Zamítnout</Button>
+              <Yes small green={Yes === Button || undefined} disabled={!!busy || !ctx.superadmin || (!ctx.masterOn && writes && p.action !== 'note')} onClick={() => approve(p)}>{p.action === 'note' ? 'Vzít na vědomí' : 'Schválit'}</Yes>
+              <Button small disabled={!!busy || !ctx.superadmin} onClick={() => run(p, () => decideProposal(p.id, 'reject'), () => 'Zamítnuto.')}>Zamítnout</Button>
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              {p.status === 'applied' && writes && <Button small disabled={!!busy || !ctx.masterOn} onClick={async () => (await ask('Vrátit kampaň do stavu před touto změnou?', { danger: true, confirmLabel: 'Vrátit zpět' })) && run(p, () => rollbackProposal(p.id), () => 'Vrací se do původního stavu.')}>Vrátit zpět</Button>}
+              {p.status === 'applied' && writes && <Button small disabled={!!busy || !ctx.masterOn || !ctx.superadmin} onClick={async () => (await ask('Vrátit kampaň do stavu před touto změnou?', { danger: true, confirmLabel: 'Vrátit zpět' })) && run(p, () => rollbackProposal(p.id), () => 'Vrací se do původního stavu.')}>Vrátit zpět</Button>}
               <Pill s={PROPOSAL_STATUS[p.status] || PROPOSAL_STATUS.proposed} />
             </div>
           )}
@@ -86,7 +86,7 @@ export default function MktProposals({ ctx, rows, lastRun, canRun, onChanged }) 
   return (
     <Card>
       <H right={<CostButton small onClick={evaluate} disabled={!!busy || !ctx.masterOn || !canRun}>Vyhodnotit teď</CostButton>}>Návrhy změn{open.length > 0 && ` (${open.length})`}</H>
-      {!ctx.superadmin && open.length > 0 && <div className="text-sm font-bold mb-2" style={{ color: '#92400e' }}>O změnách kampaní rozhoduje majitel — schvalujte je jen po domluvě s ním.</div>}
+      {!ctx.superadmin && open.length > 0 && <div className="text-sm font-bold mb-2" style={{ color: '#92400e' }}>O změnách kampaní rozhoduje jen majitel.</div>}
       {open.length > 0 && !writes && <div className="mb-2"><Muted>Zápis do reklamních systémů je vypnutý: schválením se v nich nic nezmění.</Muted></div>}
       {msg && <div className="mb-2"><Msg m={msg} /></div>}
       {!open.length && <Muted>Žádný návrh nečeká na rozhodnutí.</Muted>}

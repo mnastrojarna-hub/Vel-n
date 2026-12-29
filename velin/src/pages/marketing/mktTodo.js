@@ -9,6 +9,7 @@ const EP_TODO = {
   script_review: 'Scénář ke schválení', images_review: 'Obrázky scén ke schválení', video_review: 'Video ke schválení',
   approved: 'Schváleno — naplánovat zveřejnění', failed: 'Výroba se zastavila — zkusit znovu',
 }
+const OWNER_ONLY = ['script_review', 'images_review', 'video_review']   // schvaluje majitel
 
 /** Příspěvky dílu → kde zveřejnění selhalo a jestli selhalo úplně všude. */
 export function postTrouble(posts) {
@@ -36,7 +37,7 @@ async function read(make) {
 /**
  * → { total, items, error }. Položka = { key, tab, pohled?, dil?, title, what, n, bad, owner }.
  * Bez nasazené databázové části vrací 0 a nic nehlásí; `error` = něco se nepodařilo načíst (nula pak nic neznamená).
- * superadmin: false = bez položek, o kterých rozhoduje jen majitel (nové kampaně).
+ * superadmin: false = bez položek, o kterých rozhoduje jen majitel (schvalování dílů, změny kampaní, nové kampaně).
  */
 export async function loadMktTodo({ superadmin = true } = {}) {
   const [eps, posts, props, builds] = await Promise.all([
@@ -48,11 +49,12 @@ export async function loadMktTodo({ superadmin = true } = {}) {
   const launches = builds.data.some(b => b.status === 'built') ? await loadLaunches(builds.data) : { ok: true, data: { enables: [], snaps: [] } }
   const items = [], group = byEpisode(posts.data)
   for (const e of eps.data) {
+    if (!superadmin && OWNER_ONLY.includes(e.status)) continue
     const what = episodeTodo(e, group[e.id])
     if (what) items.push({ key: `e${e.id}`, tab: 'videa', dil: e.id, title: `${e.number ? `Díl ${e.number}` : 'Díl'} — ${e.title || e.seed || 'bez názvu'}`, what, n: 1, bad: e.status === 'failed' || ['scheduled', 'published'].includes(e.status) })
   }
   for (const p of posts.data) if (!p.episode_id && p.status === 'failed') items.push({ key: `p${p.id}`, tab: 'videa', pohled: 'prispevky', title: p.title || 'Příspěvek', what: `Zveřejnění se nepovedlo: ${nets([p.network])}`, n: 1, bad: true })
-  if (props.data.length) items.push({ key: 'props', tab: 'kampane', kotva: 'navrhy', title: 'Návrhy změn kampaní', what: 'Rozhodnout, co se má změnit', n: props.data.length })
+  if (superadmin && props.data.length) items.push({ key: 'props', tab: 'kampane', kotva: 'navrhy', title: 'Návrhy změn kampaní', what: 'Rozhodnout, co se má změnit', n: props.data.length })
   if (superadmin && launches.ok) {
     for (const b of builds.data) {
       const st = b.status === 'built' ? launchState(b, launches.data.enables, launches.data.snaps).state : null

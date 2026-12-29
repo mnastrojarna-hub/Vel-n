@@ -9,6 +9,7 @@ import { subscribeCryptoBadge } from '../pages/accounting/crypto/cryptoBadgeStor
 import { subscribeOpenRefunds, urgentBookingCount, anyOverdue, urgentSubscriptionRefundCount } from '../pages/booking/refundBadgeStore'
 import { useSubscriptionState } from '../pages/subscriptions/subscriptionProbe'
 import { useMarketingState } from '../pages/marketing/mktProbe'
+import { loadMktTodo } from '../pages/marketing/mktTodo'
 
 const ROLE_NAMES = { superadmin: 'Majitel', operator: 'Operátor', manager: 'Manažer', viewer: 'Prohlížeč' }
 
@@ -67,8 +68,19 @@ export default function Sidebar({ admin, onSignOut }) {
   useEffect(() => (seesBookings || seesSubs ? subscribeOpenRefunds(o => setRefunds({ count: o.available && seesBookings ? urgentBookingCount(o.rows) : 0, overdue: o.available && anyOverdue(o.rows),
     sub: o.available && seesSubs ? urgentSubscriptionRefundCount(o.rows) : 0 })) : undefined), [seesBookings, seesSubs])
 
+  // Co v Marketingu čeká na schválení nebo opravu — stejný výpočet jako Marketing → Přehled (mktTodo.js). Výpadek nechá poslední číslo.
+  const [mktTodo, setMktTodo] = useState(0)
+  const seesMkt = NAV.some(s => s.badgeKey === 'marketing'), boss = admin?.role === 'superadmin'
+  useEffect(() => {
+    if (!seesMkt) return undefined
+    let on = true
+    const load = () => loadMktTodo({ superadmin: boss }).then(t => { if (on && !t.error) setMktTodo(t.total) }).catch(() => {})
+    load(); const timer = setInterval(load, 60000)
+    return () => { on = false; clearInterval(timer) }
+  }, [seesMkt, boss])
+
   const badgeValue = (key) => (key === 'messages' ? badges.messages + lowRatings : key === 'bank' ? bank.count + crypto.count
-    : key === 'refunds' ? refunds.count : key === 'subRefunds' ? refunds.sub : badges[key])
+    : key === 'refunds' ? refunds.count : key === 'subRefunds' ? refunds.sub : key === 'marketing' ? mktTodo : badges[key])
   const badgeRed = (key) => key === 'sos' || key === 'gear' || key === 'kiosk' || key === 'refunds' || key === 'subRefunds' || (key === 'messages' && lowRatings > 0)
     || (key === 'bank' && (bank.alert || crypto.alert || crypto.count > 0))
 

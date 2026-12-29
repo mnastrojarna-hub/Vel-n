@@ -7,7 +7,7 @@ import FeatureFlagsTab from './cms/FeatureFlagsTab'
 import SeoHealthTab from './cms/SeoHealthTab'
 
 // Záložky „Proměnné“ a „Stránky CMS“ tu dřív byly jako kopie (proměnné = Texty webu a Firemní údaje, stránky = Blog).
-// Návštěvnost AI robotů je v Marketing → Výsledky; soubor cms/AiTrafficTab.jsx zatím zůstává v kódu.
+// Návštěvnost AI robotů je v Marketing → Výsledky.
 const TABS = [
   { key: 'texty', label: 'Texty webu' },
   { key: 'seo', label: 'Kontrola webu (SEO)' },

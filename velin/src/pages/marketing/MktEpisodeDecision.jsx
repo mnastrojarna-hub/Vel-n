@@ -19,7 +19,7 @@ const shotsText = (n) => plural(n, ['záběru', 'záběrů', 'záběrů'])
 
 export default function MktEpisodeDecision({ e, stage, ctx, act, busy, comment, setComment, notes, setMsg }) {
   const [seconds, setSeconds] = useState(Number(ctx.settings.studio?.target_seconds) || 30)
-  const id = e.id, off = !ctx.masterOn
+  const id = e.id, off = !ctx.masterOn, boss = ctx.superadmin === true   // díly schvaluje jen majitel
   const picked = Object.entries(notes).filter(([, t]) => t.trim()).map(([sid, t]) => ({ id: sid, comment: t.trim() }))
 
   async function approve() {
@@ -80,8 +80,8 @@ export default function MktEpisodeDecision({ e, stage, ctx, act, busy, comment, 
   return (
     <Card>
       <H>{TEXT[stage].h}</H>
-      <Main green={stage === 'video' || undefined} onClick={approve} disabled={busy || (off && stage !== 'video')}>{TEXT[stage].ok}</Main>
-      <div className="mt-2 grid gap-1"><OffNote ctx={ctx} />{stage !== 'video' && <CostLegend />}</div>
+      <Main green={stage === 'video' || undefined} onClick={approve} disabled={busy || !boss || (off && stage !== 'video')}>{TEXT[stage].ok}</Main>
+      <div className="mt-2 grid gap-1">{!boss && <div className="text-xs font-bold" style={{ color: '#92400e' }}>Schválit díl může jen majitel. Vrátit ho s komentářem můžete i vy.</div>}<OffNote ctx={ctx} />{stage !== 'video' && <CostLegend />}</div>
       <More force={picked.length > 0} label={stage === 'script' ? 'Další možnosti: vrátit, zahodit' : 'Další možnosti: předělat, vrátit, zahodit'}>
         {picked.length > 0 && <Muted>Komentář máte u {shotsText(picked.length)} — předělají se jen ty.</Muted>}
         <Dictate value={comment} onChange={setComment} placeholder={TEXT[stage].ph} />
