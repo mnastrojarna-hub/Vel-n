@@ -24,9 +24,9 @@ const HINT = 'Venkovní prostor před displejem (zóna bez dveří). Na rozdíl 
 const MSG_COLOR = { red: '#dc2626', amber: '#b45309', green: '#1a8a18' }
 // V režimu selector jsou audio pole vypnutá (`disabled` — ani klávesnicí; jednotka: kanál venek v selectoru = upozornění,
 // hudba venku nehraje). Výstup venku pak nejde v bloku Venek změnit — editor audia proto v selectoru venek neblokuje.
-const SELECTOR_TITLE = 'Hudba venku hraje jen v režimu multi (Audio → režim)'
+const SELECTOR_TITLE = 'Hudba venku hraje jen v režimu multi (skupina „Zvuk“ → způsob ozvučení)'
 const PARTIAL_TITLE = 'Klíč outdoor existuje, ale nemá světlo ani audio výstup (jednotka hlásí upozornění)'
-const MODES_TITLE = 'Venek má vlastní režim světla a hudby — kóje 1–7 a šatna se řídí časováním v sekci Časování'
+const MODES_TITLE = 'Venek má vlastní režim světla a hudby — kóje a šatna se řídí skupinou „Časování“'
 // Dotyk: čip ve sloupci + jeho „i“ vedle sebe (rozbalený text jde přes celý řádek — HintRow za sloupcem)
 const withToggle = (chip, h) => (h.toggle ? <span className="inline-flex items-center gap-1">{chip}{h.toggle}</span> : chip)
 
@@ -109,22 +109,22 @@ function OutdoorHwEditor({ hardware, doors, disabled, onSave, onDirty }) {
             <Input width={54} type="number" min={1} value={toPhysical(OUTDOOR_LIGHT_ROLE, draft.light.coil)} placeholder="R…" invalid={!!lightErr} onChange={v => setRef('light', 'coil')(fromPhysical(OUTDOOR_LIGHT_ROLE, v))} />
           </div>
         </HintedCell>
-        <Select label="Audio výstup" width={150} className={FIT_SELECT} value={out} options={outOptions} invalid={!!outErr} warn={multi && !out} disabled={!multi}
+        <Select label="Zvukový výstup" width={150} className={FIT_SELECT} value={out} options={outOptions} invalid={!!outErr} warn={multi && !out} disabled={!multi}
           title={outErr || (!multi ? SELECTOR_TITLE : out ? `Výstup ${out} (outdoor.audio.out) — hraje při jakémkoli kódu` : 'Bez výstupu hudba venku nehraje')}
           onChange={setRef('audio', 'out')} />
-        <HintedCell title={relayErr || (!multi ? SELECTOR_TITLE : 'Volitelné enable relé zesilovače venku (zařízení + číslo relé R1…)')} label="Enable relé (volit.)">
+        <HintedCell title={relayErr || (!multi ? SELECTOR_TITLE : 'Nepovinné relé, které zapíná zesilovač venku (enable): modul + číslo relé R1…')} label="Relé zesilovače (enable)">
           <div className="flex gap-1">
             <Select width={96} className={FIT_SELECT} value={draft.audio.dev} options={devOpts(draft.audio.dev)} invalid={!!relayErr} disabled={!multi} onChange={setRef('audio', 'dev')} />
             <span className="self-center text-[11px] font-extrabold" style={{ color: '#6b8c7a', minWidth: 14 }}>R</span>
             <Input width={54} type="number" min={1} value={toPhysical(OUTDOOR_RELAY_ROLE, draft.audio.coil)} placeholder="R…" invalid={!!relayErr} disabled={!multi} onChange={v => setRef('audio', 'coil')(fromPhysical(OUTDOOR_RELAY_ROLE, v))} />
           </div>
         </HintedCell>
-        {!multi && <HintChip tone="amber" title="Přepněte Audio → režim na multi a nastavte výstup venku">hudba venku jen v multi</HintChip>}
-        <Input label="Doběh světla (s)" type="number" min={0} width={110} value={draft.light_after_close_s} placeholder="glob." invalid={afterBad}
+        {!multi && <HintChip tone="amber" title="Ve skupině „Zvuk“ přepněte způsob ozvučení na multi a nastavte výstup venku">hudba venku jen v multi</HintChip>}
+        <Input label="Doběh světla (s)" type="number" min={0} width={110} value={draft.light_after_close_s} placeholder="spol." invalid={afterBad}
           disabled={draft.light_mode !== LIGHT_MODE_AUTO}
           title={draft.light_mode !== LIGHT_MODE_AUTO
             ? 'Doběh se používá jen v režimu „Podle relací“ — v režimu nonstop / trvale zhasnuto nemá co dobíhat.'
-            : 'Za kolik sekund po poslední relaci zhasne venkovní světlo (prázdné = globální „Světlo po zavření“ v časování). Typicky 30–120 s, aby zákazník odcházel ze osvětleného prostoru.'}
+            : 'Za kolik sekund po poslední relaci zhasne venkovní světlo (prázdné = společné „Světlo po zavření“ z časování). Typicky 30–120 s, aby zákazník odcházel ze osvětleného prostoru.'}
           onChange={v => patch(d => ({ ...d, light_after_close_s: v }))} />
       </div>
 

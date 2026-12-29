@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
-import { branchOrFilter } from '../../lib/bookingBranch'
+import { branchOrFilter, effBranchId } from '../../lib/bookingBranch'
 
 // ─── Data stránky pobočky (jen čtení). Každý blok má vlastní chybu — výpadek se nesmí tvářit jako „nic tu není“. ───
 const CODE_BOOKING = ['id', 'status', 'start_date', 'end_date', 'user_id']
@@ -29,7 +29,7 @@ async function fetchBookings(branchId, motoIds, codes) {
   const { data, error } = await supabase.from('bookings').select(BOOKING_COLS)
     .or(branchOrFilter(branchId, motoIds)).in('status', OPEN).order('start_date')
   if (error) return { error }
-  const list = data || []
+  const list = (data || []).filter(b => effBranchId(b) === branchId)
   const have = new Set((codes || []).map(c => c.booking_id))
   const missing = list.filter(b => b.status !== 'pending' && !have.has(b.id))
   if (!missing.length) return { list, without: [] }

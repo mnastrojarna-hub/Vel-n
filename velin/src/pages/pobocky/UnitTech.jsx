@@ -83,7 +83,7 @@ function Unit({ dev, ss, branchName }) {
         ? 'Zamknout volné psaní příkazů na displeji pobočky?'
         : `Povolit na 30 minut psaní libovolných příkazů na displeji pobočky ${branchName}?\nKdo zná diagnostické heslo, dostane na místě příkazovou řádku jednotky.`,
       u.shellFree ? 'Zamknout terminál' : 'Povolit terminál', 'shell_unlock', { minutes: u.shellFree ? 0 : 30 })}>
-        {u.shellFree ? T.SHELL_LOCK_TITLE : 'Na 30 minut pustí psaní příkazů technikovi s diagnostickým heslem; pak se samo zamkne. Se servisním heslem jde terminál rovnou.'}</Tool>
+        {u.shellFree ? T.SHELL_LOCK_TITLE : 'Na 30 minut pustí psaní příkazů technikovi s diagnostickým heslem; pak se samo zamkne. Se servisním heslem jde terminál rovnou. Každý příkaz se zapíše do Hlášení jednotky.'}</Tool>
       {u.hasStatus && lte.mode != null && (
         <Tool label={rndis ? 'Modem → QMI' : 'Modem → RNDIS (experimentální)'} tone="gray" onClick={() => (rndis
           ? confirmSend('Vrátit modem do režimu QMI?\nInternet pobočky vypadne na ~2 minuty.', 'Přepnout modem', 'lte_mode', { mode: 'qmi' })

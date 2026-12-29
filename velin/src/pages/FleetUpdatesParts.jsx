@@ -67,7 +67,7 @@ export function DevicesTable({ devices, latest, now, onDeviceCommand, busy }) {
       hint="„Aktuální“ = jednotka má nejnovější verzi programu. Bezpečnostní záplaty systému si jednotka instaluje sama v noci ve 4:00 (bez restartu). Celou aktualizaci systému (OS) spouští jen tlačítko zde nebo noční automatika — jednotka ji provede, až u ní nikdo nebude.">
       {devices.length === 0 ? <EmptyState text="Žádná aktivní řídicí jednotka (Raspberry)." /> : (
         <div className={`${WRAP} mg-stack-wrap-tab mg-stack-2col`}><table className={`${TABLE} mg-stack-tab`}>{/* 7 sloupců: karty i na tabletu (tam 2 sloupce popisek: hodnota) */}
-          <thead><tr><TH>Pobočka</TH><TH>Jednotka</TH><TH>Verze</TH><TH>Stav</TH><TH>Aktualizace</TH><TH>OS</TH><TH>Akce</TH></tr></thead>
+          <thead><tr><TH>Pobočka</TH><TH>Jednotka</TH><TH>Verze</TH><TH>Stav</TH><TH>Aktualizace</TH><TH>Systém</TH><TH>Akce</TH></tr></thead>
           <tbody>{devices.map(dev => {
             const online = isOnline(dev, now)
             const current = latest ? versionMatches(dev.app_version, latest.commit) : null

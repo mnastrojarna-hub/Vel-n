@@ -76,6 +76,8 @@ function BranchGateCodeBlock({ branchId, hideWhenEmpty = false }) {
       }
       const { data, error: e2 } = await supabase.rpc('admin_notify_branch_gate_code', { p_branch_id: branchId })
       if (e2) throw e2
+      if (data?.error === 'no_active_gate') throw new Error('Kód brány není zapnutý, zprávy se neposlaly.')
+      if (data?.success === false) throw data
       setInfo(`Kódy odeslány ${data?.notified ?? 0} zákazníkům.`)
       audit('branch_gate_code_notified', { notified: data?.notified ?? 0 })
     } catch (e) { setError(staffErr(e, 'Kódy se nepodařilo odeslat.')) }

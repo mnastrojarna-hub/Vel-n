@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase'
+import { plural } from '../lib/format'
 
 // ─── Hudba pobočky — čistá logika (bez JSX) ──────────────────────────────────
 // Tabulka branch_music_tracks + bucket branch-music (public read, cesta <branch_id>/<track_id>.<ext>).
@@ -142,8 +143,8 @@ export function groupTracks(tracks, doors) {
 export function summaryFor(target, groups) {
   const own = (groups.find(g => g.target === target)?.items || []).filter(t => t.is_active).length
   const shared = (groups.find(g => g.target === 'all')?.items || []).filter(t => t.is_active).length
-  if (target === 'all') return { text: own ? `${own} skladeb — hraje všude, kde není vlastní hudba` : '0 skladeb', warn: false }
-  if (own > 0) return { text: `${own} skladeb (vlastní)`, warn: false }
+  if (target === 'all') return { text: own ? `${plural(own, 'skladba', 'skladby', 'skladeb')} — hraje všude, kde není vlastní hudba` : '0 skladeb', warn: false }
+  if (own > 0) return { text: `${plural(own, 'skladba', 'skladby', 'skladeb')} (vlastní)`, warn: false }
   if (shared > 0) return { text: `společná hudba (${shared})`, warn: false }
   return { text: '0 — nehraje nic', warn: true }
 }

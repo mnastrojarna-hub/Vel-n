@@ -97,9 +97,9 @@ function RunRow({ r, deviceName, now, open, onToggle, onDelete }) {
         <Chip tone={mode === 'kompletní' ? 'blue' : 'gray'}>{mode}</Chip>
         {mode === 'kompletní' && zTotal != null && <HintChip tone={zTotal > 0 && zOk === zTotal ? 'green' : 'amber'} title="Zóny bez problému / celkem (0 = nespárováno / bez zapojení)">zóny {zOk ?? '?'}/{zTotal}</HintChip>}
         <Chip tone={s.internet ? 'green' : 'red'}>{s.internet ? 'internet OK' : 'bez internetu'}</Chip>
-        {s.lte != null && <Chip tone={s.lte === 'connected' ? 'blue' : 'amber'}>LTE {txt(s.lte)}</Chip>}
+        {s.lte != null && <Chip tone={s.lte === 'connected' ? 'blue' : 'amber'}>LTE {s.lte === 'connected' ? 'připojené' : txt(s.lte)}</Chip>}
         <Chip tone={devOk != null && devOk === devTotal ? 'green' : 'amber'}>moduly {devOk ?? '?'}/{devTotal ?? '?'}</Chip>
-        <Chip tone="gray">LAN {num(s.hosts) ?? '?'} zařízení</Chip>
+        {num(s.hosts) != null && <Chip tone="gray">na síti zařízení: {num(s.hosts)}</Chip>}
         {dur != null && <Chip tone="gray">{dur} s</Chip>}
         <span className="ml-auto inline-flex items-center gap-1">
           <Btn tone="blue" small onClick={onToggle}>{open ? 'Skrýt' : hasProtocol ? 'Protokol' : 'Detail'}</Btn>

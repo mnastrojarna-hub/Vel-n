@@ -22,6 +22,14 @@ function SignalDot({ signal }) {
   return <><style>{KEYFRAMES}</style><span role="img" aria-label={label} title={label} style={{ width: 12, height: 12, borderRadius: 999, display: 'inline-block', border: '1px solid rgba(0,0,0,.08)', background: '#d4e8e0', ...DOT[signal] }} /></>
 }
 
+// Poslední událost zóny (EventKind v motogo_box/models.py) — neznámá se ukáže, jak přišla
+const EVENT_CZ = {
+  ACCESS_GRANTED: 'kód přijat', ACCESS_DENIED: 'přístup odmítnut', DOOR_OPENED: 'dveře otevřeny', DOOR_CLOSED: 'dveře zavřeny', SESSION_COMPLETED: 'návštěva dokončena',
+  OPEN_TIMEOUT: 'dveře se včas neotevřely', SESSION_OVERTIME: 'překročený čas', SESSION_OVERTIME_ALERT: 'upozornění na překročený čas', FORCED_OPEN: 'dveře otevřeny bez kódu',
+  CONTACT_FAULT: 'porucha kontaktu', CONTACT_TEST: 'test kontaktu', IO_OFFLINE: 'modul neodpovídá', IO_ONLINE: 'modul zase odpovídá', REMOTE_COMMAND: 'příkaz z Velína',
+  PROTOCOL_SHOWN: 'zobrazen předávací protokol', PROTOCOL_SIGNED: 'podepsán předávací protokol',
+}
+
 export default function ZoneTile({ z, door, handover, tech = false, command, onSend, onConfirm, onOpen, onSaveDoor, branchName }) {
   const [sig, setSig] = useState('')
   const state = txt(z.state ?? '').toUpperCase()
@@ -86,7 +94,7 @@ export default function ZoneTile({ z, door, handover, tech = false, command, onS
               {canFlip && <Btn tone="gray" small title={T.POLARITY_TITLE} onClick={flip}>Otočit polaritu</Btn>}
             </HintBlock>
           )}
-          {z.last_event != null && <div className={small} style={{ color: '#6b8c7a' }}>poslední událost: {txt(z.last_event)}</div>}
+          {z.last_event != null && <div className={small} style={{ color: '#6b8c7a' }}>poslední událost: {EVENT_CZ[txt(z.last_event)] || txt(z.last_event)}</div>}
           <div className="flex items-center gap-1.5 flex-wrap mt-auto pt-2">
             <select value={sig} onChange={e => pickSignal(e.target.value)} aria-label={`Signalizace ${name}`} title="Ruční nastavení barevné signalizace"
               className="rounded-btn text-[11px] font-bold outline-none cursor-pointer max-lg:min-h-[36px]" style={{ padding: '4px 6px', background: '#fff', border: '1px solid #d4e8e0', color: '#1a2e22' }}>

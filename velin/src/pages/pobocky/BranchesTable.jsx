@@ -30,9 +30,9 @@ export default function BranchesTable({ list, filtered, alertsByBranch, onOpen, 
               </TD>
               <TD mono bold>{b.branch_code || '—'}</TD>
               <TD bold>
-                {b.name}
+                <span className="mr-2">{b.name}</span>
                 {alerts.length > 0 && (
-                  <span className="ml-2 inline-flex items-center gap-1 rounded-btn text-[11px] font-extrabold uppercase" style={{ padding: '2px 7px', background: '#dc2626', color: '#fff' }}
+                  <span className="inline-flex items-center gap-1 rounded-btn text-[11px] font-extrabold uppercase" style={{ padding: '2px 7px', background: '#dc2626', color: '#fff' }}
                     title={alerts.map(alertLine).join('\n') + '\nOtevřete pobočku a poplach potvrďte.'}>
                     🚨 dveře bez kódu {alerts.length > 1 ? `×${alerts.length}` : ''}
                   </span>

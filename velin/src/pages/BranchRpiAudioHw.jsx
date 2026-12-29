@@ -251,17 +251,17 @@ function DoorAudioCell({ zoneNo, audioRef, audio, devices, devOptions, dup, dupO
         onChange={v => onPatch(p => ({ ...p, audio: { ...p.audio, coil: fromPhysical(AUDIO_ROLE, v) } }))} />
     </div>
   )
-  if (!multi) return <HintedCell title={relayTitle} label="Audio">{relay}</HintedCell>
+  if (!multi) return <HintedCell title={relayTitle} label="Zvuk (relé)">{relay}</HintedCell>
   const unknownOut = !!(out && !names.includes(out))
   const outOptions = [{ value: '', label: '— bez reproduktoru —' }, ...names.map(n => ({ value: n, label: n }))]
   if (unknownOut) outOptions.push({ value: out, label: `${out} (?)` })
   const outTitle = dupOut ? `Výstup ${out} už používá jiná zóna nebo venek — každý zvukový výstup smí patřit jen jedné místnosti.`
     : unknownOut ? `Výstup „${out}“ v seznamu výstupů neexistuje — jednotka by celé zapojení odmítla. Vyberte existující, nebo ho doplňte ve skupině Zvuk.`
       : !out ? 'Bez reproduktoru: po kódu tu hudba nehraje (není to chyba). Až bude reproduktor zapojený, vyberte jeho výstup.'
-        : `Hudba této místnosti hraje přes výstup „${out}“ (nastavuje se v sekci Audio výše).`
+        : `Hudba této místnosti hraje přes výstup „${out}“ (nastavuje se ve skupině „Zvuk“).`
   // Bubliny jsou na PC u výstupu a u relé zvlášť; na dotyku obě vysvětlivky pod jedním „i“ u popisku
   return (
-    <HintedCell label="Audio výstup / relé (volit.)" hint={`${outTitle} Relé: ${relayTitle}`}>
+    <HintedCell label="Zvukový výstup / relé (nepovinné)" hint={`${outTitle} Relé: ${relayTitle}`}>
       <div className="flex gap-1 max-sm:flex-wrap">
         <Select width={150} className={FIT_SELECT} value={out} options={outOptions} invalid={dupOut || unknownOut} title={outTitle}
           onChange={v => onPatch(p => ({ ...p, audio: { ...p.audio, out: v } }))} />

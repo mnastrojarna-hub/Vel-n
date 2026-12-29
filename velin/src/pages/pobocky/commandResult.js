@@ -6,7 +6,7 @@ const SIGNALS = { red: 'červená', green: 'zelená', off: 'vypnuto', green_puls
 /** Krátký název příkazu do řádku s výsledkem. */
 export function commandLabel(command, p = {}) {
   switch (command) {
-    case 'open_door': return `Otevřít ${p.label || `zónu ${p.zone}`}`
+    case 'open_door': return `Otevřít: ${p.label || `zóna ${p.zone}`}`
     case 'light_on': return 'Rozsvítit'
     case 'light_off': return 'Zhasnout'
     case 'music_on': return 'Pustit hudbu'

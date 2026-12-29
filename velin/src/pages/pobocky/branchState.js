@@ -11,11 +11,13 @@ export function runningClosure(closures, branchId, today = pragueToday()) {
     .sort((a, b) => String(b.closed_to).localeCompare(String(a.closed_to)))[0] || null
 }
 
-/** „15. 3.“ (jiný rok než letos i s rokem). */
+/** „15. 3.“; rok jen u dne vzdáleného půl roku a víc (jinak je jasný). */
 export function shortDay(iso, today = pragueToday()) {
   if (!iso) return '—'
-  const [y, m, d] = String(iso).slice(0, 10).split('-')
-  return `${Number(d)}. ${Number(m)}.${y === today.slice(0, 4) ? '' : ` ${y}`}`
+  const day = String(iso).slice(0, 10)
+  const [y, m, d] = day.split('-')
+  const far = Math.abs(new Date(day) - new Date(today)) > 180 * 86400000
+  return `${Number(d)}. ${Number(m)}.${far ? ` ${y}` : ''}`
 }
 
 /** Štítek provozu do seznamu i hlavičky: { label, color, bg, sentence }. */

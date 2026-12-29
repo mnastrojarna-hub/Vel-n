@@ -38,7 +38,7 @@ function Unit({ dev, ss, branchName }) {
 
   async function open(name, params) {
     if (await ask(`Otevřít dveře: ${name}, pobočka ${branchName}?\nZámek se odemkne a proběhne běžný postup jako po zadání kódu. Přesvědčte se, že víte, kdo u dveří stojí.${offlineNote(u)}`,
-      { title: `Otevřít ${name}`, danger: true, confirmLabel: 'Otevřít dveře' })) send('open_door', params)
+      { title: `Otevřít: ${name}`, danger: true, confirmLabel: 'Otevřít dveře' })) send('open_door', params)
   }
   async function allOff() {
     if (await ask(`Vypnout na pobočce ${branchName} světla, hudbu a signalizaci ve všech kójích, šatně i venku?\nDveře to neodemkne ani nezamkne.${offlineNote(u)}`,
@@ -52,6 +52,9 @@ function Unit({ dev, ss, branchName }) {
   async function unlockPin() {
     if (await ask(`Zrušit blokaci zadávání kódů na pobočce ${branchName}?\nBlokace naskočí po opakovaných chybných kódech. Zrušte ji, jen když víte, že kód zkoušel náš zákazník.${offlineNote(u)}`,
       { title: 'Zrušit blokaci', danger: true, confirmLabel: 'Zrušit blokaci' })) send('pin_unlock', {})
+  }
+  async function lockShell() {
+    if (await ask('Zamknout volné psaní příkazů na displeji pobočky?', { title: 'Zamknout terminál', confirmLabel: 'Zamknout terminál' })) send('shell_unlock', { minutes: 0 })
   }
 
   return (
@@ -76,6 +79,12 @@ function Unit({ dev, ss, branchName }) {
         <Line bg="#fee2e2" color="#b91c1c" className="flex items-center gap-2 flex-wrap">
           <span><b>⛔ Displej do {u.pinLockedUntil.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })} nepřijímá kódy</b> — někdo několikrát zadal chybný. Zákazník se teď ke svým věcem nedostane.</span>
           <Btn tone="red" title={T.PIN_UNLOCK_TITLE} onClick={unlockPin} style={{ background: '#dc2626', color: '#fff' }}>Zrušit blokaci zadávání</Btn>
+        </Line>
+      )}
+      {u.shellFree && (
+        <Line bg="#fef3c7" color="#b45309" className="flex items-center gap-2 flex-wrap">
+          <span><b>Na displeji pobočky jde teď psát příkazy technika</b> (terminál odemčený ještě {u.shellMin} min).</span>
+          <Btn tone="red" title={T.SHELL_LOCK_TITLE} onClick={lockShell}>Zamknout terminál</Btn>
         </Line>
       )}
       {noHw.length > 0 && (

@@ -71,7 +71,7 @@ function DoorHwEditor({ doors, devices, audio, outdoor, busy, onSaveDoor, onDirt
     }
     const { hw, error } = draftToHw(draft, devices, audio)
     if (error) { setMsg(m => ({ ...m, [d.id]: { text: error, tone: 'red' } })); return }
-    if (hw.audio?.out && dupOuts.has(hw.audio.out)) { setMsg(m => ({ ...m, [d.id]: { text: `Audio výstup ${hw.audio.out} už používá jiná zóna nebo venek.`, tone: 'red' } })); return }
+    if (hw.audio?.out && dupOuts.has(hw.audio.out)) { setMsg(m => ({ ...m, [d.id]: { text: `Zvukový výstup ${hw.audio.out} už používá jiná zóna nebo venek.`, tone: 'red' } })); return }
     const usedChannel = ZONE_REFS.map(role => channelKey(draft[role.key], role)).find(k => k && dupes.has(k))
     if (usedChannel) { setMsg(m => ({ ...m, [d.id]: { text: `Kanál ${channelLabel(usedChannel)} už používá jiná zóna/role nebo venek.`, tone: 'red' } })); return }
     const ok = await onSaveDoor(d.id, { hw })
@@ -194,8 +194,8 @@ function DoorHwFull({ door, draft, devices, audio, devOptions, dupes, dupZones, 
           )
         })}
         {/* Dotyk: o 16 px širší, aby se „Zavřeno =“ i s tlačítkem „i“ vešlo na jeden řádek (tablet: Uložit zůstane vedle) */}
-        <Input label="Zavřeno =" width={70} value={draft.closed_level} placeholder="glob." className="max-lg:!w-[86px]"
-          title="Jakou hodnotu hlásí vstup modulu, když jsou TYTO dveře zavřené (0 nebo 1). Prázdné = společné nastavení ze sekce „Dveřní kontakty“. Měňte jen když má tato zóna jinak zapojené čidlo."
+        <Input label="Zavřeno =" width={70} value={draft.closed_level} placeholder="spol." className="max-lg:!w-[86px]"
+          title="Jakou hodnotu hlásí vstup modulu, když jsou TYTO dveře zavřené (0 nebo 1). Prázdné = společné nastavení ze skupiny „Časování, kontakty a zabezpečení“. Měňte jen když má tato zóna jinak zapojené čidlo."
           invalid={draft.closed_level !== '' && draft.closed_level !== '0' && draft.closed_level !== '1'}
           onChange={v => onPatch(p => ({ ...p, closed_level: v }))} />
         <div className="flex gap-1 self-center ml-auto">
@@ -215,7 +215,7 @@ function DoorHwFull({ door, draft, devices, audio, devOptions, dupes, dupZones, 
         {/* Dotyk: šířka podle nejdelší volby (16px písmo by „Hraje po zadání kódu“ / „Jako kóje — zhasne po zavření“ uřízlo) */}
         <Select label="Hudba" width={168} className="max-lg:!w-auto" value={draft.music_enabled ?? ''} options={ZONE_MUSIC_OPTIONS}
           warn={draft.music_enabled === '0'}
-          title="Hraje v této kóji / šatně hudba po zadání kódu? „Podle pobočky“ = řídí se hlavním vypínačem v sekci Audio (výchozí, nechte u kójí 1–7). „Nehraje“ umlčí jen tuhle zónu, ostatní hrají dál. Dveří se to nijak netýká, otevírají se vždy."
+          title="Hraje v této kóji / šatně hudba po zadání kódu? „Podle pobočky“ = řídí se hlavním vypínačem ve skupině „Zvuk“ (výchozí, nechte u kójí). „Nehraje“ umlčí jen tuhle zónu, ostatní hrají dál. Dveří se to nijak netýká, otevírají se vždy."
           onChange={v => onPatch(p => ({ ...p, music_enabled: v }))} />
         <Select label="Světlo" width={214} className="max-lg:!w-auto" value={draft.light_until_moto_code ?? ''} options={ZONE_LIGHT_OPTIONS}
           title="Kdy zhasne bílé světlo zóny. „Jako kóje“ = zhasne po zavření dveří (doběh „Světlo po zavření“, u kójí 0 s = hned). „Šatna“ = po zavření dveří svítí dál a zhasne ho až kód motorky, který zákazník zadá po podpisu protokolu (pojistka: max. doba relace zóny)."
@@ -224,7 +224,7 @@ function DoorHwFull({ door, draft, devices, audio, devOptions, dupes, dupZones, 
           const v = draft.timings?.[f.key] ?? ''
           const bad = v !== '' && !(parseInt(v, 10) >= 0)
           return (
-            <Input key={f.key} label={`${f.label} (${f.unit})`} width={132} type="number" min={0} value={v} placeholder="glob."
+            <Input key={f.key} label={`${f.label} (${f.unit})`} width={132} type="number" min={0} value={v} placeholder="spol."
               invalid={bad} title={f.hint} className="max-sm:!w-[calc(50%_-_4px)]"
               onChange={val => onPatch(p => ({ ...p, timings: { ...(p.timings || {}), [f.key]: val } }))} />
           )
