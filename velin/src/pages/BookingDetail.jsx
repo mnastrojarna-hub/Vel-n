@@ -44,6 +44,9 @@ import { loadChainRefundCap, isChainReserved, CHAIN_RESERVED_TEXT } from './book
 import { gearRestoreCheck, bookingDocsStatus, bookingTabs, GEAR_RESTORE_CONFIRM } from './booking/gearBookingActions'
 import { staffErr } from '../lib/staffError'
 
+// Rezervace, kterým tahle karta prohlížeče smlouvu a VOP už nechala vystavit (nepovedené se zkusí při dalším otevření).
+const docsMadeFor = new Set()
+
 export default function BookingDetail() {
   const debugMode = useDebugMode()
   const { id } = useParams()
@@ -142,12 +145,14 @@ export default function BookingDetail() {
         if (d.original_end_date) d.original_end_date = normDate(d.original_end_date)
       }
       if (d && (d.status === 'active' || d.status === 'reserved') && d.payment_status === 'paid') {
-        const { data: genDocs } = await supabase.from('generated_documents').select('id').eq('booking_id', d.id).limit(1)
-        if (!genDocs || genDocs.length === 0) {
+        const { data: genDocs, error: genErr } = await supabase.from('generated_documents').select('id').eq('booking_id', d.id).limit(1)
+        // jen když smlouva opravdu chybí (výpadek dotazu ≠ chybí) a jednou, i když se obrazovka načte dvakrát — jinak vznikaly dvojmo
+        if (!genErr && (!genDocs || genDocs.length === 0) && !docsMadeFor.has(d.id)) {
+          docsMadeFor.add(d.id)
           Promise.allSettled([
             generateBookingDoc('rental_contract', d.id, bookingDocLang(d)),
             generateBookingDoc('vop', d.id, bookingDocLang(d)),
-          ]).catch(() => {})
+          ]).then(rs => { if (rs.some(r => r.status === 'rejected' || r.value?.error)) docsMadeFor.delete(d.id) })
         }
       }
       // Storno bez vratky: paid + cancelled by paymentStatusInfo odvodilo „Čeká na

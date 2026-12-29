@@ -9,7 +9,7 @@ import { kioskReleaseGate, LATE_PICKUP_KIOSK_CHIP, fmtPragueDateTime, isLegacyNo
 import { pickDoorCode } from '../../lib/branchGate'
 import { isGearBooking, bookingBranchType } from '../../lib/bookingKind'
 import CryptoPaymentLine from './CryptoPaymentLine'
-import { STATUS_COLORS as SOS_STATUS } from '../SOSConstants'
+import { STATUS_COLORS as SOS_STATUS, SEVERITY_MAP } from '../SOSConstants'
 import { subTotalNote, freeInSub, useSubPlanName } from '../subscriptions/SubPriceExplain'
 
 export function SOSSection({ booking, sosIncidents, navigate }) {
@@ -49,7 +49,7 @@ export function SOSSection({ booking, sosIncidents, navigate }) {
                 {SOS_STATUS_LABELS[inc.status] || inc.status}
               </span>
             } />
-            {inc.severity && <InfoRow label="Závažnost" value={<span className="inline-block rounded-full text-xs font-extrabold" style={{ padding: '2px 10px', ...(SOS_SEVERITY_COLORS[inc.severity] || SOS_SEVERITY_FALLBACK) }}>{inc.severity.toUpperCase()}</span>} />}
+            {inc.severity && <InfoRow label="Závažnost" value={<span className="inline-block rounded-full text-xs font-extrabold" style={{ padding: '2px 10px', ...(SOS_SEVERITY_COLORS[inc.severity] || SOS_SEVERITY_FALLBACK) }}>{(SEVERITY_MAP[inc.severity]?.label || inc.severity).toUpperCase()}</span>} />}
             {inc.customer_decision && <InfoRow label="Rozhodnutí zákazníka" value={SOS_DECISION_LABELS[inc.customer_decision] || inc.customer_decision} />}
             <InfoRow label="Zavinění" value={inc.customer_fault === true ? '⚠️ Zákazník' : inc.customer_fault === false ? '✅ Nezaviněno' : '—'} />
             <InfoRow label="Nahlášeno" value={inc.created_at ? new Date(inc.created_at).toLocaleString('cs-CZ') : '—'} />
@@ -118,7 +118,7 @@ export function SOSSection({ booking, sosIncidents, navigate }) {
                   className="font-bold cursor-pointer max-lg:min-h-[32px]" style={{ color: '#dc2626', background: 'none', border: 'none', fontFamily: 'monospace', fontSize: 13, padding: 0 }}>
                   #{i2.id.slice(-8).toUpperCase()}
                 </button>
-                <span>{SOS_TYPE_LABELS[i2.type] || i2.type}{i2.severity ? ` (${i2.severity})` : ''} — {SOS_STATUS_LABELS[i2.status] || i2.status}</span>
+                <span>{SOS_TYPE_LABELS[i2.type] || i2.type}{i2.severity ? ` (závažnost ${(SEVERITY_MAP[i2.severity]?.label || i2.severity).toLowerCase()})` : ''} — {SOS_STATUS_LABELS[i2.status] || i2.status}</span>
                 {i2.title && <span>— {i2.title}</span>}
                 <span style={{ color: '#1a2e22' }}>{fmtDT(i2.created_at)}</span>
                 {i2.resolved_at && <span style={{ color: '#1a8a18' }}>→ vyřešeno {fmtDT(i2.resolved_at)}</span>}

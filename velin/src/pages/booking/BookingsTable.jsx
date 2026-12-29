@@ -31,7 +31,7 @@ export default function BookingsTable({ bookings, navigate, fmtDateRange, paidTo
       setDeleteConfirm={setDeleteConfirm} setCancelTarget={setCancelTarget} selected={selected} allSelected={allSelected} toggleAll={toggleAll} toggleOne={toggleOne} branchName={branchName} onBulk={onBulk} />
   }
   return (
-    <Table>
+    <Table className="[&_th]:!px-[9px] [&_td]:!px-[9px]">
       <thead>
         <TRow header>
           {selected && (

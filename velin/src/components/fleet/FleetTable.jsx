@@ -16,7 +16,7 @@ export default function FleetTable({ motos, util, nextService, selected, setSele
     setSelected(next)
   }
   return (
-    <Table>
+    <Table className="[&_th]:!px-[9px] [&_td]:!px-[9px]">
       <thead>
         <TRow header>
           <TH>
@@ -24,7 +24,7 @@ export default function FleetTable({ motos, util, nextService, selected, setSele
               checked={motos.length > 0 && motos.every(m => selected.has(m.id))} onChange={e => toggle(motos, e.target.checked)} />
           </TH>
           <TH>Foto</TH><TH>Model</TH><TH>SPZ</TH><TH>Kategorie</TH><TH>Pobočka</TH>
-          <TH>Stav</TH><TH>Cena/den</TH><TH>Nájezd</TH><TH><span title={`${UTIL_HINT} Posledních ${UTIL_DAYS} dní.`} style={{ cursor: 'help' }}>Vytížení ⓘ</span></TH><TH>Pořízeno</TH><TH>Další servis</TH><TH>Akce</TH>
+          <TH>Stav</TH><TH>Cena/den</TH><TH>Nájezd</TH><TH><span title={`${UTIL_HINT} Posledních ${UTIL_DAYS} dní.`} className="whitespace-nowrap" style={{ cursor: 'help' }}>Vytížení <span className="normal-case">ⓘ</span></span></TH><TH>Pořízeno</TH><TH>Další servis</TH><TH>Akce</TH>
         </TRow>
       </thead>
       <tbody>

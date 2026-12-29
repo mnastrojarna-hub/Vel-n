@@ -250,7 +250,7 @@ function EventRow({ ev, onClick, showStatus, dense, onCheckIn, onSwap, scans, sh
         {/* mobil/tablet: delší pilulky dokladů (co chybí) se zalomí pod jméno, ať ho neořežou */}
         <div className="flex items-center gap-2 max-lg:flex-wrap max-lg:gap-y-1">
           <span className="text-sm truncate" style={{ color: '#1a2e22', minWidth: 0 }}>{ev.customer} <span className="font-mono" style={{ color: '#64748b' }}>{bookingNo(ev.booking.id)}</span></span>
-          <span className="shrink-0 ml-auto"><DocsPills ev={ev} scans={scans} /></span>
+          <span className="lg:shrink-0 max-lg:min-w-0 ml-auto"><DocsPills ev={ev} scans={scans} /></span>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-sm truncate" style={{ color: '#64748b' }}>{place}</span>

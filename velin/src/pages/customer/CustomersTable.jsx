@@ -12,7 +12,7 @@ const Hint = ({ children }) => <span title={STATS_HINT} style={{ cursor: 'help' 
 
 export default function CustomersTable({ customers, selected, appInstalls, docsProps, stats, onOpen, onToggle, onToggleAll }) {
   return (
-    <Table>
+    <Table className="[&_th]:!px-[9px] [&_td]:!px-[9px]">
       <thead>
         <TRow header>
           <TH>
