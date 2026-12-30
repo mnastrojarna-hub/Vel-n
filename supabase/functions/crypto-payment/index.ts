@@ -9,9 +9,11 @@
 // Nečinné bez SQL 20261214* (crypto_unavailable) a při vypnutém přepínači kanálu (crypto_not_allowed;
 // přihlášený admin smí i tak — tichý režim K7 §2). verify_jwt=false (web volá anon klíčem).
 // Moduly: handler.ts (ověření, rozcestník, request/cancel), create.ts, refund-actions.ts, limit.ts.
-import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
-import { handle } from './handler.ts'
-import { withReasons } from '../_shared/reasons/response.ts'
-import { CORS } from './util.ts'
-
-serve((req: Request) => withReasons(req, handle, { cors: CORS, source: 'crypto-payment' }))
+import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { handle } from './handler.ts';
+import { withReasons } from '../_shared/reasons/response.ts';
+import { CORS } from './util.ts';
+serve((req)=>withReasons(req, handle, {
+    cors: CORS,
+    source: 'crypto-payment'
+  }));

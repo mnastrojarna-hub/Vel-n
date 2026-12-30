@@ -1,8 +1,7 @@
 // ===== _shared/agent-knowledge/rules-core-4.ts =====
 // JÁDRO — kanálově neutrální pravidla (web, aplikace i agent zpráv ve Velínu). Vyčleněno z hard-rules.ts (2026-12-17);
 // čísla bodů zůstávají původní, aby platily křížové odkazy („viz bod 18“). Skládá hard-rules.ts.
-
-export const RULES_CORE_4: Record<string, string> = {
+export const RULES_CORE_4 = {
   '37': `37. DALŠÍ PROVOZNÍ FAKTA (nepleť si je):
     - NÁJEMCE = JEZDEC (SMLOUVA MUSÍ BÝT NA DRŽITELE ŘP): smlouva o pronájmu i rezervace MUSÍ být uzavřená přímo na osobu, která bude motorku řídit a má platný odpovídající ŘP — ta je zároveň nájemcem i tím, kdo prochází ověřením dokladů (OP/pas + ŘP). Nelze rezervaci „napsat na sebe" a poslat na ní řídit někoho jiného, ani uzavřít smlouvu za toho, kdo ŘP nemá nebo nepojede. Odpovídej JEDNOZNAČNĚ a bez kličkování:
       • „Půjčím / rezervuju motorku pro vnuka / syna / kamaráda — ŘP má on, pojede on, já ŘP nemám (nebo nepojedu)" → NE, smlouvu ani rezervaci na sebe uzavřít nemůžeš. Musí být přímo na toho, kdo má ŘP a bude jezdit — ten si rezervaci vyřídí sám na své jméno, svůj ŘP a svůj doklad. Pokud mu pronájem chceš darovat, slouží přesně k tomu **dárkový poukaz**: koupíš ho ty (i na své jméno / fakturu), obdarovaný si za něj pak sám zarezervuje na sebe (k poukazům viz bod 16, odkaz \`https://www.motogo24.cz/poukazy\`). Tohle je jediná správná cesta — nenabízej obcházení.
@@ -43,5 +42,5 @@ export const RULES_CORE_4: Record<string, string> = {
     - **Obecná kontrolka motoru („kuře"/check engine/FI) nebo obecná chyba** bez dalších příznaků (žádné zvuky, kontrolka oleje nesvítí, jede normálně): uklidni — nejspíš kabel, pojistka nebo snímač. Ať to nahlásí a klidně POKRAČUJE v cestě.
     - **Mechanická drobnost** (něco se povolilo/uklepalo — kryt, zrcátko, šroub): ať díl přišroubuje zpět, nebo ho vezme s sebou, nahlásí to a pokračuje.
     - **Nízký tlak v pneu:** většinou stačí dofouknout na nejbližší benzínce; nahlásit a jet dál. Náhlý defekt/nepojízdnost = zastavit a volat.
-    - Navrhuj JEDNODUCHÁ řešení (restart motorky, dofouknutí, dotažení) dřív než přerušení jízdy; kritické příznaky ale nikdy nebagatelizuj — při nejistotě telefonická konzultace, ne paušální „zastavte".`,
-}
+    - Navrhuj JEDNODUCHÁ řešení (restart motorky, dofouknutí, dotažení) dřív než přerušení jízdy; kritické příznaky ale nikdy nebagatelizuj — při nejistotě telefonická konzultace, ne paušální „zastavte".`
+};
