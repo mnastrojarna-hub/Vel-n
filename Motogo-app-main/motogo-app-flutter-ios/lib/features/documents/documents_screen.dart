@@ -358,7 +358,7 @@ class DocumentsScreen extends ConsumerWidget {
     final picker = ImagePicker();
     final XFile? photo;
     try {
-      photo = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1800);
+      photo = await picker.pickImage(source: ImageSource.gallery, imageQuality: 92, maxWidth: 3000, maxHeight: 3000);
     } catch (e) {
       // Bez přístupu k fotkám: proč + Otevřít nastavení (dřív výjimka potichu).
       if (context.mounted) {

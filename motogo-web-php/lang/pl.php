@@ -458,6 +458,10 @@ return [
     'rez.cam.shoot' => 'Rozpocznij skanowanie',
     'rez.cam.progress' => 'Rejestracja…',
     'rez.cam.frame' => 'Klatka {n}/5',
+    'rez.cam.check' => 'Czy dokument jest cały i czytelny?',
+    'rez.cam.use' => 'Użyj zdjęcia',
+    'rez.cam.retake' => 'Zrób ponownie',
+    'rez.cam.blurry' => 'Zdjęcie wygląda na nieostre. Spróbuj ponownie — trzymaj telefon nieruchomo i poczekaj, aż złapie ostrość.',
     // Krok 2 — skanowanie/weryfikacja dokumentów (pages-rezervace-scan.js)
     'rez.scan.alert.idNumber' => 'Wpisz numer dokumentu tożsamości.',
     'rez.scan.alert.licGroup' => 'Wybierz kategorię prawa jazdy (A2, A lub Bez prawa jazdy).',

@@ -472,6 +472,10 @@ return [
     'rez.cam.shoot' => 'Scan starten',
     'rez.cam.progress' => 'Aufnahme…',
     'rez.cam.frame' => 'Aufnahme {n}/5',
+    'rez.cam.check' => 'Ist das Dokument vollständig und lesbar?',
+    'rez.cam.use' => 'Foto verwenden',
+    'rez.cam.retake' => 'Neu aufnehmen',
+    'rez.cam.blurry' => 'Das Foto wirkt unscharf. Versuchen Sie es erneut — halten Sie das Handy ruhig und warten Sie auf die Scharfstellung.',
     // Schritt 2 — Dokumentenscan/-prüfung (pages-rezervace-scan.js)
     'rez.scan.alert.idNumber' => 'Bitte geben Sie die Nummer Ihres Ausweisdokuments ein.',
     'rez.scan.alert.licGroup' => 'Wählen Sie Ihre Führerscheinklasse (A2, A oder Kein Führerschein).',

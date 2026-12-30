@@ -653,6 +653,10 @@ return [
     'rez.cam.shoot' => 'Spustit sken',
     'rez.cam.progress' => 'Snímám…',
     'rez.cam.frame' => 'Snímek {n}/5',
+    'rez.cam.check' => 'Je doklad celý a dá se přečíst?',
+    'rez.cam.use' => 'Použít fotku',
+    'rez.cam.retake' => 'Vyfotit znovu',
+    'rez.cam.blurry' => 'Fotka vypadá rozmazaně. Zkuste to znovu — držte telefon v klidu a počkejte na zaostření.',
     // Krok 2 — sken/ověření dokladů (pages-rezervace-scan.js)
     'rez.scan.alert.idNumber' => 'Vyplňte číslo dokladu totožnosti.',
     'rez.scan.alert.licGroup' => 'Vyberte skupinu řidičského oprávnění (A2, A nebo Bez ŘP).',

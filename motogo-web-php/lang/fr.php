@@ -472,6 +472,10 @@ return [
     'rez.cam.shoot' => 'Démarrer le scan',
     'rez.cam.progress' => 'Capture…',
     'rez.cam.frame' => 'Photo {n}/5',
+    'rez.cam.check' => 'Le document est-il entier et lisible ?',
+    'rez.cam.use' => 'Utiliser la photo',
+    'rez.cam.retake' => 'Reprendre',
+    'rez.cam.blurry' => 'La photo semble floue. Réessayez — tenez le téléphone immobile et attendez la mise au point.',
     // Étape 2 — scan/vérification des documents (pages-rezervace-scan.js)
     'rez.scan.alert.idNumber' => 'Veuillez saisir le numéro de votre pièce d\'identité.',
     'rez.scan.alert.licGroup' => 'Sélectionnez la catégorie de votre permis de conduire (A2, A ou Sans permis).',

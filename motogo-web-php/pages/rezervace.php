@@ -106,7 +106,7 @@ $rezKeys = [
     // Výběr data platnosti ŘP (pages-rezervace-steps.js)
     'lic.day','lic.month','lic.year',
     // Kamera / scanner dokladů (pages-rezervace-camera.js)
-    'cam.docs.id','cam.docs.license','cam.close','cam.hint','cam.shoot','cam.progress','cam.frame',
+    'cam.docs.id','cam.docs.license','cam.close','cam.hint','cam.shoot','cam.progress','cam.frame','cam.check','cam.use','cam.retake','cam.blurry',
     // Krok 2 — sken/ověření dokladů (pages-rezervace-scan.js)
     'scan.alert.idNumber','scan.alert.licGroup','scan.alert.licNumber','scan.alert.licExpiry','scan.alert.licValid',
     'scan.alert.licConfirm','scan.alert.pwdShort','scan.alert.pwdMismatch','scan.alert.licRequired','scan.alert.notCreated',

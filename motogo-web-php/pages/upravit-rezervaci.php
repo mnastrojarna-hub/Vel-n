@@ -224,7 +224,7 @@ $keys = [
     'rez.scan.front','rez.scan.backSide','rez.scan.shootFront','rez.scan.shootBack','rez.scan.uploadFront','rez.scan.uploadBack',
     'rez.scan.recognizing','rez.scan.recognizingFrames','rez.scan.recognized','rez.scan.uploaded','rez.scan.docNo',
     'rez.scan.fileUploaded','rez.scan.cantUpload','rez.scan.uploadError',
-    'rez.cam.docs.id','rez.cam.docs.license','rez.cam.close','rez.cam.hint','rez.cam.shoot','rez.cam.progress','rez.cam.frame',
+    'rez.cam.docs.id','rez.cam.docs.license','rez.cam.close','rez.cam.hint','rez.cam.shoot','rez.cam.progress','rez.cam.frame','rez.cam.check','rez.cam.use','rez.cam.retake','rez.cam.blurry',
 
     // Jednotné pravidlo vratky (2026-10-22: čas do začátku rezervace) — js/pages-upravit-rezervaci-refund.js
     'editRez.refund.whyLate','editRez.refund.whyStarted','editRez.refund.whyCap','editRez.refund.shortenAnyway',
