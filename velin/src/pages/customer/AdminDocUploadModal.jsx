@@ -3,6 +3,8 @@ import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import { supabase } from '../../lib/supabase'
 import { staffErr } from '../../lib/staffError'
+import { photoMatchesVideo, mapVideoRectToPhoto } from './docPhotoQuality'
+import { openDocCamera, takeStill, decodeImage, renderCrop, prepareUploadFile, stripB64 } from './docPhotoCapture'
 
 // Admin dodatečné nahrání fotek dokladů za zákazníka.
 // REUSE existující infrastruktury: edge fn `scan-document` (Mindee OCR) +
@@ -18,6 +20,10 @@ import { staffErr } from '../../lib/staffError'
 //   4) OCR (Mindee) jede přes snímky od nejostřejšího, dokud nějaký nevrátí pole
 //      (burst OCR). Pokud Mindee NEODPOVÍ / nevrátí pole, fotka se i tak uloží
 //      (mindee_status='failed') → výsledek je VŽDY success.
+// Kvalita fotky (docPhotoCapture.js / docPhotoQuality.js): kamera se žádá ve vysokém
+// rozlišení s průběžným ostřením; kde to prohlížeč umí, první kandidát je plná
+// fotka z fotoaparátu (takePhoto) oříznutá na rámeček, snímky z videa zůstávají
+// jako záloha pro OCR. Rozmazaná fotka se v náhledu jen OZNÁMÍ — nic neblokuje.
 // Ručně vyplněná čísla v profilu mají přednost před OCR — applyOcrToProfile
 // proto nikdy nepřepíše už vyplněné id_number / license_number / license_expiry,
 // jen doplní prázdná pole a nastaví verified_at (reálný sken proběhl).
@@ -27,35 +33,6 @@ const BURST_FRAMES = 5
 const BURST_INTERVAL_MS = 300
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)) }
-
-// Ostrost snímku = rozptyl (variance) Laplacian-like operátoru přes podvzorek
-// pixelů v šedi. Vyšší = ostřejší. Stejný princip jako web pages-rezervace-camera.js.
-function computeSharpness(ctx, w, h) {
-  try {
-    if (w < 12 || h < 12) return 0
-    const data = ctx.getImageData(0, 0, w, h).data
-    let sum = 0, sumSq = 0, n = 0
-    const gray = (i) => 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]
-    for (let y = 1; y < h - 1; y += 4) {
-      for (let x = 1; x < w - 1; x += 4) {
-        const c = (y * w + x) * 4
-        const l = (y * w + (x - 1)) * 4
-        const r = (y * w + (x + 1)) * 4
-        const t = ((y - 1) * w + x) * 4
-        const b = ((y + 1) * w + x) * 4
-        const lap = Math.abs(4 * gray(c) - gray(l) - gray(r) - gray(t) - gray(b))
-        sum += lap; sumSq += lap * lap; n++
-      }
-    }
-    if (n === 0) return 0
-    const mean = sum / n
-    return sumSq / n - mean * mean
-  } catch { return 0 }
-}
-
-function stripB64(dataUrl) {
-  return dataUrl && dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl
-}
 
 // Má OCR výsledek alespoň jedno použitelné pole pro daný typ dokladu?
 // (Stejná logika jako _rezOcrBurst na webu.) Klíče = výstup scan-document
@@ -97,15 +74,6 @@ function stepLabel(flow, step) {
   return flow.steps.length > 1 ? `${flow.label} — ${step.label}` : flow.label
 }
 
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => resolve(r.result)
-    r.onerror = reject
-    r.readAsDataURL(file)
-  })
-}
-
 // Ořez pořízeného snímku na vodící rámeček, aby se uložil jen samotný doklad bez
 // okolního pozadí. Geometrii zrcadlíme 1:1 s overlay rámečkem v renderu (šířka
 // 88 %, výška dopočítaná z poměru stran a omezená na 84 % výšky), takže výřez
@@ -126,7 +94,11 @@ export default function AdminDocUploadModal({ userId, bookingId, onClose, onUplo
   const [stepIdx, setStepIdx] = useState(0)
   const [camState, setCamState] = useState('idle') // idle | starting | on | denied | unavailable
   const [imageData, setImageData] = useState(null) // data URL náhledu (nejostřejší snímek)
-  const [burstFrames, setBurstFrames] = useState([]) // [b64,…] seřazené od nejostřejšího (jen z kamery)
+  const [burstFrames, setBurstFrames] = useState([]) // [b64,…] plná fotka (je-li) + snímky od nejostřejšího (jen z kamery)
+  const noStillRef = useRef(false)
+  const lastStillRef = useRef(false)
+  const [blurry, setBlurry] = useState(false) // náhled vypadá rozmazaně → jen upozornění
+  const [imageMime, setImageMime] = useState(null) // typ souboru z úložiště (kamera = JPEG)
   const [capturing, setCapturing] = useState(false) // probíhá burst snímání
   const [burstProgress, setBurstProgress] = useState(0) // n pořízených snímků
   const [saved, setSaved] = useState({}) // { 'op:front': true, … } — strany uložené v této session
@@ -172,6 +144,7 @@ export default function AdminDocUploadModal({ userId, bookingId, onClose, onUplo
     setError(null)
     setImageData(null)
     setBurstFrames([])
+    setBlurry(false); setImageMime(null)
     setResult(null)
     setCamState('starting')
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -179,11 +152,8 @@ export default function AdminDocUploadModal({ userId, bookingId, onClose, onUplo
       return
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
-        audio: false,
-      })
-      streamRef.current = stream
+      // Vysoké rozlišení + průběžné ostření; když to zařízení odmítne, jede po staru.
+      streamRef.current = await openDocCamera()
       // Nejdřív vykreslíme <video> (camState='on'); připojení streamu
       // řeší useEffect výše, až element existuje v DOM.
       setCamState('on')
@@ -192,41 +162,62 @@ export default function AdminDocUploadModal({ userId, bookingId, onClose, onUplo
     }
   }
 
-  // Jeden snímek ořízlý na vodící rámeček → vrací { dataUrl, b64, sharp }.
+  // Jeden snímek videa ořízlý na vodící rámeček → { dataUrl, b64, sharp, blurry }.
   function grabFrame(v, aspect) {
-    const { sx, sy, sw, sh } = cropRectForGuide(v.videoWidth, v.videoHeight, aspect)
-    const maxW = 1600
-    const scale = Math.min(1, maxW / sw)
-    const w = Math.round(sw * scale)
-    const h = Math.round(sh * scale)
-    const c = document.createElement('canvas')
-    c.width = w; c.height = h
-    const ctx = c.getContext('2d')
-    ctx.drawImage(v, sx, sy, sw, sh, 0, 0, w, h)
-    const sharp = computeSharpness(ctx, w, h)
-    const dataUrl = c.toDataURL('image/jpeg', 0.85)
-    return { dataUrl, b64: stripB64(dataUrl), sharp }
+    return renderCrop(v, cropRectForGuide(v.videoWidth, v.videoHeight, aspect))
+  }
+
+  // Plná fotka z fotoaparátu oříznutá na vodící rámeček (o 4 % volněji — náhled
+  // videa a fotka se nemusí krýt na pixel). Vrací null, když fotku pořídit nejde,
+  // má jinou orientaci nebo je menší než snímek videa → použije se jen burst.
+  async function grabStill(v, aspect) {
+    let dec = null
+    try {
+      const track = streamRef.current?.getVideoTracks?.()[0]
+      const blob = await takeStill(track)
+      if (!blob) return null
+      dec = await decodeImage(blob)
+      const vw = v.videoWidth, vh = v.videoHeight
+      if (!dec || !photoMatchesVideo(dec.width, dec.height, vw, vh)) return null
+      const rect = mapVideoRectToPhoto(cropRectForGuide(vw, vh, aspect), vw, vh, dec.width, dec.height)
+      if (rect.sw < 16 || rect.sh < 16) return null
+      return renderCrop(dec.source, rect)
+    } catch { return null } finally { if (dec) dec.close() }
   }
 
   // Burst snímání jako v appce/webu: pořídí BURST_FRAMES snímků, seřadí podle
   // ostrosti a nejostřejší nabídne jako náhled. Všechny snímky (od nejostřejšího)
-  // si ponecháme pro burst OCR. Kameru ZÁMĚRNĚ nezastavujeme – po uložení jde
-  // plynule pokračovat na rub bez nového getUserMedia (iOS vyžaduje gesto).
+  // si ponecháme pro burst OCR. Kde to jde, pořídí se nejdřív plná fotka — ta je
+  // pak náhledem a prvním kandidátem, snímky z videa zůstávají za ní. Kameru
+  // ZÁMĚRNĚ nezastavujeme – po uložení jde plynule pokračovat na rub bez nového
+  // getUserMedia (iOS vyžaduje gesto).
   async function captureBurst() {
     const v = videoRef.current
     if (!v || !v.videoWidth || capturing || busy) return
     setError(null); setResult(null)
     setCapturing(true); setBurstProgress(0)
+    const aspect = docType.aspect
+    let still = null
     const frames = []
-    for (let i = 0; i < BURST_FRAMES; i++) {
-      if (!videoRef.current || !videoRef.current.videoWidth) break
-      frames.push(grabFrame(videoRef.current, docType.aspect))
-      setBurstProgress(i + 1)
-      if (i < BURST_FRAMES - 1) await sleep(BURST_INTERVAL_MS)
-    }
+    try {
+      // Po „Znovu“ u plné fotky už jen snímky z videa (kdyby výřez fotky neseděl).
+      if (!noStillRef.current) still = await grabStill(v, aspect)
+      lastStillRef.current = !!still
+      for (let i = 0; i < BURST_FRAMES; i++) {
+        if (!videoRef.current || !videoRef.current.videoWidth) break
+        try { frames.push(grabFrame(videoRef.current, aspect)) } catch { /* jeden snímek nevyšel */ }
+        setBurstProgress(i + 1)
+        if (i < BURST_FRAMES - 1) await sleep(BURST_INTERVAL_MS)
+      }
+    } catch { /* použijeme, co se stihlo pořídit */ }
     frames.sort((a, b) => b.sharp - a.sharp)
-    setBurstFrames(frames.map(f => f.b64))
-    setImageData(frames.length ? frames[0].dataUrl : null)
+    // Fotka první; je-li rozmazaná a snímek z videa ne, jde první ostrý snímek.
+    const all = !still ? frames
+      : (still.blurry && frames[0] && !frames[0].blurry) ? [frames[0], still, ...frames.slice(1)] : [still, ...frames]
+    setBurstFrames(all.map(f => f.b64))
+    setImageData(all.length ? all[0].dataUrl : null)
+    setBlurry(all.length ? !!all[0].blurry : false)
+    setImageMime(null)
     setCapturing(false)
     setBurstProgress(0)
   }
@@ -235,19 +226,26 @@ export default function AdminDocUploadModal({ userId, bookingId, onClose, onUplo
     const file = (e.target.files || [])[0]
     e.target.value = ''
     if (!file) return
-    setError(null); setResult(null); setBurstFrames([])
+    setError(null); setResult(null); setBurstFrames([]); setBlurry(false); setImageMime(null)
     try {
       // Jeden soubor = právě zvolená strana dokladu. Každá strana se nahrává
       // a ukládá samostatně (žádná fronta líc+rub najednou).
-      setImageData(await readFileAsDataUrl(file))
+      // Příliš velká fotka nebo neobvyklý formát se překóduje do JPEG, jinak jdou
+      // původní bajty se správným typem souboru (prepareUploadFile).
+      const f = await prepareUploadFile(file)
+      setImageMime(f.mime)
+      setBlurry(!!f.blurry)
+      setImageData(f.dataUrl)
     } catch {
       setError('Nepodařilo se načíst soubor.')
     }
   }
 
   function retake() {
+    if (lastStillRef.current) noStillRef.current = true
     setImageData(null)
     setBurstFrames([])
+    setBlurry(false); setImageMime(null)
     setResult(null)
     setError(null)
   }
@@ -359,6 +357,8 @@ export default function AdminDocUploadModal({ userId, bookingId, onClose, onUplo
           mindee_status: ocrStatus,
           ocr_fields: ocrStatus === 'ok' ? fields : null,
           doc_side: docType.side,
+          // Soubor z úložiště: skutečný typ (PNG / WebP se dřív uložil jako .jpg).
+          ...(imageMime ? { mime: imageMime } : {}),
         },
       })
       if (saveErr) throw saveErr
@@ -372,6 +372,7 @@ export default function AdminDocUploadModal({ userId, bookingId, onClose, onUplo
       })
       setBurstFrames([])
       setImageData(null)
+      setBlurry(false); setImageMime(null)
       if (nextStep) {
         // Strana uložena → předvybereme zbývající stranu dokladu. Kamera (pokud
         // běží) zůstává zapnutá, ale uložení další strany je opět samostatný krok.
@@ -461,6 +462,11 @@ export default function AdminDocUploadModal({ userId, bookingId, onClose, onUplo
             {/* < 1024 px: výška dle displeje — na telefonu na šířku zůstane Uložit / Vyfotit na obrazovce */}
             <img src={imageData} alt="náhled dokladu" className="max-h-[360px] max-lg:max-h-[min(360px,50dvh)]" style={{ maxWidth: '100%', borderRadius: 4 }} />
           </div>
+          {blurry && (
+            <div className="p-2 mt-2 rounded-lg" style={{ background: '#fef3c7', border: '1px solid #fcd34d', color: '#92400e', fontSize: 13 }}>
+              Fotka vypadá rozmazaně. Zkuste to znovu — držte telefon v klidu a počkejte na zaostření.
+            </div>
+          )}
           <div className="flex justify-between gap-3 mt-3 max-sm:flex-wrap">
             <Button onClick={retake} disabled={busy}>Znovu</Button>
             <Button green onClick={uploadCurrent} disabled={busy}>

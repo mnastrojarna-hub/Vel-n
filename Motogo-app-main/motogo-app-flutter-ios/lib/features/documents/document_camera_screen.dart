@@ -367,5 +367,6 @@ class DocumentFramePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant DocumentFramePainter oldDelegate) =>
+      oldDelegate.isPassport != isPassport;
 }

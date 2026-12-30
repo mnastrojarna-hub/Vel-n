@@ -472,6 +472,10 @@ return [
     'rez.cam.shoot' => 'Start scan',
     'rez.cam.progress' => 'Capturing…',
     'rez.cam.frame' => 'Frame {n}/5',
+    'rez.cam.check' => 'Is the whole document visible and readable?',
+    'rez.cam.use' => 'Use photo',
+    'rez.cam.retake' => 'Retake',
+    'rez.cam.blurry' => 'The photo looks blurry. Try again — hold the phone still and wait for it to focus.',
     // Step 2 — document scan/verification (pages-rezervace-scan.js)
     'rez.scan.alert.idNumber' => 'Please enter your ID document number.',
     'rez.scan.alert.licGroup' => 'Select your driving licence category (A2, A or No licence).',

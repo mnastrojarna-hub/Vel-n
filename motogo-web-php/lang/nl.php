@@ -458,6 +458,10 @@ return [
     'rez.cam.shoot' => 'Scan starten',
     'rez.cam.progress' => 'Opnemen…',
     'rez.cam.frame' => 'Opname {n}/5',
+    'rez.cam.check' => 'Is het hele document zichtbaar en leesbaar?',
+    'rez.cam.use' => 'Foto gebruiken',
+    'rez.cam.retake' => 'Opnieuw',
+    'rez.cam.blurry' => 'De foto lijkt onscherp. Probeer het opnieuw — houd de telefoon stil en wacht tot hij scherpstelt.',
     // Stap 2 — documenten scannen/verifiëren (pages-rezervace-scan.js)
     'rez.scan.alert.idNumber' => 'Voer het nummer van je identiteitsbewijs in.',
     'rez.scan.alert.licGroup' => 'Selecteer je rijbewijscategorie (A2, A of Geen rijbewijs).',

@@ -1,5 +1,7 @@
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,6 +18,8 @@ import 'document_models.dart';
 import 'document_provider.dart';
 import 'docs_gate_provider.dart';
 import 'doc_scan_plan.dart';
+import 'doc_photo_preview.dart';
+import 'doc_photo_quality.dart';
 import '../auth/auth_provider.dart';
 import '../reservations/gear/gear_booking_api.dart' show docScanReturnRouteProvider;
 import '../reservations/gear/gear_docs_scope.dart' show gearIdOnlyGate;
@@ -78,6 +82,10 @@ class _ScannerState extends ConsumerState<DocumentScannerScreen>
   String? _camError;
   FriendlyError? _camFe;
   String? _progressText;
+
+  // Vyfocená a oříznutá fotka čekající na „Použít“ / „Vyfotit znovu“.
+  DocPhotoOut? _pending;
+  XFile? _pendingFile;
 
   // Scan result overlay — shown after each scan
   _ResultKind _resultKind = _ResultKind.none;
@@ -157,10 +165,19 @@ class _ScannerState extends ConsumerState<DocumentScannerScreen>
         (c) => c.lensDirection == CameraLensDirection.back,
         orElse: () => cameras.first,
       );
-      cam = CameraController(back, ResolutionPreset.high,
+      // 4K (zařízení bez 4K dostane nejbližší nižší) — dřív 1280×720, doklad
+      // měl na fotce jen ~600 bodů na šířku.
+      cam = CameraController(back, ResolutionPreset.ultraHigh,
           enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
       _cam = cam;
       await cam.initialize();
+      // Bez blesku (odlesk na dokladu) a fotka vždy na výšku jako rámeček.
+      try {
+        await cam.setFlashMode(FlashMode.off);
+      } catch (_) {}
+      try {
+        await cam.lockCaptureOrientation(DeviceOrientation.portraitUp);
+      } catch (_) {}
       if (!mounted || _cam != cam) {
         // Mezitím zavřeno (pauza appky / odchod ze skeneru) → uklidit.
         if (_cam != cam) await _safeDisposeCam(cam);
@@ -235,23 +252,107 @@ class _ScannerState extends ConsumerState<DocumentScannerScreen>
 
   // ── Capture + scan ──
 
+  /// Zaostří (a změří expozici) v bodě náhledu 0–1. Nikdy nevyhodí chybu.
+  Future<void> _focusAt(double x, double y, {bool settle = false}) async {
+    final cam = _cam;
+    if (cam == null || !cam.value.isInitialized) return;
+    final p = Offset(x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
+    try {
+      if (cam.value.exposurePointSupported) {
+        await cam.setExposurePoint(p).timeout(const Duration(seconds: 1));
+      }
+    } catch (_) {}
+    try {
+      if (cam.value.focusPointSupported) {
+        await cam.setFocusPoint(p).timeout(const Duration(milliseconds: 1800));
+        if (settle) await Future<void>.delayed(const Duration(milliseconds: 350));
+      }
+    } catch (_) {}
+  }
+
+  double get _previewAspect {
+    final ar = _cam?.value.aspectRatio ?? 0;
+    return ar > 0 ? 1 / ar : 9 / 16;
+  }
+
+  /// Ťuknutí do náhledu = zaostřit tam.
+  void _tapFocus(TapUpDetails d) {
+    if (_isCapturing || _scanning || !_camReady) return;
+    final size = MediaQuery.sizeOf(context);
+    final r = docPreviewRect(size.width, size.height, _previewAspect);
+    if (r.width <= 0 || r.height <= 0) return;
+    _focusAt((d.localPosition.dx - r.left) / r.width, (d.localPosition.dy - r.top) / r.height);
+  }
+
+  /// Zaostří na rámeček, vyfotí a v izolátu ořízne podle rámečku.
+  Future<(XFile, DocPhotoOut)> _shoot(_ScanStep step, Size size) async {
+    final aspect = _previewAspect;
+    final f = docFrameFocusPoint(size.width, size.height, aspect);
+    await _focusAt(f.x, f.y, settle: true);
+    final photo = await _cam!.takePicture();
+    final bytes = await photo.readAsBytes();
+    final crop = docFrameCrop(
+        screenW: size.width,
+        screenH: size.height,
+        previewAspect: aspect,
+        isPassport: step.docType == ScanDocType.passport);
+    final out = await compute(processDocPhoto, DocPhotoJob(bytes, crop: crop, previewAspect: aspect));
+    debugPrint('[DocScan] photo ${bytes.length} B → ${out.width}×${out.height}, '
+        '${out.bytes.length} B, crop=${out.cropped}, sharp=${out.score.toStringAsFixed(1)}');
+    return (photo, out);
+  }
+
   Future<void> _capture() async {
-    if (_isCapturing || _scanning || _cam == null ||
+    if (_isCapturing || _scanning || _pending != null || _cam == null ||
         !_cam!.value.isInitialized) return;
 
+    final size = MediaQuery.sizeOf(context);
     setState(() => _isCapturing = true);
     try {
-      final photo = await _cam!.takePicture();
+      final step = _sequence[_stepIdx];
+      var shot = await _shoot(step, size);
+      // Rozmazané → ještě jeden pokus sám, použije se ostřejší.
+      if (shot.$2.blurry && mounted && _cam != null && _cam!.value.isInitialized) {
+        try {
+          final again = await _shoot(step, size);
+          if (again.$2.score > shot.$2.score) shot = again;
+        } catch (_) {}
+      }
       if (!mounted) return;
-      setState(() { _isCapturing = false; _scanning = true; });
+      setState(() {
+        _isCapturing = false;
+        _pendingFile = shot.$1;
+        _pending = shot.$2;
+      });
+    } catch (e) {
+      _captureFailed(e);
+    }
+  }
 
+  void _retakePending() => setState(() {
+        _pending = null;
+        _pendingFile = null;
+      });
+
+  /// „Použít fotku“ → OCR + uložení (fotka se posílá přesně tak, jak ji
+  /// zákazník viděl v náhledu).
+  Future<void> _usePending() async {
+    final photo = _pendingFile;
+    final prepared = _pending?.bytes;
+    if (photo == null || prepared == null || _scanning) return;
+    setState(() {
+      _pending = null;
+      _pendingFile = null;
+      _scanning = true;
+    });
+    try {
       final step = _sequence[_stepIdx];
       debugPrint('[DocScan] Step ${_stepIdx + 1}/${_sequence.length}: '
           '${step.key} (${step.docType.apiType})');
 
       // Nejdřív OCR, pak nahrání fotky s odpovídajícím mindee_status.
       final scanResult = await scanDocumentWithRetry(photo, step.docType,
-          onAttempt: (a, max) {
+          prepared: prepared, onAttempt: (a, max) {
         if (mounted) {
           setState(() => _progressText = a > 1
               ? t(context).trArgs('eoScanAttempt', {'n': a, 'max': max})
@@ -271,6 +372,7 @@ class _ScannerState extends ConsumerState<DocumentScannerScreen>
             : step.key.endsWith('_back')
                 ? 'back'
                 : null,
+        prepared: prepared,
       );
 
       if (!mounted) return;
@@ -337,6 +439,12 @@ class _ScannerState extends ConsumerState<DocumentScannerScreen>
         });
       }
     } catch (e) {
+      _captureFailed(e);
+    }
+  }
+
+  void _captureFailed(Object e) {
+    {
       debugPrint('[DocScan] Capture error: $e');
       if (!mounted) return;
       final step = _sequence[_stepIdx];
@@ -936,6 +1044,16 @@ class _ScannerState extends ConsumerState<DocumentScannerScreen>
     final mq = MediaQuery.of(context);
     final bottomPad = mq.padding.bottom;
     final v2 = MgV2.on(context);
+    final pending = _pending;
+    if (pending != null) {
+      return DocPhotoPreview(
+        bytes: pending.bytes,
+        title: '${step.title} – ${step.side}',
+        blurry: pending.blurry,
+        onUse: _usePending,
+        onRetake: _retakePending,
+      );
+    }
     if (v2 && _camError != null) {
       final fe = _camFe;
       return ScanCameraErrorV2(
@@ -959,14 +1077,15 @@ class _ScannerState extends ConsumerState<DocumentScannerScreen>
 
         // Document frame
         if (_camReady)
-          CustomPaint(painter: v2
+          GestureDetector(behavior: HitTestBehavior.opaque, onTapUp: _tapFocus,
+              child: CustomPaint(painter: v2
               ? DocumentFramePainter(
                   isPassport: step.docType == ScanDocType.passport,
                   scrim: kScanScrimV2,
                   border: kScanBorderV2,
                   corner: kScanCornerV2)
               : DocumentFramePainter(
-                  isPassport: step.docType == ScanDocType.passport)),
+                  isPassport: step.docType == ScanDocType.passport))),
 
         // Processing overlay
         if (_scanning)

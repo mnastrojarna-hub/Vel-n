@@ -3,27 +3,16 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/supabase_client.dart';
 import '../../core/i18n/i18n_provider.dart' show AppTranslations, lastKnownAppLang;
+import 'doc_photo_quality.dart';
 import 'document_models.dart';
 
-/// Resize image for OCR — max 1600px, 80% JPEG.
-/// Mirrors _resizeForOCR from Capacitor doc-scanner-ocr.js.
-/// Top-level so it can run in a background isolate via [compute].
-Uint8List _resizeForOcr(Uint8List bytes) {
-  final decoded = img.decodeImage(bytes);
-  if (decoded == null) return bytes;
-  const maxSize = 1600;
-  if (decoded.width <= maxSize && decoded.height <= maxSize) return bytes;
-
-  final resized = decoded.width >= decoded.height
-      ? img.copyResize(decoded, width: maxSize)
-      : img.copyResize(decoded, height: maxSize);
-  return Uint8List.fromList(img.encodeJpg(resized, quality: 80));
-}
+/// Fotka k odeslání — viz `doc_photo_quality.dart` (max 2400 bodů, kvalitní
+/// zmenšení). Top-level kvůli `compute`.
+Uint8List _resizeForOcr(Uint8List bytes) => resizeDocPhotoForUpload(bytes);
 
 /// User documents from Supabase — ID docs only (for verification screen).
 final documentsProvider = FutureProvider<List<UserDocument>>((ref) async {
@@ -311,18 +300,25 @@ ScanResult _classifyException(Object e, int attempt) {
 /// OCR scan via scan-document edge function.
 /// Mirrors scanOCR from doc-scanner-ocr.js (Mindee v2 enqueue+poll).
 /// Retries up to 3 times with exponential backoff (matching Capacitor).
-/// Image is resized to max 1600px / 80% JPEG before sending.
+/// Fotka se posílá nejvýš 2400 bodů (viz `doc_photo_quality.dart`).
 /// [retryOnNetwork] = false → výpadek spojení / časový limit se neopakuje
 /// (další pokus by na slabém signálu jen prodloužil čekání o minutu).
+/// [prepared] = už zpracovaná fotka (skener: výřez podle rámečku) — pošle se
+/// beze změny a soubor [photo] se nečte.
 Future<ScanResult> scanDocumentWithRetry(XFile photo, ScanDocType docType,
-    {void Function(int attempt, int max)? onAttempt, bool retryOnNetwork = true}) async {
+    {void Function(int attempt, int max)? onAttempt, bool retryOnNetwork = true,
+    Uint8List? prepared}) async {
   const maxAttempts = 3;
   Uint8List? resizedBytes;
 
   try {
-    final rawBytes = await photo.readAsBytes();
-    debugPrint('[DocScan] Raw photo: ${rawBytes.length} bytes');
-    resizedBytes = await compute(_resizeForOcr, rawBytes);
+    if (prepared != null) {
+      resizedBytes = prepared;
+    } else {
+      final rawBytes = await photo.readAsBytes();
+      debugPrint('[DocScan] Raw photo: ${rawBytes.length} bytes');
+      resizedBytes = await compute(_resizeForOcr, rawBytes);
+    }
     debugPrint('[DocScan] Resized: ${resizedBytes?.length} bytes');
   } catch (e) {
     debugPrint('[DocScan] Image prep error: $e');
@@ -495,6 +491,7 @@ Future<DocUploadResult> uploadDocPhoto(
   ScanDocType docType, {
   bool mindeeOk = false,
   String? docSide,
+  Uint8List? prepared,
 }) async {
   final user = MotoGoSupabase.currentUser;
   if (user == null) {
@@ -504,8 +501,8 @@ Future<DocUploadResult> uploadDocPhoto(
 
   // Edge fn: skutečné nahrání fotky.
   try {
-    final rawBytes = await photo.readAsBytes();
-    final resized = await compute(_resizeForOcr, rawBytes);
+    final Uint8List resized =
+        prepared ?? await compute<Uint8List, Uint8List>(_resizeForOcr, await photo.readAsBytes());
     final res = await MotoGoSupabase.client.functions.invoke(
       'save-verification-document',
       body: {

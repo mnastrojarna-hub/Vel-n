@@ -473,6 +473,10 @@ return [
     'rez.cam.shoot' => 'Iniciar escaneo',
     'rez.cam.progress' => 'Capturando…',
     'rez.cam.frame' => 'Foto {n}/5',
+    'rez.cam.check' => '¿Se ve el documento entero y se puede leer?',
+    'rez.cam.use' => 'Usar foto',
+    'rez.cam.retake' => 'Repetir foto',
+    'rez.cam.blurry' => 'La foto parece borrosa. Inténtelo de nuevo — mantenga el móvil quieto y espere a que enfoque.',
     // Paso 2 — escaneo/verificación de documentos (pages-rezervace-scan.js)
     'rez.scan.alert.idNumber' => 'Introduce el número de tu documento de identidad.',
     'rez.scan.alert.licGroup' => 'Selecciona la categoría de tu permiso de conducir (A2, A o Sin permiso).',
