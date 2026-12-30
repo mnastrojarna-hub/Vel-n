@@ -23,7 +23,7 @@ export default function ScheduleServiceModal({ open, onClose, onDone }) {
       setType(null)
       Promise.all([
         supabase.from('branches').select('id, name, type, active').order('name'),
-        supabase.from('motorcycles').select('id, model, spz, status, branch_id, mileage, branches(name)').order('model'),
+        supabase.from('motorcycles').select('id, model, spz, status, branch_id, mileage, branches(name)').neq('status', 'retired').order('model'),
       ]).then(([b, m]) => { setLoadErr(b.error || m.error || null); setBranches(b.data || []); setAllMotos(m.data || []) })
     }
   }, [open])

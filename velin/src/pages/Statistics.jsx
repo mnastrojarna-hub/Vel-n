@@ -13,7 +13,7 @@ import { czk, num, pct } from '../lib/format'
 import { monthStartIso, monthEndIso } from '../lib/localDate'
 import { financeLink } from '../lib/financeLinks'
 import { useAnalyza, failedWhat } from './analyza/analyzaData'
-import { periodStats, periodRange, BOOKINGS_HINT } from './analyza/analyzaCalc'
+import { periodStats, periodRange, BOOKINGS_HINT, RETIRED_HINT } from './analyza/analyzaCalc'
 import { Tiles, Section, Hint } from './analyza/analyzaUi'
 import RezervaceDnyTydne from './analyza/RezervaceDnyTydne'
 import RevenueChart, { UtilizationChart } from './statistics/RevenueChart'
@@ -83,7 +83,7 @@ export default function Statistics({ period }) {
     <div>
       {Object.keys(err).length > 0 && <LoadError error={Object.values(err)[0]} what={failedWhat(err)} onRetry={reload} />}
       <div className="flex flex-wrap items-center gap-3 mb-5">
-        <Link to={MARKETING} className="flex-1 min-w-[260px] text-sm font-bold" style={{ color: '#1a8a18' }}>Odkud chodí zákazníci a návštěvnost webu → Marketing → Výsledky</Link>
+        <Link to={MARKETING} className="flex-1 min-w-[260px] text-sm font-bold" style={{ color: '#1a8a18' }}>Co přinesla reklama a odkud chodí zákazníci → Marketing → Výsledky</Link>
         <Button small onClick={report} disabled={busy}>{busy ? 'Připravuji…' : 'Stáhnout report (soubor)'}</Button>
       </div>
       <Tiles items={[
@@ -108,7 +108,7 @@ export default function Statistics({ period }) {
             <Line label="Tržba" value={kc(s.split.total)} />
             <Line label="Servis podle servisní knihy" value={!d.services ? '—' : s.svc.cost ? `− ${kc(s.svc.cost)}` : kc(0)} note={d.services ? `${s.svc.count} dokončených servisů${s.svc.missing ? `, u ${s.svc.missing} chybí cena` : ''}` : 'nepodařilo se načíst'} />
             {ads > 0 ? <Line label="Útrata reklamy" value={`− ${kc(ads)}`} note="Google, Seznam, Facebook — dny, které Marketing stáhl" /> : <Line label="Útrata reklamy" value="—" note="za období nejsou stažená čísla, neodečítá se" />}
-            <Line total label="Zbývá" value={d.services && !s.svc.missing ? kc(s.split.total - s.svc.cost - ads) : '—'} note={s.svc.missing ? 'Doplňte ceny servisů v servisní knize, pak se číslo spočítá.' : null} />
+            <Line total label="Zbývá" value={d.services ? `${s.svc.missing ? 'nejvýš ' : ''}${kc(s.split.total - s.svc.cost - ads)}` : '—'} note={s.svc.missing ? 'Některé servisy nemají cenu — doplňte ji v servisní knize a číslo se zpřesní.' : null} />
           </Section>
         )}
       </div>
@@ -117,7 +117,7 @@ export default function Statistics({ period }) {
         {d.fleet && <UtilizationChart months={months} />}
         {d.fleet && <BookingsByStatus bookings={inPeriod} />}
         {known && s && <TopMotoRevenue rows={top} />}
-        {s && <Section title="Jak se čísla počítají"><div className="space-y-2"><Hint>{REVENUE_HINT}</Hint><Hint>{UTIL_HINT}</Hint><Hint>{BOOKINGS_HINT}</Hint></div></Section>}
+        {s && <Section title="Jak se čísla počítají"><div className="space-y-2"><Hint>{REVENUE_HINT}</Hint><Hint>{UTIL_HINT}</Hint><Hint>{BOOKINGS_HINT}</Hint><Hint>{RETIRED_HINT}</Hint></div></Section>}
       </div>
       {d.fleet && <RezervaceDnyTydne bookings={d.fleet.bookings} motorcycles={d.fleet.motorcycles} />}
     </div>

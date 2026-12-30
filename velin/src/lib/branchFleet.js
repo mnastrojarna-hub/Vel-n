@@ -12,7 +12,7 @@
 //     přesun přes RPC admin_move_motorcycle(s) a je zalogovaný (strážce 20260929g/h). Nezalogovaný
 //     přesun před tímto datem se tak projeví nejpozději k tomuto datu (přibližné, víc dat neexistuje).
 // Přesun dnes = nečinné dny na nové pobočce až od dneška (ne zpětně za celé období).
-// Vozíky (is_trailer) se do flotily nepočítají; vyřazená motorka (retired) jen do posledního záznamu.
+// Vozíky (is_trailer) ani trvale vyřazené motorky (retired) se do flotily a vytížení nepočítají — ani zpětně (majitel 2026-12-29).
 import { supabase } from './supabase'
 import { effBranchId } from './bookingBranch'
 import { isRealizedBooking } from './revenueUtils'
@@ -91,6 +91,9 @@ export function periodWindow(period, bookings, today = dayNum(new Date())) {
   return { fromDay: f, toDay: t, days: Math.max(0, t - f + 1) }
 }
 
+/** Trvale vyřazená motorka: v přehledech motorek není, její tržby zůstávají v tržbách celkem. */
+export const isRetired = m => m?.status === 'retired'
+
 function isAnchor(b) {
   return !!b && b.is_test !== true && b.status !== 'cancelled' && (b.status !== 'pending' || isRealizedBooking(b))
 }
@@ -118,15 +121,14 @@ export function buildFleetTimeline({ motorcycles, bookings, moves, fromDay, toDa
 
   const out = []
   for (const moto of motorcycles || []) {
-    if (moto.is_trailer && !includeTrailers) continue
+    if (isRetired(moto) || (moto.is_trailer && !includeTrailers)) continue
     const ev = byMoto[moto.id] || { a: [], m: [] }
     const A = ev.a.slice().sort((x, y) => x.s - y.s), M = ev.m.filter(x => x.d != null).sort((x, y) => x.d - y.d)
-    const firsts = [...A.map(x => x.s), ...M.map(x => x.d)], lasts = [...A.map(x => x.e), ...M.map(x => x.d)]
+    const firsts = [...A.map(x => x.s), ...M.map(x => x.d)]
     const acq = dayNum(moto.acquired_at) ?? dayNum(moto.created_at)
     let pStart = Math.min(acq ?? Infinity, ...firsts)
     if (!isFinite(pStart)) pStart = fromDay
-    const pEnd = moto.status === 'retired' ? (lasts.length ? Math.max(...lasts) : -Infinity) : Infinity
-    const a = Math.max(fromDay, pStart), z = Math.min(toDay, pEnd)
+    const a = Math.max(fromDay, pStart), z = toDay
     if (!(a <= z)) continue
     const n = z - a + 1, loc = new Array(n).fill(undefined), rented = new Uint8Array(n), revByBranch = {}
     for (const x of A) {

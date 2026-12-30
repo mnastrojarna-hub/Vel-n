@@ -5,7 +5,7 @@
 // VYTÍŽENÍ = dny, kdy byla motorka půjčená / dny, kdy půjčená být mohla: byla ve flotile, nebyla v servisu a pobočka
 //   neměla zavřeno. Půjčený den se počítá vždy (i kdyby spadl do uzavírky nebo servisu). Vozíky ne. Nejvýš do dneška.
 import { supabase } from './supabase'
-import { fetchAllRows, loadMotoMoves, buildFleetTimeline, dayNum } from './branchFleet'
+import { fetchAllRows, loadMotoMoves, buildFleetTimeline, dayNum, isRetired } from './branchFleet'
 import { revenueRows, INVOICE_PAID_TYPES } from './revenueUtils'
 import { effBranchId } from './bookingBranch'
 import { isGearBooking } from './bookingKind'
@@ -43,12 +43,14 @@ export function revenueByMonth(invoices, monthKeys) {
 
 /**
  * Rozpad tržby podle rezervací. `rows` z revenueIn, `bookings` = všechny rezervace (id, moto_id, branch_id, booking_kind …).
- * → { total, byBooking, byMoto, byBranch, byCustomer, gear (výpůjčky jen výbavy), other (e-shop, poukazy, předplatné), otherRows }
+ * → { total, byBooking, byMoto, byBranch, byCustomer, gear (výpůjčky jen výbavy), other (e-shop, poukazy, předplatné), otherRows,
+ *   retired (trvale vyřazené motorky — v total a byBranch zůstávají, v byMoto nejsou), retiredByBranch }
  */
 export function splitRevenue(rows, bookings, motorcycles = []) {
   const byId = Object.fromEntries((bookings || []).map(b => [b.id, b]))
   const motoBranch = Object.fromEntries((motorcycles || []).map(m => [m.id, m.branch_id]))
-  const out = { total: 0, byBooking: {}, byMoto: {}, byBranch: {}, byCustomer: {}, gear: 0, other: 0, otherRows: [] }
+  const gone = new Set((motorcycles || []).filter(isRetired).map(m => m.id))
+  const out = { total: 0, byBooking: {}, byMoto: {}, byBranch: {}, byCustomer: {}, gear: 0, other: 0, otherRows: [], retired: 0, retiredByBranch: {} }
   const add = (o, k, v) => { if (k) o[k] = (o[k] || 0) + v }
   for (const r of rows || []) {
     out.total += r.amount
@@ -59,6 +61,7 @@ export function splitRevenue(rows, bookings, motorcycles = []) {
     if (!b) { out.other += r.amount; out.otherRows.push(r); continue }
     add(out.byBranch, effBranchId(b, motoBranch), r.amount)
     if (isGearBooking(b)) out.gear += r.amount
+    else if (gone.has(b.moto_id)) { out.retired += r.amount; add(out.retiredByBranch, effBranchId(b, motoBranch), r.amount) }
     else add(out.byMoto, b.moto_id, r.amount)
   }
   return out

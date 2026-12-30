@@ -22,3 +22,12 @@ jako dokončená; dvě spuštění téže kampaně najednou mohla poslat zprávu
 
 Ověření: 8 testů vratek, 10 zkoušek dopisu k dobropisu a 7 zkoušek rozesílky (nic neodešlo ven), SQL na místní kopii databáze, obrazovky na
 podvržených datech. **Nezkoušeno:** skutečná vratka ve Stripe a skutečná rozesílka.
+
+## Doplněno týž den: vyřazené motorky a návštěvnost webu
+
+| Co | Jak to funguje teď | Kde |
+|---|---|---|
+| Trvale vyřazené motorky | Nejsou v žádném přehledu, pořadí ani průměru. Tržby zůstaly v celku, v tabulkách jako jeden řádek „Trvale vyřazené motorky“. Ve Flotile jdou najít přes filtr Stav. | `lib/branchFleet.js` (`isRetired`), `lib/metrics.js` |
+| „Zisk po servisu“ | Přejmenováno na „Zbývá po servisu“ = tržba minus cena servisu (ne čistý zisk). Dřív na začátku pořadí zbyly jen motorky, které měly u všech servisů cenu; teď se počítají všechny a kde cena chybí, píše se „nejvýš“. | `pages/analyza/analyzaCalc.js` (`leftOf`) |
+| Návštěvnost webu | Konkrétní den, týden, měsíc, rok nebo vlastní období, šipkami zpět a dopředu, s porovnáním s předchozím. Klik na řádek tabulky otevře daný den. | Analýza → Návštěvnost webu, Marketing → Výsledky; `visitPeriod.jsx`, `visitCalc.js` |
+| Lidé a roboti zvlášť | Přepínač nahoře. Člověk = aspoň 5 sekund na stránce a pohyb myší, dotyk nebo klávesa. Kdo hned odešel, je mezi roboty (rozeznat nejde). Starší dny než 13. 10. 2026 rozdělit nejdou. | `Navstevnost.jsx`, `RobotStats.jsx`, RPC `get_visitor_stats` / `get_robot_stats` |

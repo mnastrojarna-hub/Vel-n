@@ -146,7 +146,7 @@ export default function Dashboard() {
           <div>doklady: {state.raw.invoices?.length}, tržby tento měsíc {czk(d.monthRevenue)}, minulý {czk(d.lastMonthRevenue)}, výdaje {czk(d.finance.expense)}, neuhrazené zálohy {czk(d.finance.unpaid)}</div>
           <div>graf: {d.revenueChart?.filter(m => m.value > 0).length}/12 měsíců s tržbou</div>
           <div>platby {d.payments?.length}, dokumenty {d.docs?.length}, e-maily {d.emails?.length}, e-shop {d.shopOrders?.length}, otevřené servisy {d.serviceLogs?.length}</div>
-          <div>web 7 dní: {d.visitors ? `${d.visitors.visitors} návštěvníků / ${d.visitors.views} zobrazení` : '—'}, AI konverzace {d.ai?.total ?? '—'}, zprávy {d.messages?.length} (nepřečtené {d.unreadMessages}), SOS {d.sosList?.length}</div>
+          <div>web dnes: {d.visitors ? `${d.visitors.today.visitors} návštěvníků / ${d.visitors.today.views} stránek` : '—'}, AI konverzace {d.ai?.total ?? '—'}, zprávy {d.messages?.length} (nepřečtené {d.unreadMessages}), SOS {d.sosList?.length}</div>
         </div>
       )}
       {quickCheckIn && (

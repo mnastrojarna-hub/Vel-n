@@ -32,11 +32,13 @@ export async function loadRevenue(sb: SB): Promise<R[]> {
     .in('type', PAID_TYPES).order('created_at', { ascending: false }).order('id')))
 }
 
-export type Split = { total: number; byBooking: Record<string, number>; byMoto: Record<string, number>; byBranch: Record<string, number>; byCustomer: Record<string, number>; gearByBranch: Record<string, number>; gear: number; other: number }
-/** Rozpad tržby přes rezervaci dokladu; doklad bez rezervace (e-shop, poukaz, předplatné) = `other`. */
+export type Split = { total: number; byBooking: Record<string, number>; byMoto: Record<string, number>; byBranch: Record<string, number>; byCustomer: Record<string, number>; gearByBranch: Record<string, number>; gear: number; other: number; retired: number; retiredByBranch: Record<string, number> }
+/** Rozpad tržby přes rezervaci dokladu; doklad bez rezervace (e-shop, poukaz, předplatné) = `other`.
+ *  Trvale vyřazené motorky: v total a byBranch zůstávají, v byMoto nejsou (`retired`, `retiredByBranch`). */
 export function splitRevenue(rows: R[], bookings: R[], motorcycles: R[]): Split {
   const byId: R = Object.fromEntries(bookings.map((b) => [b.id, b])), motoBranch: R = Object.fromEntries(motorcycles.map((m) => [m.id, m.branch_id]))
-  const out: Split = { total: 0, byBooking: {}, byMoto: {}, byBranch: {}, byCustomer: {}, gearByBranch: {}, gear: 0, other: 0 }
+  const gone = new Set(motorcycles.filter((m) => m.status === 'retired').map((m) => m.id))
+  const out: Split = { total: 0, byBooking: {}, byMoto: {}, byBranch: {}, byCustomer: {}, gearByBranch: {}, gear: 0, other: 0, retired: 0, retiredByBranch: {} }
   const add = (o: Record<string, number>, k: string | null | undefined, v: number) => { if (k) o[k] = (o[k] || 0) + v }
   for (const r of rows) {
     out.total += r.amount
@@ -46,7 +48,9 @@ export function splitRevenue(rows: R[], bookings: R[], motorcycles: R[]): Split 
     add(out.byBooking, b.id, r.amount)
     const br = bookingBranchOf(b, motoBranch)
     add(out.byBranch, br, r.amount)
-    if (b.booking_kind === 'gear') { out.gear += r.amount; add(out.gearByBranch, br, r.amount) } else add(out.byMoto, b.moto_id, r.amount)
+    if (b.booking_kind === 'gear') { out.gear += r.amount; add(out.gearByBranch, br, r.amount) }
+    else if (gone.has(b.moto_id)) { out.retired += r.amount; add(out.retiredByBranch, br, r.amount) }
+    else add(out.byMoto, b.moto_id, r.amount)
   }
   return out
 }

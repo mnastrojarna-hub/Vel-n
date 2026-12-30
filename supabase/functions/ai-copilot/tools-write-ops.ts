@@ -240,8 +240,8 @@ export async function execWriteOps(name: string, input: R, sb: SB, dryRun: boole
         checks.push({ area: 'bookings', orphaned_bookings: orphaned || 0, no_moto_bookings: noMoto || 0, gear_only_bookings: gearOnly || 0 })
       }
       if (scope === 'all' || scope === 'fleet') {
-        const { count: noPrice } = await sb.from('motorcycles').select('id', { count: 'exact', head: true }).is('price_weekday', null)
-        const { count: noBranch } = await sb.from('motorcycles').select('id', { count: 'exact', head: true }).is('branch_id', null)
+        const { count: noPrice } = await sb.from('motorcycles').select('id', { count: 'exact', head: true }).is('price_weekday', null).neq('status', 'retired')
+        const { count: noBranch } = await sb.from('motorcycles').select('id', { count: 'exact', head: true }).is('branch_id', null).neq('status', 'retired')
         checks.push({ area: 'fleet', no_price: noPrice || 0, no_branch: noBranch || 0 })
       }
       if (scope === 'all' || scope === 'finance') {

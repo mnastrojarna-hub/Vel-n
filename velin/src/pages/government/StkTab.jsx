@@ -25,6 +25,7 @@ export default function StkTab() {
           .from('motorcycles')
           .select('id, model, spz, stk_valid_until, license_required')
           .neq('license_required', 'N')
+          .neq('status', 'retired')
           .order('stk_valid_until')
       )
       if (err) throw err

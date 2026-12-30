@@ -29,7 +29,7 @@ const BUY_COLUMNS = [
   { label: 'Kusů', key: 'pieces' },
   { label: 'Vytížení', key: 'ratio', cell: r => pct(r.ratio), title: UTIL_HINT },
   { label: 'Rezervací na kus', key: 'count', cell: r => num(r.count) },
-  { label: 'Vráceno z ceny', key: 'back', cell: r => pct(r.back), title: 'Zisk po servisu za období ÷ pořizovací cena' },
+  { label: 'Vráceno z ceny', key: 'back', cell: r => pct(r.back), title: 'Tržba po odečtení servisu za období ÷ pořizovací cena. „—“ = u některého servisu chybí cena.' },
   { label: 'Doporučení', key: 'advice', str: true, cell: r => <b style={{ color: ADVICE[r.advice] }}>{r.advice}</b> },
 ]
 

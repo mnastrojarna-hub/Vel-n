@@ -39,7 +39,7 @@ export default function AiTraffic({ range: given }) {
           { label: 'Rezervace z AI', value: num(bookings), sub: 'založené přes partnera, asistenta nebo chat' },
           { label: 'Kolik návštěv vedlo k rezervaci', value: bookings ? pct1(bookings, total) : '—', sub: 'orientačně' },
         ]} />
-        <Muted>Tady jsou stroje, ne lidé — lidé jsou v pohledu Návštěvnost webu. Člověk, který přišel kliknutím z ChatGPT, se počítá mezi lidi.</Muted>
+        <Muted>Tady jsou stroje, ne lidé — lidé a ostatní roboti jsou v pohledu Návštěvnost webu. Člověk, který přišel kliknutím z ChatGPT, se počítá mezi lidi.</Muted>
         {total === 0 && <Empty compact hint="Roboti AI objeví web za několik dní až týdnů od nasazení. Zkontrolujte, že je na webu mapa webu (sitemap.xml) a llms.txt a že je robots.txt neblokuje.">V tomto období žádná návštěva z AI.</Empty>}
         {total > 0 && <>
           <Card><H>Den po dni</H><AiLine data={dailySeries(s.daily_timeline, range)} /></Card>

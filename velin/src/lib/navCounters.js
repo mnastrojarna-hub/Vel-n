@@ -31,13 +31,13 @@ async function loadFast() {
 async function loadSlow() {
   const [inv, stk] = await Promise.allSettled([
     supabase.from('inventory').select('id, stock, min_stock').gt('min_stock', 0),   // minimum 0 = zásoba se nehlídá
-    supabase.from('motorcycles').select('id, stk_valid_until, license_required').not('stk_valid_until', 'is', null),
+    supabase.from('motorcycles').select('id, stk_valid_until, license_required').neq('status', 'retired').not('stk_valid_until', 'is', null),
   ])
   const patch = {}
   if (inv.status === 'fulfilled' && !inv.value.error) patch.lowStock = (inv.value.data || []).filter(i => (i.min_stock || 0) > 0 && i.stock <= i.min_stock).length
   if (stk.status === 'fulfilled' && !stk.value.error) {
     const in30days = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-    // bez motorek, které STK nemají (dětské / bez ŘP) — stejně jako záložka Servis → STK
+    // bez trvale vyřazených a bez motorek, které STK nemají (dětské / bez ŘP) — stejně jako záložka Servis → STK
     patch.stkSoon = (stk.value.data || []).filter(m => m.license_required !== 'N' && m.stk_valid_until && m.stk_valid_until <= in30days).length
   }
   emit(patch)

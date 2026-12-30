@@ -43,7 +43,7 @@ export default function DoporuceniLokaci({ period }) {
     if (!ok) return null
     const s = periodStats(d, period), byCat = branchCategories(s, d.fleet)
     const list = d.branches.map(b => {
-      const u = s.util.byBranch[b.id], motos = avgMotos(u, s.win), revenue = s.split.byBranch[b.id] || 0, motoRevenue = revenue - (s.gearByBranch[b.id] || 0)
+      const u = s.util.byBranch[b.id], motos = avgMotos(u, s.win), revenue = s.split.byBranch[b.id] || 0, motoRevenue = revenue - (s.gearByBranch[b.id] || 0) - (s.split.retiredByBranch[b.id] || 0)
       const now = d.fleet.motorcycles.filter(m => m.branch_id === b.id && !m.is_trailer && m.status !== 'retired').length
       return { ...b, revenue, motoRevenue, ratio: u?.ratio ?? null, motos, now, count: (s.byBranch[b.id] || []).length, perMoto: motos ? motoRevenue / motos : null }
     }).sort((a, b) => b.revenue - a.revenue)

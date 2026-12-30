@@ -23,7 +23,7 @@ function motoStats(motos) {
     b.total++
     if (m.status === 'active') b.active++
     if (m.status === 'maintenance') b.maintenance++
-    if (m.status === 'unavailable' || m.status === 'retired') b.unavailable++
+    if (m.status === 'unavailable') b.unavailable++
   }
   return s
 }
@@ -39,7 +39,7 @@ export function useBranchesList() {
   const load = useCallback(async () => {
     const [br, mo, bo, cl] = await Promise.all([
       supabase.from('branches').select('*').order('name'),
-      supabase.from('motorcycles').select('branch_id, status'),
+      supabase.from('motorcycles').select('branch_id, status').neq('status', 'retired'),
       // Pobočka rezervace = kde zákazník převzal (bookings.branch_id), jinak pobočka motorky (lib/bookingBranch.js)
       supabase.from('bookings').select('id, branch_id, motorcycles!moto_id(branch_id)').in('status', ['active', 'reserved', 'pending']),
       supabase.from('branch_closures').select('*'),

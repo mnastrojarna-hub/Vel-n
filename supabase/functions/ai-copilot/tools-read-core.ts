@@ -62,7 +62,7 @@ export async function execReadCore(name: string, input: R, sb: SB): Promise<unkn
 
     case 'get_fleet_overview': {
       let q = sb.from('motorcycles').select('id, model, brand, spz, vin, status, branch_id, mileage, category, year, price_weekday, price_weekend, image_url, color, deposit_amount, engine_cc, power_kw')
-      if (input.status) q = q.eq('status', input.status)
+      q = input.status ? q.eq('status', input.status) : q.neq('status', 'retired')   // trvale vyřazené jen na vyžádání
       if (input.branch_id) q = q.eq('branch_id', input.branch_id)
       const { data: motos } = await q
       const { data: branches } = await sb.from('branches').select('id, name, branch_code')
@@ -96,7 +96,7 @@ export async function execReadCore(name: string, input: R, sb: SB): Promise<unkn
     case 'get_branches': {
       const [branchesR, motosR] = await Promise.all([
         sb.from('branches').select('id, name, branch_code, is_open, type, created_at'),
-        sb.from('motorcycles').select('id, branch_id, status'),
+        sb.from('motorcycles').select('id, branch_id, status').neq('status', 'retired'),
       ])
       const motos = motosR.data || []
       const branches = (branchesR.data || []).map((b: R) => {

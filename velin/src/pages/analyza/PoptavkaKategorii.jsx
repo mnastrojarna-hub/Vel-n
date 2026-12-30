@@ -7,7 +7,8 @@ import { subBookingSummary, SubBookingsNote } from '../../lib/subBookings'
 import { useMediaQuery } from '../../hooks/useIsMobile'
 import { PHONE_QUERY, WrapTick, sideLegend } from './AnalyzaWrapTick'
 import { useAnalyza, failedWhat } from './analyzaData'
-import { periodStats, avgMotos, catLabel, BOOKINGS_HINT } from './analyzaCalc'
+import { isRetired } from '../../lib/branchFleet'
+import { periodStats, avgMotos, catLabel, BOOKINGS_HINT, RETIRED_HINT } from './analyzaCalc'
 import { DataTable, Section, Bar100, GREEN } from './analyzaUi'
 
 const COLORS = ['#74FB71', '#16a34a', '#14532d', '#eab308', '#f97316', '#2563eb', '#7c3aed', '#94a3b8', '#dc2626', '#0e7490']
@@ -34,7 +35,7 @@ export default function PoptavkaKategorii({ period }) {
 
   const cats = {}
   for (const m of d.fleet.motorcycles) {
-    if (m.is_trailer && !s.split.byMoto[m.id]) continue
+    if (isRetired(m) || (m.is_trailer && !s.split.byMoto[m.id])) continue
     const c = (cats[catOf(m)] ||= { id: catOf(m), motos: 0, count: 0, revenue: 0 })
     if (s.util.byMoto[m.id]?.motoDays) c.motos++
     c.count += (s.byMoto[m.id] || []).length
@@ -45,6 +46,7 @@ export default function PoptavkaKategorii({ period }) {
     return { ...c, name: catLabel(c.id), ratio: u?.ratio ?? null, perMoto: n ? c.revenue / n : null }
   })
   const footer = [
+    (Math.abs(s.retired.revenue) > 0.5 || s.retired.count > 0) && { id: 'retired', label: 'Trvale vyřazené motorky', revenue: s.retired.revenue, count: s.retired.count },
     { id: 'rest', label: 'Mimo kategorie (jen výbava, e-shop, poukazy, předplatné)', revenue: s.split.gear + s.split.other + s.noMoto, count: s.gear.length },
     { id: 'sum', label: 'Celkem', total: true, revenue: s.split.total, count: s.list.length, ratio: s.util.total.ratio },
   ]
@@ -54,7 +56,7 @@ export default function PoptavkaKategorii({ period }) {
   return (
     <div>
       <SubBookingsNote summary={subBookingSummary(s.moto)}>Počítají se do rezervací a vytížení, tržbu za ně nese předplatné.</SubBookingsNote>
-      <DataTable title="Poptávka podle kategorií" columns={COLUMNS} rows={rows} sort={{ key: 'ratio', dir: 'desc' }} footer={footer} help={<>{REVENUE_HINT} {BOOKINGS_HINT} {UTIL_HINT}</>} />
+      <DataTable title="Poptávka podle kategorií" columns={COLUMNS} rows={rows} sort={{ key: 'ratio', dir: 'desc' }} footer={footer} help={<>{REVENUE_HINT} {BOOKINGS_HINT} {UTIL_HINT} {RETIRED_HINT}</>} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Section title="Podíl kategorií na tržbě motorek">
           {pie.length === 0 ? <Empty compact>Za zvolené období není žádná tržba motorek.</Empty> : (

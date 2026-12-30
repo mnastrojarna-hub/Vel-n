@@ -26,7 +26,7 @@ export async function execAnalytics(name: string, input: R, sb: SB): Promise<unk
       for (const m of raw.motorcycles) { mbm[m.id] = m.branch_id; mById[m.id] = m }
       for (const b of fleet.bookings) branchOfBooking[b.id] = bookingBranchOf(b, mbm)
       const stats = raw.branches.map((branch: R) => {
-        const mc = raw.motorcycles.filter((m: R) => m.branch_id === branch.id && !m.is_trailer).length
+        const mc = raw.motorcycles.filter((m: R) => m.branch_id === branch.id && !m.is_trailer && m.status !== 'retired').length
         const bb = completed.filter((b: R) => bookingBranchOf(b, mbm) === branch.id)
         const gearRevenue = fleet.split.gearByBranch[branch.id] || 0
         const rev = Math.round((fleet.split.byBranch[branch.id] || 0) - gearRevenue)
@@ -41,7 +41,7 @@ export async function execAnalytics(name: string, input: R, sb: SB): Promise<unk
         // Výpůjčky JEN VÝBAVY na pobočce (bookings.branch_id) — mimo moto metriky, obrat zvlášť
         const gb = raw.gearBookings.filter((b: R) => isRealizedBooking(b) && b.branch_id === branch.id)
         const gearRental = { reservations: gb.length, revenue: Math.round(gearRevenue) }
-        return { id: branch.id, name: branch.name, city: branch.city, type: branch.type, gear_rental: gearRental, motorcycle_count: mc, avg_fleet: Math.round(avgFleet * 10) / 10, moto_days: md, reservations: bb.length, revenue: rev, revenue_per_moto: ok ? Math.round(rev / avgFleet) : null, utilization_pct: utilPct(fleet.util.byBranch[branch.id]), rented_days: rd, estimated_profit_per_moto: ppy != null ? Math.round(ppy) : null, trend: chg > 10 ? 'Rostoucí' : chg < -5 ? 'Klesající' : 'Stagnující', trend_change_pct: Math.round(chg * 10) / 10 }
+        return { id: branch.id, name: branch.name, city: branch.city, type: branch.type, gear_rental: gearRental, motorcycle_count: mc, avg_fleet: Math.round(avgFleet * 10) / 10, moto_days: md, reservations: bb.length, revenue: rev, revenue_per_moto: ok ? Math.round((rev - (fleet.split.retiredByBranch[branch.id] || 0)) / avgFleet) : null, utilization_pct: utilPct(fleet.util.byBranch[branch.id]), rented_days: rd, estimated_profit_per_moto: ppy != null ? Math.round(ppy) : null, trend: chg > 10 ? 'Rostoucí' : chg < -5 ? 'Klesající' : 'Stagnující', trend_change_pct: Math.round(chg * 10) / 10 }
       })
       const totalRev = stats.reduce((s: number, b: R) => s + b.revenue, 0)
       const totalRes = stats.reduce((s: number, b: R) => s + b.reservations, 0)
@@ -56,7 +56,7 @@ export async function execAnalytics(name: string, input: R, sb: SB): Promise<unk
       const raw = await fetchAnalyticsRawData(sb, pm)
       const metrics = await loadMetrics(sb, pm, raw.motorcycles)
       const completed = raw.bookings.filter((b: R) => isRealizedBooking(b))
-      const ms = raw.motorcycles.map((moto: R) => {
+      const ms = raw.motorcycles.filter((m: R) => m.status !== 'retired').map((moto: R) => {
         const mb = completed.filter((b: R) => b.moto_id === moto.id)
         const rev = Math.round(metrics.split.byMoto[moto.id] || 0), u = metrics.util.byMoto[moto.id], rd = u?.rentedDays || 0
         return { id: moto.id, model: moto.model, brand: moto.brand, category: moto.category, status: moto.status, mileage: moto.mileage, purchase_price: moto.purchase_price, reservations: mb.length, revenue: rev, rented_days: rd, utilization_pct: utilPct(u) ?? 0, avg_daily_rate: rd > 0 ? Math.round(rev / rd) : 0 }
@@ -78,9 +78,10 @@ export async function execAnalytics(name: string, input: R, sb: SB): Promise<unk
       const metrics = await loadMetrics(sb, pm, raw.motorcycles)
       const mcm: R = {}; for (const m of raw.motorcycles) mcm[m.id] = m.category || 'unknown'
       const completed = raw.bookings.filter((b: R) => isRealizedBooking(b))
-      const cmc: R = {}; for (const m of raw.motorcycles) { const c = m.category || 'unknown'; cmc[c] = (cmc[c] || 0) + 1 }
+      const cmc: R = {}; for (const m of raw.motorcycles) { if (m.status === 'retired') continue; const c = m.category || 'unknown'; cmc[c] = (cmc[c] || 0) + 1 }
       const cs: R = {}
-      for (const b of completed) { const c = mcm[b.moto_id] || 'unknown'; if (!cs[c]) cs[c] = { res: 0, rev: 0, rd: 0 }; cs[c].res++; }
+      const gone = new Set(raw.motorcycles.filter((m: R) => m.status === 'retired').map((m: R) => m.id))
+      for (const b of completed) { if (gone.has(b.moto_id)) continue; const c = mcm[b.moto_id] || 'unknown'; if (!cs[c]) cs[c] = { res: 0, rev: 0, rd: 0 }; cs[c].res++; }
       const cat0 = (c: string) => (cs[c] ||= { res: 0, rev: 0, rd: 0 })
       for (const [id, v] of Object.entries(metrics.split.byMoto)) cat0(mcm[id] || 'unknown').rev += v
       for (const [c, u] of Object.entries(metrics.util.byCategory)) if (u.rentedDays) cat0(c).rd = u.rentedDays
@@ -101,11 +102,12 @@ export async function execAnalytics(name: string, input: R, sb: SB): Promise<unk
       const fleet = await loadMetrics(sb, pm, raw.motorcycles)
       const pd = fleet.days
       const st = fleet.byBranch[branchId]
-      const bMotos = raw.motorcycles.filter((m: R) => m.branch_id === branchId && !m.is_trailer)
+      const bMotos = raw.motorcycles.filter((m: R) => m.branch_id === branchId && !m.is_trailer && m.status !== 'retired')
       // Rezervace = pobočka rezervace; sloty/obsazenost = moto-dny kategorie na pobočce; count = AKTUÁLNÍ počet kusů
       const mbm: R = {}, mcm: R = {}
       for (const m of raw.motorcycles as R[]) { mbm[m.id] = m.branch_id; mcm[m.id] = m.category || 'unknown' }
-      const revRows = fleet.bookings.filter((b: R) => b.booking_kind !== 'gear' && fleet.split.byBooking[b.id] && bookingBranchOf(b, mbm) === branchId)
+      const gone = new Set(raw.motorcycles.filter((m: R) => m.status === 'retired').map((m: R) => m.id))
+      const revRows = fleet.bookings.filter((b: R) => b.booking_kind !== 'gear' && !gone.has(b.moto_id) && fleet.split.byBooking[b.id] && bookingBranchOf(b, mbm) === branchId)
       const cf: R = {}
       const cfe = (c: string) => (cf[c] ||= { count: 0, rev: 0, md: st?.cats[c]?.motoDays || 0, rd: st?.cats[c]?.rentedDays || 0 })
       for (const m of bMotos) cfe(m.category || 'unknown').count++

@@ -79,7 +79,7 @@ export async function execReadMisc(name: string, input: R, sb: SB): Promise<unkn
 
     case 'get_government_overview': {
       try {
-        const { data: motos, error: err } = await sb.from('motorcycles').select('id, model, brand, spz, stk_valid_until, insurance_price, status')
+        const { data: motos, error: err } = await sb.from('motorcycles').select('id, model, brand, spz, stk_valid_until, insurance_price, status').neq('status', 'retired')
         if (err) throw err
         const today = now.toISOString().slice(0, 10)
         const d30 = new Date(now.getTime() + 30 * 86400000).toISOString().slice(0, 10)
@@ -111,7 +111,7 @@ export async function execReadMisc(name: string, input: R, sb: SB): Promise<unkn
     case 'get_pricing_overview': {
       try {
         let q = sb.from('motorcycles').select('id, model, brand, spz, price_weekday, price_weekend, price_mon, price_tue, price_wed, price_thu, price_fri, price_sat, price_sun, category, status')
-        if (input.motorcycle_id) q = q.eq('id', input.motorcycle_id)
+        q = input.motorcycle_id ? q.eq('id', input.motorcycle_id) : q.neq('status', 'retired')
         const { data: motos, error: err } = await q
         if (err) throw err
         const mids = (motos || []).map((m: R) => m.id)
