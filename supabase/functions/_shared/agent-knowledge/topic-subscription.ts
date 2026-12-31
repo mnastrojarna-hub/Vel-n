@@ -2,27 +2,14 @@
 // Téma „předplatné“ pro get_knowledge (2026-12-17): MECHANIKA bez čísel. Ceny, limity, lhůty, sazby, pobočky a
 // stav prodeje vrací živě get_subscription_info (get_subscription_offer + nastavení Velína); vlastní stav
 // předplatitele get_my_subscription (jen aplikace, JWT zákazníka). Co server dělá, je ověřeno z SQL 20261215a*.
-
-import type { AgentChannel } from './channel.ts'
-import { OFF_NO_PROMISE_CS, SUB_OFF_REPLY_CS } from './off-wording.ts'
-import { subPurchaseCodesCs, type SubPurchaseCodes } from './topic-subscription-codes.ts'
-import { subCompanyInvoiceCs } from './topic-subscription-company.ts'
-
-/** Pojem z Velína — NIKDY „rezervace dopředu“. */
-export const SUB_MAX_FUTURE_TERM = 'maximální počet nadcházejících rezervací najednou'
-
-/** Krátké pravidlo pro kanál, kde se předplatné neprodává (majitel 2026-12-17: vypnuté = mlčet). */
-export const SUB_SALES_CLOSED_CS = `PRODEJ PŘEDPLATNÉHO JE V TOMTO KANÁLU TEĎ VYPNUTÝ: předplatné NEPRODÁVEJ, neodkazuj na jeho koupi ani na jeho stránku a NEUVÁDĚJ jeho ceny ani tarify. Sám ho NIKDY nezmiňuj. Na přímý dotaz řekni jen: „${SUB_OFF_REPLY_CS}“ a nabídni běžnou rezervaci motorky — bez čísel a odkazů. ${OFF_NO_PROMISE_CS} VÝJIMKA: zákazník, který předplatné UŽ MÁ, dostane plnou podporu (čerpání, platby, obnovení, odstoupení) — mechanika je v get_knowledge("subscription").`
-
-export function subscriptionTopicCs(ch: AgentChannel, salesOpen: boolean, codes: SubPurchaseCodes | null = null, companyInvoice = false): string {
-  const selling = salesOpen
-    ? `PRODEJ V TOMTO KANÁLU BĚŽÍ. Tarify, ceny a limity uváděj VÝHRADNĚ z get_subscription_info (tarif se \`sold_out=true\` nenabízej). ${ch.kind === 'web'
-        ? 'Zájemce pošli na stránku Předplatné (odkaz ze sekce ODKAZY NA WEB; koupě po přihlášení), předplatitele na Moje předplatné nebo do aplikace MotoGo24.'
-        : 'Zájemce naveď v aplikaci na „Pořídit předplatné“, předplatitele na „Spravovat předplatné“ (totéž jde na webu: Předplatné / Moje předplatné).'}`
-    : SUB_SALES_CLOSED_CS
-  const own = ch.kind === 'app'
-    ? 'Stav přihlášeného zákazníka čti z get_my_subscription (tarif, zaplaceno do, další platba, dluh, od kdy lze čerpat, lhůta odstoupení, výpůjčky). Jestli konkrétní termín a motorku předplatné pokryje, ověř přes check_subscription_booking — vrátí i větu pro zákazníka a nejbližší možný termín.'
-    : 'Na webu zákazníka neověříš — jeho vlastní stav (tarif, platby, dluh, čerpání) NEZNÁŠ a nehádáš; pošli ho na Moje předplatné (po přihlášení) nebo do aplikace.'
+import { OFF_NO_PROMISE_CS, SUB_OFF_REPLY_CS } from './off-wording.ts';
+import { subPurchaseCodesCs } from './topic-subscription-codes.ts';
+import { subCompanyInvoiceCs } from './topic-subscription-company.ts';
+/** Pojem z Velína — NIKDY „rezervace dopředu“. */ export const SUB_MAX_FUTURE_TERM = 'maximální počet nadcházejících rezervací najednou';
+/** Krátké pravidlo pro kanál, kde se předplatné neprodává (majitel 2026-12-17: vypnuté = mlčet). */ export const SUB_SALES_CLOSED_CS = `PRODEJ PŘEDPLATNÉHO JE V TOMTO KANÁLU TEĎ VYPNUTÝ: předplatné NEPRODÁVEJ, neodkazuj na jeho koupi ani na jeho stránku a NEUVÁDĚJ jeho ceny ani tarify. Sám ho NIKDY nezmiňuj. Na přímý dotaz řekni jen: „${SUB_OFF_REPLY_CS}“ a nabídni běžnou rezervaci motorky — bez čísel a odkazů. ${OFF_NO_PROMISE_CS} VÝJIMKA: zákazník, který předplatné UŽ MÁ, dostane plnou podporu (čerpání, platby, obnovení, odstoupení) — mechanika je v get_knowledge("subscription").`;
+export function subscriptionTopicCs(ch, salesOpen, codes = null, companyInvoice = false) {
+  const selling = salesOpen ? `PRODEJ V TOMTO KANÁLU BĚŽÍ. Tarify, ceny a limity uváděj VÝHRADNĚ z get_subscription_info (tarif se \`sold_out=true\` nenabízej). ${ch.kind === 'web' ? 'Zájemce pošli na stránku Předplatné (odkaz ze sekce ODKAZY NA WEB; koupě po přihlášení), předplatitele na Moje předplatné nebo do aplikace MotoGo24.' : 'Zájemce naveď v aplikaci na „Pořídit předplatné“, předplatitele na „Spravovat předplatné“ (totéž jde na webu: Předplatné / Moje předplatné).'}` : SUB_SALES_CLOSED_CS;
+  const own = ch.kind === 'app' ? 'Stav přihlášeného zákazníka čti z get_my_subscription (tarif, zaplaceno do, další platba, dluh, od kdy lze čerpat, lhůta odstoupení, výpůjčky). Jestli konkrétní termín a motorku předplatné pokryje, ověř přes check_subscription_booking — vrátí i větu pro zákazníka a nejbližší možný termín.' : 'Na webu zákazníka neověříš — jeho vlastní stav (tarif, platby, dluh, čerpání) NEZNÁŠ a nehádáš; pošli ho na Moje předplatné (po přihlášení) nebo do aplikace.';
   return `PŘEDPLATNÉ MotoGo24 — MECHANIKA (čísla VŽDY z nástroje, nikdy z hlavy):
 ${selling}
 ${own}
@@ -54,5 +41,5 @@ VÝMĚNA MOTORKY u výpůjčky z předplatného: bez doplatku (platí se jen př
 KÓDY ODMÍTNUTÍ: zákazníkovi řekni větu z pole \`message\` nástroje (ne kód) a co udělat dál.
 PŘESNÉ SMLUVNÍ ZNĚNÍ (smlouva o předplatném, dodatek): get_legal_document — bez parametru vypíše dostupné dokumenty; ujednání cituj jen z vráceného českého znění, nic nedomýšlej.
 
-CO SMÍŠ / NESMÍŠ: vysvětluješ a naviguješ. Předplatné NEPRODÁVÁŠ, výpůjčku z předplatného NEZAKLÁDÁŠ, platby nespouštíš, tarif neměníš, za zákazníka neodstupuješ. Běžnou placenou rezervaci předplatiteli založit smíš (web) — přistavení se mu spočítá sazbou tarifu samo.`
+CO SMÍŠ / NESMÍŠ: vysvětluješ a naviguješ. Předplatné NEPRODÁVÁŠ, výpůjčku z předplatného NEZAKLÁDÁŠ, platby nespouštíš, tarif neměníš, za zákazníka neodstupuješ. Běžnou placenou rezervaci předplatiteli založit smíš (web) — přistavení se mu spočítá sazbou tarifu samo.`;
 }

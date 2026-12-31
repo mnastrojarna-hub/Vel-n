@@ -12,7 +12,6 @@
 // Nečinné bez SQL 20261214* (odpověď skipped:'sql_missing'). Nikdy nevidí soukromé klíče; veřejný klíč ani adresy
 // se nelogují. Secrets (volitelné): ETH_RPC_URL, TRONGRID_API_KEY.
 // Moduly: handler.ts, run.ts (běh), scan.ts (zdroje dat), wallet.ts (adresy), admin-actions.ts + refund-admin.ts (Velín).
-import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
-import { handle } from './handler.ts'
-
-serve(handle)
+import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { handle } from './handler.ts';
+serve(handle);
