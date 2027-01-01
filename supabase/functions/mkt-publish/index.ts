@@ -10,40 +10,65 @@
 // Volat smí server (cron) a účet Velínu s přístupem do Marketingu. Bez SQL 20261226* vrací sql_missing.
 // Přístupy: MKT_META_TOKEN (Instagram, Facebook), MKT_YT_CLIENT_ID / MKT_YT_CLIENT_SECRET / MKT_YT_REFRESH_TOKEN.
 // Moduly: run.ts (běh), instagram.ts, facebook.ts, youtube.ts, metrics.ts; společné _shared/mkt/*.
-import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
-import { CORS, json, loadSettings, masterOn, mktCaller, serviceClient, type Row } from '../_shared/mkt/core.ts'
-import { runPublish } from './run.ts'
-import { runMetrics } from './metrics.ts'
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-serve(async (req: Request): Promise<Response> => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
-  if (req.method !== 'POST') return json({ success: false, error: 'method_not_allowed' }, 405)
-  const sb = serviceClient()
-  const caller = await mktCaller(req, sb)
-  if (!caller.kind) return json({ success: false, error: 'forbidden' }, 403)
-  const body = (await req.json().catch(() => ({}))) as Row
-  const action = typeof body.action === 'string' ? body.action : 'publish'
+import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
+import { CORS, json, loadSettings, masterOn, mktCaller, serviceClient } from '../_shared/mkt/core.ts';
+import { runPublish } from './run.ts';
+import { runMetrics } from './metrics.ts';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+serve(async (req)=>{
+  if (req.method === 'OPTIONS') return new Response('ok', {
+    headers: CORS
+  });
+  if (req.method !== 'POST') return json({
+    success: false,
+    error: 'method_not_allowed'
+  }, 405);
+  const sb = serviceClient();
+  const caller = await mktCaller(req, sb);
+  if (!caller.kind) return json({
+    success: false,
+    error: 'forbidden'
+  }, 403);
+  const body = await req.json().catch(()=>({}));
+  const action = typeof body.action === 'string' ? body.action : 'publish';
   try {
-    const { missing, settings } = await loadSettings(sb)
-    if (missing) return json({ success: false, error: 'sql_missing' })
-    if (!masterOn(settings)) return json({ success: false, error: 'master_off' })
+    const { missing, settings } = await loadSettings(sb);
+    if (missing) return json({
+      success: false,
+      error: 'sql_missing'
+    });
+    if (!masterOn(settings)) return json({
+      success: false,
+      error: 'master_off'
+    });
     if (action === 'publish') {
       if (typeof body.post_id === 'string' && UUID.test(body.post_id)) {
         // čekající posune na teď; příspěvek s chybou zkusí od začátku znovu (Velín se předtím ptá)
-        const now = Date.now()
+        const now = Date.now();
         await sb.from('mkt_posts').update({
-          status: 'scheduled', attempts: 0, error: null,
-          publish_at: new Date(now - 10_000).toISOString(), updated_at: new Date(now).toISOString(),
-        }).eq('id', body.post_id).in('status', ['scheduled', 'failed'])
+          status: 'scheduled',
+          attempts: 0,
+          error: null,
+          publish_at: new Date(now - 10_000).toISOString(),
+          updated_at: new Date(now).toISOString()
+        }).eq('id', body.post_id).in('status', [
+          'scheduled',
+          'failed'
+        ]);
       }
-      return json(await runPublish(sb, settings))
+      return json(await runPublish(sb, settings));
     }
-    if (action === 'metrics') return json(await runMetrics(sb, settings))
-    return json({ success: false, error: 'unknown_action' }, 400)
+    if (action === 'metrics') return json(await runMetrics(sb, settings));
+    return json({
+      success: false,
+      error: 'unknown_action'
+    }, 400);
   } catch (e) {
-    console.error('mkt-publish', action, (e as Error).message)
-    return json({ success: false, error: 'internal', detail: String((e as Error).message || e).slice(0, 300) }, 500)
+    console.error('mkt-publish', action, e.message);
+    return json({
+      success: false,
+      error: 'internal',
+      detail: String(e.message || e).slice(0, 300)
+    }, 500);
   }
-})
+});

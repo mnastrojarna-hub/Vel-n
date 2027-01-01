@@ -1,5 +1,5 @@
 // ===== _shared/reasons/customer-de-es.ts — texty odmítnutí pro zákazníka, němčina + španělština =====
-export const DE: Record<string, string> = {
+export const DE = {
   swap_pay_first: 'Für den Motorradtausch muss zuerst der Aufpreis bezahlt werden. Bisher wurde nichts geändert — bitte fahren Sie mit dem Zahlungsschritt fort.',
   tech: 'Die Anfrage konnte nicht verarbeitet werden. Bitte versuchen Sie es erneut; besteht das Problem weiter, kontaktieren Sie uns.',
   auth: 'Bitte melden Sie sich für diese Aktion an.',
@@ -58,9 +58,9 @@ export const DE: Record<string, string> = {
   email: 'Die E-Mail stimmt nicht mit dem angemeldeten Konto überein oder ist bereits registriert — bitte melden Sie sich an.',
   bank_account: 'Für die Erstattung per Überweisung benötigen wir Ihre Kontonummer.',
   staff_only: 'Das kann nur unser Team erledigen. Bitte kontaktieren Sie uns.',
-  internal: 'Auf unserer Seite ist ein Fehler aufgetreten. Nichts wurde doppelt ausgeführt — bitte versuchen Sie es gleich erneut oder kontaktieren Sie uns.',
-}
-export const ES: Record<string, string> = {
+  internal: 'Auf unserer Seite ist ein Fehler aufgetreten. Nichts wurde doppelt ausgeführt — bitte versuchen Sie es gleich erneut oder kontaktieren Sie uns.'
+};
+export const ES = {
   swap_pay_first: 'Para cambiar de moto primero hay que pagar el suplemento. Todavía no se ha cambiado nada: continúa con el paso de pago.',
   tech: 'No se pudo procesar la solicitud. Inténtelo de nuevo; si el problema continúa, contáctenos.',
   auth: 'Inicie sesión para continuar.',
@@ -119,5 +119,5 @@ export const ES: Record<string, string> = {
   email: 'El correo no coincide con la cuenta con sesión iniciada o ya está registrado: inicie sesión.',
   bank_account: 'Para devolver por transferencia necesitamos su número de cuenta.',
   staff_only: 'Esto solo puede hacerlo nuestro equipo. Contáctenos.',
-  internal: 'Se produjo un error por nuestra parte. Nada se hizo dos veces: inténtelo de nuevo en un momento o contáctenos.',
-}
+  internal: 'Se produjo un error por nuestra parte. Nada se hizo dos veces: inténtelo de nuevo en un momento o contáctenos.'
+};
