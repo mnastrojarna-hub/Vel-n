@@ -74,7 +74,7 @@ export default function GearExtraModal({ row, onClose, onSaved }) {
         <Field label="Velikosti" hint="oddělené čárkou; prázdné = bez velikosti">
           <input value={form.sizesText} onChange={e => set({ sizesText: e.target.value })} className={cls} style={INPUT} placeholder="S, M, L, XL, 2XL" />
         </Field>
-        {sizesChanged && <p className="text-sm font-bold" style={{ color: '#b45309' }}>Velikosti se mění — po uložení zadejte počty kusů pro nové velikosti, jinak se doplněk zákazníkům neukáže.</p>}
+        {sizesChanged && <p className="text-sm font-bold" style={{ color: '#b45309' }}>Velikosti se mění — po uložení zadejte počty kusů pro nové velikosti, při zapnutém „Kontrolovat sklad“ se jinak doplněk zákazníkům neukáže.</p>}
         <label className="flex items-center gap-2 cursor-pointer text-sm font-bold max-lg:min-h-[40px]" style={{ color: '#1a2e22' }}>
           <input type="checkbox" checked={form.is_active} onChange={e => set({ is_active: e.target.checked })} className="accent-[#1a8a18]" style={{ width: 18, height: 18 }} />
           Aktivní (nabízí se zákazníkům, kde jsou zadané kusy)

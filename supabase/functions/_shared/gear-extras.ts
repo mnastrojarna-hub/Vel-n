@@ -56,9 +56,13 @@ export function offerExtra(r: GearExtraRow, lang: string): Any {
   }
 }
 
-/** Klíče doplňků, kterých má některá pobočka aspoň kus; null = sklad nejde přečíst. */
+/** Klíče nabízených doplňků: „Kontrolovat sklad“ vypnuté = všechny, zapnuté = kterých má některá pobočka aspoň kus; null = nejde přečíst. */
 export async function stockedExtraKeys(sb: Any): Promise<Set<string> | null> {
   try {
+    const chk = await sb.from('app_settings').select('value').eq('key', 'gear_stock_check').maybeSingle()
+    if (!chk.error && chk.data?.value?.gear_rental !== true) {
+      return new Set((await loadGearExtraRows(sb)).map((r) => String(r.key)))
+    }
     const { data, error } = await sb.from('gear_extras_stock').select('key, quantity')
     if (error || !Array.isArray(data)) return null
     return new Set((data as Any[]).filter((s) => Number(s.quantity) > 0).map((s) => String(s.key)))
@@ -79,7 +83,7 @@ export async function motoExtrasOffer(sb: Any, lang: string): Promise<Any | null
     if (!items.length) return null
     return {
       items,
-      notice: 'Doplňková výbava k rezervaci MOTORKY je ZDARMA a přidává se přímo v rezervaci motorky (rezervační formulář nebo Upravit rezervaci). Jen u motorek z pobočky Mezná a podle skutečného skladu — co je v termínu volné, ukáže až formulář, konkrétní kus neslibuj. Na samoobslužné pobočce Velké Němčice se nenabízí. Kotoučový zámek je součástí každé motorky. Bez motorky se tytéž doplňky půjčují za cenu za kus → `get_gear_rental_offer` (`extras`).',
+      notice: 'Doplňková výbava k rezervaci MOTORKY je ZDARMA a přidává se přímo v rezervaci motorky (rezervační formulář nebo Upravit rezervaci). Jen u motorek z pobočky Mezná — co je v termínu volné, ukáže až formulář, konkrétní kus neslibuj. Na samoobslužné pobočce Velké Němčice se nenabízí. Kotoučový zámek je součástí každé motorky. Bez motorky se tytéž doplňky půjčují za cenu za kus → `get_gear_rental_offer` (`extras`).',
     }
   } catch { return null }
 }
