@@ -1741,7 +1741,7 @@ return [
     'voucher.customPlaceholder' => 'Введіть суму',
     'voucher.extras' => 'Аксесуари',
     'voucher.printLabel' => 'Фізичний сертифікат',
-    'voucher.printNote' => 'Друк і поштові витрати',
+    'voucher.printNote' => 'Друк, подарункове пакування та доставка поштою',
     'voucher.printPrice' => '+229 Kč',
     'voucher.totalPrice' => 'Загальна вартість:',
     'voucher.agreement' => '* Погоджуюся з <a href="{href}" target="_blank">умовами надання послуг</a>',

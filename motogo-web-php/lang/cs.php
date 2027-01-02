@@ -1748,7 +1748,7 @@ return [
     'voucher.customPlaceholder' => 'Zadejte částku',
     'voucher.extras' => 'Doplňky',
     'voucher.printLabel' => 'Fyzický poukaz',
-    'voucher.printNote' => 'Tisk a poštovné',
+    'voucher.printNote' => 'Tisk, dárkové balení a poštovné',
     'voucher.printPrice' => '+229 Kč',
     'voucher.totalPrice' => 'Celková cena:',
     'voucher.agreement' => '* Souhlasím s <a href="{href}" target="_blank">obchodními podmínkami</a>',

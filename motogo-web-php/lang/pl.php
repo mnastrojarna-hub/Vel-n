@@ -764,7 +764,7 @@ return [
     'voucher.customPlaceholder' => 'Wprowadź kwotę',
     'voucher.extras' => 'Dodatki',
     'voucher.printLabel' => 'Bon fizyczny',
-    'voucher.printNote' => 'Druk i wysyłka',
+    'voucher.printNote' => 'Druk, opakowanie prezentowe i wysyłka',
     'voucher.printPrice' => '+229 Kč',
     'voucher.totalPrice' => 'Cena całkowita:',
     'voucher.agreement' => '* Zgadzam się z <a href="{href}" target="_blank">warunkami handlowymi</a>',

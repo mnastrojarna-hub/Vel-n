@@ -785,7 +785,7 @@ return [
     'voucher.customPlaceholder' => 'Saisissez le montant',
     'voucher.extras' => 'Options',
     'voucher.printLabel' => 'Bon physique',
-    'voucher.printNote' => 'Impression et envoi postal',
+    'voucher.printNote' => 'Impression, emballage cadeau et envoi postal',
     'voucher.printPrice' => '+229 Kč',
     'voucher.totalPrice' => 'Prix total :',
     'voucher.agreement' => '* J\'accepte les <a href="{href}" target="_blank">conditions générales</a>',

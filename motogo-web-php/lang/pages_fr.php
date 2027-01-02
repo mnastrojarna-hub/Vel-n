@@ -335,10 +335,13 @@ return [
             'how' => [
                 'title' => 'Comment utiliser le bon',
                 'items' => [
-                    '<strong>Motos de tourisme</strong> – un road trip le week-end dans la région de Vysočina ou à travers toute la Tchéquie.',
-                    '<strong>Motos sportives</strong> – de l\'adrénaline pure dans les virages.',
-                    '<strong>Enduro</strong> – terrain facile et aventure loin des grands axes.',
+                    '<strong>Motos de tourisme</strong> – un road trip le temps d\'un week-end, en Tchéquie ou à l\'étranger.',
+                    '<strong>Motos Naked</strong> – une conduite dynamique pleine de plaisir et d\'adrénaline.',
+                    '<strong>Supermoto</strong> – une conduite pleine d’adrénaline dans les virages.',
+                    '<strong>Choppers et cruisers</strong> – une balade décontractée et stylée, où la route est la destination.',
                     '<strong>Motos pour enfants</strong> – premiers tours de roue pour les petits pilotes, sous surveillance.',
+                    '<strong>Scooters</strong> – une conduite simple sans passer les vitesses, idéale pour une sortie dans les environs.',
+                    '<strong>Équipement</strong> – location de casque, cagoule, veste, pantalon et gants.',
                 ],
             ],
             'catalog_cta' => [

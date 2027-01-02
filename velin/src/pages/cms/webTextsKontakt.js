@@ -138,13 +138,16 @@ export const PAGE_POUKAZY = {
       ]
     },
     {
-      id: 'how', label: 'Jak poukaz využít (4 body)', location: 'Pravý sloupec',
+      id: 'how', label: 'Na co lze poukaz uplatnit (každá kategorie zvlášť)', location: 'Pravý sloupec',
       fields: [
         { key: 'web.poukazy.how.title', label: 'Nadpis sekce', default: 'Jak poukaz využít' },
-        { key: 'web.poukazy.how.items.0', label: 'Bod 1', type: 'textarea', default: '<strong>Cestovní motorky</strong> – víkendový roadtrip po Vysočině i celé ČR.' },
-        { key: 'web.poukazy.how.items.1', label: 'Bod 2', type: 'textarea', default: '<strong>Sportovní motorky</strong> – adrenalinová jízda v zatáčkách.' },
-        { key: 'web.poukazy.how.items.2', label: 'Bod 3', type: 'textarea', default: '<strong>Enduro</strong> – lehký terén a dobrodružství mimo hlavní cesty.' },
-        { key: 'web.poukazy.how.items.3', label: 'Bod 4', type: 'textarea', default: '<strong>Dětské motorky</strong> – první jízdy pro malé jezdce pod dohledem.' },
+        { key: 'web.poukazy.how.items.0', label: 'Cestovní motorky', type: 'textarea', default: '<strong>Cestovní motorky</strong> – víkendový roadtrip po celém Česku i v zahraničí.' },
+        { key: 'web.poukazy.how.items.1', label: 'Naked motorky', type: 'textarea', default: '<strong>Naked motorky</strong> – dynamická jízda plná zábavy a adrenalinu.' },
+        { key: 'web.poukazy.how.items.2', label: 'Supermoto', type: 'textarea', default: '<strong>Supermoto</strong> – adrenalinová jízda v zatáčkách.' },
+        { key: 'web.poukazy.how.items.3', label: 'Choppery a cruisery', type: 'textarea', default: '<strong>Choppery a cruisery</strong> – pohodová vyjížďka ve stylu, kde je cesta cílem.' },
+        { key: 'web.poukazy.how.items.4', label: 'Dětské motorky', type: 'textarea', default: '<strong>Dětské motorky</strong> – první jízdy pro malé jezdce pod dohledem.' },
+        { key: 'web.poukazy.how.items.5', label: 'Skútry', type: 'textarea', default: '<strong>Skútry</strong> – jednoduché svezení bez řazení, ideální na výlet po okolí.' },
+        { key: 'web.poukazy.how.items.6', label: 'Výbava', type: 'textarea', default: '<strong>Výbava</strong> – pronájem helmy, kukly, bundy, kalhot a rukavic.' },
       ]
     },
     {
@@ -220,7 +223,7 @@ export const PAGE_KOUPIT_POUKAZ = {
         { key: 'web.layout.voucher.customPlaceholder', label: 'Placeholder — Zadejte částku', default: 'Zadejte částku' },
         { key: 'web.layout.voucher.extras', label: 'H3 „Doplňky"', default: 'Doplňky' },
         { key: 'web.layout.voucher.printLabel', label: 'Doplněk — název (Fyzický poukaz)', default: 'Fyzický poukaz' },
-        { key: 'web.layout.voucher.printNote', label: 'Doplněk — poznámka (Tisk a poštovné)', default: 'Tisk a poštovné' },
+        { key: 'web.layout.voucher.printNote', label: 'Doplněk — poznámka (co je v ceně)', default: 'Tisk, dárkové balení a poštovné' },
         { key: 'web.layout.voucher.printPrice', label: 'Doplněk — cena (jen popisek, účtovanou částku mění vývojář)', default: '+229 Kč' },
         { key: 'web.layout.voucher.totalPrice', label: 'Label „Celková cena:"', default: 'Celková cena:' },
         { key: 'web.layout.voucher.agreement', label: 'Souhlas s obchodními podmínkami (HTML — ponech {href})', type: 'textarea', default: '* Souhlasím s <a href="{href}" target="_blank">obchodními podmínkami</a>' },
