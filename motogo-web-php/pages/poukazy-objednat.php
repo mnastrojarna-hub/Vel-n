@@ -64,7 +64,7 @@ $form = '<div class="gift-voucher-order gv-order">' .
     '<div class="gv-sec gv-sec--extra">' . $gvSecT(3, te('voucher.extras')) .
     '<div class="gv-equipments">' .
         '<label class="gv-equipment-btn">' .
-            '<input type="checkbox" name="equipmentId[]" id="gv-print" value="print" data-price="180">' .
+            '<input type="checkbox" name="equipmentId[]" id="gv-print" value="print" data-price="229">' .
             '<div><strong>' . te('voucher.printLabel') . '</strong><br><small>' . te('voucher.printNote') . '</small></div>' .
             '<span class="gv-eq-price">' . te('voucher.printPrice') . '</span>' .
         '</label>' .
@@ -177,9 +177,11 @@ function getAmount(){
 // Slevové kódy (js/voucher-codes.js): víc kódů, cenu a platnost určuje server
 var GC=window.MGVoucherCodes?MGVoucherCodes({url:SUPABASE_URL,key:SUPABASE_ANON_KEY,T:GV_I18N.code,errGen:GV_I18N.errGen,fmt:fmt,
   amount:getAmount,print:function(){return printCb&&printCb.checked;},onChange:function(){update();}}):null;
+// Tisk a poštovné: jediná částka stránky = data-price u zaškrtávátka (server: process-payment + quote_web_voucher_order)
+var PRINT_FEE=Number(printCb&&printCb.getAttribute("data-price"))||229;
 function update(){
   var a=getAmount();
-  var eq=printCb&&printCb.checked?180:0;
+  var eq=printCb&&printCb.checked?PRINT_FEE:0;
   var totalCzk=a+eq;
   // se slevovým kódem platí cena ze serveru (jen když odpovídá aktuální hodnotě a tisku)
   var q=GC?GC.quote(a,eq):null;
@@ -215,7 +217,7 @@ form.addEventListener("submit",function(e){
   if(!agr||!agr.checked){alert(GV_I18N.errAgr);return;}
 
   var isPrint=printCb&&printCb.checked;
-  var printFee=isPrint?180:0;
+  var printFee=isPrint?PRINT_FEE:0;
   var total=amount+printFee;
   var gq=GC?GC.quote(amount,printFee):null;
   if(gq)total=Number(gq.total);
@@ -240,7 +242,7 @@ form.addEventListener("submit",function(e){
     body:JSON.stringify({
       amount:total,voucher_amount:amount,type:"shop",source:"web",
       mode:"checkout",customer_email:email,customer_name:name,
-      customer_phone:phone,is_print:isPrint,
+      customer_phone:phone,is_print:isPrint,print_fee:printFee,
       shipping_address:isPrint?addr:null,
       billing_address:addr,
       customer_company:company||null,

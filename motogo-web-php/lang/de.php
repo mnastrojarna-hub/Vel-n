@@ -941,7 +941,7 @@ return [
     'voucher.extras' => 'Zusatzleistungen',
     'voucher.printLabel' => 'Physischer Gutschein',
     'voucher.printNote' => 'Druck und Versand',
-    'voucher.printPrice' => '+180 Kč',
+    'voucher.printPrice' => '+229 Kč',
     'voucher.totalPrice' => 'Gesamtpreis:',
     'voucher.agreement' => '* Ich stimme den <a href="{href}" target="_blank">Geschäftsbedingungen</a> zu',
     'voucher.continueToPay' => 'Weiter zur Zahlung',

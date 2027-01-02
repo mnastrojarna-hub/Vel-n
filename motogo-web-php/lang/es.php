@@ -787,7 +787,7 @@ return [
     'voucher.extras' => 'Extras',
     'voucher.printLabel' => 'Vale físico',
     'voucher.printNote' => 'Impresión y envío',
-    'voucher.printPrice' => '+180 Kč',
+    'voucher.printPrice' => '+229 Kč',
     'voucher.totalPrice' => 'Precio total:',
     'voucher.agreement' => '* Acepto los <a href="{href}" target="_blank">términos y condiciones</a>',
     'voucher.continueToPay' => 'Continuar al pago',

@@ -1749,7 +1749,7 @@ return [
     'voucher.extras' => 'Doplňky',
     'voucher.printLabel' => 'Fyzický poukaz',
     'voucher.printNote' => 'Tisk a poštovné',
-    'voucher.printPrice' => '+180 Kč',
+    'voucher.printPrice' => '+229 Kč',
     'voucher.totalPrice' => 'Celková cena:',
     'voucher.agreement' => '* Souhlasím s <a href="{href}" target="_blank">obchodními podmínkami</a>',
     'voucher.continueToPay' => 'Pokračovat k platbě',

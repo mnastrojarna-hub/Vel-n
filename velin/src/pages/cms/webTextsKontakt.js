@@ -221,7 +221,7 @@ export const PAGE_KOUPIT_POUKAZ = {
         { key: 'web.layout.voucher.extras', label: 'H3 „Doplňky"', default: 'Doplňky' },
         { key: 'web.layout.voucher.printLabel', label: 'Doplněk — název (Fyzický poukaz)', default: 'Fyzický poukaz' },
         { key: 'web.layout.voucher.printNote', label: 'Doplněk — poznámka (Tisk a poštovné)', default: 'Tisk a poštovné' },
-        { key: 'web.layout.voucher.printPrice', label: 'Doplněk — cena (+180 Kč)', default: '+180 Kč' },
+        { key: 'web.layout.voucher.printPrice', label: 'Doplněk — cena (jen popisek, účtovanou částku mění vývojář)', default: '+229 Kč' },
         { key: 'web.layout.voucher.totalPrice', label: 'Label „Celková cena:"', default: 'Celková cena:' },
         { key: 'web.layout.voucher.agreement', label: 'Souhlas s obchodními podmínkami (HTML — ponech {href})', type: 'textarea', default: '* Souhlasím s <a href="{href}" target="_blank">obchodními podmínkami</a>' },
         { key: 'web.layout.voucher.continueToPay', label: 'Tlačítko „Pokračovat k platbě"', default: 'Pokračovat k platbě' },

@@ -712,7 +712,9 @@ export async function handleWebShopCheckout(
   const customerPhone = (webBody.customer_phone as string) || ''
   const isPrint = !!(webBody.is_print)
   const voucherAmount = (webBody.voucher_amount as number) || body.amount
-  const printFee = isPrint ? 180 : 0
+  // Tisk a poštovné 229 Kč (majitel 2027-01-02, dřív 180). Stránka posílá `print_fee`; starší verze webu (motogo24.cz
+  // se nahrává ručně, otevřené karty) ho neposílá a zákazníkovi ukazuje součet se 180 Kč → účtuje se, co vidí.
+  let printFee = !isPrint ? 0 : Number(webBody.print_fee) > 0 ? 229 : 180
   const shippingAddress = (webBody.shipping_address as string) || ''
   // Fakturační údaje z web formuláře poukazu (poukazy-objednat.php) — uloží se na
   // shop_orders, aby je generate-invoice dostal na DP/fakturu i u anonymní objednávky.
@@ -747,6 +749,8 @@ export async function handleWebShopCheckout(
       })
     }
     quote = q
+    // Se slevovým kódem platí tisk z téhož výpočtu jako celková cena (položky musí dát součet).
+    if (isPrint && Number(q.print_fee) > 0) printFee = Number(q.print_fee)
   }
   const discount = quote ? Math.round(Number(quote.discount) * 100) / 100 : 0
   const amountCzk = quote ? Math.round(Number(quote.total) * 100) / 100 : Math.round((Number(voucherAmount) + printFee) * 100) / 100
