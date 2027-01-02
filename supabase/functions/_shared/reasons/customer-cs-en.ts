@@ -1,5 +1,5 @@
 // ===== _shared/reasons/customer-cs-en.ts — texty odmítnutí pro zákazníka (rodiny textů), čeština + angličtina =====
-export const CS: Record<string, string> = {
+export const CS = {
   swap_pay_first: 'Výměnu motorky je potřeba nejdřív doplatit. Zatím se nic nezměnilo — pokračujte prosím krokem platby.',
   tech: 'Požadavek se nepodařilo zpracovat. Zkuste to prosím znovu; pokud potíže trvají, kontaktujte nás.',
   auth: 'Pro tuto akci se prosím přihlaste.',
@@ -58,9 +58,9 @@ export const CS: Record<string, string> = {
   email: 'E-mail nesouhlasí s přihlášeným účtem, nebo je už registrovaný — přihlaste se prosím.',
   bank_account: 'Pro vrácení peněz převodem potřebujeme číslo vašeho účtu.',
   staff_only: 'Tuto akci může provést jen obsluha. Kontaktujte nás prosím.',
-  internal: 'Na naší straně nastala chyba. Nic se neprovedlo dvakrát — zkuste to prosím za chvíli znovu, případně nás kontaktujte.',
-}
-export const EN: Record<string, string> = {
+  internal: 'Na naší straně nastala chyba. Nic se neprovedlo dvakrát — zkuste to prosím za chvíli znovu, případně nás kontaktujte.'
+};
+export const EN = {
   swap_pay_first: 'The motorcycle swap needs the surcharge to be paid first. Nothing has changed yet — please continue through the payment step.',
   tech: 'The request could not be processed. Please try again; if the problem persists, contact us.',
   auth: 'Please sign in to continue.',
@@ -119,5 +119,5 @@ export const EN: Record<string, string> = {
   email: 'The e-mail does not match the signed-in account, or it is already registered — please sign in.',
   bank_account: 'We need your bank account number to refund by bank transfer.',
   staff_only: 'Only our staff can do this. Please contact us.',
-  internal: 'Something went wrong on our side. Nothing was done twice — please try again in a moment or contact us.',
-}
+  internal: 'Something went wrong on our side. Nothing was done twice — please try again in a moment or contact us.'
+};

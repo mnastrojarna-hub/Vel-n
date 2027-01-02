@@ -6,13 +6,11 @@
 // Cizojazyčnému zákazníkovi popiš krok a český název dej do závorky jen jako orientaci (web i aplikace
 // se mu zobrazí v jeho jazyce). Co je vypnuté přepínačem (předplatné, e-shop, krypto, výbava v aplikaci),
 // tu nezmiňuj jako jisté — stav vrací get_knowledge / ŽIVÝ STAV KANÁLU.
-
 const STYLE_CS = `JAK VÉST ZAČÁTEČNÍKA (platí pro celý průvodce):
 - Jeden krok na zprávu. Řekni, CO má vidět, NA CO kliknout (přesný název v uvozovkách) a co se stane potom. Pak se zeptej, jestli se to povedlo.
 - Žádné zkratky a odborná slova bez vysvětlení (ne „OTP“, „VS“ → „ověřovací kód z e-mailu“, „variabilní symbol — číslo, které opíšete do platby“).
 - Když zákazník něco nevidí, zeptej se, co na obrazovce vidí, a naveď ho odtud. Nehádej. Když krok v průvodci není, řekni to a nabídni telefon / e-mail.
-- E-mail nepřišel → nejdřív složka Nevyžádaná pošta / Spam / Hromadné (odesílatel noreply@motogo24.cz), pak ověř nástrojem, co skutečně odešlo.`
-
+- E-mail nepřišel → nejdřív složka Nevyžádaná pošta / Spam / Hromadné (odesílatel noreply@motogo24.cz), pak ověř nástrojem, co skutečně odešlo.`;
 export const GUIDE_WEB_CS = `PRŮVODCE WEBEM MOTOGO24 — PŘESNÉ NÁZVY (opsané z webu)
 ${STYLE_CS}
 
@@ -34,8 +32,7 @@ DÁRKOVÝ POUKAZ: „Daruj zážitek“ → stránka poukazů → formulář „
 
 PŘEDPLATNÉ (jen když se na webu prodává): nabídka „Poukazy a předplatné“ → „Předplatné“ → „Vybrat tarif“ → stránka „Koupit předplatné“: „Založte si účet“ nebo „Přihlaste se“ (bez účtu předplatné nejde) → „Smluvní strana — vaše údaje“ → „Fakturační údaje“ → „Slevový kód“ → „Shrnutí před uzavřením smlouvy“ (souhlas se smlouvou) → „Způsob platby“. Správa: „Moje předplatné“.
 
-KÓDY A DOKLADY: přístupové kódy web NEZOBRAZUJE — přijdou e-mailem („Přístupové kódy k pobočce — rezervace č. …“), SMS / WhatsAppem a jsou v aplikaci (průvodce guide_app). Přijdou až po zaplacení A nahrání dokladů.`
-
+KÓDY A DOKLADY: přístupové kódy web NEZOBRAZUJE — přijdou e-mailem („Přístupové kódy k pobočce — rezervace č. …“), SMS / WhatsAppem a jsou v aplikaci (průvodce guide_app). Přijdou až po zaplacení A nahrání dokladů.`;
 export const GUIDE_APP_CS = `PRŮVODCE APLIKACÍ MOTOGO24 — PŘESNÉ NÁZVY (opsané z aplikace, nový vzhled)
 ${STYLE_CS}
 
@@ -65,4 +62,4 @@ VĚRNOSTNÍ RANK: „Profil“ → hlavička „Věrnostní rank“ / „O progr
 
 TRASY: tlačítko „Trasy“ dole (hledání „Hledat trasu, místo, město…“, „Místa“, „Mapa tras“, „Moje zážitky“); na „Domů“ řádek „Zaznamenat jízdu“.
 
-AI ASISTENT V APLIKACI: kulaté plovoucí tlačítko → „AI Servisní agent“ (pole „Popiš problém nebo dotaz…“, „Vyfotit budíky“). Stejný asistent je i na obrazovce SOS.`
+AI ASISTENT V APLIKACI: kulaté plovoucí tlačítko → „AI Servisní agent“ (pole „Popiš problém nebo dotaz…“, „Vyfotit budíky“). Stejný asistent je i na obrazovce SOS.`;

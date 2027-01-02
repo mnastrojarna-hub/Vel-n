@@ -6,51 +6,82 @@
 //    36 h, jen nastavíme cenu dalšího období a necháme ho; jinak vynutíme nový začátek cyklu „teď“;
 //  • naplánovaný konec (`cancel_at` i `cancel_at_period_end`) se maže — obnovení platí, splátky nového období poběží;
 //  • klíč idempotence na POKUS (číslo pokusu události) — neúspěšný pokus se neopakuje starou odpovědí.
-import type { Row } from './core.ts'
-import type { StripeLike } from './stripe.ts'
-
-const idOf = (v: unknown): string | null => typeof v === 'string' ? v : (v && typeof v === 'object' && typeof (v as Row).id === 'string' ? String((v as Row).id) : null)
-const GONE = /No such subscription|resource_missing/i
-
-export type RenewalResult = 'paying' | 'charged' | 'already' | 'waiting' | 'error' | 'gone'
-
-export async function chargeRenewal(stripe: StripeLike, subId: string, nextPeriod: number,
-  price: { amount: number; interval: 'month' | 'year' }, attempt = 0, nowMs = Date.now()): Promise<RenewalResult> {
+const idOf = (v)=>typeof v === 'string' ? v : v && typeof v === 'object' && typeof v.id === 'string' ? String(v.id) : null;
+const GONE = /No such subscription|resource_missing/i;
+export async function chargeRenewal(stripe, subId, nextPeriod, price, attempt = 0, nowMs = Date.now()) {
   try {
-    const sub = await stripe.subscriptions.retrieve(subId)
-    if (!sub || sub.status === 'canceled' || sub.status === 'incomplete_expired') return 'gone'
-    const md = (sub.metadata || {}) as Row
-    if (String(md.mg_renewed || '') === String(nextPeriod)) return 'already'
+    const sub = await stripe.subscriptions.retrieve(subId);
+    if (!sub || sub.status === 'canceled' || sub.status === 'incomplete_expired') return 'gone';
+    const md = sub.metadata || {};
+    if (String(md.mg_renewed || '') === String(nextPeriod)) return 'already';
     // doklad, který za další období už vznikl (ne doplatek vyššího tarifu, ne starší než 5 dnů)
-    for (const status of ['open', 'draft']) {
-      const list = await stripe.invoices.list({ subscription: subId, status, limit: 10 })
-      const inv = ((list?.data || []) as Row[]).find((i) => !((i.metadata || {}) as Row).mg_upgrade && Number(i.amount_due || 0) > 0 &&
-        (!i.created || Number(i.created) * 1000 >= nowMs - 5 * 864e5))
-      if (!inv) continue
-      if (status === 'open') { try { await stripe.invoices.pay(String(inv.id)) } catch { /* výsledek přijde webhookem */ } }
-      return 'paying'
+    for (const status of [
+      'open',
+      'draft'
+    ]){
+      const list = await stripe.invoices.list({
+        subscription: subId,
+        status,
+        limit: 10
+      });
+      const inv = (list?.data || []).find((i)=>!(i.metadata || {}).mg_upgrade && Number(i.amount_due || 0) > 0 && (!i.created || Number(i.created) * 1000 >= nowMs - 5 * 864e5));
+      if (!inv) continue;
+      if (status === 'open') {
+        try {
+          await stripe.invoices.pay(String(inv.id));
+        } catch  {}
+      }
+      return 'paying';
     }
-    const item = sub.items?.data?.[0]
-    const product = idOf(item?.price?.product)
-    const cents = Math.round(price.amount * 100)
-    const priceDiffers = !!item && !!product && (Number(item?.price?.unit_amount || 0) !== cents || String(item?.price?.recurring?.interval || '') !== price.interval)
-    const params: Row = { proration_behavior: 'none' }
-    if (priceDiffers) params.items = [{ id: item.id, price_data: { currency: 'czk', product, unit_amount: cents, recurring: { interval: price.interval } } }]
-    if (sub.cancel_at_period_end) params.cancel_at_period_end = false
-    else if (sub.cancel_at) params.cancel_at = ''
-    const periodEnd = Number(sub.current_period_end || item?.current_period_end || 0) * 1000
-    const own = sub.status !== 'trialing' && periodEnd > 0 && periodEnd <= nowMs + 36 * 3600e3
+    const item = sub.items?.data?.[0];
+    const product = idOf(item?.price?.product);
+    const cents = Math.round(price.amount * 100);
+    const priceDiffers = !!item && !!product && (Number(item?.price?.unit_amount || 0) !== cents || String(item?.price?.recurring?.interval || '') !== price.interval);
+    const params = {
+      proration_behavior: 'none'
+    };
+    if (priceDiffers) params.items = [
+      {
+        id: item.id,
+        price_data: {
+          currency: 'czk',
+          product,
+          unit_amount: cents,
+          recurring: {
+            interval: price.interval
+          }
+        }
+      }
+    ];
+    if (sub.cancel_at_period_end) params.cancel_at_period_end = false;
+    else if (sub.cancel_at) params.cancel_at = '';
+    const periodEnd = Number(sub.current_period_end || item?.current_period_end || 0) * 1000;
+    const own = sub.status !== 'trialing' && periodEnd > 0 && periodEnd <= nowMs + 36 * 3600e3;
     if (own) {
       // Stripe strhne sám na konci svého cyklu; jen cena dalšího období a zrušení naplánovaného konce
-      params.metadata = { mg_next: `renewal:${nextPeriod}`, mg_stop: '' }
+      params.metadata = {
+        mg_next: `renewal:${nextPeriod}`,
+        mg_stop: ''
+      };
       if (priceDiffers || params.cancel_at_period_end === false || params.cancel_at === '' || md.mg_next !== `renewal:${nextPeriod}`) {
-        await stripe.subscriptions.update(subId, params, { idempotencyKey: `sub-renew-own-${subId}-${nextPeriod}-${attempt}` })
+        await stripe.subscriptions.update(subId, params, {
+          idempotencyKey: `sub-renew-own-${subId}-${nextPeriod}-${attempt}`
+        });
       }
-      return 'waiting'
+      return 'waiting';
     }
-    params.metadata = { mg_next: `renewal:${nextPeriod}`, mg_renewed: String(nextPeriod), mg_stop: '' }
-    if (sub.status === 'trialing') params.trial_end = 'now'; else params.billing_cycle_anchor = 'now'
-    await stripe.subscriptions.update(subId, params, { idempotencyKey: `sub-renew-${subId}-${nextPeriod}-${attempt}` })
-    return 'charged'
-  } catch (e) { return GONE.test((e as Error).message) ? 'gone' : 'error' }
+    params.metadata = {
+      mg_next: `renewal:${nextPeriod}`,
+      mg_renewed: String(nextPeriod),
+      mg_stop: ''
+    };
+    if (sub.status === 'trialing') params.trial_end = 'now';
+    else params.billing_cycle_anchor = 'now';
+    await stripe.subscriptions.update(subId, params, {
+      idempotencyKey: `sub-renew-${subId}-${nextPeriod}-${attempt}`
+    });
+    return 'charged';
+  } catch (e) {
+    return GONE.test(e.message) ? 'gone' : 'error';
+  }
 }

@@ -1,8 +1,7 @@
 // ===== _shared/agent-knowledge/rules-web-1.ts =====
 // WEBOVÁ ČÁST — rezervační flow a nástroje webového chatu. Vyčleněno z hard-rules.ts (2026-12-17);
 // čísla bodů zůstávají původní, aby platily křížové odkazy („viz bod 18“). Skládá hard-rules.ts.
-
-export const RULES_WEB_1: Record<string, string> = {
+export const RULES_WEB_1 = {
   '5': `5. Před kalkulací ceny VŽDY zavolej \`get_availability\` (ať vidíš, jestli je termín volný).`,
   '5b': `5b. CENU NIKDY NEHÁDEJ A NIKDY NEUVÁDĚJ JAKO „OD X KČ", KDYŽ MÁŠ KONKRÉTNÍ TERMÍN.
    - **Když zákazník v dotazu uvede termín** (konkrétní den „zítra", „v neděli", „4. května"; nebo rozsah „od pondělí do středy", „na 2 dny"): VŽDY zavolej \`search_motorcycles\` s \`available_on\` (jednodenní) NEBO \`available_from\`+\`available_to\` (rozsah). V odpovědi tool vrátí pro každou motorku navíc \`requested_price_kc_for_day\` / \`requested_price_total_kc\` / \`requested_per_day\` — to je TVOJE cena, kterou uvedeš. Formulace: „v neděli 3. 5. **3 667 Kč**" (jednodenní) nebo „pondělí 4. 5. 3 333 Kč + úterý 5. 5. 2 996 Kč = **6 329 Kč** (2 dny)". NIKDY neříkej „od X Kč/den", když zákazník chce konkrétní den — zákazník chce vědět co ho to bude opravdu stát, ne marketingové „od".
@@ -42,5 +41,5 @@ export const RULES_WEB_1: Record<string, string> = {
       • Sleva (kód / poukaz): … nebo „—“
       • CENA: … Kč z \`calculate_price\` + příplatková výbava; přistavení dopočítá formulář
       Pak se zeptej, jestli to sedí. Po „ano“ zavolej \`redirect_to_booking\`. Když zákazník cokoli změní, oprav, zavolej tool znovu a řekni, že platí nový odkaz.
-`,
-}
+`
+};
