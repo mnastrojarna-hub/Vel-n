@@ -35,8 +35,10 @@
     }, function () { return { success: false, error: 'failed' }; });
   }
 
+  // ikony jen v Upravit rezervaci, kde je mají i ostatní kusy výbavy
+  var ICO = { raincoat: '🌧️', back_protector: '🦺', tankbag_small: '🎒', tankbag_large: '🎒', cargo_net: '🕸️' };
   /** Výběr počtů; sel = {'klíč|velikost': počet}. Kliky řeší jeden posluchač na host prvku. */
-  function Picker(host, onChange) {
+  function Picker(host, onChange, icons) {
     var P = { items: [], sel: {} };
     function total(i) { return slots(i).reduce(function (n, s) { return n + (P.sel[i.key + '|' + s.size] || 0); }, 0); }
     P.list = function () {
@@ -59,7 +61,7 @@
           function b(dir, off) {
             return '<button type="button" data-bx="' + esc(id) + '" data-d="' + dir + '" aria-label="' + esc((dir < 0 ? TX.less : TX.more) + ': ' + n) + '"' + (off ? ' disabled' : '') + '>' + (dir < 0 ? '−' : '+') + '</button>';
           }
-          return '<div class="bx-row"><span>' + esc(n) + '</span>' + b(-1, !q) + '<b>' + q + '</b>' + b(1, q >= s.max || full) + '</div>';
+          return '<div class="bx-row"><span>' + (icons && ICO[i.key] ? ICO[i.key] + ' ' : '') + esc(n) + '</span>' + b(-1, !q) + '<b>' + q + '</b>' + b(1, q >= s.max || full) + '</div>';
         }).join('');
       }).join('');
     };
@@ -77,7 +79,7 @@
   }
   var css = d.createElement('style');
   css.textContent = '.bx-rows{display:grid;gap:.35rem;padding:0 1rem 1rem}.edit-rez-gear-block .bx-rows{padding:.5rem 0}.bx-row{display:flex;align-items:center;gap:.5rem;font-size:.92rem}.bx-row span{flex:1;font-weight:600}.bx-row b{min-width:1.3rem;text-align:center}' +
-    '.bx-row button{width:42px;height:38px;border-radius:10px;border:1.5px solid #cfe5d7;background:#fff;font:inherit;font-weight:800;font-size:1.1rem;cursor:pointer}.bx-row button[disabled]{opacity:.4;cursor:not-allowed}';
+    '.bx-row button{width:44px;height:40px;border-radius:10px;border:1.5px solid #cfe5d7;background:#fff;font:inherit;font-weight:800;font-size:1.1rem;cursor:pointer}.bx-row button[disabled]{opacity:.4;cursor:not-allowed}';
   d.head.appendChild(css);
 
   // ---- /rezervace ----
@@ -149,12 +151,12 @@
           '<button type="button" class="btn btngreen-small" disabled>' + esc(TX.save) + '</button>';
         el.appendChild(box);
         var btn = box.querySelector('.btn'), msg = box.querySelector('[role=status]');
-        var P = Picker(box.querySelector('.bx-rows'), function () { btn.disabled = false; msg.textContent = ''; });
+        var P = Picker(box.querySelector('.bx-rows'), function () { btn.disabled = false; msg.textContent = ''; }, true);
         P.set(r[0], sel);
         btn.addEventListener('click', function () {
           btn.disabled = true;
           save(b.id, P.list()).then(function (o) {
-            msg.textContent = o.success ? TX.ok : TX.err;
+            msg.textContent = o.success ? TX.ok : (o.error === 'out_of_stock' ? TX.gone : TX.err);
             if (!o.success) btn.disabled = false;
           });
         });

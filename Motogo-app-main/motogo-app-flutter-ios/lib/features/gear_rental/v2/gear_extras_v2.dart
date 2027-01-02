@@ -15,7 +15,18 @@ class GearExtrasV2 extends StatelessWidget {
   final Map<String, int> sel;
   final void Function(GearExtra e, GearExtraSlot slot, int by) onStep;
   final String Function(GearExtra e) priceOf;
-  const GearExtrasV2({super.key, required this.offer, required this.sel, required this.onStep, required this.priceOf});
+
+  /// U motorky (rezervace, úprava) vypadají karty jako sousední řádky doplňků
+  /// (`BookingExtraRowV2`), v objednávce výbavy jako karty kusů.
+  final bool moto;
+  const GearExtrasV2({
+    super.key,
+    required this.offer,
+    required this.sel,
+    required this.onStep,
+    required this.priceOf,
+    this.moto = false,
+  });
 
   @override
   Widget build(BuildContext context) =>
@@ -25,12 +36,12 @@ class GearExtrasV2 extends StatelessWidget {
     final on = gearExtraCount(e, sel) > 0;
     return Container(
       key: ValueKey('gear-extra-${e.key}'),
-      margin: const EdgeInsets.only(bottom: 6),
+      margin: EdgeInsets.only(bottom: moto ? 8 : 6),
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       decoration: BoxDecoration(
-        color: on ? MgColors.surface : MgColors.well,
+        color: on || moto ? MgColors.surface : MgColors.well,
         borderRadius: BorderRadius.circular(MgRadius.button),
-        border: Border.all(color: on ? MgColors.ink : MgColors.line, width: on ? 1.5 : 1),
+        border: Border.all(color: on ? (moto ? MgColors.tintOkBorder : MgColors.ink) : MgColors.line, width: on ? 1.5 : 1),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (e.sizes.isNotEmpty) ...[_texts(e), const SizedBox(height: 6)],
@@ -54,7 +65,7 @@ class GearExtrasV2 extends StatelessWidget {
         MgWordFit(child: Text(e.label, style: MgType.body.copyWith(fontWeight: FontWeight.w800, color: MgColors.ink))),
         if (e.desc.isNotEmpty) Text(e.desc, style: MgType.small.copyWith(color: MgColors.lead)),
         Text(bkNbAmounts(priceOf(e)),
-            style: MgType.tab(MgType.small.copyWith(fontWeight: FontWeight.w800, color: MgColors.link))),
+            style: MgType.tab(MgType.small.copyWith(fontWeight: FontWeight.w800, color: moto ? MgColors.price : MgColors.link))),
       ]);
 
   Widget _stepper(GearExtra e, GearExtraSlot s) {

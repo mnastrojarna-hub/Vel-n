@@ -165,6 +165,10 @@ class GearExtraPick {
         ];
 }
 
+/// Uložené doplňky → výběr počítadla.
+Map<String, int> gearExtraSel(List<GearExtraPick> picks) =>
+    {for (final p in picks) gearExtraId(p.key, p.size): p.qty};
+
 String gearExtraNote(String size, int qty) =>
     [if (qty > 1) '$qty×', if (size.isNotEmpty && size != 'UNI') size].join(' ');
 
@@ -194,13 +198,21 @@ final gearExtraLabelsProvider = FutureProvider<Map<String, String>>((ref) async 
 
 /// Nabídka doplňků k motorce (zdarma): motorka, termín od–do (`YYYY-MM-DD`),
 /// případně upravovaná rezervace.
-typedef MotoExtrasQuery = ({String motoId, String start, String end});
+typedef MotoExtrasQuery = ({String motoId, String start, String end, String? exclude});
+
+/// Volání serveru (v testech podvržené).
+typedef GearExtrasRpc = Future<Object?> Function(String fn, Map<String, dynamic> params);
 
 final motoGearExtrasProvider = FutureProvider.autoDispose.family<List<GearExtra>, MotoExtrasQuery>((ref, q) async {
   final lang = ref.watch(localeProvider).languageCode;
   try {
     final r = await MotoGoSupabase.client.rpc('get_gear_extras',
-        params: {'p_moto_id': q.motoId, 'p_start': q.start, 'p_end': q.end}).timeout(const Duration(seconds: 12));
+        params: {
+          'p_moto_id': q.motoId,
+          'p_start': q.start,
+          'p_end': q.end,
+          if (q.exclude != null) 'p_exclude_booking': q.exclude,
+        }).timeout(const Duration(seconds: 12));
     return parseGearExtras(r, lang);
   } catch (_) {
     return const [];
@@ -212,7 +224,7 @@ final motoGearExtrasProvider = FutureProvider.autoDispose.family<List<GearExtra>
 Future<bool> saveMotoGearExtras(
   String bookingId,
   Map<String, int> sel, {
-  Future<Object?> Function(String fn, Map<String, dynamic> params)? rpc,
+  GearExtrasRpc? rpc,
 }) async {
   final list = gearExtrasArg(sel);
   if (list.isEmpty) return false;
@@ -227,6 +239,30 @@ Future<bool> saveMotoGearExtras(
     return true;
   } catch (_) {
     return false;
+  }
+}
+
+/// Změna doplňků existující rezervace motorky (prázdný výběr = zrušit vše).
+/// Vrací, co je teď opravdu uložené — méně než [sel], když něco mezitím není
+/// volné; null = nezapsalo se.
+Future<Map<String, int>?> updateMotoGearExtras(String bookingId, Map<String, int> sel, {GearExtrasRpc? rpc}) async {
+  final call = rpc ??
+      (String fn, Map<String, dynamic> p) =>
+          MotoGoSupabase.client.rpc(fn, params: p).timeout(const Duration(seconds: 12));
+  Future<Object?> put(List<Map<String, dynamic>> l) =>
+      call('set_booking_gear_extras', {'p_booking_id': bookingId, 'p_extras': l});
+  try {
+    final list = gearExtrasArg(sel);
+    final r = await put(list);
+    if (r is! Map) return null;
+    if (r['success'] == true) return sel;
+    if (r['error'] != 'out_of_stock') return null;
+    final left = gearExtrasWithin(list, r['items']);
+    final r2 = await put(left);
+    if (r2 is! Map || r2['success'] != true) return null;
+    return {for (final e in left) gearExtraId('${e['key']}', '${e['size'] ?? ''}'): e['qty'] as int};
+  } catch (_) {
+    return null;
   }
 }
 
