@@ -19,6 +19,7 @@ import 'package:motogo_app/features/gear_rental/gear_offer_provider.dart';
 import 'package:motogo_app/features/gear_rental/gear_order_api.dart';
 import 'package:motogo_app/features/gear_rental/gear_order_screen.dart';
 import 'package:motogo_app/features/gear_rental/gear_order_state.dart';
+import 'package:motogo_app/features/reservations/widgets/reservation_edit_moto_extras.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/v2_harness.dart';
@@ -127,6 +128,10 @@ Finder _plus(String key, String size, bool v2) => v2
     ? find.descendant(of: find.byKey(ValueKey('gear-extra-step-$key|$size')), matching: find.byType(GestureDetector)).last
     : find.byKey(ValueKey('gear-extra-plus-$key|$size'));
 
+Finder _minus(String key, bool v2) => v2
+    ? find.descendant(of: find.byKey(ValueKey('gear-extra-step-$key|')), matching: find.byType(GestureDetector)).first
+    : find.byKey(ValueKey('gear-extra-minus-$key|'));
+
 Future<void> _tap(WidgetTester tester, Finder f) async {
   await Scrollable.ensureVisible(tester.element(f), alignment: 0.4);
   await tester.pump(const Duration(milliseconds: 50));
@@ -214,6 +219,75 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byKey(const ValueKey('gear-extras-title')), findsNothing);
     });
+
+    for (final lang in ['cs', 'de', 'uk']) {
+      testWidgets('motorcycle edit $look $lang: saves itself, clears, falls back to what is free', (tester) async {
+        final sent = <List<dynamic>>[];
+        Object? answer = {'success': true};
+        Map<String, int>? held;
+        await _pump(
+          tester,
+          SingleChildScrollView(
+            child: EditMotoExtras(
+              bookingId: 'b', motoId: 'x', start: DateTime(2030, 6, 1), end: DateTime(2030, 6, 2),
+              initial: const {'raincoat|': 1},
+              onChanged: (v) => held = v,
+              rpc: (fn, p) async {
+                expect(fn, 'set_booking_gear_extras');
+                expect(p['p_booking_id'], 'b');
+                sent.add(p['p_extras'] as List);
+                final a = answer;
+                answer = {'success': true};
+                return a;
+              },
+            ),
+          ),
+          v2: v2,
+          lang: lang,
+          overrides: [
+            motoGearExtrasProvider.overrideWith((ref, q) async {
+              expect(q.exclude, 'b');
+              return const [
+                GearExtra(key: 'raincoat', label: 'Combinaison de pluie Regenkombi', maxQty: 2),
+                GearExtra(key: 'tankbag_small', label: 'Tankvak malý'),
+              ];
+            }),
+          ],
+        );
+        await tester.pump();
+        Future<void> settle() async {
+          await tester.pump(const Duration(milliseconds: 700));
+          await tester.pump();
+          await tester.pump();
+        }
+
+        // zapisuje se vždy celý seznam
+        await _tap(tester, _plus('raincoat', '', v2));
+        await _tap(tester, _plus('tankbag_small', '', v2));
+        await settle();
+        expect(sent.last, [{'key': 'raincoat', 'size': null, 'qty': 2}, {'key': 'tankbag_small', 'size': null, 'qty': 1}]);
+        await maybeShot(tester, _shot, 'moto_edit_extras_${look}_$lang');
+        // tankvak mezitím pryč → uloží se, co je volné
+        sent.clear();
+        answer = {'success': false, 'error': 'out_of_stock', 'items': [{'key': 'tankbag_small', 'size': 'UNI', 'free': 0}]};
+        await _tap(tester, _minus('raincoat', v2));
+        await settle();
+        expect(sent.last, [{'key': 'raincoat', 'size': null, 'qty': 1}]);
+        expect(held, {'raincoat|': 1});
+        // chyba serveru → výběr zpět na uložený stav
+        answer = null;
+        await _tap(tester, _minus('raincoat', v2));
+        await settle();
+        expect(held, {'raincoat|': 1});
+        // zrušení všeho posílá prázdný seznam, i při okamžitém odchodu
+        sent.clear();
+        await _tap(tester, _minus('raincoat', v2));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 1));
+        expect(sent, [<dynamic>[]]);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     for (final lang in ['cs', 'de', 'uk']) {
       testWidgets('motorcycle form $look $lang: free extras, pruned to the offer, hidden without dates', (tester) async {

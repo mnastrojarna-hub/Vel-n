@@ -28,6 +28,8 @@ import 'widgets/reservation_edit_widgets.dart';
 import 'widgets/reservation_edit_confirm_page.dart';
 import 'widgets/reservation_edit_moto_section.dart';
 import 'widgets/reservation_edit_extras_section.dart';
+import 'widgets/reservation_edit_moto_extras.dart';
+import '../gear_rental/gear_extras.dart' show gearExtraSel;
 import 'widgets/reservation_edit_calendar_section.dart';
 import 'widgets/reservation_swap_section.dart';
 import 'edit_write_check.dart';
@@ -118,6 +120,9 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
 
   Reservation? _booking;
   bool _isActive = false;
+
+  /// Doplňky zdarma k motorce vybrané tady (null = jak jsou v rezervaci).
+  Map<String, int>? _motoExtras;
   // Typ slevy ('percent'/'fixed') pro variantu B přepočtu ceny při úpravě.
   String? _discountType;
 
@@ -1613,6 +1618,20 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
               onPassengerBootsSize: (s) => setState(() => _passengerBootsSize = s),
               onPassengerGlovesSize: (s) => setState(() => _passengerGlovesSize = s),
             );
+    final resMotoId = _booking!.motoId;
+    final Widget extrasBlock = resMotoId == null || resMotoId.isEmpty
+        ? extrasSection
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            extrasSection,
+            EditMotoExtras(
+              bookingId: widget.bookingId,
+              motoId: resMotoId,
+              start: _booking!.startDate,
+              end: _booking!.endDate,
+              initial: _motoExtras ?? gearExtraSel(_booking!.gearExtras),
+              onChanged: (v) => _motoExtras = v,
+            ),
+          ]);
     final VoidCallback? saveAction = _tab == 'move'
                   ? ((!_saving && _moveChanged) ? _saveMove : null)
                   : ((!_saving && (calc.hasChanges || _ownGearChanged) && _missingGearSizes().isEmpty) ? _save : null);
@@ -1648,7 +1667,7 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
           returnPlace: !datesOrSwap ? returnPlace : null,
           returnTime: !datesOrSwap && !hideReturnTime ? returnTimePicker : null,
           moto: !_isActive && !datesOrSwap ? motoSection : null,
-          extras: !_isActive && !datesOrSwap ? extrasSection : null,
+          extras: !_isActive && !datesOrSwap ? extrasBlock : null,
           subscription: _tab != 'swap' ? subSection : null,
         ),
         stornoPct: _tab == 'shorten' && calc.diffDays < 0
@@ -1817,7 +1836,7 @@ class _EditState extends ConsumerState<ReservationEditScreen> {
 
           // === DOPLŇKY (only for upcoming) ===
           if (!_isActive && _tab != 'move' && _tab != 'swap')
-            extrasSection,
+            extrasBlock,
 
           // === STORNO NOTE (shorten tab) ===
           if (_tab == 'shorten') ...[

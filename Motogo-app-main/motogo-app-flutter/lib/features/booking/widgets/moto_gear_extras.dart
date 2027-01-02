@@ -43,7 +43,7 @@ class _MotoGearExtrasState extends ConsumerState<MotoGearExtras> {
   Widget build(BuildContext context) {
     final s = widget.draft.startDate, e = widget.draft.endDate;
     if (s == null || e == null) return const SizedBox.shrink();
-    final async = ref.watch(motoGearExtrasProvider((motoId: widget.motoId, start: gearIso(s), end: gearIso(e))));
+    final async = ref.watch(motoGearExtrasProvider((motoId: widget.motoId, start: gearIso(s), end: gearIso(e), exclude: null)));
     final now = async.valueOrNull;
     if (now != null) {
       _last = now;
@@ -65,7 +65,7 @@ class _MotoGearExtrasState extends ConsumerState<MotoGearExtras> {
               BkLabel(tr.tr('motoExtrasTitle')),
               Text(tr.tr('motoExtrasHint'), style: MgType.small.copyWith(color: MgColors.lead)),
               const SizedBox(height: 8),
-              GearExtrasV2(offer: offer, sel: sel, onStep: step, priceOf: free),
+              GearExtrasV2(offer: offer, sel: sel, onStep: step, priceOf: free, moto: true),
             ]
           : [
               Text(tr.tr('motoExtrasTitle'),

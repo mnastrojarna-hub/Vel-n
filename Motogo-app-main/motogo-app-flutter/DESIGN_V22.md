@@ -30,6 +30,7 @@ Změna pro první sestavení appky po 2. 1. 2027 (Android i iOS). Výslovná vý
 
 - **Samotná výbava:** cena = první den + nižší příplatek za další dny („250 Kč první den, každý další +100 Kč“), v souhrnu cena za celou výpůjčku a nabídka „přidej bez příplatku“, když strop kompletu chybějící kus pokryje. Objednávky založené dřív ukazují původní cenu za den.
 - **Doplňky** (nepromoky, páteřák, tankvaky, síť, zámek): v objednávce výbavy za kus, v rezervaci motorky zdarma (bez zámku) — jen když je server vrátí jako volné (`get_gear_extras`).
+- **Úprava rezervace motorky** (majitel: „musí se to nechat dělat všude“, „hlavně zachovej design“): pod kartou „Doplňky“ stejná karta „Doplňky zdarma k motorce“ (`reservation_edit_moto_extras.dart`); ukládá se sama po klepnutí, protože je zdarma. Karty vypadají jako sousední řádky (zelený rámeček vybraného, `GearExtrasV2.moto`).
 - Výbava spolujezdce a boty k motorce mají u ceny „za celou výpůjčku“.
 - Bez nového SQL (chybějící sloupce / RPC) se appka chová jako dřív.
 
