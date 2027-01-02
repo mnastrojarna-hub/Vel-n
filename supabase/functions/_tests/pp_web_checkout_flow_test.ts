@@ -23,7 +23,7 @@ Deno.test({ name: 'i1 web rezervace: cena 0 bez doložené slevy + částka 15 K
   if (world().sessions.length) throw new Error(`session se neměla vytvořit: ${JSON.stringify(world().sessions[0]?.line_items)}`)
 } })
 
-Deno.test({ name: 'i1 web poukaz: celkem = hodnota + tisk ze serveru (1 180), klientská amount 5 Kč nic nepřepíše ani neodmítne', ignore: !MAPPED, fn: async () => {
+Deno.test({ name: 'i1 web poukaz (starší stránka bez print_fee): celkem = hodnota + tisk ze serveru (1 180), klientská amount 5 Kč nic nepřepíše ani neodmítne', ignore: !MAPPED, fn: async () => {
   fresh(10)
   for (const t of ['shop_orders', 'shop_order_items', 'debug_log']) db().rows(t)
   const res: Response = await pf.handleWebShopCheckout({ amount: 5, voucher_amount: 1000, is_print: true, customer_email: 'kupujici@example.com', customer_name: 'Kup Ující',
@@ -34,4 +34,17 @@ Deno.test({ name: 'i1 web poukaz: celkem = hodnota + tisk ze serveru (1 180), kl
   if (!so || Number(so.total) !== 1180 || Number(so.subtotal) !== 1000) throw new Error(`shop_orders ${JSON.stringify(so)}`)
   const li = (world().sessions[0]?.line_items || []).map((x: any) => x.price_data?.unit_amount)
   if (JSON.stringify(li) !== JSON.stringify([100000, 18000])) throw new Error(`položky ${JSON.stringify(li)}`)
+} })
+
+Deno.test({ name: 'web poukaz: nová stránka pošle print_fee → tisk 229 Kč (1 229), klientská amount 5 Kč nic nepřepíše ani neodmítne', ignore: !MAPPED, fn: async () => {
+  fresh(10)
+  for (const t of ['shop_orders', 'shop_order_items', 'debug_log']) db().rows(t)
+  const res: Response = await pf.handleWebShopCheckout({ amount: 5, voucher_amount: 1000, is_print: true, print_fee: 1, customer_email: 'kupujici@example.com', customer_name: 'Kup Ující',
+    type: 'shop', source: 'web', mode: 'checkout', origin: 'https://www.motogo24.cz', locale: 'cs' })
+  const json = await res.json()
+  if (res.status !== 200 || !json.checkout_url) throw new Error(`čekáno 200 + checkout_url, přišlo ${res.status} ${JSON.stringify(json)}`)
+  const so = rows('shop_orders')[0]
+  if (!so || Number(so.total) !== 1229 || Number(so.subtotal) !== 1000) throw new Error(`shop_orders ${JSON.stringify(so)}`)
+  const li = (world().sessions[0]?.line_items || []).map((x: any) => x.price_data?.unit_amount)
+  if (JSON.stringify(li) !== JSON.stringify([100000, 22900])) throw new Error(`položky ${JSON.stringify(li)}`)
 } })

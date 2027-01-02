@@ -765,7 +765,7 @@ return [
     'voucher.extras' => 'Extra\'s',
     'voucher.printLabel' => 'Fysieke bon',
     'voucher.printNote' => 'Print en porto',
-    'voucher.printPrice' => '+180 Kč',
+    'voucher.printPrice' => '+229 Kč',
     'voucher.totalPrice' => 'Totaalprijs:',
     'voucher.agreement' => '* Ik ga akkoord met de <a href="{href}" target="_blank">algemene voorwaarden</a>',
     'voucher.continueToPay' => 'Doorgaan naar betaling',
