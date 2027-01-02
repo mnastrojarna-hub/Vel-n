@@ -114,9 +114,9 @@ const price = (key: string, kind: string, label: string, p: number, n?: number, 
 const EXTRA = { key: 'raincoat', label: 'Nepromoky', description: 'Set', sizes: [], price_first: 100, price_next: 50, price_long: 25, max_qty: 4, max_moto: 2, is_active: true,
   translations: { en: { label: 'Rain suit' } } }
 const LOCK = { ...EXTRA, key: 'disc_lock', label: 'Kotoučový zámek', max_moto: 0, translations: {} }
-function offerDb(sql: boolean, stock = 3) {
+function offerDb(sql: boolean, stock = 3, check = true) {
   const d = new FakeDb({
-    app_settings: [], branches: [{ id: BR, name: 'Mezná', type: 'obslužná', active: true, is_open: true }],
+    app_settings: [{ key: 'gear_stock_check', value: { gear_rental: check } }], branches: [{ id: BR, name: 'Mezná', type: 'obslužná', active: true, is_open: true }],
     gear_rental_prices: sql ? [price('set_rider', 'set', 'Komplet bez bot', 690, 300, 150), price('helmet', 'item', 'Helma', 250, 100, 50)]
       : [price('set_rider', 'set', 'Komplet bez bot', 490), price('helmet', 'item', 'Helma', 200)],
     gear_extras: sql ? [EXTRA, LOCK] : [], gear_extras_stock: sql ? [{ key: 'raincoat', quantity: stock }, { key: 'disc_lock', quantity: stock }] : [],
@@ -146,6 +146,7 @@ Deno.test('get_gear_rental_offer: nový ceník, doplňky, kalkulace bez průměr
 Deno.test('doplňky k motorce zdarma: jen skladem a s max_moto > 0; bez SQL nic', async () => {
   const m = await motoExtrasOffer(offerDb(true), 'cs')
   eq(m.items.map((x: Any) => [x.key, x.price_kc, x.max_qty]), [['raincoat', 0, 2]])
+  eq((await motoExtrasOffer(offerDb(true, 0, false), 'cs')).items.length, 1, 'kontrola skladu vypnutá = nabízí se i bez zadaných počtů')
   eq(await motoExtrasOffer(offerDb(true, 0), 'cs'), null); eq(await motoExtrasOffer(offerDb(false), 'cs'), null)
   eq(await motoExtrasOffer({ from: () => { throw new Error('x') } }, 'cs'), null)
 })

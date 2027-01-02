@@ -6,8 +6,9 @@ import Button from '../ui/Button'
 import { Loading, LoadError, Empty } from '../ui/States'
 import { loadStock, saveStock, stockKey, extraSizes } from './gearExtrasApi'
 import { INPUT, audit } from './gearShared'
+import { readAppSetting, STOCK_KEY } from './gearSettingsApi'
 
-// Počty kusů doplňků na obslužných pobočkách (gear_extras_stock). Prázdné / 0 = pobočka doplněk nenabízí.
+// Počty kusů doplňků na obslužných pobočkách (gear_extras_stock). Počítají se jen při zapnutém „Kontrolovat sklad“.
 
 export default function GearExtrasStock({ extras }) {
   const [data, setData] = useState(null)
@@ -15,12 +16,14 @@ export default function GearExtrasStock({ extras }) {
   const [loadErr, setLoadErr] = useState(null)
   const [msg, setMsg] = useState(null)   // { text, bad }
   const [saving, setSaving] = useState(false)
+  const [check, setCheck] = useState(null)   // „Kontrolovat sklad“; null = nevíme → bez poznámky
 
   const load = useCallback(async () => {
     setLoadErr(null)
     try { setData(await loadStock()); setEdit({}) } catch (e) { setLoadErr(e) }
   }, [])
   useEffect(() => { load() }, [load])
+  useEffect(() => { readAppSetting(STOCK_KEY).then(v => setCheck(v?.gear_rental === true)).catch(() => {}) }, [])
 
   if (loadErr) return <LoadError error={loadErr} what="počty kusů doplňků" onRetry={load} />
   if (!data) return <Loading compact />
@@ -48,6 +51,7 @@ export default function GearExtrasStock({ extras }) {
 
   return (
     <div className="space-y-3">
+      {check === false && <p className="text-sm" style={{ color: '#1a2e22' }}>„Kontrolovat sklad“ je vypnuté — počty se teď nehlídají a zákazníci vidí všechny zobrazené doplňky. Co nemáte, skryjte.</p>}
       {data.branches.map(b => (
         <div key={b.id} className="bg-white rounded-card shadow-card" style={{ padding: 16 }}>
           <div className="font-extrabold uppercase tracking-wide text-sm mb-2" style={{ color: '#1a2e22' }}>Počet kusů — {b.name}</div>

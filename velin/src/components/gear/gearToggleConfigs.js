@@ -14,6 +14,7 @@ export const STOCK_TOGGLE = {
   auditAction: 'gear_stock_check_updated',
   help: 'Zapnuto = web výpůjčku výbavy odmítne (a velikost nenabídne), když na pobočce v daném termínu nezbývá volný kus — '
     + 'podle sekce Sklad a výbava: sklad pobočky minus výbava už rezervovaná k motorkám i k jiným výpůjčkám. '
+    + 'Stejně se hlídají i doplňky podle počtů v záložce Doplňky; vypnuto = nabízejí se všechny zobrazené. '
     + 'Typ výbavy, který pobočka na skladě vůbec neeviduje, se nehlídá. Velín při ručním zadání jen upozorní. '
     + 'Rezervace motorek se tím neblokují.',
   // viditelná jednořádková nápověda u kompaktního přepínače (Sklad a výbava)
