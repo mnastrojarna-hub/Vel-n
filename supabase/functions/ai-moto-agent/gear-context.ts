@@ -7,6 +7,7 @@
 
 import { GATE_BRANCH_NOTE_CS } from '../_shared/agent-knowledge/branch-gate.ts'
 import { GEAR_RENTAL_TITLE } from '../_shared/agent-knowledge/gear-rental.ts'
+import { gearDaysOf, gearPriceCs, hasTieredLines } from '../_shared/gear-price.ts'
 import { gearBookingLabel, gearBranchOf, gearItemsCs, isGearBooking } from '../_shared/agent-knowledge/gear-booking.ts'
 
 type Row = Record<string, unknown>
@@ -45,7 +46,7 @@ export function formatGearBookingContext(b: Row, others: Row[] | null, otherLabe
 - Rezervace #${ref} — VÝPŮJČKA VÝBAVY BEZ MOTORKY (zákazník u nás v této rezervaci NEMÁ motorku)
 - Stav: ${b.status} | Stav platby: ${b.payment_status || '?'}
 - Výbava (velikosti): ${gearItemsCs(b)}
-- Cena výbavy za den: ${b.gear_per_day ?? '?'} Kč | Celkem: ${b.total_price ?? '?'} Kč${Number.isFinite(days) && days > 0 ? ` (${days} ${days === 1 ? 'den' : days < 5 ? 'dny' : 'dní'})` : ''}
+- ${hasTieredLines(b.gear_lines) ? `Cena: ${gearPriceCs(b, gearDaysOf(b))}` : `Cena výbavy za den: ${b.gear_per_day ?? '?'} Kč`} | Celkem: ${b.total_price ?? '?'} Kč${Number.isFinite(days) && days > 0 ? ` (${days} ${days === 1 ? 'den' : days < 5 ? 'dny' : 'dní'})` : ''}
 - Období: ${b.start_date} – ${b.end_date}
 - Čas vyzvednutí: ${b.pickup_time ? String(b.pickup_time).slice(0, 5) : 'neuveden'} | Čas vrácení: ${b.return_time ? String(b.return_time).slice(0, 5) : 'do konce posledního dne'}
 ${formatGearBranchLines(gearBranchOf(b))}

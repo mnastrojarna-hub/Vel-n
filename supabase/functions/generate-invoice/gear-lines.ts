@@ -4,9 +4,12 @@
 // z bookings.gear_lines (tvar _gear_rental_quote().lines: {key, kind set|item, label,
 // includes[], sizes{key: velikost}, price_per_day, total}) — „Půjčení výbavy: <název>
 // (<velikosti>) — <termín>“, množství = dny (VČETNĚ prvního i posledního dne, jako ceník
-// výpůjčky), cena = Kč/den. Poukaz / dorovnání karty doplní index.ts stejně jako u motorky.
+// výpůjčky), cena = Kč/den. Nový stupňovaný ceník (2027-01-02, řádek s `price_first`) = JEDEN
+// řádek za celou výpůjčku cenou `total`, doplňky (kind 'extra') s počtem kusů — nikdy průměr × dny. Poukaz / dorovnání karty doplní index.ts stejně jako u motorky.
 // Nesedí-li součet řádků na cenu rezervace (ruční zásah, úprava), srovná ho řádek korekce
 // → doklad vždy = zaplacená částka. Účetní text dokladu zůstává česky (jako motorka).
+
+import { hasTieredLines, isTieredLine, lineQty, lineTotal } from '../_shared/gear-price.ts'
 
 // deno-lint-ignore no-explicit-any
 type Any = any
@@ -45,6 +48,7 @@ export function gearSizesText(line: Any): string {
   return parts.join(', ')
 }
 
+const daysCs = (n: number) => `${n} ${n === 1 ? 'den' : n < 5 ? 'dny' : 'dní'}`
 const r2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100
 
 /**
@@ -58,6 +62,16 @@ export function gearInvoiceItems(b: Any, o: { startDate: string; endDate: string
   const lines = Array.isArray(b.gear_lines) ? b.gear_lines : []
   for (const ln of lines) {
     if (!ln || typeof ln !== 'object') continue
+    if (isTieredLine(ln)) {
+      const total = lineTotal(ln, days), n = lineQty(ln), unit = r2(total / n)
+      const exact = r2(unit * n) === total // nedělitelná cena → jedna položka s počtem v popisu
+      const szT = gearSizesText(ln), lbl = String(ln.label || ln.key || 'výbava').trim()
+      items.push({
+        description: `${GEAR_DAY_LABEL}: ${exact || n === 1 ? '' : `${n}× `}${lbl}${szT ? ` (${szT})` : ''} — ${period} (${daysCs(days)})`,
+        qty: exact ? n : 1, unit_price: exact ? unit : total,
+      })
+      continue
+    }
     const ppd = Number(ln.price_per_day)
     if (!Number.isFinite(ppd)) continue
     const sz = gearSizesText(ln)
@@ -78,8 +92,10 @@ export function gearInvoiceItems(b: Any, o: { startDate: string; endDate: string
   return items
 }
 
-/** Zdroj denních cen pro rozpis přidaných/odebraných dnů u rozdílového dokladu (calcPriceBreakdown). */
+/** Zdroj denních cen pro rozpis přidaných/odebraných dnů u rozdílového dokladu (calcPriceBreakdown).
+ *  Stupňovaný ceník denní cenu nemá (den navíc stojí jinak než první) → null = jeden řádek doplatku. */
 export function gearDaySource(b: Any): Record<string, number> | null {
+  if (hasTieredLines(b?.gear_lines)) return null
   const ppd = Number(b?.gear_per_day)
   if (Number.isFinite(ppd) && ppd > 0) return { price_weekday: ppd }
   const lines = Array.isArray(b?.gear_lines) ? b.gear_lines : []

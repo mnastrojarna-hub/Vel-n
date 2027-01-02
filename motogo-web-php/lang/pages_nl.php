@@ -1474,10 +1474,13 @@ return [
             'how' => [
                 'title' => 'Hoe je de bon gebruikt',
                 'items' => [
-                    '<strong>Toermotoren</strong> – weekendroadtrip door Vysočina en heel Tsjechië.',
-                    '<strong>Sportmotoren</strong> – adrenalinerit in de bochten.',
-                    '<strong>Enduro</strong> – licht terrein en avontuur buiten de gebaande paden.',
-                    '<strong>Kindermotoren</strong> – eerste ritjes voor kleine rijders onder toezicht.',
+                    '<strong>Toermotoren</strong> – een weekendroadtrip door heel Tsjechië en het buitenland.',
+                    '<strong>Naked motorfietsen</strong> – dynamisch rijden vol plezier en adrenaline.',
+                    '<strong>Supermoto</strong> – een rit vol adrenaline door de bochten.',
+                    '<strong>Choppers en cruisers</strong> – een ontspannen rit in stijl, waarbij de weg het doel is.',
+                    '<strong>Kindermotoren</strong> – eerste ritten voor kleine rijders onder toezicht.',
+                    '<strong>Scooters</strong> – eenvoudig rijden zonder schakelen, ideaal voor een uitje in de omgeving.',
+                    '<strong>Uitrusting</strong> – verhuur van helm, bivakmuts, jas, broek en handschoenen.',
                 ],
             ],
             'catalog_cta' => [

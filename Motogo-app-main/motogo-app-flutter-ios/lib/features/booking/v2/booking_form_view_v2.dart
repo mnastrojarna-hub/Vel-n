@@ -331,6 +331,7 @@ class _BookingFormV2ViewState extends State<BookingFormV2View> {
           isKids: w.isKids,
           selfService: w.selfService,
           motoId: w.moto.id,
+          isTrailer: w.moto.isTrailer,
         ),
       ),
       if (w.subscriptionCard != null) w.subscriptionCard!,

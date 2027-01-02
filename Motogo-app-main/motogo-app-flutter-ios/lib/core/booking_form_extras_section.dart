@@ -12,6 +12,8 @@ import 'v2/flag/v2_scope.dart';
 import 'v2/icons/mg_icon.dart';
 import '../features/booking/v2/sections/extras_rows_v2.dart';
 import '../features/booking/v2/sections/extras_v2.dart';
+import '../features/booking/widgets/gear_paid_price.dart';
+import '../features/booking/widgets/moto_gear_extras.dart';
 
 /// Equipment & extras selector section inside the booking form.
 class BookingFormExtrasSection extends ConsumerWidget {
@@ -22,6 +24,7 @@ class BookingFormExtrasSection extends ConsumerWidget {
     this.isKids = false,
     this.selfService = false,
     this.motoId,
+    this.isTrailer = false,
   });
 
   final BookingDraft draft;
@@ -40,6 +43,9 @@ class BookingFormExtrasSection extends ConsumerWidget {
 
   /// Motorka, ke které se vozík přidává — jde do `get_trailer_availability`.
   final String? motoId;
+
+  /// Vozík jako hlavní položka — k němu se doplňky k motorce nenabízejí.
+  final bool isTrailer;
 
   /// Applies a mutation to the current [BookingDraft].
   final void Function(BookingDraft Function(BookingDraft) fn) onUpd;
@@ -78,7 +84,8 @@ class BookingFormExtrasSection extends ConsumerWidget {
           sel && item.sizes.isNotEmpty && selExtra?.size == null;
       final priceLabel = effectiveExtraPrice(item.id, item.price, lvl) == 0
           ? t(context).tr('gearFree')
-          : '+${Money.czk(item.price)}';
+          // Cena platí za celou výpůjčku, ne za den.
+          : GearPaidPriceOld.label(t(context), Money.czk(item.price));
       // Zvolená výbava s velikostmi → její list + „Odebrat“ (2026-10-22).
       void onTap() {
         if (sel && !isSpolujezdec && item.sizes.isEmpty) {
@@ -193,19 +200,15 @@ class BookingFormExtrasSection extends ConsumerWidget {
                 ],
               ),
             ),
-            Text(
-              priceLabel,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF3DBA3A),
-                decoration: TextDecoration.none,
-              ),
-            ),
+            GearPaidPriceOld(priceLabel),
           ]),
         ),
       );
     }).toList();
+    // „Doplňky zdarma k motorce“ — až když je známá motorka a termín.
+    final accessories = motoId == null || isTrailer
+        ? null
+        : MotoGearExtras(draft: draft, motoId: motoId!, onUpd: onUpd);
     // v2 vzhled (kill-switch app_v2_ui): stejné přepínače, velikosti,
     // doplňky i vozík (každý řádek výše už kreslí svůj v2 vzhled).
     if (v2) {
@@ -243,6 +246,7 @@ class BookingFormExtrasSection extends ConsumerWidget {
               ],
         items: extraTiles,
         trailer: !isKids && !selfService ? _buildTrailerTile(context, ref) : null,
+        accessories: accessories,
       );
     }
     return bookingCard(
@@ -359,6 +363,7 @@ class BookingFormExtrasSection extends ConsumerWidget {
           // kalendář. Skryté u dětských motorek, u SAMOOBSLUŽNÉ pobočky
           // (nemá ho kdo vydat) i když není volný kus.
           if (!isKids && !selfService) _buildTrailerTile(context, ref),
+          if (accessories != null) accessories,
         ],
       ),
     );

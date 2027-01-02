@@ -31,10 +31,11 @@
   G.errText = function (o) {
     var e = o && o.error, by = G.by || {};
     if (e === 'out_of_stock') return tpl(T.err_stock, { items: G.itemsLabel(o.items) });
+    if (e === 'too_many_items') return T.err_many || T.err_generic;
     if (e === 'below_minimum') return T.err_min;
     if (e === 'branch_closed') return T.err_closed;
     if (e === 'too_long') return tpl(T.err_long, { n: (o && o.max_days) || C.maxDays });
-    if (e === 'bad_size') return tpl(T.err_size, { item: o.key && by[o.key] ? by[o.key].label : '' });
+    if (e === 'bad_size') return tpl(T.err_size, { item: o.key ? (by[o.key] ? by[o.key].label : ((C.xl || {})[o.key] || '')) : '' });
     if (e === 'disabled') return T.err_disabled;
     if (e === 'bad_dates') return T.err_dates;
     if (e === 'bad_code') return G.codeErr(o);

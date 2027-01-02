@@ -1336,8 +1336,11 @@ return [
                 'items' => [
                     '<strong>Cestovní motorky</strong> – víkendový roadtrip po celém Česku i v zahraničí.',
                     '<strong>Naked motorky</strong> – dynamická jízda plná zábavy a adrenalinu.',
-                    '<strong>Supermoto</strong> – adrenalinová jízda v zatáčkách. <strong>Choppery a cruisery</strong> – pohodová vyjížďka ve stylu, kde je cesta cílem.',
-                    '<strong>Dětské motorky</strong> – první jízdy pro malé jezdce pod dohledem. <strong>Skútry</strong> – jednoduché svezení bez řazení, ideální na výlet po okolí.',
+                    '<strong>Supermoto</strong> – adrenalinová jízda v zatáčkách.',
+                    '<strong>Choppery a cruisery</strong> – pohodová vyjížďka ve stylu, kde je cesta cílem.',
+                    '<strong>Dětské motorky</strong> – první jízdy pro malé jezdce pod dohledem.',
+                    '<strong>Skútry</strong> – jednoduché svezení bez řazení, ideální na výlet po okolí.',
+                    '<strong>Výbava</strong> – pronájem helmy, kukly, bundy, kalhot a rukavic.',
                 ],
             ],
             'catalog_cta' => [

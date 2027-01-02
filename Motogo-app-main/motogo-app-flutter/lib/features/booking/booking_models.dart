@@ -31,6 +31,10 @@ class BookingDraft {
   /// → blokuje kalendář vozíku. NULL = vozík nevybrán.
   String? trailerMotoId;
   List<SelectedExtra> extras;
+
+  /// Doplňky zdarma k motorce (nepromoky, tankvak…): {'klíč|velikost': počet}.
+  /// Zapisuje je až server po založení rezervace (`set_booking_gear_extras`).
+  Map<String, int> gearExtras;
   List<AppliedDiscount> discounts;
   String? notes;
   String? helmetSize;
@@ -70,6 +74,7 @@ class BookingDraft {
     this.returnLng,
     this.trailerMotoId,
     this.extras = const [],
+    this.gearExtras = const {},
     this.discounts = const [],
     this.notes,
     this.helmetSize,
@@ -115,6 +120,7 @@ class BookingDraft {
     double? Function()? returnLng,
     String? Function()? trailerMotoId,
     List<SelectedExtra>? extras,
+    Map<String, int>? gearExtras,
     List<AppliedDiscount>? discounts,
     String? Function()? notes,
     String? Function()? helmetSize,
@@ -152,6 +158,7 @@ class BookingDraft {
       returnLng: returnLng != null ? returnLng() : this.returnLng,
       trailerMotoId: trailerMotoId != null ? trailerMotoId() : this.trailerMotoId,
       extras: extras ?? this.extras,
+      gearExtras: gearExtras ?? this.gearExtras,
       discounts: discounts ?? this.discounts,
       notes: notes != null ? notes() : this.notes,
       helmetSize: helmetSize != null ? helmetSize() : this.helmetSize,

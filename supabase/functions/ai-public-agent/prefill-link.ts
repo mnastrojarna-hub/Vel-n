@@ -48,7 +48,7 @@ export const PREFILL_TOOL = {
       rider_sizes: sizes('moto: velikosti výbavy řidiče (přesně ze seznamu get_extras_catalog → gear_pricing.sizes).'),
       passenger_sizes: sizes('moto: velikosti výbavy spolujezdce.'),
       items: {
-        type: 'array', description: 'gear: kusy výbavy s velikostí (každý druh nejvýš jednou; velikosti z get_gear_rental_offer).',
+        type: 'array', description: 'gear: kusy výbavy s velikostí (každý druh nejvýš jednou; velikosti z get_gear_rental_offer). Doplňkovou výbavu (extras) předvyplnit nejde — zákazník ji přidá ve formuláři.',
         items: { type: 'object', properties: { key: { type: 'string', enum: GEAR_KEYS }, size: str(8) }, required: ['key'] },
       },
       plan: { type: 'string', description: 'subscription: kód tarifu z get_subscription_info (např. start, standard, premium).' },

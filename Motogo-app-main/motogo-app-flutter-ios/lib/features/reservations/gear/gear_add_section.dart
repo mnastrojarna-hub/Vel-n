@@ -11,6 +11,7 @@ import 'gear_add_api.dart';
 import 'gear_add_pay.dart';
 import 'gear_add_texts.dart';
 import 'gear_add_view.dart';
+import '../../gear_rental/gear_extras.dart' show gearExtraLabel, gearExtraText;
 import 'gear_models.dart' show kGearTypes;
 
 /// Sekce „Přidat kus“ v úpravě výpůjčky JEN výbavy (oba vzhledy). Ukáže se
@@ -158,7 +159,7 @@ class _GearAddSectionState extends ConsumerState<GearAddSection> with AutomaticK
         _key = null;
         _size = null;
         _quote = null;
-        _done = '${tr.trArgs('gearAddDone', {'item': label, 'size': q.size})} '
+        _done = '${gearAddDoneText(tr, label, q.size)} '
             '${unpaid ? tr.trArgs('gearAddDoneUnpaid', {'total': Money.czk(total)}) : tr.tr('gearAddDoneMail')}';
       });
       widget.onChanged();
@@ -189,8 +190,16 @@ class _GearAddSectionState extends ConsumerState<GearAddSection> with AutomaticK
     final p = prices?.where((x) => x.key == key).firstOrNull?.label;
     if (p != null && p.trim().isNotEmpty) return p;
     if (kGearTypes.contains(key) && tr.tr(key!) != key) return tr.tr(key);
+    final it = _opts?.item(key);
+    if (it != null && it.isExtra) {
+      final l = gearExtraText({'label': it.label, 'translations': it.translations}, tr.lang, 'label', baseOnlyCs: true);
+      return l.isNotEmpty ? l : gearExtraLabel(it.key, tr, null, it.label);
+    }
     return fallback ?? key ?? '';
   }
+
+  /// Stupňovaný ceník: cena přidání za celou výpůjčku („+120 Kč“).
+  String _extra(AppTranslations tr, double v) => v > 0 ? '+${Money.czk(v)}' : tr.tr('gearAddNoCharge');
 
   String _perDay(AppTranslations tr, double v) =>
       v > 0 ? tr.trArgs('gearAddPerDay', {'price': Money.czk(v)}) : tr.tr('gearAddNoCharge');
@@ -205,6 +214,7 @@ class _GearAddSectionState extends ConsumerState<GearAddSection> with AutomaticK
       (off[gearAddWhyKey(s.reason)] ??= []).add(s.size);
     }
     final pay = q != null && q.paymentRequired;
+    final tiered = it?.tiered ?? widget.res.gearLines.any((l) => l.tiered);
     final days = q == null ? 0 : (q.chargedDays > 0 ? q.chargedDays : q.days);
     return GearAddData(
       done: _done,
@@ -214,7 +224,7 @@ class _GearAddSectionState extends ConsumerState<GearAddSection> with AutomaticK
           GearAddKindData(
             key: i.key,
             label: _label(tr, i.key, i.label),
-            price: _perDay(tr, i.addedPerDay),
+            price: i.tiered ? _extra(tr, i.surcharge) : _perDay(tr, i.addedPerDay),
             selected: i.key == _key,
           ),
       ],
@@ -237,12 +247,12 @@ class _GearAddSectionState extends ConsumerState<GearAddSection> with AutomaticK
           : [
               (
                 [_label(tr, q.key, it?.label), if (it == null || !it.singleSize) q.size].join(' '),
-                _perDay(tr, q.addedPerDay),
+                tiered ? _extra(tr, q.surcharge) : _perDay(tr, q.addedPerDay),
               ),
-              (tr.tr('gearAddRowPerDay'), '${Money.czk(q.oldPerDay)} → ${Money.czk(q.newPerDay)}'),
+              if (!tiered) (tr.tr('gearAddRowPerDay'), '${Money.czk(q.oldPerDay)} → ${Money.czk(q.newPerDay)}'),
               (
                 '${tr.tr(q.paid ? 'gearAddRowSurcharge' : 'gearAddRowIncrease')} '
-                    '($days ${tr.daysWord(days)} × ${Money.czk(q.addedPerDay)})',
+                    '($days ${tr.daysWord(days)}${tiered ? '' : ' × ${Money.czk(q.addedPerDay)}'})',
                 Money.czk(q.surcharge),
               ),
               (tr.tr('gearAddRowTotal'), Money.czk(q.newTotal)),

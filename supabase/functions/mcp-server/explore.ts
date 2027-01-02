@@ -37,13 +37,13 @@ export const EXPLORE_TOOLS = [
       near_lat: { type: 'number' }, near_lng: { type: 'number' }, radius_km: { type: 'number', description: 'Default 30.' },
       limit: { type: 'number', description: 'Default 15, max 40.' }, language: LANG } } },
   { name: 'motogo_gear_rental', annotations: RO,
-    description: 'Rent motorcycle gear WITHOUT a motorcycle (helmet, jacket, trousers, gloves, boots; single items or sets): live price list per day, branches, sizes, exact quote for dates and the order link. No driving licence needed, ID card only, 18+.',
+    description: 'Rent motorcycle gear WITHOUT a motorcycle (helmet, jacket, trousers, gloves, boots; single items or sets; at the staffed branch also accessories such as rain suit, back protector, tank bags when in stock): live price list (price of the first day and of each further day), branches, sizes, exact quote for dates and the order link. No driving licence needed, ID card only, 18+.',
     inputSchema: { type: 'object', properties: {
       branch_id: { type: 'string', description: 'Optional branch UUID (MotoGo24 branch id).' },
       start_date: { type: 'string', format: 'date', description: 'Optional first rental day (YYYY-MM-DD).' },
       end_date: { type: 'string', format: 'date', description: 'Optional last rental day (YYYY-MM-DD), inclusive.' },
-      items: { type: 'array', description: 'Optional pieces [{key, size}]: key from items[].key in the price list (helmet, jacket, pants, gloves, boots), size from its sizes (boots = EU number). A set is applied automatically when cheaper.',
-        items: { type: 'object', properties: { key: { type: 'string' }, size: { type: 'string' } }, required: ['key'] } },
+      items: { type: 'array', description: 'Optional pieces [{key, size}]: key from items[].key in the price list (helmet, jacket, pants, gloves, boots), size from its sizes (boots = EU number). A set is applied automatically when cheaper. Accessories: [{key, qty}] with key from extras[].key (qty up to max_qty).',
+        items: { type: 'object', properties: { key: { type: 'string' }, size: { type: 'string' }, qty: { type: 'integer', description: 'Accessories only: number of pieces.' } }, required: ['key'] } },
       voucher_code: { type: 'string', description: 'Optional gift voucher code.' },
       codes: { type: 'array', items: { type: 'string' }, description: 'Optional promo codes or vouchers to include in the quote (the result lists accepted and rejected ones). Loyalty discount does not apply to gear.' },
       language: LANG } } },
@@ -206,7 +206,7 @@ function localizeGearQuote(r: Row): Row {
   const q = r?.quote as Row | undefined
   if (!q || !Array.isArray(q.lines)) return r
   const names = new Map<string, string>()
-  for (const x of [...((r.items as Row[]) || []), ...((r.sets as Row[]) || [])]) if (x?.key && x?.label) names.set(String(x.key), String(x.label))
+  for (const x of [...((r.items as Row[]) || []), ...((r.sets as Row[]) || []), ...((r.extras as Row[]) || [])]) if (x?.key && x?.label) names.set(String(x.key), String(x.label))
   return { ...r, quote: { ...q, lines: (q.lines as Row[]).map((l) => names.has(String(l.key)) ? { ...l, label: names.get(String(l.key)) } : l) } }
 }
 

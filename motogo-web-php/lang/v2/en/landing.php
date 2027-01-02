@@ -93,7 +93,7 @@ return ['pages' => ['landing' => [
             'eyebrow' => 'Gear rental',
             'title' => 'Got your own bike? Rent just the gear',
             'lead' => 'Helmet, jacket, trousers, gloves and boots — for a day or your whole holiday, no deposit.',
-            'from' => '{set} from {price} / day',
+            'from' => '{set} from {price} for the first day',
             'cta' => 'Rent gear',
             'moto' => 'Renting a bike? Rider gear is included in the price',
         ],

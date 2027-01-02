@@ -7,7 +7,8 @@
 // přihlášení na místě a nový pokus) → process-payment (type booking, source web) → Stripe.
 // Návrat ze Stripe ?booking_id=&session_id= = potvrzení (get_web_gear_booking) + nahrání
 // dokladu totožnosti; ?resume=<id> = nezaplacená → znovu zaplatit, zaplacená → potvrzení/doklady.
-// Ceník gear_rental_prices = Velín → Flotila → Půjčení oblečení.
+// Ceník gear_rental_prices = Velín → Flotila → Půjčení oblečení; od 2027-01-02 stupňovaný (první den /
+// 2.–7. den / od 8. dne — js/gear-tier.js) a doplňky gear_extras (js/gear-rental-extras.js, jen co je skladem).
 // JS: gear-rental-api/-auth/-docs/-done/-submit/-price.js + gear-rental.js (+ kalendář z
 // landing-calc-core/-view.js, rozsah samoobsluhy gear-ss-cap.js), CSS: css/gear-rental.css.
 
@@ -24,7 +25,7 @@ $k = 'web.gear_rental.';
 $s = function ($key) use ($T) { return he(lpPlain($T[$key] ?? '')); };
 
 // Ceník (jen aktivní; chybějící tabulka / chyba REST = prázdný ceník → kontakt)
-$rows = $sb->query('gear_rental_prices', 'key,kind,label,description,includes,sizes,price_per_day,sort_order,translations', ['is_active=eq.true'], 'sort_order.asc');
+$rows = $sb->query('gear_rental_prices', '*', ['is_active=eq.true'], 'sort_order.asc');
 $rows = (is_array($rows) && array_is_list($rows)) ? $rows : [];
 $prices = [];
 foreach ($rows as $r) {
@@ -36,8 +37,20 @@ foreach ($rows as $r) {
         'desc' => lpPlain($tr['description'] ?? '') ?: lpPlain($r['description'] ?? ''),
         'includes' => array_values(array_map('strval', (array)($r['includes'] ?? []))),
         'sizes' => array_values(array_map('strval', (array)($r['sizes'] ?? []))),
+        // p = první den, n = 2.–7. den, l = od 8. dne (null = dřívější ceník: stejná cena za každý den)
         'p' => (float)($r['price_per_day'] ?? 0),
+        'n' => isset($r['price_next_day']) ? (float)$r['price_next_day'] : null,
+        'l' => isset($r['price_long_day']) ? (float)$r['price_long_day'] : null,
     ];
+}
+// Doplňky (jen ceník; co je volné, řekne v objednávce RPC get_gear_extras). Chybějící tabulka = nic.
+$xrows = $sb->query('gear_extras', '*', ['is_active=eq.true'], 'sort_order.asc');
+$extras = [];
+foreach ((is_array($xrows) && array_is_list($xrows)) ? $xrows : [] as $r) {
+    if (!is_array($r) || empty($r['key']) || ($r['for_standalone'] ?? true) === false) continue;
+    $tr = lpTr($r)[$lang] ?? [];
+    $extras[] = ['key' => (string)$r['key'], 'label' => lpPlain($tr['label'] ?? '') ?: lpPlain($r['label'] ?? ''),
+        'p' => (float)($r['price_first'] ?? 0), 'n' => (float)($r['price_next'] ?? 0), 'l' => (float)($r['price_long'] ?? 0)];
 }
 $cfg = $sb->fetchSetting('gear_rental');
 $cfg = is_array($cfg) ? $cfg : [];
@@ -73,14 +86,52 @@ $grHtml = function ($key) use ($T) { return sanitizeHtml(lpS($T[$key] ?? '')); }
 // ---- Ceník (statický, indexovatelný) ----
 $sets = array_values(array_filter($prices, function ($p) { return $p['kind'] === 'set'; }));
 $items = array_values(array_filter($prices, function ($p) { return $p['kind'] === 'item'; }));
+$tiered = (bool)array_filter($prices, function ($p) { return $p['n'] !== null; });
+$tier = function ($p, $d) { // zrcadlo SQL _gear_tier_total
+    $n = $p['n'] === null ? $p['p'] : $p['n'];
+    $l = $p['l'] === null ? $n : $p['l'];
+    return $p['p'] + $n * min($d - 1, 6) + $l * max($d - 7, 0);
+};
+$from = function ($p) use ($money, $s, $T) {
+    if ($p['n'] === null) return '<span class="gr-pv">' . $money($p['p']) . '</span> ' . $s('per_day');
+    return '<span class="gr-pv">' . $money($p['p']) . '</span> ' . $s('price_first') . '<span class="gr-set-n">' .
+        str_replace('{amount}', $money($p['n']), $s('price_next')) . '</span>';
+};
+$table = function ($list) use ($money, $s) {
+    $h = '<div class="gr-tw"><table class="gr-tab"><thead><tr><th scope="col">' . $s('th_item') . '</th><th scope="col">' . $s('th_first') .
+        '</th><th scope="col">' . $s('th_next') . '</th><th scope="col">' . $s('th_long') . '</th></tr></thead><tbody>';
+    foreach ($list as $p) {
+        $n = $p['n'] === null ? $p['p'] : $p['n'];
+        $h .= '<tr><th scope="row">' . he($p['label']) . '</th><td>' . $money($p['p']) . '</td><td>+' . $money($n) . '</td><td>+' . $money($p['l'] === null ? $n : $p['l']) . '</td></tr>';
+    }
+    return $h . '</tbody></table></div>';
+};
 $priceHtml = '';
 foreach ($sets as $p) {
     $priceHtml .= '<li class="gr-set"><span class="gr-set-t">' . he($p['label']) . '</span>' .
         ($p['desc'] !== '' ? '<span class="gr-set-d">' . he($p['desc']) . '</span>' : '') .
-        '<span class="gr-set-p"><span class="gr-pv">' . $money($p['p']) . '</span> ' . $s('per_day') . '</span></li>';
+        '<span class="gr-set-p">' . $from($p) . '</span></li>';
+}
+$sumTable = '';
+if ($tiered && $sets) {
+    $sumTable = '<h3 data-cms-key="' . $k . 'table_title">' . $s('table_title') . '</h3><div class="gr-tw"><table class="gr-tab"><thead><tr><th scope="col">' . $s('th_item') . '</th>';
+    for ($d = 1; $d <= 4; $d++) $sumTable .= '<th scope="col">' . he(str_replace('{n}', (string)$d, lpPlain($T[$d === 1 ? 'days_one' : 'days_few'] ?? '{n}'))) . '</th>';
+    $sumTable .= '</tr></thead><tbody>';
+    foreach ($sets as $p) {
+        $sumTable .= '<tr><th scope="row">' . he($p['label']) . '</th>';
+        for ($d = 1; $d <= 4; $d++) $sumTable .= '<td>' . $money($tier($p, $d)) . '</td>';
+        $sumTable .= '</tr>';
+    }
+    $sumTable .= '</tbody></table></div>';
 }
 $itemList = '';
-foreach ($items as $p) $itemList .= '<li><span>' . he($p['label']) . '</span><span class="gr-pv">' . $money($p['p']) . ' <small>' . $s('per_day') . '</small></span></li>';
+if ($tiered && $items) $itemList = $table($items);
+elseif ($items) {
+    foreach ($items as $p) $itemList .= '<li><span>' . he($p['label']) . '</span><span class="gr-pv">' . $money($p['p']) . ' <small>' . $s('per_day') . '</small></span></li>';
+    $itemList = '<ul class="gr-itemlist">' . $itemList . '</ul>';
+}
+$extraList = $extras ? '<h3 data-cms-key="' . $k . 'extras_title">' . $s('extras_title') . '</h3>' . $table($extras) .
+    '<p class="gr-pnote" data-cms-key="' . $k . 'extras_lead">' . $s('extras_lead') . '</p>' : '';
 $chips = '';
 foreach ((array)($T['chips'] ?? []) as $i => $c) if (lpPlain($c) !== '') $chips .= '<li class="lp-chip">' . lpIcon('check') . '<span data-cms-key="' . $k . 'chips.' . $i . '">' . he(lpPlain($c)) . '</span></li>';
 $faq = '';
@@ -98,7 +149,8 @@ $form = $enabled ? '<form class="gr-form" id="gr-form" novalidate>' .
     $sec(2, 'step_dates', '<p class="gr-hint" data-gr-hint aria-live="polite"></p><div class="kc-cal-box gr-cal" data-gr-cal></div>' .
         '<label class="gr-time" data-gr-time hidden><span>' . $s('pickup_time') . '</span><select id="gr-time"></select></label>', 'gr-s2') .
     $sec(3, 'step_gear', '<p class="gr-hint">' . $s('gear_hint') . '</p><div class="gr-quick" data-gr-quick></div><div class="gr-items" data-gr-items></div>' .
-        '<p class="gr-note" data-gr-ssnote hidden>' . $s('ss_cap_note') . '</p>', 'gr-s3') .
+        '<p class="gr-note" data-gr-ssnote hidden>' . $s('ss_cap_note') . '</p>' .
+        '<div class="gr-sx" id="gr-sx" hidden><h3>' . $s('extras_title') . '</h3><p class="gr-hint">' . $s('extras_hint') . '</p><div class="gr-items" data-gr-extras></div></div>', 'gr-s3') .
     $sec(4, 'step_contact', '<p class="gr-authline" data-gr-authline hidden></p><div class="gr-fields">' .
         '<input id="gr-name" autocomplete="name" maxlength="200" placeholder="' . $s('name') . '" aria-label="' . $s('name') . '" required>' .
         '<input id="gr-email" type="email" autocomplete="email" maxlength="200" placeholder="' . $s('email') . '" aria-label="' . $s('email') . '" required>' .
@@ -130,8 +182,9 @@ $content = '<main id="content" class="gr-page"><div class="container">' . $bc .
     '<div class="gr-grid" data-gr-main><div class="gr-main">' .
     (isset($_GET['payfail']) ? '<p class="gr-err gr-payfail" role="alert">' . $s('payfail') . '</p>' : '') . $form . '</div>' .
     '<aside class="gr-side">' . ($priceHtml || $itemList ? '<section class="gr-prices" aria-labelledby="gr-prices-h"><h2 id="gr-prices-h" data-cms-key="' . $k . 'prices_title">' . $s('prices_title') . '</h2>' .
-        ($priceHtml ? '<ul class="gr-sets">' . $priceHtml . '</ul>' : '') .
-        ($itemList ? '<h3 data-cms-key="' . $k . 'items_title">' . $s('items_title') . '</h3><ul class="gr-itemlist">' . $itemList . '</ul>' : '') . lpFxNote(lpTexts($sb)['common']) . '</section>' : '') .
+        ($priceHtml ? '<ul class="gr-sets">' . $priceHtml . '</ul>' : '') . $sumTable .
+        ($itemList ? '<h3 data-cms-key="' . $k . 'items_title">' . $s('items_title') . '</h3>' . $itemList : '') . $extraList .
+        ($tiered ? '<p class="gr-pnote" data-cms-key="' . $k . 'price_note">' . $s('price_note') . '</p>' : '') . lpFxNote(lpTexts($sb)['common']) . '</section>' : '') .
     '<section class="gr-moto" aria-labelledby="gr-moto-h"><h2 id="gr-moto-h" data-cms-key="' . $k . 'moto_title">' . $s('moto_title') . '</h2>' .
         '<p data-cms-key="' . $k . 'moto_text">' . $s('moto_text') . '</p><a class="lp-btn lp-btn-primary gr-moto-cta" href="' . he($loc('/katalog')) . '">' . lpIcon('moto') . '<span>' . $s('moto_cta') . '</span></a></section>' .
     ($faq ? '<section class="gr-faq" aria-labelledby="gr-faq-h"><h2 id="gr-faq-h" data-cms-key="' . $k . 'faq_title">' . $s('faq_title') . '</h2>' . $faq . '</section>' : '') .
@@ -144,7 +197,7 @@ $txt['legend_busy'] = $txt['legend_closed'];
 $txt['legend_pending'] = $txt['legend_closed'];
 $data = [
     'sb' => ['url' => SUPABASE_URL, 'key' => SUPABASE_ANON_KEY], 'lang' => $lang, 'cur' => $cur, 't' => $txt,
-    'prices' => $prices, 'branches' => $branches, 'closures' => $closures,
+    'prices' => $prices, 'xl' => $extras ? array_column($extras, 'label', 'key') : new stdClass(), 'branches' => $branches, 'closures' => $closures,
     'maxDays' => max(1, min(366, (int)($cfg['max_days'] ?? 30))), 'maxAhead' => max(1, min(800, (int)($cfg['max_ahead_days'] ?? 400))),
     'home' => $loc('/'), 'katalog' => $loc('/katalog'), 'manage' => $loc('/upravit-rezervaci'), 'page' => $loc('/pujceni-obleceni'), 'confirm' => $loc('/potvrzeni'),
     'enabled' => $enabled, 'sdk' => [assetUrl('/js/supabase-sdk.js'), assetUrl('/js/supabase-init.js')],
@@ -158,8 +211,8 @@ $content .= '<script type="application/json" id="gr-data">' . json_encode($data,
 renderPage(lpPlain($T['seo_title'] ?? ''), $content, '/pujceni-obleceni', [
     'description' => lpPlain($T['seo_description'] ?? ''),
     'styles' => ['/css/landing.css', '/css/landing-calc.css', '/css/gear-rental.css'],
-    'scripts' => array_merge(['/js/landing-calc-core.js', '/js/landing-calc-view.js', '/js/gear-rental-api.js', '/js/gear-ss-cap.js',
-        '/js/gear-rental-auth.js', '/js/gear-rental-cam.js', '/js/gear-rental-docs.js', '/js/gear-rental-qr.js'], $grCrypto !== '' ? ['/js/gear-rental-crypto.js'] : [], ['/js/gear-rental-done.js', '/js/gear-rental-submit.js', '/js/gear-rental-price.js', '/js/gear-rental.js', '/js/ai-prefill.js']),
+    'scripts' => array_merge(['/js/landing-calc-core.js', '/js/landing-calc-view.js', '/js/gear-tier.js', '/js/gear-rental-api.js', '/js/gear-ss-cap.js',
+        '/js/gear-rental-auth.js', '/js/gear-rental-cam.js', '/js/gear-rental-docs.js', '/js/gear-rental-qr.js'], $grCrypto !== '' ? ['/js/gear-rental-crypto.js'] : [], ['/js/gear-rental-done.js', '/js/gear-rental-submit.js', '/js/gear-rental-price.js', '/js/gear-rental-extras.js', '/js/gear-rental.js', '/js/ai-prefill.js']),
     'body_class' => 'lp-v2 gr-v2',
     'breadcrumbs' => [
         ['name' => t('breadcrumb.home'), 'url' => siteCanonicalUrl('/')],

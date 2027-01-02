@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/currency.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../../core/v2/calendar/trip_day_state.dart' show tripDate;
+import 'gear_contract.dart' show GearPrice;
 import 'gear_order_state.dart';
 
 /// Textová pole formuláře (drží je obrazovka, hodnoty zrcadlí stav).
@@ -58,6 +59,17 @@ class GearOrderActions {
 
 /// Částka v měně appky (web `G.money`).
 String gearMoney(num czk) => Money.czk(czk);
+
+/// „250 Kč první den, každý další +100 Kč“ (bez příplatků: jen „{cena} / den“).
+String gearTierLabel(AppTranslations tr, double first, double? next) => next == null
+    ? '${gearMoney(first)} ${tr.tr('groPerDay')}'
+    : tr.trArgs('groTierPrice', {'first': _nb(first), 'next': _nb(next)});
+
+/// Částka uvnitř věty se nesmí rozdělit na dva řádky.
+String _nb(num v) => gearMoney(v).replaceAll(' ', '\u00A0');
+
+/// Cena řádku ceníku: stupňovaná, u dřívějšího serveru „{cena} / den“.
+String gearPriceLabel(AppTranslations tr, GearPrice p) => gearTierLabel(tr, p.perDay, p.tiered ? p.next : null);
 
 /// „17. 10. – 19. 10. 2026“ / „17. 10. 2026“ (web `G.period`).
 String gearPeriod(AppTranslations tr, DateTime a, DateTime b) {

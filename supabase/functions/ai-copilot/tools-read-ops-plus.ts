@@ -1,5 +1,7 @@
 // Read tools: Provoz+ — detail rezervace, logistika výbavy, finanční události, message log, kiosk + univerzální query_table
 import type { SB } from './tools-constants.ts'
+import { gearPriceFacts } from '../_shared/agent-knowledge/gear-booking.ts'
+import { publicLine } from '../_shared/gear-price.ts'
 
 // deno-lint-ignore no-explicit-any
 type R = Record<string, any>
@@ -81,7 +83,7 @@ export async function execReadOpsPlus(name: string, input: R, sb: SB): Promise<u
       ])
       return {
         booking: b, customer: custR.data, motorcycle: motoR.data,
-        ...(gb.booking_kind === 'gear' ? { gear_only: true, gear_branch: gearBranchR.data, gear_lines: gb.gear_lines, gear_per_day: gb.gear_per_day } : {}),
+        ...(gb.booking_kind === 'gear' ? { gear_only: true, gear_branch: gearBranchR.data, gear_lines: Array.isArray(gb.gear_lines) ? gb.gear_lines.map(publicLine) : gb.gear_lines, ...gearPriceFacts(gb) } : {}),
         discounts: discR.data || [], extras: extrasR.data || [], invoices: invR.data || [],
         cancellation: (cancR.data || [])[0] || null, complaints: complR.data || [], door_codes: codesR.data || [], sos_incident: sosR.data,
         protocol: { started_at: b.handover_protocol_started_at, filled_at: b.handover_protocol_filled_at, autofilled: b.handover_protocol_autofilled },

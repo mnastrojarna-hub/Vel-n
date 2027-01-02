@@ -43,7 +43,8 @@ import '../../core/offline_guard.dart' show OfflineGuard;
 import 'card_minimum.dart';
 import 'gear_add_change.dart';
 import 'sub_change.dart';
-import '../reservations/gear/gear_add_texts.dart' show gearAddRefusal;
+import '../reservations/gear/gear_add_texts.dart' show gearAddDoneText, gearAddRefusal;
+import '../gear_rental/gear_extras.dart' show saveMotoGearExtras;
 import 'net_error.dart';
 import 'paid_change_api.dart' show piIdFromClientSecret;
 import 'paid_change_outcomes.dart';
@@ -842,6 +843,20 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
       // je gear za 0 Kč) — stejný stav, z jakého vyšel `extras_price` výše.
       _extrasSave = _saveBookingExtras(bookingId, pricedExtras);
 
+      // Doplňky zdarma k motorce (nepromoky, tankvak…) — zapisuje server; bez
+      // čekání, chyba nikdy neblokuje rezervaci ani platbu. Co už není volné,
+      // se vynechá a zákazník dostane krátkou zprávu.
+      if (draft.gearExtras.isNotEmpty) {
+        unawaited(saveMotoGearExtras(bookingId, draft.gearExtras).then((short) {
+          if (!short || !mounted) return;
+          showMotoGoToast(context,
+              icon: 'ℹ️',
+              title: t(context).tr('motoExtrasGoneTitle'),
+              message: t(context).tr('motoExtrasGone'),
+              duration: const Duration(seconds: 6));
+        }));
+      }
+
       // Multi-sleva: zapiš VŠECHNY slevy do booking_discounts (zdroj pravdy pro
       // rozpad na fakturách ZF/DP/KF + uplatnění voucherů/promo po platbě).
       // promo_code_id/voucher_id na bookingu drží jen PRVNÍ (parita s webem).
@@ -1569,12 +1584,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     // „Přidat kus": co přibylo (kus zapsal server, potvrzení s dokladem posílá on).
     final add = _isGearAdd ? gearAddItemOf(_ctx?.pendingEditChanges) : null;
     if (add != null) {
-      final item = {'item': add.label, 'size': add.size};
       return PaymentOutcome(
         title: tr.tr('gearAddPaidDoneTitle'),
         subtitle: cc.isWaive
-            ? '${tr.trArgs('gearAddDone', item)} ${tr.tr('gearAddDoneMail')}'
-            : tr.trArgs('gearAddPaidDone', item),
+            ? '${gearAddDoneText(tr, add.label, add.size)} ${tr.tr('gearAddDoneMail')}'
+            : gearAddDoneText(tr, add.label, add.size, key: 'gearAddPaidDone'),
         lines: [
           if (cc.charge > 0)
             PaymentOutcomeLine('💳', '${_ctx?.label ?? ''}: ${Money.czk(cc.charge)}'),

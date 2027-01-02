@@ -17,7 +17,7 @@
     already_has_item: 'addErrHas', bad_size: 'addErrSize', out_of_stock: 'addErrStock' };
   var RELOAD = { already_has_item: 1, out_of_stock: 1, not_editable: 1, disabled: 1 };
 
-  function t(k, p) { return MG.t('editRez.gearbk.' + k, p); }
+  function t(k, p) { return MG.t('editRez.gearbk.' + k, p).replace(' (UNI)', ''); } // kus bez velikostí
   function esc(v) { return ER._esc ? ER._esc(v) : String(v == null ? '' : v); }
   function tabEl() { return document.getElementById('edit-rez-tab-content'); }
   function still(b) { return ER.selectedBooking === b && ER.tab === 'gadd' && !!tabEl(); }
@@ -113,7 +113,7 @@
     return '<div class="erez-loc-calc-row erez-gadd-row' + (cls ? ' ' + cls : '') + '"><span>' + lbl + '</span><strong>' + val + '</strong></div>';
   }
   /** Cena před potvrzením — čísla jen ze serveru (dry run). */
-  function quoteHtml(q) {
+  function quoteHtml(q, tiered) {
     var sur = Number(q.surcharge || 0), due = Number(q.amount_due || 0), paid = q.mode === 'paid';
     var notes = [];
     if (q.forms_set) notes.push(t('addSetNote', { set: esc(A.label(q.set_key, q.set_label)) }));
@@ -122,9 +122,10 @@
     if (!paid) notes.push(t('addUnpaidNote'));
     else if (q.payment_required) notes.push(t('addPaidNote'));
     var add = Number(q.added_per_day || 0);
-    return calcRow(esc(A.label(q.key)) + ' <span class="muted">' + esc(q.size) + '</span>', esc(add > 0 ? t('addPerDay', { price: MG.formatPrice(add) }) : t('addNoCharge'))) +
-      calcRow(t('addRowPerDay'), MG.formatPrice(Number(q.old_per_day || 0)) + ' → ' + MG.formatPrice(Number(q.new_per_day || 0))) +
-      calcRow(t(paid ? 'addRowSurcharge' : 'addRowIncrease') + (add > 0 ? ' <span class="muted">(' + MG._dayLabel(Number(q.charged_days || q.days || 0)) + ' × ' +
+    // stupňovaný ceník: bez „ceny za den“ (průměr by mátl), jen doplatek a nová cena
+    return calcRow(esc(A.label(q.key, q.label)) + (q.size && q.size !== 'UNI' ? ' <span class="muted">' + esc(q.size) + '</span>' : ''), tiered ? esc(sur > 0 ? '+' + MG.formatPrice(sur) : t('addNoCharge')) : esc(add > 0 ? t('addPerDay', { price: MG.formatPrice(add) }) : t('addNoCharge'))) +
+      (tiered ? '' : calcRow(t('addRowPerDay'), MG.formatPrice(Number(q.old_per_day || 0)) + ' → ' + MG.formatPrice(Number(q.new_per_day || 0)))) +
+      calcRow(t(paid ? 'addRowSurcharge' : 'addRowIncrease') + (add > 0 && !tiered ? ' <span class="muted">(' + MG._dayLabel(Number(q.charged_days || q.days || 0)) + ' × ' +
         MG.formatPrice(add) + ')</span>' : ''), '<span data-gadd-sur>' + MG.formatPrice(sur) + '</span>', 'erez-gadd-sur') +
       calcRow(t('addRowTotal'), '<span data-gadd-total>' + MG.formatPrice(Number(q.new_total || 0)) + '</span>') +
       '<div class="muted erez-gadd-notes">' + notes.join(' ') + '</div>' +
@@ -186,19 +187,19 @@
         return { html: '<span class="muted">' + t(any ? 'addPickSize' : 'addNoSize') + '</span>', ok: false };
       }
       if (!q || q === 'loading') return { html: '<span class="muted">' + MG.t('editRez.loading') + '</span>', ok: false };
-      return { html: quoteHtml(q), ok: true };
+      return { html: quoteHtml(q, ER._gearTiered(b)), ok: true };
     }
     function draw() {
       var it = st.key ? item(st.key) : null, sum = summary(), q = sum.ok ? st.q : null;
       el.innerHTML = '<h3>' + t('addTitle') + '</h3><p>' + t('addIntro') + '</p>' +
         (o.self_service ? '<p class="muted erez-gear-ss">ⓘ ' + t('ssLimits') + '</p>' : '') +
         '<div class="erez-gadd-kinds">' + (o.items || []).map(function (i) {
-          var add = Number(i.added_per_day || 0);
+          var add = Number(i.added_per_day || 0), sur = Number(i.surcharge || 0), tiered = ER._gearTiered(b) && i.surcharge != null;
           return '<button type="button" class="erez-gadd-kind' + (st.key === i.key ? ' active' : '') + '" data-k="' + esc(i.key) + '" aria-pressed="' + (st.key === i.key) + '">' +
             '<span aria-hidden="true">' + (ICO[i.key] || '•') + '</span> ' + esc(A.label(i.key, i.label)) +
-            ' <span class="muted">' + esc(add > 0 ? t('addPerDay', { price: MG.formatPrice(add) }) : t('addNoCharge')) + '</span></button>';
+            ' <span class="muted">' + esc(tiered && sur > 0 ? '+' + MG.formatPrice(sur) : !tiered && add > 0 ? t('addPerDay', { price: MG.formatPrice(add) }) : t('addNoCharge')) + '</span></button>';
         }).join('') + '</div>' +
-        (it ? '<div class="erez-gsz-row"><div class="erez-gsz-label">' + t('addSizeLabel') + '</div><div class="erez-gsz-chips">' + sizesOf(it).map(function (s) {
+        (it && !(sizesOf(it).length === 1 && sizesOf(it)[0].size === 'UNI') ? '<div class="erez-gsz-row"><div class="erez-gsz-label">' + t('addSizeLabel') + '</div><div class="erez-gsz-chips">' + sizesOf(it).map(function (s) {
           var off = s.available === false;
           return '<button type="button" class="size-chip erez-gadd-size' + (st.size === s.size ? ' active' : '') + '" data-s="' + esc(s.size) + '"' +
             (off ? ' disabled title="' + esc(t(WHY[whyKey(s.reason)], { sizes: s.size })) + '"' : '') + '>' + esc(s.size) + '</button>';

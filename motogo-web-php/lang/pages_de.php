@@ -334,10 +334,13 @@ return [
             'how' => [
                 'title' => 'So nutzt du den Gutschein',
                 'items' => [
-                    '<strong>Reisemotorräder</strong> – ein Roadtrip am Wochenende durch die Region Vysočina oder quer durch Tschechien.',
-                    '<strong>Sportmotorräder</strong> – Adrenalin pur in den Kurven.',
-                    '<strong>Enduro</strong> – leichtes Gelände und Abenteuer abseits der Hauptstraßen.',
+                    '<strong>Reisemotorräder</strong> – Wochenend-Roadtrip durch ganz Tschechien und ins Ausland.',
+                    '<strong>Naked Motorräder</strong> – dynamisches Fahren voller Spaß und Adrenalin.',
+                    '<strong>Supermoto</strong> – Adrenalinkick in den Kurven.',
+                    '<strong>Chopper und Cruiser</strong> – entspannte Ausfahrt mit Stil, bei der der Weg das Ziel ist.',
                     '<strong>Kindermotorräder</strong> – erste Fahrten für kleine Fahrer unter Aufsicht.',
+                    '<strong>Motorroller</strong> – einfaches Fahren ohne Schalten, ideal für einen Ausflug in die Umgebung.',
+                    '<strong>Ausrüstung</strong> – Verleih von Helm, Sturmhaube, Jacke, Hose und Handschuhen.',
                 ],
             ],
             'catalog_cta' => [

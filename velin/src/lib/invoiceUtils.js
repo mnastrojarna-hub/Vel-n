@@ -85,7 +85,7 @@ export function cardRoundingLabel(r) {
 
 function buildBookingItems(moto, booking) {
   // Výpůjčka JEN výbavy (booking_kind 'gear'): řádky z bookings.gear_lines („Půjčení výbavy: …“, množství = dny,
-  // cena = Kč/den) místo denního rozpisu motorky (bez motorky by vyšel N× 0 Kč); extras/doručení u výbavy nejsou.
+  // cena = Kč/den; stupňovaný ceník = jeden řádek za celou výpůjčku) místo denního rozpisu motorky (bez motorky by vyšel N× 0 Kč); extras/doručení u výbavy nejsou.
   const items = isGearBooking(booking) ? gearInvoiceItems(booking) : buildDailyLineItems(moto, booking.start_date, booking.end_date)
   if (booking.extras_price > 0) items.push({ description: 'Příslušenství / doplňky', qty: 1, unit_price: booking.extras_price })
   if (booking.delivery_fee > 0) items.push({ description: 'Doručení', qty: 1, unit_price: booking.delivery_fee })

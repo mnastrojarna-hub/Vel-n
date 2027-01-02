@@ -333,10 +333,13 @@ return [
             'how' => [
                 'title' => 'How to use the voucher',
                 'items' => [
-                    '<strong>Touring motorcycles</strong> – a weekend road trip around the Vysočina region or across the whole Czech Republic.',
-                    '<strong>Sport motorcycles</strong> – an adrenaline ride through the bends.',
-                    '<strong>Enduro</strong> – light off-road riding and adventure away from the main roads.',
-                    '<strong>Kids\' motorcycles</strong> – first rides for young riders under supervision.',
+                    '<strong>Touring motorcycles</strong> – a weekend road trip around Czechia and abroad.',
+                    '<strong>Naked bikes</strong> – dynamic riding full of fun and adrenaline.',
+                    '<strong>Supermoto</strong> – adrenaline-fuelled riding through the bends.',
+                    '<strong>Choppers and cruisers</strong> – a relaxed ride in style, where the journey is the destination.',
+                    '<strong>Kids’ motorcycles</strong> – first rides for young riders under supervision.',
+                    '<strong>Scooters</strong> – easy riding without changing gears, ideal for a trip around the area.',
+                    '<strong>Riding gear</strong> – rental of a helmet, balaclava, jacket, trousers and gloves.',
                 ],
             ],
             'catalog_cta' => [

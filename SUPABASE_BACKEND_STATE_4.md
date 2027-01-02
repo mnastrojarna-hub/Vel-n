@@ -272,3 +272,5 @@ Beze změny definic. Doplnit k poznámce o stopách v `debug_log` (source `trg_b
 | `trg_branch_music_tracks_touch` | branch_music_tracks | `touch_updated_at()` (BEFORE UPDATE) — **NEW 2026-09-10 (F)** (`20260910d_branch_music.sql`, APLIKUJE AUTO-DEPLOY po merge); skladby hudby pobočky |
 | `trg_booking_kiosk_returns_touch` | booking_kiosk_returns | `touch_updated_at()` (BEFORE UPDATE) — **NEW 2026-10-06** (`20261006b_kiosk_return_tracking.sql`, APLIKUJE AUTO-DEPLOY po merge); stav vrácení na kiosku |
 | `trg_kiosk_command_broadcast` | kiosk_commands | `kiosk_command_broadcast()` (AFTER INSERT WHEN status='pending') — DB Broadcast `realtime.send` na topic `kiosk:<device_id>` (vzdálené ovládání bez vystavení anon na admin-only tabulku) |
+
+- **`trg_gear_extras_guard`** (NEW 2027-01-02, `20270110c`) BEFORE INSERT/UPDATE na `bookings`: sloupec `gear_extras` smí zapsat jen server (RPC s GUC `motogo.gear_rpc`) a admin; přímý zápis zákazníka se zahodí.

@@ -1474,10 +1474,13 @@ return [
             'how' => [
                 'title' => 'Jak wykorzystać bon',
                 'items' => [
-                    '<strong>Motocykle turystyczne</strong> – weekendowy roadtrip po Vysočinie i całych Czechach.',
-                    '<strong>Motocykle sportowe</strong> – adrenalinowa jazda na zakrętach.',
-                    '<strong>Enduro</strong> – lekki teren i przygoda poza głównymi drogami.',
+                    '<strong>Motocykle turystyczne</strong> – weekendowy roadtrip po całych Czechach i za granicą.',
+                    '<strong>Motocykle naked</strong> – dynamiczna jazda pełna zabawy i adrenaliny.',
+                    '<strong>Supermoto</strong> – pełna adrenaliny jazda w zakrętach.',
+                    '<strong>Choppery i cruisery</strong> – spokojna przejażdżka w dobrym stylu, gdzie celem jest sama droga.',
                     '<strong>Motocykle dziecięce</strong> – pierwsze przejażdżki dla małych kierowców pod nadzorem.',
+                    '<strong>Skutery</strong> – łatwa jazda bez zmiany biegów, idealna na wycieczkę po okolicy.',
+                    '<strong>Odzież i kask</strong> – wynajem kasku, kominiarki, kurtki, spodni i rękawic.',
                 ],
             ],
             'catalog_cta' => [

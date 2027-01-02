@@ -311,6 +311,7 @@ if (typeof MG.t !== "function") {
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-resume.js') . '"></script>
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-refund.js') . '"></script>
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-guard.js') . '"></script>
+<script src="' . assetUrl('/js/gear-tier.js') . '"></script>
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-gearbk.js') . '"></script>
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-gearbk-view.js') . '"></script>
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-gearbk-tabs.js') . '"></script>
@@ -321,6 +322,7 @@ if (typeof MG.t !== "function") {
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-status.js') . '"></script>
 <script src="' . assetUrl('/js/delivery-rules.js') . '"></script>
 <script src="' . assetUrl('/js/pages-rezervace-selfservice.js') . '"></script>
+<script src="' . assetUrl('/js/booking-extras.js') . '"></script>
 ' . bankQrAssets() . '
 <script src="' . assetUrl('/js/pages-upravit-rezervaci-bank.js') . '"></script>
 ' . cryptoPayAssets(['/js/pages-upravit-rezervaci-crypto.js'], isset($_GET['crypto_pay'])) . subHookAssets(['/js/subscription-edit.js', '/js/subscription-edit-term.js', '/js/subscription-cancel-terms.js']) . '

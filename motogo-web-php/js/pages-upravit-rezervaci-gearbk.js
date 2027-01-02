@@ -3,8 +3,8 @@
  * pobočka v branch_id, řádky v gear_lines). Zákazník gear řádky přímým SELECTem nevidí (RESTRICTIVE
  * RLS, dokud Velín nezapne gear_rental.app_visible) → seznam doplňuje RPC get_my_gear_bookings()
  * (deduplikace podle id; vidí-li je i select jádra, sloučí se). Tento soubor: _isGear, ceník
- * gear_rental_prices (popisky 8 jazyků, velikosti, přecenění při odebrání kusu), cena/den pro
- * jádrové náhledy (_fallbackDailyRate = gear_per_day), obsazené dny = uzavírky pobočky,
+ * gear_rental_prices + doplňky gear_extras (popisky 8 jazyků, velikosti), cena pro jádrové náhledy
+ * (stupňované řádky _gearTotalFor, dřívější _fallbackDailyRate = gear_per_day), obsazené dny = uzavírky pobočky,
  * texty jádra s „motorkou“ → výbava (jen u gear rezervace), překlad chybových kódů serveru,
  * náhled pro CMS (mock). Vykreslení: gearbk-view.js, záložky Velikosti/Odebrat kus: gearbk-tabs.js.
  */
@@ -26,8 +26,12 @@
   ER._gearPricesLoad = function() {
     if (pricesP) return pricesP;
     if (!window.sb || ER._isMockMode) return Promise.resolve(ER._gearPriceRows);
+    // doplňky (nepromoky, tankvaky…) — jen popisky; chybějící tabulka = nic
+    Promise.resolve(window.sb.from('gear_extras').select('*')).then(function(r) {
+      if (r && !r.error && Array.isArray(r.data)) ER._gearExtraRows = r.data;
+    }).catch(function() {});
     pricesP = Promise.resolve(window.sb.from('gear_rental_prices')
-      .select('key,kind,label,includes,sizes,price_per_day,sort_order,translations')
+      .select('*')
       .eq('is_active', true).order('sort_order', { ascending: true }))
       .then(function(r) {
         var rows = (r && !r.error && Array.isArray(r.data)) ? r.data : [];
@@ -38,7 +42,7 @@
     return pricesP;
   };
   ER._gearRow = function(key) {
-    var rows = ER._gearPriceRows || [];
+    var rows = (ER._gearPriceRows || []).concat(ER._gearExtraRows || []);
     for (var i = 0; i < rows.length; i++) if (rows[i].key === key) return rows[i];
     return null;
   };
@@ -55,6 +59,11 @@
   ER._gearItems = function(b) {
     var out = [], seen = {};
     ((b && b.gear_lines) || []).forEach(function(l) {
+      if (l.kind === 'extra') {
+        if (!seen[l.key]) out.push({ key: l.key, size: l.size && l.size !== 'UNI' ? l.size : null, qty: Number(l.qty) || 1, extra: true, label: l.label });
+        seen[l.key] = 1;
+        return;
+      }
       var inc = (Array.isArray(l.includes) && l.includes.length) ? l.includes : [l.key];
       inc.forEach(function(k) {
         if (!k || seen[k]) return;
@@ -68,28 +77,9 @@
       return (x < 0 ? 99 : x) - (y < 0 ? 99 : y);
     });
   };
-  // Zrcadlo SQL _gear_rental_quote: komplet, je-li levnější než součet jeho kusů.
-  ER._gearQuote = function(keys) {
-    var rows = ER._gearPriceRows || [];
-    if (!rows.length || !keys.length) return null;
-    var price = {}, left = keys.slice(), perDay = 0, lines = [];
-    rows.forEach(function(r) { if (r.kind === 'item') price[r.key] = Number(r.price_per_day || 0); });
-    for (var i = 0; i < keys.length; i++) if (price[keys[i]] == null) return null;
-    rows.filter(function(r) { return r.kind === 'set'; }).sort(function(a, c) {
-      return (c.includes || []).length - (a.includes || []).length ||
-        Number(a.price_per_day) - Number(c.price_per_day) || (a.key < c.key ? -1 : 1);
-    }).forEach(function(s) {
-      var inc = s.includes || [];
-      if (!inc.every(function(k) { return left.indexOf(k) >= 0; })) return;
-      var sum = inc.reduce(function(a, k) { return a + (price[k] || 0); }, 0);
-      if (Number(s.price_per_day) >= sum) return;
-      lines.push({ key: s.key, price_per_day: Number(s.price_per_day) });
-      perDay += Number(s.price_per_day);
-      left = left.filter(function(k) { return inc.indexOf(k) < 0; });
-    });
-    left.forEach(function(k) { lines.push({ key: k, price_per_day: price[k] }); perDay += price[k]; });
-    return { per_day: perDay, lines: lines };
-  };
+  // Stupňovaný ceník (2027-01-02, js/gear-tier.js): řádky s price_first; bez něj = dřívější cena × dny.
+  ER._gearTiered = function(b) { return ((b && b.gear_lines) || []).some(function(l) { return l && l.price_first != null; }); };
+  ER._gearTotalFor = function(b, n) { return Math.round(window.MGGearTier.lines(b.gear_lines, b.gear_per_day, n)); };
 
   // ---- RPC řádek → tvar rezervace, se kterým pracuje jádro ----
   function fromRpc(r) {
@@ -170,6 +160,25 @@
     return coreRate.apply(this, arguments);
   };
 
+  // Stupňovaná cena: celek počítá gear-tier.js z řádků rezervace (stejně jako server), rozpis přidaných dnů
+  // dostane cenu až v _diffAddedDays (první den je dražší, ať se přidává před začátek nebo za konec).
+  var coreBd = ER._priceBreakdown, coreDiff = ER._diffAddedDays;
+  ER._priceBreakdown = function(moto, from, to) {
+    var b = ER.selectedBooking, r = coreBd.apply(this, arguments);
+    if (!ER._isGear(b) || !ER._gearTiered(b) || !from || !to) return r;
+    var n = ER._daysInclusive(ER._normIso(from), ER._normIso(to));
+    return { total: ER._gearTotalFor(b, n), days: (r && r.days) || [], uniform: false, gearDays: n };
+  };
+  ER._diffAddedDays = function(a, c) {
+    var r = coreDiff.apply(this, arguments), b = ER.selectedBooking;
+    if (!a || !c || !a.gearDays || !c.gearDays) return r;
+    r.added = r.added.map(function(d, i) {
+      return Object.assign({}, d, { price: ER._gearTotalFor(b, a.gearDays + i + 1) - ER._gearTotalFor(b, a.gearDays + i) });
+    });
+    r.total = Math.max(0, c.total - a.total);
+    return r;
+  };
+
   // „Obsazené“ dny gear rezervace = uzavírky její pobočky (sklad hlídá server: out_of_stock).
   var coreOcc = ER._loadOccupied;
   ER._loadOccupied = async function(motoId) {
@@ -247,10 +256,10 @@
         var s = ER._toIsoDate(d); d.setDate(d.getDate() + 2);
         ER.bookings.push(fromRpc({
           id: 'cms-preview-gear-0001', status: 'reserved', payment_status: 'paid',
-          start_date: s, end_date: ER._toIsoDate(d), pickup_time: '10:00:00', total: 1470, per_day: 490,
+          start_date: s, end_date: ER._toIsoDate(d), pickup_time: '10:00:00', total: 1290, per_day: 430,
           created_at: new Date().toISOString(),
           lines: [{ key: 'set_rider', kind: 'set', label: 'Komplet bez bot', includes: ['helmet', 'jacket', 'pants', 'gloves'],
-            sizes: { helmet: 'M', jacket: 'L', pants: 'L', gloves: 'L' }, price_per_day: 490, total: 1470 }],
+            sizes: { helmet: 'M', jacket: 'L', pants: 'L', gloves: 'L' }, price_first: 690, price_next: 300, price_long: 150, price_per_day: 430, total: 1290 }],
           branch: { id: 'preview-branch', name: 'MotoGo24 Velké Němčice', address: 'Velké Němčice', city: 'Velké Němčice', type: 'samoobslužná', has_gate: true },
           docs: { required: true, ok: false, missing: ['identity'] }
         }));

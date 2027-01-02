@@ -15,6 +15,7 @@ import { effBranch } from '../../lib/bookingBranch'
 import { fetchDocsGate } from '../../lib/docsGate'
 import { isGearBooking, bookingGateBranchId, gearDocsGate } from '../../lib/bookingKind'
 import { GearDetailCard } from './GearBookingParts'
+import MotoGearExtras from './MotoGearExtras'
 
 // Stav motorky pro zobrazení + naplánovaný servis z otevřených záznamů maintenance_log.
 // „V servisu“ = motorka tam opravdu je (plán sám stav nemění).
@@ -34,7 +35,7 @@ function loadDoorCodes(bookingId, setDoorCodes, setError) {
     .then(({ data, error }) => { if (data) setDoorCodes(data); setError(error || null) }, setError)
 }
 
-export default function DetailTab({ booking, set, error, saving, actions, onAction, navigate, promoUsage, voucherUsed, onModify }) {
+export default function DetailTab({ booking, set, error, saving, actions, onAction, navigate, promoUsage, voucherUsed, onModify, onReload }) {
   const [sosIncidents, setSosIncidents] = useState([])
   const [bookingExtras, setBookingExtras] = useState([])
   const [cancellation, setCancellation] = useState(null)
@@ -185,6 +186,7 @@ export default function DetailTab({ booking, set, error, saving, actions, onActi
         {/* Pobočka rezervace (bookings.branch_id = kde zákazník převzal), u NULL pobočka motorky */}
         <InfoRow label="Pobočka" value={effBranch(booking)?.name} />
       </Card>}
+      {!gear && <MotoGearExtras booking={booking} onSaved={onReload} />}
 
       <SOSSection booking={booking} sosIncidents={sosIncidents} navigate={navigate} />
 

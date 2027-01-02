@@ -95,6 +95,7 @@
 
 ### Půjčení výbavy (2026-10-22, `20261022_gear_rental.sql`)
 - `gear_rental_prices`: `gear_rental_prices_public_read` FOR SELECT USING (`is_active OR is_admin()`) — web čte ceník pod anon; `gear_rental_prices_admin` FOR ALL `is_admin()`.
+- `gear_extras` (2027-01-02): SELECT veřejný (aktivní), zápis `is_admin()`; `gear_extras_stock`: čtení i zápis jen `is_admin()` (volné kusy vrací RPC `get_gear_extras`).
 - `gear_rentals`: `gear_rentals_admin` FOR ALL `is_admin()`; anon bez přístupu (REVOKE ALL). Zápis z webu jen přes SECURITY DEFINER `create_gear_rental_order` — **od 2026-10-23 LEGACY** (EXECUTE odebrán anon/authenticated, tabulka jen ke čtení starých objednávek ve Velínu).
 - `app_settings` klíč `gear_rental` = `{enabled, max_days, max_ahead_days}` (veřejné čtení přes stávající `Public read non-secret`); **2026-10-23** + `app_visible`, `self_service_enabled`, nový klíč `gear_stock_check` (sekce výše).
 

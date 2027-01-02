@@ -21,6 +21,13 @@ String gearAddErrorText(AppTranslations tr, String? code, {String? reason}) {
   });
 }
 
+/// „Hotovo! Tankvak máš ve výpůjčce.“ — u kusu bez velikosti (UNI) bez závorky.
+/// [key] `gearAddPaidDone` = věta po zaplacení doplatku.
+String gearAddDoneText(AppTranslations tr, String item, String size, {String key = 'gearAddDone'}) {
+  final s = tr.trArgs(key, {'item': item, 'size': size});
+  return size == 'UNI' ? s.replaceFirst(RegExp(r'\s*[(（]UNI[)）]'), '') : s;
+}
+
 /// Po těchhle odmítnutích nabídka už neplatí → načíst ji znovu.
 bool gearAddNeedsReload(String? code) =>
     const {'already_has_item', 'out_of_stock', 'not_editable', 'disabled'}.contains(code);

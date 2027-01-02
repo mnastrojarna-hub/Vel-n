@@ -24,6 +24,15 @@ Tabulka je převzatá beze změny (odkazy „§1“ … „§9“ míří do pů
 
 Původní `DESIGN_V22.md` (iterace 2.2, rozšíření `DESIGN_V21.md` → `DESIGN_V2.md` → `appdesign_spec.md`; ~150 kB, z repa odešel při úklidu) popisoval návrhové tabule a port do Flutteru: rampu 20 barev hodností (R1, SQL `20261016_loyalty_colors_ramp` dosud nenasazené), systém ploch „bílé sekce, tmavé hero“ a barevné tokeny (R5), jednotný zelený pás termínu v kalendářích (R4), tlačítko „Zaznamenat jízdu“ a nahrávání jízdy (R3), tabuli Stavy se ~290 stavy výsledků, poděkování a chyb s pravidlem „co · proč · jak opravit · funkční akce · nikdy se nezasekne“ (R2), standard tlačítka zpět/zavřít 44 px (R6), opravy detailů po tabulích, poznámky k portu, otevřené otázky majitele (§9) a kontrolní seznam. Oslava level-upu zůstává beze změny. Podrobnosti jsou v historii gitu (soubor existoval do úklidu repa).
 
+## Nový ceník výbavy a doplňky — rozhodnutí majitele 2027-01-02
+
+Změna pro první sestavení appky po 2. 1. 2027 (Android i iOS). Výslovná výjimka z pravidla „v2 = jen upgrade vzhledu“ (zadání majitele: dokumenty „ceník samotné výbavy“ a „doplňková výbava“); platí v obou vzhledech.
+
+- **Samotná výbava:** cena = první den + nižší příplatek za další dny („250 Kč první den, každý další +100 Kč“), v souhrnu cena za celou výpůjčku a nabídka „přidej bez příplatku“, když strop kompletu chybějící kus pokryje. Objednávky založené dřív ukazují původní cenu za den.
+- **Doplňky** (nepromoky, páteřák, tankvaky, síť, zámek): v objednávce výbavy za kus, v rezervaci motorky zdarma (bez zámku) — jen když je server vrátí jako volné (`get_gear_extras`).
+- Výbava spolujezdce a boty k motorce mají u ceny „za celou výpůjčku“.
+- Bez nového SQL (chybějící sloupce / RPC) se appka chová jako dřív.
+
 ## 5.0.10 — rozhodnutí majitele 2026-12-27
 
 Změna pro verzi appky 5.0.10+128 (Android i iOS). Výslovná výjimka z pravidla „v2 = jen upgrade vzhledu“ — na obrazovce po zaplacení přibyl jeden nepovinný dotaz.

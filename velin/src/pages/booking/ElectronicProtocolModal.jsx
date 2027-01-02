@@ -18,7 +18,7 @@ import { loadCompanyInfo } from '../../lib/company'
 import { useSaveErrorReveal } from './useSaveErrorReveal'
 import ProtocolGearEditor from './ProtocolGearEditor'
 import { kioskPrefill, applyAccessoryPrefill } from './protocolPrefill'
-import { loadGearProtocol, GEAR_NEEDS_ITEM_MSG, gearHasTakenItem, withGearLines, buildGearProtocolDoc, gearProtocolMailVars } from './protocolGearModal'
+import { loadGearProtocol, GEAR_NEEDS_ITEM_MSG, gearHasTakenItem, withGearLines, buildGearProtocolDoc, gearProtocolMailVars, extraProtocolRows } from './protocolGearModal'
 
 // Elektronický předávací protokol / protokol o poškození — vyplnění na tabletu
 // (checkboxy + volný text) a podpis perem. Uloží podepsané HTML do generated_documents.
@@ -93,7 +93,7 @@ export default function ElectronicProtocolModal({ open, type, bookingId, onClose
       setAlreadySigned(!isDamage && self && booking.handover_protocol_filled_at ? booking.handover_protocol_filled_at : null)
       setMileage(isDamage || g ? '' : (booking.mileage_start ? String(booking.mileage_start) : ''))
       // origSize drží velikost z rezervace — při uložení se propíše jen skutečná změna
-      setAccessories(g ? g.accessories : listAccessoryItems(booking, booking.motorcycles || {}).map(i => ({ ...i, checked: true, origSize: i.size })))
+      setAccessories(g ? g.accessories : [...listAccessoryItems(booking, booking.motorcycles || {}).map(i => ({ ...i, checked: true, origSize: i.size })), ...extraProtocolRows(booking)])
       if (g) setSizesByType(g.sizesByType)
       else if (!isDamage) {
         try {

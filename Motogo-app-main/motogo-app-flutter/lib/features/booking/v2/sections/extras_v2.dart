@@ -23,6 +23,8 @@ class BookingExtrasV2 extends StatelessWidget {
   final bool gearFree;
   final List<Widget> items;
   final Widget? trailer;
+  /// Doplňky zdarma k motorce (`MotoGearExtras`).
+  final Widget? accessories;
 
   const BookingExtrasV2({
     super.key,
@@ -32,6 +34,7 @@ class BookingExtrasV2 extends StatelessWidget {
     required this.gearFree,
     required this.items,
     this.trailer,
+    this.accessories,
   });
 
   @override
@@ -106,6 +109,7 @@ class BookingExtrasV2 extends StatelessWidget {
           ),
         ...items,
         if (trailer != null) trailer!,
+        if (accessories != null) accessories!,
       ]),
     );
   }

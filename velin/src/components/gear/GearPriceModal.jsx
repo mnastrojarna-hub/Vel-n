@@ -4,10 +4,12 @@ import { debugAction } from '../../lib/debugLog'
 import { purgeWebCache } from '../../lib/webCache'
 import { staffErr } from '../../lib/staffError'
 import { czk } from '../../lib/format'
+import { hasTiers } from '../../lib/gearPricing'
 import Modal from '../ui/Modal'
 import Button from '../ui/Button'
 import GearTranslations, { cleanTranslations } from './GearTranslations'
-import { KEY_RE, INPUT, parseSizes, itemsSum, audit } from './gearShared'
+import TierFields, { parsePrice, tierError } from './GearTierFields'
+import { KEY_RE, INPUT, parseSizes, setSavings, daysText, audit } from './gearShared'
 
 // Přidání / úprava řádku ceníku `gear_rental_prices`. Klíč a typ jsou po založení
 // pevné (na klíč odkazují položky už vytvořených výpůjček).
@@ -24,14 +26,14 @@ function initForm(row, kind, prices) {
   if (row) {
     return {
       key: row.key, kind: row.kind, label: row.label || '', description: row.description || '',
-      price: String(row.price_per_day ?? ''), sizesText: (row.sizes || []).join(', '),
+      price: String(row.price_per_day ?? ''), priceNext: String(row.price_next_day ?? ''), priceLong: String(row.price_long_day ?? ''), sizesText: (row.sizes || []).join(', '),
       includes: [...(row.includes || [])], is_active: !!row.is_active,
       sort_order: String(row.sort_order ?? 0), translations: row.translations || {},
     }
   }
   const maxSort = prices.reduce((m, p) => Math.max(m, Number(p.sort_order) || 0), 0)
   return {
-    key: '', kind, label: '', description: '', price: '',
+    key: '', kind, label: '', description: '', price: '', priceNext: '', priceLong: '',
     sizesText: '', includes: [], is_active: true, sort_order: String(maxSort + 10), translations: {},
   }
 }
@@ -47,8 +49,10 @@ export default function GearPriceModal({ row, kind, prices, onClose, onSaved }) 
   // kusy kompletu v pořadí ceníku; klíče smazaných kusů se při uložení vypustí
   const includes = items.filter(i => form.includes.includes(i.key)).map(i => i.key)
   const missing = form.includes.filter(k => !items.some(i => i.key === k))
-  const sum = itemsSum(prices, includes)
-  const priceNum = Number(String(form.price).replace(',', '.'))
+  const tiers = hasTiers(prices)   // před nasazením SQL sloupce nejsou → jen cena za den
+  const priceNum = parsePrice(form.price)
+  const tierCols = tiers ? { price_next_day: parsePrice(form.priceNext), price_long_day: parsePrice(form.priceLong) } : {}
+  const savings = setSavings(prices, { includes, price_per_day: priceNum ?? 0, ...tierCols })
 
   function validate() {
     if (isNew) {
@@ -56,7 +60,8 @@ export default function GearPriceModal({ row, kind, prices, onClose, onSaved }) 
       if (prices.some(p => p.key === form.key)) return `Klíč „${form.key}“ už v ceníku existuje.`
     }
     if (!form.label.trim()) return 'Vyplňte název.'
-    if (String(form.price).trim() === '' || !Number.isFinite(priceNum) || priceNum < 0 || priceNum > 100000) return 'Cena za den musí být 0–100 000 Kč.'
+    const te = tierError(form, tiers)
+    if (te) return te
     if (!/^-?\d+$/.test(String(form.sort_order).trim())) return 'Pořadí musí být celé číslo.'
     if (isSet && includes.length < 2) return 'Komplet musí obsahovat aspoň 2 kusy.'
     return null
@@ -71,7 +76,7 @@ export default function GearPriceModal({ row, kind, prices, onClose, onSaved }) 
       const payload = {
         label: form.label.trim(),
         description: form.description.trim() || null,
-        price_per_day: Math.round(priceNum * 100) / 100,
+        price_per_day: priceNum, ...tierCols,
         sizes: isSet ? [] : parseSizes(form.sizesText),
         includes: isSet ? includes : [],
         is_active: form.is_active,
@@ -87,7 +92,7 @@ export default function GearPriceModal({ row, kind, prices, onClose, onSaved }) 
       if (result?.error) throw new Error(result.error.message)
       const { updated_by: _u, translations: _t, ...logged } = payload
       await audit(isNew ? 'gear_rental_price_created' : 'gear_rental_price_updated', 'gear_rental_prices', null,
-        isNew ? null : { key: row.key, label: row.label, price_per_day: row.price_per_day, sizes: row.sizes, includes: row.includes, is_active: row.is_active, sort_order: row.sort_order },
+        isNew ? null : { key: row.key, label: row.label, price_per_day: row.price_per_day, price_next_day: row.price_next_day, price_long_day: row.price_long_day, sizes: row.sizes, includes: row.includes, is_active: row.is_active, sort_order: row.sort_order },
         { key: form.key, kind: form.kind, ...logged })
       purgeWebCache()
       onSaved()
@@ -126,12 +131,8 @@ export default function GearPriceModal({ row, kind, prices, onClose, onSaved }) 
           <input value={form.description} onChange={e => set({ description: e.target.value })} className="w-full max-lg:min-h-[40px]" style={INPUT}
             placeholder={isSet ? 'např. Helma, bunda, kalhoty a rukavice' : ''} />
         </div>
+        <TierFields form={form} set={set} tiers={tiers} />
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label>Cena Kč / den</Label>
-            <input type="number" min="0" max="100000" step="1" value={form.price} onChange={e => set({ price: e.target.value })}
-              className="w-full max-lg:min-h-[40px]" style={INPUT} />
-          </div>
           <div>
             <Label hint="nižší = výš">Pořadí</Label>
             <input type="number" step="1" value={form.sort_order} onChange={e => set({ sort_order: e.target.value })}
@@ -149,7 +150,7 @@ export default function GearPriceModal({ row, kind, prices, onClose, onSaved }) 
                   <label key={it.key} className="flex items-center gap-2 cursor-pointer rounded-btn text-sm font-bold max-lg:min-h-[40px]"
                     style={{ padding: '6px 10px', background: on ? '#74FB71' : '#f1faf7', border: `1px solid ${on ? '#74FB71' : '#d4e8e0'}`, color: '#1a2e22', opacity: it.is_active ? 1 : 0.6 }}>
                     <input type="checkbox" checked={on} onChange={() => toggleInclude(it.key)} className="accent-[#1a8a18]" />
-                    {it.label} <span style={{ color: '#6b7a72', fontWeight: 600 }}>{czk(it.price_per_day)}</span>
+                    {it.label} <span style={{ color: '#6b7a72', fontWeight: 600 }}>{czk(it.price_per_day)}{tiers ? ' 1. den' : ''}</span>
                     {!it.is_active && <span style={{ color: '#b45309' }}>(neaktivní)</span>}
                   </label>
                 )
@@ -158,12 +159,12 @@ export default function GearPriceModal({ row, kind, prices, onClose, onSaved }) 
             {missing.length > 0 && (
               <p className="text-sm mt-2" style={{ color: '#b45309' }}>Neexistující kusy {missing.join(', ')} se při uložení z kompletu odeberou.</p>
             )}
-            {includes.length >= 2 && (
-              <p className="text-sm mt-2" style={{ color: Number.isFinite(priceNum) && priceNum < sum ? '#1a8a18' : '#b45309' }}>
-                Kusy zvlášť: {czk(sum)} / den.{' '}
-                {Number.isFinite(priceNum) && String(form.price).trim() !== '' && (priceNum < sum
-                  ? `Komplet ušetří ${czk(sum - priceNum)} / den.`
-                  : 'Komplet NENÍ levnější než kusy — web ho neuplatní a účtuje po kusech.')}
+            {includes.length >= 2 && priceNum != null && (
+              <p className="text-sm mt-2" style={{ color: savings.useful ? '#1a8a18' : '#b45309' }}>
+                Kusy zvlášť: {savings.list.map(x => `${daysText(x.days)} ${czk(x.sum)}`).join(' · ')}.{' '}
+                {savings.useful
+                  ? `Komplet ušetří ${savings.list.filter(x => x.save > 0).map(x => `${czk(x.save)} za ${daysText(x.days)}`).join(', ')}.`
+                  : 'Komplet NENÍ levnější než kusy — web ho neuplatní a účtuje po kusech.'}
               </p>
             )}
           </div>

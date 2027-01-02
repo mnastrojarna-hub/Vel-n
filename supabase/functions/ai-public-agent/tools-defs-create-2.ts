@@ -16,8 +16,8 @@ export const CREATE_GEAR_TOOL = {
       start_date: { type: 'string', description: 'YYYY-MM-DD' },
       end_date: { type: 'string', description: 'YYYY-MM-DD (včetně)' },
       items: {
-        type: 'array', description: 'Kusy [{key, size}] — key z get_gear_rental_offer → items[].key, size z jeho sizes (boty = číslo). Jeden kus na druh; komplet se započítá sám, když je levnější.',
-        items: { type: 'object', properties: { key: { type: 'string' }, size: { type: 'string' } }, required: ['key', 'size'] },
+        type: 'array', description: 'Kusy [{key, size}] — key z get_gear_rental_offer → items[].key, size z jeho sizes (boty = číslo). Jeden kus na druh; komplet se započítá sám, když je levnější. Doplňky (jen když je get_gear_rental_offer vrací v `extras`): [{key, qty}], size jen má-li doplněk velikosti.',
+        items: { type: 'object', properties: { key: { type: 'string' }, size: { type: 'string', description: 'U oblečení POVINNÁ.' }, qty: { type: 'integer', description: 'Jen doplňky: počet kusů (nejvýš max_qty).' } }, required: ['key'] },
       },
       name: { type: 'string', description: 'Celé jméno (jméno + příjmení).' },
       email: { type: 'string' },

@@ -26,6 +26,7 @@
   };
 
   function sizesText(l) {
+    if (l.kind === 'extra') return [l.size && l.size !== 'UNI' ? l.size : '', Number(l.qty) > 1 ? l.qty + '×' : ''].filter(Boolean).join(', ');
     var s = l.sizes || {};
     return Object.keys(s).filter(function(k) { return s[k]; }).map(function(k) {
       return ((l.includes || []).length > 1 ? ER._gearLabel(k) + ' ' : '') + s[k];
@@ -37,7 +38,7 @@
   ER._renderBookingRow = function(b) {
     if (!ER._isGear(b)) return coreRow.apply(this, arguments);
     var unpaid = ER._isPendingUnpaid(b), st = ER._displayStatus(b);
-    var items = ER._gearItems(b).map(function(i) { return ER._gearLabel(i.key); }).join(', ');
+    var items = ER._gearItems(b).map(function(i) { return ER._gearLabel(i.key, i.label); }).join(', ');
     var br = b.branch && b.branch.name ? String(b.branch.name).replace(/^MotoGo24\s*/, '') : '';
     var pay = unpaid ? '<button type="button" class="edit-rez-row-pay" data-pay-id="' + esc(b.id) + '" aria-label="' +
       MG.t('editRez.list.payAria') + '">' + MG.t('editRez.list.payCta') + '</button>' : '';
@@ -54,7 +55,7 @@
   ER._gearTabs = function(b) {
     var paid = ER._gearPaid(b), res = b.status === 'reserved', live = (res || b.status === 'active') && paid;
     var upcoming = iso(b.start_date) >= today();
-    var sized = ER._gearItems(b).some(function(i) { return i.size; });
+    var sized = ER._gearItems(b).some(function(i) { return i.size && !i.extra; });
     return [
       ['detail', MG.t('editRez.tab.detail'), true],
       ['move', MG.t('editRez.tab.move'), res && b.payment_status === 'paid' && upcoming],
@@ -117,9 +118,15 @@
   ER._gearLinesHtml = function(b) {
     var n = days(b);
     return '<div class="edit-rez-price-card erez-gear-lines">' + (b.gear_lines || []).map(function(l) {
-      var sz = sizesText(l), ppd = Number(l.price_per_day || 0);
+      var sz = sizesText(l), ppd = Number(l.price_per_day || 0), sub = MG.formatPrice(ppd) + ' × ' + MG._dayLabel(n), sum = ppd * n;
+      if (l.price_first != null) { // stupňovaná cena: 1. den + 2.–7. den + od 8. dne
+        sum = window.MGGearTier.line(l, n);
+        sub = MG.formatPrice(Number(l.price_first)) + (n > 1 ? ' + ' + Math.min(n - 1, 6) + ' × ' + MG.formatPrice(Number(l.price_next)) : '') +
+          (n > 7 ? ' + ' + (n - 7) + ' × ' + MG.formatPrice(Number(l.price_long)) : '');
+        if (Number(l.qty) > 1) sub = l.qty + ' × (' + sub + ')';
+      }
       return '<div class="edit-rez-price-row"><span>' + esc(ER._gearLabel(l.key, l.label)) + (sz ? ' <span class="muted">(' + esc(sz) + ')</span>' : '') +
-        '<br><small class="muted">' + MG.formatPrice(ppd) + ' × ' + MG._dayLabel(n) + '</small></span><span>' + MG.formatPrice(ppd * n) + '</span></div>';
+        '<br><small class="muted">' + sub + '</small></span><span>' + MG.formatPrice(sum) + '</span></div>';
     }).join('') + (Number(b.discount_amount) > 0 ? '<div class="edit-rez-price-row"><span>🎁 ' + MG.t('editRez.detail.priceDiscount') + '</span><span>−' +
       MG.formatPrice(Number(b.discount_amount)) + '</span></div>' : '') + '<div class="edit-rez-price-row total"><span>' + MG.t('editRez.detail.priceTotal') +
       '</span><span>' + MG.formatPrice(Number(b.total_price || 0)) + '</span></div></div>';
@@ -139,7 +146,7 @@
     var br = b.branch || {}, ss = ER._gearIsSS(b), n = days(b);
     var place = br.name ? ER._pickupDetail(br, b) : '—';
     var items = ER._gearItems(b).map(function(i) {
-      return '<li><span class="gear-key">' + (ICO[i.key] || '•') + ' ' + esc(ER._gearLabel(i.key)) + '</span><span class="gear-val">' + esc(i.size || '—') + '</span></li>';
+      return '<li><span class="gear-key">' + (ICO[i.key] || '•') + ' ' + esc(ER._gearLabel(i.key, i.label)) + '</span><span class="gear-val">' + esc(i.extra ? [i.size, i.qty + '×'].filter(Boolean).join(' · ') : i.size || '—') + '</span></li>';
     }).join('');
     var docs = ER._gearDocsVal(b);
     // brána: branch.has_gate z get_my_gear_bookings; neznámá (starší data) → dotaz níže

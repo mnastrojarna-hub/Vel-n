@@ -5,7 +5,7 @@
 //  • gear_remove — zákazník customer_remove_gear_item (key, from/to, price_diff = nová − stará cena,
 //    refund_amount / refund_percent dle pravidla vratek §1.11)
 // Termín popisuje describeHistoryEntry (jen když záznam data nese); tady kusy, velikosti, pobočka a cena.
-import { GEAR_KEYS, GEAR_LABELS } from '../../lib/bookingKind'
+import { GEAR_KEYS, gearLabel } from '../../lib/bookingKind'
 
 export const GEAR_HISTORY_TYPES = ['gear_admin_update', 'gear_sizes', 'gear_remove']
 export const isGearHistoryEntry = h => GEAR_HISTORY_TYPES.includes(h?.type)
@@ -23,11 +23,11 @@ export function gearItemChanges(h) {
     const a = from[k] ? String(from[k]) : null
     const b = to[k] ? String(to[k]) : null
     if (a === b) continue
-    const lbl = GEAR_LABELS[k] || k
+    const lbl = gearLabel(k)
     out.push(a && !b ? `${lbl} ${a} → odebráno` : !a ? `${lbl} přidáno (${b})` : `${lbl} ${a} → ${b}`)
   }
   // gear_remove bez map (starší tvar) — aspoň odebraný kus
-  if (!out.length && h?.type === 'gear_remove' && h.key) out.push(`${GEAR_LABELS[h.key] || h.key} odebráno`)
+  if (!out.length && h?.type === 'gear_remove' && h.key) out.push(`${gearLabel(h.key)} odebráno`)
   return out
 }
 

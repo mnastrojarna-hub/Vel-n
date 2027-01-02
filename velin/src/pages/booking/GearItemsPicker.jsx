@@ -2,13 +2,13 @@
 // Upravit rezervaci výbavy). Ceník = aktivní kusy gear_rental_prices, na samoobslužné pobočce jen velikosti
 // v limitech (lib/bookingKind selfServiceSizeOk). Volné kusy = get_gear_rental_availability (jen když je
 // zapnutá kontrola skladu; ve Velínu jen informace — admin RPC vrací varování, ne chybu).
-// Cena = server (quote_gear_booking / admin_update_gear_booking dry-run), klient nic nepočítá.
+// Závazná cena = server (quote_gear_booking / admin_update_gear_booking dry-run); u kusu jen sazba a odhad za termín.
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { Loading, LoadError } from '../../components/ui/States'
-import { GEAR_KEYS, GEAR_LABELS, gearSizeCatalog, gearItemsPayload } from '../../lib/bookingKind'
-
-const czk = n => `${(Number(n) || 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`
+import { GEAR_KEYS, GEAR_LABELS, gearSizeCatalog } from '../../lib/bookingKind'
+import { czk, plural } from '../../lib/format'
+import { priceRowText, priceRowTotal } from '../../lib/gearPricing'
 
 /** Aktivní kusy ceníku výbavy (kind = item) v pořadí ceníku; null = načítá se, `{ error }` = ceník se nenačetl. */
 export function useGearPrices() {
@@ -35,12 +35,12 @@ export function useGearAvailability(branchId, start, end) {
   return sizes
 }
 
-/** Nezávazné nacenění (quote_gear_booking) — {loading, data, error}; dotaz se zpožděním po změně výběru. */
-export function useGearQuote(branchId, start, end, selection) {
+/** Nezávazné nacenění (quote_gear_booking) — {loading, data, error}; dotaz se zpožděním po změně výběru.
+ *  `items` = p_items pro RPC (oblečení i doplňky). */
+export function useGearQuote(branchId, start, end, items) {
   const [state, setState] = useState({ loading: false, data: null })
-  const key = JSON.stringify(gearItemsPayload(selection))
+  const key = JSON.stringify(items)
   useEffect(() => {
-    const items = gearItemsPayload(selection)
     if (!branchId || !start || !end || !items.length) { setState({ loading: false, data: null }); return }
     let alive = true
     setState(s => ({ ...s, loading: true }))
@@ -56,8 +56,8 @@ export function useGearQuote(branchId, start, end, selection) {
 
 const box = { padding: '6px 10px', borderRadius: 8, border: '1px solid #b6dccb', fontSize: 14, fontWeight: 700, background: '#fff' }
 
-/** selection = {helmet:'M',…}; onChange(nová selection). `free` = výsledek useGearAvailability. */
-export default function GearItemsPicker({ prices, selection, onChange, selfService = false, free = null, disabled = false }) {
+/** selection = {helmet:'M',…}; onChange(nová selection). `free` = výsledek useGearAvailability, `days` = délka termínu. */
+export default function GearItemsPicker({ prices, selection, onChange, selfService = false, free = null, disabled = false, days = 0 }) {
   if (prices == null) return <Loading compact label="Načítám ceník výbavy…" />
   if (prices.error) return <LoadError error={prices.error} what="ceník výbavy — zavřete okno a otevřete ho znovu" />
   const catalog = gearSizeCatalog(prices, selfService)
@@ -80,7 +80,7 @@ export default function GearItemsPicker({ prices, selection, onChange, selfServi
                 onChange={e => set(p.key, e.target.checked ? (cur || sizes[0] || '') : null)}
                 style={{ width: 20, height: 20, accentColor: '#0e7490' }} />
               <span className="text-sm font-bold" style={{ color: '#0f1a14' }}>{p.label || GEAR_LABELS[p.key]}</span>
-              <span className="text-sm" style={{ color: '#4a5a52' }}>{czk(p.price_per_day)}/den</span>
+              <span className="text-sm" style={{ color: '#4a5a52' }}>{priceRowText(p)}{days > 1 ? ` · ${plural(days, 'den', 'dny', 'dní')} ${czk(priceRowTotal(p, days))}` : ''}</span>
             </label>
             {on && (
               <select value={cur} disabled={disabled} onChange={e => set(p.key, e.target.value)} style={box}>

@@ -2,6 +2,7 @@ import 'dart:ui' show Color;
 import '../../core/date_days.dart';
 import '../../core/i18n/i18n_provider.dart' show AppTranslations, lastKnownAppLang;
 import '../../core/booking_rules.dart';
+import '../gear_rental/gear_extras.dart' show GearExtraPick;
 import 'gear/gear_models.dart';
 import '../subscription/res_sub_info.dart';
 
@@ -128,6 +129,8 @@ class Reservation {
   /// Jen gear: naceněné řádky (`gear_lines`) a cena za den (`gear_per_day`).
   final List<GearLine> gearLines;
   final double? gearPerDay;
+  /// `bookings.gear_extras` — doplňky (nepromoky, tankvak…); u motorky zdarma.
+  final List<GearExtraPick> gearExtras;
   /// `bookings.branch_id` — u gear pobočka výpůjčky (sklad, uzavírky, GPS).
   final String? branchId;
   /// Předplatné (5.0.5): čerpání / sleva na dopravu — jen čtení, píše server.
@@ -211,6 +214,7 @@ class Reservation {
     this.bookingKind = 'moto',
     this.gearLines = const [],
     this.gearPerDay,
+    this.gearExtras = const [],
     this.branchId,
     this.sub,
   });
@@ -312,6 +316,7 @@ class Reservation {
       bookingKind: json['booking_kind'] as String? ?? 'moto',
       gearLines: gear ? parseGearLines(json['gear_lines']) : const [],
       gearPerDay: (json['gear_per_day'] as num?)?.toDouble(),
+      gearExtras: GearExtraPick.parse(json['gear_extras']),
       branchId: json['branch_id'] as String?,
       sub: ResSubInfo.fromJson(json),
     );

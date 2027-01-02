@@ -33,6 +33,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { normLang, siteUrl } from '../_shared/agent-knowledge/site-url.ts'
 import { branchModeCs, branchPublicFieldsEn } from '../_shared/agent-knowledge/branch-facts.ts'
 import { LANG_ENUM, keyFacts, dbFaq, foreignTravelCs, factsMarkdown } from './facts.ts'
+import { motoExtrasOffer } from '../_shared/gear-extras.ts'
 import { EXPLORE_TOOLS, execExplore } from './explore.ts'
 import { SERVER_INSTRUCTIONS, negotiateVersion } from './protocol.ts'
 import { PUBLIC_STATUSES, DAY_KEYS, CATEGORY_ENUM, displayName, minDayPrice, licenseFits, inServiceNow, publicMoto, publicBranch, checkRange, blockedOverlaps } from './public-moto.ts'
@@ -363,6 +364,9 @@ async function execTool(name: string, args: Record<string, unknown>): Promise<un
       const facts = keyFacts(lang, await foreignTravelCs(sb))
       const subFaq = await subscriptionFaq(sb)
       if (subFaq) facts.push(subFaq)
+      // Doplňková výbava zdarma k motorce — jen když ji pobočka má ve skladu (bez SQL nic)
+      const mx = await motoExtrasOffer(sb, normLang(lang, 'en'))
+      if (mx) facts.push({ q: 'Free accessories with a motorcycle (gear)?', a: `${(mx.items as Array<{ label: string }>).map((x) => x.label).join(', ')} — free of charge with a motorcycle from the staffed branch Mezná, subject to stock; added in the motorcycle booking form. A disc lock is part of every motorcycle. Without a motorcycle the same accessories are rented per piece (tool motogo_gear_rental).` })
       const keyHits = query ? facts.filter((f) => (f.q + ' ' + f.a).toLowerCase().includes(query)) : facts
       const faqs = (await dbFaq(sb, lang, query)).slice(0, 40)
       return { language: lang, binding_language: 'cs', key_facts_language: 'en', note: 'key_facts are maintained in English as the single source of truth — translate them for the customer; faqs are in the requested language where a translation exists.', key_facts: keyHits, count: faqs.length, faqs }

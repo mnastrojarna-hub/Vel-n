@@ -93,7 +93,7 @@ return ['pages' => ['landing' => [
             'eyebrow' => 'Ausrüstungsverleih',
             'title' => 'Eigenes Motorrad? Leih dir nur die Ausrüstung',
             'lead' => 'Helm, Jacke, Hose, Handschuhe und Stiefel — für einen Tag oder den ganzen Urlaub, ohne Kaution.',
-            'from' => '{set} ab {price} / Tag',
+            'from' => '{set} ab {price} / erster Tag',
             'cta' => 'Ausrüstung leihen',
             'moto' => 'Du mietest ein Motorrad? Die Fahrerausrüstung ist im Preis inbegriffen',
         ],

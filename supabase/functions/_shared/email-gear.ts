@@ -3,6 +3,7 @@
 // z Velín šablony `gear_<typ>` (renderType; web_ varianta má přednost), NIKDY z motorkové
 // šablony / textu. Logovaný slug zůstává dle `type` (dedup cronů/triggerů). Proměnné níže =
 // kontrakt DESIGN-GEAR §3.3 (seed šablon 20261023d), v jazyce zákazníka, HTML-escapované.
+import { loadGearExtraRows } from './gear-extras.ts'
 import {
   daysLabel, esc, fmtDay, gearItemsText, gearTexts, kc, renderGearChangesBlock, renderGearItemsBlock,
   type GearLabels, type GearLine,
@@ -110,6 +111,11 @@ export async function loadGearBooking(supabase: Db, bookingId: string, kindHint?
         g.labels[p.key] = { cs: p.label }
         for (const [l, v] of Object.entries(p.translations || {})) if (v?.label) g.labels[p.key][l] = v.label
       }
+      // názvy doplňkové výbavy (řádky výpůjčky i přehled úprav z payloadu); bez tabulky nic
+      for (const x of await loadGearExtraRows(supabase)) {
+        g.labels[x.key] = { cs: x.label }
+        for (const [l, v] of Object.entries(x.translations || {})) if (v?.label) g.labels[x.key][l] = v.label
+      }
     } catch { /* label z řádku gear_lines */ }
     if (b.user_id) {
       try {
@@ -172,7 +178,7 @@ export function buildGearVars(g: GearBooking, lang: string, o: GearVarsOpts): Re
     end_date: fmtDay(g.end, lang),
     pickup_time: g.pickupTime,
     return_time: g.returnTime,
-    gear_items_block: renderGearItemsBlock(g.lines, g.labels, lang, g.sizes),
+    gear_items_block: renderGearItemsBlock(g.lines, g.labels, lang, g.sizes, g.days),
     total_price: fmtPrice(g.totalPrice),
     docs_url: l.docs,
     pay_url: l.pay,

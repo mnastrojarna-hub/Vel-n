@@ -29,6 +29,7 @@ import '../v2/res_pay_now_v2.dart';
 import '../v2/res_status_v2.dart' show resPayTarget;
 import '../../../core/pending_booking_fab_provider.dart';
 import '../gear/gear_detail_tab.dart';
+import '../../gear_rental/gear_extras.dart' show gearExtraLabel, gearExtraLabelsProvider;
 
 /// Sliver list content for the "Podrobnosti" tab in reservation detail.
 class ResDetailTabContent extends ConsumerWidget {
@@ -196,6 +197,13 @@ class ResDetailTabContent extends ConsumerWidget {
               lng: res.returnMethod == 'delivery' ? res.returnLng : (res.branchLng ?? branchLng),
               fallbackAddress: res.returnMethod == 'delivery' ? res.returnAddress : branchFullAddress,
             ),
+            // Doplňky zdarma k motorce (nepromoky, tankvak…), co jsou v rezervaci.
+            for (final x in res.gearExtras)
+              ResDetailRow(
+                label: '${t(context).tr('gearExtraOne')}: '
+                    '${gearExtraLabel(x.key, t(context), ref.watch(gearExtraLabelsProvider).valueOrNull)}',
+                value: x.note.isEmpty ? '1×' : x.note,
+              ),
           ]),
           const SizedBox(height: 12),
 

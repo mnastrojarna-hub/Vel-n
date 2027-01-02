@@ -4,6 +4,7 @@
 // formulář). Stejná cesta jako stránka /pujceni-obleceni: RPC `create_web_gear_booking` — cenu, komplet, slevy,
 // sklad i otevření pobočky počítá a hlídá server. Platba VŽDY na webu (tlačítko „Pokračovat k platbě“).
 // deno-lint-ignore-file no-explicit-any
+import { hasTieredLines, publicLine } from '../_shared/gear-price.ts'
 import { normLang, siteUrl } from '../_shared/agent-knowledge/site-url.ts'
 
 type Sb = any
@@ -29,8 +30,10 @@ export function gearRefusal(d: Row | null): { error: string; code: string } | nu
     too_long: `Výpůjčka je delší, než je povoleno (nejvýš ${d?.max_days ?? '?'} dní) — nabídni kratší termín.`,
     branch_closed: 'Pobočka má v tomto termínu zavřeno — nabídni jiný termín (get_branch_calendar).',
     no_items: 'Chybí kusy výbavy — doptej se, co si zákazník chce půjčit a v jaké velikosti.',
-    too_many_items: 'V jedné výpůjčce může být nejvýš 12 kusů — domluv menší počet nebo druhou výpůjčku.',
-    bad_item: `Kus „${d?.key ?? '?'}“ v ceníku není — klíče ber z get_gear_rental_offer (items[].key).`,
+    too_many_items: d?.key
+      ? `Doplňku „${d.key}“ jde vzít nejvýš ${d.max ?? '?'} ks — nabídni menší počet.`
+      : 'V jedné výpůjčce může být nejvýš 12 kusů — domluv menší počet nebo druhou výpůjčku.',
+    bad_item: `Kus „${d?.key ?? '?'}“ v ceníku není — klíče ber z get_gear_rental_offer (items[].key, doplňky extras[].key).`,
     bad_size: `Velikost kusu „${d?.key ?? '?'}“ chybí nebo ji nevedeme${d?.reason === 'self_service' ? ' na samoobslužné pobočce (jen sizes_self_service)' : ''} — doptej se na velikost ze seznamu z get_gear_rental_offer.`,
     out_of_stock: 'Některý kus v této velikosti a termínu není skladem — nabídni jinou velikost nebo termín (dostupnost z get_gear_rental_offer).',
     below_minimum: 'Částka k úhradě vychází pod 15 Kč (po odečtení poukazu) — takovou kartou zaplatit nejde; domluv výpůjčku bez poukazu nebo s dalším kusem.',
@@ -55,7 +58,8 @@ export async function createGearRental(sb: Sb, args: Row, lang: string): Promise
   if (!DATE.test(start) || !DATE.test(end) || end < start) return { error: 'Neplatný termín (start_date / end_date ve tvaru YYYY-MM-DD, konec ne dřív než začátek). Výpůjčku jsem NEVYTVOŘIL.' }
   const items = (Array.isArray(a.items) ? (a.items as Row[]) : [])
     .filter((i) => i && typeof i.key === 'string').slice(0, 12)
-    .map((i) => ({ key: txt(i.key, 40), size: i.size == null || i.size === '' ? null : txt(i.size, 8) }))
+    .map((i) => ({ key: txt(i.key, 40), size: i.size == null || i.size === '' ? null : txt(i.size, 8),
+      ...(Number(i.qty) > 1 ? { qty: Math.trunc(Number(i.qty)) } : {}) }))
   if (!items.length) return { error: 'Chybí kusy výbavy (items [{key, size}]). Doptej se, co si chce půjčit a v jaké velikosti.' }
   const password = String(a.password ?? '')
   if (password.length < 8) return { error: 'Chybí heslo (nejméně 8 znaků) pro správu výpůjčky a přihlášení do aplikace. Doptej se a zavolej znovu.' }
@@ -79,12 +83,13 @@ export async function createGearRental(sb: Sb, args: Row, lang: string): Promise
   const id = String(d.booking_id)
   try { await sb.from('bookings').update({ created_via_ai: true }).eq('id', id) } catch { /* jen označení pro Velín */ }
 
+  const tiered = hasTieredLines(d.lines) // nový ceník: průměr za den se neříká
   const total = Number(d.total ?? d.amount ?? 0)
   const qr = String(a.payment_method || 'card').toLowerCase() === 'qr'
   const existing = d.is_new_user !== true
   return {
     success: true, booking_id: id, booking_number: d.booking_number, kind: 'gear',
-    days: d.days, per_day_kc: d.per_day, subtotal_kc: d.subtotal, discount_kc: d.discount, amount_kc: total, lines: d.lines,
+    days: d.days, ...(tiered ? {} : { per_day_kc: d.per_day }), subtotal_kc: d.subtotal, discount_kc: d.discount, amount_kc: total, lines: Array.isArray(d.lines) ? d.lines.map(publicLine) : d.lines,
     is_new_user: !existing, password_set: !existing,
     password_notice: existing ? 'Na tento e-mail už účet existoval — heslo se NEZMĚNILO, platí jeho dosavadní (případně „Zapomenuté heslo“). Netvrď, že je nové heslo nastavené.' : null,
     payment_method: qr ? 'qr' : 'card',

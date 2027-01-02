@@ -8,6 +8,7 @@ import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { formatBookingContext, formatMultipleBookingsContext } from '../ai-moto-agent/booking-context.ts'
 import { loadGateCodeMask, markBookingsGate } from '../_shared/agent-knowledge/branch-gate.ts'
 import { gearBookingLabel, gearBranchOf, isGearBooking } from '../_shared/agent-knowledge/gear-booking.ts'
+import { gearDaysOf, gearPriceCs } from '../_shared/gear-price.ts'
 
 export type Msg = { id: string; direction: string | null; content: string | null; created_at: string }
 
@@ -41,7 +42,7 @@ export function bookingLine(b: Record<string, unknown>): string {
   if (isGearBooking(b)) {
     const ref = String(b.id || '').slice(-8).toUpperCase()
     const br = gearBranchOf(b)
-    return `- #${ref} [id=${b.id}] ${gearBookingLabel(b)} | pobočka ${br?.name || '?'} | ${b.start_date} – ${b.end_date} | stav ${b.status}, platba ${b.payment_status || '?'} | cena ${b.total_price ?? '?'} Kč (${b.gear_per_day ?? '?'} Kč/den) | zdroj ${b.booking_source || '?'}${b.status === 'cancelled' ? ', zrušeno' : ''}`
+    return `- #${ref} [id=${b.id}] ${gearBookingLabel(b)} | pobočka ${br?.name || '?'} | ${b.start_date} – ${b.end_date} | stav ${b.status}, platba ${b.payment_status || '?'} | cena ${b.total_price ?? '?'} Kč (${gearPriceCs(b, gearDaysOf(b))}) | zdroj ${b.booking_source || '?'}${b.status === 'cancelled' ? ', zrušeno' : ''}`
   }
   const m = (b.motorcycles as Record<string, unknown> | null) || {}
   const ref = String(b.id || '').slice(-8).toUpperCase()

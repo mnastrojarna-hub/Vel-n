@@ -1081,7 +1081,7 @@ return [
     'voucher.customPlaceholder' => 'Enter amount',
     'voucher.extras' => 'Extras',
     'voucher.printLabel' => 'Physical voucher',
-    'voucher.printNote' => 'Print and postage',
+    'voucher.printNote' => 'Printing, gift wrapping and postage',
     'voucher.printPrice' => '+229 Kč',
     'voucher.totalPrice' => 'Total price:',
     'voucher.agreement' => '* I agree to the <a href="{href}" target="_blank">terms and conditions</a>',

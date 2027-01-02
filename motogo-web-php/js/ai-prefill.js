@@ -134,6 +134,11 @@
     var S = G.S, by = G.by || {};
     (Array.isArray(p.items) ? p.items : []).forEach(function (i) {
       var it = i && by[i.key];
+      // doplňky (nepromoky, tankvak…): co pobočka v termínu nemá, zahodí G.loadExtras samo
+      if (i && !it && G.extras && /^[a-z_]{2,40}$/.test(String(i.key || ''))) {
+        G.extras.sel[i.key + '|' + (i.size && i.size !== 'UNI' ? str(i.size, 8) : '')] = Math.max(1, Math.min(4, parseInt(i.qty, 10) || 1));
+        return;
+      }
       if (!it || it.kind !== 'item' || S.sel[i.key] !== undefined) return;
       var z = str(i.size, 8);
       S.sel[i.key] = z && (it.sizes || []).indexOf(z) >= 0 ? z : '';

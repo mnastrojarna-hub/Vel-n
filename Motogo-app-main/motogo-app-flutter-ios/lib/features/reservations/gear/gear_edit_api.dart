@@ -31,11 +31,11 @@ bool gearSizesEditable(Reservation r) =>
     gearPaid(r) &&
     r.pickedUpAt == null &&
     _startNotPast(r) &&
-    r.gearLines.any((l) => l.sizes.isNotEmpty);
+    r.gearLines.any((l) => !l.isExtra && l.sizes.isNotEmpty);
 
-/// Web „Odebrat kus“: reserved + zaplaceno + aspoň 2 kusy.
+/// Web „Odebrat kus“: reserved + zaplaceno + aspoň 2 kusy (i doplňky).
 bool gearRemoveAllowed(Reservation r) =>
-    r.isGearOnly && r.status == 'reserved' && gearPaid(r) && r.pickedUpAt == null && gearItemSizes(r).length >= 2;
+    r.isGearOnly && r.status == 'reserved' && gearPaid(r) && r.pickedUpAt == null && gearRemovableItems(r).length >= 2;
 
 /// Web „Storno“: reserved + zaplaceno (probíhající výpůjčku stornovat nejde).
 bool gearCancelAllowed(Reservation r) =>
@@ -92,7 +92,8 @@ Future<Map<String, Map<String, int>>?> fetchGearAvailability(Reservation r) asyn
 
 /// Náhled odebrání kusu ze serveru (`p_dry_run: true`).
 class GearRemovePreview {
-  final double perDay;
+  /// Nová cena za den — jen dřívější ceník (u stupňovaného je to průměr → null).
+  final double? perDay;
   final bool noSaving;
   final int percent;
   final double refund;
@@ -103,7 +104,7 @@ class GearRemovePreview {
     if (newPd == null) return null;
     final oldPd = (d['old_per_day'] as num?)?.toDouble() ?? r.gearPerDay ?? 0;
     return GearRemovePreview(
-      perDay: newPd,
+      perDay: r.gearLines.any((l) => l.tiered) ? null : newPd,
       noSaving: d['price_unchanged'] is bool ? d['price_unchanged'] as bool : !(newPd < oldPd),
       percent: (d['refund_percent'] as num?)?.toInt() ?? 0,
       refund: (d['refund_amount'] as num?)?.toDouble() ?? 0,

@@ -93,7 +93,7 @@ return ['pages' => ['landing' => [
             'eyebrow' => 'Alquiler de equipo',
             'title' => '¿Tienes tu propia moto? Alquila solo el equipo',
             'lead' => 'Casco, chaqueta, pantalón, guantes y botas — para un día o todas tus vacaciones, sin fianza.',
-            'from' => '{set} desde {price} / día',
+            'from' => '{set} desde {price} el primer día',
             'cta' => 'Alquilar equipo',
             'moto' => '¿Alquilas una moto? El equipo del piloto va incluido en el precio',
         ],

@@ -7,6 +7,7 @@ import '../../../core/v2/flag/v2_scope.dart';
 import '../../../core/v2/widgets/mg_dialog.dart';
 import '../../booking/self_service_gear.dart';
 import '../../gear_rental/gear_contract.dart';
+import '../../gear_rental/gear_extras.dart' show gearExtraLabelsProvider;
 import '../../gear_rental/gear_quote.dart' show gearNormSize, gearSizeFree;
 import '../reservation_models.dart';
 import '../v2/res_gear_edit_v2.dart';
@@ -194,10 +195,10 @@ class _GearEditState extends ConsumerState<GearEditScreen> {
     if (p == 'loading') return (null, false);
     if (p is String) return (gearEditErrorText(tr, p), false);
     if (p is GearRemovePreview) {
-      final head = '${tr.tr('gearNewPerDay')}: ${Money.czk(p.perDay)}';
-      if (p.noSaving) return ('$head\n${tr.tr('gearRemoveNoSaving')}', true);
-      if (p.percent == 0 || p.refund <= 0) return ('$head\n${tr.tr('gearRemoveNoRefund')}', true);
-      return ('$head\n${tr.trArgs('gearRemoveRefund', {'amount': Money.czk(p.refund), 'percent': p.percent})}', true);
+      final head = p.perDay == null ? '' : '${tr.tr('gearNewPerDay')}: ${Money.czk(p.perDay!)}\n';
+      if (p.noSaving) return ('$head${tr.tr('gearRemoveNoSaving')}', true);
+      if (p.percent == 0 || p.refund <= 0) return ('$head${tr.tr('gearRemoveNoRefund')}', true);
+      return ('$head${tr.trArgs('gearRemoveRefund', {'amount': Money.czk(p.refund), 'percent': p.percent})}', true);
     }
     return (tr.tr('gearRemoveServerCalc'), true);
   }
@@ -206,8 +207,10 @@ class _GearEditState extends ConsumerState<GearEditScreen> {
   Widget build(BuildContext context) {
     final tr = t(context);
     final prices = ref.watch(gearPricesProvider).valueOrNull;
-    final labels = prices == null ? null : {for (final p in prices) p.key: p.label};
-    final items = gearItemSizes(res);
+    final labels = gearLabels(prices, ref.watch(gearExtraLabelsProvider).valueOrNull);
+    final items = gearRemovableItems(res);
+    String label(String k) =>
+        gearItemLabel(k, tr, labels, res.gearLines.where((l) => l.key == k).firstOrNull?.label);
     final (removeText, removeOk) = _removeSummary(tr);
     final data = GearEditData(
       title: tr.tr('gearEditTitle'),
@@ -221,7 +224,7 @@ class _GearEditState extends ConsumerState<GearEditScreen> {
       selfService: res.isSelfService,
       sizesChanged: _changed.isNotEmpty,
       removeItems: gearRemoveAllowed(res)
-          ? [for (final e in items.entries) GearRemoveItemData(key: e.key, label: labels?[e.key] ?? tr.tr(e.key), size: e.value)]
+          ? [for (final e in items.entries) GearRemoveItemData(key: e.key, label: label(e.key), size: e.value)]
           : null,
       removePick: _pick,
       removeText: removeText,
@@ -243,7 +246,7 @@ class _GearEditState extends ConsumerState<GearEditScreen> {
       onPickSize: _pickSize,
       onSaveSizes: _saveSizes,
       onChooseRemove: _choose,
-      onRemove: () => _remove(labels?[_pick] ?? tr.tr(_pick ?? '')),
+      onRemove: () => _remove(label(_pick ?? '')),
       onDatesWeb: _openWebDates,
       onCancel: _cancel,
     );

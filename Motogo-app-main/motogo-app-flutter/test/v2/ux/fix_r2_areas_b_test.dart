@@ -115,7 +115,8 @@ void main() {
     testWidgets('unselected passenger row: add + its size sheet (old closure)', (t) async {
       final log = <String>[];
       await pumpV2(t, SingleChildScrollView(child: section(log)), overrides: resOverrides(), reducedMotion: true);
-      expect(find.text('+690\u00A0Kč'), findsOneWidget);
+      expect(find.textContaining('+690\u00A0Kč'), findsOneWidget);
+      expect(find.textContaining('za celou výpůjčku'), findsWidgets);
       await t.tap(find.text(_t('passengerGearLabel')));
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));

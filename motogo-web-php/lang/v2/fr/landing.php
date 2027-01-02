@@ -93,7 +93,7 @@ return ['pages' => ['landing' => [
             'eyebrow' => 'Location d\'équipement',
             'title' => 'Tu as ta propre moto ? Loue juste l\'équipement',
             'lead' => 'Casque, blouson, pantalon, gants et bottes — pour une journée ou toutes tes vacances, sans caution.',
-            'from' => '{set} dès {price} / jour',
+            'from' => '{set} dès {price} le premier jour',
             'cta' => 'Louer l\'équipement',
             'moto' => 'Tu loues une moto ? L\'équipement du pilote est inclus dans le prix',
         ],

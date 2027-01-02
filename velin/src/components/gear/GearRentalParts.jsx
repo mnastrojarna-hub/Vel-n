@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { TRow, TD } from '../ui/Table'
 import { czk, dateText } from '../../lib/format'
+import { gearLinePriceText } from '../../lib/gearPricing'
 import { RENTAL_STATUS, PAYMENT, INPUT, daysText, Pill } from './gearShared'
 
 // Řádek (desktop) a karta (telefon) jedné výpůjčky + editory stavu a interní poznámky.
@@ -25,7 +26,7 @@ export function ItemsList({ lines, prices }) {
           <div key={`${l.key}-${i}`} className="text-sm" style={{ color: '#0f1a14' }}>
             <strong>{l.kind === 'set' ? l.label : `${l.label}${sizeText(sizes, l.key)}`}</strong>
             {detail && <span> ({detail})</span>}
-            <span className="text-xs" style={{ color: '#6b7a72' }}> · {czk(l.price_per_day)}/den</span>
+            <span className="text-xs" style={{ color: '#6b7a72' }}> · {gearLinePriceText(l)}</span>
           </div>
         )
       })}

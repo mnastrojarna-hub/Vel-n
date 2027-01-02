@@ -24,6 +24,7 @@ import { buildVars } from './vars.ts'
 import { placeSubNote, subscriptionNote } from './subscription-note.ts'
 import { buildGearVars, GEAR_CONTRACT_SLUG, isGearDoc, loadGearPriceRows, resolveDocSlug } from './gear-vars.ts'
 import { loadCompany } from '../_shared/company.ts'
+import { bookingExtras, loadGearExtraRows } from '../_shared/gear-extras.ts'
 import { type OldDoc, splitOldVersions } from './versions.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
@@ -156,6 +157,8 @@ serve(async (req) => {
 
     const vars = buildVars({
       booking, bookingId: booking_id, customer, moto: booking.motorcycles || {}, extras, branchName, branchAddress,
+      // doplňková výbava zdarma k motorce (bookings.gear_extras; dotaz jen když nějaká je)
+      extraRows: bookingExtras(booking).length ? await loadGearExtraRows(supabase) : [],
       pickupTime: branchSelfService && pickupAtBranch ? (storedPickup || '00:01') : storedPickup,
       startTime, endTime, company: companyInfo, webLabel: webLabelForLang(lang), docLang,
     })

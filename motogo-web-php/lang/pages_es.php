@@ -335,10 +335,13 @@ return [
             'how' => [
                 'title' => 'Cómo usar el vale',
                 'items' => [
-                    '<strong>Motos de turismo</strong>: una escapada de fin de semana por Vysočina, por toda la República Checa o por el extranjero.',
-                    '<strong>Naked y supermoto</strong>: una conducción dinámica, con adrenalina en las curvas.',
-                    '<strong>Choppers y scooters</strong>: paseos tranquilos con estilo o escapadas sencillas por la zona, sin marchas en el scooter.',
-                    '<strong>Motos infantiles</strong>: primeras vueltas para los más pequeños, siempre bajo supervisión.',
+                    '<strong>Motos de turismo</strong>: un viaje de fin de semana por toda Chequia y el extranjero.',
+                    '<strong>Motos naked</strong> – una conducción dinámica llena de diversión y adrenalina.',
+                    '<strong>Supermoto</strong> – conducción llena de adrenalina en las curvas.',
+                    '<strong>Choppers y cruisers</strong> – un paseo relajado con estilo, donde el camino es el destino.',
+                    '<strong>Motos infantiles</strong> – primeras vueltas para los más pequeños, bajo supervisión.',
+                    '<strong>Scooters</strong> – conducción sencilla sin cambio de marchas, ideal para una excursión por la zona.',
+                    '<strong>Equipamiento</strong> – alquiler de casco, pasamontañas, chaqueta, pantalones y guantes.',
                 ],
             ],
             'catalog_cta' => [

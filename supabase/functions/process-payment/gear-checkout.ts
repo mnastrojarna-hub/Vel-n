@@ -5,7 +5,7 @@
 //    /pujceni-obleceni — úspěch `?booking_id=…&session_id=…` (potvrzení + doklady),
 //    zrušení `?resume=…&payfail=1` (znovu zaplatit) místo motorkového /potvrzeni a /rezervace.
 //  • úpravy zaplacené gear rezervace (index.ts, doplatek): jen termín ve tvaru `p_new_*`, naceněný
-//    dry-runem apply_booking_changes (dny × gear_per_day, sklad + zavřená pobočka). Zapisuje ho
+//    dry-runem apply_booking_changes (rozdíl ceny výbavy za nový a dosavadní počet dní, sklad + zavřená pobočka). Zapisuje ho
 //    po platbě webhook-receiver (applyExtensionChange, UPDATE sloupců pod service_role);
 //    gear_lines přepočte a sklad v přidaných dnech znovu ověří DB trigger trg_zzz_gear_lines_days
 //    (20261023e, i pod service_role) a zavřenou pobočku trg_check_booking_branch_open — při
