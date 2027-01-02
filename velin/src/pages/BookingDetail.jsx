@@ -730,7 +730,7 @@ export default function BookingDetail() {
         <CryptoRefundCard key={f.id} refund={f} onChanged={() => { loadBooking(); cryptoRefunds.reload(); refreshOpenRefunds() }} />
       ))}
       {tab === 'detail' && <BookingDamagePanel booking={booking} onSaved={loadBooking} />}
-      {tab === 'detail' && <DetailTab booking={booking} set={set} error={humanizeSubError(error)} saving={saving} actions={actionsAll} onAction={handleAction} navigate={navigate} promoUsage={promoUsage} voucherUsed={voucherUsed} onModify={() => setShowModifyModal(true)} />}
+      {tab === 'detail' && <DetailTab booking={booking} set={set} error={humanizeSubError(error)} saving={saving} actions={actionsAll} onAction={handleAction} navigate={navigate} promoUsage={promoUsage} voucherUsed={voucherUsed} onModify={() => setShowModifyModal(true)} onReload={loadBooking} />}
       {tab === 'detail' && <BookingSubscriptionCard booking={booking} />}
       {showModifyModal && booking && (isGearBooking(booking)
         ? <GearModifyModal booking={booking} onClose={() => setShowModifyModal(false)} onSaved={() => { setShowModifyModal(false); loadBooking() }} />

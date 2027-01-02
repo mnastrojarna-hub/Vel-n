@@ -1,10 +1,11 @@
 // MotoGo24 — Velín → Flotila → Půjčení výbavy: sdílené konstanty a výpočty.
-// Ceník = `gear_rental_prices` (Kč/den), nastavení = `app_settings.gear_rental` (migrace
+// Ceník = `gear_rental_prices` (1. den / 2.–7. den / od 8. dne, lib/gearPricing.js), nastavení = `app_settings.gear_rental` (migrace
 // 20261022_gear_rental.sql) + `gear_stock_check` (20261023a, viz gearSettingsApi.js).
 // Výpůjčky jsou od 20261023a rezervace (bookings.booking_kind='gear'); `gear_rentals` +
 // `shop_orders` (RENTAL_STATUS/PAYMENT níže) už jen pro starší e-shopové objednávky.
 import { supabase } from '../../lib/supabase'
 import { plural } from '../../lib/format'
+import { hasTiers, priceRowTotal } from '../../lib/gearPricing'
 
 export const KEY_RE = /^[a-z][a-z0-9_]{1,39}$/
 export const SETTINGS_KEY = 'gear_rental'
@@ -44,34 +45,41 @@ export function parseSizes(text) {
   return out
 }
 
-// Stejné pravidlo jako DB `_gear_rental_quote`: komplet se účtuje, když jsou
-// vybrané VŠECHNY jeho kusy a je levnější než součet těchto kusů; jinak po kusech.
-export function quote(prices, itemKeys) {
-  const items = prices.filter(p => p.kind === 'item')
-  const priceOf = k => Number(items.find(i => i.key === k)?.price_per_day) || 0
-  let left = [...itemKeys]
-  const lines = []
-  const sets = prices.filter(p => p.kind === 'set' && p.is_active)
+// Stejné pravidlo jako DB `_gear_rental_quote`: použije se komplet, se kterým vyjde výbava za daný počet dní
+// nejlevněji — i když mu kus chybí (strop kompletem; `missing` = kusy, které jdou přidat bez příplatku).
+// Dřívější ceník (bez sloupců stupňovaných cen): jen celý komplet, cena × dny.
+export function quote(prices, itemKeys, days = 1) {
+  const items = prices.filter(p => p.kind === 'item' && itemKeys.includes(p.key))
+    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || a.key.localeCompare(b.key))
+  const sum = list => list.reduce((acc, p) => acc + priceRowTotal(p, days), 0)
+  const partial = hasTiers(prices)
+  let best = { total: sum(items), set: null }
+  prices.filter(p => p.kind === 'set' && p.is_active)
     .sort((a, b) => (b.includes?.length || 0) - (a.includes?.length || 0)
       || Number(a.price_per_day) - Number(b.price_per_day) || a.key.localeCompare(b.key))
-  for (const s of sets) {
-    const inc = s.includes || []
-    if (!inc.every(k => left.includes(k))) continue
-    const sum = inc.reduce((acc, k) => acc + priceOf(k), 0)
-    if (Number(s.price_per_day) >= sum) continue
-    lines.push({ key: s.key, kind: 'set', label: s.label, price_per_day: Number(s.price_per_day) })
-    left = left.filter(k => !inc.includes(k))
+    .forEach(s => {
+      const inc = s.includes || []
+      if (!(partial ? inc.some(k => itemKeys.includes(k)) : inc.every(k => itemKeys.includes(k)))) return
+      const total = priceRowTotal(s, days) + sum(items.filter(i => !inc.includes(i.key)))
+      if (total < best.total) best = { total, set: s }
+    })
+  const inc = best.set?.includes || []
+  const line = p => ({ key: p.key, kind: p.kind, label: p.label, total: priceRowTotal(p, days) })
+  return {
+    total: best.total, missing: inc.filter(k => !itemKeys.includes(k)),
+    lines: [...(best.set ? [line(best.set)] : []), ...items.filter(i => !inc.includes(i.key)).map(line)],
   }
-  items.filter(i => left.includes(i.key))
-    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || a.key.localeCompare(b.key))
-    .forEach(i => lines.push({ key: i.key, kind: 'item', label: i.label, price_per_day: Number(i.price_per_day) }))
-  const perDay = lines.reduce((acc, l) => acc + l.price_per_day, 0)
-  return { lines, perDay }
 }
 
-// Součet Kč/den kusů kompletu (porovnání „vyplatí se komplet?“)
-export function itemsSum(prices, keys) {
-  return (keys || []).reduce((acc, k) => acc + (Number(prices.find(p => p.kind === 'item' && p.key === k)?.price_per_day) || 0), 0)
+// Součet cen kusů kompletu za daný počet dní (porovnání „vyplatí se komplet?“)
+export function itemsSum(prices, keys, days = 1) {
+  return (keys || []).reduce((acc, k) => acc + priceRowTotal(prices.find(p => p.kind === 'item' && p.key === k), days), 0)
+}
+
+/** Kolik komplet `s` (řádek ceníku nebo rozepsaný formulář) ušetří za 1 / 7 / 30 dní proti kusům zvlášť. */
+export function setSavings(prices, s) {
+  const list = [1, 7, 30].map(days => ({ days, sum: itemsSum(prices, s.includes, days), save: itemsSum(prices, s.includes, days) - priceRowTotal(s, days) }))
+  return { list, useful: list.some(x => x.save > 0) }
 }
 
 // admin_audit_log: JEN sloupce admin_id, action, entity_type, entity_id (uuid), old_data, new_data

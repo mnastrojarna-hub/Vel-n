@@ -2,6 +2,7 @@
 import { supabase } from '../../lib/supabase'
 import { fetchDocsGate } from '../../lib/docsGate'
 import { gearDocsGate, gearItems, isGearBooking } from '../../lib/bookingKind'
+import { bookingExtras, extraText } from '../../lib/gearPricing'
 
 /** Ruční aktivace výpůjčky: doklad totožnosti + 18+ (backendová brána, bez ŘP). Nejde-li ověřit → false. */
 export async function gearActivationDocsOk(bookingId) {
@@ -28,6 +29,16 @@ export async function gearRestoreCheck(booking, start, end) {
         return t && Object.prototype.hasOwnProperty.call(t, i.size) && Number(t[i.size]) <= 0
       })
       if (short.length) return { warning: `Na skladu pobočky není v termínu volná výbava: ${short.map(i => `${i.label} ${i.size}`).join(', ')}.` }
+    }
+    // doplňky: nabídka (get_gear_extras) vrací jen volné kusy
+    const extras = bookingExtras(booking)
+    if (extras.length) {
+      const { data: ex } = await supabase.rpc('get_gear_extras', { p_branch_id: branchId, p_start: start, p_end: end, p_exclude_booking: booking.id })
+      const short = !Array.isArray(ex?.items) ? [] : extras.filter(e => {
+        const o = ex.items.find(i => i.key === e.key)
+        return (o?.sizes?.length ? Number(o.sizes.find(s => s.size === e.size)?.free) || 0 : Number(o?.max_qty) || 0) < e.qty
+      })
+      if (short.length) return { warning: `Doplňková výbava není v termínu na pobočce volná: ${short.map(e => extraText(e)).join(', ')}.` }
     }
   } catch { /* sklad je jen informativní */ }
   return {}

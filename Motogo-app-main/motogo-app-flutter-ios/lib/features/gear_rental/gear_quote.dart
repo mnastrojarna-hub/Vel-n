@@ -6,14 +6,28 @@ import 'gear_contract.dart';
 /// Čisté výpočty objednávky výbavy — zrcadlo webu `js/gear-rental.js`
 /// (nacenění = SQL `_gear_rental_quote`, velikosti, sklad, kalendář).
 
-/// Klientské nacenění: komplety (od největšího, pak nejlevnější) jen když
-/// jsou vybrané VŠECHNY jejich kusy a komplet je levnější než jejich součet;
-/// zbytek po kusech. [save] = součet kusů − cena za den.
+/// Naceněný řádek: kus, nebo komplet s kusy [keys], které opravdu kryje
+/// ([missing] = kusy kompletu, které zákazník nevybral — má je zdarma).
+class GearQuoteLine {
+  final GearPrice price;
+  final List<String> keys;
+  final List<String> missing;
+  final double total;
+  const GearQuoteLine(this.price, this.keys, this.total, {this.missing = const []});
+
+  String get key => price.key;
+}
+
+/// Klientské nacenění výběru za celou výpůjčku. [total] / [save] = za
+/// všechny dny, [save] = součet kusů − cena.
 class GearQuote {
-  final List<GearPrice> lines;
-  final double perDay;
+  final List<GearQuoteLine> lines;
+  final double total;
   final double save;
-  const GearQuote(this.lines, this.perDay, this.save);
+  const GearQuote(this.lines, this.total, this.save);
+
+  /// Ceník bez stupňů (dřívější server): stejná cena za každý den.
+  bool get tiered => lines.any((l) => l.price.tiered);
 }
 
 List<GearPrice> gearItemsOf(List<GearPrice> prices) =>
@@ -39,32 +53,53 @@ List<GearPrice> gearSetsSorted(List<GearPrice> prices) {
 List<String> gearSelectedKeys(List<GearPrice> prices, Map<String, String> sel) =>
     [for (final p in gearItemsOf(prices)) if (sel.containsKey(p.key)) p.key];
 
-GearQuote gearQuote(List<GearPrice> prices, Map<String, String> sel) {
-  final by = {for (final p in prices) p.key: p};
+/// Stupňovaný ceník: nejlevnější složení jako server (`_gear_rental_quote`) —
+/// bez kompletu × JEDEN komplet (i když v něm kus chybí) + zbylé kusy.
+/// Dřívější ceník: komplety jen s VŠEMI kusy a jen když jsou levnější.
+GearQuote gearQuote(List<GearPrice> prices, Map<String, String> sel, {int days = 1}) {
+  final d = math.max(1, days);
+  final by = {for (final p in gearItemsOf(prices)) p.key: p};
   var left = gearSelectedKeys(prices, sel);
-  final lines = <GearPrice>[];
-  var per = 0.0, single = 0.0;
+  final lines = <GearQuoteLine>[];
+  var single = 0.0, total = 0.0;
   for (final k in left) {
-    single += by[k]!.perDay;
+    single += by[k]!.total(d);
   }
-  for (final s in gearSetsSorted(prices)) {
-    if (s.includes.isEmpty || !s.includes.every(left.contains)) continue;
-    var sum = 0.0;
-    for (final k in s.includes) {
-      sum += by[k]?.perDay ?? 0;
-    }
-    if (!(s.perDay < sum)) continue;
-    lines.add(s);
-    per += s.perDay;
+  void take(GearPrice s) {
+    final l = GearQuoteLine(s, [for (final k in s.includes) if (left.contains(k)) k], s.total(d),
+        missing: [for (final k in s.includes) if (!left.contains(k)) k]);
+    lines.add(l);
+    total += l.total;
     left = left.where((k) => !s.includes.contains(k)).toList();
   }
-  for (final p in gearItemsOf(prices)) {
-    if (left.contains(p.key)) {
-      lines.add(p);
-      per += p.perDay;
+
+  if (prices.any((p) => p.tiered)) {
+    var best = single;
+    GearPrice? pick;
+    for (final s in gearSetsSorted(prices)) {
+      if (!s.includes.any(left.contains)) continue;
+      var c = s.total(d);
+      for (final k in left) {
+        if (!s.includes.contains(k)) c += by[k]!.total(d);
+      }
+      if (c < best) {
+        best = c;
+        pick = s;
+      }
+    }
+    if (pick != null) take(pick);
+  } else {
+    for (final s in gearSetsSorted(prices)) {
+      if (s.includes.isEmpty || !s.includes.every(left.contains)) continue;
+      final sum = s.includes.fold(0.0, (v, k) => v + (by[k]?.total(d) ?? 0));
+      if (s.total(d) < sum) take(s);
     }
   }
-  return GearQuote(lines, per, math.max(0, single - per));
+  for (final k in left) {
+    lines.add(GearQuoteLine(by[k]!, [k], by[k]!.total(d)));
+    total += by[k]!.total(d);
+  }
+  return GearQuote(lines, total, math.max(0, single - total));
 }
 
 /// Je komplet [s] „stisknutý“ = vybrané jsou přesně jeho kusy.
@@ -123,16 +158,18 @@ bool gearSizeOk(GearPrice p, String size, bool selfService, Map<String, dynamic>
   return (out, dropped);
 }
 
-/// Vybráno vše potřebné pro serverovou cenu (web `complete()`).
+/// Vybráno vše potřebné pro serverovou cenu (web `complete()`); samotné
+/// doplňky ([extras]) jsou také platná objednávka.
 bool gearComplete(
   List<GearPrice> prices,
   Map<String, String> sel, {
   required bool hasBranch,
   required DateTime? start,
   required DateTime? end,
+  bool extras = false,
 }) {
   final ks = gearSelectedKeys(prices, sel);
-  if (!hasBranch || start == null || end == null || ks.isEmpty) return false;
+  if (!hasBranch || start == null || end == null || (ks.isEmpty && !extras)) return false;
   final by = {for (final p in prices) p.key: p};
   return ks.every((k) => by[k]!.sizes.isEmpty || (sel[k] ?? '').isNotEmpty);
 }

@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import '../../core/i18n/i18n_provider.dart' show AppTranslations, lastKnownAppLang;
 import 'gear_contract.dart';
+import 'gear_extras.dart';
 import 'gear_offer_provider.dart' show kGearSelfServiceType;
 import 'gear_order_api.dart' show gearNum;
 import 'gear_quote.dart' show gearCountDays;
@@ -69,6 +71,11 @@ class GearDoneInfo {
   double get full {
     final sub = gearNum(o['subtotal']);
     if (sub > 0) return sub;
+    // Stupňovaný ceník: součet řádků (cena/den je u něj jen průměr).
+    final ls = o['lines'];
+    if (ls is List && ls.any((l) => l is Map && l['price_first'] != null)) {
+      return ls.fold(0.0, (v, l) => v + (l is Map ? gearNum(l['total']) : 0));
+    }
     final per = gearNum(o['per_day']);
     return per > 0 && days > 0 ? per * days : gearNum(o['total']) + voucher;
   }
@@ -92,13 +99,16 @@ class GearDoneInfo {
     return [
       for (final l in ls.whereType<Map>())
         (
-          by['${l['key']}']?.label ?? '${l['label'] ?? l['key'] ?? ''}',
+          l['kind'] == 'extra'
+              ? gearExtraLabel('${l['key']}', AppTranslations.of(lastKnownAppLang), null, '${l['label'] ?? l['key'] ?? ''}')
+              : by['${l['key']}']?.label ?? '${l['label'] ?? l['key'] ?? ''}',
           _sizes(l, lc),
         ),
     ];
   }
 
   String _sizes(Map l, String Function(String) lc) {
+    if (l['kind'] == 'extra') return gearExtraNote('${l['size'] ?? ''}', gearNum(l['qty']).toInt());
     final sizes = l['sizes'] is Map ? l['sizes'] as Map : const {};
     final inc = l['includes'] is List && (l['includes'] as List).isNotEmpty
         ? (l['includes'] as List).map((e) => '$e').toList()

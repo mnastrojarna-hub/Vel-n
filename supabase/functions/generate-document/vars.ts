@@ -3,6 +3,7 @@
 // zákazníka (doména odkazů {{company_web}}). Popisky: labels.ts (audit EDGE-DOC-09).
 
 import { fmtDateL, fmtPriceL, labelsFor, priceWords, rentalPeriod } from './labels.ts'
+import { bookingExtras, extraLabel, type GearExtraRow } from '../_shared/gear-extras.ts'
 import { type Company, companyDocVars } from '../_shared/company.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -11,9 +12,10 @@ type Any = any
 /**
  * Seznam zapůjčeného příslušenství z rezervace — řádky řidiče podle vyplněných `*_size`,
  * u spolujezdce druhá sada, u dětské motorky (`license_required === 'N'`) přípona „(dětská velikost)“.
+ * + doplňková výbava zdarma z bookings.gear_extras (nepromoky, páteřák, tankvak…; 2027-01-02, bez SQL nic).
  * Vrací HTML tabulku pro {{accessories_block}} a text pro {{accessories}}.
  */
-export function buildAccessoriesBlock(booking: Any, moto: Any, docLang: string): { html: string; text: string } {
+export function buildAccessoriesBlock(booking: Any, moto: Any, docLang: string, extraRows: GearExtraRow[] = []): { html: string; text: string } {
   const L = labelsFor(docLang)
   const isChild = String(moto?.license_required || '').toUpperCase() === 'N'
   const childSuffix = isChild ? ` (${L.child})` : ''
@@ -21,13 +23,14 @@ export function buildAccessoriesBlock(booking: Any, moto: Any, docLang: string):
   const rows: string[] = []
   const textParts: string[] = []
   const td = 'padding:6px 8px;border:1px solid #ddd;text-align:left'
-  const addRow = (label: string, size: string) => {
-    rows.push(`<tr><td style="${td};background:#f8faf9;font-weight:600">${label}${childSuffix}</td><td style="${td}">${size}</td><td style="${td};text-align:center;width:60px">☐</td></tr>`)
-    textParts.push(`${label} ${size}`)
+  const addRow = (label: string, size: string, suffix = childSuffix) => {
+    rows.push(`<tr><td style="${td};background:#f8faf9;font-weight:600">${label}${suffix}</td><td style="${td}">${size}</td><td style="${td};text-align:center;width:60px">☐</td></tr>`)
+    textParts.push(`${label} ${size}`.trim())
   }
   let has = false
   for (const k of keys) { const size = booking?.[`${k}_size`]; if (size) { addRow(`${L.gear[k]} (${L.rider})`, String(size)); has = true } }
   for (const k of keys) { const size = booking?.[`passenger_${k}_size`]; if (size) { addRow(`${L.gear[k]} (${L.passenger})`, String(size)); has = true } }
+  for (const e of bookingExtras(booking)) { addRow(`${e.qty > 1 ? `${e.qty}× ` : ''}${h(extraLabel(extraRows, e.key, docLang))}`, h(e.size), ''); has = true }
   if (!has) return { html: `<p style="font-size:12px">${L.noGear}</p>`, text: L.none }
   const th = 'padding:6px 8px;border:1px solid #ddd;text-align:left;background:#f0f7ff;font-weight:700;font-size:10px;text-transform:uppercase'
   const html = `<table class="checklist" style="width:100%;border-collapse:collapse;font-size:11px;margin:6px 0;border:1px solid #ddd"><tr><th style="${th}">${L.thItem}</th><th style="${th}">${L.thSize}</th><th style="${th}">${L.thHanded}</th></tr>${rows.join('')}</table>`
@@ -37,6 +40,8 @@ export function buildAccessoriesBlock(booking: Any, moto: Any, docLang: string):
 export interface VarsCtx {
   booking: Any; bookingId: string; customer: Record<string, unknown>; moto: Any
   extras: Array<{ name: string; quantity: number; unit_price: number }>
+  /** číselník doplňkové výbavy (názvy k bookings.gear_extras) */
+  extraRows?: GearExtraRow[]
   branchName: string; branchAddress: string
   pickupTime: string; startTime: string; endTime: string
   /** provozovatel z app_settings.company_info (_shared/company.ts) */
@@ -53,7 +58,7 @@ export function buildVars(c: VarsCtx): Record<string, string> {
   const L = labelsFor(dl)
   const d = (v: unknown) => fmtDateL(v as string, dl)
   const p = (n: number) => fmtPriceL(n, dl)
-  const accessories = buildAccessoriesBlock(booking, moto, dl)
+  const accessories = buildAccessoriesBlock(booking, moto, dl, c.extraRows)
   const extrasHtml = c.extras.map((e) => `${e.name}${e.quantity > 1 ? ' ×' + e.quantity : ''} — ${p(e.unit_price)} Kč`).join(', ')
   // Inkluzivní počet dní — ceník počítá start i end den (5. 5. → 6. 5. = 2 dny).
   const days = Math.max(1, Math.floor((new Date(booking.end_date).getTime() - new Date(booking.start_date).getTime()) / 86400000) + 1)

@@ -1,11 +1,12 @@
-import 'dart:math' as math;
-
 import 'gear_contract.dart';
+import 'gear_extras.dart';
 import 'gear_offer_provider.dart';
 import 'gear_order_api.dart';
 import 'gear_quote.dart';
+import 'gear_order_summary_model.dart';
 
 export 'gear_order_controller.dart';
+export 'gear_order_summary_model.dart';
 
 /// Podklady formuláře (načtené jednou při otevření).
 class GearOrderData {
@@ -56,6 +57,10 @@ class GearOrderState {
   DateTime? month;
   Map<String, String> sel = {};
   List<GearMsg> drops = const [];
+
+  /// Nabídka doplňků pobočky v termínu a výběr `{'klíč|velikost': počet}`.
+  List<GearExtra> extras = const [];
+  Map<String, int> xsel = {};
   Map<String, dynamic>? avail;
   String availKey = '';
   String quoteKey = '';
@@ -83,6 +88,8 @@ class GearOrderState {
     ..month = month
     ..sel = Map.of(sel)
     ..drops = drops
+    ..extras = extras
+    ..xsel = Map.of(xsel)
     ..avail = avail
     ..availKey = availKey
     ..quoteKey = quoteKey
@@ -114,11 +121,19 @@ class GearOrderState {
   int get nDays => start != null && end != null ? gearCountDays(start!, end!) : 0;
   List<String> get keys => gearSelectedKeys(prices, sel);
 
-  bool get complete => gearComplete(prices, sel, hasBranch: branch != null, start: start, end: end);
+  bool get complete =>
+      gearComplete(prices, sel, hasBranch: branch != null, start: start, end: end, extras: xsel.isNotEmpty);
 
-  /// `[{key,size}]` pro RPC (prázdná velikost = null).
+  /// Ceník + nabízené doplňky podle klíče (názvy v hláškách a souhrnu).
+  Map<String, GearPrice> get by => {
+        for (final e in extras) e.key: GearPrice(key: e.key, kind: 'extra', label: e.label, perDay: e.first),
+        ...?data?.by,
+      };
+
+  /// `[{key,size}]` pro RPC (prázdná velikost = null), doplňky i s `qty`.
   List<Map<String, dynamic>> get itemsArg => [
         for (final k in keys) {'key': k, 'size': (sel[k] ?? '').isEmpty ? null : sel[k]},
+        ...gearExtrasArg(xsel),
       ];
 
   GearDay dayState(DateTime d) => data == null
@@ -138,63 +153,3 @@ class GearOrderState {
   GearSummary get summary => GearSummary.of(this);
 }
 
-/// Souhrn ceny (web `renderSum`): klientské nacenění, serverová cena a poukaz.
-class GearSummary {
-  final bool empty;
-  final GearQuote quote;
-  final int days;
-  final double full;
-  final double voucher;
-  final double pay;
-  final String voucherCode;
-  final GearMsg? warn;
-
-  const GearSummary({
-    required this.empty,
-    required this.quote,
-    required this.days,
-    required this.full,
-    required this.voucher,
-    required this.pay,
-    this.voucherCode = '',
-    this.warn,
-  });
-
-  factory GearSummary.of(GearOrderState s) {
-    final q = gearQuote(s.prices, s.sel);
-    final n = s.nDays;
-    if (q.lines.isEmpty || n == 0 || s.branch == null) {
-      return GearSummary(empty: true, quote: q, days: n, full: 0, voucher: 0, pay: 0);
-    }
-    final r = s.quoteWait ? null : s.quoteRes;
-    final ok = r != null && r['error'] == null;
-    var full = q.perDay * n;
-    if (ok && gearNum(r['per_day']) > 0) full = gearNum(r['per_day']) * n;
-    final va = ok ? gearVoucherAmount(r) : 0.0;
-    final pay = va > 0 ? (r!['amount'] != null ? gearNum(r['amount']) : math.max(0.0, full - va)) : full;
-    final err = r?['error'];
-    final warn = r != null && err != null && !gearBadCode(err)
-        ? gearErrMsg(r, s.data!.by, s.data!.cfg.maxDays)
-        : null;
-    final v = r?['voucher'];
-    return GearSummary(
-      empty: false,
-      quote: q,
-      days: n,
-      full: full,
-      voucher: va,
-      pay: pay,
-      voucherCode: v is Map && '${v['code'] ?? ''}'.isNotEmpty ? '${v['code']}' : s.vcode,
-      warn: warn,
-    );
-  }
-
-  /// Velikosti řádku: u kompletu „helma M, bunda L“, u kusu „M“.
-  static String lineSizes(GearPrice l, GearOrderState s, String Function(String) lc) {
-    final ks = l.isSet ? l.includes : [l.key];
-    return ks
-        .where((k) => (s.sel[k] ?? '').isNotEmpty)
-        .map((k) => l.isSet ? '${lc(s.data?.by[k]?.label ?? '')} ${s.sel[k]}'.trim() : s.sel[k]!)
-        .join(', ');
-  }
-}

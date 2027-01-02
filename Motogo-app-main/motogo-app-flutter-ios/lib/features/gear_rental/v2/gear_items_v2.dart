@@ -7,12 +7,13 @@ import '../../../core/v2/motion/mg_motion.dart';
 import '../../../core/v2/tokens/mg_colors.dart';
 import '../../../core/v2/tokens/mg_space.dart';
 import '../../../core/v2/tokens/mg_type.dart';
-import '../../booking/v2/booking_v2_parts.dart' show BkCard, BkSizeChip, bkNb;
+import '../../booking/v2/booking_v2_parts.dart' show BkCard, BkLabel, BkSizeChip, bkNb, bkNbAmounts;
 import '../gear_contract.dart';
 import '../gear_order_state.dart';
 import '../gear_order_ui.dart';
 import '../gear_quote.dart';
 import 'gear_branch_v2.dart' show GearNoteV2;
+import 'gear_extras_v2.dart';
 
 /// Krok 3 „Výbava a velikosti“: tlačítka kompletů (stisknuté = vybrané
 /// přesně jejich kusy), kusy se zaškrtnutím a cenou za den, u vybraného
@@ -34,6 +35,7 @@ class GearItemsV2 extends StatelessWidget {
       title: tr.tr('groStepGear'),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(tr.tr('groGearHint'), style: MgType.small.copyWith(color: MgColors.lead)),
+        if (prices.any((p) => p.tiered)) GearNoteV2(tr.tr('groTierNote')),
         const SizedBox(height: 10),
         for (final s in gearSetsOf(prices)) ...[
           GearSetButtonV2(set: s, on: gearSetOn(s, prices, state.sel), onTap: () => onToggleSet(s.key)),
@@ -44,6 +46,19 @@ class GearItemsV2 extends StatelessWidget {
         const SizedBox(height: 4),
         for (final p in gearItemsOf(prices)) _item(context, tr, p),
         if (state.isSelf) GearNoteV2(tr.tr('groSsCapNote')),
+        // Doplňky: jen co má pobočka v termínu volné (prázdné = nic).
+        if (state.extras.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          BkLabel(tr.tr('groExtrasTitle'), key: const ValueKey('gear-extras-title')),
+          Text(tr.tr('groExtrasHint'), style: MgType.small.copyWith(color: MgColors.lead)),
+          const SizedBox(height: 8),
+          GearExtrasV2(
+            offer: state.extras,
+            sel: state.xsel,
+            onStep: ctrl.stepExtra,
+            priceOf: (e) => gearTierLabel(tr, e.first, e.next),
+          ),
+        ],
       ]),
     );
   }
@@ -52,7 +67,9 @@ class GearItemsV2 extends StatelessWidget {
     final on = state.sel.containsKey(p.key);
     final sz = state.sel[p.key] ?? '';
     final list = gearSizesFor(p, state.isSelf);
-    final price = bkNb('${gearMoney(p.perDay)} ${tr.tr('groPerDay')}');
+    final price = gearPriceTextV2(tr, p);
+    final priceText =
+        Text(price, style: MgType.tab(MgType.small.copyWith(fontWeight: FontWeight.w800, color: on ? MgColors.link : MgColors.meta)));
     return Container(
       key: ValueKey('gear-item-${p.key}'),
       margin: const EdgeInsets.only(bottom: 6),
@@ -76,14 +93,19 @@ class GearItemsV2 extends StatelessWidget {
               child: Row(children: [
                 _box(on),
                 const SizedBox(width: 12),
-                Expanded(child: Text(p.label, style: MgType.body.copyWith(fontWeight: FontWeight.w800, color: MgColors.ink))),
-                const SizedBox(width: 8),
-                Text(price, style: MgType.tab(MgType.small.copyWith(fontWeight: FontWeight.w800, color: on ? MgColors.link : MgColors.meta))),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p.label, style: MgType.body.copyWith(fontWeight: FontWeight.w800, color: MgColors.ink)),
+                    if (p.tiered) priceText,
+                  ]),
+                ),
+                if (!p.tiered) ...[const SizedBox(width: 8), priceText],
               ]),
             ),
           ),
         ),
         if (on && list.isNotEmpty) ...[
+          if (p.tiered) const SizedBox(height: 4),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final z in list)
               gearSizeFree(state.avail, p.key, z)
@@ -120,6 +142,10 @@ class GearItemsV2 extends StatelessWidget {
       );
 }
 
+/// Cena řádku ceníku: „{cena} / den“ se nedělí, stupňovaná jen mezi slovy.
+String gearPriceTextV2(AppTranslations tr, GearPrice p) =>
+    p.tiered ? bkNbAmounts(gearPriceLabel(tr, p)) : bkNb(gearPriceLabel(tr, p));
+
 /// Tlačítko kompletu: název, popis, cena za den; stisknuté = tmavé.
 class GearSetButtonV2 extends StatelessWidget {
   final GearPrice set;
@@ -130,7 +156,9 @@ class GearSetButtonV2 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tr = t(context);
-    final price = bkNb('${gearMoney(set.perDay)} ${tr.tr('groPerDay')}');
+    final price = gearPriceTextV2(tr, set);
+    final priceText =
+        Text(price, style: MgType.tab(MgType.small.copyWith(fontWeight: FontWeight.w900, color: on ? MgColors.neon : MgColors.link)));
     return Semantics(
       button: true,
       toggled: on,
@@ -155,11 +183,10 @@ class GearSetButtonV2 extends StatelessWidget {
                 Text(set.label, style: MgType.body.copyWith(fontWeight: FontWeight.w800, color: on ? MgColors.onDark : MgColors.ink)),
                 if (set.desc.isNotEmpty)
                   Text(set.desc, style: MgType.small.copyWith(color: on ? MgColors.onDarkLead : MgColors.lead)),
+                if (set.tiered) priceText,
               ]),
             ),
-            const SizedBox(width: 8),
-            Text(price,
-                style: MgType.tab(MgType.small.copyWith(fontWeight: FontWeight.w900, color: on ? MgColors.neon : MgColors.link))),
+            if (!set.tiered) ...[const SizedBox(width: 8), priceText],
           ]),
         ),
       ),

@@ -147,7 +147,7 @@
   G.itemsLabel = function (list) {
     return (list || []).map(function (it) {
       var p = G.by && G.by[it.key];
-      return (p ? p.label : String(it.key || '')) + (it.size ? ' ' + it.size : '');
+      return (p ? p.label : ((G.C.xl || {})[it.key] || String(it.key || ''))) + (it.size ? ' ' + it.size : '');
     }).join(', ');
   };
 })();

@@ -13,6 +13,7 @@ import '../../../core/v2/icons/mg_icon.dart';
 import '../../booking/v2/sizes_sheet_v2.dart' show showSingleSizeSheetV2;
 import '../v2/res_edit_sizes_v2.dart';
 import '../v2/res_edit_extras_v2.dart';
+import '../../booking/widgets/gear_paid_price.dart';
 
 /// Extras + gear size section for reservation edit.
 ///
@@ -246,7 +247,7 @@ class EditExtrasSection extends StatelessWidget {
                 sub: Text(sub, style: TextStyle(fontSize: 10,
                   fontWeight: checked ? FontWeight.w700 : FontWeight.w400,
                   color: checked ? MotoGoColors.greenDark : MotoGoColors.g400)),
-                price: Text(_gearFree ? t(context).tr('gearFree').toUpperCase() : '+${Money.czk(price)}',
+                price: Text(_gearFree ? t(context).tr('gearFree').toUpperCase() : GearPaidPriceOld.label(t(context), Money.czk(price)),
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MotoGoColors.greenDark)),
               )
             : Row(children: [
@@ -263,8 +264,9 @@ class EditExtrasSection extends StatelessWidget {
               fontWeight: checked ? FontWeight.w700 : FontWeight.w400,
               color: checked ? MotoGoColors.greenDark : MotoGoColors.g400)),
           ])),
-          Text(_gearFree ? t(context).tr('gearFree').toUpperCase() : '+${Money.czk(price)}',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MotoGoColors.greenDark)),
+          GearPaidPriceOld(
+              _gearFree ? t(context).tr('gearFree').toUpperCase() : GearPaidPriceOld.label(t(context), Money.czk(price)),
+              color: MotoGoColors.greenDark),
         ])),
     );
   }
@@ -282,7 +284,7 @@ class EditExtrasSection extends StatelessWidget {
             icon: MgIcons.user,
             title: t(context).tr('passengerGearLabel'),
             sub: t(context).tr('passengerGearSub'),
-            price: _gearFree ? t(context).tr('gearFree') : '+${Money.czk(690)}',
+            price: _gearFree ? t(context).tr('gearFree') : GearPaidPriceOld.label(t(context), Money.czk(690)),
             checked: passengerSelected,
             onTap: () {
               if (passengerSelected) {
@@ -301,7 +303,7 @@ class EditExtrasSection extends StatelessWidget {
           icon: MgIcons.boot,
           title: t(context).tr('driverBootsLabel'),
           sub: _bootsSub(context, selectedExtras.contains('boty_ridic'), bootsSize),
-          price: _gearFree ? t(context).tr('gearFree') : '+${Money.czk(290)}',
+          price: _gearFree ? t(context).tr('gearFree') : GearPaidPriceOld.label(t(context), Money.czk(290)),
           checked: selectedExtras.contains('boty_ridic'),
           opensSheet: true,
           onTap: () => _showBootSizeSheet(context,
@@ -315,7 +317,7 @@ class EditExtrasSection extends StatelessWidget {
             icon: MgIcons.boot,
             title: t(context).tr('bootsPassengerLabel'),
             sub: _bootsSub(context, selectedExtras.contains('boty_spolujezdec'), passengerBootsSize),
-            price: _gearFree ? t(context).tr('gearFree') : '+${Money.czk(290)}',
+            price: _gearFree ? t(context).tr('gearFree') : GearPaidPriceOld.label(t(context), Money.czk(290)),
             checked: selectedExtras.contains('boty_spolujezdec'),
             opensSheet: true,
             onTap: () => _showBootSizeSheet(context,

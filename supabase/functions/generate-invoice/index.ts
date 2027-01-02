@@ -598,7 +598,8 @@ serve(async (req) => {
           }
           if (itemized === 0) {
             // Fallback: nemáme detailní rozpis (např. prázdné denní ceny) — jediný řádek.
-            items.push({ description: `Doplatek za úpravu rezervace`, qty: 1, unit_price: itemDiff })
+            // (výbava se stupňovaným ceníkem denní cenu nemá → gearDaySource null → vždy jeden řádek)
+            items.push({ description: gear ? 'Doplatek za úpravu výpůjčky výbavy' : `Doplatek za úpravu rezervace`, qty: 1, unit_price: itemDiff })
           } else if (Math.round(itemsSum) !== Math.round(itemDiff)) {
             // Bezpečné: pokud se rozpis nesejde s doplatkem (storno % u odebraných
             // dnů, věrnostní sleva, ruční override), korekční řádek srovná součet

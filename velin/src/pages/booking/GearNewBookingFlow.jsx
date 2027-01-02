@@ -11,7 +11,11 @@ import { tell } from '../../lib/ask'
 import { plural } from '../../lib/format'
 import { staffErr } from '../../lib/staffError'
 import GearItemsPicker, { useGearPrices, useGearAvailability, useGearQuote } from './GearItemsPicker'
-import { gearItemsPayload, gearErrorText, gearWarningText, GEAR_ADMIN_SOFT_ERRORS, GEAR_LABELS } from '../../lib/bookingKind'
+import GearExtrasPicker, { useGearExtraOptions } from './GearExtrasPicker'
+import { GearPriceLines } from './GearBookingParts'
+import { gearItemsPayload, gearErrorText, gearWarningText, GEAR_ADMIN_SOFT_ERRORS, gearLabel } from '../../lib/bookingKind'
+import { extrasPayload, isTierLine } from '../../lib/gearPricing'
+import { rentalDays } from '../../lib/rentalDays'
 
 const czk = n => `${(Number(n) || 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`
 const fmt = d => (d ? d.toLocaleDateString('cs-CZ') : '—')
@@ -25,6 +29,7 @@ export default function GearNewBookingFlow({ step, setStep, startDate, endDate, 
   const [branchesError, setBranchesError] = useState(null)
   const [branchId, setBranchId] = useState('')
   const [selection, setSelection] = useState({})
+  const [extras, setExtras] = useState([])   // doplňky [{key,size,qty}]
   const [search, setSearch] = useState('')
   const [customer, setCustomer] = useState(null)
   const [pickupTime, setPickupTime] = useState('09:00')
@@ -45,8 +50,10 @@ export default function GearNewBookingFlow({ step, setStep, startDate, endDate, 
   const selfService = branch?.type === 'samoobslužná'
   const prices = useGearPrices()
   const free = useGearAvailability(branchId, start, end)
-  const quote = useGearQuote(branchId, start, end, selection)
-  const items = gearItemsPayload(selection)
+  const extraOptions = useGearExtraOptions({ branchId, start, end })
+  const days = rentalDays(start, end)
+  const items = [...gearItemsPayload(selection), ...extrasPayload(extras)]
+  const quote = useGearQuote(branchId, start, end, items)
   const q = quote.data
   // quote_gear_booking je nacenění pro zákazníka — co admin RPC jen varuje (sklad, nastavení, termín), neblokuje
   const qBlocking = q?.error && !GEAR_ADMIN_SOFT_ERRORS.includes(q.error)
@@ -96,13 +103,19 @@ export default function GearNewBookingFlow({ step, setStep, startDate, endDate, 
           </select>
         </div>
         <label className={lbl} style={{ color: '#1a2e22' }}>Výbava ({fmt(startDate)} – {fmt(endDate)})</label>
-        <GearItemsPicker prices={prices} selection={selection} onChange={setSelection} selfService={selfService} free={free} disabled={!branchId} />
+        <GearItemsPicker prices={prices} selection={selection} onChange={setSelection} selfService={selfService} free={free} disabled={!branchId} days={days} />
+        {(extraOptions?.length > 0 || extras.length > 0) && (
+          <div className="mt-3">
+            <label className={lbl} style={{ color: '#1a2e22' }}>Doplňková výbava</label>
+            <GearExtrasPicker options={extraOptions} value={extras} onChange={setExtras} days={days} disabled={!branchId} />
+          </div>
+        )}
         {!branchId && <p className="text-sm mt-2" style={{ color: '#4a6357' }}>Nejdřív vyberte pobočku (určuje sklad, otevírací dobu a rozsah velikostí).</p>}
         {items.length > 0 && branchId && (
           <div className="mt-3 p-3 rounded-lg text-sm" style={{ background: '#f8faf9', border: '1px solid #e5e7eb' }}>
             {quote.loading ? 'Počítám cenu…' : q?.error
               ? <span style={{ color: qBlocking ? '#dc2626' : '#b45309', fontWeight: 700 }}>{gearErrorText(q)}{qBlocking ? '' : ' — obsluha může vytvořit i tak (zobrazí se upozornění).'}</span>
-              : q ? <span><b>{czk(total)}</b>{q.per_day != null ? ` · ${czk(q.per_day)}/den` : ''}{q.days ? ` · ${plural(q.days, 'den', 'dny', 'dní')}` : ''}</span> : null}
+              : q ? <><span><b>{czk(total)}</b>{q.per_day != null && !q.lines?.some(isTierLine) ? ` · ${czk(q.per_day)}/den` : ''}{q.days ? ` · ${plural(q.days, 'den', 'dny', 'dní')}` : ''}</span><GearPriceLines lines={q.lines} days={q.days} /></> : null}
           </div>
         )}
         <div className="flex justify-between mt-4">
@@ -150,7 +163,7 @@ export default function GearNewBookingFlow({ step, setStep, startDate, endDate, 
           <label className={lbl} style={{ color: '#1a2e22' }}>Shrnutí výpůjčky výbavy</label>
           <div className="rounded-lg p-4 text-sm" style={{ background: '#f8faf9', border: '1px solid #e5e7eb', color: '#1a2e22' }}>
             <div className="font-bold mb-1" style={{ color: '#0f1a14' }}>{branch?.name || '—'}</div>
-            <div className="mb-2">{items.map(i => `${GEAR_LABELS[i.key] || i.key} ${i.size}`).join(', ')}</div>
+            <div className="mb-2">{items.map(i => `${extraOptions?.find(o => o.key === i.key)?.label || gearLabel(i.key)}${i.size ? ` ${i.size}` : ''}${i.qty > 1 ? ` × ${i.qty}` : ''}`).join(', ')}</div>
             <div className="flex justify-between mb-1"><span>Termín</span><b>{fmt(startDate)} – {fmt(endDate)}</b></div>
             <div className="flex justify-between pt-2" style={{ borderTop: '1px solid #d4e8e0' }}><b>Celkem</b><b style={{ color: '#1a8a18' }}>{total != null ? czk(total) : '—'}</b></div>
           </div>

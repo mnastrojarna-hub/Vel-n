@@ -9,6 +9,7 @@ import '../../../core/v2/flag/v2_scope.dart';
 import '../../../core/v2/states/mg_tone.dart';
 import '../../../core/v2/widgets/mg_buttons.dart';
 import '../../gear_rental/gear_contract.dart';
+import '../../gear_rental/gear_extras.dart' show gearExtraLabelsProvider;
 import '../reservation_models.dart';
 import '../reservation_provider.dart';
 import '../v2/res_detail_hints_v2.dart' show ResPayStatusValueV2;
@@ -92,8 +93,10 @@ class GearDetailTabContent extends ConsumerWidget {
     final tr = t(context);
     final st = res.displayStatus;
     final prices = ref.watch(gearPricesProvider).valueOrNull;
-    final labels = prices == null ? null : {for (final p in prices) p.key: p.label};
-    final perDay = res.gearPerDay;
+    final labels = gearLabels(prices, ref.watch(gearExtraLabelsProvider).valueOrNull);
+    // Stupňovaný ceník: ceny řádků za celou výpůjčku; cena/den jen u dřívějších.
+    final tiered = res.gearLines.any((l) => l.tiered);
+    final perDay = tiered ? null : res.gearPerDay;
     final live = res.status == 'reserved' || res.status == 'active';
     final paid = _paid.contains(res.paymentStatus);
     final appVisible = ref.watch(gearRentalSettingsProvider).valueOrNull?.appVisible ?? false;
@@ -103,7 +106,9 @@ class GearDetailTabContent extends ConsumerWidget {
               ResDetailRow(
                 // Pojmenované velikosti („helma M, bunda L, …“) jako potvrzení výpůjčky.
                 label: [gearLineLabel(l, tr, labels), if (gearLineSizes(l).isNotEmpty) '(${gearLineNamedSizes(l, tr, labels)})'].join(' '),
-                value: tr.trArgs('gearPerDay', {'price': Money.czk(l.perDay)}),
+                value: tiered
+                    ? Money.czk(l.totalOr(res.dayCount))
+                    : tr.trArgs('gearPerDay', {'price': Money.czk(l.perDay)}),
               ),
           ]
         : [for (final e in gearItemSizes(res).entries) ResDetailRow(label: tr.tr(e.key), value: e.value)];
@@ -148,6 +153,11 @@ class GearDetailTabContent extends ConsumerWidget {
             ResDetailRow(
               label: tr.trArgs('gearPerDay', {'price': Money.czk(perDay)}),
               value: '× ${res.dayCount} ${tr.daysWord(res.dayCount)}',
+            ),
+          if (tiered)
+            ResDetailRow(
+              label: '${tr.tr('gearRentLabel')} (${res.dayCount} ${tr.daysWord(res.dayCount)})',
+              value: Money.czk(res.gearLines.fold<double>(0, (v, l) => v + l.totalOr(res.dayCount))),
             ),
           if ((res.discountAmount ?? 0) > 0)
             ResDetailRow(

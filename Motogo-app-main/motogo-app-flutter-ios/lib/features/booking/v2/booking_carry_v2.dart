@@ -80,6 +80,8 @@ BookingDraft carryBookingDraft({
     returnZip: sameBranch ? () => prev.returnZip : null,
     returnLat: sameBranch ? () => prev.returnLat : null,
     returnLng: sameBranch ? () => prev.returnLng : null,
+    // Doplňky zdarma má pobočka; formulář je ořízne na volné v termínu.
+    gearExtras: sameBranch ? prev.gearExtras : null,
     extras: sameSizing ? _noTrailer(prev.extras) : null,
     bootsSize: sameSizing ? () => prev.bootsSize : null,
     passengerHelmetSize: sameSizing ? () => prev.passengerHelmetSize : null,

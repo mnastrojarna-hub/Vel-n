@@ -9,6 +9,7 @@ import { PROTO_B } from './protocolI18nB'
 import { GEAR_LABELS, gearItems } from '../../lib/bookingKind'
 import { effBranch } from '../../lib/bookingBranch'
 import { rentalDays } from '../../lib/rentalDays'
+import { bookingExtras, extraText } from '../../lib/gearPricing'
 
 export const GEAR_HANDOVER_CHECKS = [
   { key: 'gear_condition', label: 'Výbava předána čistá, kompletní a bez poškození' },
@@ -91,6 +92,7 @@ export function gearProtocolEmailVars(booking, rawLang, prices = null) {
     return tl || (lang === 'cs' ? p?.label : null) || fxBase?.['g_' + k] || GEAR_LABELS[k]
   }
   const li = gearItems(booking).map(i => `<li>${esc(label(i.key))} — ${esc(i.size)}</li>`).join('')
+    + bookingExtras(booking).map(e => `<li>${esc(extraText(e, label(e.key) || e.label))}</li>`).join('')
   const site = siteFor(lang)
   return {
     branch_name: esc(br.name || ''),

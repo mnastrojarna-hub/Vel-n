@@ -46,14 +46,17 @@ class GearOrderSummary extends StatelessWidget {
                 ),
               ]),
               const SizedBox(height: 8),
-              for (final l in sum.quote.lines)
+              for (final l in sum.lines)
                 bookingPriceRow(
-                  [l.label, GearSummary.lineSizes(l, state, (x) => gearLc(lang, x))].where((e) => e.isNotEmpty).join('  '),
-                  '${sum.days} × ${gearMoney(l.perDay)}',
+                  [l.label, l.sizes((x) => gearLc(lang, x))].where((e) => e.isNotEmpty).join('  '),
+                  l.perDay == null ? gearMoney(l.total) : '${sum.days} × ${gearMoney(l.perDay!)}',
                 ),
               if (sum.quote.save > 0)
-                GearOldNote('✓ ${tr.trArgs('groSave', {'amount': gearMoney(sum.quote.save * sum.days)})}',
+                GearOldNote('✓ ${tr.trArgs('groSave', {'amount': gearMoney(sum.quote.save)})}',
                     key: const ValueKey('gear-sum-save')),
+              // Komplet platí i bez těchto kusů — přidat je nic nestojí.
+              if (sum.free.isNotEmpty)
+                GearOldNote('✓ ${tr.trArgs('groAddFree', {'item': sum.free.join(', ')})}', key: const ValueKey('gear-sum-free')),
               const Divider(color: MotoGoColors.g200),
               if (sum.voucher > 0) ...[
                 bookingPriceRow(tr.tr('groTotal'), gearMoney(sum.full)),

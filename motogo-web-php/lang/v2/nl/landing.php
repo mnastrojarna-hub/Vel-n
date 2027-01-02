@@ -94,7 +94,7 @@ return ['pages' => ['landing' => [
             'eyebrow' => 'Uitrustingsverhuur',
             'title' => 'Eigen motor? Huur alleen de uitrusting',
             'lead' => 'Helm, jas, broek, handschoenen en laarzen — voor een dag of je hele vakantie, zonder borg.',
-            'from' => '{set} vanaf {price} / dag',
+            'from' => '{set} vanaf {price} voor de eerste dag',
             'cta' => 'Uitrusting huren',
             'moto' => 'Huur je een motor? De rijdersuitrusting zit bij de prijs inbegrepen',
         ],

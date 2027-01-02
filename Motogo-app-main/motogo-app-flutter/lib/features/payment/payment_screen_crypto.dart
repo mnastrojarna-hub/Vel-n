@@ -169,7 +169,7 @@ extension _PaymentCrypto on _PaymentScreenState {
     _goResult(PaymentOutcome(
       title: tr.tr(add != null ? 'gearAddPaidDoneTitle' : 'paid'),
       subtitle: add != null
-          ? tr.trArgs('gearAddPaidDone', {'item': add.label, 'size': add.size})
+          ? gearAddDoneText(tr, add.label, add.size, key: 'gearAddPaidDone')
           : tr.tr(_flow == PayFlow.swap ? 'swap.successTitle' : 'bookingChangesConfirmed'),
       lines: [PaymentOutcomeLine('💳', paidLine)],
       nextStepNote: tr.tr('successEmailSent'),

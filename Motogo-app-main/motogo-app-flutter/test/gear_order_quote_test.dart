@@ -23,21 +23,21 @@ void main() {
     test('biggest set wins, rest per item, save = items − per day', () {
       final q = gearQuote(prices, {'helmet': 'M', 'jacket': 'L', 'pants': 'L', 'gloves': 'M', 'boots': '43'});
       expect(q.lines.map((l) => l.key), ['full']);
-      expect(q.perDay, 590);
+      expect(q.total, 590);
       expect(q.save, 650 - 590);
     });
 
     test('set without boots + boots item when boots are not complete set', () {
       final q = gearQuote(prices, {'helmet': '', 'jacket': '', 'pants': '', 'gloves': ''});
       expect(q.lines.map((l) => l.key), ['noboots']);
-      expect(q.perDay, 490);
+      expect(q.total, 490);
     });
 
     test('a set is used only when cheaper than its items', () {
       // pricey (300) > helmet + gloves (200) → per item
       final q = gearQuote(prices, {'helmet': 'M', 'gloves': 'M'});
       expect(q.lines.map((l) => l.key), ['helmet', 'gloves']);
-      expect(q.perDay, 200);
+      expect(q.total, 200);
       expect(q.save, 0);
     });
 

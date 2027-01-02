@@ -6,6 +6,7 @@
 // doklady nevrací. `moto_id IS NULL` samo o sobě gear NEZNAMENÁ (FK SET NULL) —
 // rozhoduje jen booking_kind.
 
+import { gearDaysOf, gearSubtotal, hasTieredLines, isTieredLine, lineQty } from '../gear-price.ts'
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 type Row = Record<string, unknown>
@@ -63,13 +64,19 @@ export async function selectGearSafe<D = Row[]>(cols: string, run: (cols: string
 /** Výsledek selectu (dynamický výčet sloupců → řádky jako obecné objekty). */
 export type SelectRes<D> = { data: D | null; error: { message: string; code?: string } | null; count?: number | null }
 
+/** Doplněk „2× Nepromoky L“ (kind 'extra' — název z objednávky, ne klíč). */
+function extraCs(l: Row): string {
+  const size = Object.values((l.sizes || {}) as Row).filter(Boolean).join(', ')
+  return `${lineQty(l) > 1 ? `${lineQty(l)}× ` : ''}${l.label || l.key}${size ? ` ${size}` : ''}`
+}
+
 /** „Komplet bez bot (helma M, bunda L, kalhoty L, rukavice M) · boty 43“ — z gear_lines, jinak z velikostí. */
 export function gearItemsCs(b: Row): string {
   const lines = Array.isArray(b.gear_lines) ? (b.gear_lines as Row[]) : []
   const sz = (o: unknown) => Object.entries((o || {}) as Record<string, unknown>)
     .map(([k, v]) => `${GEAR_LABEL_CS[k] || k}${v ? ' ' + v : ''}`).join(', ')
   if (lines.length) {
-    return lines.map((l) => l.kind === 'set' ? `${l.label} (${sz(l.sizes)})` : sz(l.sizes) || String(l.label || l.key)).join(' · ')
+    return lines.map((l) => l.kind === 'extra' ? extraCs(l) : l.kind === 'set' ? `${l.label} (${sz(l.sizes)})` : sz(l.sizes) || String(l.label || l.key)).join(' · ')
   }
   const parts = GEAR_KEYS.filter((k) => b[`${k}_size`]).map((k) => `${GEAR_LABEL_CS[k]} ${b[`${k}_size`]}`)
   return parts.length ? parts.join(', ') : '?'
@@ -85,6 +92,16 @@ export function gearBookingLabel(b: Row): string {
   return `${GEAR_BOOKING_TITLE_CS} (${gearItemsCs(b)})`
 }
 
+/** Cena výbavy rezervace: nový ceník = celkem za výpůjčku (průměr na den by mátl), dřívější = Kč/den. */
+export function gearPriceFacts(b: Row): Row {
+  if (!hasTieredLines(b.gear_lines)) return { gear_per_day: b.gear_per_day ?? null }
+  return {
+    gear_subtotal: gearSubtotal(b, gearDaysOf(b)),
+    gear_prices: (b.gear_lines as Row[]).filter(isTieredLine).map((l) => ({ label: l.label, qty: lineQty(l), total: l.total, price_first_day: l.price_first, price_next_day: l.price_next, price_from_8th_day: l.price_long })),
+    gear_price_note: 'Ceny za celou výpůjčku (první den plná cena, další dny levněji) — průměr na den neříkej. Změna termínu = doplatek / vratka rozdílu, částku vždy z náhledu serveru.',
+  }
+}
+
 const GEAR_NOTE = 'Výpůjčka JEN VÝBAVY (bez motorky) — viz pravidlo VÝPŮJČKA VÝBAVY BEZ MOTORKY: doklady jen doklad totožnosti (ŘP ne), na samoobsluze jen kód šatny (+ kód schránky od brány), žádný kód motorky, kóje ani SOS.'
 
 /**
@@ -95,14 +112,14 @@ const GEAR_NOTE = 'Výpůjčka JEN VÝBAVY (bez motorky) — viz pravidlo VÝPŮ
 export async function gearBookingFacts(sb: SupabaseClient, bookingId: string, opts: { minimal?: boolean } = {}): Promise<Row | null> {
   try {
     const { data, error } = await sb.from('bookings')
-      .select(`${GEAR_BOOKING_COLS}, branch:branches!branch_id(name, city, type)`).eq('id', bookingId).maybeSingle()
+      .select(`${GEAR_BOOKING_COLS}, start_date, end_date, branch:branches!branch_id(name, city, type)`).eq('id', bookingId).maybeSingle()
     if (error || !data || !isGearBooking(data as Row)) return null
     const b = data as Row
     if (opts.minimal) return { booking_kind: 'gear', gear_only: true, title: GEAR_BOOKING_TITLE_CS, gear_note: GEAR_NOTE }
     const br = (b.branch as Row | null) || null
     return {
       booking_kind: 'gear', gear_only: true, title: GEAR_BOOKING_TITLE_CS,
-      gear_items: gearItemsCs(b), gear_per_day: b.gear_per_day ?? null,
+      gear_items: gearItemsCs(b), ...gearPriceFacts(b),
       branch: br ? { name: br.name, city: br.city ?? null, type: br.type ?? null, self_service: br.type === 'samoobslužná' } : null,
       gear_note: GEAR_NOTE,
     }

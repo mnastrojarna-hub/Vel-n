@@ -28,8 +28,8 @@
   // tolik účtuje process-payment, i po zaokrouhlení / úpravě ve Velínu); bez total plná − poukaz
   function full(o) {
     if (o.subtotal != null && G.num(o.subtotal) > 0) return G.num(o.subtotal);
-    var per = G.num(o.per_day), n = days(o);
-    return per > 0 && n > 0 ? per * n : G.num(o.total) + G.num(o.discount_amount || o.voucher_amount);
+    var per = G.num(o.per_day), n = days(o), sub = n > 0 && window.MGGearTier ? window.MGGearTier.lines(o.lines, per, n) : per * n;
+    return sub > 0 ? sub : G.num(o.total) + G.num(o.discount_amount || o.voucher_amount);
   }
   function toPay(o) { return Math.max(0, o.total != null && o.total !== '' ? G.num(o.total) : full(o) - G.num(o.discount_amount || o.voucher_amount)); }
   function lines(o) {
@@ -38,7 +38,8 @@
       var sz = (Array.isArray(l.includes) && l.includes.length ? l.includes : Object.keys(l.sizes || {})).map(function (k) {
         return l.sizes && l.sizes[k] ? (l.kind === 'set' && G.by[k] ? G.lc(G.by[k].label) + ' ' : '') + l.sizes[k] : '';
       }).filter(Boolean).join(', ');
-      return '<li>' + esc(G.by[l.key] ? G.by[l.key].label : (l.label || l.key)) + (sz ? ' <small>' + esc(sz) + '</small>' : '') + '</li>';
+      if (G.num(l.qty) > 1) sz = [sz, G.num(l.qty) + '×'].filter(Boolean).join(' · ');
+      return '<li>' + esc(G.by[l.key] ? G.by[l.key].label : ((C.xl || {})[l.key] || l.label || l.key)) + (sz ? ' <small>' + esc(sz) + '</small>' : '') + '</li>';
     }).join('');
   }
   function summary(o) {

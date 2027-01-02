@@ -94,7 +94,7 @@ return ['pages' => ['landing' => [
             'eyebrow' => 'Wypożyczenie wyposażenia',
             'title' => 'Masz własny motocykl? Wypożycz tylko wyposażenie',
             'lead' => 'Kask, kurtka, spodnie, rękawice i buty — na dzień albo na cały urlop, bez kaucji.',
-            'from' => '{set} od {price} / dzień',
+            'from' => '{set} od {price} za pierwszy dzień',
             'cta' => 'Wypożycz wyposażenie',
             'moto' => 'Wypożyczasz motocykl? Wyposażenie kierowcy jest w cenie',
         ],

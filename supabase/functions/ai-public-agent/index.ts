@@ -38,6 +38,7 @@ import { agentMsg } from '../_shared/agent-knowledge/agent-messages.ts'
 import { getLegalDocument } from '../_shared/agent-knowledge/legal-docs.ts'
 import { getBranchesTool } from '../_shared/agent-knowledge/branch-facts.ts'
 import { GEAR_OFFER_TOOL, getGearRentalOffer } from '../_shared/agent-knowledge/gear-offer.ts'
+import { motoExtrasOffer } from '../_shared/gear-extras.ts'
 import { annotateGearLookup, withGearFacts } from '../_shared/agent-knowledge/gear-booking.ts'
 import { classifyAnthropicError } from '../_shared/anthropic-errors.ts'
 
@@ -789,8 +790,11 @@ async function execPublicTool(name: string, args: Record<string, unknown>, lang:
       const { data: acc } = await sb.from('accessory_types')
         .select('key, label, sizes, price_czk, pricing_unit, is_active')
         .eq('is_active', true).order('sort_order', { ascending: true })
+      // Doplňková výbava k motorce zdarma (2027-01-02) — jen když ji některá pobočka má ve skladu; bez SQL nic.
+      const motoExtras = await motoExtrasOffer(sb, lang)
       return {
         extras: [],
+        ...(motoExtras ? { moto_extras: motoExtras.items, moto_extras_notice: motoExtras.notice } : {}),
         extras_notice: 'Přistavení / vrácení na adrese, přívěsný vozík a další doplňky si zákazník zvolí v rezervačním formuláři (redirect_to_booking) — cenu přistavení spočítá formulář podle adresy. Ceny z hlavy neuváděj.',
         gear_pricing: (acc || []).map((a: Record<string, unknown>) => ({
           type: a.key, label: a.label, sizes: a.sizes,

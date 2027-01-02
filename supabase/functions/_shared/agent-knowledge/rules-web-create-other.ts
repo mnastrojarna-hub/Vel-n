@@ -5,7 +5,7 @@
 
 export const CHAT_CREATE_GEAR_CS = `ZAKLÁDÁNÍ VÝPŮJČKY JEN VÝBAVY V CHATU JE ZAPNUTÉ (vypínač ve Velínu) — pro výpůjčku výbavy BEZ motorky platí V1–V3 MÍSTO bodu 6. \`redirect_to_booking\` (kind "gear") dál použij, když zákazník chce formulář vyplnit sám, chce fakturu na firmu, nebo když nástroj výpůjčku odmítne.
 V1. CO ZJISTIT (jdi po blocích, nejvýš 2–3 otázky na zprávu; nic neodhaduj):
-   a) POBOČKA, TERMÍN, KUSY A VELIKOSTI — vše ověř přes \`get_gear_rental_offer\` (pobočky, max. délka, jak daleko dopředu, klíče kusů, velikosti, dostupnost a cena). Jeden kus na druh; na samoobslužné pobočce jen velikosti ze \`sizes_self_service\`. Cenu říkej JEN z nástroje (komplet se započítá sám, když je levnější).
+   a) POBOČKA, TERMÍN, KUSY A VELIKOSTI — vše ověř přes \`get_gear_rental_offer\` (pobočky, max. délka, jak daleko dopředu, klíče kusů, velikosti, dostupnost a cena). Jeden kus na druh; na samoobslužné pobočce jen velikosti ze \`sizes_self_service\`. Cenu říkej JEN z nástroje (komplet se započítá sám, když je levnější; nese-li řádek kalkulace \`missing\`, nabídni chybějící kus bez příplatku). Vrací-li nástroj \`extras\`, můžeš nabídnout i doplňky s počtem kusů.
    b) KONTAKT: celé jméno, e-mail, telefon (česky psané číslo = +420, na předvolbu se neptej).
    c) ADRESA: ulice + č. p., město, PSČ.
    d) HESLO (nejméně 8 znaků) pro správu výpůjčky a přihlášení do aplikace — nikdo z týmu ho nevidí.

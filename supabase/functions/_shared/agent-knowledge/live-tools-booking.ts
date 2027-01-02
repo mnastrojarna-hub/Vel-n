@@ -148,7 +148,7 @@ async function gearAddOptions(ctx: LiveCtx, args: Row): Promise<unknown> {
   try {
     const { data, error } = await ctx.userSb.rpc('get_gear_add_options', { p_booking_id: acc.id })
     if (error || !data) return { available: false, note: '„Přidat kus“ teď nejde ověřit — neslibuj ho; zákazník uvidí možnosti v úpravě výpůjčky.' }
-    return { ...(data as Row), hint: 'editable=false → řekni důvod (`reason`). Jinak vyjmenuj druhy a velikosti z `items`; `payment_required=true` → kus se přidá až po doplatku (`amount_due`). Přidání provede zákazník sám v úpravě výpůjčky.' }
+    return { ...(data as Row), hint: 'editable=false → řekni důvod (`reason`). Jinak vyjmenuj druhy a velikosti z `items`; `payment_required=true` → kus se přidá až po doplatku (`amount_due`). Cenu říkej jen jako doplatek (`surcharge`, chybí-li, `amount_due`) — `added_per_day` je průměr, neuváděj ho. `is_extra=true` = doplňková výbava za kus (velikost „UNI“ = bez velikosti, nezmiňuj ji). Přidání provede zákazník sám v úpravě výpůjčky.' }
   } catch { return { available: false } }
 }
 

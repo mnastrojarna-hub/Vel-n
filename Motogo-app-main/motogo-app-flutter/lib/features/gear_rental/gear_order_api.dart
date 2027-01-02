@@ -24,6 +24,10 @@ class GearOrderApi {
   Future<Map<String, dynamic>> availability(String branchId, String start, String end) =>
       rpc('get_gear_rental_availability', {'p_branch_id': branchId, 'p_start': start, 'p_end': end});
 
+  /// Doplňky, které má pobočka v termínu volné (`get_gear_extras`).
+  Future<Map<String, dynamic>> extras(String branchId, String start, String end) =>
+      rpc('get_gear_extras', {'p_branch_id': branchId, 'p_start': start, 'p_end': end});
+
   Future<Map<String, dynamic>> quote(
     String branchId,
     String start,
@@ -83,7 +87,7 @@ String gearItemsLabel(Object? list, Map<String, GearPrice> by) {
   return list.whereType<Map>().map((it) {
     final p = by['${it['key']}'];
     final z = '${it['size'] ?? ''}';
-    return '${p?.label ?? '${it['key'] ?? ''}'}${z.isNotEmpty ? ' $z' : ''}';
+    return '${p?.label ?? '${it['key'] ?? ''}'}${z.isNotEmpty && z != 'UNI' ? ' $z' : ''}';
   }).join(', ');
 }
 
@@ -105,6 +109,8 @@ GearMsg? gearErrMsg(Map<String, dynamic> o, Map<String, GearPrice> by, int maxDa
       return const GearMsg('groErrClosed');
     case 'too_long':
       return GearMsg('groErrLong', {'n': o['max_days'] ?? maxDays});
+    case 'too_many_items':
+      return const GearMsg('groErrMany');
     case 'bad_size':
       return GearMsg('groErrSize', {'item': _item(o, by)});
     case 'disabled':
@@ -126,6 +132,7 @@ const Map<String, String> kGearCreateErr = {
   'branch_unavailable': 'groErrBranch',
   'bad_dates': 'groErrDates',
   'no_items': 'groErrItems',
+  'too_many_items': 'groErrMany',
   'consents_required': 'groErrAgree',
   'too_many': 'groErrTooMany',
   'below_minimum': 'groErrMin',

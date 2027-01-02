@@ -2,12 +2,14 @@
 // migrace 20261023a_gear_booking_schema.sql). Gear řádek: moto_id NULL, pobočka v bookings.branch_id,
 // velikosti v helmet/jacket/pants/gloves/boots_size (sloupce spolujezdce se nepoužívají), naceněné
 // řádky v gear_lines [{key,kind,label,includes,sizes,price_per_day,total}], cena/den v gear_per_day.
+// Od 2027-01-02 stupňovaný ceník a doplňky (gear_extras) — výpočty a zobrazení v lib/gearPricing.js.
 // POZOR: `moto_id IS NULL` samo o sobě gear NEZNAMENÁ (FK ON DELETE SET NULL) — vždy isGearBooking().
 // Doklady u výbavy: JEN doklad totožnosti (OP líc+rub nebo pas) + věk 18+, žádný ŘP.
 import { identityMissing } from './docVerification'
 import { rentalDays } from './rentalDays'
 import { effBranch } from './bookingBranch'
 import { staffErr } from './staffError'
+import { bookingExtras, extraText, EXTRA_LABELS, isTierLine, gearLineTotal } from './gearPricing'
 
 export const GEAR_KIND = 'gear'
 export const GEAR_KEYS = ['helmet', 'jacket', 'pants', 'gloves', 'boots']
@@ -23,9 +25,12 @@ export function gearItems(b) {
   return GEAR_KEYS.filter(k => b?.[`${k}_size`]).map(k => ({ key: k, label: GEAR_LABELS[k], size: String(b[`${k}_size`]) }))
 }
 
-/** „Helma M, Bunda L…“ */
+/** Název kusu oblečení i doplňku podle klíče. */
+export const gearLabel = (key) => GEAR_LABELS[key] || EXTRA_LABELS[key] || key
+
+/** „Helma M, Bunda L, Nepromoky × 2…“ (oblečení i doplňky) */
 export function gearSizeSummary(b) {
-  return gearItems(b).map(i => `${i.label} ${i.size}`).join(', ')
+  return [...gearItems(b).map(i => `${i.label} ${i.size}`), ...bookingExtras(b).map(e => extraText(e))].join(', ')
 }
 
 /** Popisek předmětu rezervace do seznamů / CSV: model + SPZ, u výbavy „Jen výbava · Helma M…“. */
@@ -78,12 +83,13 @@ export function gearLineSizes(line) {
   const sizes = line?.sizes && typeof line.sizes === 'object' ? line.sizes : {}
   const keys = Object.keys(sizes).filter(k => sizes[k])
   if (line?.kind !== 'set' && keys.length === 1) return String(sizes[keys[0]])
-  return keys.map(k => `${GEAR_LABELS[k] || k} ${sizes[k]}`).join(', ')
+  return keys.map(k => `${gearLabel(k)} ${sizes[k]}`).join(', ')
 }
 
 /**
  * Řádky dokladu (ZF/DP/KF) výpůjčky výbavy — zrcadlo edge generate-invoice a SQL KF:
  * „Půjčení výbavy: <label> (<velikosti>)“, množství = dny, jednotková cena = Kč/den.
+ * Stupňovaná cena (price_first) = jeden řádek za celou výpůjčku, množství = počet kusů (doplňky).
  * Bez řádků (nemělo by nastat — CHECK bookings_gear_shape) jeden souhrnný řádek z gear_per_day.
  */
 export function gearInvoiceItems(b) {
@@ -96,7 +102,12 @@ export function gearInvoiceItems(b) {
   }
   return lines.map(l => {
     const sz = gearLineSizes(l)
-    return { description: `Půjčení výbavy: ${l.label || l.key}${sz ? ` (${sz})` : ''}`, qty: days, unit_price: Number(l.price_per_day) || 0 }
+    const description = `Půjčení výbavy: ${l.label || l.key}${sz ? ` (${sz})` : ''}`
+    if (isTierLine(l)) {
+      const qty = Math.max(1, Number(l.qty) || 1)
+      return { description, qty, unit_price: gearLineTotal(l, days) / qty }
+    }
+    return { description, qty: days, unit_price: Number(l.price_per_day) || 0 }
   })
 }
 
@@ -183,6 +194,7 @@ const GEAR_ERRORS = {
   not_found: 'Rezervace nenalezena.',
   forbidden: 'Nedostatečná oprávnění.',
   not_gear: 'Rezervace není výpůjčka výbavy.',
+  not_editable: 'V tomto stavu rezervace už výbavu změnit nejde.',
   bad_customer: 'Neplatný zákazník.',
   bad_status: 'Dokončenou ani zrušenou výpůjčku nelze upravit.',
   bad_voucher: 'Neplatný dárkový poukaz.',
@@ -203,12 +215,15 @@ const GEAR_WARNINGS = {
 /** Kódy chyb quote_gear_booking, které admin může přebít (admin RPC je vrací jen jako varování). */
 export const GEAR_ADMIN_SOFT_ERRORS = ['out_of_stock', 'disabled', 'bad_dates', 'too_long', 'below_minimum', 'bad_voucher', 'branch_unavailable']
 
+/** „Helma M: volno 0, Tankvak malý: volno 1“ */
+const shortText = items => items.map(i => `${gearLabel(i.key)}${i.size && i.size !== 'UNI' ? ` ${i.size}` : ''}: volno ${i.free ?? 0}`).join(', ')
+
 /** Text varování admin RPC (kód nebo {error,…}); `short` = stock_short [{key,size,free}] pro detail skladu. */
 export function gearWarningText(w, short = null) {
   if (w && typeof w === 'object') return gearErrorText(w)
   let txt = GEAR_WARNINGS[w] || String(w)
   if (w === 'out_of_stock' && Array.isArray(short) && short.length) {
-    txt += ' ' + short.map(i => `${GEAR_LABELS[i.key] || i.key} ${i.size}: volno ${i.free ?? 0}`).join(', ')
+    txt += ' ' + shortText(short)
   }
   return txt
 }
@@ -219,9 +234,11 @@ export function gearErrorText(res) {
   let txt = GEAR_ERRORS[code] || (code ? staffErr(code) : 'Neznámá chyba')
   if (code === 'failed' && res?.message) txt += `: ${res.message}`
   if (code === 'out_of_stock' && Array.isArray(res?.items) && res.items.length) {
-    txt += ' ' + res.items.map(i => `${GEAR_LABELS[i.key] || i.key} ${i.size}: volno ${i.free ?? 0}`).join(', ')
+    txt += ' ' + shortText(res.items)
   } else if (res?.key && (code === 'bad_size' || code === 'bad_item')) {
-    txt += ` (${GEAR_LABELS[res.key] || res.key}${res.size ? ' ' + res.size : ''})`
+    txt += ` (${gearLabel(res.key)}${res.size ? ' ' + res.size : ''})`
+  } else if (res?.key && code === 'too_many_items') {
+    txt += ` (${gearLabel(res.key)}${res.max != null ? `: nejvýš ${res.max} ks` : ''})`
   }
   return txt
 }

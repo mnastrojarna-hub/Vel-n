@@ -57,37 +57,27 @@ class GearSummaryV2 extends StatelessWidget {
                           style: MgType.small.copyWith(fontWeight: FontWeight.w800, color: MgColors.ink))),
                 ]),
                 const SizedBox(height: 4),
-                for (final l in sum.quote.lines)
+                for (final l in sum.lines)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Expanded(
                         child: Text.rich(TextSpan(children: [
                           TextSpan(text: l.label, style: MgType.small.copyWith(fontWeight: FontWeight.w800, color: MgColors.ink)),
-                          if (GearSummary.lineSizes(l, state, (x) => gearLc(lang, x)).isNotEmpty)
+                          if (l.sizes((x) => gearLc(lang, x)) case final sz when sz.isNotEmpty)
                             TextSpan(
-                                text: '  ${GearSummary.lineSizes(l, state, (x) => gearLc(lang, x))}',
+                                text: '  $sz',
                                 style: MgType.small.copyWith(color: MgColors.lead)),
                         ])),
                       ),
                       const SizedBox(width: 8),
-                      Text(bkNbAmounts('${sum.days} × ${gearMoney(l.perDay)}'),
+                      Text(bkNbAmounts(l.perDay == null ? gearMoney(l.total) : '${sum.days} × ${gearMoney(l.perDay!)}'),
                           style: MgType.tab(rowStyle.copyWith(fontWeight: FontWeight.w700))),
                     ]),
                   ),
-                if (sum.quote.save > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      MgIcon(MgIcons.check, size: 16, color: MgColors.link),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(tr.trArgs('groSave', {'amount': gearMoney(sum.quote.save * sum.days)}),
-                            key: const ValueKey('gear-sum-save'),
-                            style: MgType.small.copyWith(fontWeight: FontWeight.w700, color: MgColors.link)),
-                      ),
-                    ]),
-                  ),
+                if (sum.quote.save > 0) _tick(tr.trArgs('groSave', {'amount': gearMoney(sum.quote.save)}), 'gear-sum-save'),
+                // Komplet platí i bez těchto kusů — přidat je nic nestojí.
+                if (sum.free.isNotEmpty) _tick(tr.trArgs('groAddFree', {'item': sum.free.join(', ')}), 'gear-sum-free'),
                 const Divider(height: 18, color: MgColors.line),
                 if (sum.voucher > 0) ...[
                   money(tr.tr('groTotal'), gearMoney(sum.full)),
@@ -121,6 +111,18 @@ class GearSummaryV2 extends StatelessWidget {
     ]);
   }
 }
+
+Widget _tick(String text, String key) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        MgIcon(MgIcons.check, size: 16, color: MgColors.link),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(text,
+              key: ValueKey(key), style: MgType.small.copyWith(fontWeight: FontWeight.w700, color: MgColors.link)),
+        ),
+      ]),
+    );
 
 /// Dok: k úhradě + „Pokračovat k platbě“ (při odesílání „Připravuji
 /// platbu…“); chyba odeslání v řádku nad tlačítkem.

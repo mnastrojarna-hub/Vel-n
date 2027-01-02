@@ -195,3 +195,31 @@
 .gr-otp::placeholder{letter-spacing:normal;text-transform:none;font-family:inherit;font-size:.95rem;font-weight:400}
 .gr-ok-sum p{flex-wrap:wrap}
 .gr-ok-sum p b{white-space:nowrap}
+
+/* ===== 2027-01-02: stupňovaný ceník a doplňky ===== */
+.gr-set-n{display:block;font-size:.84rem;color:#d6e8dd}
+.gr-it-p{text-align:right}
+.gr-it-p .gr-pn{display:block;font-size:.74rem}
+.gr-qs-p small{font-weight:600}
+.gr-qs-p .gr-pn{display:block;font-size:.78rem;color:#d6e8dd}
+.gr-tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.gr-tab{width:100%;border-collapse:collapse;font-size:.82rem}
+.gr-tab th,.gr-tab td{padding:.38rem .25rem;border-bottom:1px dashed #e1efe6;text-align:right;white-space:nowrap}
+.gr-tab th[scope=row],.gr-tab thead th:first-child{text-align:left;white-space:normal;font-weight:600;overflow-wrap:anywhere}
+.gr-tab thead th{font-size:.72rem;color:#5b7366;font-weight:700}
+.gr-tab td{font-weight:700}
+.gr-pnote{font-size:.8rem;line-height:1.45;color:#4b6355;margin:.6rem 0 0}
+.gr-sx{margin-top:1rem;padding-top:.9rem;border-top:1px solid #e1efe6}
+.gr-sx h3{font-size:.98rem;margin:0 0 .5rem}
+.gr-x-h{display:flex;justify-content:space-between;gap:.6rem;align-items:flex-start}
+.gr-x-h .gr-it-n small{display:block;font-weight:500;font-size:.78rem;color:#5b7366}
+.gr-x-q{display:flex;align-items:center;justify-content:flex-end;gap:.5rem;margin-top:.4rem}
+.gr-x-q b{min-width:1.4rem;text-align:center}
+.gr-x-q button{width:44px;height:40px;border-radius:10px;border:1.5px solid #cfe5d7;background:#fff;font:inherit;font-size:1.15rem;font-weight:800;cursor:pointer}
+.gr-x-q button[disabled]{opacity:.4;cursor:not-allowed}
+.gr-x-s{margin-right:auto;font-weight:700}
+.gr-free .gr-linkbtn{color:#a7f3a5;text-decoration:underline;text-align:left}
+.gr-items{grid-template-columns:minmax(0,1fr)}
+.gr-x-h{flex-wrap:wrap}
+.gr-x-h .gr-it-n{min-width:0;flex:1 1 7rem;overflow-wrap:anywhere}
+.gr-x-h .gr-it-p{margin-left:auto}

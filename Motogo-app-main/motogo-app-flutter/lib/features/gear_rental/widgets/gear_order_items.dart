@@ -7,9 +7,10 @@ import '../gear_contract.dart';
 import '../gear_order_state.dart';
 import '../gear_order_ui.dart';
 import '../gear_quote.dart';
+import 'gear_extras_old.dart';
 import 'gear_order_branch.dart' show GearOldNote;
 
-/// Krok 3 (starý vzhled): komplety, kusy se zaškrtnutím a cenou za den,
+/// Krok 3 (starý vzhled): komplety, kusy se zaškrtnutím a cenou,
 /// velikosti vybraného kusu (obsazené přeškrtnuté a vypnuté).
 class GearOrderItems extends StatelessWidget {
   final GearOrderState state;
@@ -27,16 +28,34 @@ class GearOrderItems extends StatelessWidget {
       tr.tr('groStepGear'),
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         GearOldNote(tr.tr('groGearHint')),
+        if (prices.any((p) => p.tiered)) GearOldNote(tr.tr('groTierNote')),
         const SizedBox(height: 6),
         for (final s in gearSetsOf(prices)) _set(tr, s, gearSetOn(s, prices, state.sel)),
         for (final m in state.drops) GearOldNote(m.text(tr), key: const ValueKey('gear-size-dropped'), warn: true),
         for (final p in gearItemsOf(prices)) _item(tr, p),
         if (state.isSelf) GearOldNote(tr.tr('groSsCapNote')),
+        // Doplňky: jen co má pobočka v termínu volné (prázdné = nic).
+        if (state.extras.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(tr.tr('groExtrasTitle'),
+              key: const ValueKey('gear-extras-title'),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: MotoGoColors.black)),
+          GearOldNote(tr.tr('groExtrasHint')),
+          GearExtrasOld(
+            offer: state.extras,
+            sel: state.xsel,
+            onStep: ctrl.stepExtra,
+            priceOf: (e) => gearTierLabel(tr, e.first, e.next),
+          ),
+        ],
       ]),
     );
   }
 
-  Widget _set(AppTranslations tr, GearPrice s, bool on) => Padding(
+  Widget _set(AppTranslations tr, GearPrice s, bool on) {
+    final price = Text(gearPriceLabel(tr, s),
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: MotoGoColors.greenDarker));
+    return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: GestureDetector(
           key: ValueKey('gear-set-${s.key}'),
@@ -54,19 +73,22 @@ class GearOrderItems extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(s.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: MotoGoColors.black)),
                   if (s.desc.isNotEmpty) Text(s.desc, style: const TextStyle(fontSize: 11, color: MotoGoColors.g600)),
+                  if (s.tiered) price,
                 ]),
               ),
-              Text('${gearMoney(s.perDay)} ${tr.tr('groPerDay')}',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: MotoGoColors.greenDarker)),
+              if (!s.tiered) price,
             ]),
           ),
         ),
       );
+  }
 
   Widget _item(AppTranslations tr, GearPrice p) {
     final on = state.sel.containsKey(p.key);
     final sz = state.sel[p.key] ?? '';
     final list = gearSizesFor(p, state.isSelf);
+    final price = Text(gearPriceLabel(tr, p),
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MotoGoColors.g600));
     return Padding(
       key: ValueKey('gear-item-${p.key}'),
       padding: const EdgeInsets.only(bottom: 8),
@@ -89,9 +111,12 @@ class GearOrderItems extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                  child: Text(p.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MotoGoColors.black))),
-              Text('${gearMoney(p.perDay)} ${tr.tr('groPerDay')}',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: MotoGoColors.g600)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(p.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: MotoGoColors.black)),
+                  if (p.tiered) price,
+                ]),
+              ),
+              if (!p.tiered) price,
             ]),
           ),
         ),

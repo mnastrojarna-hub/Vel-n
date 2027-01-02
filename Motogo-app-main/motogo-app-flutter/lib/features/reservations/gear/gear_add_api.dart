@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/supabase_client.dart';
 
-/// „Přidat kus“ k výpůjčce JEN výbavy: další DRUH výbavy, který ve výpůjčce
-/// ještě není (jeden kus od druhu). Nabídku i cenu určuje VÝHRADNĚ server:
+/// „Přidat kus“ k výpůjčce JEN výbavy: další DRUH výbavy nebo doplněk, který
+/// ve výpůjčce ještě není (jeden kus od druhu). Nabídku i cenu určuje VÝHRADNĚ server:
 /// `get_gear_add_options` (co jde přidat, velikosti, ceny) a
 /// `customer_add_gear_item` (náhled `p_dry_run` / zápis). Chybí-li funkce
 /// (SQL ještě není nasazené — PGRST202 / 404), nabídka se neukáže a obrazovka
@@ -30,12 +30,20 @@ class GearAddItem {
   final double addedPerDay;
   final double surcharge;
   final List<GearAddSize> sizes;
+  /// Stupňovaný ceník: [addedPerDay] je jen průměr — ukazuje se [surcharge].
+  final bool tiered;
+  /// Doplněk (nepromoky, tankvak…) s překlady `{en: {label: …}}`.
+  final bool isExtra;
+  final Map<String, dynamic>? translations;
   const GearAddItem({
     required this.key,
     required this.label,
     this.addedPerDay = 0,
     this.surcharge = 0,
     this.sizes = const [GearAddSize('UNI')],
+    this.tiered = false,
+    this.isExtra = false,
+    this.translations,
   });
 
   bool get anyAvailable => sizes.any((s) => s.available);
@@ -59,6 +67,9 @@ class GearAddItem {
       addedPerDay: _num(raw['added_per_day']),
       surcharge: _num(raw['surcharge']),
       sizes: sizes.isEmpty ? const [GearAddSize('UNI')] : sizes,
+      tiered: raw['price_first'] != null,
+      isExtra: raw['is_extra'] == true,
+      translations: raw['translations'] is Map ? Map<String, dynamic>.from(raw['translations'] as Map) : null,
     );
   }
 }

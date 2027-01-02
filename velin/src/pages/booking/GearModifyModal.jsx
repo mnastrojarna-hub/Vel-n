@@ -9,7 +9,11 @@ import { supabase } from '../../lib/supabase'
 import Modal from '../../components/ui/Modal'
 import Button from '../../components/ui/Button'
 import GearItemsPicker, { useGearPrices, useGearAvailability } from './GearItemsPicker'
-import { gearItemsPayload, gearSelectionFromBooking, gearErrorText, gearWarningText, gearLineSizes } from '../../lib/bookingKind'
+import GearExtrasPicker, { useGearExtraOptions } from './GearExtrasPicker'
+import { GearPriceLines } from './GearBookingParts'
+import { gearItemsPayload, gearSelectionFromBooking, gearErrorText, gearWarningText } from '../../lib/bookingKind'
+import { bookingExtras, extrasPayload } from '../../lib/gearPricing'
+import { rentalDays } from '../../lib/rentalDays'
 import { planGearCharge, applyGearModify, freeWithOwnItems } from './gearModifyApply'
 import { pragueDay } from './protocolGearOnly'
 import { tell } from '../../lib/ask'
@@ -27,6 +31,7 @@ export default function GearModifyModal({ booking, onClose, onSaved }) {
   const [end, setEnd] = useState(ld(booking.end_date))
   const [branchId, setBranchId] = useState(booking.branch_id || '')
   const [selection, setSelection] = useState(() => gearSelectionFromBooking(booking))
+  const [extras, setExtras] = useState(() => bookingExtras(booking))   // doplňky [{key,size,qty}]
   const [pickupTime, setPickupTime] = useState(hm(booking.pickup_time))
   const [returnTime, setReturnTime] = useState(hm(booking.return_time))
   const [charge, setCharge] = useState(true)
@@ -46,7 +51,10 @@ export default function GearModifyModal({ booking, onClose, onSaved }) {
   const rawFree = useGearAvailability(branchId, start, end)
   // vlastní kusy upravované výpůjčky nejsou „obsazené“ (dostupnost je nevyjímá, server dry-run ano)
   const free = useMemo(() => freeWithOwnItems(rawFree, booking, { branchId, start, end }), [rawFree, booking, branchId, start, end])
-  const items = gearItemsPayload(selection)
+  const extraOptions = useGearExtraOptions({ branchId, start, end, excludeId: booking.id })
+  const days = end >= start ? rentalDays(start, end) : 0
+  // p_items = vždy celý nový stav; bez stávajících doplňků by je server z výpůjčky odebral
+  const items = [...gearItemsPayload(selection), ...extrasPayload(extras)]
   const params = dry => ({ p_booking_id: booking.id, p_start: start, p_end: end, p_items: items, p_branch_id: branchId || null,
     p_pickup_time: pickupTime || null, p_return_time: returnTime || null, p_dry_run: dry })
   const key = JSON.stringify(params(true))
@@ -131,8 +139,14 @@ export default function GearModifyModal({ booking, onClose, onSaved }) {
         </div>
         <div>
           <label className={lbl} style={{ color: '#1a2e22' }}>Výbava</label>
-          <GearItemsPicker prices={prices} selection={selection} onChange={setSelection} selfService={branch?.type === 'samoobslužná'} free={free} />
+          <GearItemsPicker prices={prices} selection={selection} onChange={setSelection} selfService={branch?.type === 'samoobslužná'} free={free} days={days} />
         </div>
+        {(extraOptions?.length > 0 || extras.length > 0) && (
+          <div>
+            <label className={lbl} style={{ color: '#1a2e22' }}>Doplňková výbava</label>
+            <GearExtrasPicker options={extraOptions} value={extras} onChange={setExtras} days={days} />
+          </div>
+        )}
 
         <div className="p-3 rounded-lg text-sm" style={{ background: '#f8faf9', border: '1px solid #e5e7eb', color: '#1a2e22' }}>
           {loadingPrev ? 'Počítám změnu ceny…' : preview?.error ? <span style={{ color: '#dc2626', fontWeight: 700 }}>{gearErrorText(preview)}</span> : preview ? (
@@ -142,9 +156,7 @@ export default function GearModifyModal({ booking, onClose, onSaved }) {
                 <span>Nově <b>{czk(preview.new_total)}</b></span>
                 <span style={{ color: diff > 0 ? '#2563eb' : diff < 0 ? '#dc2626' : '#1a2e22', fontWeight: 800 }}>{diff > 0 ? `doplatek +${czk(diff)}` : diff < 0 ? `rozdíl −${czk(-diff)}` : 'beze změny ceny'}</span>
               </div>
-              {Array.isArray(preview.lines) && preview.lines.length > 0 && (
-                <div className="mt-2 text-xs" style={{ color: '#4a5a52' }}>{preview.lines.map(l => `${l.label || l.key}${gearLineSizes(l) ? ` (${gearLineSizes(l)})` : ''} ${czk(l.price_per_day)}/den`).join(' · ')}</div>
-              )}
+              <GearPriceLines lines={preview.lines} days={preview.days || days} />
               {Array.isArray(preview.warnings) && preview.warnings.length > 0 && (
                 <div className="mt-2 text-xs font-bold" style={{ color: '#b45309' }}>⚠ {preview.warnings.map(w => gearWarningText(w, preview.stock_short)).join(' · ')}</div>
               )}

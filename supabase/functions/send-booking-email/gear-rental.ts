@@ -6,10 +6,11 @@
 // slugem (web_)gear_rental_confirmed ve Velínu by měla přednost. Přílohy (DP)
 // a logovaný slug zůstávají dle shop_order_confirmed.
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { isTieredLine, lineQty, lineTotal } from '../_shared/gear-price.ts'
 import { helloPhrase, signOff, type Lang } from './i18n.ts'
 
 type Vars = Record<string, string>
-type Line = { key: string; kind: string; label: string; sizes?: Record<string, string | null>; price_per_day?: number }
+type Line = { key: string; kind: string; label: string; sizes?: Record<string, string | null>; price_per_day?: number; price_first?: number; total?: number; qty?: number }
 
 const LOCALE: Record<Lang, string> = { cs: 'cs-CZ', en: 'en-GB', de: 'de-DE', nl: 'nl-NL', es: 'es-ES', fr: 'fr-FR', pl: 'pl-PL', uk: 'uk-UA' }
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
@@ -89,13 +90,14 @@ const TX: Record<Lang, T> = {
     attached: 'У вкладенні — <strong>підтвердження оплати</strong>.', note: 'Ваша примітка:', bye: 'З повагою,' },
 }
 
-function linesHtml(lines: Line[], labels: Record<string, Record<string, string>>, lang: Lang, t: T): string {
+function linesHtml(lines: Line[], labels: Record<string, Record<string, string>>, lang: Lang, t: T, days: number): string {
   const lb = (k: string, fb: string) => labels[k]?.[lang] || labels[k]?.cs || fb
   return '<ul style="margin:6px 0 0;padding-left:18px">' + lines.map(l => {
     const sizes = Object.entries(l.sizes || {}).filter(([, v]) => v)
       .map(([k, v]) => l.kind === 'set' ? `${lb(k, k).toLowerCase()} ${v}` : String(v)).join(', ')
-    return `<li style="margin:2px 0"><strong>${esc(lb(l.key, l.label))}</strong>${sizes ? ` — ${esc(sizes)}` : ''}` +
-      (l.price_per_day != null ? ` <span style="color:#6b7280">(${kc(Number(l.price_per_day))}${t.perDay})</span>` : '') + '</li>'
+    return `<li style="margin:2px 0"><strong>${lineQty(l) > 1 ? `${lineQty(l)}× ` : ''}${esc(lb(l.key, l.label))}</strong>${sizes ? ` — ${esc(sizes)}` : ''}` +
+      // nový stupňovaný ceník = cena za celou výpůjčku, dřívější řádek za den
+      (isTieredLine(l) ? ` <span style="color:#6b7280">(${kc(lineTotal(l, days))})</span>` : l.price_per_day != null ? ` <span style="color:#6b7280">(${kc(Number(l.price_per_day))}${t.perDay})</span>` : '') + '</li>'
   }).join('') + '</ul>'
 }
 
@@ -141,7 +143,7 @@ ${v.gear_pickup_time && !v.gear_self ? row(t.time, esc(v.gear_pickup_time)) : ''
 ${row(t.total, esc(v.total_price))}
 </table>
 <p style="margin:0"><strong>${t.gear}</strong></p>
-${linesHtml(lines, labels, lang, t)}
+${linesHtml(lines, labels, lang, t, days)}
 ${v.gear_note ? `<p style="margin-top:12px;color:#374151"><em>${t.note}</em> ${esc(v.gear_note)}</p>` : ''}
 <p style="margin-top:16px">${v.gear_self ? t.self : t.staffed}</p>
 <p>${t.ret}</p>

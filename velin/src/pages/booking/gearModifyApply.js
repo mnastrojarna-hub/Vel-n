@@ -13,14 +13,14 @@
 import { supabase } from '../../lib/supabase'
 import { debugAction } from '../../lib/debugLog'
 import { GEAR_KEYS, gearErrorText } from '../../lib/bookingKind'
+import { extrasFromLines, extrasMap } from '../../lib/gearPricing'
 import { pragueDay } from './protocolGearOnly'
 
 const SUR_COLS = 'mod_surcharge_due, mod_surcharge_requested_at, mod_surcharge_paid_at, mod_email_payload'
-const SIZE_COLS = GEAR_KEYS.map(k => `${k}_size`).join(', ')
 const hm = t => (t ? String(t).slice(0, 5) : '')
 const asMap = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
 const sizesOf = b => Object.fromEntries(GEAR_KEYS.filter(k => b?.[`${k}_size`]).map(k => [k, String(b[`${k}_size`])]))
-const sameMap = (a, b) => GEAR_KEYS.every(k => (a[k] ?? null) === (b[k] ?? null))
+const sameMap = (a, b) => Object.keys({ ...a, ...b }).every(k => (a[k] ?? null) === (b[k] ?? null))
 
 /** Co s rozdílem ceny: plain (bez peněz) | free (Zdarma) | surcharge (doplatek due) | refund (vratka refund). */
 export function planGearCharge({ charge, origPaid, pending = 0, diff = 0 }) {
@@ -86,20 +86,23 @@ export async function applyGearModify({ booking, rpcParams, dry, plan, form }) {
 /** „Zdarma“: zápis úpravy bez změny ceny (jedním UPDATE, tvar záznamu historie = RPC gear_admin_update). */
 async function applyGearFree({ booking, dry, form }) {
   const { data: cur, error } = await supabase.from('bookings')
-    .select(`id, status, user_id, booking_source, branch_id, start_date, end_date, original_start_date, original_end_date, total_price, pickup_time, return_time, modification_history, ${SIZE_COLS}, profiles(full_name, email)`)
+    .select('*, profiles(full_name, email)')   // * = sloupec gear_extras před nasazením SQL nemusí existovat
     .eq('id', booking.id).single()
   if (error || !cur) throw error || new Error('Rezervace nenalezena')
   const fromStart = pragueDay(cur.start_date), fromEnd = pragueDay(cur.end_date)
   const datesChanged = form.start !== fromStart || form.end !== fromEnd
   const timesChanged = (!!form.pickupTime && form.pickupTime !== hm(cur.pickup_time)) || (!!form.returnTime && form.returnTime !== hm(cur.return_time))
-  const from = sizesOf(cur), to = asMap(dry?.sizes)
+  const toSizes = asMap(dry?.sizes)
+  const hasExtras = 'gear_extras' in cur, newExtras = extrasFromLines(dry?.lines)
+  const from = { ...sizesOf(cur), ...extrasMap(cur.gear_extras) }, to = { ...toSizes, ...extrasMap(newExtras) }
   let uid = null
   try { uid = (await supabase.auth.getUser())?.data?.user?.id ?? null } catch { /* jen stopa v historii */ }
   const toBranch = form.branchId || cur.branch_id
   const hist = Array.isArray(cur.modification_history) ? cur.modification_history : []
   const patch = {
     branch_id: toBranch,
-    ...Object.fromEntries(GEAR_KEYS.map(k => [`${k}_size`, to[k] ?? null])),
+    ...Object.fromEntries(GEAR_KEYS.map(k => [`${k}_size`, toSizes[k] ?? null])),
+    ...(hasExtras ? { gear_extras: newExtras.length ? newExtras : null } : {}),
     gear_lines: dry.lines, gear_per_day: dry.per_day,
     modification_history: [...hist, {
       at: new Date().toISOString(), source: 'velin', type: 'gear_admin_update', by: uid,

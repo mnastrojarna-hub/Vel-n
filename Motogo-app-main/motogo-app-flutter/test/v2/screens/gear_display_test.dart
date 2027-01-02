@@ -141,6 +141,46 @@ void main() {
     await t.pump(const Duration(seconds: 2));
   });
 
+  for (final v2 in [true, false]) {
+    testWidgets('detail ${v2 ? 'v2' : 'starý vzhled'}: stupňovaný ceník = ceny řádků za celou výpůjčku, doplňky; motorka má doplňky zdarma',
+        (t) async {
+      final r = Reservation.fromGearRpc({
+        'id': 'gear0000-1111-2222-3333-444455556677', 'status': 'reserved', 'payment_status': 'paid',
+        'start_date': _d(5), 'end_date': _d(7), 'branch': {'name': 'MotoGo24 Mezná', 'type': 'obslužná'},
+        'lines': [
+          {'key': 'helmet', 'kind': 'item', 'label': 'Helma', 'includes': ['helmet'], 'sizes': {'helmet': 'M'},
+            'price_per_day': 150, 'price_first': 250, 'price_next': 100, 'price_long': 50, 'total': 450},
+          {'key': 'raincoat', 'kind': 'extra', 'label': 'Nepromoky', 'size': 'UNI', 'qty': 2,
+            'price_per_day': 133.33, 'price_first': 100, 'price_next': 50, 'price_long': 25, 'total': 400},
+        ],
+        'per_day': 283.33, 'total': 850, 'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      await pumpV2(t, detail(r), size: const Size(412, 4000), v2: v2, overrides: gearOverrides([r]));
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.text('Helma (M)'), findsOneWidget);
+      expect(find.textContaining('Nepromoky (2×)'), findsOneWidget);
+      for (final p in ['450', '400', '850']) {
+        expect(find.textContaining(RegExp('^$p\\sKč')), p == '850' ? findsNWidgets(2) : findsOneWidget);
+      }
+      expect(find.textContaining('/ den'), findsNothing);
+      await t.pump(const Duration(seconds: 2));
+
+      final m = Reservation.fromJson({
+        'id': 'moto0000-1111-2222-3333-444455556677', 'status': 'reserved', 'payment_status': 'paid',
+        'start_date': _d(5), 'end_date': _d(7), 'total_price': 5000, 'created_at': DateTime.now().toIso8601String(),
+        'gear_extras': [{'key': 'raincoat', 'size': 'UNI', 'qty': 2}, {'key': 'tankbag_small', 'size': 'UNI', 'qty': 1}],
+      });
+      await t.pumpWidget(const SizedBox());
+      await pumpV2(t, detail(m), size: const Size(412, 4000), v2: v2, overrides: gearOverrides([m]));
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.text('Doplněk: Nepromoky'), findsOneWidget);
+      expect(find.text('2×'), findsOneWidget);
+      expect(find.text('Doplněk: Tankvak malý'), findsOneWidget);
+      await t.pump(const Duration(seconds: 2));
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets('kódy a postup výbavy: tykání, pojmenované velikosti; obslužná = „Kód výpůjčky“ pro obsluhu', (t) async {
     final r = gearRes(status: 'reserved', from: 0, to: 1);
     await pumpV2(t, detail(r, codes: [code('accessories', '4321')]),

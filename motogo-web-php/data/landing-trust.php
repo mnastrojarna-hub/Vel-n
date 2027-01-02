@@ -88,7 +88,7 @@ function lpTrustDefaults() {
             'eyebrow' => 'Půjčení výbavy',
             'title' => 'Máš vlastní motorku? Půjč si jen výbavu',
             'lead' => 'Helma, bunda, kalhoty, rukavice i boty — na den nebo na celou dovolenou, bez kauce.',
-            'from' => '{set} od {price} / den',
+            'from' => '{set} od {price} / první den',
             'cta' => 'Půjčit výbavu',
             'moto' => 'Půjčuješ motorku? Výbava pro řidiče je u ní v ceně',
         ],

@@ -65,7 +65,7 @@
     var res = await Promise.all([ER._gearPricesLoad(), loadAvail(b)]);
     if (!still(b, 'gsizes')) return;
     var avail = res[1], ss = ER._gearIsSS(b);
-    var items = ER._gearItems(b).filter(function(i) { return i.size; });
+    var items = ER._gearItems(b).filter(function(i) { return i.size && !i.extra; });
     var orig = {}, sel = {};
     items.forEach(function(i) { orig[i.key] = sel[i.key] = i.size; });
     function chips(it) {
@@ -129,12 +129,15 @@
   // ---- Odebrat kus ----
   // Jen náhled pro CMS (bez serveru): zbylé kusy přeceněné aktuálním ceníkem.
   function localPreview(b, key) {
-    var keys = ER._gearItems(b).map(function(i) { return i.key; }).filter(function(k) { return k !== key; });
-    var q = ER._gearQuote(keys);
-    if (!q) return null;
-    var perDay = Number(b.gear_per_day || 0), diff = Math.max(0, perDay - q.per_day) * days(b);
-    var pct = ER._refundPercentFor(b);
-    return { perDay: Math.min(perDay, q.per_day), noSaving: q.per_day >= perDay, pct: pct, refund: ER._refundNet(b, Math.round(diff * pct / 100)) };
+    var n = days(b), T = window.MGGearTier, rows = (ER._gearPriceRows || []).map(function(r) {
+      return { key: r.key, kind: r.kind, includes: r.includes || [], p: Number(r.price_per_day || 0), n: r.price_next_day, l: r.price_long_day };
+    });
+    if (!rows.length) return null;
+    var keep = ER._gearItems(b).filter(function(i) { return i.key !== key && !i.extra; }).map(function(i) { return i.key; });
+    var extras = (b.gear_lines || []).filter(function(l) { return l.kind === 'extra' && l.key !== key; });
+    var old = ER._gearTotalFor(b, n), neu = T.quote(rows, keep, n).total + extras.reduce(function(s, l) { return s + T.line(l, n); }, 0);
+    var pct = ER._refundPercentFor(b), diff = Math.max(0, old - neu);
+    return { total: old - diff, noSaving: !(diff > 0), pct: pct, refund: ER._refundNet(b, Math.round(diff * pct / 100)) };
   }
   // Náhled ze serveru (p_dry_run): stejný výpočet jako ostré odebrání.
   async function serverPreview(b, key) {
@@ -143,7 +146,7 @@
       if (!d || d.error || d.success === false) return { error: (d && d.error) || 'error' };
       var oldPd = Number(d.old_per_day != null ? d.old_per_day : b.gear_per_day || 0), newPd = Number(d.new_per_day);
       if (d.new_per_day == null || !isFinite(newPd)) return null;
-      return { perDay: newPd, noSaving: typeof d.price_unchanged === 'boolean' ? d.price_unchanged : !(newPd < oldPd),
+      return { perDay: ER._gearTiered(b) ? null : newPd, total: ER._gearTiered(b) && d.new_total != null ? Number(d.new_total) : null, noSaving: typeof d.price_unchanged === 'boolean' ? d.price_unchanged : !(newPd < oldPd),
         pct: Number(d.refund_percent || 0), refund: Number(d.refund_amount || 0) };
     } catch (e) { return { error: 'error' }; }
   }
@@ -168,7 +171,8 @@
           : { html: '<span class="muted">' + MG.t('editRez.gearbk.removeServerCalc') + '</span>', ok: true };
       }
       if (!p) return { html: '<span class="muted">' + MG.t('editRez.gearbk.removeServerCalc') + '</span>', ok: true };
-      return { ok: true, html: '<div class="erez-loc-calc-row"><span>' + MG.t('editRez.gearbk.newPerDay') + '</span><strong>' + MG.formatPrice(p.perDay) + '</strong></div>' +
+      return { ok: true, html: (p.perDay != null ? '<div class="erez-loc-calc-row"><span>' + MG.t('editRez.gearbk.newPerDay') + '</span><strong>' + MG.formatPrice(p.perDay) + '</strong></div>'
+          : p.total != null ? '<div class="erez-loc-calc-row"><span>' + MG.t('editRez.gearbk.addRowTotal') + '</span><strong>' + MG.formatPrice(p.total) + '</strong></div>' : '') +
         '<div class="line ' + (p.noSaving ? 'refund-none' : p.pct === 100 ? 'refund-full' : p.pct === 50 ? 'refund-half' : 'refund-none') + '">' +
         (p.noSaving ? MG.t('editRez.gearbk.removeNoSaving') : p.pct === 0 ? MG.formatPrice(0) + ' — ' + zeroWhy(b) :
         MG.t('editRez.shorten.refund', { amount: MG.formatPrice(p.refund), percent: p.pct })) + '</div>' };
@@ -192,7 +196,7 @@
         ER._refundRuleHtml(b) +
         '<div class="erez-gear-remove-list">' + items.map(function(i) {
           return '<button type="button" class="erez-gear-remove-item' + (pick === i.key ? ' active' : '') + '" data-k="' + esc(i.key) + '" aria-pressed="' + (pick === i.key) + '">' +
-            esc(ER._gearLabel(i.key)) + (i.size ? ' <span class="muted">' + esc(i.size) + '</span>' : '') + '</button>';
+            esc(ER._gearLabel(i.key, i.label)) + (i.size ? ' <span class="muted">' + esc(i.size) + '</span>' : '') + (i.qty > 1 ? ' <span class="muted">' + i.qty + '×</span>' : '') + '</button>';
         }).join('') + '</div><div class="edit-rez-price-summary" aria-live="polite">' + sum.html + '</div>' +
         '<button type="button" class="btn btnred" id="erez-gear-remove-cta"' + (sum.ok ? '' : ' disabled') + '>' + MG.t('editRez.gearbk.removeCta') + '</button>' +
         '<p class="erez-gear-note">' + MG.t('editRez.gearbk.removeLastNote') + '</p>' + ER._stornoBoxHtml();

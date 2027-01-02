@@ -8,7 +8,8 @@
    K.calHtml z landing-calc-view.js; sdílené helpery window.MGGR (gear-rental-api.js). */
 (function () {
   var G = window.MGGR, d = document, MG = window.MG || {};
-  if (!G || !G.K.calHtml) return;
+  if (!G || !G.K.calHtml || !window.MGGearTier) return;
+  var X2 = window.MGGearTier; // stupňovaný ceník (js/gear-tier.js)
   var C = G.C, T = G.T, K = G.K, esc = G.esc, tpl = G.tpl, q = G.q, money = G.money;
   var today = K.today();
   var S = G.S = { branch: '', start: null, end: null, open: false, y: +today.slice(0, 4), mo: +today.slice(5, 7) - 1, moto: '', sel: {}, note: '',
@@ -16,9 +17,6 @@
   var by = G.by = {};
   C.prices.forEach(function (p) { by[p.key] = p; });
   var items = C.prices.filter(function (p) { return p.kind === 'item'; });
-  var sets = C.prices.filter(function (p) { return p.kind === 'set'; }).sort(function (a, b) {
-    return (b.includes.length - a.includes.length) || (a.p - b.p) || (a.key < b.key ? -1 : 1);
-  });
   var last = K.add(today, C.maxAhead || 400);
 
   function closed(iso) {
@@ -35,29 +33,22 @@
 
   // ---- nacenění (shodně se SQL _gear_rental_quote) ----
   function keys() { return items.filter(function (p) { return S.sel[p.key] !== undefined; }).map(function (p) { return p.key; }); }
-  function quote() {
-    var left = keys(), lines = [], per = 0, single = 0;
-    left.forEach(function (k) { single += by[k].p; });
-    sets.forEach(function (s) {
-      if (!s.includes.length || !s.includes.every(function (k) { return left.indexOf(k) >= 0; })) return;
-      var sum = 0;
-      s.includes.forEach(function (k) { sum += by[k] ? by[k].p : 0; });
-      if (!(s.p < sum)) return;
-      lines.push(s); per += s.p;
-      left = left.filter(function (k) { return s.includes.indexOf(k) < 0; });
-    });
-    items.forEach(function (p) { if (left.indexOf(p.key) >= 0) { lines.push(p); per += p.p; } });
-    return { lines: lines, per: per, save: Math.max(0, single - per) };
-  }
+  function quote() { return X2.quote(C.prices, keys(), nDays()); }
+  // „690 Kč první den, každý další +300 Kč“ (dřívější ceník bez stupňů: „490 Kč / den“)
+  G.priceLabel = function (p) {
+    if (p.n == null) return esc(money(G.num(p.p))) + ' <small>' + esc(T.per_day) + '</small>';
+    return esc(money(G.num(p.p))) + ' <small>' + esc(T.price_first) + '</small><small class="gr-pn">' + esc(tpl(T.price_next, { amount: money(G.num(p.n)) })) + '</small>';
+  };
   function nDays() { return S.start && S.end ? K.count(S.start, S.end) : 0; }
   function branch() {
     for (var i = 0; i < C.branches.length; i++) if (C.branches[i].id === S.branch) return C.branches[i];
     return null;
   }
-  function itemsArg() { return keys().map(function (k) { return { key: k, size: S.sel[k] || null }; }); }
+  function extras() { return G.extrasArg ? G.extrasArg() : []; } // doplňková výbava (js/gear-rental-extras.js)
+  function itemsArg() { return keys().map(function (k) { return { key: k, size: S.sel[k] || null }; }).concat(extras()); }
   function complete() {
     var ks = keys();
-    return !!(S.branch && S.start && S.end && ks.length) && ks.every(function (k) { return !by[k].sizes.length || S.sel[k]; });
+    return !!(S.branch && S.start && S.end && (ks.length || extras().length)) && ks.every(function (k) { return !by[k].sizes.length || S.sel[k]; });
   }
   G.keys = keys; G.nDays = nDays; G.branch = branch; G.itemsArg = itemsArg; G.complete = complete;
 
@@ -129,12 +120,12 @@
     if (E.quick) E.quick.innerHTML = C.prices.filter(function (p) { return p.kind === 'set'; }).map(function (s) {
       var on = s.includes.every(function (k) { return S.sel[k] !== undefined; }) && keys().length === s.includes.length;
       return '<button type="button" class="gr-qs' + (on ? ' is-on' : '') + '" data-set="' + esc(s.key) + '" aria-pressed="' + on + '"><span class="gr-qs-t">' + esc(s.label) + '</span>' +
-        (s.desc ? '<span class="gr-qs-d">' + esc(s.desc) + '</span>' : '') + '<span class="gr-qs-p">' + esc(money(s.p)) + ' ' + esc(T.per_day) + '</span></button>';
+        (s.desc ? '<span class="gr-qs-d">' + esc(s.desc) + '</span>' : '') + '<span class="gr-qs-p">' + G.priceLabel(s) + '</span></button>';
     }).join('');
     if (E.items) E.items.innerHTML = (S.drop ? '<p class="gr-sz-hint gr-drop" role="status">' + esc(S.drop) + '</p>' : '') + items.map(function (p) {
       var on = S.sel[p.key] !== undefined, sz = S.sel[p.key] || '', list = sizesFor(p);
       return '<div class="gr-it' + (on ? ' is-on' : '') + '"><label class="gr-it-h"><input type="checkbox" data-item="' + esc(p.key) + '"' + (on ? ' checked' : '') + '>' +
-        '<span class="gr-it-n">' + esc(p.label) + '</span><span class="gr-it-p">' + esc(money(p.p)) + ' <small>' + esc(T.per_day) + '</small></span></label>' +
+        '<span class="gr-it-n">' + esc(p.label) + '</span><span class="gr-it-p">' + G.priceLabel(p) + '</span></label>' +
         (on && list.length ? '<div class="gr-sizes" role="group" aria-label="' + esc(p.label + ' — ' + T.size_choose) + '">' + list.map(function (z) {
           var ok = free(p.key, z);
           return '<button type="button" class="gr-sz' + (z === sz ? ' is-on' : '') + (ok ? '' : ' is-out') + '" data-size="' + esc(z) + '" data-for="' + esc(p.key) + '" aria-pressed="' + (z === sz) + '"' +
@@ -145,25 +136,32 @@
   function renderSum() {
     if (!E.sum) return;
     var qq = quote(), n = nDays(), br = branch();
-    if (!qq.lines.length || !n || !br) {
+    var xl = G.extrasLines ? G.extrasLines(n) : [];
+    if ((!qq.lines.length && !xl.length) || !n || !br) {
       E.sum.innerHTML = '<p class="gr-sum-k">' + esc(T.sum_title) + '</p><p class="gr-sum-e">' + esc(T.sum_empty) + '</p>';
       return;
     }
-    var rows = qq.lines.map(function (l) {
-      var sz = (l.kind === 'set' ? l.includes : [l.key]).map(function (k) {
+    var rows = qq.lines.map(function (q1) {
+      var l = q1.row, sz = q1.keys.map(function (k) {
         return S.sel[k] ? (l.kind === 'set' ? (by[k] ? G.lc(by[k].label) + ' ' : '') : '') + S.sel[k] : '';
       }).filter(Boolean).join(', ');
-      return '<li><span class="gr-l-n">' + esc(l.label) + (sz ? ' <small>' + esc(sz) + '</small>' : '') + '</span><span class="gr-l-v">' + esc(n + ' × ' + money(l.p)) + '</span></li>';
+      return '<li><span class="gr-l-n">' + esc(l.label) + (sz ? ' <small>' + esc(sz) + '</small>' : '') + '</span><span class="gr-l-v">' + esc(money(q1.total)) + '</span></li>';
+    }).join('') + xl.map(function (x) {
+      return '<li><span class="gr-l-n">' + esc(x.label) + (x.note ? ' <small>' + esc(x.note) + '</small>' : '') + '</span><span class="gr-l-v">' + esc(money(x.total)) + '</span></li>';
     }).join('');
-    var r = S.sq && S.sq.res && !S.sq.wait ? S.sq.res : null, full = qq.per * n;
-    if (r && !r.error && G.num(r.per_day) > 0) full = G.num(r.per_day) * n;
+    // strop kompletem: chybějící kus jde přidat bez příplatku
+    var miss = [];
+    qq.lines.forEach(function (q1) { q1.missing.forEach(function (k) { if (by[k]) miss.push(k); }); });
+    var r = S.sq && S.sq.res && !S.sq.wait ? S.sq.res : null, full = qq.total + xl.reduce(function (s, x) { return s + x.total; }, 0);
+    if (r && !r.error && r.subtotal != null && G.num(r.subtotal) > 0) full = G.num(r.subtotal);
     var ds = r && !r.error ? G.discounts(r) : [], va = r && !r.error ? G.voucherAmt(r) : 0;
     var pay = va > 0 ? (r.amount != null ? G.num(r.amount) : Math.max(0, full - va)) : full;
     var warn = r && r.error && r.error !== 'bad_voucher' && r.error !== 'bad_code' ? G.errText(r) : '';
     E.sum.innerHTML = '<p class="gr-sum-k">' + esc(T.sum_title) + '</p>' +
       '<p class="gr-sum-m">' + K.ico('pin') + esc(br.n) + ' · ' + esc(G.period(S.start, S.end)) + ' (' + esc(G.days(n)) + ')</p>' +
       '<ul class="gr-lines">' + rows + '</ul>' +
-      (qq.save > 0 ? '<p class="gr-save">' + K.ico('check') + esc(tpl(T.save || '', { amount: money(qq.save * n) })) + '</p>' : '') +
+      (qq.save > 0 ? '<p class="gr-save">' + K.ico('check') + esc(tpl(T.save || '', { amount: money(qq.save) })) + '</p>' : '') +
+      (miss.length ? '<p class="gr-save gr-free">' + miss.map(function (k) { return '<button type="button" class="gr-linkbtn" data-gr-free="' + esc(k) + '">' + esc(tpl(T.add_free, { item: by[k].label })) + '</button>'; }).join(' ') + '</p>' : '') +
       (va > 0 ? '<p class="gr-total gr-total-sub"><span>' + esc(T.total) + '</span><span>' + esc(money(full)) + '</span></p>' +
         ds.map(function (d) { return '<p class="gr-vline"><span>' + esc(G.discountLabel(d)) + '</span><span>−' + esc(money(G.num(d.amount))) + '</span></p>'; }).join('') : '') +
       '<p class="gr-total"><span>' + esc(va > 0 ? T.to_pay : T.total) + '</span><b>' + esc(money(pay)) + '</b></p>' +
@@ -178,7 +176,7 @@
     for (var x = a; x <= b; x = K.add(x, 1)) if (st(x) !== 'free') return false;
     return true;
   }
-  function changed() { S.drop = ''; prune(); loadAvail(); live(); renderItems(); renderSum(); }
+  function changed() { S.drop = ''; prune(); loadAvail(); if (G.loadExtras) G.loadExtras(); live(); renderItems(); renderSum(); }
   function pick(iso) {
     S.note = '';
     if (S.open && S.start && iso >= S.start) {
@@ -217,6 +215,13 @@
       if (all) S.sel = {};
       else { var n = {}; s.includes.forEach(function (k) { if (by[k]) n[k] = S.sel[k] || ''; }); S.sel = n; }
       S.drop = ''; renderItems(); renderSum(); live();
+    });
+    E.sum.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-gr-free]');
+      if (!b) return;
+      var k = b.getAttribute('data-gr-free');
+      S.sel[k] = S.sel[k] || ''; S.drop = ''; renderItems(); renderSum(); live();
+      try { E.items.querySelector('[data-item="' + k + '"]').focus(); } catch (e) {}
     });
     E.items.addEventListener('change', function (ev) {
       var c = ev.target;

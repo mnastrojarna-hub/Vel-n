@@ -671,6 +671,7 @@ class _BDWState extends ConsumerState<BookingDebugWrapper> {
                   // Samoobslužná pobočka vozík nevydává → sekce ho nenabídne.
                   selfService: selfService,
                   motoId: moto.id,
+                  isTrailer: moto.isTrailer,
                 ),
                 SubBookingCard(
                   draft: draft,

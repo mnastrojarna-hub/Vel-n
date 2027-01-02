@@ -107,16 +107,16 @@ const S = 'https://www.motogo24.cz'
 export const GEAR_SAMPLE_VARS = {
   branch_name: 'Velké Němčice', branch_address: 'Boudky, 691 63 Velké Němčice',
   start_date: '15. 6. 2026', end_date: '18. 6. 2026', gear_period: '15. 6. 2026 – 18. 6. 2026', gear_days: '4 dny',
-  pickup_time: '10:00', return_time: '18:00', total_price: '3 560',
+  pickup_time: '10:00', return_time: '18:00', total_price: '2 180',
   gear_items_block: '<ul style="margin:0 0 14px;padding-left:20px"><li><strong>Komplet s botami</strong> — helma L, bunda XL, '
-    + 'kalhoty XL, rukavice M, boty 43 · 890 Kč/den</li></ul>',
+    + 'kalhoty XL, rukavice M, boty 43 · 2 180 Kč</li></ul>',
   door_codes_block: '<div style="background:#eaf7ea;border:1px solid #74FB71;border-radius:12px;padding:16px;margin:16px 0">'
     + '<strong>Přístupové kódy</strong><br>Brána (horní schránka, jen pobočka s bránou): <strong>135</strong> · Šatna (dveře č. 8): '
     + '<strong>5678</strong><br><span style="font-size:13px">Postup: brána → šatna č. 8 → vezmi výbavu a zavři dveře → na displeji '
     + 'zkontroluj velikosti a podepiš protokol kódem šatny. Vrácení: výbavu vrať do šatny, zavři dveře a na displeji potvrď vrácení.</span></div>',
   docs_url: `${S}/pujceni-obleceni?resume=abc123&docs=1`,
   pay_url: `${S}/pujceni-obleceni?resume=abc123`, resume_link: `${S}/pujceni-obleceni?resume=abc123`,
-  manage_url: `${S}/upravit-rezervaci`, refund_amount: '3 560', refund_percent: '100',
+  manage_url: `${S}/upravit-rezervaci`, refund_amount: '2 180', refund_percent: '100',
   changes_block: '<table style="width:100%;border-collapse:collapse;margin:0 0 14px;font-size:14px">'
     + '<tr><td style="padding:6px 0;color:#6b7280">Termín</td><td style="text-align:right">15. 6. – 18. 6. 2026 → <strong>15. 6. – 19. 6. 2026</strong></td></tr>'
     + '<tr><td style="padding:6px 0;color:#6b7280">Bunda</td><td style="text-align:right">XL → <strong>L</strong></td></tr></table>',

@@ -3,6 +3,7 @@
 // (jen šatna + brána + postup na displeji; NIKDY „Kód motorky“) a {{changes_block}}.
 // Bloky se skládají AŽ PO AI překladu šablony v jazyce zákazníka — kód brány se tak nikdy
 // nedostane do podkladů pro překlad ani do předmětu. Všechny hodnoty se HTML-escapují.
+import { isTieredLine, lineQty, lineTotalForDays } from './gear-price.ts'
 import { GEAR_TEXTS_A } from './email-gear-texts-a.ts'
 import { GEAR_TEXTS_B } from './email-gear-texts-b.ts'
 import { gearStaffedTexts } from './email-gear-texts-staffed.ts'
@@ -19,7 +20,9 @@ export type GearTexts = {
   manualRefund: string
 }
 /** Naceněný řádek bookings.gear_lines (tvar _gear_rental_quote().lines). */
-export type GearLine = { key: string; kind?: string; label?: string; sizes?: Record<string, string | null>; price_per_day?: number }
+export type GearLine = { key: string; kind?: string; label?: string; sizes?: Record<string, string | null>; price_per_day?: number
+  /** nový stupňovaný ceník (2027-01-02): cena za celou výpůjčku = `total`, doplňky s počtem `qty` */
+  price_first?: number; price_next?: number; price_long?: number; total?: number; qty?: number }
 /** key → { cs: label, <lang>: label } z gear_rental_prices (label + translations). */
 export type GearLabels = Record<string, Record<string, string>>
 
@@ -63,14 +66,17 @@ function lineSizes(l: GearLine, labels: GearLabels, lang: string, cur: Record<st
     .map(([k, v]) => l.kind === 'set' ? `${lower(labelOf(labels, k, lang), lang)} ${v}` : String(v)).join(', ')
 }
 
-/** {{gear_items_block}} — <ul> kusů/kompletů s velikostmi a cenou za den. */
-export function renderGearItemsBlock(lines: GearLine[], labels: GearLabels, lang: string, cur: Record<string, string | null> = {}): string {
+/** {{gear_items_block}} — <ul> kusů/kompletů s velikostmi a cenou: nový ceník = za celou výpůjčku, dřívější
+ *  objednávky = za den. `days` jen pro řádek bez uloženého součtu. */
+export function renderGearItemsBlock(lines: GearLine[], labels: GearLabels, lang: string, cur: Record<string, string | null> = {}, days = 1): string {
   const t = gearTexts(lang)
   if (!lines.length) return ''
   return '<ul style="margin:6px 0 0;padding-left:18px">' + lines.map((l) => {
     const sizes = lineSizes(l, labels, lang, cur)
-    return `<li style="margin:2px 0"><strong>${esc(labelOf(labels, l.key, lang, l.label))}</strong>${sizes ? ` — ${esc(sizes)}` : ''}` +
-      (l.price_per_day != null ? ` <span style="color:#6b7280">(${kc(Number(l.price_per_day))}${t.perDay})</span>` : '') + '</li>'
+    const qty = lineQty(l)
+    return `<li style="margin:2px 0"><strong>${qty > 1 ? `${qty}× ` : ''}${esc(labelOf(labels, l.key, lang, l.label))}</strong>${sizes ? ` — ${esc(sizes)}` : ''}` +
+      (isTieredLine(l) ? ` <span style="color:#6b7280">(${kc(l.total != null ? Number(l.total) : lineTotalForDays(l, days))})</span>`
+        : l.price_per_day != null ? ` <span style="color:#6b7280">(${kc(Number(l.price_per_day))}${t.perDay})</span>` : '') + '</li>'
   }).join('') + '</ul>'
 }
 
@@ -80,12 +86,13 @@ export function gearItemsText(x: unknown, labels: GearLabels, lang: string): str
   if (Array.isArray(x)) {
     return x.map((it) => {
       const o = (it || {}) as GearLine & { size?: string | null }
+      const n = lineQty(o) > 1 ? `${lineQty(o)}× ` : ''
       if (o.sizes && typeof o.sizes === 'object') {
         const s = lineSizes(o, labels, lang, {})
         const name = labelOf(labels, o.key, lang, o.label)
-        return o.kind === 'set' ? (s ? `${name} (${s})` : name) : (s ? `${name} ${s}` : name)
+        return o.kind === 'set' ? (s ? `${name} (${s})` : name) : n + (s ? `${name} ${s}` : name)
       }
-      return [labelOf(labels, String(o.key || ''), lang, o.label), o.size || ''].filter(Boolean).join(' ')
+      return n + [labelOf(labels, String(o.key || ''), lang, o.label), o.size && o.size !== 'UNI' ? o.size : ''].filter(Boolean).join(' ')
     }).filter(Boolean).join(', ')
   }
   if (x && typeof x === 'object') {

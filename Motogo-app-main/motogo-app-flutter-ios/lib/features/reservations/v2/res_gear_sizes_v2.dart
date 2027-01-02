@@ -24,6 +24,11 @@ class ResGearSizesV2 extends StatelessWidget {
         'pants' => MgIcons.pants,
         'gloves' => MgIcons.glove,
         'boots' => MgIcons.boot,
+        'raincoat' => MgIcons.jacket,
+        'back_protector' => MgIcons.vest,
+        'tankbag_small' || 'tankbag_large' => MgIcons.bag,
+        'disc_lock' => MgIcons.lock,
+        'cargo_net' => MgIcons.plus,
         _ => MgIcons.ruler,
       };
 

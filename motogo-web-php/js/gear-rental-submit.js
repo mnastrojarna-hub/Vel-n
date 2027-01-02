@@ -32,7 +32,7 @@
     var ks = G.keys();
     if (!S.branch) return fail(T.err_branch);
     if (!S.start || !S.end) return fail(T.err_dates);
-    if (!ks.length) return fail(T.err_items);
+    if (!G.itemsArg().length) return fail(T.err_items);
     for (var i = 0; i < ks.length; i++) if (by[ks[i]].sizes.length && !S.sel[ks[i]]) return fail(tpl(T.err_size, { item: by[ks[i]].label }));
     var cust = { name: val('gr-name'), email: val('gr-email').toLowerCase(), phone: val('gr-phone'), street: val('gr-street'), zip: val('gr-zip'), city: val('gr-city') };
     if (q('#gr-company-on') && q('#gr-company-on').checked) { cust.company = val('gr-company-name'); cust.ico = val('gr-ico'); cust.dic = val('gr-dic'); }
@@ -66,7 +66,7 @@
       var e = o.error;
       if (e === 'email_exists' && G.showLogin) { done(''); return G.showLogin(cust.email, G.submit); }
       if (e === 'email_mismatch') return done(tpl(T.err_mismatch, { email: o.email || (G.user && G.user.email) || '' }));
-      if (e === 'out_of_stock') { G.reloadAvail(); return done(G.errText(o)); }
+      if (e === 'out_of_stock') { var et = G.errText(o); G.reloadAvail(); if (G.loadExtras) G.loadExtras(true); return done(et); }
       if (e === 'bad_code') {
         // kód mezitím neplatí (vypršel, použitý jinde…) → vyřadit, nacenit znovu, ukázat proč
         var c = String(o.code || '').toUpperCase();

@@ -5,6 +5,7 @@
 import { PROTO_A } from './protocolI18nA'
 import { PROTO_B } from './protocolI18nB'
 import { GEAR_LABELS, gearItems } from '../../lib/bookingKind'
+import { bookingExtras, extraText } from '../../lib/gearPricing'
 
 const LANGS = ['cs', 'en', 'de', 'es', 'fr', 'nl', 'pl', 'uk']
 const LOCALE = { cs: 'cs-CZ', en: 'en-GB', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', nl: 'nl-NL', pl: 'pl-PL', uk: 'uk-UA' }
@@ -65,7 +66,8 @@ export function gearStatusMessage(status, b) {
   const l = gearMsgLang(b?.language)
   const tpl = T[l][status]
   if (!tpl) return null
-  const items = gearItems(b).map(i => `${l === 'cs' ? GEAR_LABELS[i.key] : (ITEM_FX[l]?.['g_' + i.key] || GEAR_LABELS[i.key])} ${i.size}`).join(', ')
+  // doplňky jen česky (překlady názvů jsou v gear_extras.translations; přehled má zákazník v rezervaci)
+  const items = [...gearItems(b).map(i => `${l === 'cs' ? GEAR_LABELS[i.key] : (ITEM_FX[l]?.['g_' + i.key] || GEAR_LABELS[i.key])} ${i.size}`), ...(l === 'cs' ? bookingExtras(b).map(e => extraText(e)) : [])].join(', ')
   const no = `#${String(b?.id || '').slice(-8).toUpperCase()}`
   const s = fmtDay(b?.start_date, l), e = fmtDay(b?.end_date, l)
   return tpl(no, items ? ` (${items})` : '', `${s} – ${e}`, e)

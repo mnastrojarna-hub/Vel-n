@@ -108,7 +108,7 @@ export default function ProtocolGearEditor({ accessories, setAccessories, sizesB
                   style={{ ...sizeStyle, width: 80, textAlign: 'center' }} />
               )}
               {off ? (
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#dc2626', whiteSpace: 'nowrap' }}>{a.added ? 'nepřevzato — nepřidá se' : 'nepřevzato — odebere se z rezervace'}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#dc2626', whiteSpace: 'nowrap' }}>{a.extra ? 'nepřevzato' : a.added ? 'nepřevzato — nepřidá se' : 'nepřevzato — odebere se z rezervace'}</span>
               ) : changed && (
                 <span style={{ fontSize: 11, fontWeight: 700, color: '#b45309', whiteSpace: 'nowrap' }}>bylo {a.origSize}</span>
               )}

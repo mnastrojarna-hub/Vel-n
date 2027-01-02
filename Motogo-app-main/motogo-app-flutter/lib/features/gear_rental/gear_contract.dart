@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n/i18n_provider.dart';
 import '../../core/supabase_client.dart';
 import '../payment/payment_provider.dart';
+import 'gear_tier.dart';
 
 /// Výpůjčka jen výbavy — sdílený kontrakt objednávky (vlastní ho objednávka,
 /// zobrazení rezervací ho jen importuje). Web: /pujceni-obleceni.
@@ -73,7 +74,16 @@ class GearPrice {
   final String desc;
   final List<String> includes;
   final List<String> sizes;
+
+  /// Cena PRVNÍHO dne (dřívější ceník: cena za každý den).
   final double perDay;
+
+  /// Příplatek za 2.–7. den / od 8. dne (`price_next_day`, `price_long_day`).
+  final double? next;
+  final double? long;
+
+  /// Server už zná stupňovaný ceník (sloupec `price_next_day` existuje).
+  final bool tiered;
 
   const GearPrice({
     required this.key,
@@ -83,9 +93,15 @@ class GearPrice {
     this.includes = const [],
     this.sizes = const [],
     required this.perDay,
+    this.next,
+    this.long,
+    this.tiered = false,
   });
 
   bool get isSet => kind == 'set';
+
+  /// Cena za [days] dní výpůjčky.
+  double total(int days) => gearTierTotal(perDay, next, long, days);
 
   /// label/desc z `translations[lang]`, jinak základní hodnota (jako web).
   factory GearPrice.fromJson(Map<String, dynamic> r, String lang) {
@@ -108,6 +124,9 @@ class GearPrice {
       includes: list(r['includes']),
       sizes: list(r['sizes']),
       perDay: p is num ? p.toDouble() : double.tryParse('${p ?? ''}') ?? 0,
+      next: gearNumOrNull(r['price_next_day']),
+      long: gearNumOrNull(r['price_long_day']),
+      tiered: r.containsKey('price_next_day'),
     );
   }
 }
@@ -117,8 +136,8 @@ final gearPricesProvider = FutureProvider<List<GearPrice>>((ref) async {
   try {
     final rows = await MotoGoSupabase.client
         .from('gear_rental_prices')
-        .select(
-            'key,kind,label,description,includes,sizes,price_per_day,sort_order,translations')
+        // `*`: sloupce stupňovaného ceníku nemusí ještě existovat.
+        .select()
         .eq('is_active', true)
         .order('sort_order', ascending: true);
     return [

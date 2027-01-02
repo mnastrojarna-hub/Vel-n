@@ -1,4 +1,7 @@
 import '../../../core/i18n/i18n_provider.dart' show AppTranslations, lastKnownAppLang;
+import '../../gear_rental/gear_contract.dart' show GearPrice;
+import '../../gear_rental/gear_extras.dart';
+import '../../gear_rental/gear_tier.dart';
 import '../reservation_models.dart';
 
 /// Výpůjčka JEN výbavy (`bookings.booking_kind='gear'`): naceněné řádky
@@ -8,15 +11,26 @@ import '../reservation_models.dart';
 /// Pořadí druhů výbavy (helma → boty), jako web `_gearItems`.
 const kGearTypes = ['helmet', 'jacket', 'pants', 'gloves', 'boots'];
 
-/// Jeden naceněný řádek výpůjčky (komplet nebo kus) — `bookings.gear_lines[]`.
+/// Jeden naceněný řádek výpůjčky (komplet, kus nebo doplněk) — `bookings.gear_lines[]`.
 class GearLine {
   final String key;
-  final String kind; // 'set' | 'item'
+  final String kind; // 'set' | 'item' | 'extra'
   final String label; // český název z ceníku (překlad dělá UI)
   final List<String> includes;
   final Map<String, String> sizes;
+  /// Dřívější ceník: cena za každý den. U stupňovaného ([tiered]) jen průměr —
+  /// nikdy ho neukazovat ani nenásobit.
   final double perDay;
   final double? total;
+  /// Stupňovaný ceník (jen nové řádky): první den / 2.–7. den / od 8. dne.
+  final double? priceFirst;
+  final double? priceNext;
+  final double? priceLong;
+  /// Doplněk: počet kusů a velikost ('' = bez velikosti).
+  final int qty;
+  final String size;
+  /// Komplet: kusy, které v rezervaci nejsou (v ceně kompletu by byly zdarma).
+  final List<String> missing;
   /// Kusy nepřevzaté při předání (`not_taken`, zapisuje kiosk/Velín).
   final List<String> notTaken;
 
@@ -28,16 +42,34 @@ class GearLine {
     this.sizes = const {},
     this.perDay = 0,
     this.total,
+    this.priceFirst,
+    this.priceNext,
+    this.priceLong,
+    this.qty = 1,
+    this.size = '',
+    this.missing = const [],
     this.notTaken = const [],
   });
 
   bool get isSet => kind == 'set';
+  bool get isExtra => kind == 'extra';
+  bool get tiered => priceFirst != null;
+
+  /// Cena řádku za [days] dní: nový řádek stupňovaně, dřívější stejná cena
+  /// za každý den (web `MGGearTier.line`).
+  double totalFor(int days) =>
+      (isExtra ? qty : 1) * (tiered ? gearTierTotal(priceFirst!, priceNext, priceLong, days) : perDay * days);
+
+  /// Cena řádku za termín rezervace (spočítal server), jinak dopočet.
+  double totalOr(int days) => total ?? totalFor(days);
 
   /// Kusy řádku (komplet = jeho kusy, kus = on sám).
   List<String> get keys => includes.isNotEmpty ? includes : [key];
 
   factory GearLine.fromJson(Map<String, dynamic> j) {
     final key = '${j['key'] ?? ''}';
+    final size = '${j['size'] ?? ''}'.trim();
+    List<String> keys(Object? v) => v is List ? v.map((e) => '$e').toList() : const [];
     final inc = j['includes'] is List ? (j['includes'] as List).map((e) => '$e').toList() : <String>[];
     final sz = <String, String>{};
     if (j['sizes'] is Map) {
@@ -54,7 +86,13 @@ class GearLine {
       sizes: sz,
       perDay: (j['price_per_day'] as num?)?.toDouble() ?? 0,
       total: (j['total'] as num?)?.toDouble(),
-      notTaken: j['not_taken'] is List ? (j['not_taken'] as List).map((e) => '$e').toList() : const [],
+      priceFirst: gearNumOrNull(j['price_first']),
+      priceNext: gearNumOrNull(j['price_next']),
+      priceLong: gearNumOrNull(j['price_long']),
+      qty: (gearNumOrNull(j['qty']) ?? 1).toInt(),
+      size: size == 'UNI' ? '' : size,
+      missing: keys(j['missing']),
+      notTaken: keys(j['not_taken']),
     );
   }
 }
@@ -65,15 +103,18 @@ List<GearLine> parseGearLines(dynamic raw) {
   return raw.whereType<Map>().map((e) => GearLine.fromJson(Map<String, dynamic>.from(e))).toList();
 }
 
-/// Kusy výpůjčky `{key: size}` v pořadí helma → boty (velikost '' = neznámá).
+/// Cena všech řádků za [days] dní (odhad při změně termínu; závazně server).
+double gearLinesTotal(List<GearLine> lines, int days) => lines.fold(0, (v, l) => v + l.totalFor(days));
+
+/// Kusy výpůjčky BEZ doplňků `{key: size}` v pořadí helma → boty (velikost '' = neznámá).
 Map<String, String> gearItemSizes(Reservation r) {
   final out = <String, String>{};
-  for (final l in r.gearLines) {
+  for (final l in r.gearLines.where((l) => !l.isExtra)) {
     for (final k in l.keys) {
       out.putIfAbsent(k, () => l.sizes[k] ?? _sizeColumn(r, k) ?? '');
     }
   }
-  if (out.isEmpty) {
+  if (out.isEmpty && r.gearLines.isEmpty) {
     for (final k in kGearTypes) {
       final s = _sizeColumn(r, k);
       if ((s ?? '').isNotEmpty) out[k] = s!;
@@ -83,6 +124,26 @@ Map<String, String> gearItemSizes(Reservation r) {
     ..sort((a, b) => _order(a).compareTo(_order(b)));
   return {for (final k in keys) k: out[k]!};
 }
+
+/// Vše, co jde odebrat: kusy i doplňky `{key: velikost / počet}`.
+Map<String, String> gearRemovableItems(Reservation r) {
+  final out = gearItemSizes(r);
+  for (final l in r.gearLines.where((l) => l.isExtra)) {
+    final n = gearExtraNote(l.size, l.qty);
+    out.update(l.key, (v) => [v, n].where((s) => s.isNotEmpty).join(', '), ifAbsent: () => n);
+  }
+  return out;
+}
+
+/// Názvy z ceníku výbavy + doplňků (klíč → popisek); null = nic nenačteno.
+Map<String, String>? gearLabels(List<GearPrice>? prices, Map<String, String>? extras) =>
+    prices == null && (extras ?? const {}).isEmpty
+        ? null
+        : {...?extras, for (final p in prices ?? const <GearPrice>[]) p.key: p.label};
+
+/// Název kusu / doplňku v jazyce appky.
+String gearItemLabel(String key, AppTranslations tr, [Map<String, String>? labels, String? fallback]) =>
+    gearExtraLabel(key, tr, labels, fallback);
 
 int _order(String k) {
   final i = kGearTypes.indexOf(k);
@@ -103,6 +164,7 @@ String? _sizeColumn(Reservation r, String key) => switch (key) {
 String gearLineLabel(GearLine l, AppTranslations tr, [Map<String, String>? priceLabels]) {
   final p = priceLabels?[l.key];
   if (p != null && p.trim().isNotEmpty) return p;
+  if (l.isExtra) return gearExtraLabel(l.key, tr, null, l.label);
   if (!l.isSet && kGearTypes.contains(l.key)) {
     final v = tr.tr(l.key);
     if (v != l.key) return v;
@@ -112,7 +174,7 @@ String gearLineLabel(GearLine l, AppTranslations tr, [Map<String, String>? price
 
 /// Velikosti řádku v pořadí kusů („M, L, L, M“; bez velikosti nic).
 String gearLineSizes(GearLine l) =>
-    [for (final k in l.keys) if ((l.sizes[k] ?? '').isNotEmpty) l.sizes[k]!].join(', ');
+    l.isExtra ? gearExtraNote(l.size, l.qty) : [for (final k in l.keys) if ((l.sizes[k] ?? '').isNotEmpty) l.sizes[k]!].join(', ');
 
 /// Velikosti řádku pojmenovaně jako potvrzení výpůjčky (web done):
 /// komplet „helma M, bunda L, …“ (němčina s velkým písmenem), kus jen „43“.
@@ -123,6 +185,7 @@ String gearLineNamedSizes(GearLine l, AppTranslations tr, [Map<String, String>? 
     return tr.lang == 'de' ? s : s.toLowerCase();
   }
 
+  if (l.isExtra) return gearLineSizes(l);
   return [
     for (final k in l.keys)
       if ((l.sizes[k] ?? '').isNotEmpty) l.isSet ? '${name(k)} ${l.sizes[k]}' : l.sizes[k]!,

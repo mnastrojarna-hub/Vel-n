@@ -4,13 +4,17 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/i18n/i18n_provider.dart' show localeProvider;
 import '../../core/payment_pending_marker.dart';
 import '../../core/supabase_client.dart';
 import '../auth/auth_provider.dart' show authStateProvider;
 import '../payment/bank/pay_caps.dart' show PayCaps, payCapsProvider;
+import 'gear_extras.dart';
 import 'gear_order_api.dart';
 import 'gear_order_state.dart';
 import 'gear_quote.dart';
+
+part 'gear_order_extras.dart';
 
 /// Přihlášený zákazník (id + e-mail účtu); testy ho podstrčí. Sleduje
 /// přihlášení/odhlášení — jiný účet bez restartu appky = jiný e-mail
@@ -54,6 +58,7 @@ final gearOrderProvider = StateNotifierProvider.autoDispose<GearOrderController,
   return GearOrderController(ref.watch(gearOrderApiProvider),
       userId: user.$1,
       email: user.$2,
+      lang: () => ref.read(localeProvider).languageCode,
       // 5.0.6: slevové kódy i poukazy, když je server pro appku hlásí.
       useCodes: () => (ref.read(payCapsProvider).valueOrNull ?? PayCaps.today).code('gear').promo);
 });
@@ -61,18 +66,24 @@ final gearOrderProvider = StateNotifierProvider.autoDispose<GearOrderController,
 /// Logika formuláře výbavy 1:1 jako web (`js/gear-rental.js`, `-price.js`,
 /// `-submit.js`): termín, pobočka, kusy a velikosti, sklad (200 ms),
 /// serverová cena (350 ms), dárkový poukaz, kontrola a založení rezervace.
-class GearOrderController extends StateNotifier<GearOrderState> {
-  GearOrderController(this.api, {this.userId, this.email = '', this.useCodes = _noCodes, this.availDelay = const Duration(milliseconds: 200), this.quoteDelay = const Duration(milliseconds: 350)})
+class GearOrderController extends StateNotifier<GearOrderState> with _GearOrderExtras {
+  GearOrderController(this.api, {this.userId, this.email = '', this.useCodes = _noCodes, this.lang = _cs, this.availDelay = const Duration(milliseconds: 200), this.quoteDelay = const Duration(milliseconds: 350)})
       : super(GearOrderState()..contact.email = email) {
     _loadDraft();
   }
 
+  @override
   final GearOrderApi api;
 
   /// Pole pro kód bere slevové kódy i poukazy (`p_codes`, 5.0.6).
   final bool Function() useCodes;
   static bool _noCodes() => false;
   bool get codesOn => useCodes();
+
+  /// Jazyk názvů doplňků (překlady nese odpověď serveru).
+  @override
+  final String Function() lang;
+  static String _cs() => 'cs';
   final String? userId;
   final String email;
   final Duration availDelay;
@@ -82,6 +93,7 @@ class GearOrderController extends StateNotifier<GearOrderState> {
 
   String get _draftKey => gearDraftKey(userId);
 
+  @override
   void _set(void Function(GearOrderState s) f) {
     if (!mounted) return;
     final s = state.copy();
@@ -265,9 +277,18 @@ class GearOrderController extends StateNotifier<GearOrderState> {
       x.avail = null;
     });
     _availT?.cancel();
-    if (key.isEmpty) return;
+    if (key.isEmpty) {
+      if (s.extras.isNotEmpty || s.xsel.isNotEmpty) {
+        _set((x) {
+          x.extras = const [];
+          x.xsel = {};
+        });
+      }
+      return;
+    }
     final parts = key.split('|');
     _availT = Timer(availDelay, () async {
+      unawaited(_loadExtras(key, parts));
       try {
         final o = await api.availability(parts[0], parts[1], parts[2]);
         if (!mounted || state.availKey != key) return;
@@ -331,6 +352,7 @@ class GearOrderController extends StateNotifier<GearOrderState> {
 
   // ---- serverová cena + poukaz (debounce 350 ms) ----
 
+  @override
   void _live({bool force = false}) {
     final s = state;
     if (!s.complete) {
@@ -448,7 +470,7 @@ class GearOrderController extends StateNotifier<GearOrderState> {
     if (s.data == null || s.branch == null) return const GearMsg('groErrBranch');
     if (s.start == null || s.end == null) return const GearMsg('groErrDates');
     final ks = s.keys;
-    if (ks.isEmpty) return const GearMsg('groErrItems');
+    if (ks.isEmpty && s.xsel.isEmpty) return const GearMsg('groErrItems');
     for (final k in ks) {
       final p = s.data!.by[k]!;
       if (p.sizes.isNotEmpty && (s.sel[k] ?? '').isEmpty) return GearMsg('groErrSize', {'item': p.label});
@@ -542,7 +564,7 @@ class GearOrderController extends StateNotifier<GearOrderState> {
       _set((s) => s.busy = false);
       return submit(lang);
     }
-    done(gearCreateErrMsg(o, d.by, d.cfg.maxDays, email: email));
+    done(gearCreateErrMsg(o, state.by, d.cfg.maxDays, email: email));
     return null;
   }
 }
